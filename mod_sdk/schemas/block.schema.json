@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Craftverse 纯数据方块草案 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$", "description": "包 ID 与方块本地名称用冒号分隔。" },
+    "name": { "type": "string", "minLength": 1, "description": "方块的显示名称。" }
+  }
+}

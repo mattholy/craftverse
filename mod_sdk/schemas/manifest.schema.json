@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Craftverse 单方块 Mod 清单草案 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "type", "id", "name", "version"],
+  "properties": {
+    "format": { "const": 1, "description": "示例格式修订号，与 Mod 版本分开。" },
+    "type": { "const": "mod" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "包的稳定 ID，同时作为方块命名空间。" },
+    "name": { "type": "string", "minLength": 1, "description": "玩家看到的名称。" },
+    "version": { "type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$", "description": "示例使用三段数字版本号。" }
+  }
+}
