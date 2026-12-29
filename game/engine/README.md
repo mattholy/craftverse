@@ -114,7 +114,7 @@
 
 `terrain::Generator::new(seed)` 使用世界坐标采样。`column` 返回地表高度、表层材料、可选水位与气候，`material` 查询含洞穴和矿石的单格。`section` 生成自然分段，`populated_section` 另加按优先级去重、按区块裁剪的遗迹。宿主提供材料到当前世界注册表的映射。山地原型按区域规划主脊、支脉和盆地，支流汇入主河后流向内流湖，河岸按距水距离形成冲积平地和局部侵蚀。
 
-创建世界时用 `World::with_terrain` 固定生成器。用 `manifest` 保存种子、版本、矿带、主风向和尺度，重载调用 `Generator::restore`。当前版本为 6，旧版本返回 `MigrationRequired`，配置损坏返回 `InvalidSettings`。不要用默认值覆盖原世界。大整数种子需保留完整 JSON 文本，避免经过 JS 浮点数转换。
+创建世界时用 `World::with_terrain` 固定生成器。用 `manifest` 保存种子、版本、海平面、矿带、主风向和尺度，重载调用 `Generator::restore`。当前版本为 12，旧版本返回 `MigrationRequired`，配置损坏返回 `InvalidSettings`。不要用默认值覆盖原世界。大整数种子需保留完整 JSON 文本，避免经过 JS 浮点数转换。
 
 | 参数                            | 默认值 |    允许范围 |
 | ------------------------------- | -----: | ----------: |
@@ -124,11 +124,16 @@
 
 仅改变生态尺度会调整温湿度分布，保留地表高度、山系和水系位置。首版风向可选西风或东风。默认矿带为 Y=-384 至 -32（含端点），目标占可用岩层的 24‰。
 
+默认海平面为 Y=0。`Column::body` 区分海洋、内流湖和河流，低于海平面的封闭低地可以保持干燥。`shore`、`seabed` 和 `marine` 分别描述海岸、海底和水温分带。水温以十分之一摄氏度记录，水深达到 200 米计入深海。海岸与海底在世界坐标中求值，海陆分布采用带扰动的区域原型。区域内河口、半岛和岛群的相对方位有重复，水位为静态值。
+
+基础气候分类 `Biome` 用于地形剖面。查询注册群系、冰盖、洞穴材料和其他维度时，使用 [官方内容包](../content/README.md) 与 `terrain::dimensions::Realm`。新规则可复用已有生成算法。`Dimension::section` 采样自然体素，遗迹和后续玩法实体由调用方另行合成。
+
 在仓库根目录运行以下命令复验。气候图以 64 米间距采样，左上角坐标为 X=1280、Z=960。登顶路线按逐格高度检查，角色移动和水流模拟另行验证。
 
 ```sh
-cargo test --locked -p craftverse-engine --test terrain -- --nocapture
+cargo test --locked -p craftverse-engine --test terrain --test ocean -- --nocapture
 cargo run --locked -q -p craftverse-engine --example terrain_sample
 cargo run --locked -q -p craftverse-engine --example climate > climate.svg
+cargo run --locked -q -p craftverse-engine --example bathymetry > bathymetry.svg
 pnpm test:replay
 ```

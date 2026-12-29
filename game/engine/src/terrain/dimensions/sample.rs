@@ -41,23 +41,28 @@ impl BiomeRule {
 impl<'a> Dimension<'a> {
     pub(super) fn select(&self, at: Block, e: Environment) -> Option<&'a BiomeRule> {
         let [x, y, z] = at.0;
-        let matches = || {
-            self.kind
-                .biomes
-                .iter()
-                .filter_map(|id| self.catalog.biomes.get(id))
-                .filter(|b| b.accepts(e))
-        };
-        let priority = matches().map(|b| b.priority).max()?;
-        let candidates = || matches().filter(|b| b.priority == priority);
-        let total: u64 = candidates().map(|b| u64::from(b.weight)).sum();
+        let matches = || self.rules.iter().copied().filter(|b| b.accepts(e));
+        let mut best = matches().next()?;
+        let mut total = 0;
+        for b in matches() {
+            if b.priority > best.priority {
+                best = b;
+                total = 0;
+            }
+            if b.priority == best.priority {
+                total += u64::from(b.weight);
+            }
+        }
+        if total == u64::from(best.weight) {
+            return Some(best);
+        }
         // One draw per habitat patch. No dependency on registry order or other dimensions.
         let mut rank = self.generator.draw(
             515 ^ y.div_euclid(64) as u64,
             x.div_euclid(96),
             z.div_euclid(96),
         ) % total;
-        candidates().find(|b| {
+        matches().filter(|b| b.priority == best.priority).find(|b| {
             if rank < u64::from(b.weight) {
                 true
             } else {
@@ -111,9 +116,9 @@ impl<'a> Dimension<'a> {
                 |m| m.surface,
             ),
             moisture: c.climate.moisture,
-            elevation: y as i32,
+            elevation: y.clamp(i32::MIN as i64, i32::MAX as i64) as i32,
             depth: if cave {
-                (c.height - y) as i32
+                c.height.saturating_sub(y).min(i32::MAX as i64) as i32
             } else {
                 (c.water.unwrap_or(c.height) - c.height) as i32
             },
@@ -121,7 +126,7 @@ impl<'a> Dimension<'a> {
         };
         if cave {
             // Geothermal gradient, local vents and seepage are volumetric.
-            e.temperature = (g.volume(520, at.0) * 440.0 - 130.0) as i32 - y as i32 / 5;
+            e.temperature = (g.volume(520, at.0) * 440.0 - 130.0) as i32 - e.elevation / 5;
             e.moisture = (g.volume(521, at.0) * 1000.0) as i32;
         }
         if habitat == Habitat::Land && c.height < 400 {
@@ -131,7 +136,9 @@ impl<'a> Dimension<'a> {
             e.moisture = (e.moisture - (bias * 390.0) as i32).max(0);
             if dry >= 0.77 && e.temperature >= 200 && e.moisture <= 400 {
                 e.habitat = Habitat::Mesa;
-                if (1..=24).contains(&(c.height - y)) && material == Some(Material::Rock) {
+                if (1..=24).contains(&c.height.saturating_sub(y))
+                    && material == Some(Material::Rock)
+                {
                     material = Some(if y.rem_euclid(8) < 3 {
                         Material::Clay
                     } else {
@@ -223,5 +230,20 @@ impl<'a> Dimension<'a> {
             }
         }
         Some(result)
+    }
+}
+
+impl Dimension<'_> {
+    /// Vertical range across a 193 m cross, used to distinguish local relief
+    /// variants without changing the registered ecological community.
+    pub fn local_relief(&self, x: i64, z: i64) -> Option<i64> {
+        let y = self.surface(x, z)?.at.0[1];
+        let (mut low, mut high) = (y, y);
+        for (dx, dz) in [(-96, 0), (96, 0), (0, -96), (0, 96)] {
+            let h = self.surface(x.checked_add(dx)?, z.checked_add(dz)?)?.at.0[1];
+            low = low.min(h);
+            high = high.max(h);
+        }
+        Some(high - low)
     }
 }

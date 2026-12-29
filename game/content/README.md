@@ -1,0 +1,42 @@
+# 世界模板与群系
+
+[官方配方](world.json) 通过与外部数据包相同的 `Catalog::freeze` 接口注册。配方 v1 和地形生成器 v12 使用不同的版本号。以下命令在仓库根目录运行，只依赖仓库内的公开文件。
+
+```sh
+cargo test --locked -p craftverse-content
+cargo run --locked --release -q -p craftverse-content --example atlas
+pnpm test:replay
+```
+
+[固定样本](tests/fixtures/atlas.json) 每行记录实例 ID、群系 ID、XYZ 和可选地貌变体。种子 42 的标准模板有 73 种自然群系。另测 21 个地貌变体和 1 个空白预设。地貌变体取中心及 XZ 两轴各偏移 96 米的五处地表高差，低于 20 米为平地，20–54 米为丘陵，55 米起为崎岖地形。回放脚本对照原生与 Node WASM 的坐标、环境参数、群系和材料。
+
+## 从模板创建独立世界
+
+```rust
+use craftverse_engine::terrain::{Generator, dimensions::Realm};
+use craftverse_engine::coords::Block;
+
+let catalog = craftverse_content::catalog();
+let id = "save:demo".to_string().try_into().unwrap();
+let realm = Realm::new(id, &catalog, "craftverse:standard", Generator::new(42)).unwrap();
+let home = realm.get("craftverse:home").unwrap();
+let floor = home.surface(36000, 0).unwrap();
+assert_eq!(floor.at, Block([36000, -620, 0]));
+let water = home.sample(Block([36000, -1, 0])).unwrap();
+assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
+```
+
+| 实例                | 算法    | 垂直范围      | 采样语义                                   |
+| ------------------- | ------- | ------------- | ------------------------------------------ |
+| `craftverse:home`   | Terrain | [-1024, 3072) | 地表或海床，水体和洞穴按 XYZ 查询          |
+| `craftverse:below`  | Cavern  | [-256, 256)   | 主空腔底面，熔岩面 Y=-64，无降水           |
+| `craftverse:beyond` | Islands | [-256, 1024)  | 岛面，岛间空域没有地表                     |
+| `craftverse:canvas` | Empty   | [-256, 1024)  | 仅属于 `craftverse:blank` 模板，无自动落点 |
+
+每个世界由宿主分配唯一 ID。同一模板可以声明多个同类型实例。实例的 `salt` 与基础种子异或，0 保留原始种子。用 `scope()` 获取世界及实例 ID，按此隔离区块、编辑和缓存。保存 `recipe()` 的完整 JSON，在加载区块前调用 `verify()` 检查作用域、生成参数和目录快照。版本或依赖不匹配时停止加载，保留原数据。当前仅测试内存区块和配方回放。
+
+## 规则与扩展
+
+宿主提供受信任的包命名空间和 JSON，整批冻结后才能创建世界。类型可以复用引擎提供的算法。群系按 `targets` 注入指定维度，也可由维度的 `biomes` 引用。匹配栖息环境与闭区间后，先取最高优先级，再按稳定 ID 顺序和正权重抽样。温度使用十分之一摄氏度，湿度和区域变化指数取 0–1000。水域深度为整柱水深，洞穴深度从地面向下计算。
+
+[注册测试](tests/catalog.rs) 包含外部维度、权重、乱序注册和多实例示例。当前为引擎数据接口。植被和资源字段只传递配方标识。浏览器装包、角色传送、动态流体和实机渲染尚待接入。

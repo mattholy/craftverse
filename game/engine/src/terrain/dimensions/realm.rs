@@ -1,4 +1,4 @@
-use super::{Catalog, DimensionType, Instance};
+use super::{BiomeRule, Catalog, DimensionType, Instance};
 use crate::{
     WorldBounds,
     registry::StableId,
@@ -20,6 +20,7 @@ pub struct Realm<'a> {
 
 pub struct Dimension<'a> {
     pub(super) catalog: &'a Catalog,
+    pub(super) rules: Vec<&'a BiomeRule>,
     pub(super) kind: &'a DimensionType,
     scope: Scope,
     storage: World,
@@ -64,11 +65,14 @@ impl<'a> Realm<'a> {
             instance: spec.id.clone(),
         };
         let storage = World::new(bounds);
+        // Resolve stable IDs once, outside the voxel sampling loop.
+        let rules = kind.biomes.iter().map(|id| &catalog.biomes[id]).collect();
         self.instances.insert(
             spec.id.clone(),
             Dimension {
                 catalog,
                 kind,
+                rules,
                 scope,
                 storage,
                 generator,
@@ -95,18 +99,22 @@ impl Dimension<'_> {
         &mut self.storage
     }
     pub fn recipe(&self) -> String {
-        serde_json::json!({"world":self.scope.world,"instance":self.scope.instance,"type":self.kind.id,
-            "catalog":self.catalog.manifest(),"generator":self.generator.manifest().unwrap()}).to_string()
+        let generator: serde_json::Value =
+            serde_json::from_str(&self.generator.manifest().unwrap()).unwrap();
+        serde_json::json!({
+            "world": self.scope.world,
+            "instance": self.scope.instance,
+            "type": self.kind.id,
+            "catalog": self.catalog,
+            "generator": generator,
+        })
+        .to_string()
     }
     /// Validate the saved generator before accepting any chunk snapshot.
     pub fn verify(&self, json: &str) -> Result<(), RestoreError> {
         let saved: serde_json::Value =
             serde_json::from_str(json).map_err(|_| RestoreError::InvalidSettings)?;
-        Generator::restore(
-            saved["generator"]
-                .as_str()
-                .ok_or(RestoreError::InvalidSettings)?,
-        )?;
+        Generator::restore(&saved["generator"].to_string())?;
         if saved != serde_json::from_str::<serde_json::Value>(&self.recipe()).unwrap() {
             return Err(RestoreError::InvalidSettings);
         }

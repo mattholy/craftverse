@@ -49,27 +49,41 @@ function compare(native, wasm) {
   assert.equal(wasm.length, native.length, 'extra WASM rows')
 }
 
-const args = ['--locked', '--release', '-p', 'craftverse-engine', '--example', 'replay']
-const cargo = (...args) => execFileSync('cargo', args, { encoding: 'utf8' })
-const rows = (text) =>
-  text
+async function replay(pkg, example) {
+  const args = ['--locked', '--release', '-p', pkg, '--example', example]
+  const cargo = (...args) => execFileSync('cargo', args, { encoding: 'utf8' })
+  const rows = (text) =>
+    text
+      .trim()
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+  const native = rows(cargo('run', '-q', ...args))
+  const build = cargo(
+    'build',
+    ...args,
+    '--target',
+    'wasm32-unknown-unknown',
+    '--message-format=json',
+  )
+  const artifact = build
     .trim()
     .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-const native = rows(cargo('run', '-q', ...args))
-const build = cargo('build', ...args, '--target', 'wasm32-unknown-unknown', '--message-format=json')
-const artifact = build
-  .trim()
-  .split('\n')
-  .map((line) => JSON.parse(line))
-  .find((m) => m.target?.name === 'replay' && m.executable)
-const {
-  instance: { exports: api },
-} = await WebAssembly.instantiate(readFileSync(artifact.executable))
-// Building the trace can grow WASM memory and invalidate an earlier buffer.
-const offset = api.trace_ptr()
-const length = api.trace_len()
-const wasm = rows(new TextDecoder().decode(new Uint8Array(api.memory.buffer, offset, length)))
+    .map((line) => JSON.parse(line))
+    .find((m) => m.target?.name === example && m.executable)
+  const {
+    instance: { exports: api },
+  } = await WebAssembly.instantiate(readFileSync(artifact.executable))
+  // Building the trace can grow WASM memory and invalidate an earlier buffer.
+  const offset = api.trace_ptr()
+  const length = api.trace_len()
+  const wasm = rows(new TextDecoder().decode(new Uint8Array(api.memory.buffer, offset, length)))
+  return { native, wasm }
+}
+const atlas = await replay('craftverse-content', 'atlas')
+assert.deepEqual(atlas.native, atlas.wasm)
+assert.equal(atlas.native.length, 95)
+console.log('Native and WASM agree on 73 natural biomes, 21 relief variants and 1 blank preset')
+const { native, wasm } = await replay('craftverse-engine', 'replay')
 const survey = native.splice(200)
 assert.deepEqual(wasm.splice(200), survey)
 const seas = survey.filter(([type]) => type === 'ocean')
