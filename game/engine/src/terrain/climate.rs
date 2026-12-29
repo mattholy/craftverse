@@ -45,9 +45,16 @@ impl Generator {
         self
     }
 
-    pub(super) fn climate(&self, x: i64, z: i64, height: i64, water_distance: f64) -> Climate {
+    pub(super) fn climate(
+        &self,
+        x: i64,
+        z: i64,
+        height: i64,
+        water_distance: f64,
+        inland: f64,
+    ) -> Climate {
         let sea_temp = 80.0 + 125.0 * self.field(3, x, z, i64::from(self.scales.biome_m) * 4 / 3);
-        let temperature = (sea_temp - 0.065 * height as f64).round() as i32;
+        let mut air = sea_temp - 0.065 * height as f64;
         let gradient =
             (self.relief(x.saturating_add(192), z) - self.relief(x.saturating_sub(192), z)) / 384.0;
         let wind = match self.wind {
@@ -55,7 +62,16 @@ impl Generator {
             Wind::East => -1.0,
         };
         let exposure = (gradient * wind * 1.8).clamp(-1.0, 1.0);
-        let humidity = 1000.0 * self.field(4, x, z, i64::from(self.scales.biome_m));
+        let mut humidity = 1000.0 * self.field(4, x, z, i64::from(self.scales.biome_m));
+        if inland < 2400.0 {
+            let left = self.coast(x.saturating_sub(192), z).inland;
+            let right = self.coast(x.saturating_add(192), z).inland;
+            let onshore = ((right - left) * wind / 384.0).clamp(-1.0, 1.0);
+            let reach = 1.0 - inland.max(0.0) / 2400.0;
+            humidity += reach * (100.0 + 200.0 * onshore);
+            air += (self.water_temp(x, z) - air) * reach * (0.35 + 0.25 * onshore);
+        }
+        let temperature = air.round() as i32;
         let riparian = (160.0 - water_distance.max(0.0)).max(0.0);
         let moisture = (humidity + exposure * 320.0 + riparian)
             .round()
@@ -80,6 +96,47 @@ impl Generator {
             biome,
             tree_line,
             snow_line,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum WaterZone {
+    Frozen,
+    Cold,
+    Temperate,
+    Mild,
+    Warm,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Marine {
+    pub zone: WaterZone,
+    pub deep: bool,
+    /// Tenths of a degree Celsius.
+    pub surface: i32,
+    pub bottom: i32,
+}
+
+impl Generator {
+    fn water_temp(&self, x: i64, z: i64) -> f64 {
+        self.field(410, x, z, i64::from(self.scales.biome_m) * 4) * 380.0 - 50.0
+    }
+    pub(super) fn marine(&self, x: i64, z: i64, depth: i64) -> Marine {
+        let surface = (self.water_temp(x, z).round() as i32).max(-18);
+        let zone = match surface {
+            ..=0 => WaterZone::Frozen,
+            1..=80 => WaterZone::Cold,
+            81..=160 => WaterZone::Temperate,
+            161..=230 => WaterZone::Mild,
+            _ => WaterZone::Warm,
+        };
+        let bottom = surface + (30 - surface) * (depth.min(800) as i32) / 800;
+        Marine {
+            zone,
+            deep: depth >= 200,
+            surface,
+            bottom,
         }
     }
 }

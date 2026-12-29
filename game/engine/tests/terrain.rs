@@ -176,6 +176,7 @@ fn pinned_samples_and_version_gate() {
         include_str!("fixtures/terrain-v7.json"),
         include_str!("fixtures/terrain-v8.json"),
         include_str!("fixtures/terrain-v9.json"),
+        include_str!("fixtures/terrain-v10.json"),
     ]
     .into_iter()
     .enumerate()
@@ -188,7 +189,7 @@ fn pinned_samples_and_version_gate() {
             })
         );
     }
-    verify_fixture(include_str!("fixtures/terrain-v10.json")).unwrap();
+    verify_fixture(include_str!("fixtures/terrain-v11.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(

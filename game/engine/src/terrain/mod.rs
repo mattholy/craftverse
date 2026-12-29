@@ -18,9 +18,9 @@ pub use version::RestoreError;
 mod structures;
 pub use structures::Ruin;
 mod geology;
-pub use climate::{Biome, Climate, Wind};
+pub use climate::{Biome, Climate, Marine, WaterZone, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 10;
+pub const VERSION: u32 = 11;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -39,6 +39,7 @@ pub enum Material {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
+    pub marine: Option<Marine>,
     pub water: Option<i64>,
     pub seabed: Option<Seabed>,
     pub shore: Option<Shore>,
@@ -123,12 +124,13 @@ impl Generator {
             let (height, seabed) = self.seabed(x, z, -coast.inland);
             return Column {
                 height,
+                marine: Some(self.marine(x, z, -height)),
                 seabed: Some(seabed),
                 water: Some(SEA_LEVEL),
                 body: Some(WaterBody::Ocean),
                 shore: None,
                 island: false,
-                climate: self.climate(x, z, SEA_LEVEL, 0.0),
+                climate: self.climate(x, z, SEA_LEVEL, 0.0, coast.inland),
                 surface: Material::Gravel,
             };
         }
@@ -144,9 +146,16 @@ impl Generator {
             }
             _ => coast.grade(raw).round() as i64,
         };
-        let climate = self.climate(x, z, height, bank.map_or(f64::INFINITY, |b| b.distance));
+        let climate = self.climate(
+            x,
+            z,
+            height,
+            bank.map_or(f64::INFINITY, |b| b.distance),
+            coast.inland,
+        );
         Column {
             seabed: None,
+            marine: None,
             shore: coast
                 .shore()
                 .filter(|_| !bank.is_some_and(|b| b.distance <= b.plain)),

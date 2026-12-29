@@ -129,3 +129,50 @@ fn both_delta_arms_reach_sea_on_a_continuous_grade() {
         println!("seed={seed} mouth={mouth} z=-10540/-9940");
     }
 }
+
+#[test]
+fn sea_temperature_and_wind_preserve_the_coast() {
+    use craftverse_engine::terrain::{Scales, Wind};
+    let g = Generator::new(42);
+    let large = g
+        .with_scales(Scales {
+            biome_m: 1440,
+            ..Scales::default()
+        })
+        .unwrap();
+    let mut zones = std::collections::BTreeSet::new();
+    for z in (-32000..32000).step_by(128).chain([-10540, -9940]) {
+        for x in (24000..42000).step_by(128).chain([28035, 28036, 28037]) {
+            let a = g.column(x, z);
+            let b = large.column(x, z);
+            assert_eq!(
+                (a.height, a.water, a.body, a.seabed, a.shore),
+                (b.height, b.water, b.body, b.seabed, b.shore)
+            );
+            if let Some(m) = a.marine {
+                if zones.insert((m.zone, m.deep)) {
+                    println!("x={x} z={z} depth={} {m:?}", -a.height);
+                }
+                if m.deep && m.surface >= 34 {
+                    assert!(m.bottom < m.surface);
+                }
+            }
+        }
+    }
+    assert_eq!(zones.len(), 10);
+    for d in [32, 512, 1200, 2400] {
+        let x = 28036 - d;
+        let a = g.with_wind(Wind::East).column(x, -10240).climate;
+        let b = g.column(x, -10240).climate;
+        println!(
+            "inland={d} onshore={}/{} offshore={}/{}",
+            a.temperature, a.moisture, b.temperature, b.moisture
+        );
+        if d == 32 {
+            assert!(a.moisture > b.moisture && a.temperature != b.temperature);
+        }
+        if d == 2400 {
+            assert_eq!(a.temperature, b.temperature);
+        }
+    }
+}
