@@ -7,9 +7,11 @@
   },
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "dev": "pnpm --filter @craftverse/client dev",
-    "build": "cargo build --workspace --locked && pnpm --filter @craftverse/client build",
+    "dev": "pnpm wasm && pnpm --filter @craftverse/client dev",
+    "build": "cargo build --workspace --locked && pnpm wasm && pnpm --filter @craftverse/client build",
     "check": "cargo check --workspace --locked",
-    "test": "cargo test --workspace --locked"
+    "test": "cargo test --workspace --locked",
+    "wasm": "node scripts/wasm.mjs",
+    "preview": "pnpm --filter @craftverse/client preview"
   }
 }

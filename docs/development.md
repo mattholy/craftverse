@@ -16,3 +16,7 @@
 | `pnpm test` | 运行测试 |
 
 提交 Cargo.lock 和 pnpm-lock.yaml。构建输出、生成的绑定和本地凭据不进仓库。
+
+## 浏览器接口
+
+pnpm wasm 使用仓库固定的 Rust 1.101.0 与 Node.js 24.24.0 生成 engine.wasm 和 engine.js。绑定通过标准 WebAssembly API 检查 cv_abi() 等于 1。变更导出签名或内存约定时同步升级两端的 ABI 号，重新生成并一起发布。修改 Rust 后重跑 pnpm dev。
