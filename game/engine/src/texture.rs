@@ -61,6 +61,41 @@ impl Texture {
     }
 }
 
+/// Box-filtered mip levels from `base` down to 1×1, level 0 first. Each level
+/// only mixes texels of its own tile, so mip sampling can never pull colours
+/// from an adjacent material.
+pub fn mip_chain(base: &Texture) -> Vec<Texture> {
+    let mut levels = vec![base.clone()];
+    while levels.last().is_some_and(|t| t.width > 1 || t.height > 1) {
+        let src = levels.last().unwrap();
+        let width = (src.width / 2).max(1);
+        let height = (src.height / 2).max(1);
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            let y0 = y * src.height / height;
+            let y1 = ((y + 1) * src.height / height).max(y0 + 1);
+            for x in 0..width {
+                let x0 = x * src.width / width;
+                let x1 = ((x + 1) * src.width / width).max(x0 + 1);
+                let mut sum = [0u32; 4];
+                let mut count = 0u32;
+                for sy in y0..y1 {
+                    for sx in x0..x1 {
+                        let at = ((sy * src.width + sx) * 4) as usize;
+                        for (c, channel) in src.rgba[at..at + 4].iter().enumerate() {
+                            sum[c] += u32::from(*channel);
+                        }
+                        count += 1;
+                    }
+                }
+                rgba.extend(sum.map(|s| (s / count) as u8));
+            }
+        }
+        levels.push(Texture::new(width, height, rgba).unwrap());
+    }
+    levels
+}
+
 /// Position in the texture set. Slot 0 is always the placeholder default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TextureSlot(u32);

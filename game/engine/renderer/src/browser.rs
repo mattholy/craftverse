@@ -1,6 +1,7 @@
 use crate::graph::{FRAME, MATERIAL_FRAME, Pass, Stage, schedule};
 use crate::island::{Block, Island};
 use crate::material::{Materials, TILE};
+use craftverse_engine::texture::mip_chain;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
@@ -338,7 +339,7 @@ pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, 
         label: Some("tile sampler"),
         mag_filter: FilterMode::Nearest,
         min_filter: FilterMode::Nearest,
-        mipmap_filter: MipmapFilterMode::Nearest,
+        mipmap_filter: MipmapFilterMode::Linear,
         ..Default::default()
     });
     if let Some(e) = scope.pop().await {
@@ -439,7 +440,8 @@ impl MaterialScene {
                 return Err(format!("贴图尺寸必须为 {TILE}×{TILE}").into());
             }
         }
-        let layers = materials.index.layers();
+        let layers: Vec<Vec<_>> = materials.index.layers().iter().map(mip_chain).collect();
+        let levels = layers[0].len() as u32;
         let tiles = self.device.create_texture(&TextureDescriptor {
             label: Some("material tiles"),
             size: Extent3d {
@@ -447,7 +449,7 @@ impl MaterialScene {
                 height: TILE,
                 depth_or_array_layers: layers.len() as u32,
             },
-            mip_level_count: 1,
+            mip_level_count: levels,
             sample_count: 1,
             dimension: TextureDimension::D2,
             format: TextureFormat::Rgba8Unorm,
@@ -455,29 +457,31 @@ impl MaterialScene {
             view_formats: &[],
             texture_binding_view_dimension: Some(TextureViewDimension::D2Array),
         });
-        for (layer, tile) in layers.iter().enumerate() {
-            self.queue.write_texture(
-                TexelCopyTextureInfo {
-                    texture: &tiles,
-                    mip_level: 0,
-                    origin: Origin3d {
-                        z: layer as u32,
-                        ..Default::default()
+        for (layer, chain) in layers.iter().enumerate() {
+            for (mip, level) in chain.iter().enumerate() {
+                self.queue.write_texture(
+                    TexelCopyTextureInfo {
+                        texture: &tiles,
+                        mip_level: mip as u32,
+                        origin: Origin3d {
+                            z: layer as u32,
+                            ..Default::default()
+                        },
+                        aspect: TextureAspect::All,
                     },
-                    aspect: TextureAspect::All,
-                },
-                &tile.rgba,
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(4 * TILE),
-                    rows_per_image: Some(TILE),
-                },
-                Extent3d {
-                    width: TILE,
-                    height: TILE,
-                    depth_or_array_layers: 1,
-                },
-            );
+                    &level.rgba,
+                    TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(4 * level.width),
+                        rows_per_image: Some(level.height),
+                    },
+                    Extent3d {
+                        width: level.width,
+                        height: level.height,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
         }
         let view = tiles.create_view(&TextureViewDescriptor {
             dimension: Some(TextureViewDimension::D2Array),

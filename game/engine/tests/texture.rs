@@ -1,6 +1,6 @@
 use craftverse_engine::{
     registry::{Registry, Slot, Source, StableId},
-    texture::{IndexError, Texture, TextureError, TextureIndex, TextureSlot},
+    texture::{IndexError, Texture, TextureError, TextureIndex, TextureSlot, mip_chain},
 };
 
 const PACK: Source = Source {
@@ -114,4 +114,57 @@ fn texture_payloads_are_validated() {
         })
     );
     assert!(Texture::new(1, 1, vec![255, 255, 255, 255]).is_ok());
+}
+
+#[test]
+fn mip_levels_halve_the_tile_down_to_one_pixel() {
+    let levels = mip_chain(&solid(10, 20, 30));
+    assert_eq!(
+        levels
+            .iter()
+            .map(|t| (t.width, t.height))
+            .collect::<Vec<_>>(),
+        [(8, 8), (4, 4), (2, 2), (1, 1)]
+    );
+    for level in &levels {
+        assert!(
+            level.rgba.chunks(4).all(|p| p == [10, 20, 30, 255]),
+            "a flat tile stays flat at every level"
+        );
+    }
+    let odd = mip_chain(&Texture::new(3, 3, vec![9; 3 * 3 * 4]).unwrap());
+    assert_eq!(
+        odd.iter().map(|t| (t.width, t.height)).collect::<Vec<_>>(),
+        [(3, 3), (1, 1)]
+    );
+    assert_eq!(odd[1], Texture::new(1, 1, vec![9; 4]).unwrap());
+}
+
+#[test]
+fn mip_averages_stay_inside_one_tile() {
+    // Two-tone checker; every level must be a blend of the two tile colours.
+    let checker = Texture::new(
+        2,
+        2,
+        [
+            [200u8, 0, 0, 255],
+            [40, 0, 0, 255],
+            [40, 0, 0, 255],
+            [200, 0, 0, 255],
+        ]
+        .concat(),
+    )
+    .unwrap();
+    let levels = mip_chain(&checker);
+    assert_eq!(levels[1], Texture::new(1, 1, vec![120, 0, 0, 255]).unwrap());
+    for level in &levels {
+        for pixel in level.rgba.chunks(4) {
+            assert!(
+                (pixel[0] == 200 || pixel[0] == 40 || pixel[0] == 120)
+                    && pixel[1] == 0
+                    && pixel[2] == 0,
+                "mips must not borrow texels from any other tile: {pixel:?}"
+            );
+        }
+    }
 }

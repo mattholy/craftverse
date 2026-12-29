@@ -76,3 +76,52 @@ test('replacing one texture keeps the texture index and block IDs stable', async
   expect(await listing.textContent()).toBe(before)
   await expect.poll(async () => !(await canvas.screenshot()).equals(shot)).toBe(true)
 })
+
+test('a close view keeps pixel edges crisp', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await page.getByRole('button', { name: '近景' }).click()
+  await expect
+    .poll(
+      async () => (await bands(page, { x0: 0.42, x1: 0.58, y0: 0.32, y1: 0.68 })).counts.magenta,
+    )
+    .toBeGreaterThan(20)
+  const canvas = page.getByRole('dialog').locator('canvas')
+  await canvas.screenshot({ path: 'dist/material/t02-near.png' })
+  const shot = await canvas.screenshot()
+  const row = await page.evaluate(
+    async ({ base64 }) => {
+      const bitmap = await globalThis.createImageBitmap(
+        await (await fetch('data:image/png;base64,' + base64)).blob(),
+      )
+      const ctx = new globalThis.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+      ctx.drawImage(bitmap, 0, 0)
+      const y = Math.round(bitmap.height * 0.55)
+      const runs = []
+      for (let x = Math.floor(bitmap.width * 0.42); x < Math.ceil(bitmap.width * 0.58); x++) {
+        const [r, g, b] = ctx.getImageData(x, y, 1, 1).data
+        const band =
+          r > 215 && g < 40 && b > 215 ? 'magenta' : r < 40 && g < 40 && b < 40 ? 'black' : 'other'
+        runs.push(band)
+      }
+      return runs
+    },
+    { base64: shot.toString('base64') },
+  )
+  expect(row.filter((band) => band === 'other')).toEqual([])
+  const sharp = row.some((band, i) => i > 0 && band !== row[i - 1])
+  expect(sharp, 'the checker boundary is an abrupt texel edge').toBe(true)
+})
+
+test('an oblique far view keeps adjacent materials from bleeding', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await page.getByRole('button', { name: '远景' }).click()
+  const region = { x0: 0.05, x1: 0.95, y0: 0.32, y1: 0.62 }
+  await expect.poll(async () => (await bands(page, region)).counts.white).toBeGreaterThan(50)
+  const canvas = page.getByRole('dialog').locator('canvas')
+  await canvas.screenshot({ path: 'dist/material/t02-far.png' })
+  const { counts, unexpected } = await bands(page, region)
+  expect(counts.black).toBeGreaterThan(50)
+  expect(unexpected).toEqual([])
+})
