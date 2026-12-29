@@ -13,6 +13,7 @@ const MAX_CELLS: i128 = 65536;
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum Error {
     InvalidBox,
+    Embedded,
     TooLarge,
     World(WorldError),
 }
@@ -138,3 +139,6 @@ impl Space<'_> {
         Ok(hits)
     }
 }
+
+mod motion;
+pub use motion::Motion;

@@ -79,3 +79,94 @@ fn invalid_or_unloaded_queries_do_not_return_partial_results() {
         Err(Error::InvalidBox)
     );
 }
+
+fn actor(x: i64, y: i64, z: i64) -> Aabb {
+    Aabb::new(
+        Block([x, y, z]),
+        [U / 4, 0, U / 4],
+        [U / 2, 7 * U / 4, U / 2],
+    )
+    .unwrap()
+}
+
+#[test]
+fn fall_slide_and_release_against_tiled_wall() {
+    let (mut world, shapes, [solid, ..]) = scene();
+    for z in 0..10 {
+        world.set(Block([0, -1, z]), Some(solid)).unwrap();
+        for y in 0..3 {
+            world.set(Block([1, y, z]), Some(solid)).unwrap();
+        }
+    }
+    let s = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let land = s.move_body(actor(0, 40, 0), [0, -200 * U, 0], 0).unwrap();
+    assert!(land.grounded);
+    assert_eq!(land.body, actor(0, 0, 0));
+    let slide = s.move_body(land.body, [8 * U, -100, 8 * U], U / 2).unwrap();
+    assert_eq!(slide.moved, [U / 4, 0, 8 * U]);
+    assert_eq!(
+        s.move_body(slide.body, [-U / 4, 0, 0], 0).unwrap().body,
+        actor(0, 0, 8)
+    );
+}
+
+#[test]
+fn diagonal_sweep_hits_isolated_pillar_and_streaming_boundary() {
+    let (mut world, shapes, [solid, ..]) = scene();
+    world.set(Block([0, 0, 0]), Some(solid)).unwrap();
+    let s = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let hit = s
+        .move_body(actor(-12, 0, -12), [24 * U, 0, 24 * U], 0)
+        .unwrap();
+    assert_eq!(hit.moved, [11 * U + U / 4, 0, 24 * U]);
+    assert!(s.overlaps(hit.body).unwrap().is_empty());
+    assert_eq!(
+        s.move_body(actor(14, 0, 4), [20 * U, 0, 0], 0)
+            .unwrap()
+            .moved,
+        [U + U / 4, 0, 0]
+    );
+    assert_eq!(s.move_body(actor(0, 0, 0), [0; 3], 0), Err(Error::Embedded));
+    assert_eq!(
+        s.move_body(actor(0, -1023, 1), [0, -8 * U, 0], 0)
+            .unwrap()
+            .moved,
+        [0, -U, 0]
+    );
+}
+
+#[test]
+fn step_requires_support_and_headroom() {
+    let (mut world, shapes, [solid, slab, _]) = scene();
+    world
+        .edit([
+            (Block([0, -1, 0]), Some(solid)),
+            (Block([1, 0, 0]), Some(slab)),
+        ])
+        .unwrap();
+    let walk = |world: &World| {
+        Space {
+            world,
+            shapes: &shapes,
+        }
+        .move_body(actor(0, 0, 0), [U, -8, 0], U / 2)
+        .unwrap()
+    };
+    let step = walk(&world);
+    assert!(step.stepped && step.grounded);
+    assert_eq!(step.moved, [U, U / 2, 0]);
+    world.set(Block([1, 2, 0]), Some(solid)).unwrap();
+    let blocked = walk(&world);
+    assert!(!blocked.stepped);
+    assert_eq!(blocked.moved, [U / 4, 0, 0]);
+    world.set(Block([1, 2, 0]), None).unwrap();
+    assert!(walk(&world).stepped);
+    world.set(Block([0, -1, 0]), None).unwrap();
+    assert!(!walk(&world).stepped);
+}
