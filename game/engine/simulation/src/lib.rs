@@ -9,9 +9,27 @@ pub struct Scene {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Snapshot {
+    pub player: Player,
     pub tick: u64,
     pub position: u32,
     pub track_length: u32,
+}
+
+/// One tick of movement and look deltas, plus the sampled tool buttons.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Input {
+    pub movement: [i16; 2],
+    pub look: [i16; 2],
+    pub dig: bool,
+    pub place: bool,
+}
+
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Player {
+    pub position: [i64; 2],
+    pub view: [i64; 2],
+    pub digging: bool,
+    pub placing: bool,
 }
 
 pub struct Simulation(Snapshot);
@@ -20,6 +38,7 @@ impl Simulation {
     pub fn new(scene: Scene) -> Option<Self> {
         let track_length = scene.track_length.get();
         (scene.start < track_length).then_some(Self(Snapshot {
+            player: Player::default(),
             tick: 0,
             position: scene.start,
             track_length,
@@ -27,8 +46,31 @@ impl Simulation {
     }
 
     pub fn step(&mut self) {
+        self.step_with(core::iter::empty());
+    }
+
+    pub fn step_with(&mut self, commands: impl IntoIterator<Item = Input>) {
+        let player = &mut self.0.player;
+        let mut sample = Input::default();
+        for command in commands {
+            for (angle, delta) in player.view.iter_mut().zip(command.look) {
+                *angle = angle.saturating_add(i64::from(delta));
+            }
+            sample = command;
+        }
+        // Held controls are sampled once per tick. Missing input is neutral.
+        for (axis, delta) in player.position.iter_mut().zip(sample.movement) {
+            *axis = axis.saturating_add(i64::from(delta));
+        }
+        player.digging = sample.dig;
+        player.placing = sample.place;
         self.0.tick += 1;
         self.0.position = (self.0.position + 1) % self.0.track_length;
+    }
+
+    pub fn clear_buttons(&mut self) {
+        self.0.player.digging = false;
+        self.0.player.placing = false;
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -54,6 +96,7 @@ mod tests {
         assert_eq!(
             sim.snapshot(),
             Snapshot {
+                player: Player::default(),
                 tick: 1,
                 position: 0,
                 track_length: 3

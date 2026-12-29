@@ -1,4 +1,4 @@
-use craftverse_engine::{Engine, FixedClock, Host, Scene, Snapshot};
+use craftverse_engine::{Engine, FixedClock, Host, Input, QueueError, Scene, Snapshot};
 use std::time::Duration;
 
 struct Manual;
@@ -20,6 +20,20 @@ fn running(clock: FixedClock) -> Engine<Manual> {
 
 fn replay(hz: u64) -> Vec<Snapshot> {
     let mut engine = running(FixedClock::default());
+    for tick in (1..=200).rev() {
+        engine
+            .enqueue(
+                tick,
+                1,
+                Input {
+                    movement: [1, -2],
+                    look: [0, 3],
+                    dig: tick % 2 == 0,
+                    ..Input::default()
+                },
+            )
+            .unwrap();
+    }
     let mut previous = Duration::ZERO;
     let mut ticks = Vec::new();
     for frame in 1..=hz * 10 {
@@ -38,6 +52,7 @@ fn replay(hz: u64) -> Vec<Snapshot> {
 fn every_tick_matches_across_frame_rates() {
     let reference = replay(30);
     assert_eq!(reference.len(), 200);
+    assert_eq!(reference[199].player.position, [200, -400]);
     assert_eq!(reference, replay(60));
     assert_eq!(reference, replay(120));
 }
@@ -74,4 +89,38 @@ fn paused_frames_are_ignored_and_extreme_stalls_stay_bounded() {
     assert_eq!(report.steps, 2);
     assert!(report.dropped_ticks > u128::from(u64::MAX));
     assert_eq!(engine.snapshot().unwrap().tick, 2);
+}
+
+#[test]
+fn sequence_controls_order_and_duplicate_cannot_replace_original() {
+    let mut engine = running(FixedClock::default());
+    let first = Input {
+        movement: [1, 0],
+        look: [2, 3],
+        dig: true,
+        ..Input::default()
+    };
+    let last = Input {
+        movement: [0, -1],
+        look: [1, -1],
+        place: true,
+        ..Input::default()
+    };
+    engine.enqueue(1, 2, last).unwrap();
+    engine.enqueue(1, 1, first).unwrap();
+    assert_eq!(engine.enqueue(1, 2, first), Err(QueueError::Duplicate));
+    engine.step().unwrap();
+    assert_eq!(engine.enqueue(1, 3, first), Err(QueueError::Expired));
+    let player = engine.snapshot().unwrap().player;
+    assert_eq!(player.position, [0, -1]);
+    assert_eq!(player.view, [3, 2]);
+    assert!(player.placing && !player.digging);
+    engine.enqueue(2, 1, first).unwrap();
+    engine.pause().unwrap();
+    assert_eq!(engine.enqueue(2, 2, last), Err(QueueError::Inactive));
+    engine.resume().unwrap();
+    engine.step().unwrap();
+    let after = engine.snapshot().unwrap().player;
+    assert_eq!(after.position, player.position);
+    assert!(!after.placing && !after.digging);
 }

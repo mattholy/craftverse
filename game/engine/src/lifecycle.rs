@@ -1,9 +1,11 @@
 use crate::{EngineError, FixedClock, Host, Renderer, Scene, SceneStore, Simulation, Snapshot};
+use crate::{Input, QueueError, input::Commands};
 
 pub struct Engine<H: Host> {
     state: State<H::Registration>,
     host: H,
     clock: FixedClock,
+    commands: Commands,
 }
 
 enum State<R> {
@@ -19,6 +21,7 @@ impl<H: Host> Engine<H> {
 
     pub fn with_clock(host: H, clock: FixedClock) -> Self {
         Self {
+            commands: Commands::default(),
             clock,
             host,
             state: State::Created,
@@ -60,11 +63,26 @@ impl<H: Host> Engine<H> {
         Ok(report)
     }
 
+    pub fn enqueue(&mut self, tick: u64, sequence: u32, input: Input) -> Result<(), QueueError> {
+        let State::Running(sim, _) = &self.state else {
+            return Err(QueueError::Inactive);
+        };
+        self.commands
+            .push(sim.snapshot().tick, tick, sequence, input)
+    }
+
+    pub fn clear_inputs(&mut self) {
+        self.commands = Commands::default();
+        if let State::Running(sim, _) | State::Paused(sim) = &mut self.state {
+            sim.clear_buttons();
+        }
+    }
+
     pub fn step(&mut self) -> Result<(), EngineError> {
         let State::Running(sim, _) = &mut self.state else {
             return Err(EngineError::InvalidTransition);
         };
-        sim.step();
+        sim.step_with(self.commands.drain_tick(sim.snapshot().tick + 1));
         Ok(())
     }
 
@@ -81,6 +99,7 @@ impl<H: Host> Engine<H> {
         }
         if let State::Running(sim, _) = std::mem::replace(&mut self.state, State::Created) {
             self.state = State::Paused(sim);
+            self.clear_inputs();
         }
         Ok(())
     }

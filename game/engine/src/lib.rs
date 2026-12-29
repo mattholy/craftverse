@@ -37,3 +37,7 @@ pub use error::{EngineError, Recovery};
 
 mod clock;
 pub use clock::{FixedClock, FrameReport};
+
+mod input;
+pub use craftverse_simulation::{Input, Player};
+pub use input::QueueError;

@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { expect, it } from 'vitest'
+import { bindControls, Controls } from './controls'
+
+function pad(axes: number[], ...pressed: number[]) {
+  return {
+    mapping: 'standard' as const,
+    connected: true,
+    index: 0,
+    axes,
+    buttons: Array.from({ length: 8 }, (_, i) => ({
+      pressed: pressed.includes(i),
+      touched: false,
+      value: 0,
+    })),
+  }
+}
+const neutral = { movement: [0, 0], look: [0, 0], dig: false, place: false }
+
+it('maps desktop and standard gamepad controls to equivalent tick samples', () => {
+  const controls = new Controls()
+  const dispose = bindControls(window, controls)
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }))
+  window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
+  controls.mouse(12, -25)
+  controls.mouse(38, -25)
+  const desktop = controls.sample(pad([0.08, 0, 0, 0]))
+  expect(desktop).toEqual({ ...neutral, movement: [-100, 100], look: [50, -50], dig: true })
+  expect(controls.sample().look).toEqual([0, 0])
+  expect(controls.sample(pad([-1, -1, 0.5, -0.5], 7))).toEqual(desktop)
+  expect(controls.source).toBe('gamepad')
+  expect(controls.sample(null)).toEqual(neutral)
+  window.dispatchEvent(new MouseEvent('mousedown', { button: 2 }))
+  expect(controls.sample().place).toBe(true)
+  window.dispatchEvent(new Event('blur'))
+  expect(controls.sample()).toEqual(neutral)
+  dispose()
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }))
+  expect(controls.sample()).toEqual(neutral)
+})
+
+it('ignores held triggers until release after switching and clears disconnected pads', () => {
+  const controls = new Controls()
+  const held = pad([1, 1, 0, 0], 6)
+  expect(controls.sample(held).place).toBe(true)
+  controls.key('KeyD', true)
+  expect(controls.sample(held)).toEqual({ ...neutral, movement: [100, 0] })
+  expect(controls.source).toBe('desktop')
+  controls.sample(pad([]))
+  expect(controls.sample(held).movement).toEqual([100, -100])
+  expect(controls.sample({ ...held, connected: false })).toEqual(neutral)
+  expect(controls.sample()).toEqual(neutral)
+})
+
+it('allows a new gamepad action after a neutral poll and desktop input', () => {
+  const controls = new Controls()
+  controls.sample(pad([], 7))
+  controls.sample(pad([]))
+  controls.key('KeyS', true)
+  expect(controls.sample(pad([])).movement).toEqual([0, -100])
+  expect(controls.sample(pad([], 6))).toEqual({ ...neutral, place: true })
+  controls.reset()
+  expect(controls.sample(pad([], 6))).toEqual(neutral)
+})
