@@ -54,6 +54,7 @@ pub mod lighting;
 pub mod mesh;
 pub mod physics;
 pub mod registry;
+pub mod schedule;
 pub mod streaming;
 pub mod terrain;
 pub mod texture;
