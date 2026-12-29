@@ -56,3 +56,41 @@ fn lazy_section_matches_dense_storage() {
     }
     assert_eq!(section.payload_bytes(), 0);
 }
+
+#[test]
+fn packed_indices_span_words_and_shrink_back_to_uniform() {
+    use craftverse_engine::world::Cell;
+    let mut section = SectionData::default();
+    let variants = materials(VOLUME);
+    let dense = VOLUME * size_of::<Cell>();
+    for i in 0..VOLUME {
+        section.set(local(i), Some(variants[0]));
+    }
+    let uniform = section.payload_bytes();
+    assert_eq!(section.bits_per_cell(), 0);
+    for (i, &variant) in variants.iter().enumerate().skip(1) {
+        section.set(local(i), Some(variant));
+        if i.is_power_of_two() {
+            assert_eq!(section.bits_per_cell(), i.ilog2() as usize + 1);
+            if i == 1 {
+                println!(
+                    "dense={dense} uniform={uniform} two={} bytes",
+                    section.payload_bytes()
+                );
+                assert!(section.payload_bytes() < dense);
+            }
+        }
+    }
+    for i in (1..VOLUME).rev() {
+        assert_eq!(section.set(local(i), Some(variants[0])), Some(variants[i]));
+        assert_eq!(
+            section.bits_per_cell(),
+            i.next_power_of_two().ilog2() as usize
+        );
+    }
+    assert_eq!(section.payload_bytes(), uniform);
+    for i in 0..VOLUME {
+        assert_eq!(section.set(local(i), None), Some(variants[0]));
+    }
+    assert_eq!(section.payload_bytes(), 0);
+}
