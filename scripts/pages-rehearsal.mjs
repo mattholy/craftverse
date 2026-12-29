@@ -127,10 +127,17 @@ async function verify(browser, url, { manifest }) {
 
 const history = new Map()
 let latest = ''
+const receipts = new Map()
 let active
 const adapter = {
   async publish({ target, key, site, account, token, project, releaseId, manifestHash }) {
-    if (releaseId) assert.deepEqual([releaseId, manifestHash], [next.id, next.hash])
+    if (releaseId) {
+      const receipt = receipts.get(releaseId)
+      if (receipt) {
+        assert.deepEqual(receipt, { key, manifestHash })
+        return 'duplicate'
+      }
+    }
     assert.ok(
       account === env.CLOUDFLARE_ACCOUNT_ID &&
         token === env.CLOUDFLARE_API_TOKEN &&
@@ -140,6 +147,7 @@ const adapter = {
     if (target === 'production' && key < latest) return 'stale'
     history.set(key, site)
     if (target === 'preview') return serve(() => site)
+    if (releaseId) receipts.set(releaseId, { key, manifestHash })
     latest = key
     active = site
     return 'published'
@@ -206,12 +214,15 @@ try {
   const publish = () => deploy(published, second, env, adapter)
   async function update(event) {
     published = event
-    next.id = event.id
-    next.hash = event.hash
+
     await assert.rejects(deploy(event, second, { ...env, PAGES_PROJECT: '' }, adapter), /Missing/)
     assert.equal(active, history.get(previous.tag))
     const results = await Promise.all([publish(), publish()])
     assert.deepEqual(results, ['published', 'duplicate'])
+    if (event.id) {
+      assert.deepEqual(receipts.get(event.id), { key: event.tag, manifestHash: event.hash })
+      await assert.rejects(deploy({ ...event, hash: 'tampered' }, second, env, adapter))
+    }
     return { pages: results, retriedAfter: 'missing project' }
   }
   if (process.env.CV_MATRIX === '1') {

@@ -74,7 +74,7 @@ print((zipfile.ZipFile(p).read("build.json") if p.endswith(".zip") else tarfile.
   }
   for (const entry of entries) {
     const path = root + entry.file
-    const actual = { size: statSync(path).size, checksum: await checksum(path) }
+    const actual = { role: entry.role, size: statSync(path).size, checksum: await checksum(path) }
     if (entry.digest) {
       const index = JSON.parse(execFileSync('tar', ['-xOf', path, 'index.json']))
       actual.digest = index.manifests[0].digest
@@ -143,9 +143,9 @@ print((zipfile.ZipFile(p).read("build.json") if p.endswith(".zip") else tarfile.
   )
   assert.deepEqual(uploaded, roles)
   assert.throws(() => prepare(request, history), /Locked/)
-  assert.equal(event.hash, digest(JSON.stringify(manifest)))
-  const results = await update(event)
   write('manifest.json', manifest)
+  assert.equal(event.hash, digest(readFileSync(root + 'manifest.json')))
+  const results = await update(event)
   writeFileSync(
     root + 'SHA256SUMS',
     entries.map((e) => e.checksum + '  ' + e.file).join('\n') + '\n',

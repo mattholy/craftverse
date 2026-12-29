@@ -31,6 +31,9 @@ export function verify(draft, manifest, read, mode) {
     manifest.sample !== true ||
     manifest.version !== draft.version ||
     manifest.sha !== draft.sha ||
+    manifest.site?.version !== draft.version ||
+    manifest.site?.sha !== draft.sha ||
+    new Set(manifest.items.map((item) => item.file)).size !== roles.length ||
     manifest.items.length !== roles.length
   )
     throw new Error('Invalid sample manifest')
@@ -47,6 +50,7 @@ export function verify(draft, manifest, read, mode) {
     const actual = read(item.file)
     if (
       !actual ||
+      actual.role !== role ||
       actual.size !== item.size ||
       actual.checksum !== item.checksum ||
       (['client', 'server'].includes(role) &&
@@ -59,7 +63,7 @@ export function verify(draft, manifest, read, mode) {
 export function publish(draft, manifest, read, upload, mode) {
   if (draft.status !== 'draft') throw new Error('Locked release')
   verify(draft, manifest, read, mode)
-  const hash = digest(JSON.stringify(manifest))
+  const hash = digest(JSON.stringify(manifest, null, 2) + '\n')
   if (draft.hash && draft.hash !== hash) throw new Error('Changed draft')
   draft.hash = hash
   for (const role of roles) {
