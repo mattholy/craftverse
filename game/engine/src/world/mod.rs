@@ -18,3 +18,6 @@ pub type Cell = Option<Voxel>;
 
 mod section;
 pub use section::SectionData;
+
+mod chunk;
+pub use chunk::{Chunk, ChunkPos, PendingSave, Phase, World, WorldError};

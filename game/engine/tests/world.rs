@@ -94,3 +94,50 @@ fn packed_indices_span_words_and_shrink_back_to_uniform() {
     }
     assert_eq!(section.payload_bytes(), 0);
 }
+
+use craftverse_engine::{
+    coords::Block,
+    world::{ChunkPos, Phase, World, WorldError},
+};
+
+fn ready(world: &mut World, pos: ChunkPos) {
+    world.request(pos).unwrap();
+    world.begin_generation(pos).unwrap();
+    world.finish_generation(pos).unwrap();
+}
+
+#[test]
+fn dirty_chunks_survive_save_failure_and_unload_only_after_confirmation() {
+    let mut world = World::default();
+    let block = Block([-1, -17, 16]);
+    let pos = ChunkPos(-1, 1);
+    assert_eq!(world.phase(pos), Phase::Unloaded);
+    assert!(world.get(block).is_err());
+    world.request(pos).unwrap();
+    assert_eq!(world.phase(pos), Phase::Requested);
+    assert!(world.finish_generation(pos).is_err());
+    world.begin_generation(pos).unwrap();
+    assert_eq!(world.phase(pos), Phase::Generating);
+    assert!(world.set(block, None).is_err());
+    world.finish_generation(pos).unwrap();
+    world.set(block, None).unwrap();
+    assert_eq!(world.phase(pos), Phase::Ready);
+    let cell = Some(materials(1)[0]);
+    world.set(block, cell).unwrap();
+    assert_eq!(
+        world.unload(pos),
+        Err(WorldError::WrongPhase(pos, Phase::Dirty))
+    );
+    let pending = world.begin_save(pos).unwrap();
+    assert_eq!(pending.chunk().phase(), Phase::Saving);
+    assert_eq!(pending.chunk().sections().next().unwrap().0, -2);
+    drop(pending); // storage failed before confirmation
+    assert_eq!(world.get(block), Ok(cell));
+    assert!(world.unload(pos).is_err());
+    world.begin_save(pos).unwrap().confirm();
+    world.unload(pos).unwrap();
+    assert_eq!(world.phase(pos), Phase::Unloaded);
+    ready(&mut world, pos);
+    assert_eq!(world.get(block), Ok(None));
+    assert!(world.set(Block([-1, 3072, 16]), cell).is_err());
+}
