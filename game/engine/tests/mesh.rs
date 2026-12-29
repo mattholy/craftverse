@@ -1,6 +1,10 @@
 use craftverse_engine::{
     coords::{Block, Local, Section},
-    mesh::{Face, MeshCache, Quad, Surface, merge_quads, section_mesh, section_quads},
+    mesh::{
+        Face, FarCache, FramePlan, Frustum, Level, MeshCache, Pose, Quad, Surface, TileKey,
+        ViewPlanner, cull, merge_quads, screen_px, section_aabb, section_mesh, section_quads,
+        select_level, select_stable,
+    },
     registry::{BlockState, Brightness, Facing, Registry, RuntimeId, StableId},
     world::{Cell, SectionData, Voxel},
 };
@@ -343,3 +347,190 @@ fn border_edit_marks_both_sides_for_rebuild() {
     assert!(cache.ensure(Section([-1, 0, 0]), 2, &west, flags, |_| None));
     assert!(cache.ensure(Section([0, 0, 0]), 2, &east, flags, |_| None));
 }
+
+fn pose_at(origin: [f32; 3], yaw: f32) -> Pose {
+    Pose {
+        origin,
+        yaw,
+        pitch: 0.0,
+        fov_y: std::f32::consts::FRAC_PI_2,
+        aspect: 1.0,
+        near: 0.1,
+        far: 256.0,
+    }
+}
+
+fn candidates(keys: impl IntoIterator<Item = (i64, i64, i64)>) -> Vec<(Section, usize)> {
+    keys.into_iter()
+        .map(|(x, y, z)| (Section([x, y, z]), 64))
+        .collect()
+}
+
+#[test]
+fn frustum_culls_behind_and_keeps_ahead() {
+    let pose = pose_at([0.0, 8.0, 8.0], 0.0); // look +X
+    let items = candidates([(0, 0, 0), (1, 0, 0), (2, 0, 0), (-1, 0, 0)]);
+    let visible = cull(pose, items.iter().copied());
+    let keys: Vec<_> = visible.iter().map(|(s, _)| s.0).collect();
+    assert!(keys.contains(&[1, 0, 0]) || keys.contains(&[2, 0, 0]));
+    // The section entirely behind the camera must be rejected.
+    let frustum = Frustum::from_pose(pose);
+    let (min, max) = section_aabb(Section([-2, 0, 0]));
+    assert!(!frustum.intersects_aabb(min, max));
+    let (min, max) = section_aabb(Section([2, 0, 0]));
+    assert!(frustum.intersects_aabb(min, max));
+}
+
+#[test]
+fn upload_budget_is_never_exceeded() {
+    let items = candidates((0..8).map(|i| (i, 0, 0)));
+    let mut planner = ViewPlanner::new(128); // two sections per frame
+    let pose = pose_at([0.0, 8.0, 8.0], 0.0);
+    let visible = cull(pose, items.iter().copied());
+    let mut plans = Vec::new();
+    for _ in 0..8 {
+        let plan = planner.frame(&visible);
+        assert!(plan.upload_bytes <= 128);
+        plans.push(plan);
+    }
+    let total_upload: usize = plans.iter().map(|p| p.upload_bytes).sum();
+    assert_eq!(total_upload, visible.len() * 64);
+    assert!(plans.iter().all(|p| p.missing == 0 || p.upload_bytes > 0));
+}
+
+#[test]
+fn fixed_path_metrics_repeat_exactly() {
+    let items = candidates((0..4).flat_map(|x| (0..4).map(move |z| (x, 0, z))));
+    let run = || {
+        let mut planner = ViewPlanner::new(192);
+        let mut log = Vec::new();
+        for step in 0..12 {
+            let yaw = (step as f32) * 0.4;
+            let visible = cull(pose_at([8.0, 8.0, 8.0], yaw), items.iter().copied());
+            let plan = planner.frame(&visible);
+            log.push((
+                plan.visible,
+                plan.draw.len(),
+                plan.upload.len(),
+                plan.upload_bytes,
+                plan.missing,
+            ));
+        }
+        log
+    };
+    let first = run();
+    let second = run();
+    assert_eq!(first, second);
+    assert!(first.iter().all(|(_, _, _, bytes, _)| *bytes <= 192));
+    // Path visits more than one orientation, so uploads are spread across frames.
+    assert!(first.iter().any(|(_, _, up, _, _)| *up > 0));
+}
+
+#[test]
+fn turning_around_refills_without_long_holes() {
+    // Eight sections east, then a 180° turn to eight sections west.
+    let east = candidates((1..=8).map(|x| (x, 0, 0)));
+    let west = candidates((-8..0).map(|x| (x, 0, 0)));
+    let mut planner = ViewPlanner::new(64); // one section per frame
+    let look_east = pose_at([0.0, 8.0, 8.0], 0.0);
+    let look_west = pose_at([0.0, 8.0, 8.0], std::f32::consts::PI);
+    let mut hole_frames: Vec<usize> = Vec::new();
+
+    for _ in 0..8 {
+        let visible = cull(look_east, east.iter().copied());
+        let plan = planner.frame(&visible);
+        hole_frames.push(plan.missing);
+    }
+    // One upload per frame: holes shrink 7..=0 and the last frame is complete.
+    assert_eq!(*hole_frames.last().unwrap(), 0);
+    assert_eq!(hole_frames.first(), Some(&7));
+
+    hole_frames.clear();
+    for frame in 0..8 {
+        let visible = cull(look_west, west.iter().copied());
+        let plan = planner.frame(&visible);
+        hole_frames.push(plan.missing);
+        // After the first upload frame the hole count must shrink every frame.
+        if frame > 0 {
+            assert!(hole_frames[frame] < hole_frames[frame - 1] || hole_frames[frame] == 0);
+        }
+    }
+    assert_eq!(*hole_frames.last().unwrap(), 0);
+    // No section stayed missing longer than the 8-frame refill window.
+    assert!(hole_frames.iter().all(|m| *m < 8));
+}
+
+#[test]
+fn section_aabb_matches_block_extent() {
+    let (min, max) = section_aabb(Section([-1, 2, 3]));
+    assert_eq!(min, [-16.0, 32.0, 48.0]);
+    assert_eq!(max, [0.0, 48.0, 64.0]);
+}
+
+const VIEW_H: f32 = 720.0;
+const FOV_Y: f32 = std::f32::consts::FRAC_PI_2;
+const MAX_ERR: f32 = 16.0;
+const MIN_FEATURE_PX: f32 = 4.0;
+
+#[test]
+fn lod_refines_near_and_coarsens_far() {
+    let near = select_level(20.0, 16.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    let mid = select_level(2000.0, 16.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    let far = select_level(8000.0, 16.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    assert_eq!(near, Level::Voxel);
+    assert!(mid > near, "mid={mid:?} should be coarser than near");
+    assert!(far >= mid, "far={far:?} should not be finer than mid");
+}
+
+#[test]
+fn large_buildings_stay_finer_than_ground() {
+    // Ground can coarsen; a 32-block building must keep a finer level.
+    let distance = 2000.0;
+    let ground = select_level(distance, 256.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    let building = select_level(distance, 32.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    let canopy = select_level(distance, 12.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    assert!(building < ground, "building={building:?} ground={ground:?}");
+    assert!(canopy <= building);
+}
+
+#[test]
+fn floating_bridge_stays_visible_at_its_level() {
+    // A bridge span is only a few blocks thick — treat it as a 4-block feature.
+    let level = select_level(300.0, 4.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    assert!(
+        level <= Level::Tile,
+        "bridge span must not vanish into Overview/Horizon, got {level:?}"
+    );
+    let px = screen_px(4.0, 300.0, VIEW_H, FOV_Y);
+    assert!(px >= MIN_FEATURE_PX);
+}
+
+#[test]
+fn cave_mouth_keeps_a_fine_enough_level() {
+    // Cave openings are silhouette-critical holes a few blocks across.
+    let level = select_level(250.0, 6.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    assert!(
+        level <= Level::Tile,
+        "cave mouth must remain representable, got {level:?}"
+    );
+    // A coarser level would drop the hole.
+    let coarse = screen_px(Level::Overview.step(), 250.0, VIEW_H, FOV_Y);
+    assert!(
+        coarse > MAX_ERR,
+        "Overview step is too coarse at this range"
+    );
+}
+
+#[test]
+fn terrain_cohort_from_4km_still_splits_by_feature() {
+    // The 4 km ridge lab range: ground, canopy and a large keep.
+    let distance = 3500.0;
+    let ridge = select_level(distance, 512.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    let keep = select_level(distance, 48.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    assert!(ridge >= Level::Overview);
+    assert!(
+        keep <= Level::Overview,
+        "keep silhouette must survive at 4 km, got {keep:?}"
+    );
+}
+
