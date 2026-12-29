@@ -57,7 +57,10 @@ export class TerrainPool {
       slot.stop = () => finish(new DOMException('Closed', 'AbortError'))
       const fallback = () => {
         clearTimeout(timer)
-        slot.worker?.terminate()
+        if (slot.worker) {
+          slot.worker.onmessage = slot.worker.onerror = slot.worker.onmessageerror = null
+          slot.worker.terminate()
+        }
         slot.worker = undefined
         // Yield between sections even on hosts without workers.
         timer = setTimeout(() => {

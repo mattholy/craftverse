@@ -4,7 +4,7 @@ export interface Job {
   x: bigint
   y: bigint
   z: bigint
-  kind: 'section'
+  kind: 'section' | 'horizon'
 }
 interface TerrainExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory
@@ -26,7 +26,14 @@ export function generator(module: WebAssembly.Module) {
       throw new RangeError('Invalid terrain request')
     const ptr = api.cv_name()
     new Uint8Array(api.memory.buffer, ptr, name.length).set(name)
-    const count = api.cv_generate(name.length, job.seed, job.x, job.y, job.z, 0)
+    const count = api.cv_generate(
+      name.length,
+      job.seed,
+      job.x,
+      job.y,
+      job.z,
+      job.kind === 'section' ? 0 : 1,
+    )
     if (!count) throw new Error('Invalid dimension or coordinates')
     const output = api.cv_output()
     return new Int32Array(api.memory.buffer, output, count).slice()

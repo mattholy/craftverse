@@ -169,6 +169,22 @@ impl<'a> Dimension<'a> {
         }
     }
 
+    /// The outdoor top for distant views, including liquid or frozen cover.
+    pub fn exposed(&self, x: i64, z: i64) -> Option<Sample<'a>> {
+        match self.kind.algorithm {
+            Algorithm::Terrain => {
+                let c = self.generator.column(x, z);
+                let at = Block([x, c.water.unwrap_or(c.height), z]);
+                self.contains(at).then(|| self.ground(at, c))
+            }
+            Algorithm::Cavern => {
+                let y = self.cavern_floor(x, z).0.max(self.kind.lava_level?);
+                self.sample(Block([x, y, z]))
+            }
+            _ => self.surface(x, z),
+        }
+    }
+
     pub fn surface(&self, x: i64, z: i64) -> Option<Sample<'a>> {
         if self.kind.algorithm == Algorithm::Islands {
             let (_, top, _) = self.island(x, z)?;

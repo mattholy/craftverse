@@ -38,9 +38,9 @@ const inspecting = ref(false)
 function syncPanel() {
   inspecting.value = location.hash === '#/diagnostics'
   terrain.value = location.hash === '#/terrain'
-  if ((inspecting.value || terrain.value) && !panel.value?.open) panel.value?.showModal()
-  else if (inspecting.value || terrain.value) return
-  else if (panel.value?.open) panel.value.close()
+  if (inspecting.value || terrain.value) {
+    if (!panel.value?.open) panel.value?.showModal()
+  } else if (panel.value?.open) panel.value.close()
 }
 onMounted(() => {
   window.addEventListener('vite:preloadError', recoverChunk)
