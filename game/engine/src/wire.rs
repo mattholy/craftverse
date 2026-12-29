@@ -23,3 +23,47 @@ pub fn decode(bounds: WorldBounds, bytes: &[u8]) -> Option<Block> {
     let block = Block(xyz);
     bounds.contains(block).then_some(block)
 }
+
+/// One replaceable position channel per admitted session and entity.
+/// The transport supplies the routing metadata separately from the coordinate payload.
+#[derive(Debug)]
+pub struct PositionChannel {
+    session: u64,
+    entity: u64,
+    latest: Option<(u64, Block)>,
+}
+
+impl PositionChannel {
+    pub fn new(session: u64, entity: u64) -> Self {
+        Self {
+            session,
+            entity,
+            latest: None,
+        }
+    }
+
+    pub fn latest(&self) -> Option<(u64, Block)> {
+        self.latest
+    }
+
+    /// Missing sequence numbers need no retransmission. Validate before advancing.
+    pub fn receive(
+        &mut self,
+        bounds: WorldBounds,
+        session: u64,
+        entity: u64,
+        sequence: u64,
+        bytes: &[u8],
+    ) -> bool {
+        if (session, entity) != (self.session, self.entity)
+            || self.latest.is_some_and(|(last, _)| sequence <= last)
+        {
+            return false;
+        }
+        let Some(block) = decode(bounds, bytes) else {
+            return false;
+        };
+        self.latest = Some((sequence, block));
+        true
+    }
+}

@@ -55,3 +55,60 @@ fn signed_heights_round_trip_over_tcp() -> std::io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn position_datagrams_survive_loss_reordering_and_invalid_updates() {
+    let bounds = WorldBounds::default();
+    let mut channel = wire::PositionChannel::new(7, 42);
+    let first = Block([1, -1024, -1]);
+    let latest = Block([2, 3071, -2]);
+    let old = wire::encode(bounds, first).unwrap();
+    let new = wire::encode(bounds, latest).unwrap();
+    assert!(channel.receive(bounds, 7, 42, 0, &old));
+    // Sequence 1 is lost, 2 arrives late, and 3 is duplicated.
+    assert!(channel.receive(bounds, 7, 42, 3, &new));
+    assert!(!channel.receive(bounds, 7, 42, 2, &old));
+    assert!(!channel.receive(bounds, 7, 42, 3, &old));
+    assert!(!channel.receive(bounds, 6, 42, 4, &old));
+    assert!(!channel.receive(bounds, 7, 41, 4, &old));
+    for length in 0..old.len() {
+        assert!(!channel.receive(bounds, 7, 42, 4, &old[..length]));
+    }
+    assert!(!channel.receive(bounds, 7, 42, 4, &[0; 25]));
+    let outside =
+        wire::encode(WorldBounds::new(-2048, 4096).unwrap(), Block([0, 3072, 0])).unwrap();
+    assert!(!channel.receive(bounds, 7, 42, 4, &outside));
+    assert_eq!(channel.latest(), Some((3, latest)));
+    assert!(channel.receive(bounds, 7, 42, 4, &old));
+    assert_eq!(channel.latest(), Some((4, first)));
+    let mut rejoined = wire::PositionChannel::new(8, 42);
+    assert!(!rejoined.receive(bounds, 7, 42, 5, &new));
+    assert!(rejoined.receive(bounds, 8, 42, 0, &old));
+}
+
+#[test]
+fn loopback_datagrams_preserve_coordinate_message_boundaries() -> std::io::Result<()> {
+    use std::{net::UdpSocket, time::Duration};
+    let sender = UdpSocket::bind("127.0.0.1:0")?;
+    let receiver = UdpSocket::bind("127.0.0.1:0")?;
+    sender.connect(receiver.local_addr()?)?;
+    receiver.connect(sender.local_addr()?)?;
+    receiver.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let bounds = WorldBounds::default();
+    // Extra space ensures that an oversized datagram cannot masquerade as a valid one.
+    let mut buffer = [0; 25];
+    for y in [-1024, -1, 0, 1, 3071] {
+        let point = Block([1_000_000, y, -1_000_000]);
+        let packet = wire::encode(bounds, point).unwrap();
+        for payload in [&packet[..23], &[0; 25], &packet[..]] {
+            sender.send(payload)?;
+            let size = receiver.recv(&mut buffer)?;
+            assert_eq!(size, payload.len());
+            assert_eq!(
+                wire::decode(bounds, &buffer[..size]),
+                (size == packet.len()).then_some(point)
+            );
+        }
+    }
+    Ok(())
+}
