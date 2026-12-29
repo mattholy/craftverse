@@ -65,3 +65,31 @@ fn island_ring_headland_and_reversed_shores() {
     }
     assert_eq!(types, [true, true]);
 }
+
+#[test]
+fn ocean_transect_crosses_tiles_without_steps() {
+    use craftverse_engine::{WorldBounds, terrain::Seabed};
+    let g = Generator::new(42);
+    let mut ranges = std::collections::BTreeMap::new();
+    let mut previous: Option<i64> = None;
+    for x in 24000..58000 {
+        let c = g.column(x, 0);
+        if let Some(kind) = c.seabed {
+            assert_eq!(c.water, Some(0));
+            assert!(WorldBounds::default().heights().contains(&c.height) && c.height < 0);
+            if let Some(last) = previous {
+                assert!(last.abs_diff(c.height) <= 4, "x={x}");
+            }
+            previous = Some(c.height);
+            let pair = ranges.entry(kind).or_insert((i64::MAX, 0));
+            pair.0 = pair.0.min(-c.height);
+            pair.1 = pair.1.max(-c.height);
+        } else {
+            previous = None;
+        }
+    }
+    println!("seed=42 z=0 x=24000..58000 depths (m) {ranges:?}");
+    assert_eq!(ranges.len(), 5);
+    assert!(ranges[&Seabed::Ridge].0 < ranges[&Seabed::Basin].0);
+    assert!(ranges[&Seabed::Trench].1 > ranges[&Seabed::Basin].1);
+}

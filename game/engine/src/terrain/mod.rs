@@ -6,7 +6,7 @@ use crate::{
 };
 
 mod ocean;
-pub use ocean::{Shore, WaterBody};
+pub use ocean::{Seabed, Shore, WaterBody};
 pub const SEA_LEVEL: i64 = 0;
 mod climate;
 mod drainage;
@@ -20,7 +20,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -40,6 +40,7 @@ pub enum Material {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
     pub water: Option<i64>,
+    pub seabed: Option<Seabed>,
     pub shore: Option<Shore>,
     pub island: bool,
     pub body: Option<WaterBody>,
@@ -119,9 +120,10 @@ impl Generator {
     pub fn column(&self, x: i64, z: i64) -> Column {
         let coast = self.coast(x, z);
         if coast.inland < 0.0 {
-            let height = (coast.inland / 8.0).floor().max(-480.0) as i64;
+            let (height, seabed) = self.seabed(x, z, -coast.inland);
             return Column {
                 height,
+                seabed: Some(seabed),
                 water: Some(SEA_LEVEL),
                 body: Some(WaterBody::Ocean),
                 shore: None,
@@ -140,6 +142,7 @@ impl Generator {
         };
         let climate = self.climate(x, z, height, bank.map_or(f64::INFINITY, |b| b.distance));
         Column {
+            seabed: None,
             shore: coast.shore(),
             island: coast.island,
             body: bank.filter(|b| b.distance <= 0.0).map(|b| {
