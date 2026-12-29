@@ -6,7 +6,7 @@ use crate::{
 };
 
 mod ocean;
-pub use ocean::WaterBody;
+pub use ocean::{Shore, WaterBody};
 pub const SEA_LEVEL: i64 = 0;
 mod climate;
 mod drainage;
@@ -20,7 +20,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -40,6 +40,8 @@ pub enum Material {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
     pub water: Option<i64>,
+    pub shore: Option<Shore>,
+    pub island: bool,
     pub body: Option<WaterBody>,
     pub climate: Climate,
     pub height: i64,
@@ -122,6 +124,8 @@ impl Generator {
                 height,
                 water: Some(SEA_LEVEL),
                 body: Some(WaterBody::Ocean),
+                shore: None,
+                island: false,
                 climate: self.climate(x, z, SEA_LEVEL, 0.0),
                 surface: Material::Gravel,
             };
@@ -136,6 +140,8 @@ impl Generator {
         };
         let climate = self.climate(x, z, height, bank.map_or(f64::INFINITY, |b| b.distance));
         Column {
+            shore: coast.shore(),
+            island: coast.island,
             body: bank.filter(|b| b.distance <= 0.0).map(|b| {
                 if b.lake {
                     WaterBody::Lake
@@ -151,7 +157,11 @@ impl Generator {
             } else if bank.is_some_and(|b| b.distance <= b.plain) {
                 Material::Silt
             } else {
-                climate.cover()
+                match coast.shore() {
+                    Some(Shore::Beach) => Material::Sand,
+                    Some(Shore::Cliff) => Material::Rock,
+                    None => climate.cover(),
+                }
             },
         }
     }

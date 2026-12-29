@@ -22,3 +22,46 @@ fn open_sea_is_distinct_from_closed_basins() {
         }
     }
 }
+
+#[test]
+fn island_ring_headland_and_reversed_shores() {
+    use craftverse_engine::terrain::{Material, Shore};
+    let g = Generator::new(42);
+    let sea = |x, z| g.column(x, z).body == Some(WaterBody::Ocean);
+    assert!(g.column(35200, 9600).island);
+    for d in -2000..=2000 {
+        for s in [-2000, 2000] {
+            assert!(sea(35200 + d, 9600 + s) && sea(35200 + s, 9600 + d));
+        }
+    }
+    let tip = (20000..36000).find(|&x| sea(x, 4800)).unwrap() - 1;
+    assert!((18000..=tip).all(|x| !sea(x, 4800)));
+    assert!(sea(tip - 300, 3200) && sea(tip - 300, 6400));
+    let mut types = [false; 2];
+    for z in (-16000..16000).step_by(512) {
+        let edge = (16000..36000).find(|&x| sea(x, z)).unwrap();
+        let sample = |x| g.column(x, z);
+        let profile: Vec<_> = (edge - 96..edge + 32).map(sample).collect();
+        assert!(
+            profile
+                .iter()
+                .rev()
+                .copied()
+                .eq((edge - 96..edge + 32).rev().map(sample))
+        );
+        for c in profile {
+            if let Some(shore) = c.shore {
+                types[shore as usize] = true;
+                assert_eq!(
+                    c.surface,
+                    if shore == Shore::Beach {
+                        Material::Sand
+                    } else {
+                        Material::Rock
+                    }
+                );
+            }
+        }
+    }
+    assert_eq!(types, [true, true]);
+}
