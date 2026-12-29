@@ -5,3 +5,14 @@
 使用 corepack pnpm 或安装 pnpm 10.34.10。在根目录运行 pnpm install --frozen-lockfile。
 
 安装 rustup 后在根目录执行 rustup show active-toolchain，按 rust-toolchain.toml 安装精确版本、rustfmt、Clippy 和 WASM 目标。
+
+## 根目录命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm dev` | 启动客户端开发服务器 |
+| `pnpm build` | 构建原生目标和客户端 |
+| `pnpm check` | 执行静态检查 |
+| `pnpm test` | 运行测试 |
+
+提交 Cargo.lock 和 pnpm-lock.yaml。构建输出、生成的绑定和本地凭据不进仓库。

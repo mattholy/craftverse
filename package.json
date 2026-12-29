@@ -2,6 +2,14 @@
   "name": "craftverse",
   "private": true,
   "type": "module",
-  "engines": { "node": "24.24.0" },
-  "packageManager": "pnpm@10.34.10"
+  "engines": {
+    "node": "24.24.0"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "pnpm --filter @craftverse/client dev",
+    "build": "cargo build --workspace --locked && pnpm --filter @craftverse/client build",
+    "check": "cargo check --workspace --locked",
+    "test": "cargo test --workspace --locked"
+  }
 }
