@@ -6,6 +6,8 @@ use craftverse_engine::{
 };
 use std::{fmt::Write, time::Duration};
 
+#[path = "replay/ocean.rs"]
+mod ocean;
 struct Manual;
 impl Host for Manual {
     type Registration = ();
@@ -73,6 +75,7 @@ fn replay() -> String {
         )
         .unwrap();
     }
+    ocean::survey(&mut output);
     output
 }
 

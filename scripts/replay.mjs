@@ -70,6 +70,22 @@ const {
 const offset = api.trace_ptr()
 const length = api.trace_len()
 const wasm = rows(new TextDecoder().decode(new Uint8Array(api.memory.buffer, offset, length)))
+const survey = native.splice(200)
+assert.deepEqual(wasm.splice(200), survey)
+const seas = survey.filter(([type]) => type === 'ocean')
+assert.equal(seas.length, 10)
+assert.equal(survey.filter(([type]) => type === 'profile').length, 1470)
+console.log('[-40960,40960) step 128 m | seed ocean% dry% largest/ocean% inland_km2')
+for (const [, seed, ocean, dry, largest, inland] of seas) {
+  const percent = (n, total = 640 ** 2) => ((100 * n) / total).toFixed(3)
+  console.log(
+    seed,
+    percent(ocean),
+    percent(dry),
+    percent(largest, ocean),
+    ((inland * 128 ** 2) / 1e6).toFixed(3),
+  )
+}
 compare(native, wasm)
 assert.equal(native[99][fields.indexOf('surface')], 'Snow')
 assert.match(native[199][fields.indexOf('water')], /^Some\(\d+\)$/)

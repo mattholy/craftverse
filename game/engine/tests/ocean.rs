@@ -176,3 +176,45 @@ fn sea_temperature_and_wind_preserve_the_coast() {
         }
     }
 }
+
+#[test]
+fn reversed_sections_match_independent_samples_at_both_mouths_and_shore() {
+    use craftverse_engine::{
+        coords::{Block, Section},
+        registry::{Registry, StableId},
+        terrain::Material,
+        world::Voxel,
+    };
+    let g = Generator::new(42);
+    let names: Vec<_> = (0..32)
+        .map(|n| StableId::try_from(format!("test:m{n}")).unwrap())
+        .collect();
+    let (_, ids) = Registry::default().palette(&names).unwrap();
+    let map = |m: Material| Voxel {
+        id: ids[m as usize],
+        state: None,
+        opaque: m != Material::Water,
+    };
+    for z in [-10540i64, -9940, -10240] {
+        let sections: Vec<_> = (1751..=1753)
+            .flat_map(|x| (-1..=0).map(move |y| Section([x, y, z.div_euclid(16)])))
+            .collect();
+        let forward: Vec<_> = sections
+            .iter()
+            .map(|s| g.section(*s, map).unwrap())
+            .collect();
+        for (&s, a) in sections.iter().zip(forward).rev() {
+            let b = g.section(s, map).unwrap();
+            for x in 0..16 {
+                for y in 0..16 {
+                    for dz in 0..16 {
+                        let at = Block([s.0[0] * 16 + x, s.0[1] * 16 + y, s.0[2] * 16 + dz]);
+                        let local = at.split().1;
+                        assert_eq!(a.get(local), b.get(local));
+                        assert_eq!(a.get(local), g.material(at).map(map));
+                    }
+                }
+            }
+        }
+    }
+}
