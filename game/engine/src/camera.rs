@@ -1,4 +1,7 @@
-use crate::coords::Block;
+use crate::{
+    coords::Block,
+    physics::{Error, Hit, Shape},
+};
 
 /// Keep sub-cell precision independent of the world origin.
 #[derive(Debug, Clone, Copy)]
@@ -30,15 +33,32 @@ impl Camera {
         reach: f64,
         mut solid: impl FnMut(Block) -> bool,
     ) -> Option<Block> {
+        self.trace(direction, reach, |b| {
+            Ok(if solid(b) { Shape::Full } else { Shape::Empty })
+        })
+        .ok()
+        .flatten()
+        .map(|hit| hit.block)
+    }
+
+    pub(crate) fn trace(
+        &self,
+        direction: [f64; 3],
+        reach: f64,
+        mut shape: impl FnMut(Block) -> Result<Shape, Error>,
+    ) -> Result<Option<Hit>, Error> {
+        let max = direction.into_iter().map(f64::abs).fold(0., f64::max);
+        let direction = direction.map(|d| d / max);
         let [x, y, z] = direction;
         let length = x.hypot(y).hypot(z);
         if !length.is_finite() || length == 0.0 || !reach.is_finite() || reach < 0.0 {
-            return None;
+            return Ok(None);
         }
         let mut cell = self.cell;
         let mut next = [f64::INFINITY; 3];
         let mut stride = [f64::INFINITY; 3];
         let mut step = [0; 3];
+        let mut gaps = [0.; 3];
         for (i, d) in direction.into_iter().enumerate() {
             if d == 0.0 {
                 continue;
@@ -50,20 +70,61 @@ impl Camera {
             } else {
                 self.fraction[i]
             };
+            gaps[i] = gap;
             next[i] = if gap == 0.0 { 0.0 } else { gap * stride[i] };
         }
+        let mut enter = 0.0;
+        let mut normal = [0; 3];
         loop {
-            if solid(cell) {
-                return Some(cell);
+            let exit = next[0].min(next[1]).min(next[2]);
+            let hit = Hit {
+                block: cell,
+                normal,
+                distance: enter,
+            };
+            match shape(cell)? {
+                Shape::Full => return Ok(Some(hit)),
+                Shape::Empty => {}
+                Shape::LowerSlab => {
+                    // Compute the horizontal plane in camera-relative coordinates.
+                    let top = (i128::from(cell.0[1]) - i128::from(self.cell.0[1])) as f64 + 0.5
+                        - self.fraction[1];
+                    if y == 0.0 {
+                        if top > 0.0 {
+                            return Ok(Some(hit));
+                        }
+                    } else {
+                        let crossing = if top == 0.0 { 0.0 } else { top / y * length };
+                        if (y > 0.0 && enter < crossing) || (y < 0.0 && enter >= crossing) {
+                            return Ok(Some(hit));
+                        }
+                        if y < 0.0 && crossing < exit && crossing <= reach {
+                            return Ok(Some(Hit {
+                                normal: [0, 1, 0],
+                                distance: crossing,
+                                ..hit
+                            }));
+                        }
+                    }
+                }
             }
-            let distance = next[0].min(next[1]).min(next[2]);
-            if distance > reach {
-                return None;
+            if exit > reach {
+                return Ok(None);
             }
+            enter = exit;
+            normal = [0; 3];
+            // Use the first tied axis (X, then Y, then Z) for placement.
             for i in 0..3 {
-                if next[i] == distance {
-                    cell.0[i] = cell.0[i].checked_add(step[i])?;
-                    next[i] += stride[i];
+                if next[i] == exit {
+                    if normal == [0; 3] {
+                        normal[i] = -step[i];
+                    }
+                    let Some(n) = cell.0[i].checked_add(step[i]) else {
+                        return Ok(None);
+                    };
+                    cell.0[i] = n;
+                    gaps[i] += 1.;
+                    next[i] = gaps[i] * stride[i];
                 }
             }
         }

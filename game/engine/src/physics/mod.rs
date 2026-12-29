@@ -142,3 +142,31 @@ impl Space<'_> {
 
 mod motion;
 pub use motion::Motion;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hit {
+    pub block: Block,
+    /// Outward face. A ray starting inside the shape has no entry face.
+    pub normal: [i64; 3],
+    pub distance: f64,
+}
+
+impl Space<'_> {
+    /// First occupied shape, inclusive reach in blocks. Never see through unknown terrain.
+    pub fn raycast(
+        &self,
+        camera: crate::Camera,
+        direction: [f64; 3],
+        reach: f64,
+    ) -> Result<Option<Hit>, Error> {
+        if reach > 4096.0 {
+            return Err(Error::TooLarge);
+        }
+        camera.trace(direction, reach, |b| {
+            self.world
+                .get(b)
+                .map(|cell| cell.map_or(Shape::Empty, |v| self.shapes.shape(v)))
+                .map_err(Error::World)
+        })
+    }
+}

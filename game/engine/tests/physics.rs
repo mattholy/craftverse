@@ -170,3 +170,74 @@ fn step_requires_support_and_headroom() {
     world.set(Block([0, -1, 0]), None).unwrap();
     assert!(!walk(&world).stepped);
 }
+
+use craftverse_engine::Camera;
+
+#[test]
+fn picks_first_shape_at_inclusive_range_with_stable_corner_normal() {
+    let (mut world, shapes, [solid, _, mist]) = scene();
+    let camera = Camera::new(Block([0; 3]), [0.5; 3]).unwrap();
+    world
+        .edit([
+            (Block([-1, 0, 0]), Some(mist)),
+            (Block([-2, 0, 0]), Some(solid)),
+            (Block([1, 0, 0]), Some(solid)),
+            (Block([2, 2, 0]), Some(solid)),
+            (Block([2, 2, 2]), Some(solid)),
+        ])
+        .unwrap();
+    let ray = |dir, reach| {
+        Space {
+            world: &world,
+            shapes: &shapes,
+        }
+        .raycast(camera, dir, reach)
+        .unwrap()
+    };
+    let west = ray([-8., 0., 0.], 1.5).unwrap();
+    assert_eq!(
+        (west.block, west.distance, west.normal),
+        (Block([-2, 0, 0]), 1.5, [1, 0, 0])
+    );
+    assert!(ray([-1., 0., 0.], 1.499).is_none());
+    for z in [0, 1] {
+        let dir = [1., 1., z as f64];
+        let hit = ray(dir, 4.).unwrap();
+        assert_eq!(hit.block, Block([2, 2, 2 * z]));
+        assert_eq!(hit.normal, [-1, 0, 0]);
+        assert!((hit.distance - 1.5 * (2. + z as f64).sqrt()).abs() < 1e-12);
+        assert_eq!(ray(dir, 4.), Some(hit));
+    }
+}
+
+#[test]
+fn slab_top_and_empty_upper_half_across_signed_seam() {
+    let (mut world, shapes, [solid, slab, _]) = scene();
+    world
+        .edit([
+            (Block([-1, 0, 0]), Some(slab)),
+            (Block([-2, 0, 0]), Some(solid)),
+        ])
+        .unwrap();
+    let s = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let camera = Camera::new(Block([0; 3]), [0.5, 0.75, 0.5]).unwrap();
+    assert_eq!(
+        s.raycast(camera, [-1., 0., 0.], 2.).unwrap().unwrap().block,
+        Block([-2, 0, 0])
+    );
+    let hit = s.raycast(camera, [-1., -0.25, 0.], 2.).unwrap().unwrap();
+    assert_eq!(hit.normal, [0, 1, 0]);
+    assert!((hit.distance - 1.0625_f64.sqrt()).abs() < 1e-12);
+    let above = Camera::new(Block([-1, 1, 0]), [0.5; 3]).unwrap();
+    assert!(s.raycast(above, [0., -1., 0.], 0.99).unwrap().is_none());
+    assert_eq!(
+        s.raycast(above, [0., -1., 0.], 1.)
+            .unwrap()
+            .unwrap()
+            .distance,
+        1.
+    );
+}
