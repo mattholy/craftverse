@@ -105,3 +105,4 @@ mod tests {
     }
 }
 pub mod coords;
+pub mod random;
