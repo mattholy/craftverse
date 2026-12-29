@@ -102,3 +102,84 @@ fn inactive_occluder_and_partial_world_bounds_are_respected() {
     assert_eq!(field.get(Block([8, 16, 8])), None);
     assert!(Lighting::rebuild(&world, [Section([1, 0, 0])]).is_err());
 }
+
+const WEST: Section = Section([-1, 0, 0]);
+const LAMP: Block = Block([-1, 8, 8]);
+const BORDER: Block = Block([0, 8, 8]);
+
+#[test]
+fn incremental_edits_match_full_flood_with_competing_sources() {
+    let mut world = World::default();
+    load(&mut world, ChunkPos(-1, 0));
+    load(&mut world, ChunkPos(0, 0));
+    let active = [WEST, HOME];
+    let mut field = Lighting::rebuild(&world, active).unwrap();
+    let other = Block([4, 8, 8]);
+    for (pos, value, expected) in [
+        (LAMP, Some(lamp(15)), 14),
+        (other, Some(lamp(12)), 14),
+        (LAMP, None, 8),
+        (other, None, 0),
+    ] {
+        let commit = world.edit([(pos, value)]).unwrap();
+        field.apply(&world, &commit).unwrap();
+        assert_eq!(field.get(BORDER).unwrap().local, expected);
+        assert_eq!(field, Lighting::rebuild(&world, active).unwrap());
+    }
+    let small = world
+        .edit([(
+            BORDER,
+            Some(Voxel {
+                opaque: false,
+                ..lamp(2)
+            }),
+        )])
+        .unwrap();
+    assert!(field.apply(&world, &small).unwrap() < 100);
+    assert_eq!(field, Lighting::rebuild(&world, active).unwrap());
+    assert_eq!(field.apply(&world, &Default::default()).unwrap(), 0);
+}
+
+#[test]
+fn unloading_then_reloading_neighbor_drops_old_light_and_can_relight() {
+    let mut world = World::default();
+    let west = ChunkPos(-1, 0);
+    load(&mut world, west);
+    load(&mut world, ChunkPos(0, 0));
+    world.set(LAMP, Some(lamp(15))).unwrap();
+    world.begin_save(west).unwrap().confirm();
+    let mut field = Lighting::rebuild(&world, [HOME, WEST]).unwrap();
+    field.unload(west);
+    world.unload(west).unwrap();
+    assert_eq!(field.get(LAMP), None);
+    assert_eq!(field, Lighting::rebuild(&world, [HOME]).unwrap());
+    assert!(field.activate(&world, WEST).is_err());
+    load(&mut world, west);
+    field.activate(&world, WEST).unwrap();
+    assert_eq!(field.get(BORDER).unwrap().local, 0);
+    assert_eq!(field, Lighting::rebuild(&world, [HOME, WEST]).unwrap());
+    field.deactivate(HOME);
+    let change = world.edit([(LAMP, Some(lamp(10)))]).unwrap();
+    field.apply(&world, &change).unwrap();
+    field.activate(&world, HOME).unwrap();
+    assert_eq!(field.get(BORDER).unwrap().local, 9);
+    assert_eq!(field, Lighting::rebuild(&world, [HOME, WEST]).unwrap());
+}
+
+#[test]
+fn multi_edit_changes_sky_below_inactive_roof_and_across_vertical_seam() {
+    let mut world = cave();
+    let active = [HOME, Section([0, -1, 0])];
+    let mut field = Lighting::rebuild(&world, active).unwrap();
+    let high = Block([8, 1000, 8]);
+    let low = Block([5, 0, 5]);
+    for batch in [
+        [(ROOF, None), (low, Some(lamp(7)))],
+        [(high, Some(stone())), (low, None)],
+        [(high, None), (ROOF, Some(stone()))],
+    ] {
+        let commit = world.edit(batch).unwrap();
+        field.apply(&world, &commit).unwrap();
+        assert_eq!(field, Lighting::rebuild(&world, active).unwrap());
+    }
+}
