@@ -18,6 +18,7 @@ struct Manifest<T> {
 #[serde(deny_unknown_fields)]
 struct Settings {
     seed: u64,
+    sea_level: i64,
     ore: OreBand,
     wind: Wind,
     scales: Scales,
@@ -29,6 +30,7 @@ impl Generator {
             version: VERSION,
             settings: Settings {
                 seed: self.seed,
+                sea_level: super::SEA_LEVEL,
                 ore: self.ore,
                 wind: self.wind,
                 scales: self.scales,
@@ -47,6 +49,9 @@ impl Generator {
         }
         let settings: Settings =
             serde_json::from_value(saved.settings).map_err(|_| RestoreError::InvalidSettings)?;
+        if settings.sea_level != super::SEA_LEVEL {
+            return Err(RestoreError::InvalidSettings);
+        }
         Self::new(settings.seed)
             .with_wind(settings.wind)
             .with_ore(settings.ore)

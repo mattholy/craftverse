@@ -5,6 +5,9 @@ use crate::{
     world::{SectionData, Voxel},
 };
 
+mod ocean;
+pub use ocean::WaterBody;
+pub const SEA_LEVEL: i64 = 0;
 mod climate;
 mod drainage;
 pub use drainage::{Channel, Outlet};
@@ -17,7 +20,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -37,6 +40,7 @@ pub enum Material {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
     pub water: Option<i64>,
+    pub body: Option<WaterBody>,
     pub climate: Climate,
     pub height: i64,
     pub surface: Material,
@@ -111,16 +115,34 @@ impl Generator {
     }
 
     pub fn column(&self, x: i64, z: i64) -> Column {
+        let coast = self.coast(x, z);
+        if coast.inland < 0.0 {
+            let height = (coast.inland / 8.0).floor().max(-480.0) as i64;
+            return Column {
+                height,
+                water: Some(SEA_LEVEL),
+                body: Some(WaterBody::Ocean),
+                climate: self.climate(x, z, SEA_LEVEL, 0.0),
+                surface: Material::Gravel,
+            };
+        }
         let bank = self.region(x, z).map(|plan| plan.bank(x, z));
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
         let raw = self.relief(x, z);
         let height = match bank {
             Some(b) if b.distance <= 0.0 => b.bed,
             Some(b) if b.distance < 600.0 => b.shape(raw, self.field(303, x, z, 72)).round() as i64,
-            _ => raw.round() as i64,
+            _ => coast.grade(raw),
         };
         let climate = self.climate(x, z, height, bank.map_or(f64::INFINITY, |b| b.distance));
         Column {
+            body: bank.filter(|b| b.distance <= 0.0).map(|b| {
+                if b.lake {
+                    WaterBody::Lake
+                } else {
+                    WaterBody::River
+                }
+            }),
             water: bed.map(|y| y + 2),
             climate,
             height,

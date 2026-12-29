@@ -14,6 +14,7 @@ pub enum Outlet {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Bank {
     pub bed: i64,
+    pub lake: bool,
     pub distance: f64,
     pub plain: f64,
 }
@@ -84,6 +85,7 @@ impl RangePlan {
                     * ((u - self.scaled(3100)) as f64 / 180.0).clamp(0.0, 1.0)
                     * (1.0 - v.abs() as f64 / 1800.0).max(0.0),
             bed,
+            lake: lake <= 0.0,
             distance: distance.min(lake),
         }
     }

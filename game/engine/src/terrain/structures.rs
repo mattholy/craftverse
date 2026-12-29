@@ -69,7 +69,11 @@ impl Generator {
         {
             return None;
         }
-        let height = self.column(x, z).height;
+        let column = self.column(x, z);
+        if column.water.is_some() {
+            return None;
+        }
+        let height = column.height;
         Some(Ruin {
             center: Block([x, height, z]),
             priority: rank,

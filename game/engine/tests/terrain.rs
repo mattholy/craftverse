@@ -166,42 +166,26 @@ fn verify_fixture(json: &str) -> Result<(), craftverse_engine::terrain::RestoreE
 #[test]
 fn pinned_samples_and_version_gate() {
     use craftverse_engine::terrain::{RestoreError, VERSION};
-    assert_eq!(
-        verify_fixture(include_str!("fixtures/terrain-v1.json")).unwrap_err(),
-        RestoreError::MigrationRequired {
-            saved: 1,
-            current: VERSION
-        }
-    );
-    assert_eq!(
-        verify_fixture(include_str!("fixtures/terrain-v2.json")).unwrap_err(),
-        RestoreError::MigrationRequired {
-            saved: 2,
-            current: VERSION
-        }
-    );
-    assert_eq!(
-        verify_fixture(include_str!("fixtures/terrain-v3.json")).unwrap_err(),
-        RestoreError::MigrationRequired {
-            saved: 3,
-            current: VERSION
-        }
-    );
-    assert_eq!(
-        verify_fixture(include_str!("fixtures/terrain-v4.json")).unwrap_err(),
-        RestoreError::MigrationRequired {
-            saved: 4,
-            current: VERSION
-        }
-    );
-    assert_eq!(
-        verify_fixture(include_str!("fixtures/terrain-v5.json")).unwrap_err(),
-        RestoreError::MigrationRequired {
-            saved: 5,
-            current: VERSION
-        }
-    );
-    verify_fixture(include_str!("fixtures/terrain-v6.json")).unwrap();
+    for (index, json) in [
+        include_str!("fixtures/terrain-v1.json"),
+        include_str!("fixtures/terrain-v2.json"),
+        include_str!("fixtures/terrain-v3.json"),
+        include_str!("fixtures/terrain-v4.json"),
+        include_str!("fixtures/terrain-v5.json"),
+        include_str!("fixtures/terrain-v6.json"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(
+            verify_fixture(json),
+            Err(RestoreError::MigrationRequired {
+                saved: index as u32 + 1,
+                current: VERSION
+            })
+        );
+    }
+    verify_fixture(include_str!("fixtures/terrain-v7.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(

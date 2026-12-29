@@ -21,9 +21,14 @@ impl Generator {
             cell.checked_mul(REGION * percent / 100)?
                 .checked_add((4608 + (n % 1024) as i64) * percent / 100)
         };
+        let summit = [center(i, bits >> 3)?, center(j, bits >> 14)?];
+        // Reserve room for the range, tributary and closed lake.
+        if self.coast(summit[0], summit[1]).inland < 6300.0 {
+            return None;
+        }
         Some(RangePlan {
             percent,
-            summit: [center(i, bits >> 3)?, center(j, bits >> 14)?],
+            summit,
             rise: 1450 + ((bits >> 24) % 401) as i64,
             spur: 1250 + ((bits >> 36) % 501) as i64,
         })
