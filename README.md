@@ -17,7 +17,7 @@
 ![status](https://img.shields.io/badge/status-early%20development-F59E0B?style=for-the-badge)
 ![world](https://img.shields.io/badge/world-not%20yet%20playable-94A3B8?style=for-the-badge)
 ![mods](https://img.shields.io/badge/mods-static%20validation-22C55E?style=for-the-badge)
-![license](https://img.shields.io/badge/license-unspecified-lightgrey?style=for-the-badge)
+[![license](https://img.shields.io/badge/license-MITNC--1.1-red?style=for-the-badge)](LICENSE)
 
 **面向浏览器的体素沙盒游戏与可复用引擎**
 _在网页里探索、建造、联机与创作 Mod —— 从第一块方块开始。_
@@ -30,7 +30,7 @@ _在网页里探索、建造、联机与创作 Mod —— 从第一块方块开�
 
 ## 🌌 简介
 
-**Craftverse** 是一个开源的浏览器体素沙盒项目，目标是把「可玩的方块世界」和「可复用的引擎」放在同一套清晰的边界里：
+**Craftverse** 是一个源码开放的浏览器体素沙盒项目，目标是把「可玩的方块世界」和「可复用的引擎」放在同一套清晰的边界里：
 
 | 能力              | 愿景                                             |
 | ----------------- | ------------------------------------------------ |
@@ -314,6 +314,6 @@ pnpm exec playwright install chromium --only-shell
 
 **⭐ 如果 Craftverse 让你感到有趣，欢迎 Star 本仓库持续关注进展**
 
-<sub>Crafted with ❤️ · Voxel · Rust · WebAssembly · Open Source</sub>
+<sub>Crafted with ❤️ · Voxel · Rust · WebAssembly · Source-Available</sub>
 
 </div>

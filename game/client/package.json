@@ -1,6 +1,7 @@
 {
   "name": "@craftverse/client",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "dependencies": {
     "vue": "^3.5.48"
