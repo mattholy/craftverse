@@ -4,7 +4,7 @@
 
 使用 corepack pnpm 或安装 pnpm 10.34.10。在根目录运行 pnpm install --frozen-lockfile。
 
-安装 rustup 后在根目录执行 rustup show active-toolchain，按 rust-toolchain.toml 安装精确版本、rustfmt、Clippy 和 WASM 目标。
+安装 rustup 后在根目录执行 rustup toolchain install，按 rust-toolchain.toml 安装精确版本、rustfmt、Clippy 和 WASM 目标。
 
 ## 根目录命令
 
@@ -32,3 +32,9 @@ pnpm wasm 使用仓库固定的 Rust 1.101.0 与 Node.js 24.24.0 生成 engine.w
 ## CI 权限
 
 PR 和 main 使用同一组只读检查。工作流仅监听 pull_request 和 main 推送，不保留检出凭据，不传入部署密钥，不关联生产环境。第三方操作按完整提交固定，更新时复核对应标签。外部 PR 的文件与测试产物按不可信输入处理，不能直接交给发布作业执行。
+
+## 开发产物
+
+WASM 检查依次构建两个 base。每份通过浏览器测试的静态站点保存在独立的 site 目录，旁边的 manifest.json 记录开发版本、提交 SHA、运行 ID、base 和每个文件的 SHA-256。上传到 Actions 的开发归档保留七天。普通推送不发布 Release 或部署站点。
+
+当前用上海日期与 dev.001 作为开发占位版本，同日构建用 SHA 和运行 ID 区分。每日原子编号将在版本管理阶段实现。本地默认显示 local-dev。复验归档时使用空的 dist/dev 目录，设置 CV_ARCHIVE=1、CV_VERSION（例如 v2026.12.29-dev.001）和 GITHUB_SHA，再运行 pnpm smoke。

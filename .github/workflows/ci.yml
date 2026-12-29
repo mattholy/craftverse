@@ -50,7 +50,15 @@ jobs:
       - if: matrix.check == 'wasm'
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
-          pnpm smoke
+          export CV_VERSION="v$(TZ=Asia/Shanghai date +%Y.%m.%d)-dev.001"
+          CV_ARCHIVE=1 pnpm smoke
+      - if: matrix.check == 'wasm'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/dev/
+          if-no-files-found: error
+          retention-days: 7
       - if: failure() && matrix.check == 'wasm'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
