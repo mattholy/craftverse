@@ -15,22 +15,32 @@ const stage = ref<HTMLElement>()
 const angle = ref(32)
 const fullscreen = ref(false)
 const plan = ref('')
-const note = ref('')
+const expanded = ref(false)
 let dpi: MediaQueryList
 let observer: ResizeObserver
 let frame = 0
+let dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1
+let dprTimer = 0
 
 function redraw() {
   cancelAnimationFrame(frame)
   frame = requestAnimationFrame(() => {
     const el = canvas.value
     if (!el || !scene || error.value) return
-    const w = Math.round(el.clientWidth * devicePixelRatio)
-    const h = Math.round(el.clientHeight * devicePixelRatio)
+    const scale = devicePixelRatio
+    if (scale !== dpr) {
+      dpr = scale
+      resolution()
+      return
+    }
+    const w = Math.round(el.clientWidth * scale)
+    const h = Math.round(el.clientHeight * scale)
     if (!w || !h) {
       ready.value = false
       return
     }
+    if (el.width !== w) el.width = w
+    if (el.height !== h) el.height = h
     try {
       scene.draw(w, h, angle.value)
       ready.value = true
@@ -42,21 +52,35 @@ function redraw() {
 watch(angle, redraw)
 function resolution() {
   dpi?.removeEventListener('change', resolution)
-  dpi = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)')
+  dpr = devicePixelRatio
+  dpi = matchMedia('(resolution: ' + dpr + 'dppx)')
   dpi.addEventListener('change', resolution)
   redraw()
 }
 function resized() {
+  if (devicePixelRatio !== dpr) {
+    resolution()
+    return
+  }
   fullscreen.value = document.fullscreenElement === stage.value
   redraw()
 }
+function exitExpanded(event: KeyboardEvent) {
+  if (expanded.value) {
+    event.preventDefault()
+    expanded.value = false
+  }
+}
 async function toggle() {
-  note.value = ''
+  if (expanded.value) {
+    expanded.value = false
+    return
+  }
   try {
     if (fullscreen.value) await document.exitFullscreen()
     else await stage.value?.requestFullscreen()
   } catch {
-    note.value = '浏览器未允许全屏'
+    expanded.value = !fullscreen.value
   }
 }
 
@@ -70,6 +94,7 @@ function release() {
 }
 function fail(message: string) {
   release()
+  expanded.value = false
   error.value = message
   if (document.fullscreenElement === stage.value) void document.exitFullscreen().catch(() => {})
 }
@@ -83,7 +108,11 @@ function switchLight() {
 onMounted(() => {
   observer = new ResizeObserver(redraw)
   observer.observe(canvas.value!)
+  window.addEventListener('resize', resized)
   document.addEventListener('fullscreenchange', resized)
+  dprTimer = window.setInterval(() => {
+    if (devicePixelRatio !== dpr) resolution()
+  }, 100)
   resolution()
   void connect()
 })
@@ -117,7 +146,9 @@ async function connect() {
 }
 onBeforeUnmount(() => {
   release()
+  clearInterval(dprTimer)
   observer.disconnect()
+  window.removeEventListener('resize', resized)
   dpi.removeEventListener('change', resolution)
   document.removeEventListener('fullscreenchange', resized)
   world?.free()
@@ -128,19 +159,24 @@ onBeforeUnmount(() => {
     <h2>渲染实验室</h2>
     <small>WGPU　/　WEBGPU</small>
   </div>
-  <div ref="stage" class="stage" v-show="!error">
+  <div ref="stage" class="stage" :class="{ expanded }" v-show="!error" @keydown.esc="exitExpanded">
     <canvas ref="canvas" aria-label="灯塔岛" />
     <div class="controls">
       <label
         >视角 <input type="range" min="0" max="360" v-model.number="angle" /> {{ angle }}°</label
       >
-      <button @click="toggle">{{ fullscreen ? '退出全屏' : '全屏' }}</button>
+      <button @click="toggle">
+        {{ fullscreen ? '退出全屏' : expanded ? '退出铺满' : '全屏' }}
+      </button>
     </div>
-    <small v-if="note">{{ note }}</small>
+    <small v-if="expanded">浏览器未允许全屏，已铺满窗口</small>
   </div>
   <div v-if="error" class="failure">
     <p role="alert">{{ error }}</p>
-    <p>请检查图形加速后重试，或返回主菜单。</p>
+    <p>
+      请使用支持 WebGPU 的桌面 Chrome 或 Edge，检查图形加速后重试。不提供 WebGL2 场景渲染；仅支持
+      WebGL2 时仍可打开地形实验室。
+    </p>
     <button @click="connect">重新连接</button>
   </div>
   <div v-else class="title">
@@ -199,6 +235,19 @@ canvas {
   width: 100%;
   height: clamp(240px, 53vh, 540px);
 }
+.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+.expanded small {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 8px;
+  background: #101e36de;
+}
+.expanded canvas,
 .stage:fullscreen canvas {
   height: 100%;
 }

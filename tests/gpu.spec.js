@@ -1,10 +1,13 @@
 import { test, expect } from '@playwright/test'
 
+const hardware = process.env.CV_EDGE === '1' || process.env.CV_CHROME === '1'
 test.use({
-  launchOptions:
-    process.env.CV_EDGE === '1'
-      ? { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] }
-      : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
+  launchOptions: hardware
+    ? {
+        channel: process.env.CV_EDGE === '1' ? 'msedge' : 'chromium',
+        args: ['--use-angle=metal', '--enable-gpu'],
+      }
+    : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
 })
 
 test('renders Rust geometry on a WebGPU surface', async ({ page }, info) => {
@@ -13,8 +16,19 @@ test('renders Rust geometry on a WebGPU surface', async ({ page }, info) => {
   })
   page.on('pageerror', (e) => console.error(e.message))
   await page.goto('./#/diagnostics')
+  const adapter = await page.evaluate(async () => {
+    const gpu = await globalThis.navigator.gpu.requestAdapter()
+    const info = gpu.info
+    const webgl2 = !!globalThis.document.createElement('canvas').getContext('webgl2')
+    return [info.vendor, info.architecture, info.isFallbackAdapter, webgl2]
+  })
+  console.log('GPU matrix', page.context().browser().version(), ...adapter)
+  if (hardware) expect(adapter[2]).toBe(false)
+  await expect(page.getByTestId('adapter')).toContainText(adapter[2] ? '软件回退' : adapter[0])
+  await expect(page.getByText(/不提供 WebGL2 场景渲染/)).toBeVisible()
   await page.getByRole('link', { name: /渲染实验室/ }).click()
   await expect(page.getByRole('status')).toContainText('已呈现', { timeout: 12000 })
+  await page.screenshot({ path: info.outputPath('lab.png') })
   const image = await page
     .getByRole('dialog')
     .locator('canvas')
@@ -87,6 +101,11 @@ test('DPR, zero size and fullscreen restore the drawing buffer', async ({ page }
       deviceScaleFactor: ratio,
       mobile: false,
     })
+    const live = await page.evaluate(() => globalThis.devicePixelRatio)
+    if (live !== ratio) {
+      console.log('CDP DPR override ignored', { want: ratio, live })
+      continue
+    }
     await expect
       .poll(async () => {
         const [w, h, cw, ch] = await size()
@@ -105,7 +124,10 @@ test('DPR, zero size and fullscreen restore the drawing buffer', async ({ page }
   const before = await size()
   await page.getByRole('button', { name: '全屏' }).click()
   await expect.poll(size).toEqual([900, 700, 900, 700])
-  await page.getByRole('button', { name: '退出全屏' }).click()
+  const native = await page.evaluate(() => !!globalThis.document.fullscreenElement)
+  if (!hardware) expect(native).toBe(true)
+  console.log('Native fullscreen', native)
+  await page.getByRole('button', { name: native ? '退出全屏' : '退出铺满' }).click()
   await expect.poll(size).toEqual(before)
 })
 
@@ -181,4 +203,34 @@ test('device loss preserves edited world through a failed retry', async ({ page 
   await expect.poll(async () => (await canvas.screenshot()).equals(dark)).toBe(true)
   await page.getByRole('button', { name: '点灯' }).click()
   await expect.poll(async () => (await canvas.screenshot()).equals(first)).toBe(true)
+})
+
+test('a denied fullscreen request still allows a viewport view and Escape', async ({ page }) => {
+  await page.addInitScript(() => {
+    globalThis.Element.prototype.requestFullscreen = async () => {
+      throw new Error('denied')
+    }
+  })
+  await page.goto('./#/gpu')
+  await expect(page.getByRole('status')).toContainText('已呈现')
+  await page.getByRole('button', { name: '全屏' }).click()
+  await expect(page.getByText(/已铺满窗口/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '全屏' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('已呈现')
+})
+
+test('without WebGPU the terrain preview is still available', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(globalThis.navigator, 'gpu', { value: undefined }),
+  )
+  await page.goto('./#/gpu')
+  await expect(page.getByRole('alert')).toContainText('未提供 WebGPU')
+  await expect(page.getByText(/仅支持 WebGL2/)).toBeVisible()
+  await page.getByRole('button', { name: '返回' }).click()
+  await page.getByRole('button', { name: /环境检测/ }).click()
+  await page.getByRole('link', { name: /地形实验室/ }).click()
+  await expect(page.getByTestId('terrain')).toHaveAttribute('data-ready', 'true', {
+    timeout: 15000,
+  })
 })

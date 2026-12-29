@@ -177,6 +177,9 @@ dialog.terrain {
   width: min(960px, 86vw);
   padding: clamp(14px, 3vw, 32px);
 }
+dialog:has(> .expanded) > :not(.expanded) {
+  display: none;
+}
 dialog::backdrop {
   background: #0a1122a6;
 }

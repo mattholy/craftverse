@@ -2,6 +2,8 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 defineProps<{ build: string }>()
 const gpu = ref('检测中')
+const adapter = ref('检测中')
+const webgl2 = ref('检测中')
 const storage = ref('检测中')
 const gamepad = ref('')
 const worker = typeof Worker !== 'undefined'
@@ -48,11 +50,26 @@ onMounted(async () => {
     storage.value = '不可用'
   }
   try {
-    const api = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
-    gpu.value = (await api?.requestAdapter()) ? '可用' : '不可用'
+    const api = navigator as Navigator & {
+      gpu?: {
+        requestAdapter(): Promise<{
+          info: { vendor?: string; architecture?: string; isFallbackAdapter?: boolean }
+        } | null>
+      }
+    }
+    const found = await api.gpu?.requestAdapter()
+    gpu.value = found ? '可用' : '不可用'
+    if (!found) adapter.value = '未取得'
+    else {
+      const { vendor, architecture, isFallbackAdapter } = found.info
+      const name = [vendor, architecture].filter(Boolean).join('/') || '未知适配器'
+      adapter.value = isFallbackAdapter ? '软件回退 · ' + name : name
+    }
   } catch {
     gpu.value = '访问受限'
+    adapter.value = '访问受限'
   }
+  webgl2.value = document.createElement('canvas').getContext('webgl2') ? '可用' : '不可用'
 })
 onUnmounted(() => {
   window.removeEventListener('gamepadconnected', refresh)
@@ -64,6 +81,10 @@ onUnmounted(() => {
   <dl>
     <dt>WebGPU</dt>
     <dd>{{ gpu }}</dd>
+    <dt>WebGPU 适配器</dt>
+    <dd data-testid="adapter">{{ adapter }}</dd>
+    <dt>WebGL2</dt>
+    <dd>{{ webgl2 }}</dd>
     <dt>存储配额</dt>
     <dd>{{ storage }}</dd>
     <dt>Worker 接口</dt>
@@ -78,6 +99,10 @@ onUnmounted(() => {
     <dd data-testid="rtc">{{ rtc }}</dd>
   </dl>
   <p class="network-note">仅检查浏览器接口，尚未测试实际连接。</p>
+  <p class="network-note">
+    图形兼容：桌面 Chrome / Edge 以 WebGPU 渲染，不提供 WebGL2 场景渲染。无 WebGPU
+    时渲染实验室退出并提示，仍可打开地形实验室。全屏被拒时铺满窗口；设备丢失后可重连并保留世界数据。
+  </p>
 </template>
 <style scoped>
 dl {
