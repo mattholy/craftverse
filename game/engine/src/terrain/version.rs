@@ -1,0 +1,50 @@
+use super::{Generator, OreBand, VERSION};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RestoreError {
+    MigrationRequired { saved: u32, current: u32 },
+    InvalidSettings,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest<T> {
+    version: u32,
+    settings: T,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Settings {
+    seed: u64,
+    ore: OreBand,
+}
+
+impl Generator {
+    pub fn manifest(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(&Manifest {
+            version: VERSION,
+            settings: Settings {
+                seed: self.seed,
+                ore: self.ore,
+            },
+        })
+    }
+
+    pub fn restore(json: &str) -> Result<Self, RestoreError> {
+        let saved: Manifest<serde_json::Value> =
+            serde_json::from_str(json).map_err(|_| RestoreError::InvalidSettings)?;
+        if saved.version != VERSION {
+            return Err(RestoreError::MigrationRequired {
+                saved: saved.version,
+                current: VERSION,
+            });
+        }
+        let settings: Settings =
+            serde_json::from_value(saved.settings).map_err(|_| RestoreError::InvalidSettings)?;
+        Self::new(settings.seed)
+            .with_ore(settings.ore)
+            .ok_or(RestoreError::InvalidSettings)
+    }
+}

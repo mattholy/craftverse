@@ -6,6 +6,8 @@ use crate::{
 };
 
 mod climate;
+mod version;
+pub use version::RestoreError;
 mod structures;
 pub use structures::Ruin;
 mod geology;
@@ -46,9 +48,7 @@ impl Generator {
     }
 
     fn draw(&self, domain: u64, x: i64, z: i64) -> u64 {
-        WorldSeed(self.seed ^ domain)
-            .terrain(VERSION, [x, z])
-            .next_u64()
+        WorldSeed(self.seed ^ domain).terrain(1, [x, z]).next_u64()
     }
 
     /// Smooth value noise. Only bounded offsets enter floating-point arithmetic.

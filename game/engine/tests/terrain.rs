@@ -151,3 +151,39 @@ fn four_chunk_structure_has_one_owner_and_order_independent_fragments() {
     chunks.reverse();
     assert_eq!(forward, assemble(chunks));
 }
+
+fn verify_fixture(json: &str) -> Result<(), craftverse_engine::terrain::RestoreError> {
+    let sample: serde_json::Value = serde_json::from_str(json).unwrap();
+    let g = Generator::restore(&sample["manifest"].to_string())?;
+    for point in sample["samples"].as_array().unwrap() {
+        let col = g.column(point[0].as_i64().unwrap(), point[1].as_i64().unwrap());
+        assert_eq!(point[2], col.height);
+        assert_eq!(point[3], format!("{:?}", col.surface));
+    }
+    Ok(())
+}
+
+#[test]
+fn pinned_samples_and_version_gate() {
+    use craftverse_engine::terrain::{RestoreError, VERSION};
+    verify_fixture(include_str!("fixtures/terrain-v1.json")).unwrap();
+    let g = Generator::new(u64::MAX);
+    let original = g.manifest().unwrap();
+    assert_eq!(
+        Generator::restore(&original).unwrap().manifest().unwrap(),
+        original
+    );
+    let mut saved: serde_json::Value = serde_json::from_str(&original).unwrap();
+    saved["version"] = 0.into();
+    assert_eq!(
+        Generator::restore(&saved.to_string()).unwrap_err(),
+        RestoreError::MigrationRequired {
+            saved: 0,
+            current: VERSION
+        }
+    );
+    assert_eq!(
+        Generator::restore("{}").unwrap_err(),
+        RestoreError::InvalidSettings
+    );
+}
