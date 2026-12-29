@@ -217,3 +217,89 @@ fn corners_only_invalidate_face_neighbors_inside_the_world() {
         [Section([0, 0, 0]), Section([0, 1, 0])].into()
     );
 }
+
+#[test]
+fn sparse_import_scales_with_resident_sections_and_restores_revisions() {
+    use craftverse_engine::WorldBounds;
+    let pos = ChunkPos(0, 0);
+    let cell = Some(materials(1)[0]);
+    let mut data = SectionData::default();
+    data.set(local(0), cell);
+    let mut results = Vec::new();
+    for bounds in [
+        WorldBounds::default(),
+        WorldBounds::new(-10_000_000, 10_000_000).unwrap(),
+    ] {
+        let mut world = World::new(bounds);
+        world.request(pos).unwrap();
+        world.begin_generation(pos).unwrap();
+        world
+            .load_sections(
+                pos,
+                17,
+                [
+                    (150, data.clone()),
+                    (-60, data.clone()),
+                    (0, SectionData::default()),
+                    (-2, data.clone()),
+                ],
+            )
+            .unwrap();
+        for (label, y) in [("high", 150), ("valley", -2), ("deep", -60)] {
+            let stats = world.residency(y..=y);
+            println!("{label} {stats:?}");
+            assert_eq!(stats.sections, 1);
+            assert_eq!(stats.occupied, 1);
+            assert_eq!(world.get(Block([0, y * 16, 0])), Ok(cell));
+        }
+        assert_eq!(world.get(Block([0, 0, 0])), Ok(None));
+        let stats = world.residency(i64::MIN..=i64::MAX);
+        assert_eq!(stats.sections, 3);
+        assert_eq!(stats.payload_bytes, 3 * data.payload_bytes());
+        results.push(stats);
+        let result = world.edit([(Block([0, -32, 0]), None)]).unwrap();
+        assert_eq!(result.revisions[&pos].base, 17);
+        assert_eq!(world.residency(-60..=150).sections, 2);
+        let save = world.begin_save(pos).unwrap();
+        let snapshot: Vec<_> = save
+            .chunk()
+            .sections()
+            .map(|(y, s)| (y, s.clone()))
+            .collect();
+        let revision = save.chunk().revision();
+        save.confirm();
+        world.unload(pos).unwrap();
+        assert_eq!(world.residency(-60..=150).sections, 0);
+        world.request(pos).unwrap();
+        world.begin_generation(pos).unwrap();
+        world.load_sections(pos, revision, snapshot).unwrap();
+        assert_eq!(world.revision(pos), Some(18));
+        assert_eq!(world.get(Block([0, -960, 0])), Ok(cell));
+    }
+    assert_eq!(results[0], results[1]);
+}
+
+#[test]
+fn malformed_sections_do_not_publish_partial_chunks() {
+    let mut world = World::default();
+    let pos = ChunkPos(0, 0);
+    world.request(pos).unwrap();
+    world.begin_generation(pos).unwrap();
+    let mut data = SectionData::default();
+    data.set(local(0), Some(materials(1)[0]));
+    for y in [0, -65, 192, i64::MAX] {
+        assert!(
+            world
+                .load_sections(pos, 12, [(0, data.clone()), (y, data.clone())])
+                .is_err()
+        );
+        assert_eq!(world.phase(pos), Phase::Generating);
+        assert_eq!(world.residency(-64..=191).sections, 0);
+    }
+    world.load_sections(pos, u64::MAX, [(0, data)]).unwrap();
+    assert_eq!(
+        world.set(Block([0, 0, 0]), None),
+        Err(WorldError::RevisionExhausted(pos))
+    );
+    assert_eq!(world.phase(pos), Phase::Ready);
+}

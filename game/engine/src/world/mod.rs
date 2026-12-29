@@ -24,3 +24,10 @@ pub use chunk::{Chunk, ChunkPos, PendingSave, Phase, World, WorldError};
 
 mod edit;
 pub use edit::{Change, Commit, Revision};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Residency {
+    pub sections: usize,
+    pub occupied: usize,
+    pub payload_bytes: usize,
+}

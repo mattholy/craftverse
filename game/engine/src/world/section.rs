@@ -1,7 +1,7 @@
 use super::{Cell, VOLUME};
 use crate::coords::Local;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Indices {
     bits: usize,
     words: Vec<u64>,
@@ -44,7 +44,7 @@ impl Indices {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct SectionData {
     palette: Vec<(Cell, u16)>,
     indices: Indices,
@@ -133,5 +133,19 @@ impl SectionData {
     pub fn payload_bytes(&self) -> usize {
         self.indices.words.capacity() * size_of::<u64>()
             + self.palette.capacity() * size_of::<(Cell, u16)>()
+    }
+
+    /// Scan a supplied section once on import, never the gaps between sections.
+    pub fn cells(&self) -> impl Iterator<Item = (Local, super::Voxel)> + '_ {
+        const WIDTH: usize = super::SIDE as usize;
+        (0..VOLUME).filter_map(|index| {
+            let local = Local::new([
+                (index % WIDTH) as u8,
+                (index / (WIDTH * WIDTH)) as u8,
+                ((index / WIDTH) % WIDTH) as u8,
+            ])
+            .unwrap();
+            self.get(local).map(|voxel| (local, voxel))
+        })
     }
 }

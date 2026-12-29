@@ -1,5 +1,8 @@
 use super::{Cell, Change, Commit, Revision, SectionData};
-use crate::{WorldBounds, coords::Block};
+use crate::{
+    WorldBounds,
+    coords::{Block, Section},
+};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -26,6 +29,7 @@ pub enum Phase {
 pub enum WorldError {
     OutOfBounds(Block),
     RevisionExhausted(ChunkPos),
+    InvalidSection(Section),
     WrongPhase(ChunkPos, Phase),
 }
 
@@ -110,9 +114,62 @@ impl World {
     }
 
     pub fn finish_generation(&mut self, pos: ChunkPos) -> Result<(), WorldError> {
+        self.load_sections(pos, 0, [])
+    }
+
+    /// Supply the nonempty sections of a generated or restored chunk in any order.
+    /// Missing heights in this complete snapshot represent air.
+    pub fn load_sections(
+        &mut self,
+        pos: ChunkPos,
+        revision: u64,
+        source: impl IntoIterator<Item = (i64, SectionData)>,
+    ) -> Result<(), WorldError> {
         self.require(pos, Phase::Generating)?;
-        self.chunks.get_mut(&pos).unwrap().phase = Phase::Ready;
+        let mut sections = BTreeMap::new();
+        for (y, data) in source {
+            if data.occupied() == 0 {
+                continue;
+            }
+            let section = Section([pos.0, y, pos.1]);
+            if sections.contains_key(&y) {
+                return Err(WorldError::InvalidSection(section));
+            }
+            for (local, _) in data.cells() {
+                let block = section
+                    .block(local)
+                    .ok_or(WorldError::InvalidSection(section))?;
+                if !self.bounds.contains(block) {
+                    return Err(WorldError::OutOfBounds(block));
+                }
+            }
+            sections.insert(y, data);
+        }
+        self.chunks.insert(
+            pos,
+            Chunk {
+                phase: Phase::Ready,
+                revision,
+                sections,
+            },
+        );
         Ok(())
+    }
+
+    /// Inclusive range of signed vertical section indices.
+    pub fn residency(&self, range: std::ops::RangeInclusive<i64>) -> super::Residency {
+        let mut stats = super::Residency::default();
+        if range.is_empty() {
+            return stats;
+        }
+        for chunk in self.chunks.values() {
+            for (_, data) in chunk.sections.range(range.clone()) {
+                stats.sections += 1;
+                stats.occupied += data.occupied();
+                stats.payload_bytes += data.payload_bytes();
+            }
+        }
+        stats
     }
 
     pub fn unload(&mut self, pos: ChunkPos) -> Result<(), WorldError> {
