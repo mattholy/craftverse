@@ -623,3 +623,79 @@ fn camera_move_across_levels_still_settles() {
         select_level(8000.0, 16.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX)
     );
 }
+
+#[test]
+fn far_edits_refresh_the_silhouette() {
+    let key = TileKey {
+        level: Level::Overview,
+        x: 0,
+        z: 0,
+    };
+    let mut far = FarCache::new();
+    let ground = vec![10i32, 10, 10, 10];
+    assert!(far.publish(key, 1, ground.clone()));
+
+    // Build a tower at column 2.
+    let tower = FarCache::edit_height(far.get(key).unwrap().1, 2, 12);
+    assert!(far.publish(key, 2, tower));
+    let (_, samples) = far.get(key).unwrap();
+    assert_eq!(samples[2], 22);
+
+    // Dig a mountain down at column 0.
+    let dug = FarCache::edit_height(samples, 0, -6);
+    assert!(far.publish(key, 3, dug));
+    assert_eq!(far.get(key).unwrap().1[0], 4);
+
+    // Remove the tower.
+    let removed = FarCache::edit_height(far.get(key).unwrap().1, 2, -12);
+    assert!(far.publish(key, 4, removed));
+    assert_eq!(far.get(key).unwrap().1[2], 10);
+}
+
+#[test]
+fn stale_far_results_cannot_overwrite_new_silhouettes() {
+    let key = TileKey {
+        level: Level::Horizon,
+        x: 0,
+        z: 0,
+    };
+    let mut far = FarCache::new();
+    assert!(far.publish(key, 5, vec![100, 100, 100]));
+    // An in-flight generator finishes late with an older version.
+    assert!(!far.publish(key, 4, vec![1, 1, 1]));
+    assert_eq!(far.get(key).unwrap().0, 5);
+    assert_eq!(far.get(key).unwrap().1, vec![100, 100, 100]);
+    // Same version may replace (re-publish after a no-op rebuild).
+    assert!(far.publish(key, 5, vec![100, 100, 99]));
+    assert_eq!(far.get(key).unwrap().1[2], 99);
+}
+
+#[test]
+fn edit_invalidates_overlapping_tiles_at_every_level() {
+    let mut far = FarCache::new();
+    let voxel = TileKey {
+        level: Level::Voxel,
+        x: 0,
+        z: 0,
+    };
+    let tile = TileKey {
+        level: Level::Tile,
+        x: 0,
+        z: 0,
+    };
+    let far_tile = TileKey {
+        level: Level::Tile,
+        x: 1,
+        z: 0,
+    };
+    far.publish(voxel, 1, vec![0]);
+    far.publish(tile, 1, vec![0]);
+    far.publish(far_tile, 1, vec![0]);
+
+    let dropped = far.note_edit(4, 4); // inside voxel and tile, not far_tile
+    assert!(dropped.contains(&voxel));
+    assert!(dropped.contains(&tile));
+    assert!(!dropped.contains(&far_tile));
+    assert!(far.get(voxel).is_none());
+    assert!(far.get(far_tile).is_some());
+}
