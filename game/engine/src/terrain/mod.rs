@@ -5,6 +5,7 @@ use crate::{
     world::{SectionData, Voxel},
 };
 
+pub mod dimensions;
 mod ocean;
 pub use ocean::{Seabed, Shore, WaterBody};
 pub const SEA_LEVEL: i64 = 0;
@@ -22,7 +23,7 @@ pub use climate::{Biome, Climate, Marine, WaterZone, Wind};
 pub use geology::OreBand;
 pub const VERSION: u32 = 11;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub enum Material {
     Rock,
     Snow,

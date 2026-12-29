@@ -1,0 +1,200 @@
+//! Immutable, host-provided world recipes. Only generator algorithms and
+//! measurable habitat inputs are built in. World types and biomes are data.
+use crate::{registry::StableId, terrain::Material};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+pub enum Algorithm {
+    Terrain,
+    Cavern,
+    Islands,
+    Empty,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+pub enum Habitat {
+    Any,
+    Land,
+    Alpine,
+    Snow,
+    Island,
+    Beach,
+    Cliff,
+    River,
+    Lake,
+    Wetland,
+    Ocean,
+    Cave,
+    Cavern,
+    Sky,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BiomeRule {
+    pub id: StableId,
+    #[serde(default)]
+    pub targets: BTreeSet<StableId>,
+    pub habitat: Habitat,
+    pub weight: u16,
+    #[serde(default)]
+    pub priority: u8,
+    pub temperature: Option<[i32; 2]>,
+    pub moisture: Option<[i32; 2]>,
+    pub elevation: Option<[i32; 2]>,
+    pub depth: Option<[i32; 2]>,
+    pub variation: Option<[i32; 2]>,
+    pub surface: Option<Material>,
+    pub vegetation: Option<StableId>,
+    pub resource: Option<StableId>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DimensionType {
+    pub id: StableId,
+    pub algorithm: Algorithm,
+    pub bounds: [i64; 2],
+    #[serde(default)]
+    pub biomes: BTreeSet<StableId>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Instance {
+    pub id: StableId,
+    pub dimension: StableId,
+    pub salt: u64,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Template {
+    pub id: StableId,
+    pub start: StableId,
+    pub instances: Vec<Instance>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Package {
+    version: u32,
+    #[serde(default)]
+    requires: BTreeSet<String>,
+    #[serde(default)]
+    biomes: Vec<BiomeRule>,
+    #[serde(default)]
+    dimensions: Vec<DimensionType>,
+    #[serde(default)]
+    templates: Vec<Template>,
+}
+
+#[derive(Debug, Serialize, Default)]
+pub struct Catalog {
+    versions: BTreeMap<String, u32>,
+    biomes: BTreeMap<StableId, BiomeRule>,
+    dimensions: BTreeMap<StableId, DimensionType>,
+    templates: BTreeMap<StableId, Template>,
+}
+
+impl Catalog {
+    /// Namespaces come from the host, never from the definition being loaded.
+    pub fn freeze<'a>(
+        sources: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<Self, String> {
+        let mut result = Self::default();
+        let mut pending = BTreeMap::new();
+        for (ns, json) in sources {
+            StableId::try_from(format!("{ns}:package"))?;
+            let pack: Package = serde_json::from_str(json).map_err(|e| format!("{ns}: {e}"))?;
+            if pack.version == 0 || pending.insert(ns, pack).is_some() {
+                return Err(format!("invalid or duplicate package {ns}"));
+            }
+        }
+        while !pending.is_empty() {
+            let ns = *pending
+                .iter()
+                .find(|(_, p)| p.requires.iter().all(|id| result.versions.contains_key(id)))
+                .ok_or("missing or cyclic dependency")?
+                .0;
+            let pack = pending.remove(ns).unwrap();
+            result.versions.insert(ns.to_owned(), pack.version);
+            let owns = |id: &StableId| id.as_str().split_once(':').unwrap().0 == ns;
+            for b in pack.biomes {
+                if !owns(&b.id)
+                    || b.weight == 0
+                    || [b.temperature, b.moisture, b.depth, b.elevation, b.variation]
+                        .into_iter()
+                        .flatten()
+                        .any(|[l, h]| l > h)
+                {
+                    return Err(format!("invalid biome {}", b.id.as_str()));
+                }
+                if result.biomes.insert(b.id.clone(), b).is_some() {
+                    return Err("duplicate biome".into());
+                }
+            }
+            for d in pack.dimensions {
+                if !owns(&d.id)
+                    || d.bounds[0] >= d.bounds[1]
+                    || result.dimensions.insert(d.id.clone(), d).is_some()
+                {
+                    return Err("invalid dimension".into());
+                }
+            }
+            for mut t in pack.templates {
+                t.instances.sort_by(|a, b| a.id.cmp(&b.id));
+                if !owns(&t.id)
+                    || !t.instances.iter().all(|i| owns(&i.id))
+                    || t.instances.windows(2).any(|p| p[0].id == p[1].id)
+                    || !t.instances.iter().any(|i| i.id == t.start)
+                    || result.templates.insert(t.id.clone(), t).is_some()
+                {
+                    return Err("invalid template".into());
+                }
+            }
+        }
+        for b in result.biomes.values() {
+            for target in &b.targets {
+                result
+                    .dimensions
+                    .get_mut(target)
+                    .ok_or("missing injection target")?
+                    .biomes
+                    .insert(b.id.clone());
+            }
+        }
+        for d in result.dimensions.values() {
+            if d.biomes.iter().any(|id| !result.biomes.contains_key(id))
+                || (d.algorithm != Algorithm::Empty && d.biomes.is_empty())
+            {
+                return Err(format!("missing biome in {}", d.id.as_str()));
+            }
+        }
+        if result
+            .templates
+            .values()
+            .flat_map(|t| &t.instances)
+            .any(|i| !result.dimensions.contains_key(&i.dimension))
+        {
+            return Err("missing dimension".into());
+        }
+        Ok(result)
+    }
+    pub fn dimension(&self, id: &str) -> Option<&DimensionType> {
+        self.dimensions.get(id)
+    }
+    pub fn template(&self, id: &str) -> Option<&Template> {
+        self.templates.get(id)
+    }
+    pub fn biome(&self, id: &str) -> Option<&BiomeRule> {
+        self.biomes.get(id)
+    }
+    pub fn biomes(&self) -> impl Iterator<Item = &BiomeRule> {
+        self.biomes.values()
+    }
+    pub fn manifest(&self) -> String {
+        serde_json::to_string(self).expect("catalog uses only string keys")
+    }
+}

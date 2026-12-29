@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "craftverse-content"
+version = "0.1.0"
+dependencies = [
+ "craftverse-engine",
+ "serde_json",
+]
+
+[[package]]
 name = "craftverse-engine"
 version = "0.1.0"
 dependencies = [

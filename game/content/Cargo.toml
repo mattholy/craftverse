@@ -1,0 +1,12 @@
+[package]
+name = "craftverse-content"
+edition.workspace = true
+version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+craftverse-engine = { path = "../engine" }
+
+[dev-dependencies]
+serde_json = "1"
