@@ -18,4 +18,20 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export function open_scene(canvas: HTMLCanvasElement): Promise<Scene>
+  export class Materials {
+    constructor()
+    keys(): string
+    missing(): string
+    replace(name: string, width: number, height: number, rgba: Uint8Array): void
+    free(): void
+  }
+  export interface MaterialScene {
+    on_lost(notify: (detail: string) => void): void
+    upload(world: Materials): void
+    view(degrees: number, tilt: number, extent: number, x: number, y: number, z: number): void
+    draw(width: number, height: number): void
+    dependencies(): string
+    free(): void
+  }
+  export function open_materials(canvas: HTMLCanvasElement): Promise<MaterialScene>
 }

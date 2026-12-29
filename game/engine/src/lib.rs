@@ -53,5 +53,6 @@ pub mod mesh;
 pub mod registry;
 pub mod streaming;
 pub mod terrain;
+pub mod texture;
 pub mod wire;
 pub mod world;

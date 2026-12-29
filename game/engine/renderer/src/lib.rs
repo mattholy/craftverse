@@ -4,3 +4,5 @@ mod browser;
 pub mod graph;
 #[cfg(any(target_arch = "wasm32", test))]
 mod island;
+#[cfg(any(target_arch = "wasm32", test))]
+mod material;

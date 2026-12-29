@@ -1,0 +1,159 @@
+//! Texture slots and default resources. Pure pixels; no GPU types.
+//!
+//! Texture names use the same stable ID scheme as blocks. A missing name
+//! resolves to the diagnostic placeholder, and replacing one texture never
+//! changes any name or slot, so block identity survives resource swaps.
+
+use crate::registry::StableId;
+use std::collections::BTreeMap;
+
+/// One RGBA8 tile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Texture {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum TextureError {
+    Empty,
+    Length { expected: usize, actual: usize },
+}
+
+impl Texture {
+    pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Result<Self, TextureError> {
+        if width == 0 || height == 0 {
+            return Err(TextureError::Empty);
+        }
+        let expected = width as usize * height as usize * 4;
+        if rgba.len() != expected {
+            return Err(TextureError::Length {
+                expected,
+                actual: rgba.len(),
+            });
+        }
+        Ok(Self {
+            width,
+            height,
+            rgba,
+        })
+    }
+
+    /// Magenta/black checker shown wherever a texture is missing.
+    pub fn placeholder() -> Self {
+        const CELL: u32 = 4;
+        let mut rgba = Vec::with_capacity(8 * 8 * 4);
+        for y in 0..8 {
+            for x in 0..8 {
+                rgba.extend_from_slice(if (x / CELL + y / CELL) % 2 == 0 {
+                    &[255, 0, 255, 255]
+                } else {
+                    &[0, 0, 0, 255]
+                });
+            }
+        }
+        Self {
+            width: 8,
+            height: 8,
+            rgba,
+        }
+    }
+}
+
+/// Position in the texture set. Slot 0 is always the placeholder default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TextureSlot(u32);
+
+impl TextureSlot {
+    pub const DEFAULT: Self = Self(0);
+
+    pub fn index(self) -> u32 {
+        self.0
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum IndexError {
+    Duplicate(String),
+    Unknown(String),
+}
+
+/// Named textures with a builtin default for every missing name.
+#[derive(Debug)]
+pub struct TextureIndex {
+    names: Vec<StableId>,
+    lookup: BTreeMap<StableId, u32>,
+    textures: Vec<Texture>,
+}
+
+impl Default for TextureIndex {
+    fn default() -> Self {
+        Self {
+            names: Vec::new(),
+            lookup: BTreeMap::new(),
+            textures: vec![Texture::placeholder()],
+        }
+    }
+}
+
+impl TextureIndex {
+    pub fn insert(&mut self, name: StableId, texture: Texture) -> Result<TextureSlot, IndexError> {
+        if self.lookup.contains_key(&name) {
+            return Err(IndexError::Duplicate(name.as_str().to_owned()));
+        }
+        let slot = self.textures.len() as u32;
+        self.lookup.insert(name.clone(), slot);
+        self.names.push(name);
+        self.textures.push(texture);
+        Ok(TextureSlot(slot))
+    }
+
+    /// Swap the pixels behind one name. Names and slots never change.
+    pub fn replace(&mut self, name: &str, texture: Texture) -> Result<Texture, IndexError> {
+        let slot = *self
+            .lookup
+            .get(name)
+            .ok_or_else(|| IndexError::Unknown(name.to_owned()))?;
+        Ok(std::mem::replace(
+            &mut self.textures[slot as usize],
+            texture,
+        ))
+    }
+
+    /// Unknown names resolve to the placeholder default.
+    pub fn slot(&self, name: &str) -> TextureSlot {
+        self.lookup
+            .get(name)
+            .map(|&slot| TextureSlot(slot))
+            .unwrap_or(TextureSlot::DEFAULT)
+    }
+
+    pub fn is_missing(&self, name: &str) -> bool {
+        !self.lookup.contains_key(name)
+    }
+
+    pub fn texture(&self, slot: TextureSlot) -> &Texture {
+        &self.textures[slot.0 as usize]
+    }
+
+    /// Every texture in slot order: placeholder first, then each name.
+    pub fn layers(&self) -> &[Texture] {
+        &self.textures
+    }
+
+    pub fn names(&self) -> &[StableId] {
+        &self.names
+    }
+
+    /// Which of `required` still fall back to the placeholder.
+    pub fn unresolved<'a>(
+        &self,
+        required: impl IntoIterator<Item = &'a StableId>,
+    ) -> Vec<&'a StableId> {
+        required
+            .into_iter()
+            .filter(|name| self.is_missing(name.as_str()))
+            .collect()
+    }
+}

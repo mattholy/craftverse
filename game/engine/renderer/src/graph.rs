@@ -32,6 +32,20 @@ pub const FRAME: [Pass; 3] = [
     },
 ];
 
+/// Textured lab: one opaque queue plus the surface.
+pub const MATERIAL_FRAME: [Pass; 2] = [
+    Pass {
+        stage: Stage::Opaque,
+        reads: &["camera", "tiles", "quads"],
+        writes: &["color", "depth"],
+    },
+    Pass {
+        stage: Stage::Present,
+        reads: &["color"],
+        writes: &["display"],
+    },
+];
+
 pub fn schedule(passes: &[Pass], inputs: &[&str]) -> Result<Vec<Pass>, &'static str> {
     let mut resources = inputs.to_vec();
     for pass in passes {

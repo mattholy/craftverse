@@ -1,0 +1,78 @@
+import { test, expect } from '@playwright/test'
+
+const hardware = process.env.CV_EDGE === '1' || process.env.CV_CHROME === '1'
+test.use({
+  launchOptions: hardware
+    ? {
+        channel: process.env.CV_EDGE === '1' ? 'msedge' : 'chromium',
+        args: ['--use-angle=metal', '--enable-gpu'],
+      }
+    : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
+})
+
+/** Screenshot the canvas and report per-band pixel counts in a region. */
+async function bands(page, region) {
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const shot = await canvas.screenshot()
+  return page.evaluate(
+    async ({ base64, x0, x1, y0, y1 }) => {
+      const bitmap = await globalThis.createImageBitmap(
+        await (await fetch('data:image/png;base64,' + base64)).blob(),
+      )
+      const ctx = new globalThis.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+      ctx.drawImage(bitmap, 0, 0)
+      const w = bitmap.width
+      const h = bitmap.height
+      const counts = { magenta: 0, black: 0, white: 0, sky: 0, other: 0 }
+      const unexpected = new Map()
+      const px = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data)
+      for (let y = Math.floor(y0 * h); y < Math.ceil(y1 * h); y += 2) {
+        for (let x = Math.floor(x0 * w); x < Math.ceil(x1 * w); x += 2) {
+          const [r, g, b] = px(x, y)
+          if (r > 215 && g < 40 && b > 215) counts.magenta++
+          else if (r < 40 && g < 40 && b < 40) counts.black++
+          else if (r > 215 && g > 215 && b > 215) counts.white++
+          else if (Math.abs(r - 32) < 40 && Math.abs(g - 48) < 40 && Math.abs(b - 72) < 40)
+            counts.sky++
+          else {
+            counts.other++
+            const key = r + ',' + g + ',' + b
+            unexpected.set(key, (unexpected.get(key) ?? 0) + 1)
+          }
+        }
+      }
+      return {
+        counts,
+        unexpected: [...unexpected.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
+      }
+    },
+    { base64: shot.toString('base64'), ...region },
+  )
+}
+
+test('a missing texture renders the diagnostic placeholder close up', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await expect(page.locator('pre').last()).toContainText('lab:moss_brick')
+  await expect(page.locator('pre').first()).not.toContainText('lab:moss_brick')
+  await page.getByRole('button', { name: '近景' }).click()
+  const region = { x0: 0.42, x1: 0.58, y0: 0.32, y1: 0.68 }
+  await expect.poll(async () => (await bands(page, region)).counts.magenta).toBeGreaterThan(20)
+  const { counts, unexpected } = await bands(page, region)
+  expect(counts.black).toBeGreaterThan(20)
+  expect(unexpected).toEqual([])
+})
+
+test('replacing one texture keeps the texture index and block IDs stable', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  const listing = page.locator('pre').first()
+  const before = await listing.textContent()
+  expect(before).toContain('lab:grass')
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const shot = await canvas.screenshot()
+  await page.getByRole('button', { name: '替换纹理' }).click()
+  await expect(page.locator('.notice')).toContainText('未改变')
+  expect(await listing.textContent()).toBe(before)
+  await expect.poll(async () => !(await canvas.screenshot()).equals(shot)).toBe(true)
+})
