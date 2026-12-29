@@ -3,9 +3,14 @@ import {ref} from 'vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type {ActionInput} from './input'
 
+import {useBoot} from './boot'
+import {probe} from './probe'
+const {state,detail,start}=useBoot(probe)
+void start()
 const version=__BUILD__
 const panel=ref<HTMLDialogElement>()
 function dispatch({action}:ActionInput){
+ if(action==='retry') void start()
  if(action==='inspect') panel.value?.showModal()
  if(action==='back') panel.value?.close()
 }
@@ -22,7 +27,10 @@ function activate(event: MouseEvent,action: ActionInput['action']){
 <p>浏览器引擎实验室</p>
 <button @click="activate($event,'inspect')">环境检测 <span>→</span></button>
 </section>
-<footer>{{version}}</footer>
+<footer aria-live="polite" :data-state="state">
+{{version}} · {{state}}
+<template v-if="state==='failed'">{{detail}} <button @click="activate($event,'retry')">重试</button></template>
+</footer>
 </main>
 <dialog ref="panel">
 <h2>环境检测</h2>
