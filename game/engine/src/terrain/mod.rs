@@ -6,12 +6,15 @@ use crate::{
 };
 
 mod climate;
+mod geology;
 pub use climate::{Biome, Climate};
+pub use geology::OreBand;
 pub const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
     Rock,
+    Ore,
     Soil,
     Grass,
     Sand,
@@ -28,11 +31,15 @@ pub struct Column {
 #[derive(Clone, Copy, Debug)]
 pub struct Generator {
     seed: u64,
+    ore: OreBand,
 }
 
 impl Generator {
     pub fn new(seed: u64) -> Self {
-        Self { seed }
+        Self {
+            seed,
+            ore: OreBand::default(),
+        }
     }
 
     fn draw(&self, domain: u64, x: i64, z: i64) -> u64 {
@@ -74,6 +81,9 @@ impl Generator {
         } else if y >= column.height - 3 {
             Some(Material::Soil)
         } else {
+            if y <= column.height - 8 {
+                return self.underground(block);
+            }
             Some(Material::Rock)
         }
     }

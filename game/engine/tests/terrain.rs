@@ -63,3 +63,42 @@ fn climate_sample_contains_dry_grassland_forest_and_ecotones() {
         assert!(found.contains(&biome));
     }
 }
+
+#[test]
+fn cave_crossings_and_ore_density_are_measured_in_host_rock() {
+    use craftverse_engine::terrain::OreBand;
+    let band = OreBand {
+        min_y: -80,
+        max_y: -49,
+        per_thousand: 24,
+    };
+    let g = Generator::new(42).with_ore(band).unwrap();
+    let (mut ore, mut host, mut crossings) = (0, 0, 0);
+    for z in -32..32 {
+        for y in -81..=-48 {
+            if (-2..=1).all(|x| g.material(Block([x, y, z])).is_none()) {
+                crossings += 1;
+            }
+            for x in -16..16 {
+                let material = g.material(Block([x, y, z]));
+                if (band.min_y..=band.max_y).contains(&y) {
+                    host += usize::from(material.is_some());
+                    ore += usize::from(material == Some(Material::Ore));
+                } else {
+                    assert_ne!(material, Some(Material::Ore));
+                }
+            }
+        }
+    }
+    let density = 1000.0 * ore as f64 / host as f64;
+    println!("cave crossings={crossings}, ore={ore}/{host} ({density:.2} per thousand)");
+    assert!((20.0..=28.0).contains(&density));
+    assert!(crossings > 0);
+    assert!(
+        g.with_ore(OreBand {
+            per_thousand: 1001,
+            ..band
+        })
+        .is_none()
+    );
+}
