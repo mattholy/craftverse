@@ -7,7 +7,7 @@ declare module '*/generated/engine.js' {
 declare module '*/generated/gpu.js' {
   export default function init(options: { module_or_path: string }): Promise<unknown>
   export interface Scene {
-    draw(): void
+    draw(width: number, height: number, degrees: number): void
     free(): void
   }
   export function open_scene(canvas: HTMLCanvasElement): Promise<Scene>

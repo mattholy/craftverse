@@ -50,3 +50,61 @@ for (const api of ['missing', 'adapter', 'device']) {
     await expect(page.getByRole('dialog')).not.toBeVisible()
   })
 }
+
+test('depth is independent of block submission order', async ({ page }) => {
+  await page.goto('./#/gpu')
+  await expect(page.getByRole('status')).toContainText('已呈现')
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const original = await canvas.screenshot()
+  await page.evaluate(() => {
+    const proto = globalThis.GPURenderPassEncoder.prototype
+    const draw = proto.draw
+    proto.draw = function (vertices, instances, ...rest) {
+      if (instances > 1) {
+        for (let i = instances - 1; i >= 0; i--) draw.call(this, vertices, 1, 0, i)
+        globalThis.reversed = instances
+      } else draw.call(this, vertices, instances, ...rest)
+    }
+  })
+  const angle = page.getByRole('slider')
+  await angle.press('ArrowRight')
+  await page.waitForFunction(() => globalThis.reversed > 100)
+  await angle.press('ArrowLeft')
+  await angle.blur()
+  await expect.poll(async () => (await canvas.screenshot()).equals(original)).toBe(true)
+})
+
+test('DPR, zero size and fullscreen restore the drawing buffer', async ({ page }) => {
+  await page.goto('./#/gpu')
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const size = () => canvas.evaluate((el) => [el.width, el.height, el.clientWidth, el.clientHeight])
+  await expect(page.getByRole('status')).toContainText('已呈现')
+  const cdp = await page.context().newCDPSession(page)
+  for (const ratio of [2, 1]) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 900,
+      height: 700,
+      deviceScaleFactor: ratio,
+      mobile: false,
+    })
+    await expect
+      .poll(async () => {
+        const [w, h, cw, ch] = await size()
+        return [w / cw, h / ch]
+      })
+      .toEqual([ratio, ratio])
+  }
+  await canvas.evaluate((el) => {
+    el.style.height = '0'
+  })
+  await expect(page.getByRole('status')).toContainText('正在准备')
+  await canvas.evaluate((el) => {
+    el.style.height = ''
+  })
+  await expect(page.getByRole('status')).toContainText('已呈现')
+  const before = await size()
+  await page.getByRole('button', { name: '全屏' }).click()
+  await expect.poll(size).toEqual([900, 700, 900, 700])
+  await page.getByRole('button', { name: '退出全屏' }).click()
+  await expect.poll(size).toEqual(before)
+})
