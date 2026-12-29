@@ -1,4 +1,8 @@
 //! Deterministic admission and delivery, independent of host threading.
+mod budget;
+use budget::Reservation;
+pub use budget::{Budget, Stats};
+use std::sync::atomic::{AtomicUsize, Ordering};
 mod queue;
 pub use queue::{LoadQueue, Priority, View};
 
@@ -24,7 +28,9 @@ pub struct Key {
 }
 
 #[derive(Debug)]
+#[must_use = "Return to finish or fail, even after cancellation"]
 pub struct Ticket {
+    reservation: Arc<Reservation>,
     owner: Arc<()>,
     id: u64,
     key: Key,
@@ -49,6 +55,7 @@ enum State {
     Ready(Box<[i32]>),
 }
 struct Entry {
+    reservation: Arc<Reservation>,
     revision: u64,
     state: State,
 }
@@ -57,6 +64,9 @@ struct Entry {
 /// across edits, cancellation and re-entry, including at the same revision.
 #[derive(Default)]
 pub struct Stream {
+    budget: Budget,
+    total: Arc<AtomicUsize>,
+    recycled: usize,
     owner: Arc<()>,
     sequence: u64,
     queue: LoadQueue<Key>,
@@ -64,36 +74,81 @@ pub struct Stream {
 }
 
 impl Stream {
-    pub fn request(&mut self, key: Key, revision: u64, priority: Priority) {
+    pub fn new(budget: Budget) -> Self {
+        Self {
+            budget,
+            ..Self::default()
+        }
+    }
+    pub fn stats(&self) -> Stats {
+        Stats {
+            queued: self.queue.len(),
+            running: Arc::strong_count(&self.owner) - 1,
+            ready: self
+                .entries
+                .values()
+                .filter(|e| matches!(e.state, State::Ready(_)))
+                .count(),
+            reserved_bytes: self.total.load(Ordering::Relaxed),
+            recycled: self.recycled,
+        }
+    }
+    pub fn retain(&mut self, mut keep: impl FnMut(&Key) -> bool) {
+        self.entries.retain(|k, e| {
+            if keep(k) {
+                return true;
+            }
+            self.queue.cancel(k);
+            self.recycled += usize::from(matches!(e.state, State::Ready(_)));
+            false
+        })
+    }
+
+    /// Returns false under pressure. The host can retry on its next planning pass.
+    pub fn request(&mut self, key: Key, revision: u64, priority: Priority) -> bool {
         if let Some(old) = self.entries.get(&key) {
             if old.revision > revision {
-                return;
+                return true;
             }
             if old.revision == revision {
                 if matches!(old.state, State::Waiting) {
                     self.queue.offer(key, priority);
                 }
-                return;
+                return true;
             }
             self.cancel(&key);
         }
+        if self.entries.len() >= self.budget.entries || self.queue.len() >= self.budget.queued {
+            return false;
+        }
+        let Some(reservation) =
+            Reservation::acquire(&self.total, key.layer.bytes(), self.budget.bytes)
+        else {
+            return false;
+        };
         self.queue.offer(key.clone(), priority);
         self.entries.insert(
             key,
             Entry {
+                reservation,
                 revision,
                 state: State::Waiting,
             },
         );
+        true
     }
 
     pub fn dispatch(&mut self) -> Option<Ticket> {
+        if Arc::strong_count(&self.owner) > self.budget.workers {
+            return None;
+        }
         let id = self.sequence.checked_add(1)?;
         let key = self.queue.pop()?;
         self.sequence = id;
         let entry = self.entries.get_mut(&key).unwrap();
         entry.state = State::Running(id);
         Some(Ticket {
+            reservation: entry.reservation.clone(),
             owner: self.owner.clone(),
             id,
             key,
@@ -108,8 +163,18 @@ impl Stream {
             })
     }
 
+    pub fn fail(&mut self, t: Ticket) {
+        if self.current(&t) {
+            self.cancel(&t.key);
+        }
+    }
+
     pub fn finish(&mut self, t: Ticket, data: Box<[i32]>) -> bool {
         if !self.current(&t) {
+            return false;
+        }
+        if size_of_val(data.as_ref()) > t.reservation.bytes {
+            self.cancel(&t.key);
             return false;
         }
         self.entries.get_mut(&t.key).unwrap().state = State::Ready(data);
@@ -125,7 +190,13 @@ impl Stream {
 
     pub fn cancel(&mut self, key: &Key) {
         self.queue.cancel(key);
-        self.entries.remove(key);
+        if self
+            .entries
+            .remove(key)
+            .is_some_and(|e| matches!(e.state, State::Ready(_)))
+        {
+            self.recycled += 1;
+        }
     }
 
     /// Invalidate edited data and all meshes sharing an edited face,

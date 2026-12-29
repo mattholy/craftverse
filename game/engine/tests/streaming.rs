@@ -105,3 +105,28 @@ fn edits_invalidate_adjacent_mesh_even_at_unchanged_revision() {
     assert!(!stream.finish(t, Box::new([7])));
     assert!(stream.current(&next));
 }
+
+#[test]
+fn cancellation_cannot_release_live_worker_buffers_early() {
+    use craftverse_engine::streaming::Budget;
+    let a = key(0, Layer::Section(0));
+    let b = key(1, Layer::Section(0));
+    let mut s = Stream::new(Budget {
+        queued: 1,
+        workers: 1,
+        entries: 2,
+        bytes: a.layer.bytes(),
+    });
+    let offer = |s: &mut Stream, k: &Key| s.request(k.clone(), 0, view().priority(k.pos));
+    assert!(offer(&mut s, &a));
+    assert!(!offer(&mut s, &b));
+    let t = s.dispatch().unwrap();
+    s.cancel(&a);
+    assert!(!offer(&mut s, &b));
+    assert_eq!(s.stats().running, 1);
+    s.fail(t);
+    assert!(offer(&mut s, &b));
+    let t = s.dispatch().unwrap();
+    assert!(!s.finish(t, vec![0; 4097].into_boxed_slice()));
+    assert_eq!(s.stats().reserved_bytes, 0);
+}
