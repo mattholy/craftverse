@@ -32,10 +32,14 @@ async function recoverChunk(event: Event) {
   detail.value = '资源暂不可用，请刷新页面'
   state.value = 'failed'
 }
+const TerrainLab = defineAsyncComponent(() => import('./TerrainLab.vue'))
+const terrain = ref(false)
 const inspecting = ref(false)
 function syncPanel() {
   inspecting.value = location.hash === '#/diagnostics'
-  if (location.hash === '#/diagnostics') panel.value?.showModal()
+  terrain.value = location.hash === '#/terrain'
+  if ((inspecting.value || terrain.value) && !panel.value?.open) panel.value?.showModal()
+  else if (inspecting.value || terrain.value) return
   else if (panel.value?.open) panel.value.close()
 }
 onMounted(() => {
@@ -72,9 +76,15 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       >
     </footer>
   </main>
-  <dialog ref="panel" @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })">
-    <h2>环境检测</h2>
+  <dialog
+    :class="{ terrain }"
+    ref="panel"
+    @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
+  >
+    <TerrainLab v-if="terrain" />
+    <h2 v-else>环境检测</h2>
     <Diagnostics v-if="inspecting" :build="detail" />
+    <a v-if="inspecting" href="#/terrain">地形实验室 →</a>
     <button @click="activate($event, 'back')">返回</button>
   </dialog>
 </template>
@@ -144,6 +154,15 @@ dialog {
   border: 1px solid #f2e6cc55;
   padding: 32px;
   width: min(400px, 72vw);
+}
+dialog a {
+  color: #ffda87;
+  float: right;
+  padding: 12px 0;
+}
+dialog.terrain {
+  width: min(960px, 86vw);
+  padding: clamp(14px, 3vw, 32px);
 }
 dialog::backdrop {
   background: #0a1122a6;

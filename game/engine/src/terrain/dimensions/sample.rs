@@ -207,8 +207,20 @@ impl<'a> Dimension<'a> {
         section: Section,
         map: impl Fn(Material) -> Voxel,
     ) -> Option<SectionData> {
-        let [x0, y0, z0] = section.block(Local::new([0; 3])?)?.0;
         let mut result = SectionData::default();
+        self.visit_section(section, |local, m| {
+            result.set(local, Some(map(m)));
+        })?;
+        Some(result)
+    }
+
+    /// Visit non-air cells directly, including for host-owned transfer buffers.
+    pub fn visit_section(
+        &self,
+        section: Section,
+        mut visit: impl FnMut(Local, Material),
+    ) -> Option<()> {
+        let [x0, y0, z0] = section.block(Local::new([0; 3])?)?.0;
         for dx in 0..SIDE {
             for dz in 0..SIDE {
                 let (x, z) = (x0 + dx, z0 + dz);
@@ -224,12 +236,12 @@ impl<'a> Dimension<'a> {
                         None => self.sample(at).and_then(|s| s.material),
                     };
                     if let Some(m) = cell {
-                        result.set(at.split().1, Some(map(m)));
+                        visit(at.split().1, m);
                     }
                 }
             }
         }
-        Some(result)
+        Some(())
     }
 }
 

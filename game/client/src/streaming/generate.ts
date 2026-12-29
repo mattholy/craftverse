@@ -1,0 +1,34 @@
+export interface Job {
+  instance: string
+  seed: bigint
+  x: bigint
+  y: bigint
+  z: bigint
+  kind: 'section'
+}
+interface TerrainExports extends WebAssembly.Exports {
+  memory: WebAssembly.Memory
+  cv_name(): number
+  cv_output(): number
+  cv_generate(length: number, seed: bigint, x: bigint, y: bigint, z: bigint, kind: number): number
+}
+
+export function generator(module: WebAssembly.Module) {
+  const api = new WebAssembly.Instance(module).exports as TerrainExports
+  const encoder = new TextEncoder()
+  return (job: Job) => {
+    const name = encoder.encode(job.instance)
+    if (
+      name.length > 256 ||
+      job.seed !== BigInt.asUintN(64, job.seed) ||
+      [job.x, job.y, job.z].some((n) => BigInt.asIntN(64, n) !== n)
+    )
+      throw new RangeError('Invalid terrain request')
+    const ptr = api.cv_name()
+    new Uint8Array(api.memory.buffer, ptr, name.length).set(name)
+    const count = api.cv_generate(name.length, job.seed, job.x, job.y, job.z, 0)
+    if (!count) throw new Error('Invalid dimension or coordinates')
+    const output = api.cv_output()
+    return new Int32Array(api.memory.buffer, output, count).slice()
+  }
+}

@@ -6,13 +6,27 @@ const target = 'wasm32-unknown-unknown'
 const dir = 'game/client/src/generated'
 execFileSync(
   'cargo',
-  ['build', '--locked', '--release', '-p', 'craftverse-engine', '--target', target],
+  [
+    'build',
+    '--locked',
+    '--release',
+    '-p',
+    'craftverse-engine',
+    '-p',
+    'craftverse-content',
+    '--target',
+    target,
+  ],
   { stdio: 'inherit' },
 )
 mkdirSync(dir, { recursive: true })
 copyFileSync(
   join(process.env.CARGO_TARGET_DIR ?? 'target', target, 'release', 'craftverse_engine.wasm'),
   dir + '/engine.wasm',
+)
+copyFileSync(
+  join(process.env.CARGO_TARGET_DIR ?? 'target', target, 'release', 'craftverse_content.wasm'),
+  dir + '/terrain.wasm',
 )
 writeFileSync(
   dir + '/engine.js',
