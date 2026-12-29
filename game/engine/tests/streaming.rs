@@ -39,3 +39,69 @@ fn permanent_near_traffic_cannot_starve_a_reprioritized_request() {
     }
     assert_eq!(q.len(), 1);
 }
+
+use craftverse_engine::{
+    streaming::{Key, Layer, Stream},
+    terrain::dimensions::Scope,
+};
+fn key(x: i64, layer: Layer) -> Key {
+    Key {
+        scope: Scope {
+            world: "test:save".to_string().try_into().unwrap(),
+            instance: "test:home".to_string().try_into().unwrap(),
+        },
+        pos: ChunkPos(x, 0),
+        layer,
+    }
+}
+
+#[test]
+fn return_trips_and_successive_edits_discard_late_results() {
+    for layer in [Layer::Section(-1), Layer::Mesh(-1), Layer::Horizon] {
+        let mut stream = Stream::default();
+        let k = key(0, layer);
+        let mut stale = Vec::new();
+        for r in [0, 0, 1, 2] {
+            stream.request(k.clone(), r, view().priority(k.pos));
+            stale.push(stream.dispatch().unwrap());
+            if r == 0 {
+                stream.cancel(&k);
+            }
+        }
+        stream.request(k.clone(), 3, view().priority(k.pos));
+        let latest = stream.dispatch().unwrap();
+        assert!(stream.finish(latest, Box::new([3])));
+        for ticket in stale.into_iter().rev() {
+            assert!(!stream.current(&ticket));
+            assert!(!stream.finish(ticket, Box::new([0])));
+        }
+        assert_eq!(stream.get(&k), Some([3].as_slice()));
+    }
+}
+
+#[test]
+fn edits_invalidate_adjacent_mesh_even_at_unchanged_revision() {
+    use craftverse_engine::{
+        coords::Section,
+        world::{Commit, Revision},
+    };
+    let mut stream = Stream::default();
+    let k = key(1, Layer::Mesh(-1));
+    stream.request(k.clone(), 0, view().priority(k.pos));
+    let t = stream.dispatch().unwrap();
+    let mut edit = Commit::default();
+    edit.affected
+        .extend([Section([0, -1, 0]), Section([1, -1, 0])]);
+    edit.revisions.insert(
+        ChunkPos(0, 0),
+        Revision {
+            base: 0,
+            current: 1,
+        },
+    );
+    stream.edited(&k.scope, &edit);
+    stream.request(k.clone(), 0, view().priority(k.pos));
+    let next = stream.dispatch().unwrap();
+    assert!(!stream.finish(t, Box::new([7])));
+    assert!(stream.current(&next));
+}
