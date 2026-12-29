@@ -37,12 +37,6 @@
       "weight": 1
     },
     {
-      "id": "craftverse:bluewater",
-      "targets": ["craftverse:surface"],
-      "habitat": "Ocean",
-      "weight": 1
-    },
-    {
       "id": "craftverse:shelf",
       "targets": ["craftverse:surface"],
       "habitat": "Seafloor",
@@ -449,6 +443,180 @@
       "weight": 1,
       "surface": "Mycelium",
       "vegetation": "craftverse:fungus"
+    },
+    {
+      "id": "craftverse:ice_run",
+      "targets": ["craftverse:surface"],
+      "habitat": "River",
+      "weight": 1,
+      "temperature": [-1000, 0],
+      "surface": "Ice"
+    },
+    {
+      "id": "craftverse:run",
+      "targets": ["craftverse:surface"],
+      "habitat": "River",
+      "weight": 1,
+      "temperature": [1, 1000],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:basin_lake",
+      "targets": ["craftverse:surface"],
+      "habitat": "Lake",
+      "weight": 1,
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:marsh",
+      "targets": ["craftverse:surface"],
+      "habitat": "Wetland",
+      "weight": 1,
+      "surface": "Loam",
+      "vegetation": "craftverse:reeds"
+    },
+    {
+      "id": "craftverse:sandbar",
+      "targets": ["craftverse:surface"],
+      "habitat": "Beach",
+      "weight": 1,
+      "surface": "Sand"
+    },
+    {
+      "id": "craftverse:snowstrand",
+      "targets": ["craftverse:surface"],
+      "habitat": "Beach",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 20],
+      "surface": "Snow"
+    },
+    {
+      "id": "craftverse:tidal_grove",
+      "targets": ["craftverse:surface"],
+      "habitat": "Beach",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [160, 1000],
+      "moisture": [580, 1000],
+      "surface": "Loam",
+      "vegetation": "craftverse:mangrove"
+    },
+    {
+      "id": "craftverse:rockstrand",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cliff",
+      "weight": 1,
+      "surface": "Rock"
+    },
+    {
+      "id": "craftverse:spore_shore",
+      "targets": ["craftverse:surface"],
+      "habitat": "SporeShore",
+      "weight": 1,
+      "surface": "Mycelium",
+      "vegetation": "craftverse:fungus"
+    },
+    {
+      "id": "craftverse:pack_ice",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [-100, 0],
+      "depth": [1, 199],
+      "variation": [0, 499],
+      "surface": "Ice"
+    },
+    {
+      "id": "craftverse:drift_ice",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [-100, 0],
+      "depth": [1, 199],
+      "variation": [500, 1000],
+      "surface": "Ice"
+    },
+    {
+      "id": "craftverse:deep_pack_ice",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [-100, 0],
+      "depth": [200, 1024],
+      "surface": "Ice"
+    },
+    {
+      "id": "craftverse:cold",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [1, 80],
+      "depth": [1, 199],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:deep_cold",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [1, 80],
+      "depth": [200, 1024],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:bluewater",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [81, 160],
+      "depth": [1, 199],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:deep_bluewater",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [81, 160],
+      "depth": [200, 1024],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:mild",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [161, 230],
+      "depth": [1, 199],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:deep_mild",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [161, 230],
+      "depth": [200, 1024],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:warm",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [231, 500],
+      "depth": [1, 199],
+      "surface": "Water"
+    },
+    {
+      "id": "craftverse:deep_warm",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1,
+      "temperature": [231, 500],
+      "depth": [200, 1024],
+      "surface": "Water"
     }
   ],
   "templates": [

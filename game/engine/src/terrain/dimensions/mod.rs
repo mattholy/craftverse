@@ -21,6 +21,7 @@ pub enum Habitat {
     Snow,
     Island,
     Beach,
+    SporeShore,
     Cliff,
     River,
     Lake,

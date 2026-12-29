@@ -83,6 +83,8 @@ impl<'a> Dimension<'a> {
             }
         } else if c.marine.is_some() {
             Habitat::Seafloor
+        } else if c.island && c.shore.is_some() {
+            Habitat::SporeShore
         } else if let Some(shore) = c.shore {
             if shore == Shore::Cliff {
                 Habitat::Cliff
@@ -134,7 +136,7 @@ impl<'a> Dimension<'a> {
             }
         }
         let biome = self.select(at, e);
-        if y == c.height
+        if (y == c.height || c.water == Some(y))
             && let Some(m) = biome.and_then(|b| b.surface)
         {
             material = Some(m);

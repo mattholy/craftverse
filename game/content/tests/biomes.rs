@@ -192,3 +192,68 @@ fn terrace_strata_and_surface_transition() {
         .collect();
     assert!(layers.contains(&Some(Material::Clay)) && layers.contains(&Some(Material::RedStone)));
 }
+
+#[test]
+fn waterfront_and_thermal_zones() {
+    use craftverse_engine::terrain::Channel;
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:home").unwrap();
+    let mut missing = std::collections::BTreeSet::from([
+        "ice_run",
+        "run",
+        "basin_lake",
+        "marsh",
+        "sandbar",
+        "snowstrand",
+        "tidal_grove",
+        "rockstrand",
+        "spore_shore",
+        "pack_ice",
+        "drift_ice",
+        "deep_pack_ice",
+        "cold",
+        "deep_cold",
+        "bluewater",
+        "deep_bluewater",
+        "mild",
+        "deep_mild",
+        "warm",
+        "deep_warm",
+    ]);
+    let g = Generator::new(42);
+    let mut visit = |x, z| {
+        let col = g.column(x, z);
+        let at = Block([x, col.water.unwrap_or(col.height), z]);
+        let s = d.sample(at).unwrap();
+        let b = s.biome.unwrap();
+        let id = b.id.as_str().split_once(':').unwrap().1;
+        if missing.remove(id) {
+            println!("{} {:?} {:?}", id, s.at, s.material);
+            assert_eq!(s.material, b.surface);
+            if s.material == Some(Material::Ice) && col.water.is_some() {
+                assert_eq!(
+                    d.sample(Block([x, at.0[1] - 1, z])).unwrap().material,
+                    Some(Material::Water)
+                );
+            }
+        }
+    };
+    for z in (-32000..32000).step_by(128) {
+        for x in (20000..40000).step_by(128) {
+            visit(x, z);
+        }
+    }
+    for i in -2..=2 {
+        for j in -2..=2 {
+            if let Some(p) = g.range_plan(i, j) {
+                for v in p.reach(Channel::Main).step_by(64) {
+                    let [x, z] = p.river_point(Channel::Main, v).unwrap();
+                    visit(x, z);
+                    visit(x + 32, z);
+                }
+            }
+        }
+    }
+    assert!(missing.is_empty(), "missing {missing:?}");
+}
