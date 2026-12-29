@@ -82,6 +82,8 @@ export async function deploy(event, artifact, env, pages) {
   // Adapter must atomically claim this key in deployment history, including across retries.
   return pages.publish({
     target,
+    releaseId: event.id,
+    manifestHash: event.hash,
     key: target === 'production' ? version : sha,
     site,
     sha,

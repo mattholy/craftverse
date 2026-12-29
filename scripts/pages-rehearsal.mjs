@@ -1,3 +1,6 @@
+import { writeFileSync } from 'node:fs'
+import { rehearse } from './release-rehearsal.mjs'
+import { measure } from './performance.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -123,17 +126,21 @@ async function verify(browser, url, { manifest }) {
 }
 
 const history = new Map()
+let latest = ''
 let active
 const adapter = {
-  async publish({ target, key, site, account, token, project }) {
+  async publish({ target, key, site, account, token, project, releaseId, manifestHash }) {
+    if (releaseId) assert.deepEqual([releaseId, manifestHash], [next.id, next.hash])
     assert.ok(
       account === env.CLOUDFLARE_ACCOUNT_ID &&
         token === env.CLOUDFLARE_API_TOKEN &&
         project === env.PAGES_PROJECT,
     )
     if (history.has(key)) return 'duplicate'
+    if (target === 'production' && key < latest) return 'stale'
     history.set(key, site)
     if (target === 'preview') return serve(() => site)
+    latest = key
     active = site
     return 'published'
   },
@@ -157,7 +164,11 @@ for (const event of [
 ]) {
   assert.equal(await deploy(event), 'skipped')
 }
-const browser = await chromium.launch()
+const browser = await chromium.launch(
+  process.env.CV_EDGE === '1'
+    ? { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] }
+    : {},
+)
 try {
   const production = await serve(() => active)
   const first = build(previous.tag)
@@ -186,13 +197,67 @@ try {
   assert.notEqual(preview, production)
   await verify(browser, preview, dev)
   await verify(browser, production, first)
+  const stalePage = await browser.newPage()
+  await stalePage.goto(production)
+  await stalePage.locator('footer[data-state=ready]').waitFor()
+  const oldWasm = Array.from(first.files.keys()).find((path) => path.endsWith('.wasm'))
   const second = build(next.tag)
-  const publish = () => deploy(next, second, env, adapter)
-  assert.deepEqual(await Promise.all([publish(), publish()]), ['published', 'duplicate'])
+  let published = next
+  const publish = () => deploy(published, second, env, adapter)
+  async function update(event) {
+    published = event
+    next.id = event.id
+    next.hash = event.hash
+    await assert.rejects(deploy(event, second, { ...env, PAGES_PROJECT: '' }, adapter), /Missing/)
+    assert.equal(active, history.get(previous.tag))
+    const results = await Promise.all([publish(), publish()])
+    assert.deepEqual(results, ['published', 'duplicate'])
+    return { pages: results, retriedAfter: 'missing project' }
+  }
+  if (process.env.CV_MATRIX === '1') {
+    execFileSync(process.execPath, ['scripts/images.mjs'], { stdio: 'inherit' })
+    await rehearse(second.manifest, update)
+  } else await update(next)
   await verify(browser, production, second)
+  assert.equal(
+    await deploy(
+      release('v2026.12.27'),
+      { ...first, manifest: { ...first.manifest, version: 'v2026.12.27' } },
+      env,
+      adapter,
+    ),
+    'stale',
+  )
+  assert.equal((await fetch(production + '/' + oldWasm)).status, 404)
+  await stalePage.getByRole('button', { name: '环境检测', exact: false }).click()
+  await stalePage.waitForFunction(
+    (v) => document.querySelector('footer')?.innerText.includes(v),
+    next.tag,
+    { timeout: 5000 },
+  )
+  await stalePage.locator('footer[data-state=ready]').waitFor()
+  await stalePage.close()
+  await measure(browser, production, second.manifest)
   adapter.rollback(previous.tag)
   assert.equal(await publish(), 'duplicate')
   await verify(browser, production, first)
+  writeFileSync(
+    'dist/pages/results.json',
+    JSON.stringify(
+      {
+        sha,
+        preview: dev.manifest.version,
+        production: second.manifest.version,
+        rollback: first.manifest.version,
+        stale: 'rejected',
+        duplicate: 'ignored',
+        oldPage: 'recovered',
+        toy: 'deferred',
+      },
+      null,
+      2,
+    ),
+  )
   console.log('Pages rehearsal passed')
 } finally {
   for (const server of servers) server.close()

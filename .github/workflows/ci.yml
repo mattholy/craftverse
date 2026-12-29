@@ -109,3 +109,40 @@ jobs:
           path: dist/samples/
           retention-days: 7
           if-no-files-found: error
+
+  rehearsal:
+    needs: [checks, samples]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CV_VERSION: v2026.12.29
+      CV_MATRIX: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: sample-*-${{ github.run_id }}-*
+          path: dist/samples/
+          merge-multiple: true
+      - run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          rustup toolchain install
+          pnpm exec playwright install --with-deps chromium --only-shell
+          pnpm test:pages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dist/samples/
+            dist/pages/performance.json
+            dist/pages/results.json
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error

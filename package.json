@@ -28,7 +28,8 @@
     "test:pages": "node scripts/pages-rehearsal.mjs",
     "smoke:inner": "node scripts/smoke.mjs",
     "test:browser:inner": "pnpm build && playwright test",
-    "wasm:inner": "node scripts/wasm.mjs"
+    "wasm:inner": "node scripts/wasm.mjs",
+    "test:matrix": "node scripts/matrix.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
