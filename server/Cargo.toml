@@ -1,0 +1,8 @@
+[package]
+name = "craftverse-server"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+craftverse-engine = { path = "../game/engine" }
