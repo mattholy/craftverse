@@ -2,7 +2,7 @@
 //! the result before issuing another call. No shared memory or JS-owned pointers.
 use craftverse_engine::{
     coords::Section,
-    streaming::{Budget, Key, Priority, Radii, Stream, Ticket, View, WindowLimits, horizon_tile},
+    streaming::{Budget, Radii, Subscriptions, Ticket, View, WindowLimits, horizon_tile},
     terrain::{
         Generator,
         dimensions::{Catalog, Realm},
@@ -60,10 +60,9 @@ pub extern "C" fn cv_generate(len: usize, seed: u64, x: i64, y: i64, z: i64, kin
 
 // A single lab session per coordinator instance. Jobs use the same module in
 // independent workers. Keep tickets on the coordinator; only IDs cross JS.
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 struct Preview {
-    stream: Stream,
-    pending: VecDeque<(Key, Priority)>,
+    stream: Subscriptions,
     running: BTreeMap<u64, Ticket>,
 }
 
@@ -98,14 +97,20 @@ pub extern "C" fn cv_begin(center_x: i32, center_z: i32) -> usize {
             .window(scope, 0, radii, WindowLimits::default())
             .unwrap();
         let count = window.work().len();
-        *state = Some(Preview {
-            stream: Stream::new(Budget {
+        let mut stream = Subscriptions::new(
+            Budget {
                 queued: 24,
                 workers: 8,
                 entries: count,
                 bytes: count * 1024,
-            }),
-            pending: window.ordered().into(),
+            },
+            0,
+        );
+        if stream.update(0, Some(window)).is_err() {
+            return 0;
+        }
+        *state = Some(Preview {
+            stream,
             running: BTreeMap::new(),
         });
         count
@@ -117,12 +122,6 @@ pub extern "C" fn cv_next() -> u64 {
     PREVIEW
         .with_borrow_mut(|state| {
             let p = state.as_mut()?;
-            while let Some((k, priority)) = p.pending.front() {
-                if !p.stream.request(k.clone(), 0, *priority) {
-                    break;
-                }
-                p.pending.pop_front();
-            }
             let ticket = p.stream.dispatch()?;
             let id = ticket.id();
             let pos = ticket.key().pos;

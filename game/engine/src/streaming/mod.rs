@@ -202,6 +202,13 @@ impl Stream {
     /// Invalidate edited data and all meshes sharing an edited face,
     /// including a neighbour whose own revision has not changed.
     pub fn edited(&mut self, scope: &Scope, commit: &Commit) {
+        for &ChunkPos(x, z) in commit.revisions.keys() {
+            self.cancel(&Key {
+                scope: scope.clone(),
+                pos: ChunkPos(x.div_euclid(TILE_CHUNKS), z.div_euclid(TILE_CHUNKS)),
+                layer: Layer::Horizon,
+            });
+        }
         for section in &commit.affected {
             let [x, y, z] = section.0;
             let pos = ChunkPos(x, z);
@@ -226,3 +233,6 @@ pub use window::{Radii, SAMPLE_STEP, TILE_CHUNKS, TILE_SIDE, Window, WindowError
 
 mod horizon;
 pub use horizon::horizon_tile;
+
+mod subscriptions;
+pub use subscriptions::{Capacity, Subscriptions};

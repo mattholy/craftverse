@@ -167,10 +167,4 @@ impl Window {
     pub fn work(&self) -> &BTreeMap<Key, Priority> {
         &self.work
     }
-    /// Submit nearest requests first even when there is less room than demand.
-    pub fn ordered(&self) -> Vec<(Key, Priority)> {
-        let mut all: Vec<_> = self.work.iter().map(|(k, p)| (k.clone(), *p)).collect();
-        all.sort_unstable_by(|(ka, a), (kb, b)| a.cmp(b).then(ka.cmp(kb)));
-        all
-    }
 }

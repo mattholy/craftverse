@@ -47,3 +47,97 @@ fn uncached_ridge_shore_and_negative_tiles_match_fine_samples() {
     );
     assert_eq!(d.storage().residency(-64..=191).sections, 0);
 }
+
+#[test]
+fn independent_dimensions_share_workers_and_reclaim_real_payloads() {
+    use craftverse_engine::{
+        coords::Section,
+        streaming::{Budget, Capacity, Layer, Radii, Subscriptions, View, WindowLimits},
+        world::VOLUME,
+    };
+    let c = craftverse_content::catalog();
+    let w = Realm::new(
+        "test:far".to_string().try_into().unwrap(),
+        &c,
+        "craftverse:standard",
+        Generator::new(42),
+    )
+    .unwrap();
+    let view = View {
+        center: ChunkPos(0, 0),
+        heading: [0, -1],
+    };
+    let window = |id| {
+        view.window(
+            w.get(id).unwrap().scope().clone(),
+            0,
+            Radii {
+                simulation: None,
+                detail: Some(0),
+                horizon: Some(0),
+            },
+            WindowLimits::default(),
+        )
+        .unwrap()
+    };
+    let bytes = 2 * (Layer::Section(0).bytes() + Layer::Horizon.bytes());
+    let mut s = Subscriptions::new(
+        Budget {
+            workers: 2,
+            entries: 8,
+            queued: 2,
+            bytes,
+        },
+        0,
+    );
+    s.update(1, Some(window("craftverse:home"))).unwrap();
+    s.update(2, Some(window("craftverse:below"))).unwrap();
+    assert_eq!(
+        s.update(3, Some(window("craftverse:beyond"))),
+        Err(Capacity::Bytes)
+    );
+    for turn in 0..8 {
+        let mut data = vec![];
+        while let Some(t) = s.dispatch() {
+            let k = t.key();
+            let d = w.get(k.scope.instance.as_str()).unwrap();
+            let payload = match k.layer {
+                Layer::Section(y) => {
+                    let mut out = vec![0; VOLUME];
+                    d.visit_section(Section([k.pos.0, y, k.pos.1]), |local, m| {
+                        out[local.index()] = m as i32 + 1
+                    })
+                    .unwrap();
+                    out.into_boxed_slice()
+                }
+                Layer::Horizon => horizon_tile(d, k.pos).unwrap(),
+                _ => unreachable!(),
+            };
+            data.push((k.clone(), payload.clone()));
+            assert!(s.finish(t, payload));
+        }
+        assert_eq!(s.stats().ready, 4);
+        assert_eq!(s.stats().reserved_bytes, bytes);
+        for (k, payload) in data {
+            let id = if k.scope.instance.as_str() == "craftverse:below" {
+                2
+            } else {
+                1
+            };
+            assert_eq!(s.get(id, &k), Some(payload.as_ref()));
+            assert!(s.get(3 - id, &k).is_none());
+        }
+        s.update(
+            1,
+            Some(window(if turn % 2 == 0 {
+                "craftverse:beyond"
+            } else {
+                "craftverse:home"
+            })),
+        )
+        .unwrap();
+    }
+    s.update(1, None).unwrap();
+    s.update(2, None).unwrap();
+    assert_eq!(s.stats().reserved_bytes, 0);
+}

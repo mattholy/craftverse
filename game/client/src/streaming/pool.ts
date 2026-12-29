@@ -51,8 +51,8 @@ export class TerrainPool {
         if (slot.worker)
           slot.worker.onmessage = slot.worker.onerror = slot.worker.onmessageerror = null
         slot.stop = undefined
-        if (value instanceof Error) reject(value)
-        else resolve(value)
+        if (value instanceof Int32Array) resolve(value)
+        else reject(value)
       }
       slot.stop = () => finish(new DOMException('Closed', 'AbortError'))
       const fallback = () => {

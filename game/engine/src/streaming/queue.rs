@@ -83,12 +83,18 @@ impl<K: Ord + Clone> LoadQueue<K> {
         self.arrivals.remove(&entry.1);
         true
     }
-    pub fn pop(&mut self) -> Option<K> {
-        let id = if self.burst == 7 {
+    fn next(&self) -> Option<u64> {
+        Some(if self.burst == 7 {
             *self.arrivals.first_key_value()?.0
         } else {
             self.order.first()?.1
-        };
+        })
+    }
+    pub fn peek(&self) -> Option<&K> {
+        self.arrivals.get(&self.next()?)
+    }
+    pub fn pop(&mut self) -> Option<K> {
+        let id = self.next()?;
         self.burst = (self.burst + 1) % 8;
         let key = self.arrivals.remove(&id).unwrap();
         self.order.remove(&self.requests.remove(&key).unwrap());

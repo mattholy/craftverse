@@ -188,3 +188,188 @@ fn independent_simulation_detail_and_horizon_limits() {
         WindowError::Horizon
     );
 }
+
+use craftverse_engine::streaming::{Budget, Capacity, Radii, Subscriptions, Window, WindowLimits};
+fn window(instance: &str) -> Window {
+    let mut scope = key(0, Layer::Horizon).scope;
+    scope.instance = instance.to_string().try_into().unwrap();
+    view()
+        .window(
+            scope,
+            0,
+            Radii {
+                simulation: Some(0),
+                detail: Some(0),
+                horizon: Some(0),
+            },
+            WindowLimits::default(),
+        )
+        .unwrap()
+        .with_meshes()
+}
+
+#[test]
+fn shared_interest_survives_only_until_the_last_listener_leaves() {
+    let mut s = Subscriptions::new(
+        Budget {
+            entries: 6,
+            queued: 2,
+            ..Budget::default()
+        },
+        2,
+    );
+    s.update(1, Some(window("test:a"))).unwrap();
+    s.update(2, Some(window("test:b"))).unwrap();
+    s.update(3, Some(window("test:a"))).unwrap();
+    assert_eq!(s.active().len(), 2);
+    assert_eq!(s.deferred(), 4);
+    assert_eq!(
+        s.update(1, Some(window("test:c"))),
+        Err(Capacity::Simulation)
+    );
+    let mut keys = Vec::new();
+    while let Some(t) = s.dispatch() {
+        keys.push(t.key().clone());
+        assert!(s.finish(t, Box::new([9])));
+    }
+    assert_eq!(keys.len(), 6);
+    s.update(1, None).unwrap();
+    for k in &keys {
+        assert!(s.get(1, k).is_none());
+        assert_eq!(s.get(3, k).is_some(), k.scope.instance.as_str() == "test:a");
+        assert_eq!(s.get(2, k).is_some(), k.scope.instance.as_str() == "test:b");
+    }
+    assert_eq!(s.stats().ready, 6);
+    s.update(2, None).unwrap();
+    assert_eq!(s.stats().ready, 3);
+    s.update(3, None).unwrap();
+    assert_eq!(s.stats().reserved_bytes, 0);
+}
+
+#[test]
+fn repeated_transfers_reject_all_three_stale_payload_types() {
+    let mut s = Subscriptions::new(
+        Budget {
+            entries: 6,
+            workers: 6,
+            ..Budget::default()
+        },
+        2,
+    );
+    for n in 0..64 {
+        s.update(1, Some(window("test:a"))).unwrap();
+        let old: Vec<_> = (0..3).map(|_| s.dispatch().unwrap()).collect();
+        s.update(1, Some(window("test:b"))).unwrap();
+        s.update(1, Some(window("test:a"))).unwrap();
+        for _ in 0..3 {
+            let t = s.dispatch().unwrap();
+            assert!(s.finish(t, Box::new([n])));
+        }
+        for t in old {
+            let key = t.key().clone();
+            assert!(!s.finish(t, Box::new([-1])));
+            assert_eq!(s.get(1, &key), Some([n].as_slice()));
+        }
+        s.update(1, None).unwrap();
+        assert_eq!(s.stats().reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn edits_and_worker_failure_refresh_only_the_changed_dimension() {
+    use craftverse_engine::{
+        coords::Section,
+        world::{Commit, Revision},
+    };
+    let mut s = Subscriptions::new(
+        Budget {
+            workers: 8,
+            ..Budget::default()
+        },
+        2,
+    );
+    let scope = window("test:a").scope().clone();
+    s.update(1, Some(window("test:a"))).unwrap();
+    s.update(2, Some(window("test:b"))).unwrap();
+    let mut old = vec![];
+    while let Some(t) = s.dispatch() {
+        if t.key().scope == scope {
+            old.push(t);
+        } else {
+            assert!(s.finish(t, Box::new([1])));
+        }
+    }
+    for r in 1..=5 {
+        let mut edit = Commit::default();
+        edit.affected.insert(Section([0, 0, 0]));
+        edit.revisions.insert(
+            ChunkPos(0, 0),
+            Revision {
+                base: r - 1,
+                current: r,
+            },
+        );
+        s.edited(&scope, &edit);
+    }
+    for t in old {
+        assert!(!s.finish(t, Box::new([7])));
+    }
+    let retry = s.dispatch().unwrap();
+    s.fail(retry);
+    assert_eq!(s.stats().ready, 3);
+    while let Some(t) = s.dispatch() {
+        assert_eq!(t.key().scope, scope);
+        if t.key().layer != Layer::Horizon {
+            assert_eq!(t.revision(), 5);
+        }
+        assert!(s.finish(t, Box::new([5])));
+    }
+    assert_eq!(s.stats().ready, 6);
+}
+
+#[test]
+fn a_tiny_queue_preserves_far_demand_when_a_second_player_moves() {
+    let mut s = Subscriptions::new(
+        Budget {
+            queued: 1,
+            workers: 1,
+            ..Budget::default()
+        },
+        1,
+    );
+    let far = view()
+        .window(
+            key(0, Layer::Horizon).scope,
+            0,
+            Radii {
+                simulation: None,
+                detail: Some(1),
+                horizon: None,
+            },
+            WindowLimits::default(),
+        )
+        .unwrap();
+    s.update(1, Some(far)).unwrap();
+    for x in 0..90 {
+        let near = View {
+            center: ChunkPos(x + 10, 0),
+            heading: [1, 0],
+        }
+        .window(
+            window("test:b").scope().clone(),
+            0,
+            Radii {
+                simulation: None,
+                detail: Some(0),
+                horizon: None,
+            },
+            WindowLimits::default(),
+        )
+        .unwrap();
+        s.update(2, Some(near)).unwrap();
+        let t = s.dispatch().unwrap();
+        assert!(s.finish(t, Box::new([1])));
+    }
+    assert_eq!(s.stats().ready, 10);
+    assert_eq!(s.deferred(), 0);
+}
