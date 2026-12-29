@@ -178,3 +178,83 @@ fn final_pair_survives_catch_up_wrap_and_pause() {
     engine.advance(Duration::from_millis(50)).unwrap();
     assert_eq!(engine.render_snapshot().unwrap().marker_position, 0.5);
 }
+
+#[test]
+fn guests_share_tick_numbers_but_not_commands_or_disconnects() {
+    let mut engine = running(FixedClock::default());
+    let a = engine.connect_guest(1, Default::default()).unwrap();
+    let b = engine.connect_guest(2, Default::default()).unwrap();
+    let left = Input {
+        movement: [-1, 0],
+        look: [1, 0],
+        dig: true,
+        ..Input::default()
+    };
+    let right = Input {
+        movement: [1, 0],
+        look: [0, 2],
+        place: true,
+        ..Input::default()
+    };
+    engine.enqueue(1, 1, left).unwrap();
+    engine.enqueue_guest(a, 1, 1, left).unwrap();
+    engine.enqueue_guest(b, 1, 1, right).unwrap();
+    assert_eq!(
+        engine.enqueue_guest(b, 1, 1, left),
+        Err(QueueError::Duplicate)
+    );
+    engine.clear_inputs();
+    engine.step().unwrap();
+    assert_eq!(engine.snapshot().unwrap().player, Default::default());
+    assert_eq!(engine.guest_player(a).unwrap().position, [-1, 0]);
+    assert_eq!(engine.guest_player(b).unwrap().position, [1, 0]);
+    assert_eq!(
+        engine.enqueue_guest(a, 1, 1, left),
+        Err(QueueError::Expired)
+    );
+    engine.enqueue_guest(a, 2, 1, left).unwrap();
+    engine.enqueue_guest(b, 2, 1, right).unwrap();
+    engine.enqueue(2, 1, left).unwrap();
+    let saved = engine.disconnect_guest(a).unwrap();
+    assert!(!saved.digging);
+    let replacement = engine.connect_guest(1, saved).unwrap();
+    engine.enqueue_guest(replacement, 2, 1, right).unwrap();
+    assert_eq!(engine.disconnect_guest(a), Err(QueueError::StaleSession));
+    assert_eq!(
+        engine.enqueue_guest(a, 2, 2, left),
+        Err(QueueError::StaleSession)
+    );
+    engine.step().unwrap();
+    assert_eq!(engine.guest_player(replacement).unwrap().position, [0, 0]);
+    assert_eq!(engine.guest_player(b).unwrap().position, [2, 0]);
+    assert_eq!(engine.snapshot().unwrap().player.position, [-1, 0]);
+}
+
+#[test]
+fn replacing_a_session_discards_pending_input_and_pause_clears_all_controls() {
+    let mut engine = running(FixedClock::default());
+    let old = engine.connect_guest(7, Default::default()).unwrap();
+    let held = Input {
+        movement: [2, 0],
+        dig: true,
+        ..Input::default()
+    };
+    engine.enqueue_guest(old, 1, 1, held).unwrap();
+    let new = engine.connect_guest(7, Default::default()).unwrap();
+    assert_eq!(engine.guest_player(old), Err(QueueError::StaleSession));
+    engine.step().unwrap();
+    assert_eq!(engine.guest_player(new).unwrap(), Default::default());
+    engine.enqueue_guest(new, 2, 1, held).unwrap();
+    engine.enqueue_guest(new, 3, 1, held).unwrap();
+    engine.step().unwrap();
+    assert!(engine.guest_player(new).unwrap().digging);
+    engine.pause().unwrap();
+    assert!(!engine.guest_player(new).unwrap().digging);
+    assert_eq!(
+        engine.enqueue_guest(new, 3, 1, held),
+        Err(QueueError::Inactive)
+    );
+    engine.resume().unwrap();
+    engine.step().unwrap();
+    assert_eq!(engine.guest_player(new).unwrap().position, [2, 0]);
+}

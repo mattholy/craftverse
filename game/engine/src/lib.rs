@@ -40,7 +40,7 @@ pub use clock::{FixedClock, FrameReport};
 
 mod input;
 pub use craftverse_simulation::{Input, Player};
-pub use input::QueueError;
+pub use input::{InputSession, QueueError};
 
 mod render;
 pub use craftverse_simulation::coords;

@@ -2,13 +2,17 @@ use crate::{
     EngineError, FixedClock, Host, RenderSnapshot, Renderer, Scene, SceneStore, Simulation,
     Snapshot,
 };
-use crate::{Input, QueueError, input::Commands};
+use crate::{
+    Input, InputSession, Player, QueueError,
+    input::{Commands, Guests},
+};
 
 pub struct Engine<H: Host> {
     state: State<H::Registration>,
     host: H,
     clock: FixedClock,
     commands: Commands,
+    guests: Guests,
     previous: Option<Snapshot>,
 }
 
@@ -26,6 +30,7 @@ impl<H: Host> Engine<H> {
     pub fn with_clock(host: H, clock: FixedClock) -> Self {
         Self {
             commands: Commands::default(),
+            guests: Guests::default(),
             previous: None,
             clock,
             host,
@@ -86,6 +91,41 @@ impl<H: Host> Engine<H> {
             .push(sim.snapshot().tick, tick, sequence, input)
     }
 
+    /// The host supplies an authoritative starting state, never a client snapshot.
+    pub fn connect_guest(
+        &mut self,
+        player: u64,
+        state: Player,
+    ) -> Result<InputSession, QueueError> {
+        if !matches!(self.state, State::Running(..)) {
+            return Err(QueueError::Inactive);
+        }
+        self.guests.connect(player, state)
+    }
+
+    pub fn enqueue_guest(
+        &mut self,
+        session: InputSession,
+        tick: u64,
+        sequence: u32,
+        input: Input,
+    ) -> Result<(), QueueError> {
+        let State::Running(sim, _) = &self.state else {
+            return Err(QueueError::Inactive);
+        };
+        self.guests
+            .enqueue(session, sim.snapshot().tick, tick, sequence, input)
+    }
+
+    pub fn guest_player(&self, session: InputSession) -> Result<Player, QueueError> {
+        self.guests.player(session)
+    }
+
+    pub fn disconnect_guest(&mut self, session: InputSession) -> Result<Player, QueueError> {
+        self.guests.disconnect(session)
+    }
+
+    /// Clear local controls only, e.g. when the room owner opens the menu.
     pub fn clear_inputs(&mut self) {
         self.commands = Commands::default();
         if let State::Running(sim, _) | State::Paused(sim) = &mut self.state {
@@ -98,7 +138,9 @@ impl<H: Host> Engine<H> {
             return Err(EngineError::InvalidTransition);
         };
         self.previous = None;
-        sim.step_with(self.commands.drain_tick(sim.snapshot().tick + 1));
+        let tick = sim.snapshot().tick + 1;
+        sim.step_with(self.commands.drain_tick(tick));
+        self.guests.step(tick);
         Ok(())
     }
 
@@ -116,6 +158,7 @@ impl<H: Host> Engine<H> {
         if let State::Running(sim, _) = std::mem::replace(&mut self.state, State::Created) {
             self.state = State::Paused(sim);
             self.clear_inputs();
+            self.guests.clear_inputs();
         }
         Ok(())
     }

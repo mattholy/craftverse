@@ -32,6 +32,29 @@ pub struct Player {
     pub placing: bool,
 }
 
+impl Player {
+    pub fn apply_inputs(&mut self, commands: impl IntoIterator<Item = Input>) {
+        let mut sample = Input::default();
+        for command in commands {
+            for (angle, delta) in self.view.iter_mut().zip(command.look) {
+                *angle = angle.saturating_add(i64::from(delta));
+            }
+            sample = command;
+        }
+        // Held controls are sampled once per tick. Missing input is neutral.
+        for (axis, delta) in self.position.iter_mut().zip(sample.movement) {
+            *axis = axis.saturating_add(i64::from(delta));
+        }
+        self.digging = sample.dig;
+        self.placing = sample.place;
+    }
+
+    pub fn clear_buttons(&mut self) {
+        self.digging = false;
+        self.placing = false;
+    }
+}
+
 pub struct Simulation(Snapshot);
 
 impl Simulation {
@@ -50,27 +73,13 @@ impl Simulation {
     }
 
     pub fn step_with(&mut self, commands: impl IntoIterator<Item = Input>) {
-        let player = &mut self.0.player;
-        let mut sample = Input::default();
-        for command in commands {
-            for (angle, delta) in player.view.iter_mut().zip(command.look) {
-                *angle = angle.saturating_add(i64::from(delta));
-            }
-            sample = command;
-        }
-        // Held controls are sampled once per tick. Missing input is neutral.
-        for (axis, delta) in player.position.iter_mut().zip(sample.movement) {
-            *axis = axis.saturating_add(i64::from(delta));
-        }
-        player.digging = sample.dig;
-        player.placing = sample.place;
+        self.0.player.apply_inputs(commands);
         self.0.tick += 1;
         self.0.position = (self.0.position + 1) % self.0.track_length;
     }
 
     pub fn clear_buttons(&mut self) {
-        self.0.player.digging = false;
-        self.0.player.placing = false;
+        self.0.player.clear_buttons();
     }
 
     pub fn snapshot(&self) -> Snapshot {
