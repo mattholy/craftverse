@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref} from 'vue'
+import {ref,onMounted,onUnmounted,defineAsyncComponent} from 'vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type {ActionInput} from './input'
 
@@ -9,10 +9,20 @@ const {state,detail,start}=useBoot(probe)
 void start()
 const version=__BUILD__
 const panel=ref<HTMLDialogElement>()
+const Diagnostics=defineAsyncComponent(()=>import('./Diagnostics.vue'))
+function syncPanel(){
+ if(location.hash==='#/diagnostics') panel.value?.showModal()
+ else panel.value?.close()
+}
+onMounted(()=>{
+ syncPanel()
+ window.addEventListener('hashchange',syncPanel)
+})
+onUnmounted(()=>window.removeEventListener('hashchange',syncPanel))
 function dispatch({action}:ActionInput){
  if(action==='retry') void start()
- if(action==='inspect') panel.value?.showModal()
- if(action==='back') panel.value?.close()
+ if(action==='inspect') location.hash='/diagnostics'
+ if(action==='back') location.hash='/'
 }
 function activate(event: MouseEvent,action: ActionInput['action']){
  dispatch({source:event.detail?'mouse':'keyboard',action})
@@ -32,9 +42,9 @@ function activate(event: MouseEvent,action: ActionInput['action']){
 <template v-if="state==='failed'">{{detail}} <button @click="activate($event,'retry')">重试</button></template>
 </footer>
 </main>
-<dialog ref="panel">
+<dialog ref="panel" @cancel.prevent="dispatch({source:'keyboard',action:'back'})">
 <h2>环境检测</h2>
-<p>{{version}}</p>
+<Diagnostics :build="detail"/>
 <button @click="activate($event,'back')">返回</button>
 </dialog>
 </template>
