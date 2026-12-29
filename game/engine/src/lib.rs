@@ -22,3 +22,12 @@ mod browser {
         1
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn headless_reports_workspace_version() {
+        assert_eq!(super::VERSION, env!("CARGO_PKG_VERSION"));
+        assert!(!super::VERSION.is_empty());
+    }
+}

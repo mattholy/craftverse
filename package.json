@@ -20,9 +20,12 @@
     "check:js": "pnpm types && pnpm lint && pnpm format:check",
     "check:rust": "cargo fmt --all -- --check && cargo check --locked --workspace --all-targets && cargo clippy --locked --workspace --all-targets -- -D warnings",
     "check:wasm": "cargo check --locked -p craftverse-engine --target wasm32-unknown-unknown && cargo clippy --locked -p craftverse-engine --target wasm32-unknown-unknown -- -D warnings",
-    "test:js": "pnpm --filter @craftverse/client exec vitest run"
+    "test:js": "pnpm --filter @craftverse/client exec vitest run",
+    "test:native": "node scripts/native-test.mjs",
+    "test:browser": "pnpm build && playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
     "globals": "^17.15.1",
