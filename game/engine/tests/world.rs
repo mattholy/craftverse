@@ -303,3 +303,99 @@ fn malformed_sections_do_not_publish_partial_chunks() {
     );
     assert_eq!(world.phase(pos), Phase::Ready);
 }
+
+#[test]
+fn incremental_heights_and_direct_sky_match_full_column_after_each_edit() {
+    use craftverse_engine::world::Heights;
+    let mut world = World::default();
+    let pos = ChunkPos(-1, -1);
+    ready(&mut world, pos);
+    let stone = materials(1)[0];
+    let glass = Voxel {
+        opaque: false,
+        ..stone
+    };
+    let block = |y| Block([-1, y, -1]);
+    let compare = |w: &World| {
+        let mut full = Heights::default();
+        for y in (-1024..3072).rev() {
+            let cell = w.get(block(y)).unwrap();
+            if cell.is_some() && full.surface.is_none() {
+                full.surface = Some(y);
+            }
+            if cell.is_some_and(|v| v.opaque) && full.occluder.is_none() {
+                full.occluder = Some(y);
+            }
+            assert_eq!(w.sees_sky(block(y)), Ok(full.occluder.is_none()), "Y={y}");
+        }
+        assert_eq!(w.heights(-1, -1), Ok(full));
+        assert_eq!(w.heights(-2, -1), Ok(Heights::default()));
+    };
+    compare(&world);
+    for (y, value) in [
+        (-1024, Some(stone)),
+        (-1, Some(stone)),
+        (0, Some(stone)),
+        (15, Some(stone)),
+        (16, Some(stone)),
+        (3071, Some(glass)),
+        (2400, Some(stone)),
+        (2400, Some(glass)),
+        (16, None),
+        (15, None),
+        (0, None),
+        (-1, None),
+        (-1024, None),
+        (3071, None),
+        (2400, None),
+    ] {
+        world.set(block(y), value).unwrap();
+        compare(&world);
+    }
+    world
+        .edit((-960..=2400).map(|y| (block(y), Some(stone))))
+        .unwrap();
+    compare(&world);
+    world.edit((-900..=2400).map(|y| (block(y), None))).unwrap();
+    compare(&world);
+    assert!(
+        world
+            .edit([(block(99), Some(stone)), (block(3072), Some(stone))])
+            .is_err()
+    );
+    compare(&world);
+    let pending = world.begin_save(pos).unwrap();
+    let sections: Vec<_> = pending
+        .chunk()
+        .sections()
+        .map(|(y, s)| (y, s.clone()))
+        .collect();
+    let rev = pending.chunk().revision();
+    pending.confirm();
+    world.unload(pos).unwrap();
+    assert!(world.heights(-1, -1).is_err());
+    world.request(pos).unwrap();
+    world.begin_generation(pos).unwrap();
+    world.load_sections(pos, rev, sections).unwrap();
+    compare(&world);
+}
+
+#[test]
+fn sky_queries_skip_empty_height_ranges() {
+    let mut world = World::new(craftverse_engine::WorldBounds::new(i64::MIN, i64::MAX).unwrap());
+    ready(&mut world, ChunkPos(0, 0));
+    let cell = Some(materials(1)[0]);
+    world
+        .edit([
+            (Block([0, i64::MIN, 0]), cell),
+            (Block([0, i64::MAX - 1, 0]), cell),
+        ])
+        .unwrap();
+    for _ in 0..100 {
+        assert!(!world.sees_sky(Block([0, 0, 0])).unwrap());
+        assert!(world.sees_sky(Block([1, 0, 0])).unwrap());
+    }
+    world.set(Block([0, i64::MAX - 1, 0]), None).unwrap();
+    assert_eq!(world.heights(0, 0).unwrap().occluder, Some(i64::MIN));
+    assert!(world.sees_sky(Block([0, i64::MIN + 1, 0])).unwrap());
+}

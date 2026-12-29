@@ -1,4 +1,5 @@
 use super::{Cell, Change, Commit, Revision, SectionData};
+use super::{Heights, height::HeightIndex};
 use crate::{
     WorldBounds,
     coords::{Block, Section},
@@ -36,6 +37,7 @@ pub enum WorldError {
 pub struct Chunk {
     phase: Phase,
     revision: u64,
+    heights: HeightIndex,
     sections: BTreeMap<i64, SectionData>,
 }
 
@@ -60,6 +62,7 @@ impl Chunk {
         let y = section.0[1];
         let data = self.sections.entry(y).or_default();
         data.set(local, value);
+        self.heights.update(y, local, value);
         if data.occupied() == 0 {
             self.sections.remove(&y);
         }
@@ -101,6 +104,7 @@ impl World {
             Chunk {
                 phase: Phase::Requested,
                 revision: 0,
+                heights: HeightIndex::default(),
                 sections: BTreeMap::new(),
             },
         );
@@ -127,6 +131,7 @@ impl World {
     ) -> Result<(), WorldError> {
         self.require(pos, Phase::Generating)?;
         let mut sections = BTreeMap::new();
+        let mut heights = HeightIndex::default();
         for (y, data) in source {
             if data.occupied() == 0 {
                 continue;
@@ -135,13 +140,14 @@ impl World {
             if sections.contains_key(&y) {
                 return Err(WorldError::InvalidSection(section));
             }
-            for (local, _) in data.cells() {
+            for (local, voxel) in data.cells() {
                 let block = section
                     .block(local)
                     .ok_or(WorldError::InvalidSection(section))?;
                 if !self.bounds.contains(block) {
                     return Err(WorldError::OutOfBounds(block));
                 }
+                heights.update(y, local, Some(voxel));
             }
             sections.insert(y, data);
         }
@@ -150,6 +156,7 @@ impl World {
             Chunk {
                 phase: Phase::Ready,
                 revision,
+                heights,
                 sections,
             },
         );
@@ -178,13 +185,31 @@ impl World {
         Ok(())
     }
 
+    pub fn heights(&self, x: i64, z: i64) -> Result<Heights, WorldError> {
+        let block = Block([x, self.bounds.heights().start, z]);
+        Ok(self.readable(block)?.heights.query(block.split().1))
+    }
+
+    /// Direct light only. Lateral propagation belongs to the lighting system.
+    pub fn sees_sky(&self, block: Block) -> Result<bool, WorldError> {
+        let [x, y, z] = block.0;
+        if !self.bounds.contains(block) {
+            return Err(WorldError::OutOfBounds(block));
+        }
+        Ok(self.heights(x, z)?.occluder.is_none_or(|top| y > top))
+    }
+
     pub fn get(&self, block: Block) -> Result<Cell, WorldError> {
+        Ok(self.readable(block)?.get(block))
+    }
+
+    fn readable(&self, block: Block) -> Result<&Chunk, WorldError> {
         if !self.bounds.contains(block) {
             return Err(WorldError::OutOfBounds(block));
         }
         let pos = ChunkPos::from(block);
         match self.phase(pos) {
-            Phase::Ready | Phase::Dirty => Ok(self.chunks[&pos].get(block)),
+            Phase::Ready | Phase::Dirty => Ok(&self.chunks[&pos]),
             phase => Err(WorldError::WrongPhase(pos, phase)),
         }
     }

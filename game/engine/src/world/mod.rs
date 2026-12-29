@@ -31,3 +31,6 @@ pub struct Residency {
     pub occupied: usize,
     pub payload_bytes: usize,
 }
+
+mod height;
+pub use height::Heights;
