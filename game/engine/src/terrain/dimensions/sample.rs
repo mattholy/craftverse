@@ -119,6 +119,11 @@ impl<'a> Dimension<'a> {
             },
             variation: (g.field(501, x, z, span) * 1000.0) as i32,
         };
+        if cave {
+            // Geothermal gradient, local vents and seepage are volumetric.
+            e.temperature = (g.volume(520, at.0) * 440.0 - 130.0) as i32 - y as i32 / 5;
+            e.moisture = (g.volume(521, at.0) * 1000.0) as i32;
+        }
         if habitat == Habitat::Land && c.height < 400 {
             let dry = g.aridity(x, z);
             let bias = ((dry - 0.5) * 4.0).clamp(0.0, 1.0);
@@ -133,6 +138,14 @@ impl<'a> Dimension<'a> {
                         Material::RedStone
                     });
                 }
+            }
+        }
+        // Line exposed floors from the cavity above. Leave the cavity itself open.
+        if material == Some(Material::Rock) && y < c.height - 8 {
+            let above = Block([x, y + 1, z]);
+            if g.layer(c, above).is_none() {
+                let lining = self.ground(above, c).biome.and_then(|b| b.surface);
+                material = lining.or(material);
             }
         }
         let biome = self.select(at, e);

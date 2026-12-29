@@ -28,7 +28,7 @@ impl Generator {
         Some(self)
     }
 
-    fn volume(&self, domain: u64, [x, y, z]: [i64; 3]) -> f64 {
+    pub(super) fn volume(&self, domain: u64, [x, y, z]: [i64; 3]) -> f64 {
         let level = y.div_euclid(24);
         let f = y.rem_euclid(24) as f64 / 24.0;
         let mix = f * f * (3.0 - 2.0 * f);

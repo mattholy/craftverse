@@ -45,6 +45,11 @@ pub enum Material {
     DrySoil,
     Loam,
     Mycelium,
+    Sulfur,
+    DarkStone,
+    Crystal,
+    Moss,
+    Calcite,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

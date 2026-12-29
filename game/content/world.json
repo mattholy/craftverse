@@ -31,12 +31,6 @@
       "weight": 1
     },
     {
-      "id": "craftverse:stonelace",
-      "targets": ["craftverse:surface"],
-      "habitat": "Cave",
-      "weight": 1
-    },
-    {
       "id": "craftverse:shelf",
       "targets": ["craftverse:surface"],
       "habitat": "Seafloor",
@@ -617,6 +611,53 @@
       "temperature": [231, 500],
       "depth": [200, 1024],
       "surface": "Water"
+    },
+    {
+      "id": "craftverse:sulfur",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cave",
+      "weight": 1,
+      "elevation": [-1024, -420],
+      "temperature": [300, 1000],
+      "surface": "Sulfur"
+    },
+    {
+      "id": "craftverse:hush",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cave",
+      "weight": 1,
+      "elevation": [-1024, -420],
+      "temperature": [-1000, 299],
+      "surface": "DarkStone"
+    },
+    {
+      "id": "craftverse:rime",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cave",
+      "weight": 1,
+      "elevation": [-419, 3072],
+      "temperature": [-1000, 20],
+      "surface": "Crystal"
+    },
+    {
+      "id": "craftverse:fern",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cave",
+      "weight": 1,
+      "elevation": [-419, 3072],
+      "temperature": [21, 1000],
+      "moisture": [600, 1000],
+      "surface": "Moss"
+    },
+    {
+      "id": "craftverse:stonelace",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cave",
+      "weight": 1,
+      "elevation": [-419, 3072],
+      "temperature": [21, 1000],
+      "moisture": [0, 599],
+      "surface": "Calcite"
     }
   ],
   "templates": [

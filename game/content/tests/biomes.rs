@@ -257,3 +257,36 @@ fn waterfront_and_thermal_zones() {
     }
     assert!(missing.is_empty(), "missing {missing:?}");
 }
+
+#[test]
+fn cave_lining_follows_cavity_not_column() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:home").unwrap();
+    let mut missing =
+        std::collections::BTreeSet::from(["sulfur", "hush", "rime", "fern", "stonelace"]);
+    for x in (0..1024).step_by(17) {
+        let top = d.surface(x, 0).unwrap();
+        for y in -1023..top.at.0[1] - 8 {
+            let s = d.sample(Block([x, y, 0])).unwrap();
+            if s.environment.habitat != Habitat::Cave {
+                continue;
+            }
+            let b = s.biome.unwrap();
+            let floor = d.sample(Block([x, y - 1, 0])).unwrap();
+            if floor.material != b.surface {
+                continue;
+            }
+            assert_ne!(b.id, top.biome.unwrap().id);
+            assert!(s.material.is_none() && s.environment.depth >= 8);
+            let id = b.id.as_str().split_once(':').unwrap().1;
+            if missing.remove(id) {
+                println!("{id} {:?} {:?}", s.at, s.environment);
+            }
+            if missing.is_empty() {
+                return;
+            }
+        }
+    }
+    panic!("missing {missing:?}");
+}
