@@ -7,6 +7,9 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+mod cache;
+pub use cache::{MeshCache, SectionMesh};
+
 /// Unit-cube face. +X east, +Y up, +Z south.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Face {

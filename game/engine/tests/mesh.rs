@@ -1,6 +1,6 @@
 use craftverse_engine::{
     coords::{Block, Local, Section},
-    mesh::{Face, Quad, Surface, merge_quads, section_mesh, section_quads},
+    mesh::{Face, MeshCache, Quad, Surface, merge_quads, section_mesh, section_quads},
     registry::{BlockState, Brightness, Facing, Registry, RuntimeId, StableId},
     world::{Cell, SectionData, Voxel},
 };
@@ -260,4 +260,86 @@ fn merge_preserves_unit_area_and_is_deterministic() {
     let again = merge_quads(unit);
     assert_eq!(merged, again);
     assert!(merged.len() < unit_len);
+}
+
+#[test]
+fn editing_one_cell_rebuilds_only_that_section() {
+    let stone = solid();
+    let mut west = SectionData::default();
+    let mut east = SectionData::default();
+    put(&mut west, [0, 0, 0], Some(stone));
+    put(&mut east, [0, 0, 0], Some(stone));
+    let cells = BTreeMap::from([
+        (Block([0, 0, 0]), Some(stone)),
+        (Block([16, 0, 0]), Some(stone)),
+    ]);
+    let lookup = world_lookup(&cells);
+    let mut cache = MeshCache::new();
+    let neighbors = [false; 6];
+    assert!(cache.ensure(Section([0, 0, 0]), 1, &west, neighbors, &lookup));
+    assert!(cache.ensure(Section([1, 0, 0]), 1, &east, neighbors, &lookup));
+
+    // Interior edit of the west section only.
+    put(&mut west, [1, 1, 1], Some(stone));
+    assert!(cache.ensure(Section([0, 0, 0]), 2, &west, neighbors, &lookup));
+    assert!(!cache.ensure(Section([1, 0, 0]), 1, &east, neighbors, &lookup));
+    assert_eq!(cache.get(Section([0, 0, 0])).unwrap().revision, 2);
+    assert_eq!(cache.get(Section([1, 0, 0])).unwrap().revision, 1);
+}
+
+#[test]
+fn neighbour_arrival_removes_temporary_border_faces() {
+    let stone = solid();
+    let mut west = SectionData::default();
+    put(&mut west, [15, 0, 0], Some(stone));
+    let mut cache = MeshCache::new();
+    let mut flags = [false; 6];
+    assert!(cache.ensure(Section([0, 0, 0]), 1, &west, flags, |_| None));
+    let before = cache.quads(Section([0, 0, 0])).unwrap();
+    assert!(before.iter().any(|q| q.face == Face::PosX));
+    assert_eq!(area(before), 6);
+
+    // East neighbour loads with a solid that occludes the border face.
+    flags[0] = true; // Face::ALL[0] == PosX
+    let cells = BTreeMap::from([(Block([16, 0, 0]), Some(stone))]);
+    assert!(cache.ensure(Section([0, 0, 0]), 1, &west, flags, world_lookup(&cells)));
+    let after = cache.quads(Section([0, 0, 0])).unwrap();
+    assert!(!after.iter().any(|q| q.face == Face::PosX));
+    assert_eq!(area(after), 5);
+}
+
+#[test]
+fn unchanged_fingerprint_skips_rebuild() {
+    let stone = solid();
+    let mut data = SectionData::default();
+    put(&mut data, [2, 2, 2], Some(stone));
+    let mut cache = MeshCache::new();
+    let flags = [true, false, true, false, true, false];
+    assert!(cache.ensure(Section([0, 0, 0]), 7, &data, flags, |_| None));
+    assert!(!cache.ensure(Section([0, 0, 0]), 7, &data, flags, |_| None));
+    assert!(cache.ensure(Section([0, 0, 0]), 8, &data, flags, |_| None));
+    assert!(!cache.ensure(Section([0, 0, 0]), 8, &data, flags, |_| None));
+    let mut flipped = flags;
+    flipped[1] = true;
+    assert!(cache.ensure(Section([0, 0, 0]), 8, &data, flipped, |_| None));
+    assert_eq!(cache.len(), 1);
+}
+
+#[test]
+fn border_edit_marks_both_sides_for_rebuild() {
+    let stone = solid();
+    let mut west = SectionData::default();
+    let mut east = SectionData::default();
+    put(&mut west, [15, 0, 0], Some(stone));
+    put(&mut east, [0, 0, 0], Some(stone));
+    let mut cache = MeshCache::new();
+    let flags = [false; 6];
+    assert!(cache.ensure(Section([-1, 0, 0]), 1, &west, flags, |_| None));
+    assert!(cache.ensure(Section([0, 0, 0]), 1, &east, flags, |_| None));
+
+    // Shared border edit: both affected sections carry a new revision.
+    put(&mut west, [15, 0, 1], Some(stone));
+    put(&mut east, [0, 0, 1], Some(stone));
+    assert!(cache.ensure(Section([-1, 0, 0]), 2, &west, flags, |_| None));
+    assert!(cache.ensure(Section([0, 0, 0]), 2, &east, flags, |_| None));
 }
