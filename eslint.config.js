@@ -4,11 +4,29 @@ import ts from 'typescript-eslint'
 import globals from 'globals'
 
 export default [
- {ignores:['**/dist/**','**/generated/**','**/coverage/**','target/**','design/**','mod_sdk/**','playwright-report/**','test-results/**']},
- ...ts.configs.recommended,
- ...vue.configs['flat/essential'],
- {languageOptions:{globals:globals.node},rules:{'no-undef':'error'}},
- {files:['game/client/src/**/*.{ts,vue}'],languageOptions:{globals:{...globals.browser,__BUILD__:'readonly'}}},
- {files:['**/*.vue'],languageOptions:{parser,parserOptions:{parser:ts.parser}},rules:{'vue/multi-word-component-names':'off'}},
- {files:['**/*.d.ts'],rules:{'no-undef':'off'}}
+  {
+    ignores: [
+      '**/dist/**',
+      '**/generated/**',
+      '**/coverage/**',
+      'target/**',
+      'design/**',
+      'mod_sdk/**',
+      'playwright-report/**',
+      'test-results/**',
+    ],
+  },
+  ...ts.configs.recommended,
+  ...vue.configs['flat/essential'],
+  { languageOptions: { globals: globals.node }, rules: { 'no-undef': 'error' } },
+  {
+    files: ['game/client/src/**/*.{ts,vue}'],
+    languageOptions: { globals: { ...globals.browser, __BUILD__: 'readonly' } },
+  },
+  {
+    files: ['**/*.vue'],
+    languageOptions: { parser, parserOptions: { parser: ts.parser } },
+    rules: { 'vue/multi-word-component-names': 'off' },
+  },
+  { files: ['**/*.d.ts'], rules: { 'no-undef': 'off' } },
 ]

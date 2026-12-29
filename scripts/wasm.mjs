@@ -1,13 +1,22 @@
-import {execFileSync} from 'node:child_process'
-import {mkdirSync,copyFileSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const target='wasm32-unknown-unknown'
-const dir='game/client/src/generated'
-execFileSync('cargo',['build','--locked','--release','-p','craftverse-engine','--target',target],{stdio:'inherit'})
-mkdirSync(dir,{recursive:true})
-copyFileSync(join(process.env.CARGO_TARGET_DIR ?? 'target',target,'release','craftverse_engine.wasm'),dir+'/engine.wasm')
-writeFileSync(dir+'/engine.js',`import url from './engine.wasm?url'
+const target = 'wasm32-unknown-unknown'
+const dir = 'game/client/src/generated'
+execFileSync(
+  'cargo',
+  ['build', '--locked', '--release', '-p', 'craftverse-engine', '--target', target],
+  { stdio: 'inherit' },
+)
+mkdirSync(dir, { recursive: true })
+copyFileSync(
+  join(process.env.CARGO_TARGET_DIR ?? 'target', target, 'release', 'craftverse_engine.wasm'),
+  dir + '/engine.wasm',
+)
+writeFileSync(
+  dir + '/engine.js',
+  `import url from './engine.wasm?url'
 export async function load() {
   const response = await fetch(url)
   if (!response.ok) throw new Error('Engine HTTP ' + response.status)
@@ -17,4 +26,5 @@ export async function load() {
   const bytes = new Uint8Array(api.memory.buffer, api.cv_build_ptr(), api.cv_build_len())
   return new TextDecoder().decode(bytes)
 }
-`)
+`,
+)

@@ -1,65 +1,126 @@
 <script setup lang="ts">
-import {ref,onMounted,onUnmounted,defineAsyncComponent} from 'vue'
+import { ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import SceneCanvas from './SceneCanvas.vue'
-import type {ActionInput} from './input'
+import type { ActionInput } from './input'
 
-import {useBoot} from './boot'
-import {probe} from './probe'
-const {state,detail,start}=useBoot(probe)
+import { useBoot } from './boot'
+import { probe } from './probe'
+const { state, detail, start } = useBoot(probe)
 void start()
-const version=__BUILD__
-const panel=ref<HTMLDialogElement>()
-const Diagnostics=defineAsyncComponent(()=>import('./Diagnostics.vue'))
-function syncPanel(){
- if(location.hash==='#/diagnostics') panel.value?.showModal()
- else panel.value?.close()
+const version = __BUILD__
+const panel = ref<HTMLDialogElement>()
+const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
+function syncPanel() {
+  if (location.hash === '#/diagnostics') panel.value?.showModal()
+  else panel.value?.close()
 }
-onMounted(()=>{
- syncPanel()
- window.addEventListener('hashchange',syncPanel)
+onMounted(() => {
+  syncPanel()
+  window.addEventListener('hashchange', syncPanel)
 })
-onUnmounted(()=>window.removeEventListener('hashchange',syncPanel))
-function dispatch({action}:ActionInput){
- if(action==='retry') void start()
- if(action==='inspect') location.hash='/diagnostics'
- if(action==='back') location.hash='/'
+onUnmounted(() => window.removeEventListener('hashchange', syncPanel))
+function dispatch({ action }: ActionInput) {
+  if (action === 'retry') void start()
+  if (action === 'inspect') location.hash = '/diagnostics'
+  if (action === 'back') location.hash = '/'
 }
-function activate(event: MouseEvent,action: ActionInput['action']){
- dispatch({source:event.detail?'mouse':'keyboard',action})
+function activate(event: MouseEvent, action: ActionInput['action']) {
+  dispatch({ source: event.detail ? 'mouse' : 'keyboard', action })
 }
 </script>
 <template>
-<SceneCanvas/>
-<main>
-<header><i></i> ENGINE LAB</header>
-<section>
-<h1>Craftverse</h1>
-<p>浏览器引擎实验室</p>
-<button @click="activate($event,'inspect')">环境检测 <span>→</span></button>
-</section>
-<footer aria-live="polite" :data-state="state">
-{{version}} · {{state}}
-<template v-if="state==='failed'">{{detail}} <button @click="activate($event,'retry')">重试</button></template>
-</footer>
-</main>
-<dialog ref="panel" @cancel.prevent="dispatch({source:'keyboard',action:'back'})">
-<h2>环境检测</h2>
-<Diagnostics :build="detail"/>
-<button @click="activate($event,'back')">返回</button>
-</dialog>
+  <SceneCanvas />
+  <main>
+    <header><i></i> ENGINE LAB</header>
+    <section>
+      <h1>Craftverse</h1>
+      <p>浏览器引擎实验室</p>
+      <button @click="activate($event, 'inspect')">环境检测 <span>→</span></button>
+    </section>
+    <footer aria-live="polite" :data-state="state">
+      {{ version }} · {{ state }}
+      <template v-if="state === 'failed'"
+        >{{ detail }} <button @click="activate($event, 'retry')">重试</button></template
+      >
+    </footer>
+  </main>
+  <dialog ref="panel" @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })">
+    <h2>环境检测</h2>
+    <Diagnostics :build="detail" />
+    <button @click="activate($event, 'back')">返回</button>
+  </dialog>
 </template>
 <style>
-:root{font-family:system-ui,sans-serif;color:#fff9e7}
-canvas{position:fixed;inset:0;width:100%;height:100%}
-main{position:relative;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:6vh 8vw;background:linear-gradient(90deg,#101b32ba,transparent 76%)}
-header,footer{font:bold 14px monospace;letter-spacing:.12em}
-i{display:inline-block;width:12px;height:12px;background:#ffcf77;box-shadow:4px 4px #d87d59;margin-right:12px}
-h1{font:900 clamp(42px,9vw,144px)/1 system-ui;letter-spacing:-.065em;margin:0;text-shadow:0 6px #412e4655}
-section p{letter-spacing:.2em;margin:1.4em 0 2em}
-button{cursor:pointer;border:none;color:#242538;background:#ffda87;font:bold 16px system-ui;box-shadow:0 5px #c57852;padding:14px 24px}
-button:hover,button:focus-visible{background:#ffecbb}
-span{margin-left:42px}
-dialog{background:#182737;color:inherit;border:1px solid #f2e6cc55;padding:32px;width:min(400px,72vw)}
-dialog::backdrop{background:#0a1122a6}
-h2{margin-top:0}
+:root {
+  font-family: system-ui, sans-serif;
+  color: #fff9e7;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+main {
+  position: relative;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6vh 8vw;
+  background: linear-gradient(90deg, #101b32ba, transparent 76%);
+}
+header,
+footer {
+  font: bold 14px monospace;
+  letter-spacing: 0.12em;
+}
+i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: #ffcf77;
+  box-shadow: 4px 4px #d87d59;
+  margin-right: 12px;
+}
+h1 {
+  font: 900 clamp(42px, 9vw, 144px)/1 system-ui;
+  letter-spacing: -0.065em;
+  margin: 0;
+  text-shadow: 0 6px #412e4655;
+}
+section p {
+  letter-spacing: 0.2em;
+  margin: 1.4em 0 2em;
+}
+button {
+  cursor: pointer;
+  border: none;
+  color: #242538;
+  background: #ffda87;
+  font: bold 16px system-ui;
+  box-shadow: 0 5px #c57852;
+  padding: 14px 24px;
+}
+button:hover,
+button:focus-visible {
+  background: #ffecbb;
+}
+span {
+  margin-left: 42px;
+}
+dialog {
+  background: #182737;
+  color: inherit;
+  border: 1px solid #f2e6cc55;
+  padding: 32px;
+  width: min(400px, 72vw);
+}
+dialog::backdrop {
+  background: #0a1122a6;
+}
+h2 {
+  margin-top: 0;
+}
 </style>

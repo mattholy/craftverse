@@ -1,1 +1,1 @@
-self.onmessage=({data}:MessageEvent<number>)=>self.postMessage(data)
+self.onmessage = ({ data }: MessageEvent<number>) => self.postMessage(data)
