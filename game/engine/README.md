@@ -79,3 +79,7 @@
 ### 方块状态
 
 宿主可为已注册的方块调用 `register_states`，传入允许的状态组合数组，例如 `[{"facing":"north","brightness":0}]`。朝向可取 north、east、south、west、up、down，亮度为 0–15 的整数。`load_state` 只接受该方块已登记的组合。状态列表独立于 SDK 草案 1，原始方块 JSON 仍只包含 ID 和名称。
+
+### 跨包标签
+
+包注册完成后，宿主将标签定义一起传给 `resolve_tags`。例如 `{"id":"coast:bricks","members":["workshop:wind_brick","#coast:base"]}` 引用一个方块和另一个标签。定义的命名空间须已注册，引用允许先于目标出现。`ResolvedTags::members` 返回去重、按稳定名称排序的方块集合。缺失或循环引用会报告出错文件和从入口标签开始的依赖链。这是引擎接口，SDK 草案 1 暂未定义标签文件。

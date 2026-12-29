@@ -200,3 +200,79 @@ fn invalid_or_unlisted_states_cannot_enter_the_registry() {
             .is_err()
     );
 }
+
+const ROOT: Source = Source {
+    path: "workshop/build",
+    json: r##"{"id":"workshop:build","members":["#coast:bricks","workshop:wind_brick"]}"##,
+};
+const GROUP: Source = Source {
+    path: "coast/bricks",
+    json: r##"{"id":"coast:bricks","members":["#workshop:base","coast:salt"]}"##,
+};
+const BASE: Source = Source {
+    path: "workshop/base",
+    json: r#"{"id":"workshop:base","members":["workshop:wind_brick"]}"#,
+};
+
+fn two_packs() -> Registry {
+    let mut registry = Registry::default();
+    registry.register(PACK, &[BRICK]).unwrap();
+    registry.register(COAST, &[SALT]).unwrap();
+    registry
+}
+
+#[test]
+fn forward_tag_references_resolve_across_packages_and_deduplicate() {
+    let registry = two_packs();
+    for files in [[ROOT, GROUP, BASE], [BASE, GROUP, ROOT]] {
+        let tags = registry.resolve_tags(&files).unwrap();
+        let ids: Vec<_> = tags
+            .members("workshop:build")
+            .unwrap()
+            .iter()
+            .map(|id| id.as_str())
+            .collect();
+        assert_eq!(ids, ["coast:salt", "workshop:wind_brick"]);
+    }
+    assert!(registry.resolve_tags(&[BASE, BASE]).is_err());
+}
+
+#[test]
+fn reports_full_chain_even_when_an_inner_tag_sorts_first() {
+    let registry = two_packs();
+    let err = registry.resolve_tags(&[GROUP, ROOT]).unwrap_err();
+    assert_eq!(err.path, GROUP.path);
+    assert_eq!(
+        err.message,
+        "missing tag: #workshop:build -> #coast:bricks -> #workshop:base"
+    );
+    for (member, reason) in [
+        ("coast:absent", "missing block"),
+        ("#coast:bricks", "cycle"),
+    ] {
+        let json = BASE.json.replace("workshop:wind_brick", member);
+        let err = registry
+            .resolve_tags(&[
+                GROUP,
+                ROOT,
+                Source {
+                    json: &json,
+                    ..BASE
+                },
+            ])
+            .unwrap_err();
+        assert_eq!(err.path, BASE.path);
+        assert_eq!(
+            err.message,
+            format!("{reason}: #workshop:build -> #coast:bricks -> #workshop:base -> {member}")
+        );
+    }
+    let cycle = Source {
+        path: "loop",
+        json: r##"{"id":"coast:loop","members":["#coast:loop"]}"##,
+    };
+    assert_eq!(
+        registry.resolve_tags(&[cycle]).unwrap_err().message,
+        "cycle: #coast:loop -> #coast:loop"
+    );
+}

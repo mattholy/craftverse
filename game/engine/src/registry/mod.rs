@@ -173,3 +173,6 @@ pub use palette::{Palette, RuntimeId, Slot};
 
 mod state;
 pub use state::{BlockState, Brightness, Facing};
+
+mod tags;
+pub use tags::ResolvedTags;
