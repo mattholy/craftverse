@@ -31,6 +31,15 @@ jobs:
       - run: corepack enable && pnpm --version
       - if: matrix.check == 'rust' || matrix.check == 'wasm'
         run: rustup toolchain install && rustc --version
+      - name: Locate pnpm store
+        if: matrix.check != 'rust'
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.check != 'rust'
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'rust-toolchain.toml', 'pnpm-lock.yaml', 'Cargo.lock') }}
       - if: matrix.check != 'rust'
         run: pnpm install --frozen-lockfile
       - run: pnpm check:${{ matrix.check }}
