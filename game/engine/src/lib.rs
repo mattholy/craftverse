@@ -34,3 +34,6 @@ mod lifecycle;
 pub use lifecycle::Engine;
 mod error;
 pub use error::{EngineError, Recovery};
+
+mod clock;
+pub use clock::FixedClock;

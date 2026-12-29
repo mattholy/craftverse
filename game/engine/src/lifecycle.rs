@@ -1,8 +1,9 @@
-use crate::{EngineError, Host, Renderer, Scene, SceneStore, Simulation, Snapshot};
+use crate::{EngineError, FixedClock, Host, Renderer, Scene, SceneStore, Simulation, Snapshot};
 
 pub struct Engine<H: Host> {
     state: State<H::Registration>,
     host: H,
+    clock: FixedClock,
 }
 
 enum State<R> {
@@ -13,7 +14,12 @@ enum State<R> {
 
 impl<H: Host> Engine<H> {
     pub fn new(host: H) -> Self {
+        Self::with_clock(host, FixedClock::default())
+    }
+
+    pub fn with_clock(host: H, clock: FixedClock) -> Self {
         Self {
+            clock,
             host,
             state: State::Created,
         }
@@ -37,6 +43,18 @@ impl<H: Host> Engine<H> {
         let sim = Simulation::new(scene).ok_or(EngineError::CorruptWorld("start outside track"))?;
         self.state = State::Running(sim, self.host.activate());
         Ok(())
+    }
+
+    /// Supply active time since the preceding frame, excluding explicit pauses.
+    pub fn advance(&mut self, elapsed: std::time::Duration) -> Result<u128, EngineError> {
+        if !matches!(self.state, State::Running(..)) {
+            return Err(EngineError::InvalidTransition);
+        }
+        let steps = self.clock.advance(elapsed);
+        for _ in 0..steps {
+            self.step()?;
+        }
+        Ok(steps)
     }
 
     pub fn step(&mut self) -> Result<(), EngineError> {
