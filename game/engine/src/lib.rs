@@ -51,6 +51,7 @@ pub use craftverse_simulation::bounds::WorldBounds;
 pub use craftverse_simulation::random;
 pub mod lighting;
 pub mod mesh;
+pub mod physics;
 pub mod registry;
 pub mod streaming;
 pub mod terrain;
