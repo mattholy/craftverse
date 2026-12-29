@@ -6,6 +6,8 @@ use crate::{
 };
 
 mod climate;
+mod relief;
+pub use relief::RangePlan;
 mod version;
 pub use version::RestoreError;
 mod structures;
@@ -13,7 +15,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate};
 pub use geology::OreBand;
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -65,8 +67,7 @@ impl Generator {
     }
 
     pub fn column(&self, x: i64, z: i64) -> Column {
-        let height = (24.0 + 120.0 * self.field(1, x, z, 640) + 12.0 * self.field(2, x, z, 96))
-            .round() as i64;
+        let height = self.relief(x, z).round() as i64;
         let climate = self.climate(x, z);
         Column {
             climate,

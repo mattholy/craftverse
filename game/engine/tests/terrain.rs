@@ -166,7 +166,14 @@ fn verify_fixture(json: &str) -> Result<(), craftverse_engine::terrain::RestoreE
 #[test]
 fn pinned_samples_and_version_gate() {
     use craftverse_engine::terrain::{RestoreError, VERSION};
-    verify_fixture(include_str!("fixtures/terrain-v1.json")).unwrap();
+    assert_eq!(
+        verify_fixture(include_str!("fixtures/terrain-v1.json")).unwrap_err(),
+        RestoreError::MigrationRequired {
+            saved: 1,
+            current: VERSION
+        }
+    );
+    verify_fixture(include_str!("fixtures/terrain-v2.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(
@@ -186,4 +193,40 @@ fn pinned_samples_and_version_gate() {
         Generator::restore("{}").unwrap_err(),
         RestoreError::InvalidSettings
     );
+}
+
+fn mountain(g: &Generator) -> craftverse_engine::terrain::RangePlan {
+    (0..8).find_map(|i| g.range_plan(i, 0)).unwrap()
+}
+
+#[test]
+fn ridge_profile_and_continuous_foot_route() {
+    for seed in 42..52 {
+        let g = Generator::new(seed);
+        let plan = mountain(&g);
+        let [x, z] = plan.summit;
+        let peak = g.column(x, z).height;
+        let saddle = (0..plan.spur)
+            .map(|v| g.column(x, z + v).height)
+            .min()
+            .unwrap();
+        let spur = g.column(x, z + plan.spur).height;
+        let valley = g.column(x + 2900, z).height;
+        println!(
+            "seed {seed} summit=({x},{z}) ridge={peak}/{saddle}/{spur} valley={valley} rise={}",
+            peak - valley
+        );
+        assert!(peak > spur && spur > saddle + 50 && peak - valley >= 1000);
+        let mut last = valley;
+        for d in (0..2900).rev() {
+            let y = g.column(x + d, z).height;
+            assert!((last - y).abs() <= 1, "seed {seed} x={d} step={}", last - y);
+            last = y;
+        }
+        assert_eq!(last, peak);
+        assert!(
+            g.column(x - 900, z + plan.spur - 432).height
+                > g.column(x - 900, z + plan.spur + 300).height
+        );
+    }
 }
