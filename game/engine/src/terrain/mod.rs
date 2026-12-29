@@ -5,6 +5,8 @@ use crate::{
     world::{SectionData, Voxel},
 };
 
+mod climate;
+pub use climate::{Biome, Climate};
 pub const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,10 +14,13 @@ pub enum Material {
     Rock,
     Soil,
     Grass,
+    Sand,
+    Humus,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
+    pub climate: Climate,
     pub height: i64,
     pub surface: Material,
 }
@@ -52,9 +57,11 @@ impl Generator {
     pub fn column(&self, x: i64, z: i64) -> Column {
         let height = (24.0 + 120.0 * self.field(1, x, z, 640) + 12.0 * self.field(2, x, z, 96))
             .round() as i64;
+        let climate = self.climate(x, z);
         Column {
+            climate,
             height,
-            surface: Material::Grass,
+            surface: climate.cover(),
         }
     }
 

@@ -41,3 +41,25 @@ fn section_samples_match_world_layers_on_both_sides_of_seams() {
     assert_eq!(g.material(Block([0, y - 4, 0])), Some(Material::Rock));
     assert_eq!(g.material(Block([0, y + 1, 0])), None);
 }
+
+#[test]
+fn climate_sample_contains_dry_grassland_forest_and_ecotones() {
+    use craftverse_engine::terrain::Biome;
+    let g = Generator::new(42);
+    let mut found = std::collections::BTreeSet::new();
+    for z in (-4096..4096).step_by(64) {
+        for x in (-4096..4096).step_by(64) {
+            let climate = g.column(x, z).climate;
+            assert!((0..=1000).contains(&climate.moisture));
+            found.insert(climate.biome);
+        }
+    }
+    for biome in [
+        Biome::Steppe,
+        Biome::Meadow,
+        Biome::Forest,
+        Biome::Transition,
+    ] {
+        assert!(found.contains(&biome));
+    }
+}
