@@ -1,0 +1,101 @@
+//! Sample world-space columns independently of chunk scheduling.
+use crate::{
+    coords::{Block, Local, SIDE, Section},
+    random::WorldSeed,
+    world::{SectionData, Voxel},
+};
+
+pub const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Material {
+    Rock,
+    Soil,
+    Grass,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Column {
+    pub height: i64,
+    pub surface: Material,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Generator {
+    seed: u64,
+}
+
+impl Generator {
+    pub fn new(seed: u64) -> Self {
+        Self { seed }
+    }
+
+    fn draw(&self, domain: u64, x: i64, z: i64) -> u64 {
+        WorldSeed(self.seed ^ domain)
+            .terrain(VERSION, [x, z])
+            .next_u64()
+    }
+
+    /// Smooth value noise. Only bounded offsets enter floating-point arithmetic.
+    fn field(&self, domain: u64, x: i64, z: i64, span: i64) -> f64 {
+        let axis = |v: i64| {
+            let f = v.rem_euclid(span) as f64 / span as f64;
+            (v.div_euclid(span), f * f * (3.0 - 2.0 * f))
+        };
+        let (i, u) = axis(x);
+        let (j, v) = axis(z);
+        let node = |a, b| (self.draw(domain, a, b) >> 32) as f64 / u32::MAX as f64;
+        let row = |b| node(i, b) * (1.0 - u) + node(i + 1, b) * u;
+        row(j) * (1.0 - v) + row(j + 1) * v
+    }
+
+    pub fn column(&self, x: i64, z: i64) -> Column {
+        let height = (24.0 + 120.0 * self.field(1, x, z, 640) + 12.0 * self.field(2, x, z, 96))
+            .round() as i64;
+        Column {
+            height,
+            surface: Material::Grass,
+        }
+    }
+
+    fn layer(&self, column: Column, block: Block) -> Option<Material> {
+        let y = block.0[1];
+        if y > column.height {
+            None
+        } else if y == column.height {
+            Some(column.surface)
+        } else if y >= column.height - 3 {
+            Some(Material::Soil)
+        } else {
+            Some(Material::Rock)
+        }
+    }
+
+    pub fn material(&self, block: Block) -> Option<Material> {
+        let [x, _, z] = block.0;
+        self.layer(self.column(x, z), block)
+    }
+
+    /// The host maps logical materials into its own registry palette.
+    pub fn section(
+        &self,
+        section: Section,
+        map: impl Fn(Material) -> Voxel,
+    ) -> Option<SectionData> {
+        let [x0, y0, z0] = section.block(Local::new([0; 3])?)?.0;
+        let mut data = SectionData::default();
+        for dz in 0..SIDE {
+            for dx in 0..SIDE {
+                let (x, z) = (x0 + dx, z0 + dz);
+                let column = self.column(x, z);
+                for dy in 0..SIDE {
+                    let at = Block([x, y0 + dy, z]);
+                    if let Some(m) = self.layer(column, at) {
+                        data.set(Local::new([dx as u8, dy as u8, dz as u8])?, Some(map(m)));
+                    }
+                }
+            }
+        }
+        Some(data)
+    }
+}
