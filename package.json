@@ -24,7 +24,8 @@
     "test:native": "node scripts/native-test.mjs",
     "test:browser": "pnpm build && playwright test",
     "smoke": "node scripts/smoke.mjs",
-    "check:docs": "node scripts/docs.mjs"
+    "check:docs": "node scripts/docs.mjs",
+    "test:pages": "node scripts/pages-rehearsal.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

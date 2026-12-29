@@ -38,3 +38,12 @@ PR 和 main 使用同一组只读检查。工作流仅监听 pull_request 和 ma
 WASM 检查依次构建两个 base。每份通过浏览器测试的静态站点保存在独立的 site 目录，旁边的 manifest.json 记录开发版本、提交 SHA、运行 ID、base 和每个文件的 SHA-256。上传到 Actions 的开发归档保留七天。普通推送不发布 Release 或部署站点。
 
 当前用上海日期与 dev.001 作为开发占位版本，同日构建用 SHA 和运行 ID 区分。每日原子编号将在版本管理阶段实现。本地默认显示 local-dev。复验归档时使用空的 dist/dev 目录，设置 CV_ARCHIVE=1、CV_VERSION（例如 v2026.12.29-dev.001）和 GITHUB_SHA，再运行 pnpm smoke。
+
+## Pages 隔离演练
+
+安装上述工具链和 Chromium 后，在仓库根目录执行 `pnpm test:pages`。CI 的 WASM 作业也执行此命令。它用当前提交和三个示例版本重新构建根路径客户端，在本机回环地址启动独立站点。构建目录为 `dist/pages/`，运行期间会重新生成客户端 WASM，请与本地开发服务器错开执行。无需 Cloudflare 账号。
+
+- 计划采用 [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)，不连接 Git 自动构建。项目和域名待定。main 推送只能生成预览，其他分支和 PR 不调用部署接口。仅已发布、非草稿、非预发布且通过产物核验的日期版本能切换生产站。
+- 演练用固定假值测试部署参数。将来由受保护的部署环境单独提供 `PAGES_PROJECT`、`CLOUDFLARE_ACCOUNT_ID` 和限目标账号 Pages 编辑权限的 `CLOUDFLARE_API_TOKEN`。构建、PR 和浏览器验证均不需要令牌。缺项时只报参数名。
+- 入口和版本清单要求重新验证，带内容指纹的资源长期缓存。匿名请求逐个比对摘要，Chromium 检查 WASM 版本及 Worker 回应，再刷新测量浏览器缓存。冷启动从打开诊断页计至探针就绪，含浏览器自动化开销。
+- 演练依次发布旧版、生成预览、检查旧版未变、发布新版、回退到旧版。进程内记录已发布标签，重复事件不会撤销回退。只有本地 HTTP 和浏览器是真实运行，发布事件、已核验标记、部署历史及缓存头解析由样本模拟。正式接入时须使用受信清单、跨运行的部署记录和并发控制，并在 Pages 上复测缓存和回退。

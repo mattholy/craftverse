@@ -52,6 +52,9 @@ jobs:
           pnpm exec playwright install --with-deps chromium --only-shell
           export CV_VERSION="v$(TZ=Asia/Shanghai date +%Y.%m.%d)-dev.001"
           CV_ARCHIVE=1 pnpm smoke
+      - name: Rehearse Pages locally without credentials
+        if: matrix.check == 'wasm'
+        run: pnpm test:pages
       - if: matrix.check == 'wasm'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
