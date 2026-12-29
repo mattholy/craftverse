@@ -13,8 +13,10 @@ fn main() {
     let mut layers = [String::new(), String::new(), String::new()];
     for j in 0..128 {
         for i in 0..128 {
-            let c = g.column(i * 64 - 4096, j * 64 - 4096).climate;
+            let c = g.column(i * 64 + 1280, j * 64 + 960).climate;
             let biome = match c.biome {
+                Biome::Alpine => "#85879a",
+                Biome::Snowfield => "#e5f6ff",
                 Biome::Steppe => "#d5a45e",
                 Biome::Meadow => "#a4c66c",
                 Biome::Forest => "#22624e",
@@ -39,13 +41,28 @@ fn main() {
     for (k, (title, legend)) in [
         ("Temperature", "Blue −10 °C  →  Red 30 °C"),
         ("Moisture index", "Pale 0  →  Blue 1000"),
-        ("Land cover", "Steppe  ·  Meadow  ·  Forest  ·  Transition"),
+        ("Land cover", ""),
     ]
     .iter()
     .enumerate()
     {
         let x = 24 + k * 356;
         write!(svg,r#"<text x="{x}" y="68" font-size="17">{title}</text><g transform="translate({x} 80) scale(2.5)" shape-rendering="crispEdges">{}</g><text x="{x}" y="428" font-size="13">{legend}</text>"#,layers[k]).unwrap();
+    }
+    for (i, (label, color)) in [
+        ("Steppe", "#d5a45e"),
+        ("Meadow", "#a4c66c"),
+        ("Forest", "#22624e"),
+        ("Transition", "#e6dba5"),
+        ("Alpine", "#85879a"),
+        ("Snow", "#e5f6ff"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let x = 736 + (i % 3) * 110;
+        let y = 412 + (i / 3) * 21;
+        write!(svg,r#"<g transform="translate({x} {y})"><rect width="12" height="12" fill="{color}"/><text x="17" y="11" font-size="12">{label}</text></g>"#).unwrap();
     }
     println!("{svg}</svg>");
 }

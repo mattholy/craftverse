@@ -15,13 +15,14 @@ pub use version::RestoreError;
 mod structures;
 pub use structures::Ruin;
 mod geology;
-pub use climate::{Biome, Climate};
+pub use climate::{Biome, Climate, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
     Rock,
+    Snow,
     Water,
     Gravel,
     Silt,
@@ -45,6 +46,7 @@ pub struct Column {
 pub struct Generator {
     seed: u64,
     ore: OreBand,
+    wind: Wind,
 }
 
 impl Generator {
@@ -52,6 +54,7 @@ impl Generator {
         Self {
             seed,
             ore: OreBand::default(),
+            wind: Wind::West,
         }
     }
 
@@ -81,7 +84,7 @@ impl Generator {
             Some(b) if b.distance < 600.0 => b.shape(raw, self.field(303, x, z, 72)).round() as i64,
             _ => raw.round() as i64,
         };
-        let climate = self.climate(x, z);
+        let climate = self.climate(x, z, height, bank.map_or(f64::INFINITY, |b| b.distance));
         Column {
             water: bed.map(|y| y + 2),
             climate,

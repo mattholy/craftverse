@@ -187,7 +187,14 @@ fn pinned_samples_and_version_gate() {
             current: VERSION
         }
     );
-    verify_fixture(include_str!("fixtures/terrain-v4.json")).unwrap();
+    assert_eq!(
+        verify_fixture(include_str!("fixtures/terrain-v4.json")).unwrap_err(),
+        RestoreError::MigrationRequired {
+            saved: 4,
+            current: VERSION
+        }
+    );
+    verify_fixture(include_str!("fixtures/terrain-v5.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(
@@ -308,5 +315,37 @@ fn alluvial_profile_is_order_independent_and_meets_regional_edges() {
         if x % 10240 == 0 {
             assert!((sample(x - 1).height - sample(x).height).abs() <= 1);
         }
+    }
+}
+
+#[test]
+fn wind_reverses_rain_shadow_without_moving_the_ground() {
+    use craftverse_engine::terrain::Wind;
+    let west = Generator::new(42);
+    let east = west.with_wind(Wind::East);
+    let [x, z] = mountain(&west).summit;
+    for offset in [-800, 800] {
+        let a = west.column(x + offset, z);
+        let b = east.column(x + offset, z);
+        println!("offset={offset} west={:?} east={:?}", a.climate, b.climate);
+        assert_eq!(a.height, b.height);
+        let (wet, dry) = if offset < 0 {
+            (a.climate, b.climate)
+        } else {
+            (b.climate, a.climate)
+        };
+        assert!(
+            wet.moisture > dry.moisture
+                && wet.tree_line > dry.tree_line
+                && wet.snow_line < dry.snow_line
+        );
+    }
+    for d in -2200..2200 {
+        assert_eq!(west.column(x + d, z).height, east.column(x + d, z).height);
+    }
+    for seed in 42..52 {
+        let g = Generator::new(seed);
+        let [x, z] = mountain(&g).summit;
+        assert_eq!(g.column(x, z).surface, Material::Snow);
     }
 }

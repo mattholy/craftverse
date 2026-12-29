@@ -1,4 +1,4 @@
-use super::{Generator, OreBand, VERSION};
+use super::{Generator, OreBand, VERSION, Wind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -19,6 +19,7 @@ struct Manifest<T> {
 struct Settings {
     seed: u64,
     ore: OreBand,
+    wind: Wind,
 }
 
 impl Generator {
@@ -28,6 +29,7 @@ impl Generator {
             settings: Settings {
                 seed: self.seed,
                 ore: self.ore,
+                wind: self.wind,
             },
         })
     }
@@ -44,6 +46,7 @@ impl Generator {
         let settings: Settings =
             serde_json::from_value(saved.settings).map_err(|_| RestoreError::InvalidSettings)?;
         Self::new(settings.seed)
+            .with_wind(settings.wind)
             .with_ore(settings.ore)
             .ok_or(RestoreError::InvalidSettings)
     }
