@@ -49,7 +49,7 @@ jobs:
       - if: matrix.check == 'js'
         run: pnpm test:js && node --test scripts/version.test.mjs
       - if: matrix.check == 'rust'
-        run: pnpm test:native
+        run: pnpm test:native && pnpm test:replay
       - if: matrix.check == 'wasm'
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
