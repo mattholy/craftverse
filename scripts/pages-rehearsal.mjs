@@ -208,7 +208,9 @@ try {
   const stalePage = await browser.newPage()
   await stalePage.goto(production)
   await stalePage.locator('footer[data-state=ready]').waitFor()
-  const oldWasm = Array.from(first.files.keys()).find((path) => path.endsWith('.wasm'))
+  const oldWasm = Array.from(first.files.keys()).find(
+    (path) => path.startsWith('assets/engine-') && path.endsWith('.wasm'),
+  )
   const second = build(next.tag)
   let published = next
   const publish = () => deploy(published, second, env, adapter)

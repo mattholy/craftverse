@@ -14,12 +14,27 @@ execFileSync(
     'craftverse-engine',
     '-p',
     'craftverse-content',
+    '-p',
+    'craftverse-renderer',
     '--target',
     target,
   ],
   { stdio: 'inherit' },
 )
 mkdirSync(dir, { recursive: true })
+execFileSync(
+  'cargo',
+  [
+    'run',
+    '--locked',
+    '-p',
+    'craftverse-wasm-bindings',
+    '--',
+    join(process.env.CARGO_TARGET_DIR ?? 'target', target, 'release', 'craftverse_renderer.wasm'),
+    dir,
+  ],
+  { stdio: 'inherit' },
+)
 copyFileSync(
   join(process.env.CARGO_TARGET_DIR ?? 'target', target, 'release', 'craftverse_engine.wasm'),
   dir + '/engine.wasm',

@@ -33,12 +33,15 @@ async function recoverChunk(event: Event) {
   state.value = 'failed'
 }
 const TerrainLab = defineAsyncComponent(() => import('./TerrainLab.vue'))
+const GpuLab = defineAsyncComponent(() => import('./GpuLab.vue'))
+const gpu = ref(false)
 const terrain = ref(false)
 const inspecting = ref(false)
 function syncPanel() {
   inspecting.value = location.hash === '#/diagnostics'
   terrain.value = location.hash === '#/terrain'
-  if (inspecting.value || terrain.value) {
+  gpu.value = location.hash === '#/gpu'
+  if (inspecting.value || terrain.value || gpu.value) {
     if (!panel.value?.open) panel.value?.showModal()
   } else if (panel.value?.open) panel.value.close()
 }
@@ -77,14 +80,18 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     </footer>
   </main>
   <dialog
-    :class="{ terrain }"
+    :class="{ terrain: terrain || gpu }"
     ref="panel"
     @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
   >
     <TerrainLab v-if="terrain" />
+    <GpuLab v-else-if="gpu" />
     <h2 v-else>环境检测</h2>
     <Diagnostics v-if="inspecting" :build="detail" />
-    <a v-if="inspecting" href="#/terrain">地形实验室 →</a>
+    <nav v-if="inspecting">
+      <a href="#/terrain">地形实验室 →</a>
+      <a href="#/gpu">渲染实验室 →</a>
+    </nav>
     <button @click="activate($event, 'back')">返回</button>
   </dialog>
 </template>
@@ -155,9 +162,15 @@ dialog {
   padding: 32px;
   width: min(400px, 72vw);
 }
+dialog nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
 dialog a {
   color: #ffda87;
-  float: right;
   padding: 12px 0;
 }
 dialog.terrain {

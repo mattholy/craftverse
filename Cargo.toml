@@ -1,5 +1,5 @@
 [workspace]
-members = ["game/content", "game/engine", "game/engine/simulation", "game/engine/headless", "server"]
+members = ["game/content", "game/engine", "game/engine/simulation", "game/engine/headless", "game/engine/renderer", "scripts/wasm-bindings", "server"]
 resolver = "3"
 
 [workspace.package]

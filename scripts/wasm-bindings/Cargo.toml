@@ -1,0 +1,9 @@
+[package]
+name = "craftverse-wasm-bindings"
+edition.workspace = true
+version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+wasm-bindgen-cli-support = "=0.2.131"
