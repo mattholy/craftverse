@@ -12,6 +12,15 @@
     "check": "cargo check --workspace --locked",
     "test": "cargo test --workspace --locked",
     "wasm": "node scripts/wasm.mjs",
-    "preview": "pnpm --filter @craftverse/client preview"
+    "preview": "pnpm --filter @craftverse/client preview",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.79.0",
+    "vue-eslint-parser": "^10.5.1"
   }
 }
