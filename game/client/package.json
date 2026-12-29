@@ -1,0 +1,5 @@
+{
+  "name": "@craftverse/client",
+  "private": true,
+  "type": "module"
+}
