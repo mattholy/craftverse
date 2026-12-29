@@ -130,3 +130,61 @@ fn cancellation_cannot_release_live_worker_buffers_early() {
     assert!(!s.finish(t, vec![0; 4097].into_boxed_slice()));
     assert_eq!(s.stats().reserved_bytes, 0);
 }
+
+#[test]
+fn independent_simulation_detail_and_horizon_limits() {
+    use craftverse_engine::streaming::{Radii, WindowError, WindowLimits};
+    let scope = key(0, Layer::Horizon).scope;
+    let make = |radii| {
+        view()
+            .window(scope.clone(), -2, radii, WindowLimits::default())
+            .unwrap()
+    };
+    let counts = |radii| {
+        let plan = make(radii);
+        let tiles = plan
+            .work()
+            .keys()
+            .filter(|k| k.layer == Layer::Horizon)
+            .count();
+        (plan.active().len(), plan.work().len() - tiles, tiles)
+    };
+    let base = Radii::default();
+    assert_eq!(counts(base), (169, 625, 289));
+    assert_eq!(
+        counts(Radii {
+            simulation: Some(1),
+            ..base
+        }),
+        (9, 625, 289)
+    );
+    assert_eq!(
+        counts(Radii {
+            detail: Some(0),
+            ..base
+        }),
+        (169, 1, 289)
+    );
+    assert_eq!(
+        counts(Radii {
+            horizon: Some(1024),
+            ..base
+        }),
+        (169, 625, 4225)
+    );
+    let far = make(Radii {
+        simulation: None,
+        detail: None,
+        ..base
+    });
+    assert!(far.active().is_empty() && far.work().keys().all(|k| k.layer == Layer::Horizon));
+    assert!(far.work().contains_key(&key(-1, Layer::Horizon)));
+    let limited = WindowLimits {
+        tiles: 100,
+        ..WindowLimits::default()
+    };
+    assert_eq!(
+        view().window(scope, 0, base, limited).unwrap_err(),
+        WindowError::Horizon
+    );
+}

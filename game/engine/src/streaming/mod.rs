@@ -220,3 +220,6 @@ impl Stream {
         }
     }
 }
+
+mod window;
+pub use window::{Radii, SAMPLE_STEP, TILE_CHUNKS, TILE_SIDE, Window, WindowError, WindowLimits};

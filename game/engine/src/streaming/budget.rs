@@ -30,7 +30,7 @@ impl Layer {
         match self {
             Self::Section(_) => crate::world::VOLUME * size_of::<i32>(),
             Self::Mesh(_) => 1024 * 1024,
-            Self::Horizon => 16 * 16 * size_of::<i32>(),
+            Self::Horizon => (super::TILE_SIDE * super::TILE_SIDE) as usize * size_of::<i32>(),
         }
     }
 }
