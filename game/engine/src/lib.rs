@@ -31,3 +31,6 @@ pub trait Host {
     type Registration;
     fn activate(&mut self) -> Self::Registration;
 }
+
+mod lifecycle;
+pub use lifecycle::{Engine, LifecycleError};
