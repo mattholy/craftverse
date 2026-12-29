@@ -56,6 +56,9 @@ pub enum Material {
     Ash,
     SoulClay,
     BlueSoil,
+    Starstone,
+    Pumice,
+    CloudSoil,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

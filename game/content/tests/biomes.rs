@@ -324,3 +324,53 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
     println!("depths entry {at:?}");
     assert!(at.0[1] > -64 && d.sample(at).unwrap().material.is_none());
 }
+
+#[test]
+fn islands_have_void_gaps_and_a_safe_core() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:beyond").unwrap();
+    let mut missing =
+        std::collections::BTreeSet::from(["core", "satellite", "high_table", "apron", "rim"]);
+    for x in (-8192..8192).step_by(8) {
+        if let Some(s) = d.surface(x, 0) {
+            let b = s.biome.unwrap();
+            let id = b.id.as_str().split_once(':').unwrap().1;
+            if missing.remove(id) {
+                println!("{} {:?}", id, s.at);
+            }
+            assert_eq!(s.material, b.surface);
+            assert_eq!(d.sample(Block([x, -255, 0])).unwrap().material, None);
+        }
+    }
+    assert!(missing.is_empty(), "{missing:?}");
+    for y in -256..1024 {
+        let gap = d.sample(Block([384, y, 0])).unwrap();
+        assert!(gap.biome.is_none() && gap.material.is_none());
+    }
+    let at = d.safe_entry().unwrap();
+    println!("frontier entry {at:?}");
+    assert_eq!(
+        d.sample(at).unwrap().biome.unwrap().id.as_str(),
+        "craftverse:core"
+    );
+}
+
+#[test]
+fn blank_preset_is_separate() {
+    let c = catalog();
+    let w = Realm::new(
+        "save:blank".to_string().try_into().unwrap(),
+        &c,
+        "craftverse:blank",
+        Generator::new(42),
+    )
+    .unwrap();
+    let d = w.get("craftverse:canvas").unwrap();
+    assert!(d.safe_entry().is_none());
+    for y in -256..1024 {
+        let s = d.sample(Block([0, y, 0])).unwrap();
+        assert!(s.material.is_none());
+        assert_eq!(s.biome.unwrap().id.as_str(), "craftverse:blank");
+    }
+}

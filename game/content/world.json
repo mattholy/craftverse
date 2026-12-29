@@ -17,15 +17,14 @@
       "id": "craftverse:frontier",
       "algorithm": "Islands",
       "bounds": [-256, 1024]
+    },
+    {
+      "id": "craftverse:empty",
+      "algorithm": "Empty",
+      "bounds": [-256, 1024]
     }
   ],
   "biomes": [
-    {
-      "id": "craftverse:core",
-      "targets": ["craftverse:frontier"],
-      "habitat": "Sky",
-      "weight": 1
-    },
     {
       "id": "craftverse:shelf",
       "targets": ["craftverse:surface"],
@@ -696,6 +695,52 @@
       "variation": [800, 1000],
       "surface": "BlueSoil",
       "vegetation": "craftverse:blue_fan"
+    },
+    {
+      "id": "craftverse:core",
+      "targets": ["craftverse:frontier"],
+      "habitat": "Sky",
+      "weight": 1,
+      "variation": [0, 199],
+      "surface": "Starstone"
+    },
+    {
+      "id": "craftverse:satellite",
+      "targets": ["craftverse:frontier"],
+      "habitat": "Sky",
+      "weight": 1,
+      "variation": [200, 399],
+      "surface": "Pumice"
+    },
+    {
+      "id": "craftverse:high_table",
+      "targets": ["craftverse:frontier"],
+      "habitat": "Sky",
+      "weight": 1,
+      "variation": [400, 599],
+      "surface": "Starstone"
+    },
+    {
+      "id": "craftverse:apron",
+      "targets": ["craftverse:frontier"],
+      "habitat": "Sky",
+      "weight": 1,
+      "variation": [600, 799],
+      "surface": "CloudSoil"
+    },
+    {
+      "id": "craftverse:rim",
+      "targets": ["craftverse:frontier"],
+      "habitat": "Sky",
+      "weight": 1,
+      "variation": [800, 1000],
+      "surface": "Gravel"
+    },
+    {
+      "id": "craftverse:blank",
+      "targets": ["craftverse:empty"],
+      "habitat": "Any",
+      "weight": 1
     }
   ],
   "templates": [
@@ -717,6 +762,17 @@
           "id": "craftverse:beyond",
           "dimension": "craftverse:frontier",
           "salt": 947
+        }
+      ]
+    },
+    {
+      "id": "craftverse:blank",
+      "start": "craftverse:canvas",
+      "instances": [
+        {
+          "id": "craftverse:canvas",
+          "dimension": "craftverse:empty",
+          "salt": 0
         }
       ]
     }

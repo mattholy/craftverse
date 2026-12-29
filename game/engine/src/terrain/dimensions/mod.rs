@@ -223,3 +223,4 @@ mod sample;
 pub use sample::{Environment, Sample};
 
 mod cavern;
+mod islands;
