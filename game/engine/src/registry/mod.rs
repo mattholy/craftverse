@@ -166,3 +166,6 @@ impl Registry {
         Ok(())
     }
 }
+
+mod palette;
+pub use palette::{Palette, RuntimeId, Slot};

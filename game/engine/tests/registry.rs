@@ -75,3 +75,41 @@ fn rejects_bad_sources_without_partial_registration() {
     assert!(registry.block("workshop:wind_brick").is_none());
     registry.register(PACK, &[BRICK]).unwrap();
 }
+
+const COAST: Source = Source {
+    path: "coast/manifest.json",
+    json: r#"{"format":1,"type":"mod","id":"coast","name":"海岸","version":"1.0.0"}"#,
+};
+const SALT: Source = Source {
+    path: "coast/data/blocks/salt.json",
+    json: r#"{"id":"coast:salt","name":"海盐砖"}"#,
+};
+
+#[test]
+fn remaps_saved_slots_and_preserves_unknown_names_until_the_pack_returns() {
+    use craftverse_engine::registry::{RuntimeId, Slot, StableId};
+    assert_eq!(std::mem::size_of::<RuntimeId>(), 4);
+    let mut original = Registry::default();
+    original.register(PACK, &[BRICK]).unwrap();
+    original.register(COAST, &[SALT]).unwrap();
+    let (first, _) = original.palette(&[]).unwrap();
+    let saved = serde_json::to_string(first.names()).unwrap();
+    assert_eq!(saved, r#"["coast:salt","workshop:wind_brick"]"#);
+    let names: Vec<StableId> = serde_json::from_str(&saved).unwrap();
+    let mut partial = Registry::default();
+    partial.register(PACK, &[BRICK]).unwrap();
+    let (palette, remap) = partial.palette(&names).unwrap();
+    assert_eq!(remap[1].index(), 0);
+    assert!(matches!(palette.slot(remap[0]), Some(Slot::Missing(id)) if id.as_str()=="coast:salt"));
+    assert!(matches!(palette.slot(remap[1]), Some(Slot::Present(b)) if b.name=="风鸣砖"));
+    let resaved = serde_json::to_string(palette.names()).unwrap();
+    let mut restored = Registry::default();
+    restored.register(COAST, &[SALT]).unwrap();
+    restored.register(PACK, &[BRICK]).unwrap();
+    let names: Vec<StableId> = serde_json::from_str(&resaved).unwrap();
+    let (last, mapping) = restored.palette(&names).unwrap();
+    assert_eq!(last.names(), first.names());
+    assert_eq!(last.id("workshop:wind_brick"), Some(mapping[0]));
+    assert!(matches!(last.slot(mapping[1]), Some(Slot::Present(b)) if b.name=="海盐砖"));
+    assert!(serde_json::from_str::<StableId>(r#""bad ID""#).is_err());
+}
