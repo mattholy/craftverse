@@ -173,7 +173,14 @@ fn pinned_samples_and_version_gate() {
             current: VERSION
         }
     );
-    verify_fixture(include_str!("fixtures/terrain-v2.json")).unwrap();
+    assert_eq!(
+        verify_fixture(include_str!("fixtures/terrain-v2.json")).unwrap_err(),
+        RestoreError::MigrationRequired {
+            saved: 2,
+            current: VERSION
+        }
+    );
+    verify_fixture(include_str!("fixtures/terrain-v3.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(
@@ -227,6 +234,43 @@ fn ridge_profile_and_continuous_foot_route() {
         assert!(
             g.column(x - 900, z + plan.spur - 432).height
                 > g.column(x - 900, z + plan.spur + 300).height
+        );
+    }
+}
+
+#[test]
+fn drainage_joins_across_chunks_and_ends_in_a_level_inland_lake() {
+    use craftverse_engine::terrain::{Channel, Outlet};
+    for seed in 42..52 {
+        let g = Generator::new(seed);
+        let p = mountain(&g);
+        assert_eq!(p.outlet(Channel::Tributary), Outlet::Confluence);
+        assert_eq!(p.outlet(Channel::Main), Outlet::ClosedLake);
+        assert_eq!(
+            p.river_point(Channel::Tributary, -500),
+            p.river_point(Channel::Main, -500)
+        );
+        for channel in [Channel::Main, Channel::Tributary] {
+            let mut previous = None;
+            let mut chunks = std::collections::BTreeSet::new();
+            for v in p.reach(channel) {
+                let [x, z] = p.river_point(channel, v).unwrap();
+                let col = g.column(x, z);
+                chunks.insert((x.div_euclid(16), z.div_euclid(16)));
+                assert_eq!(col.water, Some(col.height + 2));
+                if let Some((px, bed)) = previous {
+                    assert!(x.abs_diff(px) <= 1 && col.height <= bed);
+                }
+                previous = Some((x, col.height));
+            }
+            assert!(chunks.len() > 80);
+        }
+        let [x, z] = p.river_point(Channel::Main, 2000).unwrap();
+        assert_eq!(g.column(x, z).water, g.column(x + 120, z).water);
+        assert_eq!(g.column(x, z + 160).water, None);
+        assert_eq!(
+            g.material(Block([x, g.column(x, z).height + 1, z])),
+            Some(Material::Water)
         );
     }
 }

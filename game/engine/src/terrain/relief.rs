@@ -26,7 +26,7 @@ impl Generator {
         })
     }
 
-    fn region(&self, x: i64, z: i64) -> Option<RangePlan> {
+    pub(super) fn region(&self, x: i64, z: i64) -> Option<RangePlan> {
         self.range_plan(x.div_euclid(REGION), z.div_euclid(REGION))
     }
 

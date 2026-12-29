@@ -1,0 +1,78 @@
+use super::RangePlan;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Channel {
+    Main,
+    Tributary,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outlet {
+    Confluence,
+    ClosedLake,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Bank {
+    pub bed: i64,
+    pub distance: f64,
+}
+
+impl RangePlan {
+    /// Signed offsets from the summit. Both reaches use the same downstream grade.
+    pub fn reach(self, channel: Channel) -> std::ops::RangeInclusive<i64> {
+        match channel {
+            Channel::Main => -2400..=2000,
+            Channel::Tributary => -1900..=-500,
+        }
+    }
+
+    pub fn outlet(self, channel: Channel) -> Outlet {
+        match channel {
+            Channel::Main => Outlet::ClosedLake,
+            Channel::Tributary => Outlet::Confluence,
+        }
+    }
+
+    fn axis(self, channel: Channel, v: i64) -> i64 {
+        let bend = ((v + self.spur).rem_euclid(560) - 280).abs();
+        let main = 3050 * 6 + bend;
+        match channel {
+            Channel::Main => main / 6,
+            Channel::Tributary => (main - (-500 - v) * 3) / 6,
+        }
+    }
+
+    pub fn river_point(self, channel: Channel, v: i64) -> Option<[i64; 2]> {
+        if !self.reach(channel).contains(&v) {
+            return None;
+        }
+        Some([
+            self.summit[0].checked_add(self.axis(channel, v))?,
+            self.summit[1].checked_add(v)?,
+        ])
+    }
+
+    pub(super) fn bank(self, x: i64, z: i64) -> Bank {
+        let u = x - self.summit[0];
+        let v = z - self.summit[1];
+        let mut distance = f64::INFINITY;
+        for channel in [Channel::Main, Channel::Tributary] {
+            let range = self.reach(channel);
+            let t = v.clamp(*range.start(), *range.end());
+            let width = match channel {
+                Channel::Main if t >= -500 => 9.0,
+                Channel::Main => 6.0,
+                Channel::Tributary => 4.0,
+            };
+            let d = ((u - self.axis(channel, t)) as f64).hypot((v - t) as f64);
+            distance = distance.min(d - width);
+        }
+        // A level endorheic lake, with a constant grade on the approach.
+        let lake = ((u - self.axis(Channel::Main, 2000)) as f64).hypot((v - 2000) as f64) - 145.0;
+        let bed = 40 - (v.clamp(-2400, 1800) + 2400) / 200;
+        Bank {
+            bed,
+            distance: distance.min(lake),
+        }
+    }
+}

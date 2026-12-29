@@ -6,6 +6,8 @@ use crate::{
 };
 
 mod climate;
+mod drainage;
+pub use drainage::{Channel, Outlet};
 mod relief;
 pub use relief::RangePlan;
 mod version;
@@ -15,11 +17,13 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate};
 pub use geology::OreBand;
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
     Rock,
+    Water,
+    Gravel,
     Masonry,
     Ore,
     Soil,
@@ -30,6 +34,7 @@ pub enum Material {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
+    pub water: Option<i64>,
     pub climate: Climate,
     pub height: i64,
     pub surface: Material,
@@ -67,19 +72,29 @@ impl Generator {
     }
 
     pub fn column(&self, x: i64, z: i64) -> Column {
-        let height = self.relief(x, z).round() as i64;
+        let bank = self.region(x, z).map(|plan| plan.bank(x, z));
+        let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
+        let height = bed.unwrap_or_else(|| self.relief(x, z).round() as i64);
         let climate = self.climate(x, z);
         Column {
+            water: bed.map(|y| y + 2),
             climate,
             height,
-            surface: climate.cover(),
+            surface: if bed.is_some() {
+                Material::Gravel
+            } else {
+                climate.cover()
+            },
         }
     }
 
     fn layer(&self, column: Column, block: Block) -> Option<Material> {
         let y = block.0[1];
         if y > column.height {
-            None
+            column
+                .water
+                .filter(|&top| y <= top)
+                .map(|_| Material::Water)
         } else if y == column.height {
             Some(column.surface)
         } else if y >= column.height - 3 {
