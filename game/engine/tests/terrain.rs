@@ -180,7 +180,14 @@ fn pinned_samples_and_version_gate() {
             current: VERSION
         }
     );
-    verify_fixture(include_str!("fixtures/terrain-v3.json")).unwrap();
+    assert_eq!(
+        verify_fixture(include_str!("fixtures/terrain-v3.json")).unwrap_err(),
+        RestoreError::MigrationRequired {
+            saved: 3,
+            current: VERSION
+        }
+    );
+    verify_fixture(include_str!("fixtures/terrain-v4.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(
@@ -272,5 +279,34 @@ fn drainage_joins_across_chunks_and_ends_in_a_level_inland_lake() {
             g.material(Block([x, g.column(x, z).height + 1, z])),
             Some(Material::Water)
         );
+    }
+}
+
+#[test]
+fn alluvial_profile_is_order_independent_and_meets_regional_edges() {
+    use craftverse_engine::terrain::Channel;
+    let g = Generator::new(42);
+    let p = mountain(&g);
+    let [rx, z] = p.river_point(Channel::Main, 0).unwrap();
+    let plain: Vec<_> = (12..=300).map(|d| g.column(rx + d, z)).collect();
+    assert!(
+        plain.iter().all(|c| c.surface == Material::Silt
+            && c.water.is_none()
+            && c.height == plain[0].height)
+    );
+    let sample = |x| g.column(x, z);
+    let forward: Vec<_> = (rx - 800..=11000).map(sample).collect();
+    let mut backward: Vec<_> = (rx - 800..=11000).rev().map(sample).collect();
+    backward.reverse();
+    assert_eq!(forward, backward);
+    assert!(
+        forward
+            .windows(2)
+            .all(|pair| (pair[0].height - pair[1].height).abs() <= 3)
+    );
+    for x in -10240..=10240 {
+        if x % 10240 == 0 {
+            assert!((sample(x - 1).height - sample(x).height).abs() <= 1);
+        }
     }
 }

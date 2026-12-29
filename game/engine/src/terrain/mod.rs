@@ -17,13 +17,14 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate};
 pub use geology::OreBand;
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
     Rock,
     Water,
     Gravel,
+    Silt,
     Masonry,
     Ore,
     Soil,
@@ -74,7 +75,12 @@ impl Generator {
     pub fn column(&self, x: i64, z: i64) -> Column {
         let bank = self.region(x, z).map(|plan| plan.bank(x, z));
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
-        let height = bed.unwrap_or_else(|| self.relief(x, z).round() as i64);
+        let raw = self.relief(x, z);
+        let height = match bank {
+            Some(b) if b.distance <= 0.0 => b.bed,
+            Some(b) if b.distance < 600.0 => b.shape(raw, self.field(303, x, z, 72)).round() as i64,
+            _ => raw.round() as i64,
+        };
         let climate = self.climate(x, z);
         Column {
             water: bed.map(|y| y + 2),
@@ -82,6 +88,8 @@ impl Generator {
             height,
             surface: if bed.is_some() {
                 Material::Gravel
+            } else if bank.is_some_and(|b| b.distance <= b.plain) {
+                Material::Silt
             } else {
                 climate.cover()
             },

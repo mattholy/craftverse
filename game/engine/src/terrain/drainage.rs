@@ -15,6 +15,7 @@ pub enum Outlet {
 pub(super) struct Bank {
     pub bed: i64,
     pub distance: f64,
+    pub plain: f64,
 }
 
 impl RangePlan {
@@ -71,8 +72,26 @@ impl RangePlan {
         let lake = ((u - self.axis(Channel::Main, 2000)) as f64).hypot((v - 2000) as f64) - 145.0;
         let bed = 40 - (v.clamp(-2400, 1800) + 2400) / 200;
         Bank {
+            plain: 80.0
+                + 240.0
+                    * ((u - 3100) as f64 / 180.0).clamp(0.0, 1.0)
+                    * (1.0 - v.abs() as f64 / 1800.0).max(0.0),
             bed,
             distance: distance.min(lake),
         }
+    }
+}
+
+impl Bank {
+    /// Flatten the inner floodplain, then grade the outer bank into unmodified terrain.
+    /// A bounded incision field adds gullies without mutable erosion passes.
+    pub(super) fn shape(self, raw: f64, incision: f64) -> f64 {
+        let floor = self.bed as f64 + 3.0;
+        let rise = (self.distance - self.plain).max(0.0);
+        let t = (rise / (600.0 - self.plain)).min(1.0);
+        let blend = t * t * (3.0 - 2.0 * t);
+        let graded = floor + (raw - floor) * blend;
+        let eroded = graded - 16.0 * incision * blend * (1.0 - blend);
+        eroded.min(floor + rise * 0.78).max(floor)
     }
 }
