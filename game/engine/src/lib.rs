@@ -45,3 +45,5 @@ pub use input::QueueError;
 mod render;
 pub use craftverse_simulation::coords;
 pub use render::RenderSnapshot;
+mod camera;
+pub use camera::Camera;
