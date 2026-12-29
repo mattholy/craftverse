@@ -1,7 +1,11 @@
 //! World-local stable identifiers and components. Never recycle a retired ID.
 use crate::{coords::Block, physics::Aabb};
+use crate::{
+    physics::{Error, Space},
+    world::ChunkPos,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EntityId(u64);
@@ -21,6 +25,7 @@ pub struct Components {
 
 #[derive(Default)]
 pub struct Entities {
+    index: BTreeMap<ChunkPos, BTreeSet<EntityId>>,
     last: u64,
     rows: BTreeMap<EntityId, Components>,
 }
@@ -62,6 +67,7 @@ impl Entities {
                 target: None,
             },
         );
+        self.index_body(id, body);
         Ok(id)
     }
 
@@ -80,8 +86,13 @@ impl Entities {
         velocity: [i32; 3],
     ) -> Result<(), EntityError> {
         let c = self.rows.get_mut(&id).ok_or(EntityError::Missing(id))?;
+        let old = c.body;
         c.body = body;
         c.velocity = velocity;
+        if !old.chunks().eq(body.chunks()) {
+            self.unindex_body(id, old);
+            self.index_body(id, body);
+        }
         Ok(())
     }
 
@@ -104,6 +115,7 @@ impl Entities {
 
     pub fn despawn(&mut self, id: EntityId) -> Result<Components, EntityError> {
         let removed = self.rows.remove(&id).ok_or(EntityError::Missing(id))?;
+        self.unindex_body(id, removed.body);
         for row in self.rows.values_mut() {
             if row.target == Some(id) {
                 row.target = None;
@@ -149,6 +161,7 @@ impl Entities {
             if body.origin() != (Block(e.block), e.offset) {
                 return Err(invalid);
             }
+            result.index_body(e.id, body);
             result.rows.insert(
                 e.id,
                 Components {
@@ -166,5 +179,65 @@ impl Entities {
             }
         }
         Ok(result)
+    }
+}
+
+impl Entities {
+    fn index_body(&mut self, id: EntityId, body: Aabb) {
+        for pos in body.chunks() {
+            self.index.entry(pos).or_default().insert(id);
+        }
+    }
+
+    fn unindex_body(&mut self, id: EntityId, body: Aabb) {
+        for pos in body.chunks() {
+            let bucket = self.index.get_mut(&pos).expect("indexed body");
+            bucket.remove(&id);
+            if bucket.is_empty() {
+                self.index.remove(&pos);
+            }
+        }
+    }
+
+    /// Snapshot tick membership before moving anything. An entity spanning
+    /// several active chunks still runs exactly once, in stable ID order.
+    pub fn active(&self, chunks: impl IntoIterator<Item = ChunkPos>) -> BTreeSet<EntityId> {
+        chunks
+            .into_iter()
+            .filter_map(|p| self.index.get(&p))
+            .flatten()
+            .copied()
+            .collect()
+    }
+
+    pub fn nearby(&self, area: Aabb) -> Vec<EntityId> {
+        self.active(area.chunks())
+            .into_iter()
+            .filter(|id| self.rows[id].body.intersects(area))
+            .collect()
+    }
+
+    /// One motion tick at the requested velocities. Sleep freezes all components.
+    /// Failed sweeps leave the whole batch unchanged.
+    pub fn step_active(
+        &mut self,
+        space: &Space<'_>,
+        chunks: impl IntoIterator<Item = ChunkPos>,
+        step_height: i32,
+    ) -> Result<usize, (EntityId, Error)> {
+        let mut updates = Vec::new();
+        for id in self.active(chunks) {
+            let c = self.rows[&id];
+            let motion = space
+                .move_body(c.body, c.velocity, step_height)
+                .map_err(|e| (id, e))?;
+            updates.push((id, motion.body, c.velocity));
+        }
+        let count = updates.len();
+        for (id, body, velocity) in updates {
+            self.set_motion(id, body, velocity)
+                .expect("stable tick membership");
+        }
+        Ok(count)
     }
 }

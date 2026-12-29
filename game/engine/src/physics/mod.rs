@@ -179,3 +179,13 @@ impl Aabb {
         std::array::from_fn(|i| (self.max[i] - self.min[i]) as i32)
     }
 }
+
+impl Aabb {
+    pub(crate) fn chunks(self) -> impl Iterator<Item = crate::world::ChunkPos> {
+        use crate::world::ChunkPos;
+        let (min, max) = self.range().expect("validated box");
+        let ChunkPos(x0, z0) = Block(min).into();
+        let ChunkPos(x1, z1) = Block(max).into();
+        (x0..=x1).flat_map(move |x| (z0..=z1).map(move |z| ChunkPos(x, z)))
+    }
+}
