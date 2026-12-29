@@ -15,7 +15,11 @@ struct Vertex {
                   @location(2) misc: vec4f) -> Vertex {
     let face = id / 6u;
     let corners = array(0u, 1u, 3u, 0u, 3u, 2u);
-    let corner = corners[id % 6u];
+    // The UV bases have normals +X, -Y and +Z. Reverse the opposite
+    // faces without mirroring their texture coordinates.
+    let reverse = face == 0u || face == 3u || face == 4u;
+    let i = id % 6u;
+    let corner = corners[select(i, 5u - i, reverse)];
     let uv = vec2f(f32(corner & 1u), f32(corner >> 1u));
     let c = uv - 0.5;
     let side = f32(face & 1u) - 0.5;

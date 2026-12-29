@@ -61,6 +61,7 @@ pub struct Quad {
 
 // CPU state outlives an individual renderer, including a failed device retry.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[derive(Clone)]
 pub struct Materials {
     pub(crate) index: TextureIndex,
     pub(crate) quads: Vec<Quad>,
@@ -171,6 +172,19 @@ impl Materials {
             .join("\n")
     }
 
+    /// Stage pixels independently of the world used for device recovery.
+    pub fn replacing(
+        &self,
+        name: &str,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<Materials, String> {
+        let mut next = self.clone();
+        next.replace(name, width, height, rgba)?;
+        Ok(next)
+    }
+
     /// Swap one tile's pixels. Names, slots and block IDs never change.
     pub fn replace(
         &mut self,
@@ -270,7 +284,13 @@ mod tests {
         let before = materials.keys();
         let rows = materials.instances(Kind::Opaque);
         let orange = [224u8, 138, 44, 255].repeat((TILE * TILE) as usize);
-        materials.replace("lab:grass", TILE, TILE, &orange).unwrap();
+        let slot = materials.index.slot("lab:grass");
+        let candidate = materials
+            .replacing("lab:grass", TILE, TILE, &orange)
+            .unwrap();
+        assert_ne!(materials.index.texture(slot).rgba, orange);
+        assert_eq!(candidate.index.texture(slot).rgba, orange);
+        materials = candidate;
         assert_eq!(materials.keys(), before);
         assert_eq!(materials.instances(Kind::Opaque), rows);
 

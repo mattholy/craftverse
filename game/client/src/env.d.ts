@@ -33,16 +33,23 @@ declare module '*/generated/gpu.js' {
     constructor()
     keys(): string
     missing(): string
-    replace(name: string, width: number, height: number, rgba: Uint8Array): void
+    replacing(name: string, width: number, height: number, rgba: Uint8Array): Materials
+    free(): void
+  }
+  export interface MaterialUpload {
     free(): void
   }
   export interface MaterialScene {
     on_lost(notify: (detail: string) => void): void
-    upload(world: Materials): void
+    prepare(world: Materials): Promise<MaterialUpload>
+    commit(upload: MaterialUpload): void
     view(degrees: number, tilt: number, extent: number, x: number, y: number, z: number): void
     draw(width: number, height: number): void
     dependencies(): string
     free(): void
   }
-  export function open_materials(canvas: HTMLCanvasElement): Promise<MaterialScene>
+  export function open_materials(
+    canvas: HTMLCanvasElement,
+    world: Materials,
+  ): Promise<MaterialScene>
 }

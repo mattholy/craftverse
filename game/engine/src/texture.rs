@@ -115,7 +115,7 @@ pub enum IndexError {
 }
 
 /// Named textures with a builtin default for every missing name.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct TextureIndex {
     names: Vec<StableId>,
     lookup: BTreeMap<StableId, u32>,

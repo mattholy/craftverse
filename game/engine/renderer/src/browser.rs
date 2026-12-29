@@ -407,15 +407,38 @@ pub struct MaterialScene {
     camera: Buffer,
     bindings: BindGroup,
     tile_layout: BindGroupLayout,
-    tiles: Option<Texture>,
-    tile_bindings: Option<BindGroup>,
-    instances: [Option<Buffer>; 3],
+    active: Option<MaterialUpload>,
+    instances: [Buffer; 3],
     counts: [u32; 3],
     view: [f32; 6],
 }
 
+/// A validated texture array and its bindings have a single lifetime.
+/// Rejected, superseded and abandoned uploads all release the array.
 #[wasm_bindgen]
-pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, JsValue> {
+pub struct MaterialUpload {
+    tiles: Texture,
+    bindings: BindGroup,
+}
+
+impl Drop for MaterialUpload {
+    fn drop(&mut self) {
+        self.tiles.destroy();
+    }
+}
+
+#[wasm_bindgen]
+pub fn open_materials(canvas: HtmlCanvasElement, materials: &Materials) -> js_sys::Promise {
+    let rows = Kind::ALL.map(|kind| materials.instances(kind));
+    wasm_bindgen_futures::future_to_promise(async move {
+        open_material_scene(canvas, rows).await.map(Into::into)
+    })
+}
+
+async fn open_material_scene(
+    canvas: HtmlCanvasElement,
+    rows: [Vec<[f32; 12]>; 3],
+) -> Result<MaterialScene, JsValue> {
     let plan = schedule(
         &MATERIAL_FRAME,
         &["camera", "tiles", "quads", "cutout", "translucent"],
@@ -462,6 +485,15 @@ pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, 
             resource: camera.as_entire_binding(),
         }],
     });
+    // Pixel replacements preserve slots, so instance buffers never change.
+    let counts = rows.each_ref().map(|batch| batch.len() as u32);
+    let instances = rows.map(|batch| {
+        device.create_buffer_init(&util::BufferInitDescriptor {
+            label: Some("material instances"),
+            contents: bytemuck::cast_slice(&batch),
+            usage: BufferUsages::VERTEX,
+        })
+    });
     let sampler = device.create_sampler(&SamplerDescriptor {
         label: Some("tile sampler"),
         mag_filter: FilterMode::Nearest,
@@ -485,10 +517,9 @@ pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, 
         camera,
         bindings,
         tile_layout,
-        tiles: None,
-        tile_bindings: None,
-        instances: [None, None, None],
-        counts: [0, 0, 0],
+        active: None,
+        instances,
+        counts,
         view: [25., 32., 3., 6.5, 0., 1.5],
     })
 }
@@ -619,9 +650,9 @@ impl MaterialScene {
             .join("\n")
     }
 
-    /// Upload the tile array and instances. Replaces and releases the previous
-    /// GPU texture only after the new one exists.
-    pub fn upload(&mut self, materials: &Materials) -> Result<(), JsValue> {
+    /// Start all writes synchronously. Only the candidate and error futures
+    /// cross the await boundary, so drawing and teardown remain safe.
+    pub fn prepare(&self, materials: &Materials) -> Result<js_sys::Promise, JsValue> {
         for tile in materials.index.layers() {
             if tile.width != TILE || tile.height != TILE {
                 return Err(format!("贴图尺寸必须为 {TILE}×{TILE}").into());
@@ -629,6 +660,9 @@ impl MaterialScene {
         }
         let layers: Vec<Vec<_>> = materials.index.layers().iter().map(mip_chain).collect();
         let levels = layers[0].len() as u32;
+        let memory = self.device.push_error_scope(ErrorFilter::OutOfMemory);
+        let internal = self.device.push_error_scope(ErrorFilter::Internal);
+        let validation = self.device.push_error_scope(ErrorFilter::Validation);
         let tiles = self.device.create_texture(&TextureDescriptor {
             label: Some("material tiles"),
             size: Extent3d {
@@ -688,43 +722,31 @@ impl MaterialScene {
                 },
             ],
         });
-        let rows = Kind::ALL.map(|kind| materials.instances(kind));
-        for (slot, rows) in rows.iter().enumerate() {
-            let bytes: &[u8] = bytemuck::cast_slice(rows);
-            match self.instances[slot].as_ref() {
-                Some(buffer) if buffer.size() == bytes.len() as u64 => {
-                    self.queue.write_buffer(buffer, 0, bytes);
-                }
-                previous => {
-                    if let Some(buffer) = previous {
-                        buffer.destroy();
-                    }
-                    self.instances[slot] =
-                        Some(self.device.create_buffer_init(&util::BufferInitDescriptor {
-                            label: Some("material instances"),
-                            contents: bytes,
-                            usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
-                        }));
-                    self.counts[slot] = rows.len() as u32;
+        let candidate = MaterialUpload {
+            tiles,
+            bindings: tile_bindings,
+        };
+        // Pop all scopes before yielding so unrelated draws cannot enter them.
+        let checks = [validation.pop(), internal.pop(), memory.pop()];
+        Ok(wasm_bindgen_futures::future_to_promise(async move {
+            for check in checks {
+                if let Some(error) = check.await {
+                    return Err(format!("贴图上传失败：{error}").into());
                 }
             }
-        }
-        if let Some(previous) = self.tiles.take() {
-            previous.destroy();
-        }
-        self.tiles = Some(tiles);
-        self.tile_bindings = Some(tile_bindings);
-        Ok(())
+            Ok(candidate.into())
+        }))
+    }
+
+    pub fn commit(&mut self, upload: MaterialUpload) {
+        self.active = Some(upload);
     }
 
     pub fn draw(&mut self, width: u32, height: u32) -> Result<(), JsValue> {
         if width == 0 || height == 0 {
             return Ok(());
         }
-        if self.instances.iter().all(Option::is_none) {
-            return Err("场景数据尚未上传".into());
-        }
-        let tiles = self.tile_bindings.as_ref().ok_or("场景数据尚未上传")?;
+        let tiles = &self.active.as_ref().ok_or("场景数据尚未上传")?.bindings;
         let limit = self.device.limits().max_texture_dimension_2d;
         let scale = (limit as f32 / width.max(height) as f32).min(1.);
         let width = ((width as f32 * scale).round() as u32).max(1);
@@ -800,9 +822,7 @@ impl MaterialScene {
                 Stage::Translucent => 2,
                 Stage::Sky | Stage::Bloom | Stage::Present => continue,
             };
-            let Some(instances) = self.instances[queue].as_ref() else {
-                continue;
-            };
+            let instances = &self.instances[queue];
             let first = queue == 0;
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some(match node.stage {
@@ -863,12 +883,10 @@ impl Drop for MaterialScene {
             depth.destroy();
         }
         self.camera.destroy();
-        for instances in self.instances.iter_mut().flatten() {
+        for instances in &self.instances {
             instances.destroy();
         }
-        if let Some(tiles) = self.tiles.take() {
-            tiles.destroy();
-        }
+        self.active.take();
         self.device.destroy();
     }
 }

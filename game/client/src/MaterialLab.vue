@@ -7,6 +7,8 @@ const canvas = ref<HTMLCanvasElement>()
 const error = ref('')
 const ready = ref(false)
 const notice = ref('')
+const uploadDetail = ref('')
+const swapping = ref(false)
 const keys = ref('')
 const missing = ref('')
 const plan = ref('')
@@ -74,9 +76,11 @@ function near() {
 }
 function far() {
   angle.value = 270
-  tilt.value = 14
+  // At 384 CSS pixels high the two top faces span ~6.3 pixels for 16
+  // texels, while the vertical faces still sample the base level.
+  tilt.value = 3
   extent.value = 3.2
-  focus.value = [-0.5, 0, 11]
+  focus.value = [0.5, 0, 7.5]
 }
 function overlap() {
   angle.value = 90
@@ -87,6 +91,7 @@ function overlap() {
 
 function release() {
   generation++
+  swapping.value = false
   clearTimeout(timeout)
   cancelAnimationFrame(frame)
   scene?.free()
@@ -97,24 +102,32 @@ function fail(message: string) {
   release()
   error.value = message
 }
-function swap(width: number, height: number, pixels: Uint8Array) {
-  if (!world || !scene) return
+async function swap(width: number, height: number, pixels: Uint8Array) {
+  if (!world || !scene || !ready.value || swapping.value) return
+  const current = scene
+  const attempt = generation
+  swapping.value = true
+  notice.value = ''
+  uploadDetail.value = ''
+  let candidate: Materials | undefined
   try {
-    world.replace('lab:grass', width, height, pixels)
+    candidate = world.replacing('lab:grass', width, height, pixels)
+    const upload = await current.prepare(candidate)
+    if (generation !== attempt) return upload.free()
+    current.commit(upload)
+    world.free()
+    world = candidate
+    candidate = undefined
+    notice.value = '已替换 lab:grass，纹理索引与方块 ID 未改变'
+    redraw()
   } catch (e) {
-    notice.value = '替换失败，已保留上一套资源：' + String(e)
-    return
+    if (generation !== attempt) return
+    uploadDetail.value = String(e)
+    notice.value = '替换失败，已保留上一套资源：' + (candidate ? '贴图上传失败' : String(e))
+  } finally {
+    candidate?.free()
+    if (generation === attempt) swapping.value = false
   }
-  keys.value = world.keys()
-  missing.value = world.missing()
-  try {
-    scene.upload(world)
-  } catch (e) {
-    fail(String(e))
-    return
-  }
-  notice.value = '已替换 lab:grass，纹理索引与方块 ID 未改变'
-  redraw()
 }
 function replace() {
   const pixels = new Uint8Array(8 * 8 * 4)
@@ -148,8 +161,10 @@ onBeforeUnmount(() => {
 
 async function connect() {
   const attempt = ++generation
+  let opening: MaterialScene | undefined
   error.value = ''
   notice.value = ''
+  uploadDetail.value = ''
   try {
     if (!window.isSecureContext) throw new Error('WebGPU 需要 HTTPS 或本机环境')
     if (!('gpu' in navigator && navigator.gpu)) throw new Error('浏览器未提供 WebGPU')
@@ -161,18 +176,23 @@ async function connect() {
     world ??= new Materials()
     keys.value = world.keys()
     missing.value = world.missing()
-    const next = await open_materials(canvas.value)
-    if (!canvas.value || generation !== attempt) return next.free()
-    scene = next
+    const next = await open_materials(canvas.value, world)
+    opening = next
+    if (!canvas.value || generation !== attempt) return
     next.on_lost((detail) => {
       if (generation === attempt) fail('图形设备已丢失，材质样例仍在内存中。' + detail)
     })
-    next.upload(world)
+    const upload = await next.prepare(world)
+    if (generation !== attempt) return upload.free()
+    next.commit(upload)
+    scene = next
+    opening = undefined
     plan.value = next.dependencies()
     redraw()
   } catch (e) {
-    fail(String(e))
+    if (generation === attempt) fail(String(e))
   } finally {
+    opening?.free()
     if (generation === attempt) clearTimeout(timeout)
   }
 }
@@ -191,8 +211,8 @@ async function connect() {
       <button @click="near">近景</button>
       <button @click="far">远景</button>
       <button @click="overlap">交叠</button>
-      <button @click="replace">替换纹理</button>
-      <button @click="badReplace">异常替换</button>
+      <button :disabled="!ready || swapping" @click="replace">替换纹理</button>
+      <button :disabled="!ready || swapping" @click="badReplace">异常替换</button>
     </div>
   </div>
   <div v-if="error" class="failure">
@@ -202,7 +222,7 @@ async function connect() {
   <div v-else class="title">
     <p role="status">{{ ready ? '材质样例 · 已呈现' : '正在准备画面…' }}</p>
   </div>
-  <p v-if="notice" role="status" class="notice">{{ notice }}</p>
+  <p v-if="notice" role="status" class="notice" :title="uploadDetail">{{ notice }}</p>
   <details v-if="!error">
     <summary>纹理索引 · 默认资源</summary>
     <pre data-testid="keys">{{ keys }}</pre>

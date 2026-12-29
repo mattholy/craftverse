@@ -117,13 +117,44 @@ test('an oblique far view keeps adjacent materials from bleeding', async ({ page
   await page.goto('./#/materials')
   await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
   await page.getByRole('button', { name: '远景' }).click()
-  const region = { x0: 0.05, x1: 0.95, y0: 0.32, y1: 0.62 }
+  // The right half contains only the calibration strip and the sky.
+  const region = { x0: 0.5, x1: 0.95, y0: 0.4, y1: 0.62 }
   await expect.poll(async () => (await bands(page, region)).counts.white).toBeGreaterThan(50)
   const canvas = page.getByRole('dialog').locator('canvas')
   await canvas.screenshot({ path: 'dist/material/t02-far.png' })
   const { counts, unexpected } = await bands(page, region)
   expect(counts.black).toBeGreaterThan(50)
+  expect(counts.magenta).toBe(0)
   expect(unexpected).toEqual([])
+})
+
+test('the far strip samples smaller mips on top and level zero on the side', async ({ page }) => {
+  await page.addInitScript(() => {
+    const proto = globalThis.GPUQueue.prototype
+    const write = proto.writeTexture
+    proto.writeTexture = function (destination, pixels, ...rest) {
+      if (destination.texture.label === 'material tiles' && destination.mipLevel > 0) {
+        // Mark only nonzero levels. The original black/white tiles are solid
+        // at every level, so the unmodified screenshot alone cannot prove LOD.
+        pixels = new Uint8Array(pixels.byteLength)
+        for (let i = 0; i < pixels.length; i += 4) pixels.set([255, 0, 255, 255], i)
+      }
+      return write.call(this, destination, pixels, ...rest)
+    }
+  })
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await page.getByRole('button', { name: '远景' }).click()
+  const top = { x0: 0.5, x1: 0.95, y0: 0.42, y1: 0.44 }
+  await expect.poll(async () => (await bands(page, top)).counts.magenta).toBeGreaterThan(300)
+  const side = await bands(page, { ...top, y0: 0.46, y1: 0.55 })
+  expect(side.counts.magenta).toBe(0)
+  expect(side.counts.black).toBeGreaterThan(50)
+  expect(side.counts.white).toBeGreaterThan(50)
+  await page
+    .getByRole('dialog')
+    .locator('canvas')
+    .screenshot({ path: 'dist/material/t02-mips.png' })
 })
 
 test('the frame separates opaque, cutout and translucent queues', async ({ page }) => {
@@ -158,6 +189,23 @@ test('leaves, glass and water overlap in a fixed screenshot', async ({ page }) =
   expect(blend).toBeGreaterThan(20)
   expect(black).toBeLessThan(10)
   expect(pureGlass + pureWater).toBeLessThan(10)
+})
+
+test('translucent faces remain visible from opposite directions', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await page.getByRole('button', { name: '交叠' }).click()
+  const canvas = page.getByRole('dialog').locator('canvas')
+  for (const angle of [45, 225]) {
+    await page.getByRole('slider').fill(String(angle))
+    await expect
+      .poll(async () => {
+        const region = { x0: 0.46, x1: 0.54, y0: 0.35, y1: 0.4 }
+        return (await composition(page, region)).blend
+      })
+      .toBeGreaterThan(100)
+    await canvas.screenshot({ path: 'dist/material/t03-overlap-' + angle + '.png' })
+  }
 })
 
 /** Count leaf greens, composited blends, and unblended translucent pixels. */
@@ -206,16 +254,24 @@ async function composition(page, region) {
 /** Count live GPU textures across hot swaps. */
 function trackTextures(page) {
   return page.addInitScript(() => {
-    const live = (globalThis.live = { textures: 0 })
+    const live = (globalThis.live = { textures: 0, arrays: 0, destroyed: [], errors: 0 })
     const request = globalThis.GPUAdapter.prototype.requestDevice
     globalThis.GPUAdapter.prototype.requestDevice = async function (...args) {
       const device = await request.apply(this, args)
+      globalThis.device = device
+      device.addEventListener('uncapturederror', () => live.errors++)
       const create = device.createTexture.bind(device)
       device.createTexture = (...args) => {
+        const array = args[0].label === 'material tiles' ? ++live.arrays : 0
+        if (array && globalThis.rejectUpload) {
+          // A real asynchronous validation error on queue.writeTexture.
+          args[0] = { ...args[0], usage: globalThis.GPUTextureUsage.TEXTURE_BINDING }
+        }
         live.textures++
         const texture = create(...args)
         const destroy = texture.destroy.bind(texture)
         texture.destroy = () => {
+          if (array) live.destroyed.push(array)
           live.textures--
           destroy()
         }
@@ -240,6 +296,74 @@ test('a failed resource swap keeps the previous working set', async ({ page }) =
   expect(await page.evaluate(() => globalThis.live.textures)).toBe(baseline)
 })
 
+test('GPU write failure preserves the old array and CPU state through reconnect', async ({
+  page,
+}) => {
+  await trackTextures(page)
+  await page.goto('./#/materials')
+  const status = page.getByRole('status').first()
+  await expect(status).toContainText('已呈现', { timeout: 20000 })
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const before = await canvas.screenshot()
+  const baseline = await page.evaluate(() => globalThis.live.textures)
+  await page.evaluate(() => {
+    globalThis.rejectUpload = true
+  })
+  const swap = page.getByRole('button', { name: '替换纹理' })
+  await swap.click()
+  await expect(page.locator('.notice')).toContainText('已保留上一套资源：贴图上传失败')
+  expect(await page.evaluate(() => globalThis.live)).toEqual({
+    textures: baseline,
+    arrays: 2,
+    destroyed: [2],
+    errors: 0,
+  })
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(true)
+  // Force a new draw so a stale canvas cannot disguise a broken binding.
+  await page.getByRole('slider').fill('45')
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
+  await page.getByRole('slider').fill('25')
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(true)
+  await page.evaluate(() => {
+    globalThis.rejectUpload = false
+    globalThis.device.destroy()
+  })
+  await expect(page.getByRole('alert')).toContainText('设备已丢失')
+  await page.getByRole('button', { name: '重新连接' }).click()
+  await expect(status).toContainText('已呈现', { timeout: 20000 })
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(true)
+  await swap.click()
+  await expect(page.locator('.notice')).toContainText('已替换')
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false)
+})
+
+test('closing the lab during validation releases both arrays', async ({ page }) => {
+  await trackTextures(page)
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await page.evaluate(() => {
+    const device = globalThis.device
+    const pop = device.popErrorScope.bind(device)
+    const gate = new Promise((resolve) => {
+      globalThis.resumeUpload = resolve
+    })
+    device.popErrorScope = async () => {
+      const result = await pop()
+      await gate
+      return result
+    }
+  })
+  const swap = page.getByRole('button', { name: '替换纹理' })
+  await swap.click()
+  await expect(swap).toBeDisabled()
+  expect(await page.evaluate(() => globalThis.live.destroyed)).toEqual([])
+  await page.getByRole('button', { name: '返回' }).click()
+  await expect.poll(() => page.evaluate(() => globalThis.live.destroyed)).toEqual([1])
+  await page.evaluate(() => globalThis.resumeUpload())
+  await expect.poll(() => page.evaluate(() => globalThis.live.destroyed)).toEqual([1, 2])
+  expect(await page.evaluate(() => globalThis.live.textures)).toBe(0)
+})
+
 test('a successful resource swap releases the previous GPU texture', async ({ page }) => {
   await trackTextures(page)
   await page.goto('./#/materials')
@@ -251,6 +375,9 @@ test('a successful resource swap releases the previous GPU texture', async ({ pa
     await page.getByRole('button', { name: '替换纹理' }).click()
     await expect(page.locator('.notice')).toContainText('未改变')
     expect(await page.evaluate(() => globalThis.live.textures)).toBe(baseline)
+    expect(await page.evaluate(() => globalThis.live.destroyed)).toEqual(
+      [1, 2, 3].slice(0, round + 1),
+    )
   }
   await expect.poll(async () => !(await canvas.screenshot()).equals(shot)).toBe(true)
 })
