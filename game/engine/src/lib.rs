@@ -36,4 +36,4 @@ mod error;
 pub use error::{EngineError, Recovery};
 
 mod clock;
-pub use clock::FixedClock;
+pub use clock::{FixedClock, FrameReport};

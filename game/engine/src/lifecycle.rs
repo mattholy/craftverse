@@ -46,15 +46,18 @@ impl<H: Host> Engine<H> {
     }
 
     /// Supply active time since the preceding frame, excluding explicit pauses.
-    pub fn advance(&mut self, elapsed: std::time::Duration) -> Result<u128, EngineError> {
+    pub fn advance(
+        &mut self,
+        elapsed: std::time::Duration,
+    ) -> Result<crate::FrameReport, EngineError> {
         if !matches!(self.state, State::Running(..)) {
             return Err(EngineError::InvalidTransition);
         }
-        let steps = self.clock.advance(elapsed);
-        for _ in 0..steps {
+        let report = self.clock.advance(elapsed);
+        for _ in 0..report.steps {
             self.step()?;
         }
-        Ok(steps)
+        Ok(report)
     }
 
     pub fn step(&mut self) -> Result<(), EngineError> {
