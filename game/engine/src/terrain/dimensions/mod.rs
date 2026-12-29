@@ -59,6 +59,9 @@ pub struct DimensionType {
     pub id: StableId,
     pub algorithm: Algorithm,
     pub bounds: [i64; 2],
+    pub lava_level: Option<i64>,
+    #[serde(default)]
+    pub precipitation: bool,
     #[serde(default)]
     pub biomes: BTreeSet<StableId>,
 }
@@ -139,7 +142,18 @@ impl Catalog {
                 }
             }
             for d in pack.dimensions {
-                if !owns(&d.id)
+                let valid_lava = match d.algorithm {
+                    Algorithm::Cavern => d.lava_level.is_some_and(|level| {
+                        level.abs_diff(d.bounds[0]) >= 100
+                            && level.abs_diff(d.bounds[1]) >= 240
+                            && level > d.bounds[0]
+                            && level < d.bounds[1]
+                            && !d.precipitation
+                    }),
+                    _ => d.lava_level.is_none(),
+                };
+                if !valid_lava
+                    || !owns(&d.id)
                     || d.bounds[0] >= d.bounds[1]
                     || result.dimensions.insert(d.id.clone(), d).is_some()
                 {
@@ -207,3 +221,5 @@ pub use realm::{Dimension, Realm, Scope};
 
 mod sample;
 pub use sample::{Environment, Sample};
+
+mod cavern;

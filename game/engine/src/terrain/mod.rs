@@ -50,6 +50,12 @@ pub enum Material {
     Crystal,
     Moss,
     Calcite,
+    Lava,
+    Basalt,
+    EmberSoil,
+    Ash,
+    SoulClay,
+    BlueSoil,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

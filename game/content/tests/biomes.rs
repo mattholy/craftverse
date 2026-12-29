@@ -290,3 +290,37 @@ fn cave_lining_follows_cavity_not_column() {
     }
     panic!("missing {missing:?}");
 }
+
+#[test]
+fn depths_have_a_roof_lava_shelves_and_dry_entry() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:below").unwrap();
+    assert!(!d.definition().precipitation);
+    let mut missing =
+        std::collections::BTreeSet::from(["basalt", "emberwood", "ash", "sediment", "azurewood"]);
+    let (mut lava, mut shelf) = (false, false);
+    for x in (-4096..4096).step_by(16) {
+        let s = d.surface(x, 0).unwrap();
+        let b = s.biome.unwrap();
+        let id = b.id.as_str().split_once(':').unwrap().1;
+        if s.at.0[1] > -64 && missing.remove(id) {
+            println!("{} {:?}", id, s.at);
+        }
+        assert_eq!(s.material, b.surface);
+        let material = |y| d.sample(Block([x, y, 0])).unwrap().material;
+        assert_eq!(material(255), Some(Material::Basalt));
+        if s.at.0[1] < -64 {
+            assert_eq!(material(-64), Some(Material::Lava));
+            assert!(material(-63).is_none());
+            lava = true;
+        }
+        if material(90).is_some() && material(75).is_none() && material(120).is_none() {
+            shelf = true;
+        }
+    }
+    assert!(missing.is_empty() && lava && shelf);
+    let at = d.safe_entry().unwrap();
+    println!("depths entry {at:?}");
+    assert!(at.0[1] > -64 && d.sample(at).unwrap().material.is_none());
+}

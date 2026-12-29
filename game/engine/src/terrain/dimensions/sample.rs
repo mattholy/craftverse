@@ -163,6 +163,10 @@ impl<'a> Dimension<'a> {
     }
 
     pub fn surface(&self, x: i64, z: i64) -> Option<Sample<'a>> {
+        if self.kind.algorithm == Algorithm::Cavern {
+            let y = self.cavern_floor(x, z).0;
+            return self.sample(Block([x, y, z]));
+        }
         if self.kind.algorithm != Algorithm::Terrain {
             return None;
         }
@@ -182,6 +186,7 @@ impl<'a> Dimension<'a> {
         let [x, _, z] = at.0;
         match self.kind.algorithm {
             Algorithm::Terrain => Some(self.ground(at, self.generator.column(x, z))),
+            Algorithm::Cavern => Some(self.cavern(at)),
             _ => None,
         }
     }

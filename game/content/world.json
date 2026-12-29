@@ -4,12 +4,14 @@
     {
       "id": "craftverse:surface",
       "algorithm": "Terrain",
-      "bounds": [-1024, 3072]
+      "bounds": [-1024, 3072],
+      "precipitation": true
     },
     {
       "id": "craftverse:depths",
       "algorithm": "Cavern",
-      "bounds": [-256, 256]
+      "bounds": [-256, 256],
+      "lava_level": -64
     },
     {
       "id": "craftverse:frontier",
@@ -18,12 +20,6 @@
     }
   ],
   "biomes": [
-    {
-      "id": "craftverse:ash",
-      "targets": ["craftverse:depths"],
-      "habitat": "Cavern",
-      "weight": 1
-    },
     {
       "id": "craftverse:core",
       "targets": ["craftverse:frontier"],
@@ -658,6 +654,48 @@
       "temperature": [21, 1000],
       "moisture": [0, 599],
       "surface": "Calcite"
+    },
+    {
+      "id": "craftverse:basalt",
+      "targets": ["craftverse:depths"],
+      "habitat": "Cavern",
+      "weight": 1,
+      "variation": [0, 199],
+      "surface": "Basalt"
+    },
+    {
+      "id": "craftverse:emberwood",
+      "targets": ["craftverse:depths"],
+      "habitat": "Cavern",
+      "weight": 1,
+      "variation": [200, 399],
+      "surface": "EmberSoil",
+      "vegetation": "craftverse:ember_fan"
+    },
+    {
+      "id": "craftverse:ash",
+      "targets": ["craftverse:depths"],
+      "habitat": "Cavern",
+      "weight": 1,
+      "variation": [400, 599],
+      "surface": "Ash"
+    },
+    {
+      "id": "craftverse:sediment",
+      "targets": ["craftverse:depths"],
+      "habitat": "Cavern",
+      "weight": 1,
+      "variation": [600, 799],
+      "surface": "SoulClay"
+    },
+    {
+      "id": "craftverse:azurewood",
+      "targets": ["craftverse:depths"],
+      "habitat": "Cavern",
+      "weight": 1,
+      "variation": [800, 1000],
+      "surface": "BlueSoil",
+      "vegetation": "craftverse:blue_fan"
     }
   ],
   "templates": [
