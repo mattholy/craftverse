@@ -13,3 +13,4 @@ test-results/
 .dev.vars*
 .wrangler/
 .DS_Store
+/.cv-builds/

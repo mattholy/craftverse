@@ -8,6 +8,7 @@ import { probe } from './probe'
 const { state, detail, start } = useBoot(probe)
 void start()
 const version = __BUILD__
+const commit = __SHA__ + (__DIRTY__ ? ' dirty' : '')
 const panel = ref<HTMLDialogElement>()
 const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
 function syncPanel() {
@@ -37,7 +38,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       <p>浏览器引擎实验室</p>
       <button @click="activate($event, 'inspect')">环境检测 <span>→</span></button>
     </section>
-    <footer aria-live="polite" :data-state="state">
+    <footer :title="commit" aria-live="polite" :data-state="state">
       {{ version }} · {{ state }}
       <template v-if="state === 'failed'"
         >{{ detail }} <button @click="activate($event, 'retry')">重试</button></template

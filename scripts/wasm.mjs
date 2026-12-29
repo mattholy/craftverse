@@ -20,9 +20,14 @@ writeFileSync(
 export async function load() {
   const response = await fetch(url)
   if (!response.ok) throw new Error('Engine HTTP ' + response.status)
-  const {instance} = await WebAssembly.instantiate(await response.arrayBuffer())
+  const buffer = await response.arrayBuffer()
+  performance.mark('cv-init')
+  const {instance} = await WebAssembly.instantiate(buffer)
+  performance.measure('cv-wasm', 'cv-init')
   const api = instance.exports
   if (api.cv_abi?.() !== 1) throw new Error('Engine ABI mismatch: expected 1')
+  const sha = new TextDecoder().decode(new Uint8Array(api.memory.buffer, api.cv_sha_ptr(), api.cv_sha_len()))
+  if (sha !== __SHA__) throw new Error('Engine commit mismatch')
   const bytes = new Uint8Array(api.memory.buffer, api.cv_build_ptr(), api.cv_build_len())
   return new TextDecoder().decode(bytes)
 }

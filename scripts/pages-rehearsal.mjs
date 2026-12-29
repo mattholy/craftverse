@@ -25,7 +25,10 @@ const release = (tag) => ({
 })
 
 function build(version) {
-  const options = { env: { ...process.env, CV_BASE: '/', CV_VERSION: version }, stdio: 'inherit' }
+  const options = {
+    env: { ...process.env, CV_BASE: '/', CV_VERSION: version, GITHUB_SHA: sha },
+    stdio: 'inherit',
+  }
   execFileSync(process.execPath, ['scripts/wasm.mjs'], options)
   const directory = resolve('dist/pages', version)
   execFileSync(

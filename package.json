@@ -7,11 +7,11 @@
   },
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "dev": "pnpm wasm && pnpm --filter @craftverse/client dev",
-    "build": "cargo build --workspace --locked && pnpm wasm && pnpm --filter @craftverse/client build",
+    "dev": "node scripts/build.mjs dev",
+    "build": "node scripts/build.mjs build",
     "check": "pnpm check:js && pnpm check:rust && pnpm check:wasm && pnpm check:docs",
     "test": "pnpm test:js && pnpm test:native && pnpm smoke",
-    "wasm": "node scripts/wasm.mjs",
+    "wasm": "node scripts/build.mjs wasm",
     "preview": "pnpm --filter @craftverse/client preview",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write . && cargo fmt --all",
@@ -22,10 +22,13 @@
     "check:wasm": "cargo check --locked -p craftverse-engine --target wasm32-unknown-unknown && cargo clippy --locked -p craftverse-engine --target wasm32-unknown-unknown -- -D warnings",
     "test:js": "pnpm --filter @craftverse/client exec vitest run",
     "test:native": "node scripts/native-test.mjs",
-    "test:browser": "pnpm build && playwright test",
-    "smoke": "node scripts/smoke.mjs",
+    "test:browser": "node scripts/build.mjs test:browser",
+    "smoke": "node scripts/build.mjs smoke",
     "check:docs": "node scripts/docs.mjs",
-    "test:pages": "node scripts/pages-rehearsal.mjs"
+    "test:pages": "node scripts/pages-rehearsal.mjs",
+    "smoke:inner": "node scripts/smoke.mjs",
+    "test:browser:inner": "pnpm build && playwright test",
+    "wasm:inner": "node scripts/wasm.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

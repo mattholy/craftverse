@@ -1,3 +1,4 @@
+import { kind } from './version.mjs'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
@@ -13,13 +14,10 @@ export function channel(event) {
     event.draft !== false ||
     event.prerelease !== false ||
     event.verified !== true ||
-    !/^v\d{4}\.\d{2}\.\d{2}$/.test(event.tag)
+    kind(event.tag) !== 'release'
   )
     return
-  const day = event.tag.slice(1).replaceAll('.', '-')
-  const date = new Date(day)
-  if (Number.isFinite(date.valueOf()) && date.toISOString().startsWith(day + 'T'))
-    return 'production'
+  return 'production'
 }
 
 export function snapshot(directory, version, sha) {
@@ -46,9 +44,7 @@ export async function deploy(event, artifact, env, pages) {
     !/^[a-f0-9]{40}$/.test(sha) ||
     sha !== event.sha ||
     manifest.base !== '/' ||
-    (target === 'production'
-      ? version !== event.tag
-      : !/^v\d{4}\.\d{2}\.\d{2}-dev\.\d{3}$/.test(version))
+    (target === 'production' ? version !== event.tag : kind(version) !== 'dev')
   )
     throw new Error('Unexpected Pages version, commit or base')
   for (const key of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'PAGES_PROJECT']) {

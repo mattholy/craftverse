@@ -21,7 +21,14 @@ export default [
   { languageOptions: { globals: globals.node }, rules: { 'no-undef': 'error' } },
   {
     files: ['game/client/src/**/*.{ts,vue}'],
-    languageOptions: { globals: { ...globals.browser, __BUILD__: 'readonly' } },
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        __SHA__: 'readonly',
+        __DIRTY__: 'readonly',
+        __BUILD__: 'readonly',
+      },
+    },
   },
   {
     files: ['**/*.vue'],
