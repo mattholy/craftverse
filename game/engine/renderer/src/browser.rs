@@ -1,3 +1,4 @@
+use crate::bloom::Bloom;
 use crate::graph::{FRAME, MATERIAL_FRAME, Pass, Stage, schedule};
 use crate::island::{Block, Island};
 use crate::material::{Kind, Materials, TILE};
@@ -18,6 +19,7 @@ pub struct Scene {
     queue: Queue,
     pipeline: RenderPipeline,
     sky: RenderPipeline,
+    effect: Option<Bloom>,
     sunlight: Option<(Buffer, BindGroup)>,
     plan: Vec<Pass>,
     config: SurfaceConfiguration,
@@ -104,6 +106,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
         pipeline,
         sky,
         sunlight,
+        effect: None,
         plan,
         config,
         depth: None,
@@ -225,8 +228,34 @@ impl Scene {
         }));
     }
 
+    pub fn clear_effect(&mut self) {
+        self.effect = None;
+    }
+
+    pub fn prepare_effect(&mut self, json: &str) -> Result<js_sys::Promise, JsValue> {
+        self.clear_effect();
+        if self.depth.is_none() {
+            return Err("请先绘制场景".into());
+        }
+        let plan = crate::post::compile(json, self.config.width, self.config.height)?;
+        Ok(Bloom::prepare(&self.device, &self.config, plan))
+    }
+
+    pub fn set_effect(&mut self, effect: Bloom) -> Result<(), JsValue> {
+        self.clear_effect();
+        if effect.device != self.device || !effect.fits(self.config.width, self.config.height) {
+            return Err("后处理目标已失效".into());
+        }
+        self.effect = Some(effect);
+        Ok(())
+    }
+
+    fn passes(&self) -> &[Pass] {
+        self.effect.as_ref().map_or(&self.plan, |e| &e.plan)
+    }
+
     pub fn dependencies(&self) -> String {
-        self.plan
+        self.passes()
             .iter()
             .map(|pass| {
                 format!(
@@ -243,12 +272,13 @@ impl Scene {
         if width == 0 || height == 0 {
             return Ok(());
         }
-        let blocks = self.blocks.as_ref().ok_or("场景数据尚未上传")?;
+
         let limit = self.device.limits().max_texture_dimension_2d;
         let scale = (limit as f32 / width.max(height) as f32).min(1.);
         let width = ((width as f32 * scale).round() as u32).max(1);
         let height = ((height as f32 * scale).round() as u32).max(1);
         if self.depth.is_none() || self.config.width != width || self.config.height != height {
+            self.clear_effect();
             self.config.width = width;
             self.config.height = height;
             self.surface.configure(&self.device, &self.config);
@@ -271,6 +301,7 @@ impl Scene {
                 texture_binding_view_dimension: None,
             }));
         }
+        let blocks = self.blocks.as_ref().ok_or("场景数据尚未上传")?;
         let depth = self
             .depth
             .as_ref()
@@ -292,7 +323,12 @@ impl Scene {
         };
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        for node in &self.plan {
+        let target = self.effect.as_ref().map_or(&view, |e| &e.view);
+        for node in self.passes() {
+            if node.stage == Stage::Bloom {
+                self.effect.as_ref().unwrap().draw(&mut encoder, &view);
+                continue;
+            }
             if node.stage == Stage::Present {
                 self.queue.submit([encoder.finish()]);
                 self.queue.present(frame);
@@ -302,7 +338,7 @@ impl Scene {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some(if opaque { "opaque" } else { "sky" }),
                 color_attachments: &[Some(RenderPassColorAttachment {
-                    view: &view,
+                    view: target,
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
@@ -346,6 +382,7 @@ impl Scene {
 
 impl Drop for Scene {
     fn drop(&mut self) {
+        self.clear_effect();
         if let Some(depth) = self.depth.take() {
             depth.destroy();
         }
@@ -761,7 +798,7 @@ impl MaterialScene {
                 Stage::Opaque => 0,
                 Stage::Cutout => 1,
                 Stage::Translucent => 2,
-                Stage::Sky | Stage::Present => continue,
+                Stage::Sky | Stage::Bloom | Stage::Present => continue,
             };
             let Some(instances) = self.instances[queue].as_ref() else {
                 continue;
@@ -772,7 +809,7 @@ impl MaterialScene {
                     Stage::Opaque => "material opaque",
                     Stage::Cutout => "material cutout",
                     Stage::Translucent => "material translucent",
-                    Stage::Sky | Stage::Present => unreachable!(),
+                    Stage::Sky | Stage::Bloom | Stage::Present => unreachable!(),
                 }),
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view: &view,

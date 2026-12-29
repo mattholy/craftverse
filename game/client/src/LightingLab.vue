@@ -13,9 +13,45 @@ let scene: Scene | undefined
 let garden: Garden | undefined
 let attempt = 0
 const ready = ref(false)
+const effect = ref('off')
+const pending = ref(false)
+async function changeEffect() {
+  const host = scene
+  if (!host || pending.value) return
+  pending.value = true
+  try {
+    if (effect.value === 'off') {
+      host.clear_effect()
+      status.value = '已呈现'
+    } else {
+      const node = {
+        op: 'bloom',
+        input: effect.value === 'invalid' ? 'hud' : 'color',
+        output: 'glow',
+      }
+      const passes = effect.value === 'over' ? [node, node] : [node]
+      const candidate = await host.prepare_effect(JSON.stringify({ passes }))
+      if (host !== scene) return candidate.free()
+      host.set_effect(candidate)
+      status.value = '已呈现 · 辉光'
+    }
+  } catch (error) {
+    if (host !== scene) return
+    host.clear_effect()
+    effect.value = 'off'
+    status.value = String(error) + '，已恢复默认管线'
+  } finally {
+    if (host === scene) {
+      pending.value = false
+      draw()
+    }
+  }
+}
 function release() {
   attempt++
   ready.value = false
+  effect.value = 'off'
+  pending.value = false
   scene?.free()
   scene = undefined
 }
@@ -88,6 +124,15 @@ onBeforeUnmount(() => {
       /></label>
       <label>视角 <input type="range" min="0" max="360" v-model.number="angle" /></label>
       <label><input type="checkbox" v-model="ao" /> 环境遮蔽</label>
+      <label
+        >后处理
+        <select v-model="effect" :disabled="pending" @change="changeEffect">
+          <option value="off">关闭</option>
+          <option value="bloom">辉光</option>
+          <option value="invalid">测试非法输入</option>
+          <option value="over">测试超出预算</option>
+        </select>
+      </label>
     </fieldset>
     <button v-if="!ready && status !== '正在连接 WebGPU…'" @click="connect">重连</button>
   </div>
@@ -111,6 +156,7 @@ h2 {
 }
 output {
   color: #a4d9cc;
+  overflow-wrap: anywhere;
   font-size: 14px;
 }
 .stage {
@@ -138,6 +184,12 @@ label {
   gap: 6px;
   align-items: center;
   font-size: 14px;
+}
+select {
+  color: inherit;
+  background: #112032;
+  border: 1px solid #567180;
+  padding: 5px;
 }
 input {
   accent-color: #ffda87;

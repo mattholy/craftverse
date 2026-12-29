@@ -6,6 +6,9 @@ declare module '*/generated/engine.js' {
 }
 declare module '*/generated/gpu.js' {
   export default function init(options: { module_or_path: string }): Promise<unknown>
+  export interface Bloom {
+    free(): void
+  }
   export class Garden {
     free(): void
   }
@@ -15,6 +18,9 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    prepare_effect(json: string): Promise<Bloom>
+    set_effect(effect: Bloom): void
+    clear_effect(): void
     on_lost(notify: (detail: string) => void): void
     upload(world: Island): void
     shade(garden: Garden, minute: number, cycle: boolean, ao: boolean): void

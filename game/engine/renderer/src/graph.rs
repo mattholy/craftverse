@@ -6,6 +6,7 @@ pub enum Stage {
     Opaque,
     Cutout,
     Translucent,
+    Bloom,
     Present,
 }
 
