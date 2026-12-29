@@ -304,6 +304,8 @@ pnpm exec playwright install chromium --only-shell
 
 - 感谢每一位提出 issue、讨论设计、编写文档与 Mod 的贡献者。
 - 感谢把体素、沙盒与开放模组文化带到网页的先行者们。
+- 感谢 **MiMo** 与 **Codex** 在开发过程中的协助。
+- 感谢 **Minecraft** 与 [Horizon](https://github.com/horizon-rust/horizon) 带来的灵感。
 - 特别感谢正在阅读本 README 的 **你** —— 下一块方块，也许就来自你的创意。
 
 ---
