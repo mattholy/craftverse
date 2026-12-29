@@ -1,3 +1,6 @@
+import {load} from './generated/engine.js'
 export async function probe(){
- return __BUILD__
+ const build=await load()
+ if(build!==__BUILD__) throw new Error('Engine build mismatch: '+build+' / '+__BUILD__)
+ return build
 }

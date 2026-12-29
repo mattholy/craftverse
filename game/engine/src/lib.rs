@@ -2,6 +2,21 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[cfg(target_arch = "wasm32")]
 mod browser {
+    const BUILD: &str = match option_env!("CV_VERSION") {
+        Some(version) => version,
+        None => "local-dev",
+    };
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cv_build_ptr() -> *const u8 {
+        BUILD.as_ptr()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cv_build_len() -> usize {
+        BUILD.len()
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn cv_abi() -> u32 {
         1

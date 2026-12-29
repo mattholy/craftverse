@@ -14,6 +14,7 @@ export async function load() {
   const {instance} = await WebAssembly.instantiate(await response.arrayBuffer())
   const api = instance.exports
   if (api.cv_abi?.() !== 1) throw new Error('Engine ABI mismatch: expected 1')
-  return api
+  const bytes = new Uint8Array(api.memory.buffer, api.cv_build_ptr(), api.cv_build_len())
+  return new TextDecoder().decode(bytes)
 }
 `)
