@@ -16,14 +16,12 @@ pub use craftverse_simulation::{Scene, Simulation, Snapshot};
 
 /// Storage adapters load an existing scene without creating a replacement.
 pub trait SceneStore {
-    type Error;
-    fn load(&self) -> Result<Scene, Self::Error>;
+    fn load(&self) -> Result<Scene, EngineError>;
 }
 
 /// Rendering consumes a copy and cannot mutate the simulation.
 pub trait Renderer {
-    type Error;
-    fn render(&mut self, snapshot: Snapshot) -> Result<(), Self::Error>;
+    fn render(&mut self, snapshot: Snapshot) -> Result<(), EngineError>;
 }
 
 /// Dropping the registration must detach callbacks and stop all host work.
@@ -33,4 +31,6 @@ pub trait Host {
 }
 
 mod lifecycle;
-pub use lifecycle::{Engine, LifecycleError};
+pub use lifecycle::Engine;
+mod error;
+pub use error::{EngineError, Recovery};

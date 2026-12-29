@@ -32,3 +32,26 @@ fn rejects_invalid_tick_counts() {
         assert!(output.stdout.is_empty());
     }
 }
+
+#[test]
+fn failed_load_never_creates_or_overwrites_a_scene() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("craftverse-load-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("test.scene");
+    let check = |expected: &str| {
+        let result = run(&["--ticks", "1", path.to_str().unwrap()]);
+        assert!(!result.status.success());
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8(result.stderr).unwrap().contains(expected));
+    };
+    check("SupplyResource");
+    assert!(!path.exists());
+    for data in ["broken", "track-v1 0 1", "track-v1 4 4"] {
+        fs::write(&path, data).unwrap();
+        check("RestoreBackup");
+        assert_eq!(fs::read_to_string(&path).unwrap(), data);
+    }
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(dir).unwrap();
+}

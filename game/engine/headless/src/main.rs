@@ -1,4 +1,4 @@
-use craftverse_engine::{Engine, Host, Scene, SceneStore};
+use craftverse_engine::{Engine, EngineError, Host, Scene, SceneStore};
 use std::{env, fs, path::PathBuf, process::ExitCode};
 
 struct ManualHost;
@@ -11,29 +11,37 @@ impl Host for ManualHost {
 struct Track(Option<PathBuf>);
 
 impl SceneStore for Track {
-    type Error = String;
-
-    fn load(&self) -> Result<Scene, String> {
+    fn load(&self) -> Result<Scene, EngineError> {
         let data = match &self.0 {
-            Some(path) => {
-                fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?
-            }
+            Some(path) => fs::read_to_string(path).map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => {
+                    EngineError::MissingResource(path.display().to_string())
+                }
+                std::io::ErrorKind::InvalidData => {
+                    EngineError::CorruptWorld("invalid scene encoding")
+                }
+                _ => EngineError::StorageUnavailable(format!("{}: {e}", path.display())),
+            })?,
             None => include_str!("../track.scene").to_owned(),
         };
         let mut fields = data.split_whitespace();
         let (Some("track-v1"), Some(length), Some(start), None) =
             (fields.next(), fields.next(), fields.next(), fields.next())
         else {
-            return Err("invalid track format".into());
+            return Err(EngineError::CorruptWorld("invalid track format"));
         };
         Ok(Scene {
-            track_length: length.parse().map_err(|_| "invalid track length")?,
-            start: start.parse().map_err(|_| "invalid start")?,
+            track_length: length
+                .parse()
+                .map_err(|_| EngineError::CorruptWorld("invalid track length"))?,
+            start: start
+                .parse()
+                .map_err(|_| EngineError::CorruptWorld("invalid start"))?,
         })
     }
 }
 
-fn run() -> Result<(), String> {
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1);
     let usage = "usage: craftverse-headless --ticks N [SCENE]";
     if args.next().as_deref() != Some("--ticks".as_ref()) {
@@ -49,13 +57,11 @@ fn run() -> Result<(), String> {
     }
 
     let mut engine = Engine::new(ManualHost);
-    engine
-        .initialize(track.load()?)
-        .map_err(|e| format!("{e:?}"))?;
+    engine.open(&track)?;
     for _ in 0..ticks {
-        engine.step().map_err(|e| format!("{e:?}"))?;
+        engine.step()?;
     }
-    let state = engine.snapshot().map_err(|e| format!("{e:?}"))?;
+    let state = engine.snapshot()?;
     engine.destroy();
     println!(
         r#"{{"scene":"track-v1","tick":{},"position":{},"track_length":{}}}"#,

@@ -1,4 +1,4 @@
-use craftverse_engine::{Engine, Host, LifecycleError, Scene};
+use craftverse_engine::{Engine, EngineError, Host, Scene};
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -69,7 +69,7 @@ fn repeated_lifecycle_releases_callbacks_and_joins_workers() {
         track_length: 8.try_into().unwrap(),
         start: 3,
     };
-    let invalid = Err(LifecycleError::InvalidTransition);
+    let invalid = Err(EngineError::InvalidTransition);
     for _ in 0..20 {
         let mut engine = Engine::new(host.clone());
         assert_eq!(engine.resume(), invalid);
@@ -96,5 +96,39 @@ fn repeated_lifecycle_releases_callbacks_and_joins_workers() {
     let mut engine = Engine::new(host.clone());
     engine.initialize(scene).unwrap();
     drop(engine);
+    host.check(0);
+}
+
+#[test]
+fn device_failure_preserves_the_running_world_for_retry() {
+    use craftverse_engine::{Recovery, Renderer, Snapshot};
+    struct Device(bool);
+    impl Renderer for Device {
+        fn render(&mut self, _: Snapshot) -> Result<(), EngineError> {
+            if self.0 {
+                Ok(())
+            } else {
+                Err(EngineError::DeviceUnavailable("offline".into()))
+            }
+        }
+    }
+    let host = TestHost::default();
+    let mut engine = Engine::new(host.clone());
+    engine
+        .initialize(Scene {
+            track_length: 8.try_into().unwrap(),
+            start: 1,
+        })
+        .unwrap();
+    engine.step().unwrap();
+    let before = engine.snapshot().unwrap();
+    assert_eq!(
+        engine.render(&mut Device(false)).unwrap_err().recovery(),
+        Recovery::ReinitializeDevice
+    );
+    engine.render(&mut Device(true)).unwrap();
+    assert_eq!(engine.snapshot().unwrap(), before);
+    host.check(1);
+    engine.destroy();
     host.check(0);
 }

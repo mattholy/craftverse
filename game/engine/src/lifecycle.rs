@@ -1,10 +1,4 @@
-use crate::{Host, Scene, Simulation, Snapshot};
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum LifecycleError {
-    InvalidTransition,
-    InvalidScene,
-}
+use crate::{EngineError, Host, Renderer, Scene, SceneStore, Simulation, Snapshot};
 
 pub struct Engine<H: Host> {
     state: State<H::Registration>,
@@ -25,33 +19,44 @@ impl<H: Host> Engine<H> {
         }
     }
 
-    pub fn initialize(&mut self, scene: Scene) -> Result<(), LifecycleError> {
+    pub fn open(&mut self, store: &impl SceneStore) -> Result<(), EngineError> {
         if !matches!(self.state, State::Created) {
-            return Err(LifecycleError::InvalidTransition);
+            return Err(EngineError::InvalidTransition);
         }
-        let sim = Simulation::new(scene).ok_or(LifecycleError::InvalidScene)?;
+        self.initialize(store.load()?)
+    }
+
+    pub fn render(&self, renderer: &mut impl Renderer) -> Result<(), EngineError> {
+        renderer.render(self.snapshot()?)
+    }
+
+    pub fn initialize(&mut self, scene: Scene) -> Result<(), EngineError> {
+        if !matches!(self.state, State::Created) {
+            return Err(EngineError::InvalidTransition);
+        }
+        let sim = Simulation::new(scene).ok_or(EngineError::CorruptWorld("start outside track"))?;
         self.state = State::Running(sim, self.host.activate());
         Ok(())
     }
 
-    pub fn step(&mut self) -> Result<(), LifecycleError> {
+    pub fn step(&mut self) -> Result<(), EngineError> {
         let State::Running(sim, _) = &mut self.state else {
-            return Err(LifecycleError::InvalidTransition);
+            return Err(EngineError::InvalidTransition);
         };
         sim.step();
         Ok(())
     }
 
-    pub fn snapshot(&self) -> Result<Snapshot, LifecycleError> {
+    pub fn snapshot(&self) -> Result<Snapshot, EngineError> {
         match &self.state {
-            State::Created => Err(LifecycleError::InvalidTransition),
+            State::Created => Err(EngineError::InvalidTransition),
             State::Running(sim, _) | State::Paused(sim) => Ok(sim.snapshot()),
         }
     }
 
-    pub fn pause(&mut self) -> Result<(), LifecycleError> {
+    pub fn pause(&mut self) -> Result<(), EngineError> {
         if !matches!(self.state, State::Running(..)) {
-            return Err(LifecycleError::InvalidTransition);
+            return Err(EngineError::InvalidTransition);
         }
         if let State::Running(sim, _) = std::mem::replace(&mut self.state, State::Created) {
             self.state = State::Paused(sim);
@@ -59,9 +64,9 @@ impl<H: Host> Engine<H> {
         Ok(())
     }
 
-    pub fn resume(&mut self) -> Result<(), LifecycleError> {
+    pub fn resume(&mut self) -> Result<(), EngineError> {
         if !matches!(self.state, State::Paused(_)) {
-            return Err(LifecycleError::InvalidTransition);
+            return Err(EngineError::InvalidTransition);
         }
         if let State::Paused(sim) = std::mem::replace(&mut self.state, State::Created) {
             self.state = State::Running(sim, self.host.activate());
