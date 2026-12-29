@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://github.com/mattholy/craftverse">
-  <img src="docs/assets/readme-banner.png" alt="Craftverse" width="100%" />
+  <img src="docs/assets/readme-banner-3d.png" alt="Craftverse · 夕阳下的体素山谷" width="100%" />
 </a>
 
 <br />
