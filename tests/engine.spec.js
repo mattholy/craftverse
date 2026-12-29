@@ -92,3 +92,41 @@ for (const status of ['权限受限', '接口不可用', '未检测到设备']) 
     await expect(page.getByText(status, { exact: true })).toBeVisible()
   })
 }
+
+for (const [mode, transport, rtc] of [
+  ['missing', '无接口', '无接口'],
+  ['restricted', '访问受限', '访问受限'],
+  ['incomplete', '缺少数据报', '缺少数据通道'],
+  ['streams-missing', '缺少双向流', '接口已提供'],
+  ['available', '接口已提供', '接口已提供'],
+]) {
+  test('passive multiplayer diagnostics · ' + mode, async ({ page }) => {
+    await page.addInitScript((mode) => {
+      globalThis.connectionAttempts = 0
+      for (const name of ['WebTransport', 'RTCPeerConnection']) {
+        class Probe {
+          constructor() {
+            globalThis.connectionAttempts++
+          }
+        }
+        if (name === 'WebTransport') {
+          if (mode !== 'streams-missing') Probe.prototype.createBidirectionalStream = () => {}
+          if (mode !== 'incomplete') Probe.prototype.datagrams = {}
+        } else if (mode !== 'incomplete') Probe.prototype.createDataChannel = () => {}
+        Object.defineProperty(globalThis, name, {
+          get() {
+            if (mode === 'restricted') throw new DOMException('Blocked', 'SecurityError')
+            return mode === 'missing' ? undefined : Probe
+          },
+        })
+      }
+    }, mode)
+    await page.goto('./#/diagnostics')
+    await expect(page.getByTestId('transport')).toHaveText(transport)
+    await expect(page.getByTestId('rtc')).toHaveText(rtc)
+    await expect(page.getByText(/尚未测试实际连接/)).toBeVisible()
+    expect(await page.evaluate(() => globalThis.connectionAttempts)).toBe(0)
+    await page.getByRole('button', { name: '返回' }).click()
+    await expect(page.locator('dialog')).not.toBeVisible()
+  })
+}

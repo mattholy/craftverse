@@ -6,6 +6,26 @@ const storage = ref('检测中')
 const gamepad = ref('')
 const worker = typeof Worker !== 'undefined'
 const isolated = window.crossOriginIsolated
+// Inspect prototypes only. Opening diagnostics must never start a session.
+function networkApi(check: () => string) {
+  try {
+    return check()
+  } catch {
+    return '访问受限'
+  }
+}
+const transport = networkApi(() => {
+  const api = window.WebTransport
+  if (typeof api !== 'function') return '无接口'
+  if (typeof api.prototype.createBidirectionalStream !== 'function') return '缺少双向流'
+  if (!('datagrams' in api.prototype)) return '缺少数据报'
+  return '接口已提供'
+})
+const rtc = networkApi(() => {
+  const api = window.RTCPeerConnection
+  if (typeof api !== 'function') return '无接口'
+  return typeof api.prototype.createDataChannel === 'function' ? '接口已提供' : '缺少数据通道'
+})
 function refresh() {
   try {
     gamepad.value = !navigator.getGamepads
@@ -52,14 +72,24 @@ onUnmounted(() => {
     <dd>{{ isolated ? '已启用' : '未启用' }}</dd>
     <dt>手柄</dt>
     <dd>{{ gamepad }}</dd>
+    <dt>独立服 · WebTransport</dt>
+    <dd data-testid="transport">{{ transport }}</dd>
+    <dt>好友房间 · WebRTC</dt>
+    <dd data-testid="rtc">{{ rtc }}</dd>
   </dl>
+  <p class="network-note">仅检查浏览器接口，尚未测试实际连接。</p>
 </template>
 <style scoped>
 dl {
   display: grid;
   grid-template-columns: 1fr auto;
   line-height: 2;
-  margin-bottom: 2em;
+  column-gap: 1em;
+  margin-bottom: 0.5em;
+}
+.network-note {
+  font-size: 0.875em;
+  margin: 0 0 1.5em;
 }
 dd {
   margin: 0;
