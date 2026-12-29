@@ -35,6 +35,8 @@ async function recoverChunk(event: Event) {
 const TerrainLab = defineAsyncComponent(() => import('./TerrainLab.vue'))
 const GpuLab = defineAsyncComponent(() => import('./GpuLab.vue'))
 const MaterialLab = defineAsyncComponent(() => import('./MaterialLab.vue'))
+const LightingLab = defineAsyncComponent(() => import('./LightingLab.vue'))
+const lighting = ref(false)
 const gpu = ref(false)
 const terrain = ref(false)
 const materials = ref(false)
@@ -42,9 +44,10 @@ const inspecting = ref(false)
 function syncPanel() {
   inspecting.value = location.hash === '#/diagnostics'
   terrain.value = location.hash === '#/terrain'
+  lighting.value = location.hash === '#/lighting'
   gpu.value = location.hash === '#/gpu'
   materials.value = location.hash === '#/materials'
-  if (inspecting.value || terrain.value || gpu.value || materials.value) {
+  if (inspecting.value || terrain.value || gpu.value || materials.value || lighting.value) {
     if (!panel.value?.open) panel.value?.showModal()
   } else if (panel.value?.open) panel.value.close()
 }
@@ -83,11 +86,12 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     </footer>
   </main>
   <dialog
-    :class="{ terrain: terrain || gpu || materials }"
+    :class="{ terrain: terrain || gpu || materials || lighting }"
     ref="panel"
     @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
   >
     <TerrainLab v-if="terrain" />
+    <LightingLab v-else-if="lighting" />
     <GpuLab v-else-if="gpu" />
     <MaterialLab v-else-if="materials" />
     <h2 v-else>环境检测</h2>
@@ -96,6 +100,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       <a href="#/terrain">地形实验室 →</a>
       <a href="#/gpu">渲染实验室 →</a>
       <a href="#/materials">材质实验室 →</a>
+      <a href="#/lighting">光照实验室 →</a>
     </nav>
     <button @click="activate($event, 'back')">返回</button>
   </dialog>

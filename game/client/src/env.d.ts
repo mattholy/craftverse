@@ -6,6 +6,10 @@ declare module '*/generated/engine.js' {
 }
 declare module '*/generated/gpu.js' {
   export default function init(options: { module_or_path: string }): Promise<unknown>
+  export class Garden {
+    free(): void
+  }
+  export function open_garden(canvas: HTMLCanvasElement): Promise<Scene>
   export class Island {
     illuminate(lit: boolean): void
     free(): void
@@ -13,6 +17,7 @@ declare module '*/generated/gpu.js' {
   export interface Scene {
     on_lost(notify: (detail: string) => void): void
     upload(world: Island): void
+    shade(garden: Garden, minute: number, cycle: boolean, ao: boolean): void
     draw(width: number, height: number, degrees: number): void
     dependencies(): string
     free(): void

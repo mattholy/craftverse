@@ -1,6 +1,10 @@
 use crate::graph::{FRAME, MATERIAL_FRAME, Pass, Stage, schedule};
 use crate::island::{Block, Island};
 use crate::material::{Kind, Materials, TILE};
+use crate::{
+    garden::{Garden, Instance as GardenFace},
+    lighting::Shading,
+};
 use craftverse_engine::texture::mip_chain;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
@@ -14,6 +18,7 @@ pub struct Scene {
     queue: Queue,
     pipeline: RenderPipeline,
     sky: RenderPipeline,
+    sunlight: Option<(Buffer, BindGroup)>,
     plan: Vec<Pass>,
     config: SurfaceConfiguration,
     depth: Option<Texture>,
@@ -25,6 +30,15 @@ pub struct Scene {
 
 #[wasm_bindgen]
 pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
+    open(canvas, false).await
+}
+
+#[wasm_bindgen]
+pub async fn open_garden(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
+    open(canvas, true).await
+}
+
+async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue> {
     let plan = schedule(&FRAME, &["surface", "blocks", "camera"])?;
     let instance = Instance::default();
     let surface = instance
@@ -46,8 +60,25 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
         .map_err(|e| format!("无法创建设备：{e}"))?;
     let scope = device.push_error_scope(ErrorFilter::Validation);
 
-    let pipeline = make_pipeline(&device, config.format, true);
-    let sky = make_pipeline(&device, config.format, false);
+    let pipeline = make_pipeline(&device, config.format, true, garden);
+    let sky = make_pipeline(&device, config.format, false, garden);
+    let sunlight = garden.then(|| {
+        let buffer = device.create_buffer(&BufferDescriptor {
+            label: Some("daylight"),
+            size: 16,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("daylight"),
+            layout: &sky.get_bind_group_layout(0),
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        });
+        (buffer, group)
+    });
     let camera = device.create_buffer(&BufferDescriptor {
         label: Some("orbit camera"),
         size: 16,
@@ -72,6 +103,7 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
         queue,
         pipeline,
         sky,
+        sunlight,
         plan,
         config,
         depth: None,
@@ -82,16 +114,30 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
     })
 }
 
-fn make_pipeline(device: &Device, format: TextureFormat, geometry: bool) -> RenderPipeline {
-    let shader = device.create_shader_module(if geometry {
-        include_wgsl!("scene.wgsl")
-    } else {
-        include_wgsl!("sky.wgsl")
+fn make_pipeline(
+    device: &Device,
+    format: TextureFormat,
+    geometry: bool,
+    garden: bool,
+) -> RenderPipeline {
+    let shader = device.create_shader_module(match (geometry, garden) {
+        (true, true) => include_wgsl!("garden.wgsl"),
+        (false, true) => include_wgsl!("garden_sky.wgsl"),
+        (true, false) => include_wgsl!("scene.wgsl"),
+        (false, false) => include_wgsl!("sky.wgsl"),
     });
     let layout = [Some(VertexBufferLayout {
-        array_stride: size_of::<Block>() as u64,
+        array_stride: if garden {
+            size_of::<GardenFace>()
+        } else {
+            size_of::<Block>()
+        } as u64,
         step_mode: VertexStepMode::Instance,
-        attributes: &vertex_attr_array![0 => Float32x4, 1 => Float32x3],
+        attributes: if garden {
+            &vertex_attr_array![0 => Float32x4, 1 => Float32x3, 2 => Float32x4]
+        } else {
+            &vertex_attr_array![0 => Float32x4, 1 => Float32x3]
+        },
     })];
     device.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some(if geometry { "opaque" } else { "sky" }),
@@ -132,8 +178,39 @@ impl Scene {
             });
     }
 
-    pub fn upload(&mut self, world: &Island) {
-        let bytes = bytemuck::cast_slice(&world.blocks);
+    pub fn upload(&mut self, world: &Island) -> Result<(), JsValue> {
+        if self.sunlight.is_some() {
+            return Err("此场景需要光照网格".into());
+        }
+        self.upload_instances(bytemuck::cast_slice(&world.blocks), world.blocks.len());
+        Ok(())
+    }
+
+    pub fn shade(
+        &mut self,
+        garden: &Garden,
+        minute: u16,
+        daylight_cycle: bool,
+        ambient_occlusion: bool,
+    ) -> Result<(), JsValue> {
+        let (sunlight, _) = self.sunlight.as_ref().ok_or("尚未启用光照场景")?;
+        let shading = Shading {
+            minute,
+            daylight_cycle,
+            ambient_occlusion,
+        };
+        let faces = garden.instances(shading);
+        self.queue.write_buffer(
+            sunlight,
+            0,
+            bytemuck::cast_slice(&[shading.daylight(), 0., 0., 0.]),
+        );
+        self.upload_instances(bytemuck::cast_slice(&faces), faces.len());
+        Ok(())
+    }
+
+    fn upload_instances(&mut self, bytes: &[u8], count: usize) {
+        self.count = count as u32;
         if let Some(buffer) = &self.blocks {
             if buffer.size() == bytes.len() as u64 {
                 self.queue.write_buffer(buffer, 0, bytes);
@@ -142,11 +219,10 @@ impl Scene {
             buffer.destroy();
         }
         self.blocks = Some(self.device.create_buffer_init(&util::BufferInitDescriptor {
-            label: Some("island instances"),
+            label: Some("scene instances"),
             contents: bytes,
             usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
         }));
-        self.count = world.blocks.len() as u32;
     }
 
     pub fn dependencies(&self) -> String {
@@ -252,9 +328,15 @@ impl Scene {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.bindings, &[]);
                 pass.set_vertex_buffer(0, blocks.slice(..));
-                pass.draw(0..36, 0..self.count);
+                pass.draw(
+                    0..if self.sunlight.is_some() { 6 } else { 36 },
+                    0..self.count,
+                );
             } else {
                 pass.set_pipeline(&self.sky);
+                if let Some((_, group)) = &self.sunlight {
+                    pass.set_bind_group(0, group, &[]);
+                }
                 pass.draw(0..3, 0..1);
             }
         }
