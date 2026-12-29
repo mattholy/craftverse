@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm wasm && pnpm --filter @craftverse/client dev",
     "build": "cargo build --workspace --locked && pnpm wasm && pnpm --filter @craftverse/client build",
-    "check": "pnpm check:js && cargo check --workspace --locked",
+    "check": "pnpm check:js && pnpm check:rust && pnpm check:wasm",
     "test": "cargo test --workspace --locked",
     "wasm": "node scripts/wasm.mjs",
     "preview": "pnpm --filter @craftverse/client preview",
@@ -17,7 +17,9 @@
     "format": "prettier --write . && cargo fmt --all",
     "format:check": "prettier --check .",
     "types": "pnpm --filter @craftverse/client exec vue-tsc --noEmit",
-    "check:js": "pnpm types && pnpm lint && pnpm format:check"
+    "check:js": "pnpm types && pnpm lint && pnpm format:check",
+    "check:rust": "cargo fmt --all -- --check && cargo check --locked --workspace --all-targets && cargo clippy --locked --workspace --all-targets -- -D warnings",
+    "check:wasm": "cargo check --locked -p craftverse-engine --target wasm32-unknown-unknown && cargo clippy --locked -p craftverse-engine --target wasm32-unknown-unknown -- -D warnings"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
