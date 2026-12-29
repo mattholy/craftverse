@@ -96,6 +96,7 @@ pub struct Block {
 pub struct Registry {
     packs: BTreeMap<String, (Manifest, String)>,
     blocks: BTreeMap<StableId, (Block, String)>,
+    states: BTreeMap<StableId, std::collections::BTreeSet<BlockState>>,
 }
 
 impl Registry {
@@ -169,3 +170,6 @@ impl Registry {
 
 mod palette;
 pub use palette::{Palette, RuntimeId, Slot};
+
+mod state;
+pub use state::{BlockState, Brightness, Facing};

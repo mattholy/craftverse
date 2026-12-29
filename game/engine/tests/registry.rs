@@ -113,3 +113,90 @@ fn remaps_saved_slots_and_preserves_unknown_names_until_the_pack_returns() {
     assert!(matches!(last.slot(mapping[1]), Some(Slot::Present(b)) if b.name=="海盐砖"));
     assert!(serde_json::from_str::<StableId>(r#""bad ID""#).is_err());
 }
+
+#[test]
+fn every_facing_and_brightness_round_trips_through_registered_states() {
+    let mut registry = Registry::default();
+    registry.register(PACK, &[BRICK]).unwrap();
+    let id = "workshop:wind_brick";
+    let mut states = Vec::new();
+    for facing in ["north", "south", "east", "west", "up", "down"] {
+        for brightness in 0..=15 {
+            states.push(serde_json::json!({"facing":facing,"brightness":brightness}));
+        }
+    }
+    let json = serde_json::to_string(&states).unwrap();
+    registry
+        .register_states(
+            id,
+            Source {
+                path: "host/states",
+                json: &json,
+            },
+        )
+        .unwrap();
+    let registered = registry.states(id).unwrap();
+    assert_eq!(registered.len(), 96);
+    for state in registered {
+        let bytes = serde_json::to_string(state).unwrap();
+        assert_eq!(
+            registry
+                .load_state(
+                    id,
+                    Source {
+                        path: "save",
+                        json: &bytes
+                    }
+                )
+                .unwrap(),
+            *state
+        );
+    }
+}
+
+#[test]
+fn invalid_or_unlisted_states_cannot_enter_the_registry() {
+    let mut registry = Registry::default();
+    registry.register(PACK, &[BRICK]).unwrap();
+    let id = "workshop:wind_brick";
+    let north = r#"{"facing":"north","brightness":0}"#;
+    for bad in [
+        r#"{"facing":"north","brightness":16}"#,
+        r#"{"facing":"north","brightness":-1}"#,
+        r#"{"facing":"sideways","brightness":0}"#,
+        north,
+    ] {
+        let json = format!("[{north},{bad}]");
+        let error = registry
+            .register_states(
+                id,
+                Source {
+                    path: "host/states",
+                    json: &json,
+                },
+            )
+            .unwrap_err();
+        assert_eq!(error.path, "host/states");
+        assert!(registry.states(id).is_none());
+    }
+    registry
+        .register_states(
+            id,
+            Source {
+                path: "host/states",
+                json: &format!("[{north}]"),
+            },
+        )
+        .unwrap();
+    assert!(
+        registry
+            .load_state(
+                id,
+                Source {
+                    path: "save",
+                    json: r#"{"facing":"north","brightness":1}"#
+                }
+            )
+            .is_err()
+    );
+}

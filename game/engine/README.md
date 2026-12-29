@@ -75,3 +75,7 @@
 在仓库根目录运行 `cargo test --locked -p craftverse-engine --test registry`，可用 [SDK 的风鸣砖](../../mod_sdk/examples/wind-brick/manifest.json) 验证引擎注册和错误路径。测试直接读取示例文件，未启动游戏界面。
 
 `Registry::palette` 按稳定名称排序，为当前内容分配连续的 32 位 `RuntimeId`，并返回旧名称表各槽位对应的新编号。编号仅限当前表使用。保存时用 `Palette::names` 写出名称表，读取时通过返回的映射转换旧索引。缺包时 `Slot::Missing` 仍保留原名，可随名称表再次保存并在补包后恢复。
+
+### 方块状态
+
+宿主可为已注册的方块调用 `register_states`，传入允许的状态组合数组，例如 `[{"facing":"north","brightness":0}]`。朝向可取 north、east、south、west、up、down，亮度为 0–15 的整数。`load_state` 只接受该方块已登记的组合。状态列表独立于 SDK 草案 1，原始方块 JSON 仍只包含 ID 和名称。
