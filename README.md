@@ -104,7 +104,7 @@ docker run -d --name craftverse-server \
 
 #### 发布物一览
 
-正式 Release 还会附带 Mod SDK 压缩包，以及 Linux / Windows / macOS 原生服务端包。产品类别与验收标准见 [design/releases.md](design/releases.md)。
+正式 Release 还会附带 Mod SDK 压缩包，以及 Linux / Windows / macOS 原生服务端包。
 
 ### 备选：从源码运行（开发者）
 

@@ -1,7 +1,7 @@
 import './baseline.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, globSync, existsSync } from 'node:fs'
-import { dirname, resolve, basename } from 'node:path'
+import { dirname, resolve, basename, relative, sep } from 'node:path'
 import Ajv from 'ajv/dist/2020.js'
 import { marked } from 'marked'
 import GithubSlugger from 'github-slugger'
@@ -52,6 +52,11 @@ for (const file of docs) {
   const ids = new Set()
   anchors.set(resolve(file), ids)
   marked.walkTokens(marked.lexer(read(file)), (token) => {
+    if (token.type === 'html') {
+      for (const match of token.text.matchAll(/\s(?:href|src)\s*=\s*(["'])(.*?)\1/gi)) {
+        links.push([file, match[2]])
+      }
+    }
     if (token.type === 'heading') ids.add(slugger.slug(token.text))
     if (token.type === 'link' || token.type === 'image') links.push([file, token.href])
   })
@@ -62,6 +67,8 @@ for (const [file, href] of links) {
   const target = path
     ? resolve(dirname(file), decodeURIComponent(path.split('?')[0]))
     : resolve(file)
+  const [root] = relative(process.cwd(), target).split(sep)
+  assert(root.toLowerCase() !== 'design', file + ' → ' + href + ' (design/ 仅供本地使用)')
   assert(existsSync(target), file + ' → ' + href)
   if (hash && target.endsWith('.md'))
     assert(anchors.get(target)?.has(decodeURIComponent(hash)), file + ' → ' + href)
