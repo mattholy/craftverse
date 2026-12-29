@@ -19,12 +19,6 @@
   ],
   "biomes": [
     {
-      "id": "craftverse:grassland",
-      "targets": ["craftverse:surface"],
-      "habitat": "Land",
-      "weight": 1
-    },
-    {
       "id": "craftverse:ash",
       "targets": ["craftverse:depths"],
       "habitat": "Cavern",
@@ -53,6 +47,281 @@
       "targets": ["craftverse:surface"],
       "habitat": "Seafloor",
       "weight": 1
+    },
+    {
+      "id": "craftverse:grassland",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [0, 430],
+      "variation": [0, 499],
+      "surface": "Grass",
+      "vegetation": "craftverse:grass"
+    },
+    {
+      "id": "craftverse:sunfield",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [0, 430],
+      "variation": [500, 1000],
+      "surface": "Grass",
+      "vegetation": "craftverse:sunbloom"
+    },
+    {
+      "id": "craftverse:silverwood",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [431, 700],
+      "variation": [0, 249],
+      "surface": "Humus",
+      "vegetation": "craftverse:birch"
+    },
+    {
+      "id": "craftverse:tall_silverwood",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [431, 700],
+      "variation": [250, 499],
+      "surface": "Humus",
+      "vegetation": "craftverse:tall_birch"
+    },
+    {
+      "id": "craftverse:rose_grove",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [431, 700],
+      "variation": [500, 749],
+      "surface": "Grass",
+      "vegetation": "craftverse:rose"
+    },
+    {
+      "id": "craftverse:blossom",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [431, 700],
+      "variation": [750, 1000],
+      "surface": "Grass",
+      "vegetation": "craftverse:flowers"
+    },
+    {
+      "id": "craftverse:woodland",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [701, 1000],
+      "variation": [0, 249],
+      "surface": "Humus",
+      "vegetation": "craftverse:oak"
+    },
+    {
+      "id": "craftverse:shade",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [701, 1000],
+      "variation": [250, 499],
+      "surface": "Humus",
+      "vegetation": "craftverse:dark_oak"
+    },
+    {
+      "id": "craftverse:lightwell",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [701, 1000],
+      "variation": [500, 749],
+      "surface": "Grass",
+      "vegetation": "craftverse:mixed"
+    },
+    {
+      "id": "craftverse:ghostwood",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [46, 199],
+      "moisture": [701, 1000],
+      "variation": [750, 1000],
+      "surface": "PaleSoil",
+      "vegetation": "craftverse:pale_oak"
+    },
+    {
+      "id": "craftverse:snowplain",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 45],
+      "moisture": [0, 400],
+      "variation": [0, 499],
+      "surface": "Snow"
+    },
+    {
+      "id": "craftverse:ice_spires",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 45],
+      "moisture": [0, 400],
+      "variation": [500, 1000],
+      "surface": "Ice"
+    },
+    {
+      "id": "craftverse:frostpine",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 45],
+      "moisture": [401, 1000],
+      "variation": [0, 249],
+      "surface": "Snow",
+      "vegetation": "craftverse:pine"
+    },
+    {
+      "id": "craftverse:needlewood",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 45],
+      "moisture": [401, 1000],
+      "variation": [250, 499],
+      "surface": "Humus",
+      "vegetation": "craftverse:pine"
+    },
+    {
+      "id": "craftverse:elder_pine",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 45],
+      "moisture": [401, 1000],
+      "variation": [500, 749],
+      "surface": "Podzol",
+      "vegetation": "craftverse:tall_pine"
+    },
+    {
+      "id": "craftverse:elder_fir",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 2,
+      "temperature": [-1000, 45],
+      "moisture": [401, 1000],
+      "variation": [750, 1000],
+      "surface": "Podzol",
+      "vegetation": "craftverse:fir"
+    },
+    {
+      "id": "craftverse:wind_stone",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 4,
+      "elevation": [450, 849],
+      "variation": [0, 332],
+      "surface": "Rock"
+    },
+    {
+      "id": "craftverse:wind_gravel",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 4,
+      "elevation": [450, 849],
+      "variation": [333, 666],
+      "surface": "Gravel"
+    },
+    {
+      "id": "craftverse:wind_forest",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 4,
+      "elevation": [450, 849],
+      "variation": [667, 1000],
+      "surface": "Humus",
+      "vegetation": "craftverse:pine"
+    },
+    {
+      "id": "craftverse:upland",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 4,
+      "elevation": [850, 2000],
+      "variation": [0, 499],
+      "surface": "Grass",
+      "vegetation": "craftverse:heather"
+    },
+    {
+      "id": "craftverse:cloudgrove",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 4,
+      "elevation": [850, 2000],
+      "variation": [500, 1000],
+      "surface": "Snow",
+      "vegetation": "craftverse:fir"
+    },
+    {
+      "id": "craftverse:scree",
+      "targets": ["craftverse:surface"],
+      "habitat": "Alpine",
+      "weight": 1,
+      "variation": [0, 499],
+      "surface": "Rock"
+    },
+    {
+      "id": "craftverse:snow_slope",
+      "targets": ["craftverse:surface"],
+      "habitat": "Alpine",
+      "weight": 1,
+      "variation": [500, 1000],
+      "surface": "Snow"
+    },
+    {
+      "id": "craftverse:ice_crown",
+      "targets": ["craftverse:surface"],
+      "habitat": "Snow",
+      "weight": 1,
+      "variation": [0, 499],
+      "surface": "Ice"
+    },
+    {
+      "id": "craftverse:sawtooth",
+      "targets": ["craftverse:surface"],
+      "habitat": "Snow",
+      "weight": 1,
+      "variation": [500, 1000],
+      "surface": "Snow"
     }
   ],
   "templates": [

@@ -36,6 +36,9 @@ pub enum Material {
     Grass,
     Sand,
     Humus,
+    PaleSoil,
+    Ice,
+    Podzol,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

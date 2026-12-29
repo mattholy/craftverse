@@ -72,3 +72,68 @@ fn adjacent_vertical_sections_match_single_cells() {
         }
     }
 }
+
+#[test]
+fn temperate_cold_and_mountains() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:home").unwrap();
+    let mut missing = std::collections::BTreeSet::from([
+        "grassland",
+        "sunfield",
+        "silverwood",
+        "tall_silverwood",
+        "rose_grove",
+        "blossom",
+        "woodland",
+        "shade",
+        "lightwell",
+        "ghostwood",
+        "snowplain",
+        "ice_spires",
+        "frostpine",
+        "needlewood",
+        "elder_pine",
+        "elder_fir",
+        "wind_stone",
+        "wind_gravel",
+        "wind_forest",
+        "upland",
+        "cloudgrove",
+        "scree",
+        "snow_slope",
+        "ice_crown",
+        "sawtooth",
+    ]);
+    for z in (-16000..16000).step_by(160) {
+        for x in (-16000..16000).step_by(160) {
+            let s = d.surface(x, z).unwrap();
+            if let Some(b) = s.biome {
+                let id = b.id.as_str().split_once(':').unwrap().1;
+                if missing.remove(id) {
+                    assert_eq!(s.material, b.surface);
+                    assert_eq!(d.sample(s.at).unwrap().biome.unwrap().id, b.id);
+                    println!("{} {:?} {:?}", id, s.at, s.material);
+                    if missing.is_empty() {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    panic!("missing {missing:?}");
+}
+
+#[test]
+fn registered_surfaces_keep_the_ascent() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:home").unwrap();
+    let mut last = 31;
+    for x in (5371..=8271).rev() {
+        let y = d.surface(x, 5031).unwrap().at.0[1];
+        assert!(y.abs_diff(last) <= 1);
+        last = y;
+    }
+    assert_eq!(last, 1755);
+}

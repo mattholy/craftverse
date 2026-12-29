@@ -103,7 +103,11 @@ impl<'a> Dimension<'a> {
         let span = i64::from(g.scales.biome_m);
         let e = Environment {
             habitat,
-            temperature: c.marine.map_or(c.climate.temperature, |m| m.surface),
+            // Broad continental air masses extend the local mountain climate.
+            temperature: c.marine.map_or_else(
+                || c.climate.temperature + ((g.field(502, x, z, span * 3) - 0.5) * 320.0) as i32,
+                |m| m.surface,
+            ),
             moisture: c.climate.moisture,
             elevation: y as i32,
             depth: if cave {
