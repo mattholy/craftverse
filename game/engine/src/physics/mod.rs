@@ -173,3 +173,9 @@ impl Space<'_> {
 
 mod interaction;
 pub use interaction::{Action, Actor, Rejection};
+
+impl Aabb {
+    pub fn size(self) -> [i32; 3] {
+        std::array::from_fn(|i| (self.max[i] - self.min[i]) as i32)
+    }
+}
