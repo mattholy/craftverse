@@ -10,3 +10,13 @@
 - **平台适配**通过接口接入存档和任务调度，让模拟核心独立于浏览器文件 API 和 Vue。
 
 引擎负责加载与执行，仓库根目录的 [mod_sdk](../../mod_sdk/README.md) 提供公开契约与示例。验证双方兼容性时，优先用同一份示例作为加载测试输入。
+
+## 无窗口回放
+
+在仓库根目录运行 `cargo run --locked -q -p craftverse-headless -- --ticks 100`，标准输出为一行 JSON。
+
+```json
+{ "scene": "track-v1", "tick": 100, "position": 7, "track_length": 16 }
+```
+
+默认加载内嵌的 [track.scene](headless/track.scene)。也可以在 tick 数后追加场景文件路径。文件依次填写 `track-v1`、轨道长度和起点，用空白分隔。位置从 0 开始，每 tick 前进一步，到末端后回到 0。传入 0 tick 可查看初始状态。该测试宿主手动推进模拟，不启动窗口、GPU 或后台调度。
