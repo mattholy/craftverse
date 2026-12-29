@@ -322,6 +322,133 @@
       "weight": 1,
       "variation": [500, 1000],
       "surface": "Snow"
+    },
+    {
+      "id": "craftverse:dunes",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [0, 290],
+      "variation": [0, 499],
+      "surface": "Sand"
+    },
+    {
+      "id": "craftverse:salt_dunes",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [0, 290],
+      "variation": [500, 1000],
+      "surface": "Salt"
+    },
+    {
+      "id": "craftverse:red_steps",
+      "targets": ["craftverse:surface"],
+      "habitat": "Mesa",
+      "weight": 1,
+      "variation": [0, 332],
+      "surface": "RedStone"
+    },
+    {
+      "id": "craftverse:canyon",
+      "targets": ["craftverse:surface"],
+      "habitat": "Mesa",
+      "weight": 1,
+      "variation": [333, 666],
+      "surface": "Clay"
+    },
+    {
+      "id": "craftverse:mesa_grove",
+      "targets": ["craftverse:surface"],
+      "habitat": "Mesa",
+      "weight": 1,
+      "variation": [667, 1000],
+      "surface": "RedStone",
+      "vegetation": "craftverse:acacia"
+    },
+    {
+      "id": "craftverse:savanna",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [291, 550],
+      "variation": [0, 332],
+      "surface": "Grass",
+      "vegetation": "craftverse:acacia"
+    },
+    {
+      "id": "craftverse:high_savanna",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [291, 550],
+      "variation": [333, 666],
+      "surface": "DrySoil",
+      "vegetation": "craftverse:baobab"
+    },
+    {
+      "id": "craftverse:thorn_scab",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [291, 550],
+      "variation": [667, 1000],
+      "surface": "DrySoil",
+      "vegetation": "craftverse:thorn"
+    },
+    {
+      "id": "craftverse:rainforest",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [551, 1000],
+      "variation": [0, 332],
+      "surface": "Humus",
+      "vegetation": "craftverse:palm"
+    },
+    {
+      "id": "craftverse:cane_forest",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [551, 1000],
+      "variation": [333, 666],
+      "surface": "Loam",
+      "vegetation": "craftverse:cane"
+    },
+    {
+      "id": "craftverse:jungle_edge",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "weight": 1,
+      "priority": 1,
+      "temperature": [200, 1000],
+      "moisture": [551, 1000],
+      "variation": [667, 1000],
+      "surface": "Grass",
+      "vegetation": "craftverse:palm"
+    },
+    {
+      "id": "craftverse:spore_isle",
+      "targets": ["craftverse:surface"],
+      "habitat": "Island",
+      "weight": 1,
+      "surface": "Mycelium",
+      "vegetation": "craftverse:fungus"
     }
   ],
   "templates": [

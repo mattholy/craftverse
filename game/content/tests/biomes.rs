@@ -137,3 +137,58 @@ fn registered_surfaces_keep_the_ascent() {
     }
     assert_eq!(last, 1755);
 }
+
+#[test]
+fn dry_tropical_and_island() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:home").unwrap();
+    let mut missing = std::collections::BTreeSet::from([
+        "dunes",
+        "salt_dunes",
+        "red_steps",
+        "canyon",
+        "mesa_grove",
+        "savanna",
+        "high_savanna",
+        "thorn_scab",
+        "rainforest",
+        "cane_forest",
+        "jungle_edge",
+        "spore_isle",
+    ]);
+    for z in (-16000..13000).step_by(160) {
+        for x in (-16000..36600).step_by(160) {
+            let s = d.surface(x, z).unwrap();
+            if let Some(b) = s.biome {
+                let id = b.id.as_str().split_once(':').unwrap().1;
+                if missing.remove(id) {
+                    assert_eq!(s.material, b.surface);
+                    assert_eq!(d.sample(s.at).unwrap().biome.unwrap().id, b.id);
+                    println!("{} {:?} {:?}", id, s.at, s.material);
+                    if missing.is_empty() {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    panic!("missing {missing:?}");
+}
+
+#[test]
+fn terrace_strata_and_surface_transition() {
+    let c = catalog();
+    let w = world(&c);
+    let d = w.get("craftverse:home").unwrap();
+    let mut profile = Vec::new();
+    for x in -5120..=-2560 {
+        let s = d.surface(x, -16000).unwrap();
+        profile.push(s.at.0[1]);
+    }
+    assert!(profile.windows(2).all(|p| p[0].abs_diff(p[1]) <= 3));
+    let layers: Vec<_> = (120..140)
+        .map(|y| d.sample(Block([-5120, y, -16000])).unwrap().material)
+        .collect();
+    assert!(layers.contains(&Some(Material::Clay)) && layers.contains(&Some(Material::RedStone)));
+}

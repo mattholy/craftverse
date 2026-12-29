@@ -21,7 +21,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate, Marine, WaterZone, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 11;
+pub const VERSION: u32 = 12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub enum Material {
@@ -39,6 +39,12 @@ pub enum Material {
     PaleSoil,
     Ice,
     Podzol,
+    Salt,
+    RedStone,
+    Clay,
+    DrySoil,
+    Loam,
+    Mycelium,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

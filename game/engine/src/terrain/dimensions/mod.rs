@@ -16,6 +16,7 @@ pub enum Algorithm {
 pub enum Habitat {
     Any,
     Land,
+    Mesa,
     Alpine,
     Snow,
     Island,

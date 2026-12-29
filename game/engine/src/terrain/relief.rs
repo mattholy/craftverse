@@ -39,10 +39,26 @@ impl Generator {
         self.range_plan(x.div_euclid(width), z.div_euclid(width))
     }
 
+    // Lithology has its own spatial scale. Ecological settings cannot move a terrace.
+    pub(super) fn aridity(&self, x: i64, z: i64) -> f64 {
+        self.field(
+            508,
+            x,
+            z,
+            2200 * i64::from(self.scales.landform_percent) / 100,
+        )
+    }
+
     pub(super) fn relief(&self, x: i64, z: i64) -> f64 {
         let lowland = 24.0
             + 120.0 * self.field(1, x, z, 640 * i64::from(self.scales.landform_percent) / 100)
             + 12.0 * self.field(2, x, z, i64::from(self.scales.detail_m));
+        let dry = self.aridity(x, z);
+        let dune = 12.0 * self.field(509, x, z, 100) * ((dry - 0.5) * 8.0).clamp(0.0, 1.0);
+        let plateau = ((dry - 0.7) * 8.0).clamp(0.0, 1.0);
+        let layers = self.field(510, x, z, 450) * 4.0;
+        let terrace = layers.floor() + (layers.fract() * 4.0).min(1.0);
+        let lowland = lowland + dune + terrace * 24.0 * plateau;
         let Some(plan) = self.region(x, z) else {
             return lowland;
         };

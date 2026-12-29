@@ -101,7 +101,7 @@ impl<'a> Dimension<'a> {
             }
         };
         let span = i64::from(g.scales.biome_m);
-        let e = Environment {
+        let mut e = Environment {
             habitat,
             // Broad continental air masses extend the local mountain climate.
             temperature: c.marine.map_or_else(
@@ -117,6 +117,22 @@ impl<'a> Dimension<'a> {
             },
             variation: (g.field(501, x, z, span) * 1000.0) as i32,
         };
+        if habitat == Habitat::Land && c.height < 400 {
+            let dry = g.aridity(x, z);
+            let bias = ((dry - 0.5) * 4.0).clamp(0.0, 1.0);
+            e.temperature += (bias * 130.0) as i32;
+            e.moisture = (e.moisture - (bias * 390.0) as i32).max(0);
+            if dry >= 0.77 && e.temperature >= 200 && e.moisture <= 400 {
+                e.habitat = Habitat::Mesa;
+                if (1..=24).contains(&(c.height - y)) && material == Some(Material::Rock) {
+                    material = Some(if y.rem_euclid(8) < 3 {
+                        Material::Clay
+                    } else {
+                        Material::RedStone
+                    });
+                }
+            }
+        }
         let biome = self.select(at, e);
         if y == c.height
             && let Some(m) = biome.and_then(|b| b.surface)
