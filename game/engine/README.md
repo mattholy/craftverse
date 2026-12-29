@@ -67,3 +67,9 @@
 `WorldBounds` 默认采用海平面 Y = 0，允许 -1024 至 3071 共 4096 层。可用 `WorldBounds::new(min, end)` 指定其他范围。整格竖直碰撞查询将越界视为阻挡，恰好贴住边界仍可通行。
 
 `wire` 以 X、Y、Z 顺序传输三个大端有符号 64 位整数，共 24 字节。两端使用各自的世界高度配置校验坐标，拒绝越界或长度错误的数据。原生测试会在本机回环地址临时监听随机端口，验证 TCP 往返。
+
+## 内容注册表
+
+宿主将清单与方块文件的来源路径、JSON 文本作为 `registry::Source` 传给 `Registry::register`。每个包整体校验通过后才进入注册表。包 ID 与方块本地名都以小写英文字母开头，后续允许小写字母、数字和下划线。稳定名称形如 `workshop:wind_brick`，本地名与文件名对应。清单格式版本和包版本分别校验。
+
+在仓库根目录运行 `cargo test --locked -p craftverse-engine --test registry`，可用 [SDK 的风鸣砖](../../mod_sdk/examples/wind-brick/manifest.json) 验证引擎注册和错误路径。测试直接读取示例文件，未启动游戏界面。
