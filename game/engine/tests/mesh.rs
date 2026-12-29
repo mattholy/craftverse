@@ -534,3 +534,92 @@ fn terrain_cohort_from_4km_still_splits_by_feature() {
     );
 }
 
+#[test]
+fn parent_children_swap_has_no_holes() {
+    let parent = TileKey {
+        level: Level::Overview,
+        x: 3,
+        z: -2,
+    };
+    let children = parent.children().unwrap();
+    assert_eq!(children.len(), 4);
+    for child in children {
+        assert_eq!(child.parent(), parent);
+    }
+    // Children tile the parent's footprint as a 2×2 block of the finer key.
+    let mut cells: Vec<(i64, i64)> = children.iter().map(|c| (c.x, c.z)).collect();
+    cells.sort();
+    let mut expected = [
+        (parent.x * 2, parent.z * 2),
+        (parent.x * 2 + 1, parent.z * 2),
+        (parent.x * 2, parent.z * 2 + 1),
+        (parent.x * 2 + 1, parent.z * 2 + 1),
+    ];
+    expected.sort();
+    assert_eq!(cells, expected);
+
+    // Voxel sections under a Tile cover 32×32 section columns in 16-block steps.
+    let tile = TileKey {
+        level: Level::Tile,
+        x: 1,
+        z: 1,
+    };
+    let parts = tile.children().unwrap();
+    assert!(parts.iter().all(|p| p.level == Level::Voxel));
+    assert_eq!(parts[0].parent(), tile);
+}
+
+#[test]
+fn stationary_camera_does_not_thrash_at_boundary() {
+    let level = select_level(360.0, 16.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX);
+    let mut current = Some(level);
+    let mut switches = 0;
+    for frame in 0..30 {
+        // Distance jitters ±0.5% around the threshold.
+        let distance = 360.0 * (1.0 + 0.005 * ((frame % 5) as f32 - 2.0));
+        let next = select_stable(
+            current,
+            distance,
+            16.0,
+            VIEW_H,
+            FOV_Y,
+            MAX_ERR,
+            MIN_FEATURE_PX,
+        );
+        if next != current.unwrap() {
+            switches += 1;
+            current = Some(next);
+        }
+    }
+    assert_eq!(switches, 0, "hysteresis must hold a stationary camera");
+}
+
+#[test]
+fn camera_move_across_levels_still_settles() {
+    let mut current = Some(select_level(
+        50.0,
+        16.0,
+        VIEW_H,
+        FOV_Y,
+        MAX_ERR,
+        MIN_FEATURE_PX,
+    ));
+    for distance in [50.0, 400.0, 1500.0, 4000.0, 8000.0] {
+        for _ in 0..3 {
+            current = Some(select_stable(
+                current,
+                distance,
+                16.0,
+                VIEW_H,
+                FOV_Y,
+                MAX_ERR,
+                MIN_FEATURE_PX,
+            ));
+        }
+    }
+    let settled = current.unwrap();
+    assert_eq!(
+        settled,
+        select_level(8000.0, 16.0, VIEW_H, FOV_Y, MAX_ERR, MIN_FEATURE_PX)
+    );
+}
