@@ -318,3 +318,103 @@ fn dig_and_place_only_on_verified_face() {
     assert_eq!(place.changes.len(), 1);
     assert_eq!(world.get(front).unwrap(), Some(slab));
 }
+
+use craftverse_engine::navigation::{Navigator, Step};
+
+fn courtyard() -> (World, Shapes, [Voxel; 3]) {
+    let (mut world, shapes, voxels) = scene();
+    world
+        .edit((-3..=5).flat_map(|x| (-3..=3).map(move |z| (Block([x, -1, z]), Some(voxels[0])))))
+        .unwrap();
+    (world, shapes, voxels)
+}
+
+#[test]
+fn cached_route_replans_around_new_obstacle_and_reaches_goal() {
+    let (mut world, shapes, [solid, ..]) = courtyard();
+    let goal = Block([4, 0, 0]);
+    let mut nav = Navigator::new(goal, U / 2);
+    let mut body = actor(-2, 0, 0);
+    let mut detour = false;
+    for i in 0..=8 {
+        if i == 2 {
+            world.set(Block([1, 0, 0]), Some(solid)).unwrap();
+        }
+        let space = Space {
+            world: &world,
+            shapes: &shapes,
+        };
+        let plan = nav.next(&space, body, 64).unwrap();
+        assert_eq!(plan.replanned, i == 0 || i == 2);
+        assert!(plan.expanded <= 64);
+        if i == 8 {
+            assert_eq!(plan.step, Step::Arrived);
+            assert_eq!(body.origin().0, goal);
+            assert!(detour);
+        } else {
+            let Step::Move(next) = plan.step else {
+                panic!("{plan:?}")
+            };
+            assert!(space.overlaps(next).unwrap().is_empty());
+            detour |= next.origin().0.0[2] != 0;
+            body = next;
+        }
+    }
+}
+
+#[test]
+fn unreachable_and_exhausted_search_are_distinct() {
+    let (mut world, shapes, [solid, ..]) = courtyard();
+    let goal = Block([4, 0, 0]);
+    world.set(goal, Some(solid)).unwrap();
+    let mut nav = Navigator::new(goal, U / 2);
+    let space = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let start = actor(0, 0, 0);
+    for limit in [0, 1, 5] {
+        let plan = nav.next(&space, start, limit).unwrap();
+        assert_eq!((plan.step, plan.expanded), (Step::BudgetExhausted, limit));
+    }
+    let plan = nav.next(&space, start, 100).unwrap();
+    assert_eq!(plan.step, Step::Unreachable);
+    assert_eq!(plan.expanded, 62);
+}
+
+#[test]
+fn navigator_steps_up_and_down_a_slab_with_the_same_clearance_rules() {
+    let (mut world, shapes, [_, slab, _]) = courtyard();
+    world.set(Block([1, 0, 0]), Some(slab)).unwrap();
+    let mut nav = Navigator::new(Block([2, 0, 0]), U / 2);
+    let space = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let Step::Move(up) = nav.next(&space, actor(0, 0, 0), 10).unwrap().step else {
+        panic!()
+    };
+    assert_eq!(up.origin().1[1], U / 2);
+    assert_eq!(
+        nav.next(&space, up, 0).unwrap().step,
+        Step::Move(actor(2, 0, 0))
+    );
+}
+
+#[test]
+fn diagonal_input_keeps_sliding_at_a_flush_wall_seam() {
+    let (mut world, shapes, [solid, ..]) = scene();
+    world
+        .edit((-3..=1).map(|x| (Block([x, 0, 1]), Some(solid))))
+        .unwrap();
+    let space = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let mut body = Aabb::new(Block([0, 0, 0]), [0, 0, U / 2], [U / 2, U, U / 2]).unwrap();
+    for _ in 0..3 {
+        let slide = space.move_body(body, [-U, 0, U], 0).unwrap();
+        assert_eq!(slide.moved, [-U, 0, 0]);
+        body = slide.body;
+    }
+}

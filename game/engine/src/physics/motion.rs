@@ -34,19 +34,27 @@ struct Contact {
     gap: i128,
     speed: i128,
     axis: usize,
+    planes: u8,
 }
 impl Contact {
     fn earlier(self, other: Self) -> bool {
         self.gap * other.speed < other.gap * self.speed
     }
+
+    // Prefer an actual face to the adjacent block's edge at the same instant.
+    // Otherwise sliding toward a lower-index tile can clip both horizontal axes.
+    fn precedes(self, other: Self) -> bool {
+        self.earlier(other) || (!other.earlier(self) && self.planes < other.planes)
+    }
 }
 
 fn impact(body: Aabb, wall: Aabb, delta: [i32; 3]) -> Option<Contact> {
-    let mut entry = None;
+    let mut entry: Option<Contact> = None;
     let mut exit = Contact {
         gap: 1,
         speed: 1,
         axis: 0,
+        planes: 1,
     };
     for i in [1, 0, 2] {
         let d = i128::from(delta[i]);
@@ -65,9 +73,15 @@ fn impact(body: Aabb, wall: Aabb, delta: [i32; 3]) -> Option<Contact> {
             gap,
             speed: d.abs(),
             axis: i,
+            planes: 1,
         };
-        if near >= 0 && entry.is_none_or(|t: Contact| t.earlier(at(near))) {
-            entry = Some(at(near));
+        if near >= 0 {
+            let candidate = at(near);
+            match &mut entry {
+                Some(t) if candidate.earlier(*t) => {}
+                Some(t) if !t.earlier(candidate) => t.planes += 1,
+                _ => entry = Some(candidate),
+            }
         }
         if at(far).earlier(exit) {
             exit = at(far);
@@ -93,7 +107,7 @@ impl Space<'_> {
                     Err(e) => return Err(Error::World(e)),
                 };
                 if let Some(hit) = obstacle.and_then(|wall| impact(body, wall, delta))
-                    && first.is_none_or(|old| hit.earlier(old))
+                    && first.is_none_or(|old| hit.precedes(old))
                 {
                     first = Some(hit);
                 }

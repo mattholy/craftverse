@@ -52,6 +52,7 @@ pub use craftverse_simulation::random;
 pub mod entities;
 pub mod lighting;
 pub mod mesh;
+pub mod navigation;
 pub mod physics;
 pub mod registry;
 pub mod schedule;

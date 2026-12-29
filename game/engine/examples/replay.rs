@@ -6,6 +6,8 @@ use craftverse_engine::{
 };
 use std::{fmt::Write, time::Duration};
 
+#[path = "replay/navigation.rs"]
+mod navigation;
 #[path = "replay/ocean.rs"]
 mod ocean;
 struct Manual;
@@ -76,6 +78,7 @@ fn replay() -> String {
         .unwrap();
     }
     ocean::survey(&mut output);
+    navigation::detour(&mut output);
     output
 }
 

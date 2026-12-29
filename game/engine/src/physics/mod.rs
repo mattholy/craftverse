@@ -39,7 +39,7 @@ impl Shapes {
     }
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Aabb {
     min: [i128; 3],
     max: [i128; 3],
