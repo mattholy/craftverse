@@ -134,6 +134,7 @@ name = "craftverse-renderer"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "js-sys",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

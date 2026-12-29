@@ -6,7 +6,13 @@ declare module '*/generated/engine.js' {
 }
 declare module '*/generated/gpu.js' {
   export default function init(options: { module_or_path: string }): Promise<unknown>
+  export class Island {
+    illuminate(lit: boolean): void
+    free(): void
+  }
   export interface Scene {
+    on_lost(notify: (detail: string) => void): void
+    upload(world: Island): void
     draw(width: number, height: number, degrees: number): void
     dependencies(): string
     free(): void

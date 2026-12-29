@@ -149,3 +149,36 @@ test('frame dependencies and GPU resources follow scene lifetime', async ({ page
     await expect.poll(counts).toEqual({ devices: 0, buffers: 0, textures: 0 })
   }
 })
+
+test('device loss preserves edited world through a failed retry', async ({ page }) => {
+  await page.addInitScript(() => {
+    const proto = globalThis.GPUAdapter.prototype
+    const request = proto.requestDevice
+    let attempts = 0
+    proto.requestDevice = async function (...args) {
+      if (++attempts === 2) throw new Error('device offline')
+      return (globalThis.device = await request.apply(this, args))
+    }
+  })
+  await page.goto('./#/gpu')
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const slider = page.getByRole('slider')
+  await expect(page.getByRole('status')).toContainText('已呈现')
+  await slider.press('ArrowRight')
+  await slider.blur()
+  const first = await canvas.screenshot()
+  await page.getByRole('button', { name: '熄灯' }).click()
+  await expect.poll(async () => !(await canvas.screenshot()).equals(first)).toBe(true)
+  const dark = await canvas.screenshot()
+  await page.evaluate(() => globalThis.device.destroy())
+  await expect(page.getByRole('alert')).toContainText('设备已丢失')
+  const retry = page.getByRole('button', { name: '重新连接' })
+  await retry.click()
+  await expect(page.getByRole('alert')).toContainText('无法创建设备')
+  await retry.click()
+  await expect(page.getByRole('status')).toContainText('已呈现')
+  await expect(slider).toHaveValue('33')
+  await expect.poll(async () => (await canvas.screenshot()).equals(dark)).toBe(true)
+  await page.getByRole('button', { name: '点灯' }).click()
+  await expect.poll(async () => (await canvas.screenshot()).equals(first)).toBe(true)
+})

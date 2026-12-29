@@ -1,5 +1,5 @@
 use crate::graph::{FRAME, Pass, Stage, schedule};
-use crate::island::{Block, island};
+use crate::island::{Block, Island};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
@@ -17,7 +17,7 @@ pub struct Scene {
     depth: Option<Texture>,
     camera: Buffer,
     bindings: BindGroup,
-    blocks: Buffer,
+    blocks: Option<Buffer>,
     count: u32,
 }
 
@@ -46,12 +46,6 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
 
     let pipeline = make_pipeline(&device, config.format, true);
     let sky = make_pipeline(&device, config.format, false);
-    let instances = island();
-    let blocks = device.create_buffer_init(&util::BufferInitDescriptor {
-        label: Some("island instances"),
-        contents: bytemuck::cast_slice(&instances),
-        usage: BufferUsages::VERTEX,
-    });
     let camera = device.create_buffer(&BufferDescriptor {
         label: Some("orbit camera"),
         size: 16,
@@ -81,8 +75,8 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
         depth: None,
         camera,
         bindings,
-        blocks,
-        count: instances.len() as u32,
+        blocks: None,
+        count: 0,
     })
 }
 
@@ -128,6 +122,31 @@ fn make_pipeline(device: &Device, format: TextureFormat, geometry: bool) -> Rend
 
 #[wasm_bindgen]
 impl Scene {
+    pub fn on_lost(&self, notify: js_sys::Function) {
+        self.device
+            .set_device_lost_callback(move |reason, message| {
+                let detail = format!("{reason:?} {message}");
+                let _ = notify.call1(&JsValue::UNDEFINED, &detail.into());
+            });
+    }
+
+    pub fn upload(&mut self, world: &Island) {
+        let bytes = bytemuck::cast_slice(&world.blocks);
+        if let Some(buffer) = &self.blocks {
+            if buffer.size() == bytes.len() as u64 {
+                self.queue.write_buffer(buffer, 0, bytes);
+                return;
+            }
+            buffer.destroy();
+        }
+        self.blocks = Some(self.device.create_buffer_init(&util::BufferInitDescriptor {
+            label: Some("island instances"),
+            contents: bytes,
+            usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
+        }));
+        self.count = world.blocks.len() as u32;
+    }
+
     pub fn dependencies(&self) -> String {
         self.plan
             .iter()
@@ -146,6 +165,7 @@ impl Scene {
         if width == 0 || height == 0 {
             return Ok(());
         }
+        let blocks = self.blocks.as_ref().ok_or("场景数据尚未上传")?;
         let limit = self.device.limits().max_texture_dimension_2d;
         let scale = (limit as f32 / width.max(height) as f32).min(1.);
         let width = ((width as f32 * scale).round() as u32).max(1);
@@ -232,7 +252,7 @@ impl Scene {
             if opaque {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.bindings, &[]);
-                pass.set_vertex_buffer(0, self.blocks.slice(..));
+                pass.set_vertex_buffer(0, blocks.slice(..));
                 pass.draw(0..36, 0..self.count);
             } else {
                 pass.set_pipeline(&self.sky);
@@ -249,7 +269,9 @@ impl Drop for Scene {
             depth.destroy();
         }
         self.camera.destroy();
-        self.blocks.destroy();
+        if let Some(blocks) = self.blocks.take() {
+            blocks.destroy();
+        }
         self.device.destroy();
     }
 }

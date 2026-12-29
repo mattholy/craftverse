@@ -2,5 +2,5 @@
 #[cfg(target_arch = "wasm32")]
 mod browser;
 pub mod graph;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 mod island;

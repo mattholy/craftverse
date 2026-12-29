@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import url from './generated/gpu_bg.wasm?url'
-import init, { open_scene, type Scene } from './generated/gpu.js'
+import init, { open_scene, Island, type Scene } from './generated/gpu.js'
 
 const canvas = ref<HTMLCanvasElement>()
 const error = ref('')
 const ready = ref(false)
+const lit = ref(true)
+let world: Island | undefined
+let generation = 0
 let scene: Scene | undefined
 let timeout: number
 const stage = ref<HTMLElement>()
@@ -32,7 +35,7 @@ function redraw() {
       scene.draw(w, h, angle.value)
       ready.value = true
     } catch (e) {
-      error.value = String(e)
+      fail(String(e))
     }
   })
 }
@@ -57,37 +60,67 @@ async function toggle() {
   }
 }
 
-onMounted(async () => {
+function release() {
+  generation++
+  clearTimeout(timeout)
+  cancelAnimationFrame(frame)
+  scene?.free()
+  scene = undefined
+  ready.value = false
+}
+function fail(message: string) {
+  release()
+  error.value = message
+  if (document.fullscreenElement === stage.value) void document.exitFullscreen().catch(() => {})
+}
+function switchLight() {
+  if (!world || !scene) return
+  lit.value = !lit.value
+  world.illuminate(lit.value)
+  scene.upload(world)
+  redraw()
+}
+onMounted(() => {
   observer = new ResizeObserver(redraw)
   observer.observe(canvas.value!)
   document.addEventListener('fullscreenchange', resized)
   resolution()
+  void connect()
+})
+
+async function connect() {
+  const attempt = ++generation
+  error.value = ''
   try {
     if (!window.isSecureContext) throw new Error('WebGPU 需要 HTTPS 或本机环境')
     if (!('gpu' in navigator && navigator.gpu)) throw new Error('浏览器未提供 WebGPU')
     timeout = window.setTimeout(() => {
-      error.value = '连接 WebGPU 设备超时'
+      fail('连接 WebGPU 设备超时')
     }, 12000)
     await init({ module_or_path: url })
-    if (!canvas.value || error.value) return
+    if (!canvas.value || generation !== attempt) return
+    world ??= new Island()
     const next = await open_scene(canvas.value)
-    if (!canvas.value || error.value) return next.free()
+    if (!canvas.value || generation !== attempt) return next.free()
     scene = next
+    next.on_lost((detail) => {
+      if (generation === attempt) fail('图形设备已丢失，灯塔岛仍在内存中。' + detail)
+    })
+    next.upload(world)
     plan.value = scene.dependencies()
     redraw()
   } catch (e) {
-    error.value = String(e)
+    if (generation === attempt) fail(String(e))
   } finally {
-    clearTimeout(timeout)
+    if (generation === attempt) clearTimeout(timeout)
   }
-})
+}
 onBeforeUnmount(() => {
-  clearTimeout(timeout)
+  release()
   observer.disconnect()
   dpi.removeEventListener('change', resolution)
   document.removeEventListener('fullscreenchange', resized)
-  cancelAnimationFrame(frame)
-  scene?.free()
+  world?.free()
 })
 </script>
 <template>
@@ -105,14 +138,24 @@ onBeforeUnmount(() => {
     </div>
     <small v-if="note">{{ note }}</small>
   </div>
-  <p v-if="error" role="alert">{{ error }}。请检查图形加速，或返回主菜单。</p>
-  <p v-else role="status">{{ ready ? '灯塔岛 · 已呈现' : '正在准备画面…' }}</p>
+  <div v-if="error" class="failure">
+    <p role="alert">{{ error }}</p>
+    <p>请检查图形加速后重试，或返回主菜单。</p>
+    <button @click="connect">重新连接</button>
+  </div>
+  <div v-else class="title">
+    <p role="status">{{ ready ? '灯塔岛 · 已呈现' : '正在准备画面…' }}</p>
+    <button v-if="ready" @click="switchLight">{{ lit ? '熄灯' : '点灯' }}</button>
+  </div>
   <details v-if="ready && !error">
     <summary>渲染阶段 · 读取 → 写入</summary>
     <pre>{{ plan }}</pre>
   </details>
 </template>
 <style scoped>
+.failure {
+  margin-bottom: 20px;
+}
 details {
   margin-bottom: 18px;
   color: #b6cbce;
