@@ -46,16 +46,16 @@ impl Generator {
     }
 
     pub(super) fn climate(&self, x: i64, z: i64, height: i64, water_distance: f64) -> Climate {
-        let sea_temp = 80.0 + 125.0 * self.field(3, x, z, 960);
+        let sea_temp = 80.0 + 125.0 * self.field(3, x, z, i64::from(self.scales.biome_m) * 4 / 3);
         let temperature = (sea_temp - 0.065 * height as f64).round() as i32;
         let gradient =
-            (self.relief(x.saturating_add(64), z) - self.relief(x.saturating_sub(64), z)) / 128.0;
+            (self.relief(x.saturating_add(192), z) - self.relief(x.saturating_sub(192), z)) / 384.0;
         let wind = match self.wind {
             Wind::West => 1.0,
             Wind::East => -1.0,
         };
         let exposure = (gradient * wind * 1.8).clamp(-1.0, 1.0);
-        let humidity = 1000.0 * self.field(4, x, z, 720);
+        let humidity = 1000.0 * self.field(4, x, z, i64::from(self.scales.biome_m));
         let riparian = (160.0 - water_distance.max(0.0)).max(0.0);
         let moisture = (humidity + exposure * 320.0 + riparian)
             .round()

@@ -1,5 +1,9 @@
 //! Same fixture executable on native and wasm32. No production ABI changes.
-use craftverse_engine::{Engine, Host, Input, Scene, random::WorldSeed};
+use craftverse_engine::{
+    Engine, Host, Input, Scene,
+    random::WorldSeed,
+    terrain::{Channel, Generator},
+};
 use std::{fmt::Write, time::Duration};
 
 struct Manual;
@@ -10,6 +14,9 @@ impl Host for Manual {
 
 fn replay() -> String {
     let seed = WorldSeed(42);
+    let generator = Generator::restore(&Generator::new(seed.0).manifest().unwrap()).unwrap();
+    let range = generator.range_plan(0, 0).unwrap();
+    let [river_x, river_z] = range.river_point(Channel::Main, 0).unwrap();
     let mut entity = seed.entity(7);
     let mut terrain = seed.terrain(1, [-1, 3]);
     let mut engine = Engine::new(Manual);
@@ -42,14 +49,25 @@ fn replay() -> String {
         let [yaw, pitch] = state.player.view;
         let [cx, cz] = frame.camera_position;
         let [cyaw, cpitch] = frame.camera_view;
+        // West slope, summit, floodplain and river of the seed-42 reference range.
+        let column = if tick == 200 {
+            generator.column(river_x, river_z)
+        } else {
+            generator.column(range.summit[0] + (tick as i64 - 100) * 32, range.summit[1])
+        };
         writeln!(
             output,
-            "{} {} {x} {z} {yaw} {pitch} {} {} {draw} {} {} {cx} {cz} {cyaw} {cpitch} {}",
+            "{} {} {x} {z} {yaw} {pitch} {} {} {draw} {} {} {:?} {:?} {} {} {} {cx} {cz} {cyaw} {cpitch} {}",
             state.tick,
             state.position,
             state.player.digging,
             state.player.placing,
             terrain.next_u64(),
+            column.height,
+            column.surface,
+            column.water,
+            column.climate.temperature,
+            column.climate.moisture,
             frame.alpha,
             frame.marker_position
         )

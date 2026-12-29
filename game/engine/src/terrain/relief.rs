@@ -4,6 +4,7 @@ const REGION: i64 = 10240;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RangePlan {
+    pub(super) percent: i64,
     pub summit: [i64; 2],
     pub rise: i64,
     pub spur: i64,
@@ -11,15 +12,17 @@ pub struct RangePlan {
 
 impl Generator {
     pub fn range_plan(&self, i: i64, j: i64) -> Option<RangePlan> {
+        let percent = i64::from(self.scales.landform_percent);
         let bits = self.draw(301, i, j);
         if bits.is_multiple_of(4) {
             return None;
         }
         let center = |cell: i64, n: u64| {
-            cell.checked_mul(REGION)?
-                .checked_add(4608 + (n % 1024) as i64)
+            cell.checked_mul(REGION * percent / 100)?
+                .checked_add((4608 + (n % 1024) as i64) * percent / 100)
         };
         Some(RangePlan {
+            percent,
             summit: [center(i, bits >> 3)?, center(j, bits >> 14)?],
             rise: 1450 + ((bits >> 24) % 401) as i64,
             spur: 1250 + ((bits >> 36) % 501) as i64,
@@ -27,16 +30,19 @@ impl Generator {
     }
 
     pub(super) fn region(&self, x: i64, z: i64) -> Option<RangePlan> {
-        self.range_plan(x.div_euclid(REGION), z.div_euclid(REGION))
+        let width = REGION * i64::from(self.scales.landform_percent) / 100;
+        self.range_plan(x.div_euclid(width), z.div_euclid(width))
     }
 
     pub(super) fn relief(&self, x: i64, z: i64) -> f64 {
-        let lowland = 24.0 + 120.0 * self.field(1, x, z, 640) + 12.0 * self.field(2, x, z, 96);
+        let lowland = 24.0
+            + 120.0 * self.field(1, x, z, 640 * i64::from(self.scales.landform_percent) / 100)
+            + 12.0 * self.field(2, x, z, i64::from(self.scales.detail_m));
         let Some(plan) = self.region(x, z) else {
             return lowland;
         };
-        let u = (x - plan.summit[0]) as f64;
-        let v = (z - plan.summit[1]) as f64;
+        let u = (x - plan.summit[0]) as f64 * 100.0 / plan.percent as f64;
+        let v = (z - plan.summit[1]) as f64 * 100.0 / plan.percent as f64;
         // Vanish before the region boundary so both sides share the lowland field.
         let blend = ((4200.0 - u.abs().max(v.abs())) / 800.0).clamp(0.0, 1.0);
         if blend == 0.0 {
@@ -44,13 +50,27 @@ impl Generator {
         }
         let peak = plan.rise as f64;
         let spur = plan.spur as f64;
-        let spine = (1.0 - v.abs() / 2300.0).max(0.0);
-        let secondary = 0.76 * (1.0 - (v - spur).abs() / 1550.0).max(0.0);
-        let ridge = (spine.max(secondary) - u.abs() / 2900.0).max(0.0);
+        // Bend the watershed at two wavelengths. Fade distortion near the
+        // summit and the east-west pass to retain a continuous gentler ascent.
+        let scale = i64::from(self.scales.landform_percent);
+        let warp = |domain| {
+            (self.field(domain, x, z, 840 * scale / 100) - 0.5) * 780.0
+                + (self.field(domain + 1, x, z, 310 * scale / 100) - 0.5) * 170.0
+        };
+        let fade = (v.abs() / 1200.0).min(1.0);
+        let lateral = (u.abs() / 1600.0).min(1.0);
+        let a = u + warp(310) * fade * lateral;
+        let b = v + warp(312) * fade * lateral;
+        let spine = (1.0 - b.abs() / 2300.0).max(0.0);
+        let secondary = 0.76 * (1.0 - (b - spur).abs() / 1550.0).max(0.0);
+        let ridge = (spine.max(secondary) - a.abs() / 2900.0).max(0.0);
         // A diagonal western spur joins the secondary summit.
-        let branch = (0.76 - ((v - spur - u * 0.48).abs() / 1000.0) - u.abs() / 3500.0).max(0.0);
+        let branch = (0.76 - ((b - spur - a * 0.48).abs() / 1000.0) - a.abs() / 3500.0).max(0.0);
         let uplift = ridge.max(branch);
-        let roughness = (self.field(302, x, z, 180) - 0.5) * 24.0 * uplift * (1.0 - uplift);
+        let roughness = (self.field(302, x, z, i64::from(self.scales.detail_m) * 15 / 8) - 0.5)
+            * (24.0 + 300.0 * fade * lateral)
+            * uplift
+            * (1.0 - uplift);
         let basin = 42.0 + 0.000002 * (u - 2900.0).powi(2) + 0.000002 * v * v;
         let mountain = basin + peak * uplift + roughness;
         lowland + (mountain - lowland) * blend

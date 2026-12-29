@@ -2,7 +2,23 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-const discrete = ['tick', 'marker', 'x', 'z', 'yaw', 'pitch', 'dig', 'place', 'entity', 'terrain']
+const discrete = [
+  'tick',
+  'marker',
+  'x',
+  'z',
+  'yaw',
+  'pitch',
+  'dig',
+  'place',
+  'entity',
+  'terrain',
+  'height',
+  'surface',
+  'water',
+  'temperature',
+  'moisture',
+]
 const fields = [
   ...discrete,
   'alpha',
@@ -55,13 +71,15 @@ const offset = api.trace_ptr()
 const length = api.trace_len()
 const wasm = rows(new TextDecoder().decode(new Uint8Array(api.memory.buffer, offset, length)))
 compare(native, wasm)
+assert.equal(native[99][fields.indexOf('surface')], 'Snow')
+assert.match(native[199][fields.indexOf('water')], /^Some\(\d+\)$/)
 
 // Guard both comparison modes and the first mismatch diagnostic.
 const changed = structuredClone(native)
-changed[0][10] = String(Number(native[0][10]) + tolerance / 2)
+changed[0][discrete.length] = String(Number(native[0][discrete.length]) + tolerance / 2)
 compare(native, changed)
 changed[4][8] = String(BigInt(native[4][8]) + 1n)
-changed[6][11] = 'NaN'
+changed[6][fields.indexOf('camera.x')] = 'NaN'
 assert.throws(() => compare(native, changed), /tick 5 entity /)
 changed[4][8] = native[4][8]
 assert.throws(() => compare(native, changed), /tick 7 camera.x /)

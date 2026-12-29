@@ -17,7 +17,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -42,8 +42,27 @@ pub struct Column {
     pub surface: Material,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scales {
+    pub biome_m: u16,
+    pub landform_percent: u16,
+    pub detail_m: u16,
+}
+
+impl Default for Scales {
+    fn default() -> Self {
+        Self {
+            biome_m: 720,
+            landform_percent: 100,
+            detail_m: 96,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Generator {
+    scales: Scales,
     seed: u64,
     ore: OreBand,
     wind: Wind,
@@ -53,13 +72,29 @@ impl Generator {
     pub fn new(seed: u64) -> Self {
         Self {
             seed,
+            scales: Scales::default(),
             ore: OreBand::default(),
             wind: Wind::West,
         }
     }
 
+    pub fn with_scales(mut self, scales: Scales) -> Option<Self> {
+        if !(128..=8192).contains(&scales.biome_m)
+            || !(100..=300).contains(&scales.landform_percent)
+            || !(48..=512).contains(&scales.detail_m)
+        {
+            return None;
+        }
+        self.scales = scales;
+        Some(self)
+    }
+
     fn draw(&self, domain: u64, x: i64, z: i64) -> u64 {
-        WorldSeed(self.seed ^ domain).terrain(1, [x, z]).next_u64()
+        // Keep field streams stable when only the terrain recipe changes.
+        const STREAM_VERSION: u32 = 1;
+        WorldSeed(self.seed ^ domain)
+            .terrain(STREAM_VERSION, [x, z])
+            .next_u64()
     }
 
     /// Smooth value noise. Only bounded offsets enter floating-point arithmetic.

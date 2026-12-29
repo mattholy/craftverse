@@ -194,7 +194,14 @@ fn pinned_samples_and_version_gate() {
             current: VERSION
         }
     );
-    verify_fixture(include_str!("fixtures/terrain-v5.json")).unwrap();
+    assert_eq!(
+        verify_fixture(include_str!("fixtures/terrain-v5.json")).unwrap_err(),
+        RestoreError::MigrationRequired {
+            saved: 5,
+            current: VERSION
+        }
+    );
+    verify_fixture(include_str!("fixtures/terrain-v6.json")).unwrap();
     let g = Generator::new(u64::MAX);
     let original = g.manifest().unwrap();
     assert_eq!(
@@ -347,5 +354,120 @@ fn wind_reverses_rain_shadow_without_moving_the_ground() {
         let g = Generator::new(seed);
         let [x, z] = mountain(&g).summit;
         assert_eq!(g.column(x, z).surface, Material::Snow);
+    }
+}
+
+#[test]
+fn world_locks_independent_scales_without_changing_ridges_or_drainage() {
+    use craftverse_engine::{
+        WorldBounds,
+        terrain::{Channel, OreBand, RestoreError, Scales, Wind},
+        world::World,
+    };
+    let base = Generator::new(42);
+    let large = base
+        .with_scales(Scales {
+            biome_m: 1440,
+            ..Scales::default()
+        })
+        .unwrap();
+    let plan = mountain(&base);
+    assert_eq!(plan, mountain(&large));
+    let [x, z] = plan.summit;
+    let mut changes = 0;
+    for dx in (-4096..4096).step_by(32) {
+        for dz in (-4096..4096).step_by(32) {
+            let a = base.column(x + dx, z + dz);
+            let b = large.column(x + dx, z + dz);
+            assert_eq!((a.height, a.water), (b.height, b.water));
+            changes += usize::from(a.climate.biome != b.climate.biome);
+        }
+    }
+    println!("biome changes={changes}/65536");
+    assert!(changes > 0);
+    for v in plan.reach(Channel::Main) {
+        let [a, b] = plan.river_point(Channel::Main, v).unwrap();
+        assert_eq!(base.column(a, b).water, large.column(a, b).water);
+    }
+    let custom = large
+        .with_scales(Scales {
+            biome_m: 1440,
+            landform_percent: 150,
+            detail_m: 120,
+        })
+        .unwrap()
+        .with_wind(Wind::East)
+        .with_ore(OreBand {
+            per_thousand: 11,
+            ..OreBand::default()
+        })
+        .unwrap();
+    let scaled = mountain(&custom);
+    assert_ne!(scaled.summit, plan.summit);
+    for channel in [Channel::Main, Channel::Tributary] {
+        for v in scaled.reach(channel) {
+            let [x, z] = scaled.river_point(channel, v).unwrap();
+            assert!(custom.column(x, z).water.is_some());
+        }
+    }
+    let world = World::with_terrain(WorldBounds::default(), custom);
+    let json = world.terrain().unwrap().manifest().unwrap();
+    assert_eq!(Generator::restore(&json).unwrap(), custom);
+    let mut corrupt: serde_json::Value = serde_json::from_str(&json).unwrap();
+    corrupt["settings"]["scales"]["biome_m"] = 0.into();
+    assert_eq!(
+        Generator::restore(&corrupt.to_string()).unwrap_err(),
+        RestoreError::InvalidSettings
+    );
+}
+
+#[test]
+fn restored_recipe_populates_a_world_with_the_same_voxels() {
+    use craftverse_engine::{
+        WorldBounds,
+        world::{ChunkPos, World},
+    };
+    let seed = Generator::new(42);
+    let json = seed.manifest().unwrap();
+    let registry = Registry::default();
+    let names: Vec<_> = (0..32)
+        .map(|i| StableId::try_from(format!("terrain:m{i}")).unwrap())
+        .collect();
+    let (_, ids) = registry.palette(&names).unwrap();
+    let map = |m: Material| Voxel {
+        id: ids[m as usize],
+        state: None,
+        opaque: m != Material::Water,
+    };
+    let pos = ChunkPos(-1, 0);
+    let bounds = WorldBounds::new(64, 144).unwrap();
+    let mut world = World::with_terrain(bounds, Generator::restore(&json).unwrap());
+    world.request(pos).unwrap();
+    world.begin_generation(pos).unwrap();
+    let sections: Vec<_> = (4..9)
+        .rev()
+        .map(|y| {
+            (
+                y,
+                world
+                    .terrain()
+                    .unwrap()
+                    .populated_section(Section([-1, y, 0]), map)
+                    .unwrap(),
+            )
+        })
+        .collect();
+    world.load_sections(pos, 0, sections).unwrap();
+    for y in 4..9 {
+        let section = Section([-1, y, 0]);
+        let reference = seed.populated_section(section, map).unwrap();
+        for x in -16..0 {
+            for z in 0..16 {
+                for h in y * 16..y * 16 + 16 {
+                    let at = Block([x, h, z]);
+                    assert_eq!(world.get(at).unwrap(), reference.get(at.split().1));
+                }
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
-use super::{Generator, OreBand, VERSION, Wind};
+use super::{Generator, OreBand, Scales, VERSION, Wind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -20,6 +20,7 @@ struct Settings {
     seed: u64,
     ore: OreBand,
     wind: Wind,
+    scales: Scales,
 }
 
 impl Generator {
@@ -30,6 +31,7 @@ impl Generator {
                 seed: self.seed,
                 ore: self.ore,
                 wind: self.wind,
+                scales: self.scales,
             },
         })
     }
@@ -48,6 +50,7 @@ impl Generator {
         Self::new(settings.seed)
             .with_wind(settings.wind)
             .with_ore(settings.ore)
+            .and_then(|g| g.with_scales(settings.scales))
             .ok_or(RestoreError::InvalidSettings)
     }
 }

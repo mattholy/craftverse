@@ -72,6 +72,7 @@ impl Chunk {
 
 #[derive(Default)]
 pub struct World {
+    terrain: Option<crate::terrain::Generator>,
     bounds: WorldBounds,
     chunks: BTreeMap<ChunkPos, Chunk>,
 }
@@ -80,8 +81,21 @@ impl World {
     pub fn new(bounds: WorldBounds) -> Self {
         Self {
             bounds,
+            terrain: None,
             chunks: BTreeMap::new(),
         }
+    }
+
+    /// Lock the complete generator recipe at world creation or restore.
+    pub fn with_terrain(bounds: WorldBounds, generator: crate::terrain::Generator) -> Self {
+        Self {
+            terrain: Some(generator),
+            ..Self::new(bounds)
+        }
+    }
+
+    pub fn terrain(&self) -> Option<&crate::terrain::Generator> {
+        self.terrain.as_ref()
     }
 
     pub fn phase(&self, pos: ChunkPos) -> Phase {

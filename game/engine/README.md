@@ -109,3 +109,26 @@
 ### 地表与直射天空光
 
 `World::heights(x, z)` 返回最高非空格与最高遮光格的 Y 坐标。每个有内容的竖直小段用 16 位掩码记录占用，遮光格另建同类索引。加载时只扫描传入的段，提交时只更新实际改变的格。查询直接定位对应列的最高有效掩码，跳过空白高度。`sees_sky` 判断目标格是否直接接收天空光，不包含侧向传播与局部发光。
+
+## 地形生成
+
+`terrain::Generator::new(seed)` 使用世界坐标采样。`column` 返回地表高度、表层材料、可选水位与气候，`material` 查询含洞穴和矿石的单格。`section` 生成自然分段，`populated_section` 另加按优先级去重、按区块裁剪的遗迹。宿主提供材料到当前世界注册表的映射。山地原型按区域规划主脊、支脉和盆地，支流汇入主河后流向内流湖，河岸按距水距离形成冲积平地和局部侵蚀。
+
+创建世界时用 `World::with_terrain` 固定生成器。用 `manifest` 保存种子、版本、矿带、主风向和尺度，重载调用 `Generator::restore`。当前版本为 6，旧版本返回 `MigrationRequired`，配置损坏返回 `InvalidSettings`。不要用默认值覆盖原世界。大整数种子需保留完整 JSON 文本，避免经过 JS 浮点数转换。
+
+| 参数                            | 默认值 |    允许范围 |
+| ------------------------------- | -----: | ----------: |
+| 生态采样间距 `biome_m`          | 720 米 | 128–8192 米 |
+| 地貌水平缩放 `landform_percent` |   100% |    100–300% |
+| 局部起伏采样间距 `detail_m`     |  96 米 |   48–512 米 |
+
+仅改变生态尺度会调整温湿度分布，保留地表高度、山系和水系位置。首版风向可选西风或东风。默认矿带为 Y=-384 至 -32（含端点），目标占可用岩层的 24‰。
+
+在仓库根目录运行以下命令复验。气候图以 64 米间距采样，左上角坐标为 X=1280、Z=960。登顶路线按逐格高度检查，角色移动和水流模拟另行验证。
+
+```sh
+cargo test --locked -p craftverse-engine --test terrain -- --nocapture
+cargo run --locked -q -p craftverse-engine --example terrain_sample
+cargo run --locked -q -p craftverse-engine --example climate > climate.svg
+pnpm test:replay
+```
