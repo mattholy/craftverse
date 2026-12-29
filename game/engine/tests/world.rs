@@ -1,0 +1,58 @@
+use craftverse_engine::{
+    coords::Local,
+    registry::{BlockState, Facing, Registry, StableId},
+    world::{SectionData, VOLUME, Voxel},
+};
+
+fn local(index: usize) -> Local {
+    Local::new([
+        (index % 16) as u8,
+        (index / 256) as u8,
+        ((index / 16) % 16) as u8,
+    ])
+    .unwrap()
+}
+
+fn materials(count: usize) -> Vec<Voxel> {
+    let names: Vec<_> = (0..count)
+        .map(|i| StableId::try_from(format!("test:block_{i}")).unwrap())
+        .collect();
+    let registry = Registry::default();
+    let (_, ids) = registry.palette(&names).unwrap();
+    ids.into_iter()
+        .map(|id| Voxel {
+            id,
+            state: None,
+            opaque: true,
+        })
+        .collect()
+}
+
+#[test]
+fn lazy_section_matches_dense_storage() {
+    let mut section = SectionData::default();
+    let mut dense = vec![None; VOLUME];
+    let mut variants = materials(5);
+    variants.push(Voxel {
+        state: Some(BlockState {
+            facing: Facing::South,
+            brightness: 15.try_into().unwrap(),
+        }),
+        ..variants[0]
+    });
+    assert_eq!(section.set(local(0), None), None);
+    assert_eq!(section.payload_bytes(), 0);
+    for round in 0..4 {
+        for n in 0..VOLUME {
+            let i = (n * 313 + round * 17) % VOLUME;
+            let value = (round != 3 && (n + round) % 7 != 0).then(|| variants[n % variants.len()]);
+            assert_eq!(section.set(local(i), value), dense[i]);
+            dense[i] = value;
+        }
+        for (i, &value) in dense.iter().enumerate() {
+            assert_eq!(section.get(local(i)), value);
+        }
+        assert_eq!(section.occupied(), dense.iter().flatten().count());
+    }
+    assert_eq!(section.payload_bytes(), 0);
+}

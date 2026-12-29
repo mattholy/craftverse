@@ -51,3 +51,4 @@ pub use craftverse_simulation::bounds::WorldBounds;
 pub use craftverse_simulation::random;
 pub mod registry;
 pub mod wire;
+pub mod world;
