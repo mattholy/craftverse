@@ -97,28 +97,35 @@ function fail(message: string) {
   release()
   error.value = message
 }
-function replace() {
+function swap(width: number, height: number, pixels: Uint8Array) {
   if (!world || !scene) return
+  try {
+    world.replace('lab:grass', width, height, pixels)
+  } catch (e) {
+    notice.value = '替换失败，已保留上一套资源：' + String(e)
+    return
+  }
+  keys.value = world.keys()
+  missing.value = world.missing()
+  try {
+    scene.upload(world)
+  } catch (e) {
+    fail(String(e))
+    return
+  }
+  notice.value = '已替换 lab:grass，纹理索引与方块 ID 未改变'
+  redraw()
+}
+function replace() {
   const pixels = new Uint8Array(8 * 8 * 4)
   for (let i = 0; i < 64; i++) {
     const c = (Math.floor(i / 8) + (i % 8)) % 2 ? [224, 138, 44] : [247, 176, 74]
     pixels.set([...c, 255], i * 4)
   }
-  try {
-    world.replace('lab:grass', 8, 8, pixels)
-  } catch (e) {
-    notice.value = '替换失败：' + String(e)
-    return
-  }
-  keys.value = world.keys()
-  missing.value = world.missing()
-  notice.value = '已替换 lab:grass，纹理索引与方块 ID 未改变'
-  try {
-    scene.upload(world)
-    redraw()
-  } catch (e) {
-    fail(String(e))
-  }
+  swap(8, 8, pixels)
+}
+function badReplace() {
+  swap(4, 4, new Uint8Array(64))
 }
 onMounted(() => {
   observer = new ResizeObserver(redraw)
@@ -185,6 +192,7 @@ async function connect() {
       <button @click="far">远景</button>
       <button @click="overlap">交叠</button>
       <button @click="replace">替换纹理</button>
+      <button @click="badReplace">异常替换</button>
     </div>
   </div>
   <div v-if="error" class="failure">

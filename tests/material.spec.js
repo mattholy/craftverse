@@ -202,3 +202,55 @@ async function composition(page, region) {
     { base64: shot.toString('base64'), ...region },
   )
 }
+
+/** Count live GPU textures across hot swaps. */
+function trackTextures(page) {
+  return page.addInitScript(() => {
+    const live = (globalThis.live = { textures: 0 })
+    const request = globalThis.GPUAdapter.prototype.requestDevice
+    globalThis.GPUAdapter.prototype.requestDevice = async function (...args) {
+      const device = await request.apply(this, args)
+      const create = device.createTexture.bind(device)
+      device.createTexture = (...args) => {
+        live.textures++
+        const texture = create(...args)
+        const destroy = texture.destroy.bind(texture)
+        texture.destroy = () => {
+          live.textures--
+          destroy()
+        }
+        return texture
+      }
+      return device
+    }
+  })
+}
+
+test('a failed resource swap keeps the previous working set', async ({ page }) => {
+  await trackTextures(page)
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const shot = await canvas.screenshot()
+  const baseline = await page.evaluate(() => globalThis.live.textures)
+  expect(baseline).toBeGreaterThan(0)
+  await page.getByRole('button', { name: '异常替换' }).click()
+  await expect(page.locator('.notice')).toContainText('已保留上一套资源')
+  await expect.poll(async () => (await canvas.screenshot()).equals(shot)).toBe(true)
+  expect(await page.evaluate(() => globalThis.live.textures)).toBe(baseline)
+})
+
+test('a successful resource swap releases the previous GPU texture', async ({ page }) => {
+  await trackTextures(page)
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const shot = await canvas.screenshot()
+  const baseline = await page.evaluate(() => globalThis.live.textures)
+  for (let round = 0; round < 3; round++) {
+    await page.getByRole('button', { name: '替换纹理' }).click()
+    await expect(page.locator('.notice')).toContainText('未改变')
+    expect(await page.evaluate(() => globalThis.live.textures)).toBe(baseline)
+  }
+  await expect.poll(async () => !(await canvas.screenshot()).equals(shot)).toBe(true)
+})
