@@ -1,0 +1,115 @@
+use super::{Catalog, DimensionType, Instance};
+use crate::{
+    WorldBounds,
+    registry::StableId,
+    terrain::{Generator, RestoreError},
+    world::World,
+};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Scope {
+    pub world: StableId,
+    pub instance: StableId,
+}
+
+/// The lifetime pins a single frozen catalog even if the host installs new packs.
+pub struct Realm<'a> {
+    instances: BTreeMap<StableId, Dimension<'a>>,
+}
+
+pub struct Dimension<'a> {
+    pub(super) catalog: &'a Catalog,
+    pub(super) kind: &'a DimensionType,
+    scope: Scope,
+    storage: World,
+    pub(super) generator: Generator,
+}
+
+impl<'a> Realm<'a> {
+    pub fn new(
+        world: StableId,
+        catalog: &'a Catalog,
+        template: &str,
+        base: Generator,
+    ) -> Result<Self, String> {
+        let specs = &catalog
+            .template(template)
+            .ok_or("unknown template")?
+            .instances;
+        let mut realm = Self {
+            instances: BTreeMap::new(),
+        };
+        for spec in specs {
+            realm.insert(world.clone(), catalog, spec, base)?;
+        }
+        Ok(realm)
+    }
+
+    fn insert(
+        &mut self,
+        world: StableId,
+        catalog: &'a Catalog,
+        spec: &Instance,
+        mut generator: Generator,
+    ) -> Result<(), String> {
+        let kind = catalog
+            .dimension(spec.dimension.as_str())
+            .ok_or("missing type")?;
+        let [min, end] = kind.bounds;
+        let bounds = WorldBounds::new(min, end).ok_or("invalid bounds")?;
+        generator.seed ^= spec.salt;
+        let scope = Scope {
+            world,
+            instance: spec.id.clone(),
+        };
+        let storage = World::new(bounds);
+        self.instances.insert(
+            spec.id.clone(),
+            Dimension {
+                catalog,
+                kind,
+                scope,
+                storage,
+                generator,
+            },
+        );
+        Ok(())
+    }
+    pub fn get(&self, id: &str) -> Option<&Dimension<'a>> {
+        self.instances.get(id)
+    }
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut Dimension<'a>> {
+        self.instances.get_mut(id)
+    }
+}
+
+impl Dimension<'_> {
+    pub fn scope(&self) -> &Scope {
+        &self.scope
+    }
+    pub fn definition(&self) -> &DimensionType {
+        self.kind
+    }
+    pub fn storage(&mut self) -> &mut World {
+        &mut self.storage
+    }
+    pub fn recipe(&self) -> String {
+        serde_json::json!({"world":self.scope.world,"instance":self.scope.instance,"type":self.kind.id,
+            "catalog":self.catalog.manifest(),"generator":self.generator.manifest().unwrap()}).to_string()
+    }
+    /// Validate the saved generator before accepting any chunk snapshot.
+    pub fn verify(&self, json: &str) -> Result<(), RestoreError> {
+        let saved: serde_json::Value =
+            serde_json::from_str(json).map_err(|_| RestoreError::InvalidSettings)?;
+        Generator::restore(
+            saved["generator"]
+                .as_str()
+                .ok_or(RestoreError::InvalidSettings)?,
+        )?;
+        if saved != serde_json::from_str::<serde_json::Value>(&self.recipe()).unwrap() {
+            return Err(RestoreError::InvalidSettings);
+        }
+        Ok(())
+    }
+}

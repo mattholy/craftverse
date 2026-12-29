@@ -24,3 +24,79 @@ fn package_order_does_not_change_the_mapping() {
     }
     assert!(Catalog::freeze([OFFICIAL, OFFICIAL]).is_err());
 }
+
+#[test]
+fn same_coordinates_in_four_scopes_do_not_share_edits_or_generation() {
+    use craftverse_engine::{
+        coords::Block,
+        registry::{Registry, StableId},
+        terrain::{Generator, RestoreError, dimensions::Realm},
+        world::{ChunkPos, Phase, Voxel},
+    };
+    let pack = r#"{"version":1,"templates":[{"id":"test:twin","start":"test:a","instances":[
+    {"id":"test:a","dimension":"craftverse:surface","salt":0},
+    {"id":"test:b","dimension":"craftverse:surface","salt":7}]}]}"#;
+    let catalog = Catalog::freeze([OFFICIAL, ("test", pack)]).unwrap();
+    let make = |id: &str| {
+        Realm::new(
+            StableId::try_from(id.to_string()).unwrap(),
+            &catalog,
+            "test:twin",
+            Generator::new(42),
+        )
+        .unwrap()
+    };
+    let mut worlds = [make("save:first"), make("save:second")];
+    let (_, ids) = Registry::default()
+        .palette(&[StableId::try_from("test:stone".to_string()).unwrap()])
+        .unwrap();
+    let voxel = Voxel {
+        id: ids[0],
+        state: None,
+        opaque: true,
+    };
+    let pos = ChunkPos(0, 0);
+    let at = Block([1, 16, 1]);
+    let mut keys = std::collections::BTreeSet::new();
+    for realm in &mut worlds {
+        for id in ["test:a", "test:b"] {
+            let d = realm.get_mut(id).unwrap();
+            assert!(keys.insert(d.scope().clone()));
+            let w = d.storage();
+            w.request(pos).unwrap();
+            w.begin_generation(pos).unwrap();
+            w.finish_generation(pos).unwrap();
+        }
+    }
+    let d = worlds[0].get_mut("test:a").unwrap();
+    let recipe = d.recipe();
+    d.verify(&recipe).unwrap();
+    let mut old: serde_json::Value = serde_json::from_str(&recipe).unwrap();
+    old["generator"] = r#"{"version":6,"settings":{}}"#.into();
+    assert!(matches!(
+        d.verify(&old.to_string()),
+        Err(RestoreError::MigrationRequired { saved: 6, .. })
+    ));
+    d.storage().set(at, Some(voxel)).unwrap();
+    for (n, realm) in worlds.iter_mut().enumerate() {
+        for id in ["test:a", "test:b"] {
+            if n == 0 && id == "test:a" {
+                continue;
+            }
+            let d = realm.get_mut(id).unwrap();
+            assert!(d.verify(&recipe).is_err());
+            let w = d.storage();
+            assert_eq!(w.get(at), Ok(None));
+            w.unload(pos).unwrap();
+            assert_eq!(w.phase(pos), Phase::Unloaded);
+            w.request(pos).unwrap();
+            w.begin_generation(pos).unwrap();
+            w.finish_generation(pos).unwrap();
+            assert_eq!(w.revision(pos), Some(0));
+        }
+    }
+    assert_eq!(
+        worlds[0].get_mut("test:a").unwrap().storage().get(at),
+        Ok(Some(voxel))
+    );
+}

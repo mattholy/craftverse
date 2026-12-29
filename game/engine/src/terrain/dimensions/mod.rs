@@ -198,3 +198,6 @@ impl Catalog {
         serde_json::to_string(self).expect("catalog uses only string keys")
     }
 }
+
+mod realm;
+pub use realm::{Dimension, Realm, Scope};
