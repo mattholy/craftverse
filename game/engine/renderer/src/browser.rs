@@ -1,6 +1,6 @@
 use crate::graph::{FRAME, MATERIAL_FRAME, Pass, Stage, schedule};
 use crate::island::{Block, Island};
-use crate::material::{Materials, TILE};
+use crate::material::{Kind, Materials, TILE};
 use craftverse_engine::texture::mip_chain;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
@@ -217,15 +217,12 @@ impl Scene {
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for node in &self.plan {
-            let opaque = match node.stage {
-                Stage::Sky => false,
-                Stage::Opaque => true,
-                Stage::Present => {
-                    self.queue.submit([encoder.finish()]);
-                    self.queue.present(frame);
-                    return Ok(());
-                }
-            };
+            if node.stage == Stage::Present {
+                self.queue.submit([encoder.finish()]);
+                self.queue.present(frame);
+                return Ok(());
+            }
+            let opaque = node.stage != Stage::Sky;
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some(if opaque { "opaque" } else { "sky" }),
                 color_attachments: &[Some(RenderPassColorAttachment {
@@ -283,23 +280,27 @@ pub struct MaterialScene {
     surface: Surface<'static>,
     device: Device,
     queue: Queue,
-    pipeline: RenderPipeline,
+    pipelines: [RenderPipeline; 3],
     sampler: Sampler,
     plan: Vec<Pass>,
     config: SurfaceConfiguration,
     depth: Option<Texture>,
     camera: Buffer,
     bindings: BindGroup,
+    tile_layout: BindGroupLayout,
     tiles: Option<Texture>,
     tile_bindings: Option<BindGroup>,
-    instances: Option<Buffer>,
-    count: u32,
+    instances: [Option<Buffer>; 3],
+    counts: [u32; 3],
     view: [f32; 6],
 }
 
 #[wasm_bindgen]
 pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, JsValue> {
-    let plan = schedule(&MATERIAL_FRAME, &["camera", "tiles", "quads"])?;
+    let plan = schedule(
+        &MATERIAL_FRAME,
+        &["camera", "tiles", "quads", "cutout", "translucent"],
+    )?;
     let instance = Instance::default();
     let surface = instance
         .create_surface(SurfaceTarget::Canvas(canvas))
@@ -320,7 +321,14 @@ pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, 
         .map_err(|e| format!("无法创建设备：{e}"))?;
     let scope = device.push_error_scope(ErrorFilter::Validation);
 
-    let pipeline = make_material_pipeline(&device, config.format);
+    let (camera_layout, tile_layout) = material_layouts(&device);
+    let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("material layout"),
+        bind_group_layouts: &[Some(&camera_layout), Some(&tile_layout)],
+        immediate_size: 0,
+    });
+    let pipelines =
+        Kind::ALL.map(|kind| make_material_pipeline(&device, config.format, kind, &layout));
     let camera = device.create_buffer(&BufferDescriptor {
         label: Some("material camera"),
         size: 48,
@@ -329,7 +337,7 @@ pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, 
     });
     let bindings = device.create_bind_group(&BindGroupDescriptor {
         label: Some("camera bindings"),
-        layout: &pipeline.get_bind_group_layout(0),
+        layout: &camera_layout,
         entries: &[BindGroupEntry {
             binding: 0,
             resource: camera.as_entire_binding(),
@@ -350,47 +358,107 @@ pub async fn open_materials(canvas: HtmlCanvasElement) -> Result<MaterialScene, 
         surface,
         device,
         queue,
-        pipeline,
+        pipelines,
         sampler,
         plan,
         config,
         depth: None,
         camera,
         bindings,
+        tile_layout,
         tiles: None,
         tile_bindings: None,
-        instances: None,
-        count: 0,
+        instances: [None, None, None],
+        counts: [0, 0, 0],
         view: [25., 32., 3., 6.5, 0., 1.5],
     })
 }
 
-fn make_material_pipeline(device: &Device, format: TextureFormat) -> RenderPipeline {
+fn material_layouts(device: &Device) -> (BindGroupLayout, BindGroupLayout) {
+    let camera = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("camera layout"),
+        entries: &[BindGroupLayoutEntry {
+            binding: 0,
+            visibility: ShaderStages::VERTEX,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let tiles = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+        label: Some("tile layout"),
+        entries: &[
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2Array,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    });
+    (camera, tiles)
+}
+
+fn make_material_pipeline(
+    device: &Device,
+    format: TextureFormat,
+    kind: Kind,
+    layout: &PipelineLayout,
+) -> RenderPipeline {
     let shader = device.create_shader_module(include_wgsl!("material.wgsl"));
-    let layout = [Some(VertexBufferLayout {
+    let buffers = [Some(VertexBufferLayout {
         array_stride: 48,
         step_mode: VertexStepMode::Instance,
         attributes: &vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4],
     })];
+    let translucent = kind == Kind::Translucent;
     device.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some("material opaque"),
-        layout: None,
+        label: Some(match kind {
+            Kind::Opaque => "material opaque",
+            Kind::Cutout => "material cutout",
+            Kind::Translucent => "material translucent",
+        }),
+        layout: Some(layout),
         vertex: VertexState {
             module: &shader,
             entry_point: Some("vertex"),
-            buffers: &layout,
+            buffers: &buffers,
             compilation_options: Default::default(),
         },
         fragment: Some(FragmentState {
             module: &shader,
-            entry_point: Some("fragment"),
-            targets: &[Some(format.into())],
+            entry_point: Some(if kind == Kind::Cutout {
+                "fragment_cutout"
+            } else {
+                "fragment"
+            }),
+            targets: &[Some(ColorTargetState {
+                format,
+                blend: translucent.then_some(BlendState::ALPHA_BLENDING),
+                write_mask: ColorWrites::ALL,
+            })],
             compilation_options: Default::default(),
         }),
-        primitive: Default::default(),
+        primitive: PrimitiveState {
+            cull_mode: translucent.then_some(Face::Back),
+            ..Default::default()
+        },
         depth_stencil: Some(DepthStencilState {
             format: DEPTH,
-            depth_write_enabled: Some(true),
+            depth_write_enabled: Some(!translucent),
             depth_compare: Some(CompareFunction::Less),
             stencil: Default::default(),
             bias: Default::default(),
@@ -489,7 +557,7 @@ impl MaterialScene {
         });
         let tile_bindings = self.device.create_bind_group(&BindGroupDescriptor {
             label: Some("tile bindings"),
-            layout: &self.pipeline.get_bind_group_layout(1),
+            layout: &self.tile_layout,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -501,23 +569,25 @@ impl MaterialScene {
                 },
             ],
         });
-        let rows = materials.instances();
-        let bytes: &[u8] = bytemuck::cast_slice(&rows);
-        match self.instances.as_ref() {
-            Some(buffer) if buffer.size() == bytes.len() as u64 => {
-                self.queue.write_buffer(buffer, 0, bytes);
-            }
-            previous => {
-                if let Some(buffer) = previous {
-                    buffer.destroy();
+        let rows = Kind::ALL.map(|kind| materials.instances(kind));
+        for (slot, rows) in rows.iter().enumerate() {
+            let bytes: &[u8] = bytemuck::cast_slice(rows);
+            match self.instances[slot].as_ref() {
+                Some(buffer) if buffer.size() == bytes.len() as u64 => {
+                    self.queue.write_buffer(buffer, 0, bytes);
                 }
-                self.instances =
-                    Some(self.device.create_buffer_init(&util::BufferInitDescriptor {
-                        label: Some("material instances"),
-                        contents: bytes,
-                        usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
-                    }));
-                self.count = rows.len() as u32;
+                previous => {
+                    if let Some(buffer) = previous {
+                        buffer.destroy();
+                    }
+                    self.instances[slot] =
+                        Some(self.device.create_buffer_init(&util::BufferInitDescriptor {
+                            label: Some("material instances"),
+                            contents: bytes,
+                            usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
+                        }));
+                    self.counts[slot] = rows.len() as u32;
+                }
             }
         }
         if let Some(previous) = self.tiles.take() {
@@ -532,7 +602,9 @@ impl MaterialScene {
         if width == 0 || height == 0 {
             return Ok(());
         }
-        let instances = self.instances.as_ref().ok_or("场景数据尚未上传")?;
+        if self.instances.iter().all(Option::is_none) {
+            return Err("场景数据尚未上传".into());
+        }
         let tiles = self.tile_bindings.as_ref().ok_or("场景数据尚未上传")?;
         let limit = self.device.limits().max_texture_dimension_2d;
         let scale = (limit as f32 / width.max(height) as f32).min(1.);
@@ -603,37 +675,64 @@ impl MaterialScene {
                 self.queue.present(frame);
                 return Ok(());
             }
+            let queue = match node.stage {
+                Stage::Opaque => 0,
+                Stage::Cutout => 1,
+                Stage::Translucent => 2,
+                Stage::Sky | Stage::Present => continue,
+            };
+            let Some(instances) = self.instances[queue].as_ref() else {
+                continue;
+            };
+            let first = queue == 0;
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                label: Some("material opaque"),
+                label: Some(match node.stage {
+                    Stage::Opaque => "material opaque",
+                    Stage::Cutout => "material cutout",
+                    Stage::Translucent => "material translucent",
+                    Stage::Sky | Stage::Present => unreachable!(),
+                }),
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view: &view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
-                        load: LoadOp::Clear(Color {
-                            r: 0.125,
-                            g: 0.188,
-                            b: 0.282,
-                            a: 1.,
-                        }),
+                        load: if first {
+                            LoadOp::Clear(Color {
+                                r: 0.125,
+                                g: 0.188,
+                                b: 0.282,
+                                a: 1.,
+                            })
+                        } else {
+                            LoadOp::Load
+                        },
                         store: StoreOp::Store,
                     },
                 })],
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                     view: &depth,
                     depth_ops: Some(Operations {
-                        load: LoadOp::Clear(1.),
-                        store: StoreOp::Discard,
+                        load: if first {
+                            LoadOp::Clear(1.)
+                        } else {
+                            LoadOp::Load
+                        },
+                        store: if queue == 2 {
+                            StoreOp::Discard
+                        } else {
+                            StoreOp::Store
+                        },
                     }),
                     stencil_ops: None,
                 }),
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
+            pass.set_pipeline(&self.pipelines[queue]);
             pass.set_bind_group(0, &self.bindings, &[]);
             pass.set_bind_group(1, tiles, &[]);
             pass.set_vertex_buffer(0, instances.slice(..));
-            pass.draw(0..36, 0..self.count);
+            pass.draw(0..36, 0..self.counts[queue]);
         }
         Err("渲染计划缺少呈现阶段".into())
     }
@@ -645,7 +744,7 @@ impl Drop for MaterialScene {
             depth.destroy();
         }
         self.camera.destroy();
-        if let Some(instances) = self.instances.take() {
+        for instances in self.instances.iter_mut().flatten() {
             instances.destroy();
         }
         if let Some(tiles) = self.tiles.take() {

@@ -35,3 +35,11 @@ struct Vertex {
     let c = textureSample(tiles, tile_sampler, in.uv, in.layer);
     return vec4f(c.rgb * in.tint, c.a * in.alpha);
 }
+
+@fragment fn fragment_cutout(in: Vertex) -> @location(0) vec4f {
+    let c = textureSample(tiles, tile_sampler, in.uv, in.layer);
+    if (c.a * in.alpha) < 0.5 {
+        discard;
+    }
+    return vec4f(c.rgb * in.tint, c.a * in.alpha);
+}

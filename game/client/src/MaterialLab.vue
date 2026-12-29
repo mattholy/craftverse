@@ -9,6 +9,7 @@ const ready = ref(false)
 const notice = ref('')
 const keys = ref('')
 const missing = ref('')
+const plan = ref('')
 let world: Materials | undefined
 let generation = 0
 let scene: MaterialScene | undefined
@@ -76,6 +77,12 @@ function far() {
   tilt.value = 14
   extent.value = 3.2
   focus.value = [-0.5, 0, 11]
+}
+function overlap() {
+  angle.value = 90
+  tilt.value = 8
+  extent.value = 1.4
+  focus.value = [8.5, 0, 5]
 }
 
 function release() {
@@ -154,6 +161,7 @@ async function connect() {
       if (generation === attempt) fail('图形设备已丢失，材质样例仍在内存中。' + detail)
     })
     next.upload(world)
+    plan.value = next.dependencies()
     redraw()
   } catch (e) {
     fail(String(e))
@@ -175,6 +183,7 @@ async function connect() {
       >
       <button @click="near">近景</button>
       <button @click="far">远景</button>
+      <button @click="overlap">交叠</button>
       <button @click="replace">替换纹理</button>
     </div>
   </div>
@@ -188,8 +197,12 @@ async function connect() {
   <p v-if="notice" role="status" class="notice">{{ notice }}</p>
   <details v-if="!error">
     <summary>纹理索引 · 默认资源</summary>
-    <pre>{{ keys }}</pre>
-    <pre>缺失（占位）：{{ missing || '无' }}</pre>
+    <pre data-testid="keys">{{ keys }}</pre>
+    <pre data-testid="missing">缺失（占位）：{{ missing || '无' }}</pre>
+  </details>
+  <details v-if="ready && !error">
+    <summary>渲染阶段 · 读取 → 写入</summary>
+    <pre data-testid="plan">{{ plan }}</pre>
   </details>
 </template>
 <style scoped>

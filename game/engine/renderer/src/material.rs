@@ -10,6 +10,18 @@ use wasm_bindgen::prelude::*;
 /// Every tile in the lab is one layer of the texture array.
 pub const TILE: u32 = 8;
 
+/// Render queue of a material. Queues draw in declaration order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    Opaque,
+    Cutout,
+    Translucent,
+}
+
+impl Kind {
+    pub const ALL: [Self; 3] = [Self::Opaque, Self::Cutout, Self::Translucent];
+}
+
 fn key(value: &str) -> StableId {
     value.to_owned().try_into().unwrap()
 }
@@ -44,6 +56,7 @@ pub struct Quad {
     pub tint: [f32; 3],
     pub alpha: f32,
     pub name: StableId,
+    pub kind: Kind,
 }
 
 // CPU state outlives an individual renderer, including a failed device retry.
@@ -66,15 +79,34 @@ impl Default for Materials {
         index
             .insert(key("lab:chalk"), solid([255, 255, 255, 255]))
             .unwrap();
+        index
+            .insert(
+                key("lab:leaves"),
+                tile(|x, y| {
+                    if (x + 3 * y) % 7 < 2 {
+                        [0, 0, 0, 0]
+                    } else {
+                        [47, 122, 51, 255]
+                    }
+                }),
+            )
+            .unwrap();
+        index
+            .insert(key("lab:glass"), solid([159, 216, 232, 115]))
+            .unwrap();
+        index
+            .insert(key("lab:water"), solid([47, 111, 208, 190]))
+            .unwrap();
 
         let mut quads = Vec::new();
-        let mut add = |x: f32, y: f32, z: f32, name: &str| {
+        let mut add = |x: f32, y: f32, z: f32, name: &str, kind: Kind| {
             quads.push(Quad {
                 pos: [x, y, z],
                 size: 1.,
                 tint: [1., 1., 1.],
                 alpha: 1.,
                 name: key(name),
+                kind,
             })
         };
         // Calibration strip of adjacent black and white tiles receding in +Z.
@@ -84,20 +116,28 @@ impl Default for Materials {
                 0.,
                 z as f32,
                 if z % 2 == 0 { "lab:ink" } else { "lab:chalk" },
+                Kind::Opaque,
             );
             add(
                 1.,
                 0.,
                 z as f32,
                 if z % 2 == 0 { "lab:chalk" } else { "lab:ink" },
+                Kind::Opaque,
             );
         }
         // Sample cluster beside the strip. The placeholder block sits on the
         // +X edge so the close-up view faces it without occluders.
-        add(6., 0., 0., "lab:grass");
-        add(6., 0., 2., "lab:stone");
-        add(7., 0., 1., "lab:moss_brick");
-        add(7., 0., 3., "lab:grass");
+        add(6., 0., 0., "lab:grass", Kind::Opaque);
+        add(6., 0., 2., "lab:stone", Kind::Opaque);
+        add(7., 0., 1., "lab:moss_brick", Kind::Opaque);
+        add(7., 0., 3., "lab:grass", Kind::Opaque);
+        // Overlap stack seen from +X: stone, water, glass and leaves share one
+        // screen column so the three queues visibly composite.
+        add(7., 0., 5., "lab:stone", Kind::Opaque);
+        add(8., 0., 5., "lab:water", Kind::Translucent);
+        add(9., 0., 5., "lab:glass", Kind::Translucent);
+        add(10., 0., 5., "lab:leaves", Kind::Cutout);
         Self { index, quads }
     }
 }
@@ -150,10 +190,12 @@ impl Materials {
             .map_err(|e| format!("替换失败：{e:?}"))
     }
 
-    /// Per-instance GPU rows: position and size, tint and alpha, tile slot.
-    pub(crate) fn instances(&self) -> Vec<[f32; 12]> {
+    /// Per-instance GPU rows of one queue: position and size, tint and alpha,
+    /// tile slot.
+    pub(crate) fn instances(&self, kind: Kind) -> Vec<[f32; 12]> {
         self.quads
             .iter()
+            .filter(|quad| quad.kind == kind)
             .map(|quad| {
                 let slot = self.index.slot(quad.name.as_str()).index() as f32;
                 let [r, g, b] = quad.tint;
@@ -186,9 +228,11 @@ mod tests {
         assert_eq!(materials.missing(), "lab:moss_brick");
         assert!(materials.keys().contains("lab:grass"));
         assert!(!materials.keys().contains("lab:moss_brick"));
-        let rows = materials.instances();
-        assert_eq!(rows.len(), materials.quads.len());
-        for (row, quad) in rows.iter().zip(&materials.quads) {
+        let rows = materials.instances(Kind::Opaque);
+        for (row, quad) in rows
+            .iter()
+            .zip(materials.quads.iter().filter(|q| q.kind == Kind::Opaque))
+        {
             let expected = materials.index.slot(quad.name.as_str()).index() as f32;
             assert_eq!(row[8], expected);
         }
@@ -197,21 +241,38 @@ mod tests {
             .iter()
             .position(|quad| quad.name.as_str() == "lab:moss_brick")
             .unwrap();
+        let opaque = materials
+            .quads
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| q.kind == Kind::Opaque)
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        let row = opaque.iter().position(|&i| i == moss).unwrap();
         assert_eq!(
-            rows[moss][8], 0.,
+            rows[row][8], 0.,
             "missing names sample the placeholder layer"
         );
+    }
+
+    #[test]
+    fn queues_split_the_scene_into_three_ordered_batches() {
+        let materials = Materials::new();
+        let sizes = Kind::ALL.map(|kind| materials.instances(kind).len());
+        assert_eq!(sizes[1], 1, "the leaves cube is the only cutout");
+        assert_eq!(sizes[2], 2, "water and glass are translucent");
+        assert_eq!(sizes.iter().sum::<usize>(), materials.quads.len());
     }
 
     #[test]
     fn replacement_keeps_names_and_rejects_bad_payloads() {
         let mut materials = Materials::new();
         let before = materials.keys();
-        let rows = materials.instances();
+        let rows = materials.instances(Kind::Opaque);
         let orange = [224u8, 138, 44, 255].repeat((TILE * TILE) as usize);
         materials.replace("lab:grass", TILE, TILE, &orange).unwrap();
         assert_eq!(materials.keys(), before);
-        assert_eq!(materials.instances(), rows);
+        assert_eq!(materials.instances(Kind::Opaque), rows);
 
         assert!(materials.replace("lab:grass", 4, 4, &orange).is_err());
         assert!(

@@ -53,8 +53,8 @@ async function bands(page, region) {
 test('a missing texture renders the diagnostic placeholder close up', async ({ page }) => {
   await page.goto('./#/materials')
   await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
-  await expect(page.locator('pre').last()).toContainText('lab:moss_brick')
-  await expect(page.locator('pre').first()).not.toContainText('lab:moss_brick')
+  await expect(page.getByTestId('missing')).toContainText('lab:moss_brick')
+  await expect(page.getByTestId('keys')).not.toContainText('lab:moss_brick')
   await page.getByRole('button', { name: '近景' }).click()
   const region = { x0: 0.42, x1: 0.58, y0: 0.32, y1: 0.68 }
   await expect.poll(async () => (await bands(page, region)).counts.magenta).toBeGreaterThan(20)
@@ -66,7 +66,7 @@ test('a missing texture renders the diagnostic placeholder close up', async ({ p
 test('replacing one texture keeps the texture index and block IDs stable', async ({ page }) => {
   await page.goto('./#/materials')
   await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
-  const listing = page.locator('pre').first()
+  const listing = page.getByTestId('keys')
   const before = await listing.textContent()
   expect(before).toContain('lab:grass')
   const canvas = page.getByRole('dialog').locator('canvas')
@@ -125,3 +125,80 @@ test('an oblique far view keeps adjacent materials from bleeding', async ({ page
   expect(counts.black).toBeGreaterThan(50)
   expect(unexpected).toEqual([])
 })
+
+test('the frame separates opaque, cutout and translucent queues', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await expect(page.getByTestId('plan')).toContainText(/Opaque.*Cutout.*Translucent/s)
+  await page.evaluate(() => {
+    const proto = globalThis.GPURenderPassEncoder.prototype
+    const draw = proto.draw
+    const counts = (globalThis.queueDraws = [])
+    proto.draw = function (vertices, instances, ...rest) {
+      if (vertices === 36) counts.push(instances)
+      return draw.call(this, vertices, instances, ...rest)
+    }
+  })
+  await page.getByRole('button', { name: '交叠' }).click()
+  await page.waitForFunction(() => globalThis.queueDraws.length >= 3)
+  const counts = await page.evaluate(() => globalThis.queueDraws.slice(-3))
+  expect(counts).toEqual([37, 1, 2])
+})
+
+test('leaves, glass and water overlap in a fixed screenshot', async ({ page }) => {
+  await page.goto('./#/materials')
+  await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
+  await page.getByRole('button', { name: '交叠' }).click()
+  const region = { x0: 0.44, x1: 0.56, y0: 0.38, y1: 0.72 }
+  const canvas = page.getByRole('dialog').locator('canvas')
+  await expect.poll(async () => (await composition(page, region)).green).toBeGreaterThan(20)
+  await canvas.screenshot({ path: 'dist/material/t03-overlap.png' })
+  const { green, blend, black, pureGlass, pureWater } = await composition(page, region)
+  expect(green).toBeGreaterThan(20)
+  expect(blend).toBeGreaterThan(20)
+  expect(black).toBeLessThan(10)
+  expect(pureGlass + pureWater).toBeLessThan(10)
+})
+
+/** Count leaf greens, composited blends, and unblended translucent pixels. */
+async function composition(page, region) {
+  const canvas = page.getByRole('dialog').locator('canvas')
+  const shot = await canvas.screenshot()
+  return page.evaluate(
+    async ({ base64, x0, x1, y0, y1 }) => {
+      const bitmap = await globalThis.createImageBitmap(
+        await (await fetch('data:image/png;base64,' + base64)).blob(),
+      )
+      const ctx = new globalThis.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+      ctx.drawImage(bitmap, 0, 0)
+      const pure = [
+        [47, 122, 51], // leaves
+        [32, 48, 72], // sky
+        [0, 0, 0],
+        [255, 255, 255],
+        [159, 216, 232], // glass
+        [47, 111, 208], // water
+        [79, 143, 63],
+        [93, 163, 76],
+        [124, 127, 136],
+        [106, 109, 118],
+        [255, 0, 255],
+      ]
+      const near = ([r, g, b], [pr, pg, pb]) =>
+        Math.abs(r - pr) < 25 && Math.abs(g - pg) < 25 && Math.abs(b - pb) < 25
+      const out = { green: 0, blend: 0, black: 0, pureGlass: 0, pureWater: 0 }
+      for (let y = Math.floor(y0 * bitmap.height); y < Math.ceil(y1 * bitmap.height); y += 2) {
+        for (let x = Math.floor(x0 * bitmap.width); x < Math.ceil(x1 * bitmap.width); x += 2) {
+          const pixel = Array.from(ctx.getImageData(x, y, 1, 1).data).slice(0, 3)
+          if (near(pixel, [47, 122, 51])) out.green++
+          else if (near(pixel, [0, 0, 0])) out.black++
+          else if (near(pixel, [159, 216, 232])) out.pureGlass++
+          else if (near(pixel, [47, 111, 208])) out.pureWater++
+          else if (!pure.some((tile) => near(pixel, tile))) out.blend++
+        }
+      }
+      return out
+    },
+    { base64: shot.toString('base64'), ...region },
+  )
+}
