@@ -1,9 +1,21 @@
 {
   "version": 1,
   "dimensions": [
-    { "id": "craftverse:surface", "algorithm": "Terrain", "bounds": [-1024, 3072] },
-    { "id": "craftverse:depths", "algorithm": "Cavern", "bounds": [-256, 256] },
-    { "id": "craftverse:frontier", "algorithm": "Islands", "bounds": [-256, 1024] }
+    {
+      "id": "craftverse:surface",
+      "algorithm": "Terrain",
+      "bounds": [-1024, 3072]
+    },
+    {
+      "id": "craftverse:depths",
+      "algorithm": "Cavern",
+      "bounds": [-256, 256]
+    },
+    {
+      "id": "craftverse:frontier",
+      "algorithm": "Islands",
+      "bounds": [-256, 1024]
+    }
   ],
   "biomes": [
     {
@@ -12,17 +24,57 @@
       "habitat": "Land",
       "weight": 1
     },
-    { "id": "craftverse:ash", "targets": ["craftverse:depths"], "habitat": "Cavern", "weight": 1 },
-    { "id": "craftverse:core", "targets": ["craftverse:frontier"], "habitat": "Sky", "weight": 1 }
+    {
+      "id": "craftverse:ash",
+      "targets": ["craftverse:depths"],
+      "habitat": "Cavern",
+      "weight": 1
+    },
+    {
+      "id": "craftverse:core",
+      "targets": ["craftverse:frontier"],
+      "habitat": "Sky",
+      "weight": 1
+    },
+    {
+      "id": "craftverse:stonelace",
+      "targets": ["craftverse:surface"],
+      "habitat": "Cave",
+      "weight": 1
+    },
+    {
+      "id": "craftverse:bluewater",
+      "targets": ["craftverse:surface"],
+      "habitat": "Ocean",
+      "weight": 1
+    },
+    {
+      "id": "craftverse:shelf",
+      "targets": ["craftverse:surface"],
+      "habitat": "Seafloor",
+      "weight": 1
+    }
   ],
   "templates": [
     {
       "id": "craftverse:standard",
       "start": "craftverse:home",
       "instances": [
-        { "id": "craftverse:home", "dimension": "craftverse:surface", "salt": 0 },
-        { "id": "craftverse:below", "dimension": "craftverse:depths", "salt": 162 },
-        { "id": "craftverse:beyond", "dimension": "craftverse:frontier", "salt": 947 }
+        {
+          "id": "craftverse:home",
+          "dimension": "craftverse:surface",
+          "salt": 0
+        },
+        {
+          "id": "craftverse:below",
+          "dimension": "craftverse:depths",
+          "salt": 162
+        },
+        {
+          "id": "craftverse:beyond",
+          "dimension": "craftverse:frontier",
+          "salt": 947
+        }
       ]
     }
   ]

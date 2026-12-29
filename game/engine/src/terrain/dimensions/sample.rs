@@ -1,0 +1,183 @@
+use super::{Algorithm, BiomeRule, Dimension, Habitat};
+use crate::{
+    coords::{Block, Local, SIDE, Section},
+    terrain::{Biome, Column, Material, Shore, WaterBody},
+    world::{SectionData, Voxel},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Environment {
+    pub habitat: Habitat,
+    pub temperature: i32,
+    pub moisture: i32,
+    pub elevation: i32,
+    pub depth: i32,
+    pub variation: i32,
+}
+
+#[derive(Debug)]
+pub struct Sample<'a> {
+    pub at: Block,
+    pub environment: Environment,
+    pub biome: Option<&'a BiomeRule>,
+    pub material: Option<Material>,
+}
+
+impl BiomeRule {
+    fn accepts(&self, e: Environment) -> bool {
+        (self.habitat == Habitat::Any || self.habitat == e.habitat)
+            && [
+                (self.temperature, e.temperature),
+                (self.moisture, e.moisture),
+                (self.depth, e.depth),
+                (self.elevation, e.elevation),
+                (self.variation, e.variation),
+            ]
+            .into_iter()
+            .all(|(range, v)| range.is_none_or(|[l, h]| (l..=h).contains(&v)))
+    }
+}
+
+impl<'a> Dimension<'a> {
+    pub(super) fn select(&self, at: Block, e: Environment) -> Option<&'a BiomeRule> {
+        let [x, y, z] = at.0;
+        let matches = || {
+            self.kind
+                .biomes
+                .iter()
+                .filter_map(|id| self.catalog.biomes.get(id))
+                .filter(|b| b.accepts(e))
+        };
+        let priority = matches().map(|b| b.priority).max()?;
+        let candidates = || matches().filter(|b| b.priority == priority);
+        let total: u64 = candidates().map(|b| u64::from(b.weight)).sum();
+        // One draw per habitat patch. No dependency on registry order or other dimensions.
+        let mut rank = self.generator.draw(
+            515 ^ y.div_euclid(64) as u64,
+            x.div_euclid(96),
+            z.div_euclid(96),
+        ) % total;
+        candidates().find(|b| {
+            if rank < u64::from(b.weight) {
+                true
+            } else {
+                rank -= u64::from(b.weight);
+                false
+            }
+        })
+    }
+
+    fn ground(&self, at: Block, c: Column) -> Sample<'a> {
+        let [x, y, z] = at.0;
+        let g = &self.generator;
+        let mut material = g.layer(c, at);
+        let cave = y <= c.height - 8 && material.is_none();
+        let water = material == Some(Material::Water);
+        let habitat = if cave {
+            Habitat::Cave
+        } else if water {
+            match c.body {
+                Some(WaterBody::Ocean) => Habitat::Ocean,
+                Some(WaterBody::Lake) => Habitat::Lake,
+                _ => Habitat::River,
+            }
+        } else if c.marine.is_some() {
+            Habitat::Seafloor
+        } else if let Some(shore) = c.shore {
+            if shore == Shore::Cliff {
+                Habitat::Cliff
+            } else {
+                Habitat::Beach
+            }
+        } else if c.island {
+            Habitat::Island
+        } else if c.surface == Material::Silt {
+            Habitat::Wetland
+        } else {
+            match c.climate.biome {
+                Biome::Snowfield => Habitat::Snow,
+                Biome::Alpine => Habitat::Alpine,
+                _ => Habitat::Land,
+            }
+        };
+        let span = i64::from(g.scales.biome_m);
+        let e = Environment {
+            habitat,
+            temperature: c.marine.map_or(c.climate.temperature, |m| m.surface),
+            moisture: c.climate.moisture,
+            elevation: y as i32,
+            depth: if cave {
+                (c.height - y) as i32
+            } else {
+                (c.water.unwrap_or(c.height) - c.height) as i32
+            },
+            variation: (g.field(501, x, z, span) * 1000.0) as i32,
+        };
+        let biome = self.select(at, e);
+        if y == c.height
+            && let Some(m) = biome.and_then(|b| b.surface)
+        {
+            material = Some(m);
+        }
+        Sample {
+            at,
+            material,
+            biome,
+            environment: e,
+        }
+    }
+
+    pub fn surface(&self, x: i64, z: i64) -> Option<Sample<'a>> {
+        if self.kind.algorithm != Algorithm::Terrain {
+            return None;
+        }
+        let c = self.generator.column(x, z);
+        let at = Block([x, c.height, z]);
+        self.contains(at).then(|| self.ground(at, c))
+    }
+
+    fn contains(&self, at: Block) -> bool {
+        (self.kind.bounds[0]..self.kind.bounds[1]).contains(&at.0[1])
+    }
+
+    pub fn sample(&self, at: Block) -> Option<Sample<'a>> {
+        if !self.contains(at) {
+            return None;
+        }
+        let [x, _, z] = at.0;
+        match self.kind.algorithm {
+            Algorithm::Terrain => Some(self.ground(at, self.generator.column(x, z))),
+            _ => None,
+        }
+    }
+
+    pub fn section(
+        &self,
+        section: Section,
+        map: impl Fn(Material) -> Voxel,
+    ) -> Option<SectionData> {
+        let [x0, y0, z0] = section.block(Local::new([0; 3])?)?.0;
+        let mut result = SectionData::default();
+        for dx in 0..SIDE {
+            for dz in 0..SIDE {
+                let (x, z) = (x0 + dx, z0 + dz);
+                let c = (self.kind.algorithm == Algorithm::Terrain)
+                    .then(|| self.generator.column(x, z));
+                for dy in 0..SIDE {
+                    let at = Block([x, y0 + dy, z]);
+                    if !self.contains(at) {
+                        continue;
+                    }
+                    let cell = match c {
+                        Some(col) => self.ground(at, col).material,
+                        None => self.sample(at).and_then(|s| s.material),
+                    };
+                    if let Some(m) = cell {
+                        result.set(at.split().1, Some(map(m)));
+                    }
+                }
+            }
+        }
+        Some(result)
+    }
+}

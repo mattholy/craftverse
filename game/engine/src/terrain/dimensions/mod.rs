@@ -25,6 +25,7 @@ pub enum Habitat {
     Lake,
     Wetland,
     Ocean,
+    Seafloor,
     Cave,
     Cavern,
     Sky,
@@ -201,3 +202,6 @@ impl Catalog {
 
 mod realm;
 pub use realm::{Dimension, Realm, Scope};
+
+mod sample;
+pub use sample::{Environment, Sample};
