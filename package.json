@@ -9,13 +9,15 @@
   "scripts": {
     "dev": "pnpm wasm && pnpm --filter @craftverse/client dev",
     "build": "cargo build --workspace --locked && pnpm wasm && pnpm --filter @craftverse/client build",
-    "check": "cargo check --workspace --locked",
+    "check": "pnpm check:js && cargo check --workspace --locked",
     "test": "cargo test --workspace --locked",
     "wasm": "node scripts/wasm.mjs",
     "preview": "pnpm --filter @craftverse/client preview",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write . && cargo fmt --all",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "types": "pnpm --filter @craftverse/client exec vue-tsc --noEmit",
+    "check:js": "pnpm types && pnpm lint && pnpm format:check"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
