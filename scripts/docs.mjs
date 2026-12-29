@@ -1,0 +1,76 @@
+import './baseline.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync, globSync, existsSync } from 'node:fs'
+import { dirname, resolve, basename } from 'node:path'
+import Ajv from 'ajv/dist/2020.js'
+import { marked } from 'marked'
+import GithubSlugger from 'github-slugger'
+
+const read = (file) => readFileSync(file, 'utf8')
+const json = (file) => JSON.parse(read(file))
+const ajv = new Ajv()
+const manifest = json('mod_sdk/examples/wind-brick/manifest.json')
+const validManifest = ajv.compile(json('mod_sdk/schemas/manifest.schema.json'))
+const validBlock = ajv.compile(json('mod_sdk/schemas/block.schema.json'))
+assert(validManifest(manifest), ajv.errorsText(validManifest.errors))
+function checkBlock(file, block) {
+  assert(validBlock(block), ajv.errorsText(validBlock.errors))
+  assert.equal(
+    block.id,
+    manifest.id + ':' + basename(file, '.json'),
+    'namespace or filename mismatch',
+  )
+}
+const blocks = globSync('mod_sdk/examples/wind-brick/data/blocks/*.json')
+assert(blocks.length)
+for (const file of blocks) {
+  const block = json(file)
+  checkBlock(file, block)
+  assert.throws(
+    () => checkBlock(file, { ...block, id: 'wrong:' + basename(file, '.json') }),
+    /namespace/,
+  )
+}
+
+const docs = globSync('**/*.md', {
+  exclude: [
+    'node_modules',
+    '**/node_modules',
+    'target',
+    'design',
+    '**/dist',
+    '.git',
+    'test-results',
+    'playwright-report',
+    'coverage',
+  ],
+})
+const anchors = new Map()
+const links = []
+for (const file of docs) {
+  const slugger = new GithubSlugger()
+  const ids = new Set()
+  anchors.set(resolve(file), ids)
+  marked.walkTokens(marked.lexer(read(file)), (token) => {
+    if (token.type === 'heading') ids.add(slugger.slug(token.text))
+    if (token.type === 'link' || token.type === 'image') links.push([file, token.href])
+  })
+}
+for (const [file, href] of links) {
+  if (/^(?:[a-z]+:|\/\/)/i.test(href)) continue
+  const [path, hash] = href.split('#')
+  const target = path
+    ? resolve(dirname(file), decodeURIComponent(path.split('?')[0]))
+    : resolve(file)
+  assert(existsSync(target), file + ' → ' + href)
+  if (hash && target.endsWith('.md'))
+    assert(anchors.get(target)?.has(decodeURIComponent(hash)), file + ' → ' + href)
+}
+console.log(
+  docs.length +
+    ' Markdown files, ' +
+    links.length +
+    ' links, ' +
+    blocks.length +
+    ' blocks; negative namespace rejected',
+)

@@ -20,3 +20,11 @@
 ## 浏览器接口
 
 pnpm wasm 使用仓库固定的 Rust 1.101.0 与 Node.js 24.24.0 生成 engine.wasm 和 engine.js。绑定通过标准 WebAssembly API 检查 cv_abi() 等于 1。变更导出签名或内存约定时同步升级两端的 ABI 号，重新生成并一起发布。修改 Rust 后重跑 pnpm dev。
+
+## 复验
+
+- 首次运行浏览器测试前执行 `pnpm exec playwright install chromium --only-shell`。Linux CI 加上 `--with-deps`。
+- `pnpm test:js` 验证启动与重试，`pnpm test:native` 验证原生引擎，`pnpm smoke` 依次在 `/` 与 `/craftverse/` 构建并运行 Chromium。失败记录在 test-results 下。
+- `pnpm check:docs` 检查公开文档、示例 Schema 和错误命名空间。示例通过静态检查不代表已能在游戏中加载。
+- `pnpm format` 统一格式。`pnpm check` 包括 JS、原生 Rust、WASM 与公开资料检查。
+- 可用 `CV_BASE=/craftverse/ pnpm build` 后执行 `CV_BASE=/craftverse/ pnpm preview`。深链接使用 `#/diagnostics`。浏览器检测结果仅代表当前环境。

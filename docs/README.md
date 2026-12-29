@@ -2,6 +2,8 @@
 
 ## 开发入口
 
+- [本地开发与验证](development.md)
+
 - [仓库结构与依赖方向](architecture.md)
 - [桌面浏览器、手柄与 B 站 Toy（规划中）](web-client.md)
 - [制作第一个纯数据 Mod](../mod_sdk/README.md)

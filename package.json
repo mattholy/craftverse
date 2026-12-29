@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm wasm && pnpm --filter @craftverse/client dev",
     "build": "cargo build --workspace --locked && pnpm wasm && pnpm --filter @craftverse/client build",
-    "check": "pnpm check:js && pnpm check:rust && pnpm check:wasm",
+    "check": "pnpm check:js && pnpm check:rust && pnpm check:wasm && pnpm check:docs",
     "test": "pnpm test:js && pnpm test:native && pnpm smoke",
     "wasm": "node scripts/wasm.mjs",
     "preview": "pnpm --filter @craftverse/client preview",
@@ -23,13 +23,17 @@
     "test:js": "pnpm --filter @craftverse/client exec vitest run",
     "test:native": "node scripts/native-test.mjs",
     "test:browser": "pnpm build && playwright test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "check:docs": "node scripts/docs.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
+    "ajv": "^8.21.0",
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
+    "github-slugger": "^2.0.0",
     "globals": "^17.15.1",
+    "marked": "^17.0.6",
     "prettier": "3.8.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.79.0",
