@@ -20,7 +20,7 @@ pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate, Wind};
 pub use geology::OreBand;
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
@@ -132,18 +132,24 @@ impl Generator {
                 surface: Material::Gravel,
             };
         }
-        let bank = self.region(x, z).map(|plan| plan.bank(x, z));
+        let bank = coast
+            .estuary()
+            .or_else(|| self.region(x, z).map(|plan| plan.bank(x, z)));
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
         let raw = self.relief(x, z);
         let height = match bank {
             Some(b) if b.distance <= 0.0 => b.bed,
-            Some(b) if b.distance < 600.0 => b.shape(raw, self.field(303, x, z, 72)).round() as i64,
-            _ => coast.grade(raw),
+            Some(b) if b.distance < 600.0 => {
+                b.shape(coast.grade(raw), self.field(303, x, z, 72)).round() as i64
+            }
+            _ => coast.grade(raw).round() as i64,
         };
         let climate = self.climate(x, z, height, bank.map_or(f64::INFINITY, |b| b.distance));
         Column {
             seabed: None,
-            shore: coast.shore(),
+            shore: coast
+                .shore()
+                .filter(|_| !bank.is_some_and(|b| b.distance <= b.plain)),
             island: coast.island,
             body: bank.filter(|b| b.distance <= 0.0).map(|b| {
                 if b.lake {

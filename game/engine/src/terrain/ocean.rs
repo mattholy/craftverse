@@ -7,15 +7,16 @@ pub enum WaterBody {
     River,
 }
 
-/// Coordinates in an archipelago, in unscaled metres. The outer margin
-/// is open water on all four sides. No flood fill depends on loaded chunks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shore {
     Beach,
     Cliff,
 }
 
+/// Coordinates in an archipelago, in unscaled metres. The outer margin
+/// is open water on all four sides. No flood fill depends on loaded chunks.
 pub(super) struct Coast {
+    pub to_mouth: f64,
     pub u: f64,
     pub v: f64,
     pub inland: f64,
@@ -46,13 +47,21 @@ impl Generator {
         let headland =
             820.0 - (u - u.clamp(radius - 9400.0, radius + 3400.0)).hypot(v - 4800.0) + warp * 0.12;
         let island = 1450.0 + warp * 0.18 - (u - 35200.0).hypot((v - 9600.0) * 1.3);
-        let inland = inland.max(headland).max(island);
+        // Flatten the estuary fan towards its common shoreline. Its headwaters
+        // run between two ranges, leaving closed catchments intact.
+        let fan = ((2500.0 - (v + 10240.0).abs()) / 2000.0).clamp(0.0, 1.0)
+            * ((u - 15000.0) / 3000.0).clamp(0.0, 1.0);
+        let to_mouth = radius - 1600.0 - u;
+        let inland = (inland * (1.0 - fan) + to_mouth * fan)
+            .max(headland)
+            .max(island);
         let cliff = ((self.field(404, x, z, 1600 * scale / 100) - 0.46) * 8.0).clamp(0.0, 1.0);
         Coast {
             u,
             v,
             inland,
-            cliff,
+            to_mouth,
+            cliff: cliff * (1.0 - fan),
             island: island >= 0.0,
         }
     }
@@ -69,13 +78,13 @@ impl Coast {
             })
     }
 
-    pub fn grade(&self, raw: f64) -> i64 {
+    pub fn grade(&self, raw: f64) -> f64 {
         // An enclosed salt flat can lie below sea level without an ocean connection.
         let depression = (1.0 - (self.u + 10240.0).hypot(self.v) / 760.0).max(0.0);
         let grade = raw * (1.0 - depression) - 28.0 * depression;
         let t = (self.inland / 800.0).min(1.0);
         let face = (self.inland / 16.0).min(1.0) * 44.0 * self.cliff;
-        (grade * t + face * (1.0 - t)).round() as i64
+        grade * t + face * (1.0 - t)
     }
 }
 
@@ -92,7 +101,7 @@ impl Generator {
     pub(super) fn seabed(&self, x: i64, z: i64, d: f64) -> (i64, Seabed) {
         use Seabed::*;
         if d < 900.0 {
-            return (-(d / 10.0).ceil() as i64, Shelf);
+            return (-(d / 10.0).ceil().max(2.0) as i64, Shelf);
         }
         // A shared oceanic field takes over completely before any tile edge.
         let scale = i64::from(self.scales.landform_percent);

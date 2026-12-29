@@ -93,3 +93,39 @@ fn ocean_transect_crosses_tiles_without_steps() {
     assert!(ranges[&Seabed::Ridge].0 < ranges[&Seabed::Basin].0);
     assert!(ranges[&Seabed::Trench].1 > ranges[&Seabed::Basin].1);
 }
+
+#[test]
+fn both_delta_arms_reach_sea_on_a_continuous_grade() {
+    for seed in 42..52 {
+        let g = Generator::new(seed);
+        let mouth = (24000..30000)
+            .find(|&x| g.column(x, -10240).body == Some(WaterBody::Ocean))
+            .unwrap()
+            - 1;
+        assert_eq!(g.column(mouth, -10240).water, None);
+        for sign in [-1, 1] {
+            let mut last = i64::MAX;
+            for d in (-32i64..=5600).rev() {
+                let z = -10240 + sign * (1200 - d).max(0) / 4;
+                let c = g.column(mouth - d, z);
+                assert!(c.height <= last);
+                assert_eq!(
+                    c.body,
+                    Some(if d < 0 {
+                        WaterBody::Ocean
+                    } else {
+                        WaterBody::River
+                    })
+                );
+                if d <= 0 {
+                    assert_eq!(c.water, Some(0));
+                }
+                if last != i64::MAX {
+                    assert!(c.water.unwrap() > last);
+                }
+                last = c.height;
+            }
+        }
+        println!("seed={seed} mouth={mouth} z=-10540/-9940");
+    }
+}

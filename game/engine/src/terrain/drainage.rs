@@ -104,3 +104,22 @@ impl Bank {
         eroded.min(floor + rise * 0.78).max(floor)
     }
 }
+
+impl super::ocean::Coast {
+    pub(super) fn estuary(&self) -> Option<Bank> {
+        let d = self.to_mouth;
+        let cross = (self.v + 10240.0).abs();
+        if d > 6210.0 || cross > 1000.0 {
+            return None;
+        }
+        let fork = (1200.0 - d).max(0.0) / 4.0;
+        let width = 10.0 + fork / 20.0;
+        let distance = (cross - fork).hypot((d - 5600.0).max(0.0)) - width;
+        (distance < 600.0).then_some(Bank {
+            distance,
+            lake: false,
+            bed: (d.min(5600.0) / 120.0).floor() as i64 - 2,
+            plain: 48.0,
+        })
+    }
+}
