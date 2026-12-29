@@ -260,10 +260,10 @@ impl FarCache {
 
     /// Returns false when `version` is older than the stored one.
     pub fn publish(&mut self, key: TileKey, version: u64, data: Vec<Sample>) -> bool {
-        if let Some((current, _)) = self.entries.get(&key) {
-            if version < *current {
-                return false;
-            }
+        if let Some((current, _)) = self.entries.get(&key)
+            && version < *current
+        {
+            return false;
         }
         self.entries.insert(key, (version, data));
         true

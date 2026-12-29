@@ -53,10 +53,11 @@ impl MeshCache {
         neighbors: [bool; 6],
         cell: impl Fn(Block) -> Cell,
     ) -> bool {
-        if let Some(cached) = self.entries.get(&origin) {
-            if cached.revision == revision && cached.neighbors == neighbors {
-                return false;
-            }
+        if let Some(cached) = self.entries.get(&origin)
+            && cached.revision == revision
+            && cached.neighbors == neighbors
+        {
+            return false;
         }
         let quads = section_mesh(origin, data, cell);
         self.entries.insert(
