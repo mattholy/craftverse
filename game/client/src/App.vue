@@ -12,7 +12,7 @@ const panel = ref<HTMLDialogElement>()
 const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
 function syncPanel() {
   if (location.hash === '#/diagnostics') panel.value?.showModal()
-  else panel.value?.close()
+  else if (panel.value?.open) panel.value.close()
 }
 onMounted(() => {
   syncPanel()

@@ -19,7 +19,8 @@
     "types": "pnpm --filter @craftverse/client exec vue-tsc --noEmit",
     "check:js": "pnpm types && pnpm lint && pnpm format:check",
     "check:rust": "cargo fmt --all -- --check && cargo check --locked --workspace --all-targets && cargo clippy --locked --workspace --all-targets -- -D warnings",
-    "check:wasm": "cargo check --locked -p craftverse-engine --target wasm32-unknown-unknown && cargo clippy --locked -p craftverse-engine --target wasm32-unknown-unknown -- -D warnings"
+    "check:wasm": "cargo check --locked -p craftverse-engine --target wasm32-unknown-unknown && cargo clippy --locked -p craftverse-engine --target wasm32-unknown-unknown -- -D warnings",
+    "test:js": "pnpm --filter @craftverse/client exec vitest run"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
