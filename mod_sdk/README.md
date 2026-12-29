@@ -21,6 +21,8 @@
 
 ## 静态检查
 
+发行样本解压后也可在 SDK 根目录执行 `python3 validate.py examples/wind-brick`。
+
 需要 Python 3 和支持 Draft 2020-12 的 jsonschema 4.18+。如未安装，可在虚拟环境中执行 `python3 -m pip install 'jsonschema>=4.18,<5'`。在 SDK 根目录运行以下命令，将第一行的 `examples/wind-brick` 换成 `my-mod` 即可检查自己的副本。
 
 ```sh
