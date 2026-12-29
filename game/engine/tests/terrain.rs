@@ -102,3 +102,52 @@ fn cave_crossings_and_ore_density_are_measured_in_host_rock() {
         .is_none()
     );
 }
+
+#[test]
+fn four_chunk_structure_has_one_owner_and_order_independent_fragments() {
+    use craftverse_engine::world::ChunkPos;
+    let g = Generator::new(42);
+    let owner = (-32..32)
+        .flat_map(|x| (-32..32).map(move |z| ChunkPos(x, z)))
+        .find_map(|p| {
+            g.ruins(p).into_iter().find(|r| {
+                r.owner() == p
+                    && [0, 2]
+                        .iter()
+                        .all(|&axis| r.center().0[axis].rem_euclid(16) < 3)
+            })
+        })
+        .unwrap();
+    let ChunkPos(x, z) = owner.owner();
+    let mut chunks = [
+        ChunkPos(x, z),
+        ChunkPos(x - 1, z),
+        ChunkPos(x, z - 1),
+        ChunkPos(x - 1, z - 1),
+    ];
+    let assemble = |order: [ChunkPos; 4]| {
+        let mut cells = std::collections::BTreeMap::new();
+        let mut owners = 0;
+        for pos in order {
+            let plans = g.ruins(pos);
+            assert!(plans.contains(&owner));
+            for plan in plans {
+                if plan == owner && plan.owner() == pos {
+                    owners += 1;
+                }
+                for (at, m) in plan.fragment(pos) {
+                    assert!(cells.insert(at, (plan, m)).is_none());
+                }
+            }
+        }
+        assert_eq!(owners, 1);
+        assert_eq!(
+            cells.values().filter(|(plan, _)| *plan == owner).count(),
+            65
+        );
+        cells
+    };
+    let forward = assemble(chunks);
+    chunks.reverse();
+    assert_eq!(forward, assemble(chunks));
+}

@@ -6,6 +6,8 @@ use crate::{
 };
 
 mod climate;
+mod structures;
+pub use structures::Ruin;
 mod geology;
 pub use climate::{Biome, Climate};
 pub use geology::OreBand;
@@ -14,6 +16,7 @@ pub const VERSION: u32 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
     Rock,
+    Masonry,
     Ore,
     Soil,
     Grass,
