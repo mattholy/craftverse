@@ -241,3 +241,80 @@ fn slab_top_and_empty_upper_half_across_signed_seam() {
         1.
     );
 }
+
+use craftverse_engine::physics::{Action, Actor, Rejection};
+
+#[test]
+fn rejected_interactions_leave_world_and_revision_unchanged() {
+    let (mut world, shapes, [stone, ..]) = scene();
+    let wall = Block([1, 1, 0]);
+    let back = Block([3, 1, 0]);
+    world
+        .edit([(wall, Some(stone)), (back, Some(stone))])
+        .unwrap();
+    let pos = ChunkPos(0, 0);
+    let rev = world.revision(pos);
+    let mut player = Actor {
+        body: actor(0, 0, 0),
+        eye_height: U + U / 2,
+        reach: 4.,
+    };
+    let east = [1., 0., 0.];
+    for (action, reason) in [
+        (Action::Dig(back), Rejection::WrongTarget),
+        (
+            Action::Place(Block([2, 1, 0]), stone),
+            Rejection::WrongTarget,
+        ),
+        (Action::Place(Block([0, 1, 0]), stone), Rejection::Overlap),
+    ] {
+        assert_eq!(
+            player.interact(&mut world, &shapes, east, action),
+            Err(reason)
+        );
+    }
+    player.reach = 0.49;
+    assert_eq!(
+        player.interact(&mut world, &shapes, east, Action::Dig(wall)),
+        Err(Rejection::Miss)
+    );
+    player.body = actor(15, 0, 0);
+    player.reach = 4.;
+    assert!(matches!(
+        player.interact(&mut world, &shapes, east, Action::Dig(Block([17, 1, 0]))),
+        Err(Rejection::Query(Error::World(_)))
+    ));
+    assert_eq!(world.revision(pos), rev);
+    for x in 0..=3 {
+        assert_eq!(
+            world.get(Block([x, 1, 0])).unwrap(),
+            (x % 2 == 1).then_some(stone)
+        );
+    }
+}
+
+#[test]
+fn dig_and_place_only_on_verified_face() {
+    let (mut world, shapes, [stone, slab, mist]) = scene();
+    let player = Actor {
+        body: actor(0, 0, 0),
+        eye_height: U + U / 2,
+        reach: 4.,
+    };
+    let front = Block([2, 1, 0]);
+    world
+        .edit([(front, Some(stone)), (Block([3, 1, 0]), Some(stone))])
+        .unwrap();
+    let act = |world: &mut World, action| player.interact(world, &shapes, [1., 0., 0.], action);
+    let dig = act(&mut world, Action::Dig(front)).unwrap();
+    assert_eq!(dig.changes[&front].after, None);
+    world.set(front, Some(mist)).unwrap();
+    assert_eq!(
+        act(&mut world, Action::Place(front, slab)),
+        Err(Rejection::Occupied)
+    );
+    world.set(front, None).unwrap();
+    let place = act(&mut world, Action::Place(front, slab)).unwrap();
+    assert_eq!(place.changes.len(), 1);
+    assert_eq!(world.get(front).unwrap(), Some(slab));
+}

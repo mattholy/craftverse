@@ -170,3 +170,6 @@ impl Space<'_> {
         })
     }
 }
+
+mod interaction;
+pub use interaction::{Action, Actor, Rejection};
