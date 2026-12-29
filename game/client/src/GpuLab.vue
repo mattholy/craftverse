@@ -11,6 +11,7 @@ let timeout: number
 const stage = ref<HTMLElement>()
 const angle = ref(32)
 const fullscreen = ref(false)
+const plan = ref('')
 const note = ref('')
 let dpi: MediaQueryList
 let observer: ResizeObserver
@@ -72,6 +73,7 @@ onMounted(async () => {
     const next = await open_scene(canvas.value)
     if (!canvas.value || error.value) return next.free()
     scene = next
+    plan.value = scene.dependencies()
     redraw()
   } catch (e) {
     error.value = String(e)
@@ -105,8 +107,24 @@ onBeforeUnmount(() => {
   </div>
   <p v-if="error" role="alert">{{ error }}。请检查图形加速，或返回主菜单。</p>
   <p v-else role="status">{{ ready ? '灯塔岛 · 已呈现' : '正在准备画面…' }}</p>
+  <details v-if="ready && !error">
+    <summary>渲染阶段 · 读取 → 写入</summary>
+    <pre>{{ plan }}</pre>
+  </details>
 </template>
 <style scoped>
+details {
+  margin-bottom: 18px;
+  color: #b6cbce;
+  font-size: 14px;
+}
+summary {
+  cursor: pointer;
+}
+pre {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
 .title,
 .controls,
 label {

@@ -108,3 +108,44 @@ test('DPR, zero size and fullscreen restore the drawing buffer', async ({ page }
   await page.getByRole('button', { name: '退出全屏' }).click()
   await expect.poll(size).toEqual(before)
 })
+
+test('frame dependencies and GPU resources follow scene lifetime', async ({ page }) => {
+  await page.addInitScript(() => {
+    const live = (globalThis.live = { devices: 0, buffers: 0, textures: 0 })
+    function track(resource, key) {
+      live[key]++
+      const destroy = resource.destroy.bind(resource)
+      resource.destroy = () => {
+        live[key]--
+        destroy()
+      }
+      return resource
+    }
+    const proto = globalThis.GPUAdapter.prototype
+    const request = proto.requestDevice
+    proto.requestDevice = async function (...args) {
+      const device = track(await request.apply(this, args), 'devices')
+      for (const [method, key] of [
+        ['createBuffer', 'buffers'],
+        ['createTexture', 'textures'],
+      ]) {
+        const create = device[method].bind(device)
+        device[method] = (...args) => track(create(...args), key)
+      }
+      return device
+    }
+  })
+  const counts = () => page.evaluate(() => globalThis.live)
+  await page.goto('./')
+  for (let i = 0; i < 5; i++) {
+    await page.goto('./#/gpu')
+    await expect(page.getByRole('status')).toContainText('已呈现')
+    await page.locator('summary').click()
+    await expect(page.locator('pre')).toContainText(
+      /Sky.*surface → sky.*Opaque.*sky \+ camera \+ blocks → color \+ depth.*Present.*color → display/s,
+    )
+    expect(await counts()).toEqual({ devices: 1, buffers: 2, textures: 1 })
+    await page.getByRole('button', { name: '返回' }).click()
+    await expect.poll(counts).toEqual({ devices: 0, buffers: 0, textures: 0 })
+  }
+})

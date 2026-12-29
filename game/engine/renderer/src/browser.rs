@@ -1,3 +1,4 @@
+use crate::graph::{FRAME, Pass, Stage, schedule};
 use crate::island::{Block, island};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
@@ -10,6 +11,8 @@ pub struct Scene {
     device: Device,
     queue: Queue,
     pipeline: RenderPipeline,
+    sky: RenderPipeline,
+    plan: Vec<Pass>,
     config: SurfaceConfiguration,
     depth: Option<Texture>,
     camera: Buffer,
@@ -20,6 +23,7 @@ pub struct Scene {
 
 #[wasm_bindgen]
 pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
+    let plan = schedule(&FRAME, &["surface", "blocks", "camera"])?;
     let instance = Instance::default();
     let surface = instance
         .create_surface(SurfaceTarget::Canvas(canvas))
@@ -40,38 +44,8 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
         .map_err(|e| format!("无法创建设备：{e}"))?;
     let scope = device.push_error_scope(ErrorFilter::Validation);
 
-    let shader = device.create_shader_module(include_wgsl!("scene.wgsl"));
-    let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some("lab geometry"),
-        layout: None,
-        vertex: VertexState {
-            module: &shader,
-            entry_point: Some("vertex"),
-            buffers: &[Some(VertexBufferLayout {
-                array_stride: size_of::<Block>() as u64,
-                step_mode: VertexStepMode::Instance,
-                attributes: &vertex_attr_array![0 => Float32x4, 1 => Float32x3],
-            })],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(FragmentState {
-            module: &shader,
-            entry_point: Some("fragment"),
-            targets: &[Some(config.format.into())],
-            compilation_options: Default::default(),
-        }),
-        primitive: Default::default(),
-        depth_stencil: Some(DepthStencilState {
-            format: DEPTH,
-            depth_write_enabled: Some(true),
-            depth_compare: Some(CompareFunction::Less),
-            stencil: Default::default(),
-            bias: Default::default(),
-        }),
-        multisample: Default::default(),
-        multiview_mask: None,
-        cache: None,
-    });
+    let pipeline = make_pipeline(&device, config.format, true);
+    let sky = make_pipeline(&device, config.format, false);
     let instances = island();
     let blocks = device.create_buffer_init(&util::BufferInitDescriptor {
         label: Some("island instances"),
@@ -101,6 +75,8 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
         device,
         queue,
         pipeline,
+        sky,
+        plan,
         config,
         depth: None,
         camera,
@@ -110,8 +86,62 @@ pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
     })
 }
 
+fn make_pipeline(device: &Device, format: TextureFormat, geometry: bool) -> RenderPipeline {
+    let shader = device.create_shader_module(if geometry {
+        include_wgsl!("scene.wgsl")
+    } else {
+        include_wgsl!("sky.wgsl")
+    });
+    let layout = [Some(VertexBufferLayout {
+        array_stride: size_of::<Block>() as u64,
+        step_mode: VertexStepMode::Instance,
+        attributes: &vertex_attr_array![0 => Float32x4, 1 => Float32x3],
+    })];
+    device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(if geometry { "opaque" } else { "sky" }),
+        layout: None,
+        vertex: VertexState {
+            module: &shader,
+            entry_point: Some("vertex"),
+            buffers: if geometry { &layout } else { &[] },
+            compilation_options: Default::default(),
+        },
+        fragment: Some(FragmentState {
+            module: &shader,
+            entry_point: Some("fragment"),
+            targets: &[Some(format.into())],
+            compilation_options: Default::default(),
+        }),
+        primitive: Default::default(),
+        depth_stencil: geometry.then_some(DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(CompareFunction::Less),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 #[wasm_bindgen]
 impl Scene {
+    pub fn dependencies(&self) -> String {
+        self.plan
+            .iter()
+            .map(|pass| {
+                format!(
+                    "{:?}    {} → {}",
+                    pass.stage,
+                    pass.reads.join(" + "),
+                    pass.writes.join(" + ")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
     pub fn draw(&mut self, width: u32, height: u32, degrees: f32) -> Result<(), JsValue> {
         if width == 0 || height == 0 {
             return Ok(());
@@ -164,24 +194,32 @@ impl Scene {
         };
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
+        for node in &self.plan {
+            let opaque = match node.stage {
+                Stage::Sky => false,
+                Stage::Opaque => true,
+                Stage::Present => {
+                    self.queue.submit([encoder.finish()]);
+                    self.queue.present(frame);
+                    return Ok(());
+                }
+            };
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                label: Some("lab frame"),
+                label: Some(if opaque { "opaque" } else { "sky" }),
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view: &view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
-                        load: LoadOp::Clear(Color {
-                            r: 0.14,
-                            g: 0.23,
-                            b: 0.34,
-                            a: 1.0,
-                        }),
+                        load: if opaque {
+                            LoadOp::Load
+                        } else {
+                            LoadOp::Clear(Color::BLACK)
+                        },
                         store: StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                depth_stencil_attachment: opaque.then_some(RenderPassDepthStencilAttachment {
                     view: &depth,
                     depth_ops: Some(Operations {
                         load: LoadOp::Clear(1.),
@@ -191,19 +229,27 @@ impl Scene {
                 }),
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.bindings, &[]);
-            pass.set_vertex_buffer(0, self.blocks.slice(..));
-            pass.draw(0..36, 0..self.count);
+            if opaque {
+                pass.set_pipeline(&self.pipeline);
+                pass.set_bind_group(0, &self.bindings, &[]);
+                pass.set_vertex_buffer(0, self.blocks.slice(..));
+                pass.draw(0..36, 0..self.count);
+            } else {
+                pass.set_pipeline(&self.sky);
+                pass.draw(0..3, 0..1);
+            }
         }
-        self.queue.submit([encoder.finish()]);
-        self.queue.present(frame);
-        Ok(())
+        Err("渲染计划缺少呈现阶段".into())
     }
 }
 
 impl Drop for Scene {
     fn drop(&mut self) {
+        if let Some(depth) = self.depth.take() {
+            depth.destroy();
+        }
+        self.camera.destroy();
+        self.blocks.destroy();
         self.device.destroy();
     }
 }
