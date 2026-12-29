@@ -11,15 +11,42 @@ const version = __BUILD__
 const commit = __SHA__ + (__DIRTY__ ? ' dirty' : '')
 const panel = ref<HTMLDialogElement>()
 const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
+async function recoverChunk(event: Event) {
+  event.preventDefault()
+  const key = 'cv-reloaded:' + commit + version
+  try {
+    const response = await fetch(import.meta.env.BASE_URL + 'version.json', { cache: 'no-store' })
+    const latest = await response.json()
+    if (
+      response.ok &&
+      (latest.version !== version || latest.sha !== __SHA__) &&
+      !sessionStorage.getItem(key)
+    ) {
+      sessionStorage.setItem(key, '1')
+      location.reload()
+      return
+    }
+  } catch {
+    /* Keep the running page usable offline. */
+  }
+  detail.value = '资源暂不可用，请刷新页面'
+  state.value = 'failed'
+}
+const inspecting = ref(false)
 function syncPanel() {
+  inspecting.value = location.hash === '#/diagnostics'
   if (location.hash === '#/diagnostics') panel.value?.showModal()
   else if (panel.value?.open) panel.value.close()
 }
 onMounted(() => {
+  window.addEventListener('vite:preloadError', recoverChunk)
   syncPanel()
   window.addEventListener('hashchange', syncPanel)
 })
-onUnmounted(() => window.removeEventListener('hashchange', syncPanel))
+onUnmounted(() => {
+  window.removeEventListener('vite:preloadError', recoverChunk)
+  window.removeEventListener('hashchange', syncPanel)
+})
 function dispatch({ action }: ActionInput) {
   if (action === 'retry') void start()
   if (action === 'inspect') location.hash = '/diagnostics'
@@ -47,7 +74,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
   </main>
   <dialog ref="panel" @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })">
     <h2>环境检测</h2>
-    <Diagnostics :build="detail" />
+    <Diagnostics v-if="inspecting" :build="detail" />
     <button @click="activate($event, 'back')">返回</button>
   </dialog>
 </template>

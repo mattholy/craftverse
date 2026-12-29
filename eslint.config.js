@@ -20,7 +20,11 @@ export default [
   ...vue.configs['flat/essential'],
   { languageOptions: { globals: globals.node }, rules: { 'no-undef': 'error' } },
   {
-    files: ['game/client/src/**/*.{ts,vue}'],
+    files: [
+      'game/client/src/**/*.{ts,vue}',
+      'scripts/performance.mjs',
+      'scripts/pages-rehearsal.mjs',
+    ],
     languageOptions: {
       globals: {
         ...globals.browser,
