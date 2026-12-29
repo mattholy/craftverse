@@ -6,3 +6,6 @@ publish.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+craftverse-simulation = { path = "simulation" }

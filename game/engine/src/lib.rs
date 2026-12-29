@@ -1,40 +1,7 @@
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[cfg(target_arch = "wasm32")]
-mod browser {
-    const BUILD: &str = match option_env!("CV_VERSION") {
-        Some(version) => version,
-        None => "local-dev",
-    };
-
-    const SHA: &str = match option_env!("GITHUB_SHA") {
-        Some(sha) => sha,
-        None => "unknown",
-    };
-    #[unsafe(no_mangle)]
-    pub extern "C" fn cv_sha_ptr() -> *const u8 {
-        SHA.as_ptr()
-    }
-    #[unsafe(no_mangle)]
-    pub extern "C" fn cv_sha_len() -> usize {
-        SHA.len()
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn cv_build_ptr() -> *const u8 {
-        BUILD.as_ptr()
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn cv_build_len() -> usize {
-        BUILD.len()
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn cv_abi() -> u32 {
-        1
-    }
-}
+mod browser;
 
 #[cfg(test)]
 mod tests {
@@ -43,4 +10,24 @@ mod tests {
         assert_eq!(super::VERSION, env!("CARGO_PKG_VERSION"));
         assert!(!super::VERSION.is_empty());
     }
+}
+
+pub use craftverse_simulation::{Scene, Simulation, Snapshot};
+
+/// Storage adapters load an existing scene without creating a replacement.
+pub trait SceneStore {
+    type Error;
+    fn load(&self) -> Result<Scene, Self::Error>;
+}
+
+/// Rendering consumes a copy and cannot mutate the simulation.
+pub trait Renderer {
+    type Error;
+    fn render(&mut self, snapshot: Snapshot) -> Result<(), Self::Error>;
+}
+
+/// Dropping the registration must detach callbacks and stop all host work.
+pub trait Host {
+    type Registration;
+    fn activate(&mut self) -> Self::Registration;
 }

@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "craftverse-engine"
 version = "0.1.0"
+dependencies = [
+ "craftverse-simulation",
+]
 
 [[package]]
 name = "craftverse-server"
@@ -12,3 +15,7 @@ version = "0.1.0"
 dependencies = [
  "craftverse-engine",
 ]
+
+[[package]]
+name = "craftverse-simulation"
+version = "0.1.0"

@@ -1,0 +1,5 @@
+[package]
+name = "craftverse-simulation"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true

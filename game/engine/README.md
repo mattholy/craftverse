@@ -1,6 +1,8 @@
 # Craftverse Engine
 
-此目录留给可复用的 Rust 体素引擎。第一阶段按以下边界组织实现。
+`craftverse-engine` 通过 `SceneStore` 加载场景，通过 `Renderer` 传递只读快照，由 `Host` 管理运行期间的回调与任务。浏览器 ABI 位于 `src/browser.rs`。独立的 `craftverse-simulation` 使用 `no_std`，当前只实现用于回放测试的环形轨道场景。
+
+后续按以下边界扩展。
 
 - **模拟核心**管理区块、实体、碰撞和固定时间步。支持无窗口、无 GPU 的服务器与测试环境。
 - **渲染器**使用 wgpu，消费世界变化记录，管理网格、材质和光影。渲染设置不影响模拟结果。
