@@ -47,4 +47,6 @@ pub use craftverse_simulation::coords;
 pub use render::RenderSnapshot;
 mod camera;
 pub use camera::Camera;
+pub use craftverse_simulation::bounds::WorldBounds;
 pub use craftverse_simulation::random;
+pub mod wire;

@@ -104,5 +104,6 @@ mod tests {
         );
     }
 }
+pub mod bounds;
 pub mod coords;
 pub mod random;
