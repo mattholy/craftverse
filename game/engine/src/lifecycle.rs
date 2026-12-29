@@ -1,4 +1,7 @@
-use crate::{EngineError, FixedClock, Host, Renderer, Scene, SceneStore, Simulation, Snapshot};
+use crate::{
+    EngineError, FixedClock, Host, RenderSnapshot, Renderer, Scene, SceneStore, Simulation,
+    Snapshot,
+};
 use crate::{Input, QueueError, input::Commands};
 
 pub struct Engine<H: Host> {
@@ -6,6 +9,7 @@ pub struct Engine<H: Host> {
     host: H,
     clock: FixedClock,
     commands: Commands,
+    previous: Option<Snapshot>,
 }
 
 enum State<R> {
@@ -22,6 +26,7 @@ impl<H: Host> Engine<H> {
     pub fn with_clock(host: H, clock: FixedClock) -> Self {
         Self {
             commands: Commands::default(),
+            previous: None,
             clock,
             host,
             state: State::Created,
@@ -36,7 +41,15 @@ impl<H: Host> Engine<H> {
     }
 
     pub fn render(&self, renderer: &mut impl Renderer) -> Result<(), EngineError> {
-        renderer.render(self.snapshot()?)
+        renderer.render(self.render_snapshot()?)
+    }
+
+    pub fn render_snapshot(&self) -> Result<RenderSnapshot, EngineError> {
+        let current = self.snapshot()?;
+        Ok(match self.previous {
+            Some(previous) => RenderSnapshot::interpolate(previous, current, self.clock.alpha()),
+            None => RenderSnapshot::interpolate(current, current, 1.0),
+        })
     }
 
     pub fn initialize(&mut self, scene: Scene) -> Result<(), EngineError> {
@@ -58,7 +71,9 @@ impl<H: Host> Engine<H> {
         }
         let report = self.clock.advance(elapsed);
         for _ in 0..report.steps {
+            let previous = self.snapshot()?;
             self.step()?;
+            self.previous = Some(previous);
         }
         Ok(report)
     }
@@ -82,6 +97,7 @@ impl<H: Host> Engine<H> {
         let State::Running(sim, _) = &mut self.state else {
             return Err(EngineError::InvalidTransition);
         };
+        self.previous = None;
         sim.step_with(self.commands.drain_tick(sim.snapshot().tick + 1));
         Ok(())
     }

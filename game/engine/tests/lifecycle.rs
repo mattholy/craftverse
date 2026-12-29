@@ -101,10 +101,10 @@ fn repeated_lifecycle_releases_callbacks_and_joins_workers() {
 
 #[test]
 fn device_failure_preserves_the_running_world_for_retry() {
-    use craftverse_engine::{Recovery, Renderer, Snapshot};
+    use craftverse_engine::{Recovery, RenderSnapshot, Renderer};
     struct Device(bool);
     impl Renderer for Device {
-        fn render(&mut self, _: Snapshot) -> Result<(), EngineError> {
+        fn render(&mut self, _: RenderSnapshot) -> Result<(), EngineError> {
             if self.0 {
                 Ok(())
             } else {

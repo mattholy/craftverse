@@ -21,7 +21,7 @@ pub trait SceneStore {
 
 /// Rendering consumes a copy and cannot mutate the simulation.
 pub trait Renderer {
-    fn render(&mut self, snapshot: Snapshot) -> Result<(), EngineError>;
+    fn render(&mut self, snapshot: RenderSnapshot) -> Result<(), EngineError>;
 }
 
 /// Dropping the registration must detach callbacks and stop all host work.
@@ -41,3 +41,6 @@ pub use clock::{FixedClock, FrameReport};
 mod input;
 pub use craftverse_simulation::{Input, Player};
 pub use input::QueueError;
+
+mod render;
+pub use render::RenderSnapshot;

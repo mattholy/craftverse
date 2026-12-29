@@ -37,6 +37,10 @@ impl FixedClock {
         self
     }
 
+    pub(crate) fn alpha(&self) -> f64 {
+        self.remainder as f64 / UNITS_PER_TICK as f64
+    }
+
     pub(crate) fn advance(&mut self, elapsed: Duration) -> FrameReport {
         let units = self.remainder + elapsed.as_nanos() * u128::from(self.tps.get());
         self.remainder = units % UNITS_PER_TICK;
