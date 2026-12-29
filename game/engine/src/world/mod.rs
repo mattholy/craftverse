@@ -21,3 +21,6 @@ pub use section::SectionData;
 
 mod chunk;
 pub use chunk::{Chunk, ChunkPos, PendingSave, Phase, World, WorldError};
+
+mod edit;
+pub use edit::{Change, Commit, Revision};

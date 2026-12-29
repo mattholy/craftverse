@@ -141,3 +141,79 @@ fn dirty_chunks_survive_save_failure_and_unload_only_after_confirmation() {
     assert_eq!(world.get(block), Ok(None));
     assert!(world.set(Block([-1, 3072, 16]), cell).is_err());
 }
+
+#[test]
+fn cross_chunk_transaction_preserves_bases_and_rolls_back_on_error() {
+    use craftverse_engine::{
+        coords::Section,
+        world::{Commit, Revision},
+    };
+    let mut world = World::default();
+    let (p, q) = (ChunkPos(-1, 0), ChunkPos(0, 0));
+    ready(&mut world, p);
+    ready(&mut world, q);
+    let a = Block([-1, 3, 5]);
+    let b = Block([0, 3, 5]);
+    let c = Block([1, 4, 5]);
+    let cell = Some(materials(1)[0]);
+    world.set(a, cell).unwrap();
+    for bad in [Block([32, 1, 1]), Block([0, -1025, 1])] {
+        assert!(world.edit([(a, None), (b, cell), (bad, cell)]).is_err());
+        assert_eq!(world.get(a), Ok(cell));
+        assert_eq!(world.get(b), Ok(None));
+        assert_eq!((world.revision(p), world.revision(q)), (Some(1), Some(0)));
+        assert_eq!(world.phase(q), Phase::Ready);
+    }
+    assert_eq!(
+        world.edit([(a, None), (a, cell), (b, None)]).unwrap(),
+        Commit::default()
+    );
+    let result = world.edit([(a, None), (b, cell), (c, cell)]).unwrap();
+    assert_eq!(
+        result.revisions[&p],
+        Revision {
+            base: 1,
+            current: 2
+        }
+    );
+    assert_eq!(
+        result.revisions[&q],
+        Revision {
+            base: 0,
+            current: 1
+        }
+    );
+    assert_eq!(result.changes[&a].before, cell);
+    assert_eq!(
+        result.affected,
+        [Section([-1, 0, 0]), Section([0, 0, 0])].into()
+    );
+    let result = world.edit([(b, None)]).unwrap();
+    assert_eq!(result.affected.len(), 2);
+    assert_eq!(result.revisions.len(), 1);
+    assert_eq!(world.revision(p), Some(2));
+    assert_eq!(world.revision(q), Some(2));
+}
+
+#[test]
+fn corners_only_invalidate_face_neighbors_inside_the_world() {
+    use craftverse_engine::coords::Section;
+    let mut world = World::default();
+    ready(&mut world, ChunkPos(0, 0));
+    let cell = Some(materials(1)[0]);
+    let commit = world.edit([(Block([0, -1024, 15]), cell)]).unwrap();
+    assert_eq!(
+        commit.affected,
+        [
+            Section([0, -64, 0]),
+            Section([-1, -64, 0]),
+            Section([0, -64, 1])
+        ]
+        .into()
+    );
+    let commit = world.edit([(Block([1, 15, 1]), cell)]).unwrap();
+    assert_eq!(
+        commit.affected,
+        [Section([0, 0, 0]), Section([0, 1, 0])].into()
+    );
+}

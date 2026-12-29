@@ -1,4 +1,4 @@
-use super::{Cell, SectionData};
+use super::{Cell, Change, Commit, Revision, SectionData};
 use crate::{WorldBounds, coords::Block};
 use std::collections::BTreeMap;
 
@@ -25,15 +25,20 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldError {
     OutOfBounds(Block),
+    RevisionExhausted(ChunkPos),
     WrongPhase(ChunkPos, Phase),
 }
 
 pub struct Chunk {
     phase: Phase,
+    revision: u64,
     sections: BTreeMap<i64, SectionData>,
 }
 
 impl Chunk {
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
     pub fn phase(&self) -> Phase {
         self.phase
     }
@@ -91,6 +96,7 @@ impl World {
             pos,
             Chunk {
                 phase: Phase::Requested,
+                revision: 0,
                 sections: BTreeMap::new(),
             },
         );
@@ -126,15 +132,48 @@ impl World {
         }
     }
 
+    pub fn revision(&self, pos: ChunkPos) -> Option<u64> {
+        self.chunks.get(&pos).map(Chunk::revision)
+    }
+
     pub fn set(&mut self, block: Block, value: Cell) -> Result<Cell, WorldError> {
-        let old = self.get(block)?;
-        if old != value {
+        let commit = self.edit([(block, value)])?;
+        Ok(commit.changes.get(&block).map_or(value, |c| c.before))
+    }
+
+    /// Last write wins. Complete all fallible validation before touching live chunks.
+    pub fn edit(
+        &mut self,
+        edits: impl IntoIterator<Item = (Block, Cell)>,
+    ) -> Result<Commit, WorldError> {
+        let mut commit = Commit::default();
+        for (block, after) in edits {
+            let before = self.get(block)?;
+            if before == after {
+                commit.changes.remove(&block);
+            } else {
+                commit.changes.insert(block, Change { before, after });
+            }
+        }
+        for &block in commit.changes.keys() {
+            let pos = ChunkPos::from(block);
+            let base = self.chunks[&pos].revision;
+            let current = base
+                .checked_add(1)
+                .ok_or(WorldError::RevisionExhausted(pos))?;
+            commit.revisions.insert(pos, Revision { base, current });
+            super::edit::invalidate(&mut commit.affected, self.bounds, block);
+        }
+        for (&block, change) in &commit.changes {
             self.chunks
                 .get_mut(&block.into())
                 .unwrap()
-                .put(block, value);
+                .put(block, change.after);
         }
-        Ok(old)
+        for (&pos, revision) in &commit.revisions {
+            self.chunks.get_mut(&pos).unwrap().revision = revision.current;
+        }
+        Ok(commit)
     }
 
     pub fn begin_save(&mut self, pos: ChunkPos) -> Result<PendingSave<'_>, WorldError> {

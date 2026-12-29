@@ -1,10 +1,10 @@
 //! Right-handed XYZ in blocks. +X east, +Y up, +Z south.
 pub const SIDE: i64 = 16;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Block(pub [i64; 3]);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Section(pub [i64; 3]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
