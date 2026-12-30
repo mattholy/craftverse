@@ -5,7 +5,7 @@ use super::{
 use crate::registry::{RegistrationError, Registry, Source, valid_name};
 use crate::terrain::dimensions::Catalog;
 use crate::{
-    mod_host::{Approval, Fault, Program, Signal},
+    mod_host::{Approval, Fault, PrivateState, Program, Signal},
     schedule::Sender,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -117,28 +117,16 @@ impl Active {
 
     /// Deliver only to the original locked recipient, even after a pack switch.
     pub fn dispatch(
-        &mut self,
+        &self,
         signal: &Signal,
         sender: &mut Sender<'_, Signal>,
+        private: &mut PrivateState,
     ) -> Result<(), Fault> {
         if !self.lock.packages.contains(&signal.target) {
             return Err(Fault::Inactive);
         }
         let program = self.scripts.get(&signal.target.id).ok_or(Fault::Inactive)?;
-        let timers = program.signal(sender.tick(), signal.value)?;
-        let batch = timers
-            .into_iter()
-            .map(|(delay, value)| {
-                (
-                    delay,
-                    Signal {
-                        target: signal.target.clone(),
-                        value,
-                    },
-                )
-            })
-            .collect();
-        sender.timers(batch).map_err(Fault::Queue)
+        program.dispatch(signal, sender, private)
     }
 
     fn replace(

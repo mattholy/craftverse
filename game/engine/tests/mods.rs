@@ -1,5 +1,5 @@
 use craftverse_engine::{
-    mod_host::{Approval, Fault, Signal},
+    mod_host::{Approval, Fault, PrivateState, Signal},
     packs::{Active, LoadError, Locked, Package, Profile, resolve},
     schedule::{Event, Scheduler},
 };
@@ -113,6 +113,7 @@ fn require_fresh_approval_on_capability_or_artifact_change_and_restore() {
     );
     denied(active.activate(&[collection, lib[0]], &roots("set")));
     assert_eq!(active.lock(), &old);
+    let mut private = PrivateState::default();
     let mut queue = Scheduler::new(1.try_into().unwrap(), 1);
     active
         .dispatch(
@@ -121,6 +122,7 @@ fn require_fresh_approval_on_capability_or_artifact_change_and_restore() {
                 value: 2,
             },
             &mut queue.sender(),
+            &mut private,
         )
         .unwrap();
     assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 1);
@@ -133,7 +135,7 @@ fn require_fresh_approval_on_capability_or_artifact_change_and_restore() {
                 panic!()
             };
             assert_eq!(signal.value, 1);
-            active.dispatch(&signal, sender).unwrap();
+            active.dispatch(&signal, sender, &mut private).unwrap();
         })
         .unwrap();
     load(&mut active, &BELL.replace("1.0.0", "1.1.0"), WAT, CAPS).unwrap();
@@ -142,7 +144,10 @@ fn require_fresh_approval_on_capability_or_artifact_change_and_restore() {
             let Event::Message(signal) = event else {
                 panic!()
             };
-            assert_eq!(active.dispatch(&signal, sender), Err(Fault::Inactive));
+            assert_eq!(
+                active.dispatch(&signal, sender, &mut private),
+                Err(Fault::Inactive)
+            );
         })
         .unwrap();
     assert_eq!(report.processed, 1);
@@ -167,6 +172,7 @@ fn enforce_limits_during_load_and_execution_then_resume() {
             })
         ));
     }
+    let mut private = PrivateState::default();
     let mut queue = Scheduler::new(32.try_into().unwrap(), 32);
     for (value, fault) in [
         (1, Fault::FuelLimit),
@@ -177,11 +183,18 @@ fn enforce_limits_during_load_and_execution_then_resume() {
             target: target.clone(),
             value,
         };
-        assert_eq!(active.dispatch(&signal, &mut queue.sender()), Err(fault));
+        assert_eq!(
+            active.dispatch(&signal, &mut queue.sender(), &mut private),
+            Err(fault)
+        );
         assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 0);
     }
     active
-        .dispatch(&Signal { target, value: 4 }, &mut queue.sender())
+        .dispatch(
+            &Signal { target, value: 4 },
+            &mut queue.sender(),
+            &mut private,
+        )
         .unwrap();
     assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 32);
     let report = queue
@@ -190,8 +203,135 @@ fn enforce_limits_during_load_and_execution_then_resume() {
                 panic!()
             };
             assert_eq!(signal.value, 0);
-            active.dispatch(&signal, sender).unwrap();
+            active.dispatch(&signal, sender, &mut private).unwrap();
         })
         .unwrap();
     assert_eq!((report.processed, report.pending), (32, 0));
+}
+
+const STATE: &str = include_str!("fixtures/state.wat");
+const STATE_CAPS: &[&str] = &["events", "schedule", "state"];
+
+fn read_back(active: &Active, target: &Locked, private: &mut PrivateState) -> u8 {
+    let mut queue = Scheduler::new(1.try_into().unwrap(), 1);
+    active
+        .dispatch(
+            &Signal {
+                target: target.clone(),
+                value: 0,
+            },
+            &mut queue.sender(),
+            private,
+        )
+        .unwrap();
+    assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 1);
+    let mut result = None;
+    queue
+        .step(|event, _| {
+            let Event::Message(signal) = event else {
+                panic!()
+            };
+            assert_eq!(signal.target, *target);
+            result = Some(signal.value);
+        })
+        .unwrap();
+    result.unwrap()
+}
+
+#[test]
+fn trap_or_full_queue_publishes_neither_timers_nor_writes() {
+    use craftverse_engine::schedule::ScheduleError;
+    let mut active = Active::default();
+    let manifest = BELL.replace(r#""schedule""#, r#""state","schedule""#);
+    denied(load(&mut active, BELL, STATE, CAPS));
+    denied(load(&mut active, &manifest, STATE, CAPS));
+    let target = load(&mut active, &manifest, STATE, STATE_CAPS).unwrap();
+    let mut private = PrivateState::default();
+    let mut queue = Scheduler::new(1.try_into().unwrap(), 1);
+    let signal = |value| Signal {
+        target: target.clone(),
+        value,
+    };
+    active
+        .dispatch(&signal(37), &mut queue.sender(), &mut private)
+        .unwrap();
+    for (value, fault) in [
+        (250, Fault::Trap),
+        (251, Fault::Queue(ScheduleError::Full)),
+        (252, Fault::InvalidSlot),
+        (253, Fault::InvalidSlot),
+        (254, Fault::InvalidCommand),
+        (255, Fault::FuelLimit),
+    ] {
+        assert_eq!(
+            active.dispatch(&signal(value), &mut queue.sender(), &mut private),
+            Err(fault)
+        );
+        assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 0);
+        assert_eq!(read_back(&active, &target, &mut private), 37);
+    }
+    assert_eq!(read_back(&active, &target, &mut PrivateState::default()), 0);
+    let upgraded = load(
+        &mut active,
+        &manifest.replace("1.0.0", "2.0.0"),
+        STATE,
+        STATE_CAPS,
+    )
+    .unwrap();
+    assert_eq!(
+        active.dispatch(
+            &Signal {
+                target: upgraded,
+                value: 0
+            },
+            &mut queue.sender(),
+            &mut private
+        ),
+        Err(Fault::StateMismatch)
+    );
+    load(&mut active, &manifest, STATE, STATE_CAPS).unwrap();
+    assert_eq!(read_back(&active, &target, &mut private), 37);
+}
+
+#[test]
+fn identical_modules_have_private_slots_per_package() {
+    let bell = BELL.replace(r#""schedule""#, r#""state","schedule""#);
+    let other = bell.replace("bell", "other");
+    let lib = [package(&bell), package(&other)];
+    let mut roots = roots("bell");
+    roots.insert("other".into(), "*".into());
+    let lock = resolve(&lib, &roots).unwrap();
+    let wasm = wat::parse_str(STATE).unwrap();
+    let grants: Vec<_> = lock
+        .packages
+        .iter()
+        .map(|package| Approval {
+            package,
+            wasm: &wasm,
+            capabilities: STATE_CAPS,
+        })
+        .collect();
+    let mut active = Active::default();
+    denied(active.restore_authorized(&lib, &lock, &Profile::default(), &grants[..1]));
+    active
+        .restore_authorized(&lib, &lock, &Profile::default(), &grants)
+        .unwrap();
+    let mut private = PrivateState::default();
+    let mut queue = Scheduler::new(1.try_into().unwrap(), 1);
+    for (target, value) in lock.packages.iter().zip([42, 87]) {
+        assert_eq!(read_back(&active, target, &mut private), 0);
+        active
+            .dispatch(
+                &Signal {
+                    target: target.clone(),
+                    value,
+                },
+                &mut queue.sender(),
+                &mut private,
+            )
+            .unwrap();
+    }
+    for (target, value) in lock.packages.iter().zip([42, 87]) {
+        assert_eq!(read_back(&active, target, &mut private), value);
+    }
 }

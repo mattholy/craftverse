@@ -240,3 +240,9 @@ pnpm test:browser
 - `assets/textures.json` 以稳定 ID 为键，值含 width、height（各 1 至 4096）及按行排列的 RGBA8 数组 rgba。资源包只能替换已有纹理。`layers().providers(id)` 依次给出默认和覆盖来源，最后一项生效，`textures()` 返回引擎纹理索引。
 - `config.json` 以稳定 ID 为键，值为布尔、数字或字符串。整合包和用户只能修改已声明的同类型键。`setting(key)` 同时给出值和来源。整合包只参与依赖解析和配置覆盖，不能注册内容或脚本。
 - 光影包必须提供 `effects.json`。同时只接受一个主光影，图校验与渲染器共用，`shader()` 返回来源和效果图。分辨率预算仍在渲染时检查。测试输入见[加载用例](tests/packs.rs)。
+
+## WASM Mod 宿主
+
+[实验性 ABI 1](../../mod_sdk/README.md#实验性-mod-abi-1) 仅用于内置样例。每个世界用自己的 `Session::mods` 和事件队列。权威宿主依次调用 `active.dispatch(&signal, sender, &mut session.mods)`，以调度器当前 tick 为准。启动事件由宿主构造，目标取自 `active.lock().packages`，后续在 `Scheduler::step` 内处理 `Event::Message`。失败返回结构化的 `mod_host::Fault`，由宿主决定是否停用该模块。
+
+存档格式 2 新增可选的 `mods` 字段。无私有状态时省略，原有存档仍可读。含此字段的存档需要新版读取器。状态和区块在同一代提交，待触发的调度器消息仅在内存中。导出分享副本时应移除私有数据。运行 `pnpm test:replay` 对比原生和 Node WASM，`tests/mod-host.spec.js` 另在浏览器中验证独立 Worker 终止和恢复。游戏安装入口尚未开放。

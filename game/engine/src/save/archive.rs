@@ -4,6 +4,7 @@ use super::{
 };
 use crate::{
     entities::{Entities, Snapshot},
+    mod_host::PrivateState,
     registry::StableId,
     terrain::dimensions::Catalog,
 };
@@ -37,6 +38,8 @@ struct Document {
     states: Vec<State>,
     #[serde(default)]
     travel: Vec<Travel>,
+    #[serde(default, skip_serializing_if = "PrivateState::is_empty")]
+    mods: PrivateState,
 }
 
 /// Checked world document. Semantic validation of generated terrain happens on load.
@@ -50,6 +53,9 @@ impl Archive {
 
     fn check(&self, catalog: &Catalog, installed: &[Extension]) -> Result<(), Error> {
         self.0.manifest.validate()?;
+        if !self.0.mods.valid(&self.0.manifest.extensions) {
+            return Err(Error::Invalid);
+        }
         for required in &self.0.manifest.extensions {
             let ns = &required.namespace;
             let mut candidates = installed.iter().filter(|e| e.namespace == *ns);
@@ -150,6 +156,7 @@ impl Archive {
             catalog: checksum(catalog.manifest().as_bytes()),
             states,
             travel: vec![],
+            mods: PrivateState::default(),
         });
         archive.check(catalog, installed)?;
         Ok(archive)

@@ -75,6 +75,7 @@ assert.deepEqual(mods.native, [
   ['2', 'Err(CommandLimit)', '0'],
   ['3', 'Ok(())', '32'],
   ['4', '32', '0'],
+  ['restored', '37'],
 ])
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)

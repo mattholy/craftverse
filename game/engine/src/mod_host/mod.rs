@@ -1,13 +1,17 @@
 //! Integer-only Mod ABI. Each invocation gets a fresh store and temporary outbox.
 use crate::{
     packs::{Locked, Script},
-    schedule::ScheduleError,
+    schedule::{ScheduleError, Sender},
 };
 use wasmi::{
     Caller, Config, EnforcedLimits, Engine, Error, Linker, Module, Store, StoreLimits,
     StoreLimitsBuilder, TrapCode, TypedFunc,
 };
 use wasmparser::{Parser, Payload};
+
+mod state;
+pub use state::PrivateState;
+use state::Slots;
 
 pub const ABI: i32 = 1;
 const MODULE_BYTES: usize = 256 * 1024;
@@ -23,6 +27,8 @@ pub enum Fault {
     InvalidModule,
     Abi,
     InvalidCommand,
+    StateMismatch,
+    InvalidSlot,
     ModuleLimit,
     FuelLimit,
     GrowthLimit,
@@ -40,6 +46,7 @@ impl wasmi::errors::HostError for Fault {}
 struct Frame {
     limits: StoreLimits,
     timers: Vec<(u64, u8)>,
+    slots: Slots,
 }
 
 fn schedule(mut caller: Caller<'_, Frame>, delay: i32, value: i32) -> Result<(), Error> {
@@ -50,6 +57,25 @@ fn schedule(mut caller: Caller<'_, Frame>, delay: i32, value: i32) -> Result<(),
         return Err(Error::host(Fault::CommandLimit));
     }
     caller.data_mut().timers.push((delay as u64, value as u8));
+    Ok(())
+}
+
+fn state_get(caller: Caller<'_, Frame>, index: i32) -> Result<i64, Error> {
+    caller
+        .data()
+        .slots
+        .get(index as usize)
+        .copied()
+        .ok_or_else(|| Error::host(Fault::InvalidSlot))
+}
+
+fn state_set(mut caller: Caller<'_, Frame>, index: i32, value: i64) -> Result<(), Error> {
+    let slot = caller
+        .data_mut()
+        .slots
+        .get_mut(index as usize)
+        .ok_or_else(|| Error::host(Fault::InvalidSlot))?;
+    *slot = value;
     Ok(())
 }
 
@@ -72,6 +98,7 @@ pub struct Signal {
 pub(crate) struct Program {
     module: Module,
     linker: Linker<Frame>,
+    state: bool,
 }
 
 impl Program {
@@ -86,7 +113,7 @@ impl Program {
         if matches.next().is_some()
             || requested.len() != grant.capabilities.len()
             || !requested.iter().all(|c| {
-                matches!(c.as_str(), "events" | "schedule")
+                matches!(c.as_str(), "events" | "schedule" | "state")
                     && grant.capabilities.contains(&c.as_str())
             })
             || !requested.iter().any(|c| c == "events")
@@ -118,19 +145,37 @@ impl Program {
             .set_max_stack_height(256 * 1024);
         let engine = Engine::new(&config);
         let module = Module::new(&engine, bytes).map_err(|_| Fault::InvalidModule)?;
+        let state = capabilities.contains(&"state");
+        let timers = capabilities.contains(&"schedule");
         for import in module.imports() {
-            if import.module() != "cv1"
-                || import.name() != "schedule"
-                || !capabilities.contains(&import.name())
-            {
+            let allowed = match (import.module(), import.name()) {
+                ("cv1", "schedule") => timers,
+                ("cv1", "state_get" | "state_set") => state,
+                _ => false,
+            };
+            if !allowed {
                 return Err(Fault::Denied);
             }
         }
         let mut linker = Linker::new(&engine);
-        linker
-            .func_wrap("cv1", "schedule", schedule)
-            .map_err(|_| Fault::Abi)?;
-        let program = Self { module, linker };
+        if timers {
+            linker
+                .func_wrap("cv1", "schedule", schedule)
+                .map_err(|_| Fault::Abi)?;
+        }
+        if state {
+            linker
+                .func_wrap("cv1", "state_get", state_get)
+                .map_err(|_| Fault::Abi)?;
+            linker
+                .func_wrap("cv1", "state_set", state_set)
+                .map_err(|_| Fault::Abi)?;
+        }
+        let program = Self {
+            module,
+            linker,
+            state,
+        };
         program.instantiate()?;
         Ok(program)
     }
@@ -148,6 +193,7 @@ impl Program {
             Frame {
                 limits,
                 timers: Vec::new(),
+                slots: Slots::default(),
             },
         );
         store.limiter(|frame| &mut frame.limits);
@@ -166,8 +212,43 @@ impl Program {
         Ok((store, handler))
     }
 
-    pub fn signal(&self, tick: u64, value: u8) -> Result<Vec<(u64, u8)>, Fault> {
+    pub(crate) fn dispatch(
+        &self,
+        signal: &Signal,
+        sender: &mut Sender<'_, Signal>,
+        private: &mut PrivateState,
+    ) -> Result<(), Fault> {
+        let owner = &signal.target;
+        let previous = if self.state {
+            private.read(owner)?
+        } else {
+            Slots::default()
+        };
+        let mut slots = previous;
+        let timers = self.signal(sender.tick(), signal.value, &mut slots)?;
+        let batch = timers
+            .into_iter()
+            .map(|(delay, value)| {
+                (
+                    delay,
+                    Signal {
+                        target: owner.clone(),
+                        value,
+                    },
+                )
+            })
+            .collect();
+        sender.timers(batch).map_err(Fault::Queue)?;
+        // No fallible work remains after queue publication.
+        if slots != previous {
+            private.publish(owner, slots);
+        }
+        Ok(())
+    }
+
+    fn signal(&self, tick: u64, value: u8, slots: &mut Slots) -> Result<Vec<(u64, u8)>, Fault> {
         let (mut store, handler) = self.instantiate()?;
+        store.data_mut().slots = *slots;
         handler
             .call(&mut store, (tick as i64, i32::from(value)))
             .map_err(|e| match e.as_trap_code() {
@@ -175,7 +256,9 @@ impl Program {
                 Some(TrapCode::GrowthOperationLimited) => Fault::GrowthLimit,
                 _ => e.downcast_ref::<Fault>().copied().unwrap_or(Fault::Trap),
             })?;
-        Ok(store.into_data().timers)
+        let frame = store.into_data();
+        *slots = frame.slots;
+        Ok(frame.timers)
     }
 }
 

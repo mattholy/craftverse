@@ -1,6 +1,7 @@
 use super::{Archive, Document, State};
 use crate::{
     entities::{Entities, EntityId},
+    mod_host::PrivateState,
     registry::{Palette, Registry, StableId},
     save::{
         ChunkImage, DimensionInfo, Encoding, Error, Extension, Manifest, Sections, Store, checksum,
@@ -57,6 +58,7 @@ pub struct Session<'a> {
     realm: Realm<'a>,
     instances: BTreeMap<StableId, InstanceState<'a>>,
     pub travel: Vec<Travel>,
+    pub mods: PrivateState,
 }
 
 impl<'a> Session<'a> {
@@ -96,6 +98,7 @@ impl<'a> Session<'a> {
             realm,
             instances,
             travel: vec![],
+            mods: PrivateState::default(),
         })
     }
 
@@ -190,6 +193,7 @@ impl<'a> Session<'a> {
             catalog: checksum(self.catalog.manifest().as_bytes()),
             states,
             travel: self.travel.clone(),
+            mods: self.mods.clone(),
         });
         archive.check(self.catalog, &self.extensions)?;
         store
@@ -254,6 +258,7 @@ impl Archive {
             manifest,
             states,
             travel,
+            mods,
             ..
         } = self.0;
         let generator = manifest.generator()?;
@@ -311,6 +316,7 @@ impl Archive {
             realm,
             instances,
             travel,
+            mods,
         };
         session.validate_travel()?;
         Ok(session)

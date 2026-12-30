@@ -33,6 +33,9 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
             shutil.copy(root / "mod_sdk" / entry, stage)
         (stage / "examples").mkdir(exist_ok=True)
         shutil.copy(root / "mod_sdk/examples/manifests.json", stage / "examples")
+        (stage / "examples/bell").mkdir()
+        for entry in ["manifest.json", "main.wat"]:
+            shutil.copy(root / "mod_sdk/examples/bell" / entry, stage / "examples/bell")
         for entry in ["schemas", "examples/wind-brick"]:
             for path in (root / "mod_sdk" / entry).rglob("*.json"):
                 output = stage / path.relative_to(root / "mod_sdk")
@@ -50,6 +53,8 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     assert json.loads((unpacked / "build.json").read_text()) == meta
     if sdk:
         assert (unpacked / "AGENTS.md").is_file()
+        for entry in ["manifest.json", "main.wat"]:
+            assert (unpacked / "examples/bell" / entry).read_bytes() == (root / "mod_sdk/examples/bell" / entry).read_bytes()
         subprocess.run([sys.executable, "validate.py", "examples/wind-brick"], cwd=unpacked, check=True)
     else:
         exe = unpacked / binary

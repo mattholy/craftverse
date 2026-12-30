@@ -13,6 +13,10 @@ const manifest = json('mod_sdk/examples/wind-brick/manifest.json')
 const validManifest = ajv.compile(json('mod_sdk/schemas/manifest.schema.json'))
 const validBlock = ajv.compile(json('mod_sdk/schemas/block.schema.json'))
 assert(validManifest(manifest), ajv.errorsText(validManifest.errors))
+assert(
+  validManifest(json('mod_sdk/examples/bell/manifest.json')),
+  ajv.errorsText(validManifest.errors),
+)
 const samples = json('mod_sdk/examples/manifests.json')
 for (const [group, cases] of Object.entries(samples)) {
   assert.deepEqual(

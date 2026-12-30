@@ -8,19 +8,28 @@ fn compile(source: &str) -> Result<Program, Fault> {
 #[test]
 fn event_arguments_and_checked_timers() {
     let bell = compile(BELL).unwrap();
-    assert_eq!(bell.signal(0, 8), Ok(vec![(1, 7)]));
-    assert_eq!(bell.signal(1, 0), Ok(vec![]));
+    assert_eq!(bell.signal(0, 8, &mut Slots::default()), Ok(vec![(1, 7)]));
+    assert_eq!(bell.signal(1, 0, &mut Slots::default()), Ok(vec![]));
     let tick = compile(&BELL.replace(
         "(then (call $schedule (i32.const 1)",
         "(then (call $schedule (i32.wrap_i64 (local.get $tick))",
     ))
     .unwrap();
-    assert_eq!(tick.signal(1200, 1), Ok(vec![(1200, 0)]));
+    assert_eq!(
+        tick.signal(1200, 1, &mut Slots::default()),
+        Ok(vec![(1200, 0)])
+    );
     for delay in [0, 1201, u64::MAX] {
-        assert_eq!(tick.signal(delay, 1), Err(Fault::InvalidCommand));
+        assert_eq!(
+            tick.signal(delay, 1, &mut Slots::default()),
+            Err(Fault::InvalidCommand)
+        );
     }
     let overflow = compile(&BELL.replace("i32.sub", "i32.add")).unwrap();
-    assert_eq!(overflow.signal(0, 255), Err(Fault::InvalidCommand));
+    assert_eq!(
+        overflow.signal(0, 255, &mut Slots::default()),
+        Err(Fault::InvalidCommand)
+    );
 }
 
 #[test]
@@ -47,4 +56,40 @@ fn reject_oversized_binary_before_decoding() {
         Program::compile(&vec![0; MODULE_BYTES + 1], &[]),
         Err(Fault::ModuleLimit)
     ));
+}
+
+#[test]
+fn saved_slots_require_a_unique_matching_extension() {
+    use crate::save::Extension;
+    let package = Locked {
+        id: "bell".into(),
+        version: "1.0.0".into(),
+        digest: "fixture".into(),
+        source: "local".into(),
+        gameplay: true,
+    };
+    let installed = [
+        Extension {
+            namespace: package.id.clone(),
+            version: package.version.clone(),
+            digest: package.digest.clone(),
+        },
+        Extension {
+            namespace: "other".into(),
+            version: "1.0.0".into(),
+            digest: "fixture".into(),
+        },
+    ];
+    let mut state = PrivateState::default();
+    state.publish(&package, [i64::MAX; 16]);
+    assert!(state.valid(&installed));
+    assert!(!state.valid(&installed[1..]));
+    let mut records = serde_json::to_value(&state).unwrap();
+    let record = records[0].clone();
+    records.as_array_mut().unwrap().push(record);
+    let duplicate: PrivateState = serde_json::from_value(records).unwrap();
+    assert!(!duplicate.valid(&installed));
+    let mut wrong = installed;
+    wrong[0].digest = "replaced".into();
+    assert!(!state.valid(&wrong));
 }
