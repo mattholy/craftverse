@@ -5,10 +5,11 @@ test.use({
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
-async function start(page) {
+async function start(page, peak = false) {
   await page.goto('./')
   await page.getByText('新建世界').click()
-  await page.getByLabel('种子').fill('42')
+  await page.getByLabel('种子').fill(peak ? '0' : '42')
+  if (peak) await page.getByLabel('优先在山峰出生').check()
   await page.getByText('创建', { exact: true }).click()
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
@@ -153,4 +154,65 @@ test('stream settles, releases on exit and cancels a second world during admissi
   await expect
     .poll(() => page.evaluate(() => globalThis.released))
     .toEqual([Array(5).fill(0), Array(5).fill(0)])
+})
+test('snow summit round trip converges after negative chunk seams and turns', async ({ page }) => {
+  test.setTimeout(90000)
+  await simulateLock(page)
+  const canvas = await start(page, true)
+  await canvas.click()
+  const coords = async () => (await canvas.getAttribute('data-eye')).split(',').map(Number)
+  const [x, y, z] = await coords()
+  expect(x).toBeLessThan(0)
+  expect(z).toBeLessThan(0)
+  expect(y).toBeGreaterThan(1200)
+  const settle = async () => {
+    await expect(canvas).toHaveAttribute('data-stream', '25,0,0,409600,25', { timeout: 25000 })
+    await expect
+      .poll(async () => (await canvas.getAttribute('data-render')).split(',').slice(1, 3), {
+        timeout: 25000,
+      })
+      .toEqual(['0', '0'])
+    const levels = (await canvas.getAttribute('data-render')).split(',').slice(4).map(Number)
+    expect(levels.reduce((a, b) => a + b, 0)).toBe(416)
+  }
+  await settle()
+  await page.screenshot({ path: 'dist/play/summit.png' })
+  await page.keyboard.press('f')
+  await page.keyboard.down('w')
+  await expect.poll(async () => (await coords())[0], { timeout: 25000 }).toBeGreaterThan(x + 36)
+  await page.keyboard.up('w')
+  await settle()
+  await page.screenshot({ path: 'dist/play/span.png' })
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementX: 1257 })),
+  )
+  await expect
+    .poll(async () => Number((await canvas.getAttribute('data-view')).split(',')[0]))
+    .toBeGreaterThan(3)
+  await page.keyboard.down('w')
+  await expect.poll(async () => (await coords())[0], { timeout: 25000 }).toBeLessThan(x + 3)
+  await page.keyboard.up('w')
+  await settle()
+  await page.screenshot({ path: 'dist/play/return.png' })
+})
+test('resolve elevated silhouettes from the foothills', async ({ page }) => {
+  await simulateLock(page)
+  const canvas = await start(page)
+  await canvas.click()
+  await page.keyboard.press('f')
+  await expect(canvas).toHaveAttribute('data-flying', 'true')
+  const y = async () => Number((await canvas.getAttribute('data-eye')).split(',')[1])
+  const initial = await y()
+  await page.keyboard.down('Space')
+  await expect.poll(y, { timeout: 15000 }).toBeGreaterThan(initial + 9)
+  await page.keyboard.up('Space')
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementY: -135 })),
+  )
+  await expect
+    .poll(async () => (await canvas.getAttribute('data-render')).split(',').slice(1, 3), {
+      timeout: 15000,
+    })
+    .toEqual(['0', '0'])
+  await page.screenshot({ path: 'dist/play/foothills.png' })
 })

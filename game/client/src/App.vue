@@ -256,7 +256,7 @@ footer {
   font: bold 14px monospace;
   letter-spacing: 0.12em;
 }
-i {
+header i {
   display: inline-block;
   width: 12px;
   height: 12px;
@@ -283,7 +283,7 @@ button:hover,
 button:focus-visible {
   background: #ffecbb;
 }
-span {
+main span {
   margin-left: 42px;
 }
 dialog {

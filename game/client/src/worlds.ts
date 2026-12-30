@@ -4,6 +4,7 @@ export interface World {
   name: string
   seed: string
   mode: 'creative' | 'survival'
+  peak?: boolean
   night: boolean
   folder?: FileSystemDirectoryHandle
 }
@@ -27,8 +28,8 @@ export async function root(world: World) {
     throw new Error('cv:worldRead')
   return folder
 }
-export function manifest({ id, name, seed, mode, night }: World) {
-  return JSON.stringify({ version: 1, id, name, seed, mode, night })
+export function manifest({ id, name, seed, mode, night, peak }: World) {
+  return JSON.stringify({ version: 1, id, name, seed, mode, night, peak })
 }
 export async function create(world: World) {
   const folder = await root(world)

@@ -25,7 +25,7 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export class Play {
-    constructor(seed: bigint, creative: boolean)
+    static spawn(seed: bigint, creative: boolean, peak: boolean): Play
     stream(): boolean
     pressure(): Uint32Array
     close(): Uint32Array
@@ -45,15 +45,14 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
-    terrain_blocks(world: Play): void
     first_person(
       w: number,
       h: number,
-      eye: Float32Array,
+      world: Play,
       selection: Float32Array,
       yaw: number,
       pitch: number,
-    ): void
+    ): Uint32Array
     valley(radius: number, lod: boolean): Uint32Array
     capture(width: number, height: number, frame: number): void
     mesh_bytes(): number
@@ -67,6 +66,7 @@ declare module '*/generated/gpu.js' {
     dependencies(): string
     free(): void
   }
+  export function open_play(canvas: HTMLCanvasElement): Promise<Scene>
   export function open_scene(canvas: HTMLCanvasElement): Promise<Scene>
   export class Materials {
     constructor()

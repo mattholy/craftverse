@@ -2,11 +2,16 @@ use crate::bloom::Bloom;
 use crate::graph::{FRAME, MATERIAL_FRAME, Pass, Stage, schedule};
 use crate::island::{Block, Island};
 use crate::material::{Kind, Materials, TILE};
+use crate::play::{
+    Play,
+    view::{Key, Patch},
+};
 use crate::{
     garden::{Garden, Instance as GardenFace},
     lighting::Shading,
 };
 use craftverse_engine::{benchmark, texture::mip_chain};
+use std::collections::BTreeMap;
 #[wasm_bindgen]
 pub fn workload() -> Vec<u32> {
     vec![
@@ -36,6 +41,8 @@ pub struct Scene {
     camera: Buffer,
     bindings: BindGroup,
     blocks: Option<Buffer>,
+    parts: BTreeMap<Key, (Buffer, u32)>,
+    visible: Vec<Key>,
     count: u32,
     terrain: Option<(Buffer, u32)>,
     day: f32,
@@ -43,15 +50,19 @@ pub struct Scene {
 
 #[wasm_bindgen]
 pub async fn open_scene(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
-    open(canvas, false).await
+    open(canvas, false, false).await
 }
 
 #[wasm_bindgen]
 pub async fn open_garden(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
-    open(canvas, true).await
+    open(canvas, true, false).await
 }
 
-async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue> {
+#[wasm_bindgen]
+pub async fn open_play(canvas: HtmlCanvasElement) -> Result<Scene, JsValue> {
+    open(canvas, false, true).await
+}
+async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Scene, JsValue> {
     let plan = schedule(&FRAME, &["surface", "blocks", "camera"])?;
     let instance = Instance::default();
     let surface = instance
@@ -73,8 +84,8 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
         .map_err(|e| format!("cv:device:{e}"))?;
     let scope = device.push_error_scope(ErrorFilter::Validation);
 
-    let pipeline = make_pipeline(&device, config.format, true, garden);
-    let sky = make_pipeline(&device, config.format, false, garden);
+    let pipeline = make_pipeline(&device, config.format, true, garden, play);
+    let sky = make_pipeline(&device, config.format, false, garden, play);
     let sunlight = garden.then(|| {
         let buffer = device.create_buffer(&BufferDescriptor {
             label: Some("daylight"),
@@ -124,6 +135,8 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
         camera,
         bindings,
         blocks: None,
+        parts: Default::default(),
+        visible: vec![],
         count: 0,
         terrain: None,
         day: 1.,
@@ -135,21 +148,28 @@ fn make_pipeline(
     format: TextureFormat,
     geometry: bool,
     garden: bool,
+    play: bool,
 ) -> RenderPipeline {
     let shader = device.create_shader_module(match (geometry, garden) {
         (true, true) => include_wgsl!("garden.wgsl"),
         (false, true) => include_wgsl!("garden_sky.wgsl"),
+        (true, false) if play => include_wgsl!("play.wgsl"),
+        (false, false) if play => include_wgsl!("day.wgsl"),
         (true, false) => include_wgsl!("scene.wgsl"),
         (false, false) => include_wgsl!("sky.wgsl"),
     });
     let layout = [Some(VertexBufferLayout {
-        array_stride: if garden {
+        array_stride: if play {
+            size_of::<Patch>()
+        } else if garden {
             size_of::<GardenFace>()
         } else {
             size_of::<Block>()
         } as u64,
         step_mode: VertexStepMode::Instance,
-        attributes: if garden {
+        attributes: if play {
+            &vertex_attr_array![0 => Float32x4, 1 => Float32x3, 2 => Float32x2]
+        } else if garden {
             &vertex_attr_array![0 => Float32x4, 1 => Float32x3, 2 => Float32x4]
         } else {
             &vertex_attr_array![0 => Float32x4, 1 => Float32x3]
@@ -194,10 +214,6 @@ impl Scene {
             });
     }
 
-    pub fn terrain_blocks(&mut self, world: &crate::play::Play) {
-        let blocks = world.blocks();
-        self.upload_instances(bytemuck::cast_slice(&blocks), blocks.len());
-    }
     pub fn upload(&mut self, world: &Island) -> Result<(), JsValue> {
         if self.sunlight.is_some() {
             return Err("cv:mesh".into());
@@ -299,12 +315,12 @@ impl Scene {
         &mut self,
         width: u32,
         height: u32,
-        eye: &[f32],
+        world: &mut Play,
         selection: &[f32],
         yaw: f32,
         pitch: f32,
-    ) -> Result<(), JsValue> {
-        let &[x, y, z] = eye else {
+    ) -> Result<Vec<u32>, JsValue> {
+        let &[x, y, z] = world.eye().as_slice() else {
             return Err("cv:scene".into());
         };
         let (sy, cy) = yaw.sin_cos();
@@ -320,7 +336,46 @@ impl Scene {
         };
         self.queue
             .write_buffer(&self.camera, 48, bytemuck::cast_slice(&highlight));
-        self.render(width, height, 0., None)
+        let pose = craftverse_engine::mesh::Pose {
+            origin: [x, y, z],
+            yaw,
+            pitch,
+            fov_y: 70f32.to_radians(),
+            aspect: width as f32 / height as f32,
+            near: 0.04,
+            far: 4096.,
+        };
+        let frame = world.frame(pose, height);
+        self.parts.retain(|&k, (buffer, _)| {
+            if world.keep(k) {
+                true
+            } else {
+                buffer.destroy();
+                false
+            }
+        });
+        let mut bytes = 0;
+        for (key, patches) in frame.upload {
+            let buffer = self.device.create_buffer_init(&util::BufferInitDescriptor {
+                label: Some("play terrain"),
+                contents: bytemuck::cast_slice(&patches),
+                usage: BufferUsages::VERTEX,
+            });
+            bytes += buffer.size() as u32;
+            if let Some((old, _)) = self.parts.insert(key, (buffer, patches.len() as u32)) {
+                old.destroy();
+            }
+        }
+        self.visible = frame.draw;
+        self.render(width, height, 0., None)?;
+        let mut stats = vec![
+            self.visible.len() as u32,
+            bytes,
+            frame.missing as u32,
+            self.parts.values().map(|(b, _)| b.size() as u32).sum(),
+        ];
+        stats.extend(frame.levels.map(|n| n as u32));
+        Ok(stats)
     }
 
     pub fn valley(&mut self, radius: u32, lod: bool) -> Result<Vec<u32>, JsValue> {
@@ -399,7 +454,7 @@ impl Scene {
                 texture_binding_view_dimension: None,
             }));
         }
-        let blocks = self.blocks.as_ref().ok_or("cv:scene")?;
+
         let depth = self
             .depth
             .as_ref()
@@ -468,11 +523,19 @@ impl Scene {
                     pass.set_vertex_buffer(0, buffer.slice(..));
                     pass.draw(0..6, 0..*count);
                 }
-                pass.set_vertex_buffer(0, blocks.slice(..));
-                pass.draw(
-                    0..if self.sunlight.is_some() { 6 } else { 36 },
-                    0..self.count,
-                );
+                if let Some(blocks) = &self.blocks {
+                    pass.set_vertex_buffer(0, blocks.slice(..));
+                    pass.draw(
+                        0..if self.sunlight.is_some() { 6 } else { 36 },
+                        0..self.count,
+                    );
+                } else {
+                    for k in &self.visible {
+                        let (buffer, count) = self.parts.get(k).ok_or("cv:mesh")?;
+                        pass.set_vertex_buffer(0, buffer.slice(..));
+                        pass.draw(0..6, 0..*count);
+                    }
+                }
             } else {
                 pass.set_pipeline(&self.sky);
                 if let Some((_, group)) = &self.sunlight {
@@ -492,6 +555,9 @@ impl Drop for Scene {
             depth.destroy();
         }
         if let Some((buffer, _)) = self.terrain.take() {
+            buffer.destroy();
+        }
+        for (buffer, _) in self.parts.values() {
             buffer.destroy();
         }
         self.camera.destroy();

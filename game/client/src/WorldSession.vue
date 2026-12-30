@@ -148,11 +148,10 @@ function tick(now: number) {
     flight = false
     remainder--
   }
-  if (host?.stream()) scene?.terrain_blocks(host)
+  host?.stream()
   for (const place of controls.takeEdits()) {
     if (host?.edit(yaw, pitch, place, slots.value[selected.value]!)) {
       edits++
-      scene?.terrain_blocks(host)
     }
   }
   draw()
@@ -211,7 +210,7 @@ function draw() {
     const target = host.target(yaw, pitch)
     el.dataset.target = target.join(',')
     el.dataset.edits = String(edits)
-    scene.first_person(w, h, eye, target, yaw, pitch)
+    el.dataset.render = scene.first_person(w, h, host, target, yaw, pitch).join(',')
     el.dataset.view = [yaw, pitch].join(',')
   } catch (e) {
     fail(e)
@@ -236,13 +235,16 @@ async function load() {
     await readWorld(props.world)
     signal.throwIfAborted()
     stage.value = 'spawn'
-    const next = await gpu.open_scene(canvas.value!)
+    const next = await gpu.open_play(canvas.value!)
     if (signal.aborted) return next.free()
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
-    host = new gpu.Play(BigInt(props.world.seed), props.world.mode === 'creative')
+    host = gpu.Play.spawn(
+      BigInt(props.world.seed),
+      props.world.mode === 'creative',
+      !!props.world.peak,
+    )
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
-    scene.terrain_blocks(host)
     clearTimeout(timer)
     stage.value = 'playing'
     if (document.hidden || !document.hasFocus()) pause()

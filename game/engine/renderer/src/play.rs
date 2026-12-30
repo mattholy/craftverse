@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+mod landmarks;
+pub mod view;
 mod window;
 const PALETTE: [(&str, u32); 11] = [
     ("grass", 0x86b956),
@@ -37,6 +39,8 @@ fn body(feet: Block) -> Aabb {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    landscape: view::Landscape,
+    home: ChunkPos,
     window: window::Window,
     world: World,
     generator: Generator,
@@ -52,13 +56,24 @@ pub struct Play {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
-    #[cfg_attr(target_arch = "wasm32", wasm_bindgen(constructor))]
     pub fn new(seed: u64, creative: bool) -> Self {
+        Self::spawn(seed, creative, false)
+    }
+    pub fn spawn(seed: u64, creative: bool, peak: bool) -> Self {
         let generator = Generator::new(seed);
         let (x, z) = (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
             .find(|&(x, z)| generator.column(x, z).water.is_none())
             .unwrap_or((8, 8));
+        let [x, z] = if peak {
+            (-4..=4)
+                .flat_map(|i| (-4..=4).map(move |j| (i, j)))
+                .find_map(|(i, j)| generator.range_plan(i, j))
+                .map(|r| r.summit.map(|a| a.div_euclid(SIDE) * SIDE + 8))
+                .unwrap_or([x, z])
+        } else {
+            [x, z]
+        };
         let c = generator.column(x, z);
         let feet = Block([x, c.water.unwrap_or(c.height) + 1, z]);
         let names =
@@ -67,6 +82,8 @@ impl Play {
         let mut shapes = Shapes::default();
         shapes.bind(ids[WATER], Shape::Empty);
         let mut host = Self {
+            home: feet.into(),
+            landscape: Default::default(),
             window: Default::default(),
             generator,
             world: World::new(Default::default()),
@@ -144,6 +161,9 @@ impl Play {
         else {
             return false;
         };
+        for &p in commit.revisions.keys() {
+            self.landscape.changed(p);
+        }
         for (&block, change) in &commit.changes {
             self.window
                 .journal
@@ -239,30 +259,6 @@ impl Play {
             opaque: true,
             state: None,
         }
-    }
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn blocks(&self) -> Vec<crate::island::Block> {
-        let mut out = Vec::new();
-        for &pos in &self.loaded {
-            for (y, data) in self.world.chunk(pos).unwrap().sections() {
-                for (local, v) in data.cells() {
-                    let b = Section([pos.0, y, pos.1]).block(local).unwrap();
-                    if !craftverse_engine::mesh::Face::ALL
-                        .iter()
-                        .any(|f| self.world.get(f.neighbor(b).unwrap()).ok() == Some(None))
-                    {
-                        continue;
-                    }
-                    let [x, y, z] = b.0.map(|a| a as f32 + 0.5);
-                    let [_, r, g, b] = PALETTE[v.id.index() as usize]
-                        .1
-                        .to_be_bytes()
-                        .map(|v| v as f32 / 255.);
-                    out.push([x, y, z, 1., r, g, b]);
-                }
-            }
-        }
-        out
     }
 }
 

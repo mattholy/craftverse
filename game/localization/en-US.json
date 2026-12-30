@@ -294,6 +294,7 @@
     "add": "Confirm import"
   },
   "play": {
+    "peak": "Prefer a mountain spawn",
     "grass": "Grass",
     "rock": "Rock",
     "soil": "Soil",

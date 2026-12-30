@@ -7,6 +7,7 @@ const name = ref(t('menu.default'))
 const seed = ref('')
 const mode = ref<World['mode']>('creative')
 const local = ref(true)
+const peak = ref(false)
 const night = ref(false)
 const busy = ref(false)
 const error = ref<Message['key']>()
@@ -26,6 +27,7 @@ async function submit() {
       seed: seed.value || String(crypto.getRandomValues(new BigUint64Array(1))[0]),
       mode: mode.value,
       night: night.value,
+      peak: peak.value || undefined,
     }
     if (!local.value) world.folder = await pick!({ mode: 'readwrite' })
     await create(world)
@@ -67,6 +69,7 @@ async function submit() {
           <option :value="false" :disabled="!pick">{{ t('menu.folder') }}</option>
         </select></label
       >
+      <label>{{ t('play.peak') }}<input type="checkbox" v-model="peak" /></label>
       <label>{{ t('menu.night') }}<input type="checkbox" v-model="night" /></label>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <div class="actions">

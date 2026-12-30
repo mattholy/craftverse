@@ -40,6 +40,7 @@ impl Play {
         }
         self.world.unload(pos).unwrap();
         self.loaded.remove(&pos);
+        self.landscape.changed(pos);
     }
 
     fn follow(&mut self, center: ChunkPos) {
@@ -98,6 +99,17 @@ impl Play {
                 set(Block([x, y, z]), Some(self.voxel(index)));
             }
         }
+        for part in self.landmarks(pos) {
+            let [x, y, z] = part.min;
+            let [w, h, d] = part.size;
+            for i in x..x + w {
+                for j in y..y + h {
+                    for k in z..z + d {
+                        set(Block([i, j, k]), Some(self.voxel(part.material)));
+                    }
+                }
+            }
+        }
         if let Some(edits) = self.window.journal.get(&pos) {
             for (&b, &value) in edits {
                 set(b, value);
@@ -107,6 +119,7 @@ impl Play {
         self.world.begin_generation(&ticket).unwrap();
         self.world.load_sections(&ticket, 0, sections).unwrap();
         self.loaded.insert(pos);
+        self.landscape.changed(pos);
     }
 }
 
@@ -166,6 +179,7 @@ impl Play {
         for pos in self.loaded.clone() {
             self.unload(pos);
         }
+        self.landscape = Default::default();
         self.window.center = None;
         self.window.journal.clear();
         self.pressure()
