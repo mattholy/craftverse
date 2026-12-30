@@ -1,0 +1,3 @@
+//! Transport-neutral contracts shared by the native and browser hosts.
+mod protocol;
+pub use protocol::*;

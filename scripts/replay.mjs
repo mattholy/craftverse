@@ -1,3 +1,4 @@
+import './network-replay.mjs'
 import { execFileSync } from 'node:child_process'
 import { wasmExample } from './wasm-example.mjs'
 import assert from 'node:assert/strict'

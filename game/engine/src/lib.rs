@@ -56,6 +56,7 @@ pub mod localization;
 pub mod mesh;
 pub mod mod_host;
 pub mod navigation;
+pub mod network;
 pub mod packs;
 pub mod physics;
 pub mod registry;
