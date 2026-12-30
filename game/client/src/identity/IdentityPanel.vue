@@ -2,6 +2,7 @@
 import { ref, shallowRef, onMounted } from 'vue'
 import { t, type Message } from '../i18n'
 import {
+  appearance,
   createIdentity,
   editIdentity,
   loadIdentities,
@@ -10,12 +11,14 @@ import {
   type Identity,
 } from './vault'
 import { preset, image, type Profile } from './art'
+import ExportPanel from './ExportPanel.vue'
+import { download } from './file'
 import ProfileCard from './ProfileCard.vue'
 import Portrait from './Portrait.vue'
 const emit = defineEmits<{ close: []; selected: [id: Identity] }>()
 const list = shallowRef<Identity[]>([])
 const active = shallowRef<Identity>()
-const page = ref<'list' | 'create' | 'edit'>('list')
+const page = ref<'list' | 'create' | 'edit' | 'export'>('list')
 const draft = ref<Profile>()
 const password = ref('')
 const confirm = ref('')
@@ -41,6 +44,10 @@ async function refresh() {
   if (active.value) emit('selected', active.value)
 }
 onMounted(() => run(refresh))
+function transfer() {
+  error.value = undefined
+  page.value = 'export'
+}
 function back() {
   if (busy.value) return
   error.value = undefined
@@ -104,6 +111,12 @@ async function upload(kind: 'skin' | 'avatar', event: Event) {
         <template v-if="active">
           <ProfileCard :id="active" />
           <div class="actions">
+            <button @click="transfer">
+              {{ t('identity.export') }}
+            </button>
+            <button class="quiet" @click="download('appearance.json', appearance(active))">
+              {{ t('identity.share') }}
+            </button>
             <button class="quiet" @click="edit(active)">{{ t('identity.edit') }}</button>
           </div>
         </template>
@@ -131,6 +144,7 @@ async function upload(kind: 'skin' | 'avatar', event: Event) {
           <button @click="edit()">{{ t('identity.new') }}</button>
         </div>
       </template>
+      <ExportPanel v-else-if="page === 'export' && active" :id="active" @close="page = 'list'" />
       <form v-else-if="draft" @submit.prevent="save">
         <label>{{ t('identity.name') }}<input v-model="draft.name" maxlength="32" /></label>
         <label

@@ -271,6 +271,13 @@
     "local": "Local password",
     "repeat": "Confirm password",
     "invalid": "Enter a nickname and check the password length and confirmation.",
-    "error": "Check your password and site storage permissions, then reopen identities and try again."
+    "error": "Check your password and site storage permissions, then reopen identities and try again.",
+    "export": "Export identity",
+    "share": "Share appearance only",
+    "risk": "This file contains your private key. Anyone with the file and its password can impersonate you. Use at least 10 characters and keep the password separate.",
+    "passphrase": "Export password",
+    "mismatch": "Enter matching passwords of at least 10 characters.",
+    "exportError": "Cannot unlock identity. Check the local password and profile.",
+    "download": "Confirm and download identity"
   }
 }

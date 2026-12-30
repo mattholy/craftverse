@@ -149,3 +149,11 @@ export async function storeIdentity(id: Identity, previous?: Identity) {
     return request
   })
 }
+
+export async function exportIdentity(id: Identity, password: string, passphrase: string) {
+  const data = await owner(id, password)
+  return (await seal(data, passphrase)).sealed
+}
+export function appearance(id: Identity) {
+  return JSON.stringify({ version: 1, ...profile(id.profile) })
+}
