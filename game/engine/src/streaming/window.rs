@@ -50,9 +50,10 @@ pub enum WindowError {
 
 #[derive(Debug)]
 pub struct Window {
-    pub(super) scope: Scope,
+    center: ChunkPos,
+    scope: Scope,
     active: BTreeSet<ChunkPos>,
-    pub(super) work: BTreeMap<Key, Priority>,
+    work: BTreeMap<Key, Priority>,
 }
 
 fn square(
@@ -150,6 +151,7 @@ impl View {
             },
         )?;
         Ok(Window {
+            center: self.center,
             scope,
             active,
             work,
@@ -166,5 +168,44 @@ impl Window {
     }
     pub fn work(&self) -> &BTreeMap<Key, Priority> {
         &self.work
+    }
+
+    /// Opt in when the host has section snapshots for mesh building.
+    pub fn with_meshes(self) -> Self {
+        self.with_mesh_radius(2)
+    }
+
+    /// Replace the mesh subwindow, clipped to the available detail sections.
+    /// The host may shrink it independently under pressure.
+    pub fn with_mesh_radius(mut self, radius: u16) -> Self {
+        self.work
+            .retain(|key, _| !matches!(key.layer, Layer::Mesh(_)));
+        let radius = u64::from(radius);
+        let meshes: Vec<_> = self
+            .work
+            .iter()
+            .filter_map(|(k, p)| {
+                let Layer::Section(y) = k.layer else {
+                    return None;
+                };
+                if k.pos
+                    .0
+                    .abs_diff(self.center.0)
+                    .max(k.pos.1.abs_diff(self.center.1))
+                    > radius
+                {
+                    return None;
+                }
+                Some((
+                    Key {
+                        layer: Layer::Mesh(y),
+                        ..k.clone()
+                    },
+                    *p,
+                ))
+            })
+            .collect();
+        self.work.extend(meshes);
+        self
     }
 }

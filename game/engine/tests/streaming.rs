@@ -527,3 +527,97 @@ fn abandoned_and_failed_jobs_stop_until_explicit_retry_or_new_input() {
     s.update(0, None).unwrap();
     assert_eq!(s.stats().reserved_bytes, 0);
 }
+
+#[test]
+fn independent_near_mesh_window_fits_and_drains_under_default_budget() {
+    let center = ChunkPos(-41, 17);
+    let make = || {
+        View { center, ..view() }
+            .window(
+                key(0, Layer::Horizon).scope,
+                0,
+                Radii::default(),
+                WindowLimits::default(),
+            )
+            .unwrap()
+    };
+    let w = make().with_meshes();
+    let meshes: Vec<_> = w
+        .work()
+        .keys()
+        .filter(|k| matches!(k.layer, Layer::Mesh(_)))
+        .collect();
+    assert_eq!(meshes.len(), 25);
+    assert!(
+        meshes
+            .iter()
+            .all(|k| k.pos.0.abs_diff(center.0) <= 2 && k.pos.1.abs_diff(center.1) <= 2)
+    );
+    assert_eq!(
+        make().with_meshes().with_mesh_radius(0).work().len(),
+        make().work().len() + 1
+    );
+    let expected = w.work().len();
+    assert_eq!(expected, 625 + 289 + 25);
+    let budget = Budget::default();
+    let mut s = Subscriptions::new(budget, 1024);
+    s.update(1, Some(w)).unwrap();
+    assert_eq!(
+        s.update(1, Some(make().with_mesh_radius(12))),
+        Err(Capacity::Bytes)
+    );
+    while let Some(t) = s.dispatch() {
+        assert!(s.finish(t, Box::new([1])));
+    }
+    assert_eq!((s.stats().ready, s.deferred()), (expected, 0));
+    assert!(s.stats().reserved_bytes <= budget.bytes);
+    s.update(1, None).unwrap();
+    assert_eq!(s.stats().reserved_bytes, 0);
+}
+
+#[test]
+fn mesh_budget_covers_a_fully_unmerged_translucent_section() {
+    use craftverse_engine::{
+        coords::{Local, Section},
+        mesh::section_mesh,
+        registry::Registry,
+        world::{SectionData, VOLUME, Voxel},
+    };
+    let ids = Registry::default()
+        .palette(&[
+            "test:a".to_string().try_into().unwrap(),
+            "test:b".to_string().try_into().unwrap(),
+        ])
+        .unwrap()
+        .1;
+    let mut data = SectionData::default();
+    for x in 0..16 {
+        for y in 0..16 {
+            for z in 0..16 {
+                data.set(
+                    Local::new([x, y, z]).unwrap(),
+                    Some(Voxel {
+                        id: ids[((x + y + z) % 2) as usize],
+                        opaque: false,
+                        state: None,
+                    }),
+                );
+            }
+        }
+    }
+    let faces = section_mesh(Section([0; 3]), &data, |_| None);
+    assert_eq!(faces.len(), 6 * VOLUME);
+    let words = size_of_val(faces.as_slice()).div_ceil(size_of::<i32>());
+    assert!(words * 4 > 1024 * 1024);
+    let k = key(0, Layer::Mesh(0));
+    let mut s = Stream::default();
+    for (rev, extra) in [(1, 0), (2, 1)] {
+        assert!(s.request(k.clone(), rev, view().priority(k.pos)));
+        let t = s.dispatch().unwrap();
+        assert_eq!(
+            s.finish(t, vec![0; words + extra].into_boxed_slice()),
+            extra == 0
+        );
+    }
+    assert_eq!(s.stats().reserved_bytes, 0);
+}

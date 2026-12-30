@@ -235,27 +235,3 @@ impl Subscriptions {
         self.reconcile();
     }
 }
-
-impl Window {
-    /// Opt in when the host has section snapshots for mesh building.
-    pub fn with_meshes(mut self) -> Self {
-        let meshes: Vec<_> = self
-            .work
-            .iter()
-            .filter_map(|(k, p)| {
-                let Layer::Section(y) = k.layer else {
-                    return None;
-                };
-                Some((
-                    Key {
-                        layer: Layer::Mesh(y),
-                        ..k.clone()
-                    },
-                    *p,
-                ))
-            })
-            .collect();
-        self.work.extend(meshes);
-        self
-    }
-}

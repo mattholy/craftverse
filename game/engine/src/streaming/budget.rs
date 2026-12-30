@@ -29,7 +29,11 @@ impl Layer {
     pub fn bytes(self) -> usize {
         match self {
             Self::Section(_) => crate::world::VOLUME * size_of::<i32>(),
-            Self::Mesh(_) => 1024 * 1024,
+            // At most six unmerged faces per occupied cell, including
+            // alternating transparent materials. Reserve a full quad per face.
+            Self::Mesh(_) => {
+                crate::world::VOLUME * crate::mesh::Face::ALL.len() * size_of::<crate::mesh::Quad>()
+            }
             Self::Horizon => (super::TILE_SIDE * super::TILE_SIDE) as usize * size_of::<i32>(),
         }
     }
