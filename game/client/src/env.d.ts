@@ -25,6 +25,7 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    first_person(w: number, h: number, eye: Float32Array, yaw: number, pitch: number): void
     valley(radius: number, lod: boolean): Uint32Array
     capture(width: number, height: number, frame: number): void
     mesh_bytes(): number

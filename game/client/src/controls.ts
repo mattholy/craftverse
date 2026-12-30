@@ -120,7 +120,7 @@ export class Controls {
 }
 
 // Attach only while gameplay owns the input surface. Dispose on menu entry.
-export function bindControls(target: Window, controls: Controls) {
+export function bindControls(target: Window, controls: Controls, ownsMouse = () => true) {
   const controller = new AbortController()
   const options = { signal: controller.signal }
   target.addEventListener(
@@ -131,9 +131,21 @@ export function bindControls(target: Window, controls: Controls) {
     options,
   )
   target.addEventListener('keyup', (e) => controls.key(e.code, false), options)
-  target.addEventListener('mousedown', (e) => controls.key('Mouse' + e.button, true), options)
-  target.addEventListener('mouseup', (e) => controls.key('Mouse' + e.button, false), options)
-  target.addEventListener('mousemove', (e) => controls.mouse(e.movementX, e.movementY), options)
+  target.addEventListener(
+    'mousedown',
+    (e) => ownsMouse() && controls.key('Mouse' + e.button, true),
+    options,
+  )
+  target.addEventListener(
+    'mouseup',
+    (e) => ownsMouse() && controls.key('Mouse' + e.button, false),
+    options,
+  )
+  target.addEventListener(
+    'mousemove',
+    (e) => ownsMouse() && controls.mouse(e.movementX, e.movementY),
+    options,
+  )
   target.addEventListener('blur', () => controls.reset(), options)
   return () => {
     controller.abort()

@@ -93,8 +93,8 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
         (buffer, group)
     });
     let camera = device.create_buffer(&BufferDescriptor {
-        label: Some("orbit camera"),
-        size: 16,
+        label: Some("camera"),
+        size: 64,
         usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -289,6 +289,27 @@ impl Scene {
     }
     pub fn draw(&mut self, width: u32, height: u32, degrees: f32) -> Result<(), JsValue> {
         self.render(width, height, degrees, None)
+    }
+
+    pub fn first_person(
+        &mut self,
+        width: u32,
+        height: u32,
+        eye: &[f32],
+        yaw: f32,
+        pitch: f32,
+    ) -> Result<(), JsValue> {
+        let &[x, y, z] = eye else {
+            return Err("cv:scene".into());
+        };
+        let (sy, cy) = yaw.sin_cos();
+        let (sp, cp) = pitch.sin_cos();
+        self.queue.write_buffer(
+            &self.camera,
+            16,
+            bytemuck::cast_slice(&[x, y, z, 1., cy, sy, cp, sp]),
+        );
+        self.render(width, height, 0., None)
     }
 
     pub fn valley(&mut self, radius: u32, lod: bool) -> Result<Vec<u32>, JsValue> {

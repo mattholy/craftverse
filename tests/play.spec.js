@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test'
+test.use({
+  launchOptions: {
+    channel: process.env.CV_EDGE ? 'msedge' : 'chromium',
+    args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
+  },
+})
+async function start(page) {
+  await page.goto('./')
+  await page.getByText('新建世界').click()
+  await page.getByLabel('种子').fill('42')
+  await page.getByText('创建', { exact: true }).click()
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  return page.locator('canvas')
+}
+test('first click captures, Escape releases, recapture keeps orientation', async ({ page }) => {
+  if (!process.env.CV_NATIVE_LOCK) await simulateLock(page)
+  const canvas = await start(page)
+  const view = () => canvas.getAttribute('data-view')
+  const locked = () => page.evaluate(() => !!globalThis.document.pointerLockElement)
+  const before = await view()
+  await canvas.click()
+  await expect.poll(locked).toBe(true)
+  expect(await view()).toBe(before)
+  await page.mouse.move(700, 460)
+  await expect.poll(view).not.toBe(before)
+  await page.keyboard.press('Escape')
+  await expect.poll(locked).toBe(false)
+  await expect(page.locator('.session')).toHaveAttribute('data-paused', 'true')
+  const stopped = await view()
+  await page.mouse.move(100, 80)
+  await canvas.click()
+  await expect.poll(locked).toBe(true)
+  expect(await view()).toBe(stopped)
+})
+
+// The macOS automation session can refuse lock even on a blank document.
+async function simulateLock(page) {
+  await page.addInitScript(() => {
+    const doc = globalThis.document
+    function change(element) {
+      Object.defineProperty(doc, 'pointerLockElement', { value: element, configurable: true })
+      doc.dispatchEvent(new Event('pointerlockchange'))
+    }
+    globalThis.Element.prototype.requestPointerLock = async function () {
+      change(this)
+    }
+    doc.exitPointerLock = () => change(null)
+  })
+}
+test('lock denial remains recoverable', async ({ page }) => {
+  await page.addInitScript(() => {
+    globalThis.Element.prototype.requestPointerLock = () => Promise.reject(new Error())
+  })
+  const canvas = await start(page)
+  await canvas.click()
+  await expect(page.getByRole('alert')).toContainText('再次点击')
+  await page.getByText('返回主菜单').click()
+  await expect(page.locator('.shelf')).toBeVisible()
+})

@@ -220,7 +220,7 @@
     "resources": "1 / 3 · 加载渲染资源",
     "world": "2 / 3 · 检查世界文件",
     "spawn": "3 / 3 · 生成出生区域",
-    "playing": "出生区域预览"
+    "playing": "第一人称视角"
   },
   "settings": {
     "title": "设置",
@@ -246,10 +246,11 @@
     "desktop": "Tab 切换 · Enter 确认",
     "pad": "方向键切换 · A / × 确认 · B / ○ 返回",
     "padEast": "方向键切换 · B / ○ 确认 · A / × 返回",
-    "padGame": "摇杆旋转 · Menu / Options 暂停",
-    "keysGame": "鼠标旋转 · Esc 暂停",
+    "padGame": "右摇杆转向 · Menu / Options 暂停",
+    "keysGame": "点击画面控制视角 · Esc 释放鼠标并暂停",
     "pause": "暂停",
-    "resume": "继续"
+    "resume": "继续",
+    "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。"
   },
   "identity": {
     "title": "本地身份",

@@ -3,7 +3,12 @@ struct Vertex {
     @location(0) color: vec3f,
 }
 
-@group(0) @binding(0) var<uniform> camera: vec4f;
+struct View {
+    orbit: vec4f,
+    eye: vec4f,
+    rotation: vec4f,
+}
+@group(0) @binding(0) var<uniform> view: View;
 
 @vertex fn vertex(@builtin(vertex_index) id: u32,
                   @location(0) block: vec4f, @location(1) tint: vec3f) -> Vertex {
@@ -13,13 +18,23 @@ struct Vertex {
     let uv = vec2f(f32(corner & 1u), f32(corner >> 1u)) - 0.5;
     let side = f32(face & 1u) - 0.5;
     let axes = array(vec3f(side, uv), vec3f(uv.x, side, uv.y), vec3f(uv, side));
+    let camera = view.orbit;
+    let light = array(0.85, 0.63, 0.45, 1.0, 0.71, 0.91);
+    if view.eye.w > 0 {
+        let d = block.xyz + axes[face / 2u] * block.w - view.eye.xyz;
+        let r = view.rotation;
+        let forward = dot(d.xz, r.xy);
+        let right = dot(d.xz, vec2f(-r.y, r.x));
+        let up = d.y*r.z - forward*r.w;
+        let depth = forward*r.z + d.y*r.w;
+        return Vertex(vec4f(vec2f(right*camera.z/camera.w, up)*1.428148, depth-0.04, depth), tint * light[face]);
+    }
     let p = block.xyz + axes[face / 2u] * block.w - vec3f(0, 3.5, 0);
     // Orthographic orbit. Larger camera-space z is nearer, WebGPU depth is 0..1.
     let x = dot(p.xz, vec2f(camera.x, -camera.y));
     let z = dot(p.xz, camera.yx);
     let y = p.y * 0.8660254 - z * 0.5;
     let depth = p.y * 0.5 + z * 0.8660254;
-    let light = array(0.85, 0.63, 0.45, 1.0, 0.71, 0.91);
     return Vertex(vec4f(vec2f(x, y) * camera.zw, 0.5 - depth / 40.0, 1),
                   tint * light[face]);
 }

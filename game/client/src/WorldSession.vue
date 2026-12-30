@@ -18,23 +18,54 @@ const life = new AbortController()
 const { signal } = life
 let scene: Scene | undefined
 let timer = 0
-let angle = 32
+const locked = ref(false)
+const lockError = ref(false)
+let yaw = 0
+let pitch = -0.48
+let previous = 0
+const eye = new Float32Array([0, 5.12, 0])
+function ownsMouse() {
+  return document.pointerLockElement === canvas.value
+}
+async function capture() {
+  if (stage.value !== 'playing' || signal.aborted || ownsMouse()) return
+  if (paused.value) resume()
+  lockError.value = false
+  try {
+    await canvas.value!.requestPointerLock()
+    if (signal.aborted && document.pointerLockElement) document.exitPointerLock()
+  } catch {
+    lockError.value = true
+  }
+}
+function lockChanged() {
+  const wasLocked = locked.value
+  locked.value = ownsMouse()
+  if (locked.value) {
+    controls.suspend()
+    if (paused.value) document.exitPointerLock()
+  } else if (wasLocked) pause()
+}
 const paused = ref(false)
 const controls = new Controls(props.settings)
 let dispose: (() => void) | undefined
 let frame = 0
 function stop() {
+  if (ownsMouse()) document.exitPointerLock()
   cancelAnimationFrame(frame)
   dispose?.()
   dispose = undefined
   controls.suspend()
 }
-function tick() {
+function tick(now: number) {
   if (signal.aborted || paused.value) return
-  const { movement, look } = controls.poll(navigator)
-  const turn = movement[0] * 0.01 + look[0] * 0.02
-  if (turn) {
-    angle += turn
+  const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
+  previous = now
+  const { look } = controls.poll(navigator)
+  const factor = controls.source === 'gamepad' ? dt * 0.028 : 0.0025
+  if (look[0] || look[1]) {
+    yaw = (yaw + look[0] * factor) % (2 * Math.PI)
+    pitch = Math.max(-1.56, Math.min(1.56, pitch - look[1] * factor))
     draw()
   }
   if (!signal.aborted) frame = requestAnimationFrame(tick)
@@ -48,7 +79,8 @@ function resume() {
   if (signal.aborted) return
   paused.value = false
   controls.suspend()
-  dispose = bindControls(window, controls)
+  previous = performance.now()
+  dispose = bindControls(window, controls, ownsMouse)
   frame = requestAnimationFrame(tick)
 }
 function toggle() {
@@ -77,7 +109,8 @@ function draw() {
   if (el.width !== w) el.width = w
   if (el.height !== h) el.height = h
   try {
-    scene.draw(w, h, angle)
+    scene.first_person(w, h, eye, yaw, pitch)
+    el.dataset.view = [yaw, pitch].join(',')
   } catch (e) {
     fail(e)
   }
@@ -123,6 +156,14 @@ async function load() {
 }
 onMounted(() => {
   const { signal } = screen
+  document.addEventListener('pointerlockchange', lockChanged, { signal })
+  document.addEventListener(
+    'pointerlockerror',
+    () => {
+      lockError.value = true
+    },
+    { signal },
+  )
   window.addEventListener('pagehide', leave, { signal })
   window.addEventListener('cv-pause', toggle, { signal })
   window.addEventListener('blur', pause, { signal })
@@ -137,7 +178,10 @@ onMounted(() => {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.code === 'Escape' && !e.repeat) toggle()
+      if (e.code === 'Escape' && !e.repeat) {
+        if (ownsMouse()) document.exitPointerLock()
+        else toggle()
+      }
     },
     { signal },
   )
@@ -149,12 +193,24 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <canvas ref="canvas" :class="{ night: world.night }" :aria-label="world.name"></canvas>
-  <div class="session" :data-stage="error ? 'failed' : stage" :data-paused="paused">
+  <canvas
+    ref="canvas"
+    @click="capture"
+    @contextmenu.prevent
+    :class="{ night: world.night }"
+    :aria-label="world.name"
+  ></canvas>
+  <div
+    v-show="!locked || paused || error"
+    class="session"
+    :data-stage="error ? 'failed' : stage"
+    :data-paused="paused"
+  >
     <strong>{{ world.name }}</strong>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
     <template v-if="!error && stage === 'playing'">
+      <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
       <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
       <button class="quiet" @click="toggle">
         {{ t(paused ? 'settings.resume' : 'settings.pause') }}
