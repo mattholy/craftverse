@@ -177,3 +177,148 @@ fn failed_stages_keep_old_registry_and_selection() {
         .unwrap();
     assert_preserved(&active);
 }
+
+use craftverse_engine::packs::{Origin, Profile};
+
+const KEY: &str = "workshop:wind_brick";
+const TILE: Source = Source {
+    path: "assets/textures.json",
+    json: r#"{"workshop:wind_brick":{"width":1,"height":1,"rgba":[1,0,0,255]}}"#,
+};
+const SETTING: Source = Source {
+    path: "config.json",
+    json: r#"{"workshop:volume":3}"#,
+};
+const SEA: &str = r#"{"format":1,"type":"resource","id":"sea","name":"Sea","version":"1.0.0","dependencies":{"workshop":"*"}}"#;
+const KIT: &str = r#"{"format":1,"type":"modpack","id":"kit","name":"Kit","version":"1.0.0","dependencies":{"sea":"*"}}"#;
+const GLOW: &str = r#"{"format":1,"type":"shader","id":"glow","name":"Glow","version":"1.0.0","graph":"effects.json"}"#;
+const FX: Source = Source {
+    path: "effects.json",
+    json: r#"{"passes":[{"op":"bloom","input":"color","output":"glow"}]}"#,
+};
+
+#[test]
+fn profile_priorities_and_unload_reveal_real_pixels_and_origins() {
+    let mut active = Active::default();
+    let blue = SEA.replace("sea", "blue");
+    let sea = [Source {
+        json: &TILE.json.replace("[1,", "[2,"),
+        ..TILE
+    }];
+    let sky = [Source {
+        json: &TILE.json.replace("[1,", "[3,"),
+        ..TILE
+    }];
+    let kit = [Source {
+        json: r#"{"workshop:volume":7}"#,
+        ..SETTING
+    }];
+    let lib = [
+        with_files(WIND, &[BRICK, TILE, SETTING]),
+        with_files(SEA, &sea),
+        with_files(&blue, &sky),
+        with_files(KIT, &kit),
+        with_files(GLOW, &[FX]),
+    ];
+    let mut profile = Profile {
+        priority: vec!["sea".into(), "blue".into()],
+        ..Profile::default()
+    };
+    let enabled = roots(&["kit", "blue", "glow"]);
+    active.activate_with(&lib, &enabled, &profile).unwrap();
+    let slot = active.layers().textures().slot(KEY);
+    let check = |active: &Active, pixel: u8, providers: &[&str], setting: i32, origin: Origin| {
+        assert_eq!(active.layers().providers(KEY), providers);
+        assert_eq!(
+            active.layers().textures().texture(slot).rgba,
+            [pixel, 0, 0, 255]
+        );
+        assert_eq!(
+            active.layers().setting("workshop:volume"),
+            Some(&(setting.into(), origin))
+        );
+        assert!(active.registry().block(KEY).is_some());
+        assert!(active.registry().manifest("kit").is_none());
+    };
+    check(
+        &active,
+        3,
+        &["workshop", "sea", "blue"],
+        7,
+        Origin::Pack("kit".into()),
+    );
+    assert_eq!(active.layers().shader(), Some(("glow", FX.json)));
+    let lock = active.lock().clone();
+    profile.priority.reverse();
+    profile
+        .settings
+        .insert("workshop:volume".to_string().try_into().unwrap(), 9.into());
+    active.restore_with(&lib, &lock, &profile).unwrap();
+    check(&active, 2, &["workshop", "blue", "sea"], 9, Origin::User);
+    active.activate(&lib, &roots(&["workshop"])).unwrap();
+    check(
+        &active,
+        1,
+        &["workshop"],
+        3,
+        Origin::Pack("workshop".into()),
+    );
+    assert_eq!(active.layers().shader(), None);
+    assert_eq!(lock.extensions(), active.lock().extensions());
+}
+
+#[test]
+fn invalid_overlays_and_executable_modpacks_cannot_publish() {
+    let base = with_files(WIND, &[BRICK, TILE, SETTING]);
+    let mut active = Active::default();
+    active.activate(&[base], &roots(&["workshop"])).unwrap();
+    let before = active.lock().clone();
+    let other = GLOW.replace("glow", "other");
+    let bad = Source { json: "{}", ..FX };
+    let broken = Source {
+        json: r#"{"workshop:wind_brick":{"width":2,"height":1,"rgba":[1,2,3,4]}}"#,
+        ..TILE
+    };
+    for result in [
+        active.activate(&[base, with_files(SEA, &[broken])], &roots(&["sea"])),
+        active.activate(&[with_files(GLOW, &[bad])], &roots(&["glow"])),
+        active.activate(&[package(GLOW)], &roots(&["glow"])),
+        active.activate(
+            &[with_files(GLOW, &[FX]), with_files(&other, &[FX])],
+            &roots(&["glow", "other"]),
+        ),
+        active.activate(
+            &[
+                base,
+                package(SEA),
+                with_files(
+                    KIT,
+                    &[Source {
+                        path: "scripts/main.wasm",
+                        json: "",
+                    }],
+                ),
+            ],
+            &roots(&["kit"]),
+        ),
+        active.activate(
+            &[
+                base,
+                package(SEA),
+                with_files(
+                    KIT,
+                    &[Source {
+                        json: r#"{"workshop:volume":"bad"}"#,
+                        ..SETTING
+                    }],
+                ),
+            ],
+            &roots(&["kit"]),
+        ),
+    ] {
+        assert!(matches!(result, Err(LoadError::InvalidFile { .. })))
+    }
+    assert_eq!(active.lock(), &before);
+    assert_eq!(active.layers().providers(KEY), ["workshop"]);
+    assert_eq!(active.layers().shader(), None);
+}

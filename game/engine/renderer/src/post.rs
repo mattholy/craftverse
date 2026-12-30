@@ -1,41 +1,15 @@
 //! A data-only extension point. The host owns all resources, code and limits.
 use crate::graph::{FRAME, Pass, Stage, schedule};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Graph {
-    passes: Vec<Node>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Node {
-    op: String,
-    input: String,
-    output: String,
-}
-
 /// At most one full-resolution four-channel attachment and one fixed 7x7 filter.
 pub fn compile(json: &str, width: u32, height: u32) -> Result<Vec<Pass>, &'static str> {
-    if json.len() > 4096
-        || width == 0
+    if width == 0
         || height == 0
         || width.max(height) > 4096
         || u64::from(width) * u64::from(height) > 1920 * 1080
     {
         return Err("cv:budget");
     }
-    let graph: Graph = serde_json::from_str(json).map_err(|_| "cv:graph")?;
-    if graph.passes.len() > 1 {
-        return Err("cv:budget");
-    }
-    let Some(node) = graph.passes.first() else {
-        return Err("cv:graph");
-    };
-    if node.op != "bloom" || node.input != "color" || node.output != "glow" {
-        return Err("cv:graph");
-    }
+    craftverse_engine::packs::validate_effect(json)?;
     schedule(
         &[
             FRAME[0],

@@ -234,3 +234,9 @@ pnpm test:browser
 在仓库根目录运行 `cargo test --locked -p craftverse-engine --test packs` 复验清单与依赖解析。
 
 `packs::Active::activate` 按请求重建整个启用集合。宿主传入以包根为起点的相对路径和 UTF-8 JSON，方块路径为 `data/blocks/<名称>.json`。引擎先解析依赖、校验文件类别，再向临时注册表写入，成功后一次替换。空请求停用全部包。脚本声明可解析，当前宿主拒绝启用。`restore` 以旧锁中的精确版本重建，来源、摘要、引擎版本或依赖顺序变化均拒绝提交。摘要验证由宿主在构造包库时完成。
+
+`activate_with` 和 `restore_with` 另接收本地 `Profile`。Mod 为本命名空间提供默认值。资源包和整合包按锁定顺序覆盖，`priority` 中列出的包排在其后，从低到高。最后应用用户的 `settings`。移除覆盖时重新构建启用集。
+
+- `assets/textures.json` 以稳定 ID 为键，值含 width、height（各 1 至 4096）及按行排列的 RGBA8 数组 rgba。资源包只能替换已有纹理。`layers().providers(id)` 依次给出默认和覆盖来源，最后一项生效，`textures()` 返回引擎纹理索引。
+- `config.json` 以稳定 ID 为键，值为布尔、数字或字符串。整合包和用户只能修改已声明的同类型键。`setting(key)` 同时给出值和来源。整合包只参与依赖解析和配置覆盖，不能注册内容或脚本。
+- 光影包必须提供 `effects.json`。同时只接受一个主光影，图校验与渲染器共用，`shader()` 返回来源和效果图。分辨率预算仍在渲染时检查。测试输入见[加载用例](tests/packs.rs)。

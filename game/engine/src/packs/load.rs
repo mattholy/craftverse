@@ -1,5 +1,5 @@
 use super::{
-    Kind, Lock, Package, ResolveError,
+    Kind, Layers, Lock, Package, Profile, ResolveError,
     resolve::{Candidate, select},
 };
 use crate::registry::{RegistrationError, Registry, Source, valid_name};
@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub enum LoadError {
     Resolve(ResolveError),
     LockMismatch,
+    Profile,
     ScriptUnsupported(String),
     InvalidFile { pack: String, path: String },
     Register(RegistrationError),
@@ -18,6 +19,7 @@ pub enum LoadError {
 pub struct Active {
     lock: Lock,
     registry: Registry,
+    layers: Layers,
 }
 
 impl Default for Active {
@@ -29,6 +31,7 @@ impl Default for Active {
                 packages: vec![],
             },
             registry: Registry::default(),
+            layers: Layers::default(),
         }
     }
 }
@@ -41,22 +44,42 @@ impl Active {
         &self.registry
     }
 
+    pub fn layers(&self) -> &Layers {
+        &self.layers
+    }
     pub fn activate(
         &mut self,
         packages: &[Package<'_>],
         roots: &BTreeMap<String, String>,
     ) -> Result<(), LoadError> {
-        self.replace(packages, roots, None)
+        self.activate_with(packages, roots, &Profile::default())
+    }
+    pub fn activate_with(
+        &mut self,
+        packages: &[Package<'_>],
+        roots: &BTreeMap<String, String>,
+        profile: &Profile,
+    ) -> Result<(), LoadError> {
+        self.replace(packages, roots, None, profile)
     }
 
     /// Reopen an exact selection even if more recent versions are available.
     pub fn restore(&mut self, packages: &[Package<'_>], lock: &Lock) -> Result<(), LoadError> {
+        self.restore_with(packages, lock, &Profile::default())
+    }
+
+    pub fn restore_with(
+        &mut self,
+        packages: &[Package<'_>],
+        lock: &Lock,
+        profile: &Profile,
+    ) -> Result<(), LoadError> {
         let roots = lock
             .packages
             .iter()
             .map(|p| (p.id.clone(), p.version.clone()))
             .collect();
-        self.replace(packages, &roots, Some(lock))
+        self.replace(packages, &roots, Some(lock), profile)
     }
 
     fn replace(
@@ -64,29 +87,32 @@ impl Active {
         packages: &[Package<'_>],
         roots: &BTreeMap<String, String>,
         expected: Option<&Lock>,
+        profile: &Profile,
     ) -> Result<(), LoadError> {
         let (lock, plan) = select(packages, roots).map_err(LoadError::Resolve)?;
         if expected.is_some_and(|old| *old != lock) {
             return Err(LoadError::LockMismatch);
         }
-        let checked = plan
-            .into_iter()
-            .map(validate)
-            .collect::<Result<Vec<_>, _>>()?;
+        let files = plan.iter().map(validate).collect::<Result<Vec<_>, _>>()?;
+        let layers = Layers::build(&plan, profile)?;
         let mut registry = Registry::default();
-        for (item, blocks) in checked {
+        for (item, blocks) in plan.into_iter().zip(files) {
             if matches!(item.manifest.kind, Kind::Mod { .. }) {
                 registry
                     .register_mod(item.manifest, item.record.source, &blocks)
                     .map_err(LoadError::Register)?;
             }
         }
-        *self = Self { lock, registry };
+        *self = Self {
+            lock,
+            registry,
+            layers,
+        };
         Ok(())
     }
 }
 
-fn validate(item: Candidate<'_>) -> Result<(Candidate<'_>, Vec<Source<'_>>), LoadError> {
+fn validate<'a>(item: &Candidate<'a>) -> Result<Vec<Source<'a>>, LoadError> {
     let pack = &item.manifest;
     if matches!(pack.kind, Kind::Mod { script: Some(_) }) {
         return Err(LoadError::ScriptUnsupported(pack.id.clone()));
@@ -94,20 +120,27 @@ fn validate(item: Candidate<'_>) -> Result<(Candidate<'_>, Vec<Source<'_>>), Loa
     let mut paths = BTreeSet::new();
     let mut blocks = Vec::new();
     for &file in item.record.files {
-        if !paths.insert(file.path)
-            || !matches!(pack.kind, Kind::Mod { .. })
-            || !file
-                .path
-                .strip_prefix("data/blocks/")
-                .and_then(|s| s.strip_suffix(".json"))
-                .is_some_and(valid_name)
-        {
+        let allowed = match (&pack.kind, file.path) {
+            (Kind::Mod { .. } | Kind::Resource {}, "assets/textures.json")
+            | (Kind::Mod { .. } | Kind::Modpack {}, "config.json")
+            | (Kind::Shader { .. }, "effects.json") => true,
+            (Kind::Mod { .. }, path)
+                if path
+                    .strip_prefix("data/blocks/")
+                    .and_then(|s| s.strip_suffix(".json"))
+                    .is_some_and(valid_name) =>
+            {
+                blocks.push(file);
+                true
+            }
+            _ => false,
+        };
+        if !allowed || !paths.insert(file.path) {
             return Err(LoadError::InvalidFile {
                 pack: pack.id.clone(),
                 path: file.path.into(),
             });
         }
-        blocks.push(file);
     }
-    Ok((item, blocks))
+    Ok(blocks)
 }
