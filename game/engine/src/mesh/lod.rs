@@ -1,6 +1,6 @@
 //! Multi-level LOD selection, hierarchy swaps and far-tile edit invalidation.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 /// Discrete distance levels. Coarser levels sample the same lattice more sparsely.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -188,10 +188,26 @@ impl TileKey {
 /// One far-tile silhouette sample: signed height plus flags.
 pub type Sample = i32;
 
-/// Far-tile cache with monotonic versions. Stale publishes cannot overwrite.
+/// Capture before reading the input snapshot. A replacement or eviction
+/// invalidates the handle even if the same source version is requested again.
+#[derive(Debug)]
+pub struct FarJob {
+    key: TileKey,
+    id: Arc<()>,
+}
+
+#[derive(Default, Debug)]
+struct FarEntry {
+    latest: u64,
+    pending: Option<Arc<()>>,
+    visible: Option<(u64, Vec<Sample>)>,
+}
+
+/// One cache per world instance. Invalidated keys keep a version floor
+/// until they leave the host's view.
 #[derive(Default, Debug)]
 pub struct FarCache {
-    entries: BTreeMap<TileKey, (u64, Vec<Sample>)>,
+    entries: BTreeMap<TileKey, FarEntry>,
 }
 
 impl FarCache {
@@ -199,39 +215,75 @@ impl FarCache {
         Self::default()
     }
 
-    /// Returns false when `version` is older than the stored one.
-    pub fn publish(&mut self, key: TileKey, version: u64, data: Vec<Sample>) -> bool {
-        if let Some((current, _)) = self.entries.get(&key)
-            && version < *current
+    pub fn begin(&mut self, key: TileKey, version: u64) -> Option<FarJob> {
+        if let Some(entry) = self.entries.get(&key) {
+            let invalidated = entry.visible.is_none() && entry.pending.is_none();
+            if version < entry.latest || (invalidated && version == entry.latest) {
+                return None;
+            }
+        }
+        let entry = self.entries.entry(key).or_default();
+        let id = Arc::new(());
+        entry.latest = version;
+        entry.pending = Some(id.clone());
+        Some(FarJob { key, id })
+    }
+
+    pub fn finish(&mut self, job: FarJob, data: Vec<Sample>) -> bool {
+        let Some(entry) = self.entries.get_mut(&job.key) else {
+            return false;
+        };
+        if !entry
+            .pending
+            .as_ref()
+            .is_some_and(|id| Arc::ptr_eq(id, &job.id))
         {
             return false;
         }
-        self.entries.insert(key, (version, data));
+        entry.pending = None;
+        entry.visible = Some((entry.latest, data));
         true
     }
 
-    pub fn get(&self, key: TileKey) -> Option<(u64, &[Sample])> {
-        self.entries.get(&key).map(|(v, d)| (*v, d.as_slice()))
+    /// Synchronous writes only. Workers must carry a job across the build.
+    pub fn publish(&mut self, key: TileKey, version: u64, data: Vec<Sample>) -> bool {
+        self.begin(key, version)
+            .is_some_and(|job| self.finish(job, data))
     }
 
-    /// Record a column edit and drop every overlapping tile so the next
-    /// publish rebuilds the silhouette. Returns the invalidated keys.
+    pub fn get(&self, key: TileKey) -> Option<(u64, &[Sample])> {
+        self.entries
+            .get(&key)?
+            .visible
+            .as_ref()
+            .map(|(v, d)| (*v, d.as_slice()))
+    }
+
+    /// Invalidate both stored and in-flight silhouettes. A new snapshot
+    /// must advance past the highest version issued before this edit.
     pub fn note_edit(&mut self, x: i64, z: i64) -> Vec<TileKey> {
         let mut dropped = Vec::new();
-        self.entries.retain(|key, _| {
-            let hit = Self::covers(key, x, z);
-            if hit {
-                dropped.push(*key);
+        for level in Level::ALL {
+            let span = level.span();
+            let key = TileKey {
+                level,
+                x: x.div_euclid(span),
+                z: z.div_euclid(span),
+            };
+            if let Some(entry) = self.entries.get_mut(&key)
+                && (entry.visible.is_some() || entry.pending.is_some())
+            {
+                entry.visible = None;
+                entry.pending = None;
+                dropped.push(key);
             }
-            !hit
-        });
-        dropped.sort();
+        }
         dropped
     }
 
-    fn covers(key: &TileKey, x: i64, z: i64) -> bool {
-        let span = key.level.span();
-        x.div_euclid(span) == key.x && z.div_euclid(span) == key.z
+    /// Release samples, jobs and version floors outside the current view.
+    pub fn retain(&mut self, mut keep: impl FnMut(TileKey) -> bool) {
+        self.entries.retain(|key, _| keep(*key));
     }
 
     /// Height after applying a local edit to a stored column sample.

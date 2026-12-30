@@ -711,3 +711,52 @@ fn edit_invalidates_overlapping_tiles_at_every_level() {
     assert!(far.get(voxel).is_none());
     assert!(far.get(far_tile).is_some());
 }
+
+#[test]
+fn edits_fence_visible_and_in_flight_versions_at_negative_seams() {
+    let mut far = FarCache::new();
+    let tile = TileKey {
+        level: Level::Tile,
+        x: -1,
+        z: 0,
+    };
+    let adjacent = TileKey { x: -2, ..tile };
+    assert!(far.publish(tile, 5, vec![5]));
+    let same = far.begin(tile, 5).unwrap();
+    let neighbor = far.begin(adjacent, 0).unwrap();
+    assert_eq!(far.note_edit(-512, 0), vec![tile]);
+    assert!(!far.finish(same, vec![5]));
+    assert!(!far.publish(tile, 4, vec![4]));
+    assert!(!far.publish(tile, 5, vec![5]));
+    assert!(far.get(tile).is_none());
+    assert!(far.finish(neighbor, vec![0]));
+    let newer = far.begin(tile, 6).unwrap();
+    assert_eq!(far.note_edit(-1, 511), vec![tile]);
+    assert!(far.publish(tile, 7, vec![7]));
+    assert!(!far.finish(newer, vec![6]));
+    assert_eq!(far.get(tile), Some((7, [7].as_slice())));
+}
+
+#[test]
+fn initial_generation_and_reentry_require_the_current_far_job() {
+    let mut far = FarCache::new();
+    let key = TileKey {
+        level: Level::Voxel,
+        x: 0,
+        z: 0,
+    };
+    let first = far.begin(key, 0).unwrap();
+    assert_eq!(far.note_edit(0, 0), vec![key]);
+    assert!(!far.finish(first, vec![0]));
+    assert!(far.begin(key, 0).is_none());
+    let old = far.begin(key, 1).unwrap();
+    far.retain(|_| false);
+    let replaced = far.begin(key, 1).unwrap();
+    let fresh = far.begin(key, 1).unwrap();
+    assert!(!far.finish(old, vec![1]));
+    assert!(!far.finish(replaced, vec![2]));
+    assert!(far.finish(fresh, vec![3]));
+    assert!(far.publish(key, u64::MAX, vec![4]));
+    far.note_edit(0, 0);
+    assert!(!far.publish(key, u64::MAX, vec![5]));
+}

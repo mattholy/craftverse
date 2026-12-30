@@ -14,7 +14,7 @@ mod view;
 pub use view::{FramePlan, Frustum, Pose, ViewPlanner, cull, section_aabb, visible_set};
 
 mod lod;
-pub use lod::{FarCache, Level, Sample, TileKey, screen_px, select_level, select_stable};
+pub use lod::{FarCache, FarJob, Level, Sample, TileKey, screen_px, select_level, select_stable};
 
 /// Unit-cube face. +X east, +Y up, +Z south.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

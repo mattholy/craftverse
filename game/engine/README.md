@@ -165,6 +165,8 @@ pnpm test:browser
 
 `TileKey` 使用各层自己的水平坐标。一个 Tile 覆盖 32×32 个体素段列，Overview 和 Horizon 分别覆盖 2×2 个下一级瓦片。`children()` 按行枚举完整覆盖，`replacement` 在所有子网格均可绘制时才返回替换集合，否则宿主继续绘制父级。用 `cargo test --locked -p craftverse-engine --test mesh` 复验几何和调度逻辑。
 
+每个维度实例单独维护 `FarCache`。异步构建先用 `begin` 登记瓦片和快照版本，完成时用原凭据调用 `finish`。同步写入可用 `publish`。编辑后用 `note_edit` 撤销重叠瓦片和在途任务，重建时提供比旧任务更高的版本。移出视野时用 `retain` 回收缓存与版本记录。
+
 ## 光照与后处理
 
 每个世界和维度实例单独持有一份 `lighting::Lighting`。用 `rebuild(&world, sections)` 初始化近景活跃分段。天空直射由整列的最高遮挡物决定，无遮挡处为 15 级。方块发光取自 `BlockState.brightness`。两个通道在六个相邻方向每格衰减一级，不透明方块能发光并阻挡入射光。未激活的分段不传递散射光或局部光，查询返回 `None`。缓存可重建，无需写入存档。
