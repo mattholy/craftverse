@@ -88,6 +88,9 @@ impl Play {
         }
         host
     }
+    pub fn colors(&self) -> Vec<u32> {
+        PALETTE[..WATER].iter().map(|(_, rgb)| *rgb).collect()
+    }
     pub fn eye(&self) -> Vec<f32> {
         let (base, offset) = self.actor.body.origin();
         [HALF, self.actor.eye_height, HALF]

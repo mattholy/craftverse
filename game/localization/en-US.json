@@ -292,5 +292,25 @@
     "keep": "Keep local profile",
     "restore": "Restore from file",
     "add": "Confirm import"
+  },
+  "play": {
+    "grass": "Grass",
+    "rock": "Rock",
+    "soil": "Soil",
+    "sand": "Sand",
+    "snow": "Snow",
+    "cedar": "Cedar",
+    "leaves": "Leaves",
+    "brick": "Brick",
+    "lamp": "Lamp",
+    "slate": "Slate",
+    "inventory": "Creative inventory",
+    "search": "Search blocks",
+    "empty": "No matching blocks",
+    "bar": "Hotbar",
+    "keys": "E or Tab for blocks · Left click to dig · Right click to place · F1 to hide HUD",
+    "pad": "X / □ for blocks · Bumpers to select · Triggers to build",
+    "temporary": "Your builds and position will be lost on exit.",
+    "back": "Back to game"
   }
 }

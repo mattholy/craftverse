@@ -101,3 +101,21 @@ test('capture consumes the first click, one short press produces one edit', asyn
   await expect(canvas).toHaveAttribute('data-edits', '2')
   await expect(canvas).toHaveAttribute('data-target', original)
 })
+test('creative search replaces a slot, hidden HUD preserves wheel and number controls', async ({
+  page,
+}) => {
+  await start(page)
+  const selected = page.locator('.hotbar [aria-current=true]')
+  await page.keyboard.press('8')
+  await expect(selected).toHaveText('8')
+  await page.keyboard.press('e')
+  await page.getByRole('textbox').fill('石板')
+  await page.getByRole('button', { name: '石板' }).click()
+  await expect(selected).toHaveAttribute('title', '石板')
+  await page.keyboard.press('F1')
+  await expect(selected).toHaveCount(0)
+  await page.keyboard.press('9')
+  await page.mouse.wheel(0, 100)
+  await page.keyboard.press('F1')
+  await expect(selected).toHaveText('1')
+})

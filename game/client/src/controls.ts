@@ -29,6 +29,9 @@ export class Controls {
     this.waitForRelease = true
   }
 
+  cycle = 0
+  inventory = false
+  private tools = 0
   private edits: boolean[] = []
   private trigger = 0
   takeEdits() {
@@ -58,6 +61,8 @@ export class Controls {
   }
 
   reset() {
+    this.tools = this.cycle = 0
+    this.inventory = false
     this.edits = []
     this.trigger = 0
     this.pressed = this.toggle = false
@@ -126,8 +131,26 @@ export class Controls {
       const rise = !!pad.buttons[this.settings.confirm]?.pressed
       const descend = !!pad.buttons[10]?.pressed
       const flight = !!pad.buttons[3]?.pressed
+      const tools =
+        Number(!!pad.buttons[4]?.pressed) +
+        2 * Number(!!pad.buttons[5]?.pressed) +
+        4 * Number(!!pad.buttons[2]?.pressed)
+      const pressed = tools & ~this.tools
+      this.tools = tools
+      if (!this.waitForRelease) {
+        if (pressed & 1) this.cycle--
+        if (pressed & 2) this.cycle++
+        if (pressed & 4) this.inventory = true
+      }
       this.padActive =
-        rise || descend || flight || movement.some(Boolean) || look.some(Boolean) || dig || place
+        !!tools ||
+        rise ||
+        descend ||
+        flight ||
+        movement.some(Boolean) ||
+        look.some(Boolean) ||
+        dig ||
+        place
       if (!this.padActive) {
         this.waitForRelease = false
         if (this.source === 'gamepad') this.rise = this.descend = false

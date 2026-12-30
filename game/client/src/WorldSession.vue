@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
-import type { Settings } from './settings'
+import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
@@ -27,11 +27,74 @@ let host: Play | undefined
 let remainder = 0
 let flight = false
 let edits = 0
+const items = [
+  'grass',
+  'rock',
+  'soil',
+  'sand',
+  'snow',
+  'cedar',
+  'leaves',
+  'brick',
+  'lamp',
+  'slate',
+] as const
+const colors = ref<string[]>([])
+const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
+const selected = ref(0)
+const inventory = ref(false)
+const hidden = ref(false)
+const creative = props.world.mode === 'creative'
+const query = ref('')
+const search = ref<HTMLInputElement>()
+const label = (id: number) => t(`play.${items[id]!}`)
+const matches = computed(() =>
+  items
+    .map((_, i) => i)
+    .filter((i) => label(i).toLowerCase().includes(query.value.trim().toLowerCase())),
+)
+function cycle(delta: number) {
+  selected.value = (selected.value + 9 + (delta % 9)) % 9
+}
+function openInventory() {
+  if (!creative || paused.value) return
+  pause()
+  query.value = ''
+  inventory.value = true
+  void nextTick(() => search.value?.focus())
+}
+function choose(id: number) {
+  slots.value[selected.value] = id
+  resume()
+}
+function shortcut(e: KeyboardEvent) {
+  if (e.repeat || stage.value !== 'playing' || error.value) return
+  if (inventory.value) {
+    if (e.code === 'Escape') {
+      e.preventDefault()
+      resume()
+    }
+    return
+  }
+  if (paused.value) return
+  if (e.code === 'F1') {
+    e.preventDefault()
+    hidden.value = !hidden.value
+  }
+  if (!creative) return
+  if (
+    e.code === 'Tab' ||
+    (e.code === 'KeyE' && !directions.some((k) => props.settings[k] === e.code))
+  ) {
+    e.preventDefault()
+    openInventory()
+  } else if (/^Digit[1-9]$/.test(e.code)) selected.value = Number(e.code.at(-1)) - 1
+}
 function ownsMouse() {
   return document.pointerLockElement === canvas.value
 }
 async function capture() {
-  if (stage.value !== 'playing' || signal.aborted || ownsMouse()) return
+  if (inventory.value || stage.value !== 'playing' || signal.aborted || ownsMouse()) return
   if (paused.value) resume()
   lockError.value = false
   try {
@@ -65,6 +128,14 @@ function tick(now: number) {
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
   const { look, movement } = controls.poll(navigator)
+  if (creative && controls.inventory) {
+    openInventory()
+    return
+  }
+  if (creative && controls.cycle) {
+    cycle(controls.cycle)
+    controls.cycle = 0
+  }
   const factor = controls.source === 'gamepad' ? dt * 0.028 : 0.0025
   if (look[0] || look[1]) {
     yaw = (yaw + look[0] * factor) % (2 * Math.PI)
@@ -78,7 +149,7 @@ function tick(now: number) {
     remainder--
   }
   for (const place of controls.takeEdits()) {
-    if (host?.edit(yaw, pitch, place, 7)) {
+    if (host?.edit(yaw, pitch, place, slots.value[selected.value]!)) {
       edits++
       scene?.terrain_blocks(host)
     }
@@ -93,6 +164,7 @@ function pause() {
 }
 function resume() {
   if (signal.aborted) return
+  inventory.value = false
   paused.value = false
   controls.suspend()
   flight = false
@@ -165,6 +237,7 @@ async function load() {
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
     host = new gpu.Play(BigInt(props.world.seed), props.world.mode === 'creative')
+    colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     scene.terrain_blocks(host)
     clearTimeout(timer)
     stage.value = 'playing'
@@ -198,9 +271,19 @@ onMounted(() => {
     { signal },
   )
   window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!creative || !host || paused.value || !e.deltaY) return
+      e.preventDefault()
+      cycle(Math.sign(e.deltaY))
+    },
+    { signal, passive: false },
+  )
+  window.addEventListener(
     'keydown',
     (e) => {
-      if (e.code === 'Escape' && !e.repeat) {
+      shortcut(e)
+      if (!e.defaultPrevented && e.code === 'Escape' && !e.repeat) {
         if (ownsMouse()) document.exitPointerLock()
         else toggle()
       }
@@ -222,26 +305,61 @@ onBeforeUnmount(() => {
     :class="{ night: world.night }"
     :aria-label="world.name"
   ></canvas>
-  <i v-if="!error && !paused && stage === 'playing'" class="reticle" aria-hidden="true"></i>
+  <i
+    v-if="!hidden && !error && !paused && stage === 'playing'"
+    class="reticle"
+    aria-hidden="true"
+  ></i>
   <div
-    v-show="!locked || paused || error"
+    v-if="creative && !hidden && !paused && !error && stage === 'playing'"
+    class="hotbar"
+    role="group"
+    :aria-label="t('play.bar')"
+  >
+    <strong>{{ label(slots[selected]!) }}</strong>
+    <span v-for="(id, i) in slots" :key="i" :aria-current="selected === i" :title="label(id)"
+      ><i class="cube" :style="{ color: colors[id] }"></i>{{ i + 1 }}</span
+    >
+  </div>
+  <div
+    v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
     class="session"
     :data-stage="error ? 'failed' : stage"
     :data-paused="paused"
   >
-    <strong>{{ world.name }}</strong>
-    <p v-if="error" role="alert">{{ t(error) }}</p>
-    <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
-    <template v-if="!error && stage === 'playing'">
-      <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
-      <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
-      <button class="quiet" @click="toggle">
-        {{ t(paused ? 'settings.resume' : 'settings.pause') }}
+    <template v-if="inventory">
+      <strong>{{ t('play.inventory') }}</strong>
+      <input
+        ref="search"
+        v-model="query"
+        :aria-label="t('play.search')"
+        :placeholder="t('play.search')"
+      />
+      <div class="choices">
+        <button v-for="id in matches" :key="id" class="quiet" @click="choose(id)">
+          <i class="cube" :style="{ color: colors[id] }"></i>{{ label(id) }}
+        </button>
+      </div>
+      <p v-if="!matches.length">{{ t('play.empty') }}</p>
+      <button @click="resume">{{ t('play.back') }}</button>
+    </template>
+    <template v-else>
+      <strong>{{ world.name }}</strong>
+      <p v-if="error" role="alert">{{ t(error) }}</p>
+      <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
+      <template v-if="!error && stage === 'playing'">
+        <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
+        <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
+        <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
+        <p>{{ t('play.temporary') }}</p>
+        <button class="quiet" @click="toggle">
+          {{ t(paused ? 'settings.resume' : 'settings.pause') }}
+        </button>
+      </template>
+      <button @click="leave">
+        {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
       </button>
     </template>
-    <button @click="leave">
-      {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
-    </button>
   </div>
 </template>
 <style scoped>
@@ -257,6 +375,86 @@ onBeforeUnmount(() => {
     linear-gradient(white, white) center/2px 100% no-repeat;
   filter: drop-shadow(0 1px 1px #12172a);
 }
+.hotbar {
+  pointer-events: none;
+  display: flex;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 5vh;
+  gap: 3px;
+  background: #0b192be0;
+  padding: 5px;
+  box-shadow: 0 4px #081829;
+}
+.hotbar strong {
+  position: absolute;
+  bottom: 115%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: 0 2px 4px #081829;
+  background: #112236c9;
+  padding: 4px 12px;
+}
+.hotbar span {
+  width: min(8vw, 48px);
+  height: 48px;
+  background: #324458;
+  position: relative;
+  font: bold 11px system-ui;
+  padding: 3px;
+}
+.hotbar [aria-current='true'] {
+  outline: 3px solid #ffda87;
+  background: #56667b;
+}
+.cube {
+  display: block;
+  position: relative;
+  width: 32px;
+  height: 36px;
+  margin: auto;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.cube::after,
+.cube::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #0004;
+  clip-path: polygon(50% 50%, 100% 25%, 100% 75%, 50% 100%);
+}
+.cube::before {
+  background: #fff4;
+  clip-path: polygon(50% 0, 100% 25%, 50% 50%, 0 25%);
+}
+.hotbar .cube {
+  position: absolute;
+  inset: 0;
+  width: min(5vw, 32px);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 10px;
+}
+.session .choices button {
+  font-size: 14px;
+  padding: 8px 2px;
+}
+.session input {
+  display: block;
+  box-sizing: border-box;
+  margin: 15px 0;
+  padding: 10px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: #09172b;
+  border: 1px solid #aac3cc;
+}
 .session button {
   margin: 0 12px 8px 0;
 }
@@ -265,6 +463,8 @@ onBeforeUnmount(() => {
 }
 .session {
   width: min(350px, 64vw);
+  max-height: 80vh;
+  overflow: auto;
   line-height: 1.5;
   position: fixed;
   top: 4vh;
