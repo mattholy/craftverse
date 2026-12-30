@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { t, msg } from './i18n'
-import { computed, ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import WorldSession from './WorldSession.vue'
 import type { World } from './worlds'
-import { shallowRef } from 'vue'
-const world = shallowRef<World>()
+import { useGamepad } from './gamepad'
+import { preferences } from './settings'
+import SettingsPanel from './SettingsPanel.vue'
 import WorldMenu from './WorldMenu.vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type { ActionInput } from './input'
 
 import { useBoot } from './boot'
 import { probe } from './probe'
+const world = shallowRef<World>()
+const settings = ref(preferences())
+const editing = ref(false)
+const usingPad = useGamepad(settings)
 const { state, detail, start } = useBoot(probe)
 void start()
 const version = __BUILD__
@@ -90,20 +95,48 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 }
 </script>
 <template>
-  <WorldSession v-if="world" :world="world" @leave="world = undefined" />
+  <WorldSession
+    v-if="world"
+    :settings="settings"
+    :using-pad="usingPad"
+    :world="world"
+    @leave="world = undefined"
+  />
   <SceneCanvas v-if="!world" />
   <main v-if="!world">
     <header>
       <div><i></i> {{ t('menu.local') }}</div>
-      <button class="quiet" @click="activate($event, 'inspect')">
-        {{ t('app.diagnostics') }} →
-      </button>
+      <div class="actions">
+        <button v-if="!editing" class="quiet" @click="editing = true">
+          {{ t('settings.title') }}
+        </button>
+        <button class="quiet" @click="activate($event, 'inspect')">
+          {{ t('app.diagnostics') }} →
+        </button>
+      </div>
     </header>
     <section>
-      <h1>{{ t('app.name') }}</h1>
-      <WorldMenu @enter="world = $event" :ready="state === 'ready'" />
+      <h1 v-if="!editing">{{ t('app.name') }}</h1>
+      <SettingsPanel
+        v-if="editing"
+        :settings="settings"
+        @save="settings = $event"
+        @close="editing = false"
+      />
+      <WorldMenu v-else @enter="world = $event" :ready="state === 'ready'" />
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
+      <div class="hint">
+        {{
+          t(
+            usingPad
+              ? settings.confirm
+                ? 'settings.padEast'
+                : 'settings.pad'
+              : 'settings.desktop',
+          )
+        }}
+      </div>
       {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}
       <template v-if="state === 'failed'"
         >{{ detail && t(detail) }}
@@ -189,6 +222,10 @@ button:disabled {
 }
 main section {
   width: min(480px, 100%);
+}
+.hint {
+  margin-bottom: 10px;
+  color: #ffda87;
 }
 header,
 footer {

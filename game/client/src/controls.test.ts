@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { defaults } from './settings'
 import { expect, it } from 'vitest'
 import { bindControls, Controls } from './controls'
 
@@ -62,4 +63,31 @@ it('allows a new gamepad action after a neutral poll and desktop input', () => {
   expect(controls.sample(pad([], 6))).toEqual({ ...neutral, place: true })
   controls.reset()
   expect(controls.sample(pad([], 6))).toEqual(neutral)
+})
+
+it('uses saved bindings, axis response and requires neutral on resume', () => {
+  const controls = new Controls({
+    ...defaults,
+    forward: 'KeyI',
+    sensitivity: 200,
+    deadzone: 25,
+    curve: 2,
+    swap: true,
+    invert: true,
+  })
+  controls.key('KeyW', true)
+  expect(controls.sample()).toEqual(neutral)
+  controls.key('KeyI', true)
+  expect(controls.sample().movement).toEqual([0, 100])
+  const held = pad([0.2, -0.5, 0.5, -0.5], 6)
+  expect(controls.sample(held)).toEqual({
+    ...neutral,
+    movement: [0, 25],
+    look: [50, 50],
+    dig: true,
+  })
+  controls.suspend()
+  expect(controls.sample(held)).toEqual(neutral)
+  controls.sample(pad([]))
+  expect(controls.sample(held).dig).toBe(true)
 })

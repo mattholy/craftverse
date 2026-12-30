@@ -91,3 +91,81 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await page.getByText('返回主菜单').click()
   await expect(enter).toBeVisible()
 })
+test('persistent settings and controller-only creation, entry, pause and exit', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.key = -1
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () =>
+        globalThis.key === -2
+          ? []
+          : [
+              {
+                connected: true,
+                index: 0,
+                mapping: 'standard',
+                axes: [0, 0],
+                buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === globalThis.key })),
+              },
+            ],
+    })
+  })
+  const press = async (key) =>
+    page.evaluate(async (k) => {
+      const frame = () =>
+        new Promise((resolve) =>
+          globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
+        )
+      globalThis.key = k
+      await frame()
+      globalThis.key = -1
+      await frame()
+    }, key)
+  await page.goto('./')
+  await page.getByText('设置').click()
+  await page.getByLabel('前进').selectOption('KeyI')
+  await page.getByLabel('手柄确认键').selectOption('1')
+  await page.getByLabel('摇杆死区').fill('30')
+  await page.getByLabel('音量').fill('40')
+  await page.getByLabel('灵敏度').fill('175')
+  await page.getByText('保存').click()
+  await page.reload()
+  await page.getByText('设置').click()
+  await expect(page.getByLabel('前进')).toHaveValue('KeyI')
+  await expect(page.getByLabel('摇杆死区')).toHaveValue('30')
+  await expect(page.getByLabel('音量')).toHaveValue('40')
+  await expect(page.getByLabel('灵敏度')).toHaveValue('175')
+  await press(0)
+  await expect(page.locator('footer')).toContainText('B / ○ 确认')
+  await press(1)
+  await expect(page.getByLabel('世界名称')).toBeVisible()
+  await press(1)
+  const enter = page.getByRole('button', { name: '进入' })
+  await expect(enter).toBeEnabled()
+  await press(13)
+  await press(12)
+  await press(1)
+  const session = page.locator('.session')
+  await expect(session).toHaveAttribute('data-stage', 'playing', { timeout: 12000 })
+  await press(9)
+  await expect(session).toHaveAttribute('data-paused', 'true')
+  await press(9)
+  await expect(session).toHaveAttribute('data-paused', 'false')
+  await page.evaluate(() => {
+    globalThis.key = -2
+    globalThis.dispatchEvent(new Event('gamepaddisconnected'))
+  })
+  await expect(session).toHaveAttribute('data-paused', 'true')
+  await page.evaluate(() => {
+    globalThis.key = -1
+    globalThis.dispatchEvent(new Event('gamepadconnected'))
+  })
+  await press(-1)
+  await press(13)
+  await press(13)
+  await press(1)
+  await expect(enter).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('footer')).toContainText('Enter')
+})

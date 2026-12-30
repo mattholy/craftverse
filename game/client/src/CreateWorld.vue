@@ -71,7 +71,7 @@ async function submit() {
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <div class="actions">
         <button>{{ t('menu.create') }}</button
-        ><button type="button" class="quiet" @click="emit('close', false)">
+        ><button type="button" data-back class="quiet" @click="emit('close', false)">
           {{ t('menu.cancel') }}
         </button>
       </div>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { Controls, bindControls } from './controls'
+import type { Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { readWorld, type World } from './worlds'
 import type { Scene } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
-const props = defineProps<{ world: World }>()
+const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
 const emit = defineEmits<{ leave: [] }>()
 const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
 const error = shallowRef<Message>()
@@ -14,8 +16,46 @@ const life = new AbortController()
 const { signal } = life
 let scene: Scene | undefined
 let timer = 0
-const angle = 32
+let angle = 32
+const paused = ref(false)
+const controls = new Controls(props.settings)
+let dispose: (() => void) | undefined
+let frame = 0
+function stop() {
+  cancelAnimationFrame(frame)
+  dispose?.()
+  dispose = undefined
+  controls.suspend()
+}
+function tick() {
+  if (signal.aborted || paused.value) return
+  const { movement, look } = controls.poll(navigator)
+  const turn = movement[0] * 0.01 + look[0] * 0.02
+  if (turn) {
+    angle += turn
+    draw()
+  }
+  if (!signal.aborted) frame = requestAnimationFrame(tick)
+}
+function pause() {
+  if (stage.value !== 'playing' || signal.aborted) return
+  paused.value = true
+  stop()
+}
+function resume() {
+  if (signal.aborted) return
+  paused.value = false
+  controls.suspend()
+  dispose = bindControls(window, controls)
+  frame = requestAnimationFrame(tick)
+}
+function toggle() {
+  if (stage.value !== 'playing' || error.value) leave()
+  else if (paused.value) resume()
+  else pause()
+}
 function release() {
+  stop()
   life.abort()
   clearTimeout(timer)
   scene?.free()
@@ -71,6 +111,8 @@ async function load() {
     }
     clearTimeout(timer)
     stage.value = 'playing'
+    if (document.hidden || !document.hasFocus()) pause()
+    else resume()
     window.addEventListener('resize', draw, { signal })
     draw()
   } catch (e) {
@@ -79,10 +121,20 @@ async function load() {
 }
 onMounted(() => {
   window.addEventListener('pagehide', leave, { signal })
+  window.addEventListener('cv-pause', toggle, { signal })
+  window.addEventListener('blur', pause, { signal })
+  window.addEventListener('gamepaddisconnected', pause, { signal })
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) pause()
+    },
+    { signal },
+  )
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.code === 'Escape') leave()
+      if (e.code === 'Escape' && !e.repeat) toggle()
     },
     { signal },
   )
@@ -92,16 +144,25 @@ onBeforeUnmount(release)
 </script>
 <template>
   <canvas ref="canvas" :class="{ night: world.night }" :aria-label="world.name"></canvas>
-  <div class="session" :data-stage="stage">
+  <div class="session" :data-stage="stage" :data-paused="paused">
     <strong>{{ world.name }}</strong>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
+    <template v-if="!error && stage === 'playing'">
+      <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
+      <button class="quiet" @click="toggle">
+        {{ t(paused ? 'settings.resume' : 'settings.pause') }}
+      </button>
+    </template>
     <button @click="leave">
       {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
     </button>
   </div>
 </template>
 <style scoped>
+.session button {
+  margin: 0 12px 8px 0;
+}
 .night {
   filter: brightness(0.55) hue-rotate(18deg);
 }

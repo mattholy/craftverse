@@ -1,3 +1,4 @@
+import { defaults, directions, type Settings } from './settings'
 type Pad = Pick<Gamepad, 'connected' | 'mapping' | 'axes' | 'buttons' | 'index'>
 type Pair = [number, number]
 export interface Input {
@@ -7,16 +8,27 @@ export interface Input {
   place: boolean
 }
 
-function axis(value = 0) {
-  return Math.abs(value) <= 0.15 ? 0 : Math.round(Math.max(-1, Math.min(1, value)) * 100)
-}
-
 function delta(value: number) {
   return Math.max(-32768, Math.min(32767, Math.round(value)))
 }
 
 // Poll once per simulation tick. Keyboard and mouse share one held state.
 export class Controls {
+  constructor(private settings: Settings = defaults) {}
+  private axis(value = 0) {
+    return Math.abs(value) <= this.settings.deadzone / 100
+      ? 0
+      : Math.round(Math.sign(value) * Math.min(1, Math.abs(value)) ** this.settings.curve * 100)
+  }
+  private look(x: number, y: number): Pair {
+    const scale = this.settings.sensitivity / 100
+    return [delta(x * scale), delta(y * scale * (this.settings.invert ? -1 : 1)) || 0]
+  }
+  suspend() {
+    this.reset()
+    this.waitForRelease = true
+  }
+
   source: 'desktop' | 'gamepad' = 'desktop'
   private held = new Set<string>()
   private dx = 0
@@ -44,7 +56,7 @@ export class Controls {
   }
 
   key(code: string, down: boolean) {
-    if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Mouse0', 'Mouse2'].includes(code)) return
+    if (![...directions.map((k) => this.settings[k]), 'Mouse0', 'Mouse2'].includes(code)) return
     if (down) {
       this.desktop()
       this.held.add(code)
@@ -59,7 +71,12 @@ export class Controls {
   }
 
   poll(device: Navigator): Input {
-    const pads = device.getGamepads?.() ?? []
+    let pads
+    try {
+      pads = device.getGamepads?.() ?? []
+    } catch {
+      return this.sample()
+    }
     const current = this.padIndex === undefined ? null : pads[this.padIndex]
     return this.sample(
       current?.connected ? current : pads.find((p) => p?.connected && p.mapping === 'standard'),
@@ -70,10 +87,10 @@ export class Controls {
     if (pad?.connected && pad.mapping === 'standard') {
       if (this.padIndex !== undefined && this.padIndex !== pad.index) this.reset()
       this.padIndex = pad.index
-      const movement: Pair = [axis(pad.axes[0]), axis(-(pad.axes[1] ?? 0))]
-      const look: Pair = [axis(pad.axes[2]), axis(pad.axes[3])]
-      const dig = !!pad.buttons[7]?.pressed
-      const place = !!pad.buttons[6]?.pressed
+      const movement: Pair = [this.axis(pad.axes[0]), this.axis(-(pad.axes[1] ?? 0))]
+      const look: Pair = this.look(this.axis(pad.axes[2]), this.axis(pad.axes[3]))
+      const dig = !!pad.buttons[this.settings.swap ? 6 : 7]?.pressed
+      const place = !!pad.buttons[this.settings.swap ? 7 : 6]?.pressed
       this.padActive = movement.some(Boolean) || look.some(Boolean) || dig || place
       if (!this.padActive) this.waitForRelease = false
       if (this.padActive && !this.waitForRelease) {
@@ -88,10 +105,13 @@ export class Controls {
       this.waitForRelease = false
     }
     const value = (code: string) => (this.held.has(code) ? 100 : 0)
-    const look: Pair = [delta(this.dx), delta(this.dy)]
+    const look: Pair = this.look(this.dx, this.dy)
     this.dx = this.dy = 0
     return {
-      movement: [value('KeyD') - value('KeyA'), value('KeyW') - value('KeyS')],
+      movement: [
+        value(this.settings.right) - value(this.settings.left),
+        value(this.settings.forward) - value(this.settings.back),
+      ],
       look,
       dig: this.held.has('Mouse0'),
       place: this.held.has('Mouse2'),
