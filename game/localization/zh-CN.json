@@ -174,7 +174,8 @@
     "graph": "非法效果图",
     "duplicate": "渲染资源重复",
     "input": "缺少渲染输入",
-    "cycle": "渲染依赖存在循环"
+    "cycle": "渲染依赖存在循环",
+    "worldRead": "无法打开世界，请检查目录权限及世界文件。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",
@@ -195,6 +196,24 @@
     "empty": "还没有本地世界。",
     "readError": "无法读取世界列表，请检查站点存储权限。",
     "refresh": "重新读取",
-    "check": "重新检测"
+    "check": "重新检测",
+    "default": "新世界",
+    "new": "新建世界",
+    "name": "世界名称",
+    "seed": "种子",
+    "auto": "留空随机生成",
+    "mode": "模式",
+    "creative": "创造",
+    "survival": "生存",
+    "storage": "存储位置",
+    "site": "浏览器私有空间",
+    "folder": "选择文件夹",
+    "night": "从夜晚开始",
+    "create": "创建",
+    "cancel": "取消",
+    "invalid": "请填写名称，种子须留空或填写 0 至 18446744073709551615 的整数。",
+    "duplicate": "已有同名世界，请换个名字。",
+    "writeError": "未能创建世界，请检查存储空间和目录权限后重试。",
+    "summary": "{mode} · 种子 {seed}"
   }
 }

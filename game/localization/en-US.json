@@ -174,7 +174,8 @@
     "graph": "Invalid effect graph",
     "duplicate": "Duplicate render resource",
     "input": "Missing render input",
-    "cycle": "Render dependency cycle"
+    "cycle": "Render dependency cycle",
+    "worldRead": "Cannot open the world. Check folder permissions and the world file."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",
@@ -195,6 +196,24 @@
     "empty": "No local worlds yet.",
     "readError": "Cannot read your worlds. Check site storage permissions.",
     "refresh": "Reload list",
-    "check": "Check again"
+    "check": "Check again",
+    "default": "New world",
+    "new": "Create world",
+    "name": "World name",
+    "seed": "Seed",
+    "auto": "Random if blank",
+    "mode": "Mode",
+    "creative": "Creative",
+    "survival": "Survival",
+    "storage": "Storage",
+    "site": "Browser storage",
+    "folder": "Choose a folder",
+    "night": "Start at night",
+    "create": "Create",
+    "cancel": "Cancel",
+    "invalid": "Enter a name and leave the seed blank or enter an integer from 0 to 18446744073709551615.",
+    "duplicate": "This world name is taken. Choose another name.",
+    "writeError": "Could not create world. Check available space and folder access, then try again.",
+    "summary": "{mode} · Seed {seed}"
   }
 }
