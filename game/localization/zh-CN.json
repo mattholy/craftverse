@@ -246,8 +246,8 @@
     "desktop": "Tab 切换 · Enter 确认",
     "pad": "方向键切换 · A / × 确认 · B / ○ 返回",
     "padEast": "方向键切换 · B / ○ 确认 · A / × 返回",
-    "padGame": "右摇杆转向 · Menu / Options 暂停",
-    "keysGame": "点击画面控制视角 · Esc 释放鼠标并暂停",
+    "padGame": "左摇杆移动 · 右摇杆转向 · 确认键跳跃或上升 · 按下左摇杆下降 · Y / △ 切换创造飞行 · Menu / Options 暂停",
+    "keysGame": "点击画面转向 · 空格跳跃或上升 · Shift 下降 · F / Home 切换创造飞行 · Esc 暂停",
     "pause": "暂停",
     "resume": "继续",
     "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。"

@@ -246,8 +246,8 @@
     "desktop": "Tab to navigate · Enter to select",
     "pad": "D-pad to navigate · A / × select · B / ○ back",
     "padEast": "D-pad to navigate · B / ○ select · A / × back",
-    "padGame": "Right stick to look · Menu / Options to pause",
-    "keysGame": "Click the world to look around · Esc to release and pause",
+    "padGame": "Left stick to move · Right stick to look · Confirm to jump or rise · Press left stick to descend · Y / △ for creative flight · Menu / Options to pause",
+    "keysGame": "Click to look · Space to jump or rise · Shift to descend · F / Home to toggle creative flight · Esc to pause",
     "pause": "Pause",
     "resume": "Resume",
     "lockError": "Mouse capture failed. Click the world again or use a controller."

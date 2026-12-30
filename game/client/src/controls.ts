@@ -29,6 +29,15 @@ export class Controls {
     this.waitForRelease = true
   }
 
+  rise = false
+  descend = false
+  private toggle = false
+  private pressed = false
+  takeFlight() {
+    const value = this.toggle
+    this.toggle = false
+    return value
+  }
   source: 'desktop' | 'gamepad' = 'desktop'
   private held = new Set<string>()
   private dx = 0
@@ -38,11 +47,13 @@ export class Controls {
   private padActive = false
 
   private releaseDesktop() {
+    this.rise = this.descend = false
     this.held.clear()
     this.dx = this.dy = 0
   }
 
   reset() {
+    this.pressed = this.toggle = false
     this.releaseDesktop()
     this.waitForRelease ||= this.padActive
     this.padActive = false
@@ -56,6 +67,18 @@ export class Controls {
   }
 
   key(code: string, down: boolean) {
+    if (
+      ['Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'Home'].includes(code) &&
+      !directions.some((k) => this.settings[k] === code)
+    ) {
+      this.desktop()
+      if (down) this.held.add(code)
+      else this.held.delete(code)
+      this.rise = this.held.has('Space')
+      this.descend = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+      if (down && (code === 'KeyF' || code === 'Home')) this.toggle = true
+      return
+    }
     if (![...directions.map((k) => this.settings[k]), 'Mouse0', 'Mouse2'].includes(code)) return
     if (down) {
       this.desktop()
@@ -91,10 +114,21 @@ export class Controls {
       const look: Pair = this.look(this.axis(pad.axes[2]), this.axis(pad.axes[3]))
       const dig = !!pad.buttons[this.settings.swap ? 6 : 7]?.pressed
       const place = !!pad.buttons[this.settings.swap ? 7 : 6]?.pressed
-      this.padActive = movement.some(Boolean) || look.some(Boolean) || dig || place
-      if (!this.padActive) this.waitForRelease = false
+      const rise = !!pad.buttons[this.settings.confirm]?.pressed
+      const descend = !!pad.buttons[10]?.pressed
+      const flight = !!pad.buttons[3]?.pressed
+      this.padActive =
+        rise || descend || flight || movement.some(Boolean) || look.some(Boolean) || dig || place
+      if (!this.padActive) {
+        this.waitForRelease = false
+        if (this.source === 'gamepad') this.rise = this.descend = false
+      }
+      if (flight && !this.pressed && !this.waitForRelease) this.toggle = true
+      this.pressed = flight
       if (this.padActive && !this.waitForRelease) {
         this.releaseDesktop()
+        this.rise = rise
+        this.descend = descend
         this.source = 'gamepad'
         return { movement, look, dig, place }
       }

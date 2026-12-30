@@ -11,6 +11,7 @@ mod island;
 pub mod lighting;
 #[cfg(any(target_arch = "wasm32", test))]
 mod material;
+pub mod play;
 pub mod post;
 #[cfg(any(target_arch = "wasm32", test))]
 mod valley;

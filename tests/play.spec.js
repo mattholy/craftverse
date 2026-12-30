@@ -61,3 +61,26 @@ test('lock denial remains recoverable', async ({ page }) => {
   await page.getByText('返回主菜单').click()
   await expect(page.locator('.shelf')).toBeVisible()
 })
+test('flight and movement stop on pause', async ({ page }) => {
+  const canvas = await start(page)
+  const eye = () => canvas.getAttribute('data-eye')
+  const startAt = await eye()
+  await page.keyboard.press('f')
+  await expect(canvas).toHaveAttribute('data-flying', 'true')
+  await page.keyboard.down('Space')
+  await page.keyboard.down('w')
+  await expect.poll(eye).not.toBe(startAt)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.session')).toHaveAttribute('data-paused', 'true')
+  const last = await eye()
+  await page.keyboard.up('Space')
+  await page.keyboard.up('w')
+  await page.keyboard.press('Escape')
+  await page.evaluate(
+    () =>
+      new Promise((r) =>
+        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(r)),
+      ),
+  )
+  expect(await eye()).toBe(last)
+})

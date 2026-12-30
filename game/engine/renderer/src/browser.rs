@@ -194,6 +194,10 @@ impl Scene {
             });
     }
 
+    pub fn terrain_blocks(&mut self, world: &crate::play::Play) {
+        let blocks = world.blocks();
+        self.upload_instances(bytemuck::cast_slice(&blocks), blocks.len());
+    }
     pub fn upload(&mut self, world: &Island) -> Result<(), JsValue> {
         if self.sunlight.is_some() {
             return Err("cv:mesh".into());

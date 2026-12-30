@@ -4,7 +4,7 @@ import { Controls, bindControls } from './controls'
 import type { Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { readWorld, type World } from './worlds'
-import type { Scene } from './generated/gpu.js'
+import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
 const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
@@ -23,7 +23,9 @@ const lockError = ref(false)
 let yaw = 0
 let pitch = -0.48
 let previous = 0
-const eye = new Float32Array([0, 5.12, 0])
+let host: Play | undefined
+let remainder = 0
+let flight = false
 function ownsMouse() {
   return document.pointerLockElement === canvas.value
 }
@@ -61,13 +63,20 @@ function tick(now: number) {
   if (signal.aborted || paused.value) return
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
-  const { look } = controls.poll(navigator)
+  const { look, movement } = controls.poll(navigator)
   const factor = controls.source === 'gamepad' ? dt * 0.028 : 0.0025
   if (look[0] || look[1]) {
     yaw = (yaw + look[0] * factor) % (2 * Math.PI)
     pitch = Math.max(-1.56, Math.min(1.56, pitch - look[1] * factor))
-    draw()
   }
+  remainder += dt * 60
+  flight ||= controls.takeFlight()
+  while (host && remainder >= 1) {
+    host.step(yaw, movement[0], movement[1], controls.rise, controls.descend, flight)
+    flight = false
+    remainder--
+  }
+  draw()
   if (!signal.aborted) frame = requestAnimationFrame(tick)
 }
 function pause() {
@@ -79,6 +88,8 @@ function resume() {
   if (signal.aborted) return
   paused.value = false
   controls.suspend()
+  flight = false
+  remainder = 0
   previous = performance.now()
   dispose = bindControls(window, controls, ownsMouse)
   frame = requestAnimationFrame(tick)
@@ -92,6 +103,8 @@ function release() {
   stop()
   life.abort()
   clearTimeout(timer)
+  host?.free()
+  host = undefined
   scene?.free()
   scene = undefined
 }
@@ -102,13 +115,16 @@ function fail(e: unknown) {
 }
 function draw() {
   const el = canvas.value
-  if (!scene || !el) return
+  if (!scene || !el || !host) return
   const w = Math.round(el.clientWidth * devicePixelRatio)
   const h = Math.round(el.clientHeight * devicePixelRatio)
   if (!w || !h) return
   if (el.width !== w) el.width = w
   if (el.height !== h) el.height = h
   try {
+    const eye = host.eye()
+    el.dataset.eye = eye.join(',')
+    el.dataset.flying = String(host.flying())
     scene.first_person(w, h, eye, yaw, pitch)
     el.dataset.view = [yaw, pitch].join(',')
   } catch (e) {
@@ -138,12 +154,8 @@ async function load() {
     if (signal.aborted) return next.free()
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
-    const preview = gpu.Island.spawn(BigInt(props.world.seed))
-    try {
-      scene.upload(preview)
-    } finally {
-      preview.free()
-    }
+    host = new gpu.Play(BigInt(props.world.seed), props.world.mode === 'creative')
+    scene.terrain_blocks(host)
     clearTimeout(timer)
     stage.value = 'playing'
     if (document.hidden || !document.hasFocus()) pause()
@@ -229,6 +241,8 @@ onBeforeUnmount(() => {
   filter: brightness(0.55) hue-rotate(18deg);
 }
 .session {
+  width: min(350px, 64vw);
+  line-height: 1.5;
   position: fixed;
   top: 4vh;
   left: 4vw;
