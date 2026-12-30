@@ -250,5 +250,27 @@
     "keysGame": "Mouse to rotate · Esc to pause",
     "pause": "Pause",
     "resume": "Resume"
+  },
+  "identity": {
+    "title": "Local identities",
+    "empty": "No identities yet. Create one or more offline.",
+    "current": "Identity · {name} · {code}",
+    "new": "Create identity",
+    "edit": "Edit profile",
+    "use": "Switch",
+    "name": "Nickname",
+    "model": "Model",
+    "classic": "Classic",
+    "slim": "Slim",
+    "avatar": "Avatar",
+    "skin": "Skin",
+    "png": "Choose a 64 × 64 PNG up to 128 KiB.",
+    "image": "Cannot read this image. Check its size and format.",
+    "color": "Recolor",
+    "warning": "Use at least 10 characters to protect your private key. Keep this password safe. It cannot be recovered.",
+    "local": "Local password",
+    "repeat": "Confirm password",
+    "invalid": "Enter a nickname and check the password length and confirmation.",
+    "error": "Check your password and site storage permissions, then reopen identities and try again."
   }
 }

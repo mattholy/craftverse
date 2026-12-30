@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { t, msg } from './i18n'
 import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import IdentityPanel from './identity/IdentityPanel.vue'
+import { loadIdentities, type Identity } from './identity/vault'
 import WorldSession from './WorldSession.vue'
 import type { World } from './worlds'
 import { useGamepad } from './gamepad'
@@ -15,6 +17,15 @@ import { probe } from './probe'
 const world = shallowRef<World>()
 const settings = ref(preferences())
 const editing = ref(false)
+const managing = ref(false)
+const active = shallowRef<Identity>()
+onMounted(async () => {
+  try {
+    active.value ??= (await loadIdentities()).active
+  } catch {
+    /* The identity panel provides recovery. */
+  }
+})
 const usingPad = useGamepad(settings)
 const { state, detail, start } = useBoot(probe)
 void start()
@@ -107,7 +118,17 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     <header>
       <div><i></i> {{ t('menu.local') }}</div>
       <div class="actions">
-        <button v-if="!editing" class="quiet" @click="editing = true">
+        <button v-if="!editing && !managing" class="quiet" @click="managing = true">
+          {{
+            active
+              ? t('identity.current', {
+                  name: active.profile.name,
+                  code: active.fingerprint.slice(0, 6),
+                })
+              : t('identity.title')
+          }}
+        </button>
+        <button v-if="!editing && !managing" class="quiet" @click="editing = true">
           {{ t('settings.title') }}
         </button>
         <button class="quiet" @click="activate($event, 'inspect')">
@@ -116,9 +137,10 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       </div>
     </header>
     <section>
-      <h1 v-if="!editing">{{ t('app.name') }}</h1>
+      <h1 v-if="!editing && !managing">{{ t('app.name') }}</h1>
+      <IdentityPanel v-if="managing" @selected="active = $event" @close="managing = false" />
       <SettingsPanel
-        v-if="editing"
+        v-else-if="editing"
         :settings="settings"
         @save="settings = $event"
         @close="editing = false"
