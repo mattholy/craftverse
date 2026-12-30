@@ -13,3 +13,5 @@ mod storage;
 pub use storage::*;
 mod identity;
 pub use identity::*;
+mod prediction;
+pub use prediction::*;
