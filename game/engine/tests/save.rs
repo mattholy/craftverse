@@ -225,3 +225,78 @@ fn failed_writes_do_not_advance_the_head_or_clear_dirty_chunks() {
     assert_eq!(store.read(&key, 2), Ok(Some(bytes)));
     assert_eq!(store.read(&other, 1).unwrap().unwrap(), b"independent");
 }
+
+use craftverse_engine::{
+    save::{Archive, Extension},
+    terrain::dimensions::Catalog,
+};
+
+fn catalog() -> Catalog {
+    Catalog::freeze([(
+        "test",
+        r#"{
+        "version":1,
+        "dimensions":[{"id":"test:empty","algorithm":"Empty","bounds":[-64,128]}],
+        "templates":[{"id":"test:standard","start":"test:home","instances":[
+            {"id":"test:away","dimension":"test:empty","salt":2},
+            {"id":"test:home","dimension":"test:empty","salt":0}
+        ]}]
+    }"#,
+    )])
+    .unwrap()
+}
+
+fn legacy_world() -> (Vec<u8>, Vec<Extension>) {
+    let manifest: serde_json::Value = serde_json::from_slice(LEGACY).unwrap();
+    let installed = Manifest::read(LEGACY, home()).unwrap().extensions;
+    let bytes = serde_json::to_vec(&serde_json::json!({
+        "manifest":manifest,
+        "entities":{"last":3,"entities":[{"id":3,"block":[0,5,1],"offset":[1,0,0],"size":[8,16,8],"velocity":[0,0,2],"target":null}]},
+        "chunks":[{"pos":[-1,2],"revision":4,"payload":{"Full":[[-1,[[0,3,[1,null,false]]]]]}}]
+    })).unwrap();
+    (bytes, installed)
+}
+
+#[test]
+fn migrate_to_separate_generation_and_diagnose_damaged_inputs() {
+    let catalog = catalog();
+    let (original, mut installed) = legacy_world();
+    let mut store = MemoryStore::default();
+    let key = id("test:old");
+    for n in 0..7 {
+        store.commit(&key, n, &original).unwrap();
+    }
+    let copy = Archive::migrate(&original, &catalog, id("test:standard"), &installed).unwrap();
+    let mut bytes = copy.encode().unwrap();
+    assert_eq!(copy.manifest().revision, 8);
+    assert_eq!(store.commit(&key, 7, &bytes), Ok(8));
+    assert_eq!(store.read(&key, 7), Ok(Some(original)));
+    let restored = Archive::read(&bytes, &catalog, &installed).unwrap();
+    assert_eq!(restored.encode().unwrap(), bytes);
+    for end in 0..bytes.len() {
+        assert_eq!(
+            Archive::read(&bytes[..end], &catalog, &installed).err(),
+            Some(Error::Truncated)
+        );
+    }
+    assert_eq!(
+        Archive::read(&bytes, &catalog, &[]).err(),
+        Some(Error::MissingDependency("test".into()))
+    );
+    installed[0].digest.push('!');
+    assert_eq!(
+        Archive::read(&bytes, &catalog, &installed).err(),
+        Some(Error::DependencyMismatch("test".into()))
+    );
+    bytes[4] = 99;
+    assert_eq!(
+        Archive::read(&bytes, &catalog, &installed).err(),
+        Some(Error::UnknownFormat(99))
+    );
+    bytes[4] = 2;
+    *bytes.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        Archive::read(&bytes, &catalog, &installed).err(),
+        Some(Error::Corrupt)
+    );
+}

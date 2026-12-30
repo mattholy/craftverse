@@ -11,6 +11,8 @@ pub const FORMAT: u32 = 2;
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Invalid,
+    Corrupt,
+    Store(StoreError),
     Truncated,
     UnknownFormat(u32),
     Generator(RestoreError),
@@ -183,3 +185,6 @@ fn checksum(bytes: &[u8]) -> u64 {
 
 mod store;
 pub use store::{Fault, MemoryStore, Store, StoreError};
+
+mod archive;
+pub use archive::Archive;

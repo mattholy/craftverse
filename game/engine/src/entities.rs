@@ -50,7 +50,7 @@ struct SavedEntity {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Snapshot {
+pub(crate) struct Snapshot {
     last: u64,
     entities: Vec<SavedEntity>,
 }
@@ -126,6 +126,10 @@ impl Entities {
 
     /// Include the high-water mark even when all entities have been removed.
     pub fn save(&self) -> Result<Vec<u8>, serde_json::Error> {
+        serde_json::to_vec(&self.snapshot())
+    }
+
+    pub(crate) fn snapshot(&self) -> Snapshot {
         let entities = self
             .iter()
             .map(|(id, c)| {
@@ -140,15 +144,21 @@ impl Entities {
                 }
             })
             .collect();
-        serde_json::to_vec(&Snapshot {
+        Snapshot {
             last: self.last,
             entities,
-        })
+        }
     }
 
     pub fn restore(bytes: &[u8]) -> Result<Self, EntityError> {
+        Self::from_snapshot(
+            serde_json::from_slice(bytes).map_err(|_| EntityError::InvalidSnapshot)?,
+        )
+    }
+
+    pub(crate) fn from_snapshot(snapshot: Snapshot) -> Result<Self, EntityError> {
         let invalid = EntityError::InvalidSnapshot;
-        let Snapshot { last, entities } = serde_json::from_slice(bytes).map_err(|_| invalid)?;
+        let Snapshot { last, entities } = snapshot;
         let mut result = Self {
             last,
             ..Self::default()
