@@ -69,19 +69,28 @@ async function seal(payload: Payload, password: string): Promise<Identity> {
 async function unlock(sealed: string, password: string): Promise<Payload> {
   if (sealed.length > maxSize || password.length > 256) throw new Error()
   const header = decodeProtectedHeader(sealed)
-  if (header.typ !== typ || header.alg !== alg || header.enc !== enc || header.p2c !== p2c)
+  if (
+    header.zip !== undefined ||
+    header.typ !== typ ||
+    header.alg !== alg ||
+    header.enc !== enc ||
+    header.p2c !== p2c
+  )
     throw new Error()
   const { plaintext } = await compactDecrypt(sealed, codec.encode(password), {
     keyManagementAlgorithms: [alg],
     contentEncryptionAlgorithms: [enc],
     maxPBES2Count: p2c,
+    maxDecompressedLength: maxSize,
   })
   try {
     const data: Payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plaintext))
     if (data.algorithm !== 'Ed25519' || (await fingerprint(data.publicKey)) !== data.fingerprint)
       throw new Error()
     const pub = await subtle.importKey('raw', bytes(data.publicKey), 'Ed25519', false, ['verify'])
-    const key = await subtle.importKey('pkcs8', bytes(data.privateKey), 'Ed25519', false, ['sign'])
+    const secret = bytes(data.privateKey)
+    if (secret.length !== 48 || base64url.encode(secret) !== data.privateKey) throw new Error()
+    const key = await subtle.importKey('pkcs8', secret, 'Ed25519', false, ['sign'])
     const challenge = crypto.getRandomValues(new Uint8Array(32))
     const proof = await subtle.sign('Ed25519', key, challenge)
     if (!(await subtle.verify('Ed25519', pub, proof, challenge))) throw new Error()
@@ -156,4 +165,12 @@ export async function exportIdentity(id: Identity, password: string, passphrase:
 }
 export function appearance(id: Identity) {
   return JSON.stringify({ version: 1, ...profile(id.profile) })
+}
+
+// The preview is already re-encrypted. Nothing is written until confirmation.
+export async function preview(file: File, passphrase: string, local: string) {
+  if (!file.name.toLowerCase().endsWith('.cvidentity') || !file.size || file.size > maxSize)
+    throw new Error()
+  const payload = await unlock(await file.text(), passphrase)
+  return seal(payload, local)
 }

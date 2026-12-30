@@ -99,3 +99,87 @@ test('requires local proof, separates public appearance and encrypted identity',
   for (const value of [password, passphrase, '测试昵称', look.avatar, look.skin, original])
     expect(token.includes(value)).toBe(false)
 })
+
+const newPassword = 'different local fixture'
+async function inspect(page, file, remote = passphrase, local = newPassword) {
+  await click(page, '导入身份')
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.getByLabel('导出口令').fill(remote)
+  await page.getByLabel('新本地口令').fill(local)
+  await page.getByLabel('确认口令').fill(local)
+  await click(page, '解锁并预览')
+}
+test('compares matching keys and allows both conflict choices', async ({ page }) => {
+  await page.goto('./')
+  await click(page, '本地身份')
+  await create(page)
+  const original = await code(page).textContent()
+  const file = await backup(page)
+  await click(page, '修改资料')
+  await page.getByLabel('昵称').fill('River')
+  await page.getByLabel('本地口令').fill(password)
+  await click(page, '保存')
+  await expect(card(page)).toContainText('River')
+  await inspect(page, file)
+  await expect(card(page)).toHaveCount(2)
+  await expect(card(page).first()).toContainText('Alex')
+  await expect(card(page).last()).toContainText('River')
+  await click(page, '保留本地资料')
+  await expect(card(page)).toContainText('River')
+  await inspect(page, file)
+  await click(page, '恢复包内资料')
+  await expect(card(page)).toHaveCount(1)
+  await expect(card(page)).toContainText('Alex')
+  await expect(code(page)).toHaveText(original)
+  await backup(page, newPassword)
+})
+import { createRequire } from 'node:module'
+import { generateKeyPairSync } from 'node:crypto'
+const { CompactEncrypt, compactDecrypt } = createRequire(
+  new URL('../game/client/package.json', import.meta.url),
+)('jose')
+async function decode(file, secret = passphrase) {
+  const { plaintext } = await compactDecrypt(file.buffer.toString(), Buffer.from(secret), {
+    keyManagementAlgorithms: ['PBES2-HS512+A256KW'],
+    maxPBES2Count: 600000,
+  })
+  return JSON.parse(Buffer.from(plaintext).toString())
+}
+// Valid authenticated containers whose contents must still be rejected.
+async function fixture(data) {
+  const token = await new CompactEncrypt(Buffer.from(JSON.stringify(data)))
+    .setProtectedHeader({ alg: 'PBES2-HS512+A256KW', enc: 'A256GCM', typ: 'cvidentity-v1' })
+    .setKeyManagementParameters({ p2c: 600000 })
+    .encrypt(Buffer.from(passphrase))
+  return {
+    name: 'fixture.cvidentity',
+    buffer: Buffer.from(token),
+    mimeType: 'application/octet-stream',
+  }
+}
+test('invalid imports never replace a local identity', async ({ page }) => {
+  await page.goto('./')
+  await click(page, '本地身份')
+  await create(page)
+  const file = await backup(page)
+  const original = await code(page).textContent()
+  const data = await decode(file)
+  const different = generateKeyPairSync('ed25519')
+    .privateKey.export({ type: 'pkcs8', format: 'der' })
+    .toString('base64url')
+  for (const [input, secret] of [
+    [file, 'wrong secret'],
+    [{ ...file, buffer: file.buffer.subarray(0, -12) }],
+    [{ ...file, buffer: Buffer.alloc(98305) }],
+    [await fixture({ ...data, privateKey: different })],
+    [await fixture({ ...data, profile: { ...data.profile, skin: 'broken' } })],
+    [await fixture({ ...data, algorithm: 'unknown' })],
+    [await fixture({ ...data, fingerprint: 'wrong' })],
+  ]) {
+    await inspect(page, input, secret)
+    await expect(page.getByRole('alert')).toContainText('无法导入')
+    await click(page, '返回')
+    await expect(code(page)).toHaveText(original)
+  }
+  await backup(page)
+})

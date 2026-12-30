@@ -278,6 +278,18 @@
     "passphrase": "Export password",
     "mismatch": "Enter matching passwords of at least 10 characters.",
     "exportError": "Cannot unlock identity. Check the local password and profile.",
-    "download": "Confirm and download identity"
+    "download": "Confirm and download identity",
+    "import": "Import identity",
+    "file": "Identity file",
+    "trust": "Only unlock files in a trusted client. Import runs locally. Use at least 10 characters for the new local password.",
+    "badFile": "Cannot import. Check the export password, file format, keys and artwork.",
+    "fresh": "New local password",
+    "preview": "Unlock and preview",
+    "incoming": "Incoming profile · Revision {revision}",
+    "conflict": "Local profile with the same key · Revision {revision}",
+    "replace": "Restoring will replace this identity’s local profile and local password.",
+    "keep": "Keep local profile",
+    "restore": "Restore from file",
+    "add": "Confirm import"
   }
 }

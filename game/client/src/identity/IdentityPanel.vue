@@ -11,6 +11,7 @@ import {
   type Identity,
 } from './vault'
 import { preset, image, type Profile } from './art'
+import ImportPanel from './ImportPanel.vue'
 import ExportPanel from './ExportPanel.vue'
 import { download } from './file'
 import ProfileCard from './ProfileCard.vue'
@@ -18,7 +19,7 @@ import Portrait from './Portrait.vue'
 const emit = defineEmits<{ close: []; selected: [id: Identity] }>()
 const list = shallowRef<Identity[]>([])
 const active = shallowRef<Identity>()
-const page = ref<'list' | 'create' | 'edit' | 'export'>('list')
+const page = ref<'list' | 'create' | 'edit' | 'export' | 'import'>('list')
 const draft = ref<Profile>()
 const password = ref('')
 const confirm = ref('')
@@ -44,9 +45,16 @@ async function refresh() {
   if (active.value) emit('selected', active.value)
 }
 onMounted(() => run(refresh))
-function transfer() {
+function accept(id: Identity, previous?: Identity) {
+  void run(async () => {
+    await storeIdentity(id, previous)
+    await refresh()
+    page.value = 'list'
+  })
+}
+function transfer(mode: 'import' | 'export') {
   error.value = undefined
-  page.value = 'export'
+  page.value = mode
 }
 function back() {
   if (busy.value) return
@@ -111,7 +119,7 @@ async function upload(kind: 'skin' | 'avatar', event: Event) {
         <template v-if="active">
           <ProfileCard :id="active" />
           <div class="actions">
-            <button @click="transfer">
+            <button @click="transfer('export')">
               {{ t('identity.export') }}
             </button>
             <button class="quiet" @click="download('appearance.json', appearance(active))">
@@ -142,8 +150,10 @@ async function upload(kind: 'skin' | 'avatar', event: Event) {
         </ul>
         <div class="actions">
           <button @click="edit()">{{ t('identity.new') }}</button>
+          <button class="quiet" @click="transfer('import')">{{ t('identity.import') }}</button>
         </div>
       </template>
+      <ImportPanel v-else-if="page === 'import'" @close="back" @accept="accept" />
       <ExportPanel v-else-if="page === 'export' && active" :id="active" @close="page = 'list'" />
       <form v-else-if="draft" @submit.prevent="save">
         <label>{{ t('identity.name') }}<input v-model="draft.name" maxlength="32" /></label>
