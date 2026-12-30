@@ -176,3 +176,52 @@ fn remap_slots_and_reject_wrong_base_before_publish() {
         assert_eq!(out.get(Block([-16, 0, 32])), Ok(Some(v(0))));
     }
 }
+
+use craftverse_engine::save::{Fault, MemoryStore, Store, StoreError};
+
+#[test]
+fn failed_writes_do_not_advance_the_head_or_clear_dirty_chunks() {
+    let mut store = MemoryStore::default();
+    let key = id("test:one");
+    let other = id("test:two");
+    store.fail_next(Fault::AfterBytes(0));
+    assert_eq!(store.commit(&key, 0, b"data"), Err(StoreError::WriteFailed));
+    assert!(store.revisions(&key).unwrap().is_empty());
+    assert_eq!(store.commit(&key, 0, b"first"), Ok(1));
+    assert_eq!(store.commit(&other, 0, b"independent"), Ok(1));
+    let mut w = generating();
+    w.finish_generation(POS).unwrap();
+    let (_, slots) = Registry::default().palette(&[id("test:a")]).unwrap();
+    w.set(
+        Block([-1, 0, 32]),
+        Some(Voxel {
+            id: slots[0],
+            state: None,
+            opaque: true,
+        }),
+    )
+    .unwrap();
+    let bytes = serde_json::to_vec(
+        &ChunkImage::capture(&w, POS, Encoding::Full, &Sections::new()).unwrap(),
+    )
+    .unwrap();
+    for fault in [Fault::AfterBytes(3), Fault::BeforePublish] {
+        store.fail_next(fault);
+        let pending = w.begin_save(POS).unwrap();
+        assert_eq!(store.commit(&key, 1, &bytes), Err(StoreError::WriteFailed));
+        drop(pending);
+        assert_eq!(w.phase(POS), Phase::Dirty);
+        assert_eq!(store.head(&key), Ok(1));
+        assert_eq!(store.revisions(&key), Ok(vec![1]));
+        assert_eq!(store.read(&key, 2), Ok(None));
+    }
+    let pending = w.begin_save(POS).unwrap();
+    assert_eq!(store.commit(&key, 1, &bytes), Ok(2));
+    pending.confirm();
+    assert_eq!(w.phase(POS), Phase::Ready);
+    assert_eq!(store.commit(&key, 1, b"stale"), Err(StoreError::Conflict));
+    assert_eq!(store.revisions(&key), Ok(vec![1, 2]));
+    assert_eq!(store.read(&key, 1).unwrap().unwrap(), b"first");
+    assert_eq!(store.read(&key, 2), Ok(Some(bytes)));
+    assert_eq!(store.read(&other, 1).unwrap().unwrap(), b"independent");
+}

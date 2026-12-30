@@ -180,3 +180,6 @@ fn checksum(bytes: &[u8]) -> u64 {
         (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
     })
 }
+
+mod store;
+pub use store::{Fault, MemoryStore, Store, StoreError};
