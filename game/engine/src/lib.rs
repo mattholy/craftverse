@@ -49,6 +49,7 @@ mod camera;
 pub use camera::Camera;
 pub use craftverse_simulation::bounds::WorldBounds;
 pub use craftverse_simulation::random;
+pub mod benchmark;
 pub mod entities;
 pub mod lighting;
 #[cfg(not(target_arch = "wasm32"))]
