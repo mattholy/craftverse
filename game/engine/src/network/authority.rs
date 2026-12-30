@@ -1,0 +1,162 @@
+use super::*;
+use std::collections::BTreeMap;
+
+pub type Key = [u8; 32];
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+pub struct Session {
+    pub(super) key: Key,
+    pub(super) number: u64,
+}
+impl Session {
+    pub fn number(self) -> u64 {
+        self.number
+    }
+}
+
+#[derive(Default)]
+struct Role {
+    active: u64,
+    inventory: u32,
+    scope: Scope,
+    receipts: BTreeMap<u64, (Action, Frame)>,
+}
+
+/// One authoritative world. The sample container holds one type of material.
+/// The network adapter supplies an admitted connection, never a player from a command.
+pub struct Authority {
+    world: u64,
+    last: u64,
+    stock: u32,
+    roles: BTreeMap<Key, Role>,
+}
+impl Authority {
+    pub fn new(world: u64, stock: u32) -> Self {
+        Self {
+            world,
+            stock,
+            last: 0,
+            roles: BTreeMap::new(),
+        }
+    }
+    pub fn world(&self) -> u64 {
+        self.world
+    }
+    pub fn stock(&self) -> u32 {
+        self.stock
+    }
+    pub fn inventory(&self, s: Session) -> Result<u32, Fault> {
+        Ok(self.role(s)?.inventory)
+    }
+    fn role(&self, s: Session) -> Result<&Role, Fault> {
+        self.roles
+            .get(&s.key)
+            .filter(|r| r.active == s.number)
+            .ok_or(Fault::Session)
+    }
+    /// Host-only admission after identity verification. Replacement invalidates the old handle.
+    pub fn admit(&mut self, key: Key) -> Result<Session, Fault> {
+        self.last = self.last.checked_add(1).ok_or(Fault::Limit)?;
+        self.roles.entry(key).or_default().active = self.last;
+        Ok(Session {
+            key,
+            number: self.last,
+        })
+    }
+    pub fn disconnect(&mut self, s: Session) -> Result<(), Fault> {
+        self.role(s)?;
+        self.roles.get_mut(&s.key).unwrap().active = 0;
+        Ok(())
+    }
+    pub fn execute(&mut self, s: Session, frame: Frame) -> Result<Frame, Fault> {
+        self.role(s)?;
+        if frame.session != s.number {
+            return Err(Fault::Session);
+        }
+        let Message::Command { id, action } = frame.message else {
+            return Err(Fault::Invalid);
+        };
+        let role = self.roles.get_mut(&s.key).unwrap();
+        if let Some(&(original, reply)) = role.receipts.get(&id) {
+            if original != action {
+                return Err(Fault::Conflict);
+            }
+            return Ok(Frame::new(s.number, reply.scope, reply.message));
+        }
+        if frame.scope != role.scope {
+            return Err(Fault::Stale);
+        }
+        if role.receipts.len() >= 4096 {
+            return Err(Fault::Limit);
+        }
+        let moved = match action {
+            Action::Take(n) => transfer(&mut self.stock, &mut role.inventory, n),
+            Action::Deposit(n) => transfer(&mut role.inventory, &mut self.stock, n),
+            Action::Travel(_) => false,
+        };
+        let result = if moved {
+            Message::Ack {
+                id,
+                inventory: role.inventory,
+            }
+        } else {
+            Message::Error {
+                id,
+                reason: Fault::Denied,
+            }
+        };
+        let reply = Frame::new(s.number, role.scope, result);
+        role.receipts.insert(id, (action, reply));
+        Ok(reply)
+    }
+}
+fn transfer(from: &mut u32, to: &mut u32, n: u16) -> bool {
+    let n = u32::from(n);
+    if n == 0 || *from < n {
+        return false;
+    }
+    let Some(sum) = to.checked_add(n) else {
+        return false;
+    };
+    *from -= n;
+    *to = sum;
+    true
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn contested_item_and_lost_ack() {
+        let mut host = Authority::new(1, 1);
+        let a = host.admit([1; 32]).unwrap();
+        let b = host.admit([2; 32]).unwrap();
+        let request = |s: Session, action| {
+            Frame::new(
+                s.number,
+                Scope::default(),
+                Message::Command { id: 5, action },
+            )
+        };
+        let take = |s| request(s, Action::Take(1));
+        let ack = host.execute(a, take(a)).unwrap();
+        assert_eq!(host.execute(b, take(a)), Err(Fault::Session));
+        assert!(matches!(
+            host.execute(b, take(b)).unwrap().message,
+            Message::Error { .. }
+        ));
+        let next = host.admit(a.key).unwrap();
+        assert_eq!(host.execute(a, take(a)), Err(Fault::Session));
+        assert_eq!(host.execute(next, take(next)).unwrap().message, ack.message);
+        assert_eq!(
+            host.execute(next, request(next, Action::Deposit(1))),
+            Err(Fault::Conflict)
+        );
+        assert_eq!(
+            (host.inventory(next), host.inventory(b), host.stock()),
+            (Ok(1), Ok(0), 0)
+        );
+        assert_eq!(
+            host.execute(next, Frame::new(next.number, Scope::default(), ack.message)),
+            Err(Fault::Invalid)
+        );
+    }
+}
