@@ -3,3 +3,5 @@ mod protocol;
 pub use protocol::*;
 mod authority;
 pub use authority::*;
+mod replica;
+pub use replica::*;
