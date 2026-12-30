@@ -1,0 +1,21 @@
+{
+  "valid": [
+    {"format":1,"id":"workshop","type":"mod","name":"工坊","version":"0.1.0","engine":"^0.1.0"},
+    {"format":1,"id":"bell","type":"mod","name":"钟","version":"1.0.0","script":{"entry":"scripts/main.wasm","capabilities":["events"]}},
+    {"format":1,"id":"sea","type":"resource","name":"海蓝","version":"1.0.0","dependencies":{"workshop":"~0.1.0"}},
+    {"format":1,"id":"glow","type":"shader","name":"晨光","version":"1.0.0","graph":"effects.json"},
+    {"format":1,"id":"harbor","type":"modpack","name":"港湾","version":"1.0.0","dependencies":{"sea":"1.0.0","glow":"*"},"conflicts":{"fog":"=1.0.0"}}
+  ],
+  "invalid": [
+    {"format":2,"id":"bad","type":"mod","name":"X","version":"1.0.0"},
+    {"format":1,"id":"bad","type":"mod","name":"X","version":"1.00.0"},
+    {"format":1,"id":"bad","type":"mod","name":"X","version":"1.0.0","engine":"^1"},
+    {"format":1,"id":"bad","type":"mod","name":"X","version":"1.0.0","script":null},
+    {"format":1,"id":"bad","type":"mod","name":"X","version":"1.0.0","script":{"entry":"../main.wasm","capabilities":[]}},
+    {"format":1,"id":"bad","type":"resource","name":"X","version":"1.0.0","script":{"entry":"scripts/main.wasm","capabilities":[]}},
+    {"format":1,"id":"bad","type":"shader","name":"X","version":"1.0.0"},
+    {"format":1,"id":"bad","type":"shader","name":"X","version":"1.0.0","graph":"raw.wgsl"},
+    {"format":1,"id":"bad","type":"modpack","name":"X","version":"1.0.0","dependencies":{}},
+    {"format":1,"id":"bad","type":"modpack","name":"X","version":"1.0.0","dependencies":{"sea":"*"},"script":{"entry":"scripts/main.wasm","capabilities":[]}}
+  ]
+}

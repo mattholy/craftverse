@@ -1,6 +1,17 @@
 # Craftverse Mod SDK
 
-**草案 1 · 纯数据方块示例**。这个目录可独立复制。当前提供格式草案、示例和静态检查步骤。游戏加载器、WASM 绑定与发布工具尚未实现。
+**扩展清单 1**。这个目录可独立复制。引擎能读取清单，游戏内安装、脚本执行和发布工具尚未开放。
+
+## 四类扩展
+
+[清单 Schema](schemas/manifest.schema.json) 和[正反例](examples/manifests.json)共用格式 1。必填字段为 format、type、id、name、version。版本用三段十进制数，每段最多九位，除 0 外不带前导零。可选 license 声明许可，engine 限制引擎 API，dependencies 和 conflicts 分别按包 ID 指定必要依赖和互斥版本。约束允许 `*`、完整版本（可带 `=`）、SemVer 的 `^` 或 `~` 加完整版本。
+
+- `mod` 提供数据和默认资源。纯数据包省略 script。脚本声明必须列出能力和固定入口 scripts/main.wasm，声明不代表授权。
+- `resource` 覆盖已有资源。
+- `shader` 指定 graph 为 effects.json，只描述受限效果。
+- `modpack` 至少声明一个依赖，可提供配置，无执行入口。
+
+下面的制作步骤和 validate.py 专用于带方块的 Mod。其他清单可用支持 Draft 2020-12 的校验器单独检查。
 
 ## 用 Codex 开始
 

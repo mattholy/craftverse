@@ -1,14 +1,42 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Craftverse 单方块 Mod 清单草案 1",
+  "title": "Craftverse 扩展清单 1",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "type", "id", "name", "version"],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "requirement": { "type": "string", "pattern": "^(?:[*]|[=~^]?(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2})$" },
+    "requirements": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/requirement" }
+    }
+  },
   "properties": {
-    "format": { "const": 1, "description": "示例格式修订号，与 Mod 版本分开。" },
-    "type": { "const": "mod" },
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "包的稳定 ID，同时作为方块命名空间。" },
-    "name": { "type": "string", "minLength": 1, "description": "玩家看到的名称。" },
-    "version": { "type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$", "description": "示例使用三段数字版本号。" }
-  }
+    "format": { "const": 1 },
+    "type": { "enum": ["mod", "resource", "shader", "modpack"] },
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2}$" },
+    "engine": { "$ref": "#/$defs/requirement" },
+    "license": { "type": "string", "minLength": 1 },
+    "dependencies": { "$ref": "#/$defs/requirements" },
+    "conflicts": { "$ref": "#/$defs/requirements" },
+    "script": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry", "capabilities"],
+      "properties": {
+        "entry": { "const": "scripts/main.wasm" },
+        "capabilities": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "graph": { "const": "effects.json" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "shader" } } }, "then": { "required": ["graph"] }, "else": { "properties": { "graph": false } } },
+    { "if": { "properties": { "type": { "const": "mod" } } }, "else": { "properties": { "script": false } } },
+    { "if": { "properties": { "type": { "const": "modpack" } } }, "then": { "required": ["dependencies"], "properties": { "dependencies": { "type": "object", "minProperties": 1 } } } }
+  ]
 }

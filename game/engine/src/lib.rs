@@ -55,6 +55,7 @@ pub mod lighting;
 pub mod localization;
 pub mod mesh;
 pub mod navigation;
+pub mod packs;
 pub mod physics;
 pub mod registry;
 pub mod save;

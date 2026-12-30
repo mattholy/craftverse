@@ -13,6 +13,15 @@ const manifest = json('mod_sdk/examples/wind-brick/manifest.json')
 const validManifest = ajv.compile(json('mod_sdk/schemas/manifest.schema.json'))
 const validBlock = ajv.compile(json('mod_sdk/schemas/block.schema.json'))
 assert(validManifest(manifest), ajv.errorsText(validManifest.errors))
+const samples = json('mod_sdk/examples/manifests.json')
+for (const [group, cases] of Object.entries(samples)) {
+  assert.deepEqual(
+    new Set(cases.map((item) => item.type)),
+    new Set(['mod', 'resource', 'shader', 'modpack']),
+  )
+  for (const item of cases)
+    assert.equal(validManifest(item), group === 'valid', JSON.stringify(item))
+}
 function checkBlock(file, block) {
   assert(validBlock(block), ajv.errorsText(validBlock.errors))
   assert.equal(

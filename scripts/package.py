@@ -31,6 +31,8 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     if sdk:
         for entry in ["AGENTS.md", "README.md", "validate.py"]:
             shutil.copy(root / "mod_sdk" / entry, stage)
+        (stage / "examples").mkdir(exist_ok=True)
+        shutil.copy(root / "mod_sdk/examples/manifests.json", stage / "examples")
         for entry in ["schemas", "examples/wind-brick"]:
             for path in (root / "mod_sdk" / entry).rglob("*.json"):
                 output = stage / path.relative_to(root / "mod_sdk")

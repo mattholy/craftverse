@@ -118,6 +118,7 @@ name = "craftverse-engine"
 version = "0.1.0"
 dependencies = [
  "craftverse-simulation",
+ "semver",
  "serde",
  "serde_json",
 ]

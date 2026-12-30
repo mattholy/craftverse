@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, fmt};
 #[serde(try_from = "String")]
 pub struct StableId(String);
 
-fn valid_name(value: &str) -> bool {
+pub(crate) fn valid_name(value: &str) -> bool {
     value.starts_with(|c: char| c.is_ascii_lowercase())
         && value
             .bytes()
@@ -47,7 +47,7 @@ pub struct RegistrationError {
 }
 
 impl RegistrationError {
-    fn new(path: &str, message: impl ToString) -> Self {
+    pub(crate) fn new(path: &str, message: impl ToString) -> Self {
         Self {
             path: path.into(),
             message: message.to_string(),
@@ -69,21 +69,12 @@ pub struct Source<'a> {
 }
 
 impl Source<'_> {
-    fn parse<T: serde::de::DeserializeOwned>(self) -> Result<T, RegistrationError> {
+    pub(crate) fn parse<T: serde::de::DeserializeOwned>(self) -> Result<T, RegistrationError> {
         serde_json::from_str(self.json).map_err(|e| RegistrationError::new(self.path, e))
     }
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Manifest {
-    pub format: u32,
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub id: String,
-    pub name: String,
-    pub version: String,
-}
+pub use crate::packs::Manifest;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,19 +105,10 @@ impl Registry {
         source: Source<'_>,
         files: &[Source<'_>],
     ) -> Result<(), RegistrationError> {
-        let pack: Manifest = source.parse()?;
+        let pack = Manifest::parse(source)?;
         let error = |reason: &str| RegistrationError::new(source.path, reason);
-        if !valid_name(&pack.id) {
-            return Err(error("invalid package namespace"));
-        }
-        if pack.format != 1 || pack.kind != "mod" || pack.name.is_empty() {
-            return Err(error("expected format 1, type mod and a nonempty name"));
-        }
-        let mut parts = pack.version.split('.');
-        if parts.clone().count() != 3
-            || !parts.all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
-        {
-            return Err(error("expected a three-part numeric version"));
+        if !matches!(pack.kind, crate::packs::Kind::Mod { .. }) {
+            return Err(error("expected a mod"));
         }
         if let Some((_, first)) = self.packs.get(&pack.id) {
             return Err(error(&format!(
