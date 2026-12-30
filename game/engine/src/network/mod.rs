@@ -15,3 +15,5 @@ mod identity;
 pub use identity::*;
 mod prediction;
 pub use prediction::*;
+mod interpolation;
+pub use interpolation::*;
