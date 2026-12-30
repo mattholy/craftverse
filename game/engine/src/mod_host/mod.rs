@@ -1,4 +1,8 @@
 //! Integer-only Mod ABI. Each invocation gets a fresh store and temporary outbox.
+use crate::{
+    packs::{Locked, Script},
+    schedule::ScheduleError,
+};
 use wasmi::{
     Caller, Config, Engine, Error, Linker, Module, Store, StoreLimits, StoreLimitsBuilder,
     TypedFunc,
@@ -9,6 +13,9 @@ pub const ABI: i32 = 1;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Fault {
+    Denied,
+    Inactive,
+    Queue(ScheduleError),
     InvalidModule,
     Abi,
     InvalidCommand,
@@ -37,13 +44,48 @@ fn schedule(mut caller: Caller<'_, Frame>, delay: i32, value: i32) -> Result<(),
 
 type Handler = TypedFunc<(i64, i32), ()>;
 
-pub struct Program {
+/// Supplied only by the trusted host after confirming this exact artifact and
+/// verifying that scripts/main.wasm is part of its content digest.
+pub struct Approval<'a> {
+    pub package: &'a Locked,
+    pub capabilities: &'a [&'a str],
+    pub wasm: &'a [u8],
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct Signal {
+    pub target: Locked,
+    pub value: u8,
+}
+
+pub(crate) struct Program {
     module: Module,
     linker: Linker<Frame>,
 }
 
 impl Program {
-    pub fn compile(bytes: &[u8]) -> Result<Self, Fault> {
+    pub(crate) fn authorize(
+        package: &Locked,
+        script: &Script,
+        approvals: &[Approval<'_>],
+    ) -> Result<Self, Fault> {
+        let mut matches = approvals.iter().filter(|grant| grant.package == package);
+        let grant = matches.next().ok_or(Fault::Denied)?;
+        let requested = &script.capabilities;
+        if matches.next().is_some()
+            || requested.len() != grant.capabilities.len()
+            || !requested.iter().all(|c| {
+                matches!(c.as_str(), "events" | "schedule")
+                    && grant.capabilities.contains(&c.as_str())
+            })
+            || !requested.iter().any(|c| c == "events")
+        {
+            return Err(Fault::Denied);
+        }
+        Self::compile(grant.wasm, grant.capabilities)
+    }
+
+    fn compile(bytes: &[u8], capabilities: &[&str]) -> Result<Self, Fault> {
         // Loading or probing the ABI must never execute guest code.
         for part in Parser::new(0).parse_all(bytes) {
             if matches!(
@@ -57,6 +99,14 @@ impl Program {
         config.floats(false).consume_fuel(true);
         let engine = Engine::new(&config);
         let module = Module::new(&engine, bytes).map_err(|_| Fault::InvalidModule)?;
+        for import in module.imports() {
+            if import.module() != "cv1"
+                || import.name() != "schedule"
+                || !capabilities.contains(&import.name())
+            {
+                return Err(Fault::Denied);
+            }
+        }
         let mut linker = Linker::new(&engine);
         linker
             .func_wrap("cv1", "schedule", schedule)

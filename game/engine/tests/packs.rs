@@ -151,7 +151,10 @@ fn failed_stages_keep_old_registry_and_selection() {
     ));
     assert!(matches!(
         attempt(&[package(A), package(&script)]),
-        LoadError::ScriptUnsupported(_)
+        LoadError::Script {
+            fault: craftverse_engine::mod_host::Fault::Denied,
+            ..
+        }
     ));
     assert!(matches!(
         attempt(&[with_files(A, &[bad_path]), package(B)]),

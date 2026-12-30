@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "type": "mod",
+  "id": "bell",
+  "name": "钟",
+  "version": "1.0.0",
+  "script": { "entry": "scripts/main.wasm", "capabilities": ["events", "schedule"] }
+}

@@ -233,7 +233,7 @@ pnpm test:browser
 
 在仓库根目录运行 `cargo test --locked -p craftverse-engine --test packs` 复验清单与依赖解析。
 
-`packs::Active::activate` 按请求重建整个启用集合。宿主传入以包根为起点的相对路径和 UTF-8 JSON，方块路径为 `data/blocks/<名称>.json`。引擎先解析依赖、校验文件类别，再向临时注册表写入，成功后一次替换。空请求停用全部包。脚本声明可解析，当前宿主拒绝启用。`restore` 以旧锁中的精确版本重建，来源、摘要、引擎版本或依赖顺序变化均拒绝提交。摘要验证由宿主在构造包库时完成。
+`packs::Active::activate` 按请求重建整个启用集合。宿主传入以包根为起点的相对路径和 UTF-8 JSON，方块路径为 `data/blocks/<名称>.json`。引擎先解析依赖、校验文件类别，再向临时注册表写入，成功后一次替换。空请求停用全部包。默认拒绝启用脚本。只有权威宿主通过 `activate_authorized` 或 `restore_authorized` 提交逐包确认的 `mod_host::Approval` 后才可加载。宿主须先核验整个包的摘要，包括授权所附的入口二进制。用 `Active::dispatch` 将 `Signal` 送到同一锁定包，延迟命令通过 `Scheduler<Signal>` 成批入队。切换版本后旧消息失效。`restore` 以旧锁中的精确版本重建，来源、摘要、引擎版本或依赖顺序变化均拒绝提交。摘要验证由宿主在构造包库时完成。
 
 `activate_with` 和 `restore_with` 另接收本地 `Profile`。Mod 为本命名空间提供默认值。资源包和整合包按锁定顺序覆盖，`priority` 中列出的包排在其后，从低到高。最后应用用户的 `settings`。移除覆盖时重新构建启用集。
 

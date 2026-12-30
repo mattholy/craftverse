@@ -87,6 +87,28 @@ impl<T> Scheduler<T> {
 }
 
 impl<T> Sender<'_, T> {
+    pub(crate) fn tick(&self) -> u64 {
+        self.0.tick
+    }
+
+    /// Preflight every timer before publishing any part of this outbox.
+    pub(crate) fn timers(&mut self, batch: Vec<(u64, T)>) -> Result<(), ScheduleError> {
+        let queue = &mut self.0;
+        if batch.len() > queue.capacity - queue.pending {
+            return Err(ScheduleError::Full);
+        }
+        if batch
+            .iter()
+            .any(|(delay, _)| queue.tick.checked_add(*delay).is_none())
+        {
+            return Err(ScheduleError::TickOverflow);
+        }
+        for (delay, message) in batch {
+            self.send(delay, Event::Message(message))?;
+        }
+        Ok(())
+    }
+
     pub fn send(&mut self, delay: u64, event: Event<T>) -> Result<(), ScheduleError> {
         let queue = &mut self.0;
         let due = queue

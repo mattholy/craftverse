@@ -2,7 +2,7 @@ use super::*;
 const BELL: &str = include_str!("../../../../mod_sdk/examples/bell/main.wat");
 
 fn compile(source: &str) -> Result<Program, Fault> {
-    Program::compile(&wat::parse_str(source).unwrap())
+    Program::compile(&wat::parse_str(source).unwrap(), &["events", "schedule"])
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn reject_unknown_or_ambiguous_abi_before_execution() {
         assert!(matches!(compile(&bad), Err(Fault::Abi)));
     }
     assert!(matches!(
-        Program::compile(b"bad"),
+        Program::compile(b"bad", &[]),
         Err(Fault::InvalidModule)
     ));
 }

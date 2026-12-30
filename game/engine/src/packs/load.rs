@@ -4,6 +4,10 @@ use super::{
 };
 use crate::registry::{RegistrationError, Registry, Source, valid_name};
 use crate::terrain::dimensions::Catalog;
+use crate::{
+    mod_host::{Approval, Fault, Program, Signal},
+    schedule::Sender,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -11,7 +15,7 @@ pub enum LoadError {
     Resolve(ResolveError),
     LockMismatch,
     Profile,
-    ScriptUnsupported(String),
+    Script { pack: String, fault: Fault },
     InvalidFile { pack: String, path: String },
     Register(RegistrationError),
     World(String),
@@ -23,6 +27,7 @@ pub struct Active {
     registry: Registry,
     layers: Layers,
     catalog: Catalog,
+    scripts: BTreeMap<String, Program>,
 }
 
 impl Default for Active {
@@ -36,6 +41,7 @@ impl Default for Active {
             registry: Registry::default(),
             layers: Layers::default(),
             catalog: Catalog::default(),
+            scripts: BTreeMap::new(),
         }
     }
 }
@@ -67,7 +73,17 @@ impl Active {
         roots: &BTreeMap<String, String>,
         profile: &Profile,
     ) -> Result<(), LoadError> {
-        self.replace(packages, roots, None, profile)
+        self.activate_authorized(packages, roots, profile, &[])
+    }
+
+    pub fn activate_authorized(
+        &mut self,
+        packages: &[Package<'_>],
+        roots: &BTreeMap<String, String>,
+        profile: &Profile,
+        approvals: &[Approval<'_>],
+    ) -> Result<(), LoadError> {
+        self.replace(packages, roots, None, profile, approvals)
     }
 
     /// Reopen an exact selection even if more recent versions are available.
@@ -81,12 +97,48 @@ impl Active {
         lock: &Lock,
         profile: &Profile,
     ) -> Result<(), LoadError> {
+        self.restore_authorized(packages, lock, profile, &[])
+    }
+
+    pub fn restore_authorized(
+        &mut self,
+        packages: &[Package<'_>],
+        lock: &Lock,
+        profile: &Profile,
+        approvals: &[Approval<'_>],
+    ) -> Result<(), LoadError> {
         let roots = lock
             .packages
             .iter()
             .map(|p| (p.id.clone(), p.version.clone()))
             .collect();
-        self.replace(packages, &roots, Some(lock), profile)
+        self.replace(packages, &roots, Some(lock), profile, approvals)
+    }
+
+    /// Deliver only to the original locked recipient, even after a pack switch.
+    pub fn dispatch(
+        &mut self,
+        signal: &Signal,
+        sender: &mut Sender<'_, Signal>,
+    ) -> Result<(), Fault> {
+        if !self.lock.packages.contains(&signal.target) {
+            return Err(Fault::Inactive);
+        }
+        let program = self.scripts.get(&signal.target.id).ok_or(Fault::Inactive)?;
+        let timers = program.signal(sender.tick(), signal.value)?;
+        let batch = timers
+            .into_iter()
+            .map(|(delay, value)| {
+                (
+                    delay,
+                    Signal {
+                        target: signal.target.clone(),
+                        value,
+                    },
+                )
+            })
+            .collect();
+        sender.timers(batch).map_err(Fault::Queue)
     }
 
     fn replace(
@@ -95,12 +147,28 @@ impl Active {
         roots: &BTreeMap<String, String>,
         expected: Option<&Lock>,
         profile: &Profile,
+        approvals: &[Approval<'_>],
     ) -> Result<(), LoadError> {
         let (lock, plan) = select(packages, roots).map_err(LoadError::Resolve)?;
         if expected.is_some_and(|old| *old != lock) {
             return Err(LoadError::LockMismatch);
         }
         let files = plan.iter().map(validate).collect::<Result<Vec<_>, _>>()?;
+        let mut scripts = BTreeMap::new();
+        for (package, item) in lock.packages.iter().zip(&plan) {
+            if let Kind::Mod {
+                script: Some(script),
+            } = &item.manifest.kind
+            {
+                let program = Program::authorize(package, script, approvals).map_err(|fault| {
+                    LoadError::Script {
+                        pack: package.id.clone(),
+                        fault,
+                    }
+                })?;
+                scripts.insert(package.id.clone(), program);
+            }
+        }
         let layers = Layers::build(&plan, profile)?;
         let catalog = Catalog::freeze_packs(plan.iter().filter_map(|item| {
             let file = item
@@ -124,6 +192,7 @@ impl Active {
             registry,
             layers,
             catalog,
+            scripts,
         };
         Ok(())
     }
@@ -131,9 +200,6 @@ impl Active {
 
 fn validate<'a>(item: &Candidate<'a>) -> Result<Vec<Source<'a>>, LoadError> {
     let pack = &item.manifest;
-    if matches!(pack.kind, Kind::Mod { script: Some(_) }) {
-        return Err(LoadError::ScriptUnsupported(pack.id.clone()));
-    }
     let mut paths = BTreeSet::new();
     let mut blocks = Vec::new();
     for &file in item.record.files {
