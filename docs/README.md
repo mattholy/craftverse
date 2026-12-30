@@ -7,7 +7,7 @@
 - [发行演练与恢复](rehearsal.md)
 
 - [仓库结构与依赖方向](architecture.md)
-- [桌面浏览器、手柄与 B 站 Toy（规划中）](web-client.md)
+- [单人入口、身份备份、手柄与 B 站 Toy 计划](web-client.md)
 - [制作第一个纯数据 Mod](../mod_sdk/README.md)
 - [给 Codex 等编程助手的工作指引](../mod_sdk/AGENTS.md)
 

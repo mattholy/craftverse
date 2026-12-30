@@ -1,4 +1,11 @@
-import { test, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdtempDisposableSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { deploy, snapshot } from '../scripts/pages.mjs'
+import { test, expect, chromium } from '@playwright/test'
+import { createRequire } from 'node:module'
+import { generateKeyPairSync } from 'node:crypto'
 test.use({ trace: 'off' })
 const password = 'offline test fixture'
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click()
@@ -133,8 +140,6 @@ test('compares matching keys and allows both conflict choices', async ({ page })
   await expect(code(page)).toHaveText(original)
   await backup(page, newPassword)
 })
-import { createRequire } from 'node:module'
-import { generateKeyPairSync } from 'node:crypto'
 const { CompactEncrypt, compactDecrypt } = createRequire(
   new URL('../game/client/package.json', import.meta.url),
 )('jose')
@@ -182,4 +187,193 @@ test('invalid imports never replace a local identity', async ({ page }) => {
     await expect(code(page)).toHaveText(original)
   }
   await backup(page)
+})
+
+// The default origin is served entirely from the release adapter's local site.
+// A deployed build can be exercised explicitly without a publishing credential.
+async function pagesSource(page, baseURL) {
+  if (process.env.CV_IDENTITY_PAGES_URL) {
+    await page.goto(process.env.CV_IDENTITY_PAGES_URL)
+    return
+  }
+  const sha =
+    process.env.GITHUB_SHA ??
+    execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const artifact = snapshot(
+    'game/client/dist',
+    process.env.CV_VERSION ?? 'v2026.12.30-dev.001',
+    sha,
+  )
+  const site = await deploy(
+    { name: 'push', ref: 'refs/heads/main', sha },
+    artifact,
+    {
+      CLOUDFLARE_ACCOUNT_ID: 'fixture-account',
+      CLOUDFLARE_API_TOKEN: 'fixture-token',
+      PAGES_PROJECT: 'fixture-site',
+    },
+    { publish: ({ site }) => site },
+  )
+  const origin = 'https://pages.test' + new URL(baseURL).pathname
+  await page.context().route(origin + '**', (route) => {
+    const path = route.request().url().slice(origin.length) || 'index.html'
+    const body = site.get(path)
+    if (!body) return route.fulfill({ status: 404 })
+    const contentType = {
+      js: 'text/javascript',
+      css: 'text/css',
+      wasm: 'application/wasm',
+      svg: 'image/svg+xml',
+      html: 'text/html',
+      json: 'application/json',
+    }[path.split('.').pop()]
+    return route.fulfill({ body, contentType })
+  })
+  await page.goto(origin)
+}
+
+async function persistent(dir, baseURL, action) {
+  const context = await chromium.launchPersistentContext(dir, {
+    locale: 'zh-CN',
+    channel: process.env.CV_EDGE === '1' ? 'msedge' : undefined,
+  })
+  try {
+    const page = await context.newPage()
+    await page.goto(baseURL)
+    await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
+    await context.setOffline(true)
+    return await action(page)
+  } finally {
+    await context.close()
+  }
+}
+
+async function authenticate(page, identity) {
+  const input = Buffer.concat([
+    Buffer.from(identity.publicKey, 'base64url'),
+    Buffer.from(identity.fingerprint, 'hex'),
+  ])
+  const probe = (bytes) =>
+    execFileSync(
+      'cargo',
+      ['run', '--locked', '--quiet', '-p', 'craftverse-engine', '--example', 'identity_probe'],
+      { input: bytes },
+    )
+  const challenge = probe(input)
+  const proof = await page.evaluate(
+    async ({ pkcs8, message }) => {
+      const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(pkcs8), 'Ed25519', false, [
+        'sign',
+      ])
+      return Array.from(
+        new Uint8Array(await crypto.subtle.sign('Ed25519', key, Uint8Array.from(message))),
+      )
+    },
+    {
+      pkcs8: Array.from(Buffer.from(identity.privateKey, 'base64url')),
+      message: Array.from(challenge),
+    },
+  )
+  probe(Buffer.concat([input, Buffer.from(proof)]))
+}
+
+test('Pages to offline self-host, browser restart, fresh profile and Rust proof', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180000)
+  const a = await browser.newPage({ locale: 'zh-CN' })
+  let first
+  try {
+    await pagesSource(a, baseURL)
+    await expect(a.locator('footer')).toHaveAttribute('data-state', 'ready')
+    await click(a, '本地身份')
+    await create(a, 'Juniper')
+    // Use a custom image so falling back to built-in artwork cannot pass.
+    const art = await a.evaluate(() => {
+      const el = globalThis.document.createElement('canvas')
+      el.width = el.height = 64
+      const ctx = el.getContext('2d')
+      ctx.fillStyle = '#34885b'
+      ctx.fillRect(0, 0, 64, 64)
+      return el.toDataURL().split(',')[1]
+    })
+    await click(a, '修改资料')
+    await a
+      .locator('input[type=file]')
+      .first()
+      .setInputFiles({
+        name: 'custom.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(art, 'base64'),
+      })
+    await a.getByLabel('本地口令').fill(password)
+    await click(a, '保存')
+    await expect(card(a)).toBeVisible()
+    first = await backup(a)
+  } finally {
+    await a.close()
+  }
+  const source = await decode(first)
+  expect(Buffer.from(source.profile.avatar, 'base64url').subarray(0, 4).toString('hex')).toBe(
+    '34885bff',
+  )
+  const dir = mkdtempDisposableSync(join(tmpdir(), 'cv-identity-'))
+  const nextSecret = 'second portable fixture'
+  try {
+    await persistent(dir.path, baseURL, async (b) => {
+      await click(b, '本地身份')
+      await inspect(b, first)
+      await click(b, '确认导入')
+      await expect(code(b)).toHaveText(source.fingerprint)
+      await expect(b.getByText('修改资料')).toBeVisible()
+    })
+    const second = await persistent(dir.path, baseURL, async (b) => {
+      await b.getByRole('button', { name: /身份 · Juniper/ }).click()
+      await expect(code(b)).toHaveText(source.fingerprint)
+      return backup(b, newPassword, nextSecret)
+    })
+    expect(second.buffer.equals(first.buffer)).toBe(false)
+    const renewed = await decode(second, nextSecret)
+    expect(renewed.publicKey).toBe(source.publicKey)
+    expect(renewed.profile).toEqual(source.profile)
+    await persistent('', baseURL, async (c) => {
+      await click(c, '本地身份')
+      await create(c, 'Juniper')
+      const other = await code(c).innerText()
+      await inspect(c, second, nextSecret)
+      await click(c, '确认导入')
+      await expect(code(c)).toHaveText(source.fingerprint)
+      await expect(c.locator('.shelf li')).toContainText(other)
+      const restored = await decode(await backup(c, newPassword))
+      expect(restored.publicKey).toBe(source.publicKey)
+      expect(restored.profile).toEqual(source.profile)
+      await authenticate(c, restored)
+    })
+  } finally {
+    dir.remove()
+  }
+})
+test('translates the offline import form and an existing error without exposing raw failures', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await click(page, '本地身份')
+  await click(page, '导入身份')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'bad.cvidentity',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(3),
+  })
+  await click(page, '解锁并预览')
+  const language = (tag) =>
+    page.evaluate((locale) => {
+      Object.defineProperty(navigator, 'languages', { configurable: true, value: [locale] })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, tag)
+  await language('en-GB')
+  await expect(page.getByRole('alert')).toContainText('matching passwords')
+  await expect(page.locator('main')).not.toContainText(/\p{Script=Han}/u)
+  await language('fr-FR')
+  await expect(page.getByRole('alert')).toContainText('两次输入')
 })
