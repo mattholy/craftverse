@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { percentiles, summarize } from './benchmark'
+import { percentiles, summarize, Resolution } from './benchmark'
 test('nearest rank keeps stalls and separates frames without a mesh job', () => {
   const times = Array.from({ length: 100 }, (_, i) => 100 - i)
   expect(percentiles(times)).toEqual({ p50: 50, p95: 95, p99: 99 })
@@ -13,10 +13,23 @@ test('nearest rank keeps stalls and separates frames without a mesh job', () => 
       faces: 6,
       wasm: 1024,
       gpuBuffers: 264,
+      scale: 1,
     })),
   )
   expect(row.long).toBe(67)
   expect(row.mesh.p50).toBe(2)
   expect(row.uploaded).toBe(1600)
   expect(row.samples[0]?.interval).toBe(100)
+})
+test('resolution resists jitter and only retries an overloaded size on a new workload', () => {
+  const control = new Resolution()
+  for (let i = 0; i < 600; i++) control.observe(i % 2 ? 16 : 25)
+  expect(control.scale).toBe(1)
+  for (let i = 0; i < 180; i++) control.observe(control.scale === 1 ? 33 : 16)
+  expect(control.scale).toBe(0.75)
+  control.changeLoad()
+  for (let i = 0; i < 45; i++) control.observe(16)
+  expect(control.scale).toBe(1)
+  for (let i = 0; i < 600; i++) control.observe(45)
+  expect(control.scale).toBe(0.5)
 })

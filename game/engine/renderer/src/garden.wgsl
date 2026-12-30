@@ -6,15 +6,22 @@ struct Vertex {
 @vertex fn vertex(@builtin(vertex_index) id: u32,
                   @location(0) block: vec4f, @location(1) tint: vec3f,
                   @location(2) ao: vec4f) -> Vertex {
-    let face = u32(block.w);
+    let face = u32(max(0.,block.w));
     let corner = array(0u,1u,3u,0u,3u,2u)[id];
     let uv = vec2f(f32(corner & 1u), f32(corner >> 1u)) - 0.5;
     let side = 0.5 - f32(face & 1u);
     let offset = array(vec3f(side,uv),vec3f(uv.x,side,uv.y),vec3f(uv,side))[face/2u];
     if camera.w < 0. {
-        let delta = block.xyz + offset - camera.xyz;
+        var delta = block.xyz + offset - camera.xyz;
+        var color = tint*ao[corner];
+        // Negative face tags encode terrain pitch. The last four values are corner heights.
+        if block.w < 0. {
+            let local = (uv+0.5)*vec2f(-block.w,block.w);
+            delta = block.xyz + vec3f(local.x,ao[corner],local.y) - camera.xyz;
+            color = mix(tint,vec3f(0.66,0.78,0.88),clamp(-delta.z/11500.,0.,0.65));
+        }
         let depth = -delta.z;
-        return Vertex(vec4f(delta.x * 0.84375,delta.y * 1.5,depth - 0.25,depth),tint*ao[corner]);
+        return Vertex(vec4f(delta.x * 0.84375,delta.y * 1.5,depth - 0.25,depth),color);
     }
     let p = block.xyz + offset - vec3f(7.5,4.1,7.5);
     let x = dot(p.xz,vec2f(camera.x,-camera.y));

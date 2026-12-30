@@ -3,6 +3,7 @@
 ## 开发入口
 
 - [本地开发与验证](development.md)
+- [山谷基准与渲染决策](benchmark.md)
 - [发行演练与恢复](rehearsal.md)
 
 - [仓库结构与依赖方向](architecture.md)

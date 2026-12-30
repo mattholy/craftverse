@@ -16,6 +16,7 @@ struct Sky {
     let sun = distance(p,vec2f(241,125));
     color += vec3f(0.19,0.12,0.06)*max(0.,1.-sun/43.);
     if sun < 11 {color = mix(vec3f(0.83,0.92,1.),vec3f(1.,0.95,0.71),time.x);}
+    if time.y > 0. {return vec4f(color,1);}
     for (var i = 0; i < 3; i++) {
         let k = f32(i);
         let ridge = 67.-k*17. + floor(9.*sin(p.x*0.064+k*1.7)+3.*cos(p.x*0.16+2.*k));

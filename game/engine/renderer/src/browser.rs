@@ -37,6 +37,7 @@ pub struct Scene {
     bindings: BindGroup,
     blocks: Option<Buffer>,
     count: u32,
+    terrain: Option<(Buffer, u32)>,
 }
 
 #[wasm_bindgen]
@@ -123,6 +124,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
         bindings,
         blocks: None,
         count: 0,
+        terrain: None,
     })
 }
 
@@ -215,7 +217,12 @@ impl Scene {
         self.queue.write_buffer(
             sunlight,
             0,
-            bytemuck::cast_slice(&[shading.daylight(), 0., 0., 0.]),
+            bytemuck::cast_slice(&[
+                shading.daylight(),
+                if self.terrain.is_some() { 1. } else { 0. },
+                0.,
+                0.,
+            ]),
         );
         self.upload_instances(bytemuck::cast_slice(&faces), faces.len());
         Ok(())
@@ -279,6 +286,30 @@ impl Scene {
     }
     pub fn draw(&mut self, width: u32, height: u32, degrees: f32) -> Result<(), JsValue> {
         self.render(width, height, degrees, None)
+    }
+
+    pub fn valley(&mut self, radius: u32, lod: bool) -> Result<Vec<u32>, JsValue> {
+        if self.sunlight.is_none() {
+            return Err("cv:scene".into());
+        }
+        let mesh = crate::valley::Valley::build(radius, lod)?;
+        let count = mesh.patches.len() as u32;
+        let buffer = self.device.create_buffer_init(&util::BufferInitDescriptor {
+            label: Some("valley terrain"),
+            contents: bytemuck::cast_slice(&mesh.patches),
+            usage: BufferUsages::VERTEX,
+        });
+        let stats = vec![
+            mesh.planned,
+            mesh.ready,
+            mesh.reach,
+            count,
+            buffer.size() as u32,
+        ];
+        if let Some((old, _)) = self.terrain.replace((buffer, count)) {
+            old.destroy();
+        }
+        Ok(stats)
     }
 
     pub fn capture(&mut self, width: u32, height: u32, frame: u32) -> Result<(), JsValue> {
@@ -398,6 +429,10 @@ impl Scene {
             if opaque {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.bindings, &[]);
+                if let Some((buffer, count)) = &self.terrain {
+                    pass.set_vertex_buffer(0, buffer.slice(..));
+                    pass.draw(0..6, 0..*count);
+                }
                 pass.set_vertex_buffer(0, blocks.slice(..));
                 pass.draw(
                     0..if self.sunlight.is_some() { 6 } else { 36 },
@@ -420,6 +455,9 @@ impl Drop for Scene {
         self.clear_effect();
         if let Some(depth) = self.depth.take() {
             depth.destroy();
+        }
+        if let Some((buffer, _)) = self.terrain.take() {
+            buffer.destroy();
         }
         self.camera.destroy();
         if let Some(blocks) = self.blocks.take() {

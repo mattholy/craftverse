@@ -12,7 +12,7 @@ test.use({
   trace: 'off',
 })
 
-async function capture(page, browser, name) {
+async function capture(page, browser, name, query = '') {
   const failures = []
   page.on('pageerror', (e) => failures.push(e.message))
   await page.addInitScript(() => {
@@ -38,7 +38,7 @@ async function capture(page, browser, name) {
       return device
     }
   })
-  await page.goto('./#/benchmark')
+  await page.goto('./' + query + '#/benchmark')
   const panel = page.getByTestId('benchmark')
   await expect(panel).toHaveAttribute('data-report', /.+/, { timeout: 120000 })
   const report = JSON.parse(await panel.getAttribute('data-report'))
@@ -94,7 +94,10 @@ async function capture(page, browser, name) {
 
 test('collect real frame intervals and completed WebGPU submissions', async ({ page, browser }) => {
   test.setTimeout(150000)
-  await capture(page, browser, 'baseline')
+  const report = await capture(page, browser, 'baseline')
+  expect(report.terrain.reach).toBe(4096)
+  expect(report.terrain.ready).toBe(report.terrain.planned)
+  expect(report.rows.flatMap((row) => row.samples).every((s) => s.scale === 1)).toBe(true)
 })
 
 for (const [locale, title] of [
@@ -109,5 +112,23 @@ for (const [locale, title] of [
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('benchmark')).toHaveCount(0)
     })
+  })
+}
+
+for (const [name, query] of [
+  ['dense', '?lod=0'],
+  ['reduced', '?reduced'],
+  ['adaptive', '?adaptive'],
+]) {
+  test('isolate ' + name, async ({ page, browser }) => {
+    test.skip(!process.env.CV_COMPARE)
+    test.setTimeout(150000)
+    const report = await capture(page, browser, name, query)
+    expect(report.terrain.reach).toBe(4096)
+    expect(report.lod).toBe(name !== 'dense')
+    const scales = report.rows[0].samples.map((s) => s.scale)
+    expect(scales.every((scale, i) => i === 0 || scale <= scales[i - 1])).toBe(true)
+    if (name === 'reduced') expect(new Set(scales)).toEqual(new Set([0.75]))
+    expect(report.width).toBe(1920 * report.rows[2].samples.at(-1).scale)
   })
 }

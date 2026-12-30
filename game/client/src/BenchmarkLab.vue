@@ -3,8 +3,12 @@ import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { t, msg, failure } from './i18n'
 import init, { Garden, open_garden, workload, type Scene } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
-import { phases, summarize, type Sample } from './benchmark'
+import { Resolution, phases, summarize, type Sample } from './benchmark'
 
+const options = new URLSearchParams(location.search)
+const radius = Number(options.get('radius') ?? 256)
+const lod = options.get('lod') !== '0'
+const adaptive = options.has('adaptive')
 const canvas = ref<HTMLCanvasElement>()
 const status = shallowRef(msg('lighting.connecting'))
 const rows = shallowRef<ReturnType<typeof summarize>[]>([])
@@ -47,21 +51,35 @@ async function run() {
     const world = (garden = new Garden())
     const [seed, frames, warmup] = workload()
     status.value = msg('benchmark.warmup', { seed: seed!, ms: warmup! })
+    const build = performance.now()
+    const [planned, ready, reach, patches, bytes] = scene.valley(radius, lod)
+    const terrain = { planned, ready, reach, patches, bytes, buildMs: performance.now() - build }
+    if (!ready || planned !== ready) throw new Error('cv:coverage')
     const start = performance.now()
     let faces = world.remesh()
     const initialMeshMs = performance.now() - start
     const shade = () => scene.shade(world, 720, true, true)
     shade()
-    const initialUpload = scene.mesh_bytes() + 16
-    const draw = (frame: number) => scene.capture(view.width, view.height, frame)
+    const initialUpload = scene.mesh_bytes() + 16 + bytes!
+    const resolution = new Resolution()
+    const draw = (frame: number) => {
+      const scale = options.has('reduced') ? 0.75 : resolution.scale
+      scene.capture(1920 * scale, 1080 * scale, frame)
+      return scale
+    }
+    let last = await next()
+    if (id !== generation) return
     const until = performance.now() + warmup!
     do {
       draw(0)
-      await next()
+      const now = await next()
       if (id !== generation) return
+      if (adaptive) resolution.observe(now - last)
+      last = now
     } while (performance.now() < until)
     for (const phase of phases) {
       status.value = msg(`benchmark.${phase}`)
+      if (phase !== 'still') resolution.changeLoad()
       const samples: Sample[] = []
       let previous = await next()
       if (id !== generation) return
@@ -77,7 +95,7 @@ async function run() {
           shade()
           uploaded += scene.mesh_bytes() + 16
         }
-        draw(phase === 'flight' ? i : 0)
+        const scale = draw(phase === 'flight' ? i : 0)
         const cpu = performance.now() - begin
         const current = await next()
         if (id !== generation) return
@@ -88,8 +106,10 @@ async function run() {
           cpu,
           faces,
           wasm: memory.buffer.byteLength,
-          gpuBuffers: scene.mesh_bytes() + 32,
+          scale,
+          gpuBuffers: scene.mesh_bytes() + 32 + bytes!,
         })
+        if (adaptive) resolution.observe(current - previous)
         previous = current
       }
       rows.value = [...rows.value, summarize(phase, samples)]
@@ -103,6 +123,10 @@ async function run() {
       warmup,
       initialMeshMs,
       initialUpload,
+      terrain,
+      radius,
+      lod,
+      adaptive,
       width: view.width,
       height: view.height,
       rows: rows.value,

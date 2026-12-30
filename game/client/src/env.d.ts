@@ -23,6 +23,7 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    valley(radius: number, lod: boolean): Uint32Array
     capture(width: number, height: number, frame: number): void
     mesh_bytes(): number
     prepare_effect(json: string): Promise<Bloom>

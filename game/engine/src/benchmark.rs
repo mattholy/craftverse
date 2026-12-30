@@ -120,7 +120,7 @@ impl Courtyard {
 }
 
 pub const SEED: u64 = 42;
-pub const VALLEY: [i64; 3] = [8271, 31, 5031];
+pub const VALLEY: [i64; 3] = [8271, 36, 4071];
 pub const RADII: [u32; 4] = [0, 256, 512, 1024];
 pub const FRAMES: u32 = 120;
 pub const WARMUP_MS: u32 = 1500;
@@ -140,7 +140,7 @@ impl Default for Courtyard {
 }
 
 impl Courtyard {
-    /// Build and dismantle a row of lantern posts, leaving the final half-row.
+    /// Build and dismantle a row of lantern posts, leaving the final row.
     pub fn advance(&mut self) -> Result<(), &'static str> {
         let pos = ChunkPos(0, 0);
         let n = self.world.revision(pos).ok_or("cv:section")?;
@@ -149,7 +149,7 @@ impl Courtyard {
         }
         let index = (n % 48) as i64;
         let slot = index.min(47 - index);
-        let block = Block([6 + slot / 6, 3 + slot % 6, 11]);
+        let block = Block([[3, 12, 5, 10][(slot / 6) as usize], 3 + slot % 6, 11]);
         let lamp = slot % 6 == 5;
         let cell = if index < 24 {
             self.world
@@ -193,6 +193,15 @@ mod tests {
         assert_eq!(camera(59), [39.5, 136., -456.]);
         let gen42 = crate::terrain::Generator::new(SEED);
         assert_eq!(gen42.column(VALLEY[0], VALLEY[2]).height, VALLEY[1]);
+        for frame in 0..FRAMES {
+            let [x, y, z] = camera(frame);
+            let [ox, _, oz] = camera(0);
+            let c = gen42.column(
+                VALLEY[0] + (z - oz).round() as i64,
+                VALLEY[2] - (x - ox).round() as i64,
+            );
+            assert!(y > (c.water.unwrap_or(c.height) - VALLEY[1]) as f32 + 2.);
+        }
         let mut scene = Courtyard::default();
         let start = scene.faces.clone();
         for n in 1..=FRAMES {
