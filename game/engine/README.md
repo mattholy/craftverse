@@ -165,6 +165,8 @@ pnpm test:browser
 
 `TileKey` 使用各层自己的水平坐标。一个 Tile 覆盖 32×32 个体素段列，Overview 和 Horizon 分别覆盖 2×2 个下一级瓦片。`children()` 按行枚举完整覆盖，`replacement` 在所有子网格均可绘制时才返回替换集合，否则宿主继续绘制父级。用 `cargo test --locked -p craftverse-engine --test mesh` 复验几何和调度逻辑。
 
+可编辑地形用 `MeshCache::edited` 接收世界提交，再用 `ensure` 重建需要的分段。边界遮挡变化也会触发重建。各视角调用 `ViewPlanner::frame_cached`，用网格身份与字节数共同判断是否需要上传。卸载时用 `retain` 移除网格。未重建或上传预算不足的段不再绘制旧内容。仅按大小规划的 `frame` 适用于不可变数据。
+
 每个维度实例单独维护 `FarCache`。异步构建先用 `begin` 登记瓦片和快照版本，完成时用原凭据调用 `finish`。同步写入可用 `publish`。编辑后用 `note_edit` 撤销重叠瓦片和在途任务，重建时提供比旧任务更高的版本。移出视野时用 `retain` 回收缓存与版本记录。
 
 ## 光照与后处理

@@ -119,7 +119,7 @@ fn occludes(cell: Cell) -> bool {
 pub fn section_quads(
     origin: Section,
     section: &SectionData,
-    cell: impl Fn(Block) -> Cell,
+    mut cell: impl FnMut(Block) -> Cell,
 ) -> Vec<Quad> {
     let mut quads = Vec::new();
     for (local, voxel) in section.cells() {
@@ -228,7 +228,7 @@ pub fn merge_quads(unit: impl IntoIterator<Item = Quad>) -> Vec<Quad> {
 pub fn section_mesh(
     origin: Section,
     section: &SectionData,
-    cell: impl Fn(Block) -> Cell,
+    cell: impl FnMut(Block) -> Cell,
 ) -> Vec<Quad> {
     merge_quads(section_quads(origin, section, cell))
 }

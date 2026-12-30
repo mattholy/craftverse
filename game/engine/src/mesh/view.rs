@@ -1,7 +1,9 @@
 //! Camera frustum culling and bounded GPU uploads. CPU-only planning.
 
+use super::MeshCache;
 use crate::coords::Section;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Weak};
 
 /// Perspective camera pose in block units. Yaw 0 looks +X, +yaw turns toward +Z.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -127,10 +129,24 @@ pub struct FramePlan {
     pub missing: usize,
 }
 
+#[derive(Debug)]
+struct Resident {
+    bytes: usize,
+    mesh: Option<Weak<()>>,
+}
+
+impl Resident {
+    fn live(&self) -> bool {
+        self.mesh
+            .as_ref()
+            .is_none_or(|mesh| mesh.strong_count() > 0)
+    }
+}
+
 /// Holds resident meshes and admits uploads under a byte budget per frame.
 #[derive(Debug)]
 pub struct ViewPlanner {
-    resident: BTreeMap<Section, usize>,
+    resident: BTreeMap<Section, Resident>,
     budget: usize,
 }
 
@@ -143,29 +159,62 @@ impl ViewPlanner {
     }
 
     pub fn resident_bytes(&self) -> usize {
-        self.resident.values().sum()
+        self.resident
+            .values()
+            .filter(|r| r.live())
+            .map(|r| r.bytes)
+            .sum()
     }
 
     pub fn is_resident(&self, section: Section) -> bool {
-        self.resident.contains_key(&section)
+        self.resident.get(&section).is_some_and(Resident::live)
     }
 
     /// `visible` is the frustum-culled candidate list in stable order with payload sizes.
-    /// Uploads skip already-resident sections and never exceed the frame budget.
+    /// For immutable payloads only. Use frame_cached for editable terrain.
     pub fn frame(&mut self, visible: &[(Section, usize)]) -> FramePlan {
+        self.plan(visible, None)
+    }
+
+    /// Match CPU mesh identity as well as byte size. A missing mesh cannot
+    /// enter the draw list, even if a previous build still fit the budget.
+    pub fn frame_cached(&mut self, visible: &[(Section, usize)], cache: &MeshCache) -> FramePlan {
+        self.resident.retain(|_, r| r.live());
+        self.plan(visible, Some(cache))
+    }
+
+    fn plan(&mut self, visible: &[(Section, usize)], cache: Option<&MeshCache>) -> FramePlan {
         let mut plan = FramePlan {
             visible: visible.len(),
             ..FramePlan::default()
         };
         let mut budget = self.budget;
         for &(section, bytes) in visible {
-            if self.resident.contains_key(&section) {
+            let mesh = if let Some(cache) = cache {
+                let Some(mesh) = cache.get(section) else {
+                    self.resident.remove(&section);
+                    plan.missing += 1;
+                    continue;
+                };
+                Some(Arc::downgrade(&mesh.identity))
+            } else {
+                None
+            };
+            if self.resident.get(&section).is_some_and(|r| {
+                r.bytes == bytes
+                    && match (&r.mesh, &mesh) {
+                        (Some(old), Some(new)) => Weak::ptr_eq(old, new),
+                        (None, None) => true,
+                        _ => false,
+                    }
+            }) {
                 plan.draw.push(section);
                 continue;
             }
+            self.resident.remove(&section);
             if bytes <= budget {
                 budget -= bytes;
-                self.resident.insert(section, bytes);
+                self.resident.insert(section, Resident { bytes, mesh });
                 plan.upload.push(section);
                 plan.upload_bytes += bytes;
                 plan.draw.push(section);
@@ -180,7 +229,12 @@ impl ViewPlanner {
     pub fn missing(&self, visible: &[(Section, usize)]) -> Vec<Section> {
         visible
             .iter()
-            .filter(|(s, _)| !self.resident.contains_key(s))
+            .filter(|(s, bytes)| {
+                !self
+                    .resident
+                    .get(s)
+                    .is_some_and(|r| r.live() && r.bytes == *bytes)
+            })
             .map(|(s, _)| *s)
             .collect()
     }

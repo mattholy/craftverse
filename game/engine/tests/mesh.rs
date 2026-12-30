@@ -760,3 +760,73 @@ fn initial_generation_and_reentry_require_the_current_far_job() {
     far.note_edit(0, 0);
     assert!(!far.publish(key, u64::MAX, vec![5]));
 }
+
+#[test]
+fn changing_a_loaded_neighbour_refreshes_the_border_and_residency() {
+    let stone = solid();
+    let mut data = SectionData::default();
+    put(&mut data, [15, 4, 4], Some(stone));
+    let home = Section([-1, 0, 0]);
+    let flags = [true, false, false, false, false, false];
+    let mut cache = MeshCache::new();
+    let mut planner = ViewPlanner::new(64);
+    let visible = [(home, 64)];
+    assert!(cache.ensure(home, 1, &data, flags, |_| None));
+    assert_eq!(area(cache.quads(home).unwrap()), 6);
+    assert_eq!(planner.frame_cached(&visible, &cache).upload, vec![home]);
+    let lookup = |b| (b == Block([0, 4, 4])).then_some(stone);
+    assert!(cache.ensure(home, 1, &data, flags, lookup));
+    assert_eq!(area(cache.quads(home).unwrap()), 5);
+    assert!(!planner.is_resident(home));
+    assert_eq!(planner.frame_cached(&visible, &cache).upload, vec![home]);
+    assert!(!cache.ensure(home, 1, &data, flags, lookup));
+    assert_eq!(planner.frame_cached(&visible, &cache).upload_bytes, 0);
+    assert!(cache.ensure(home, 1, &data, flags, |_| None));
+    assert_eq!(area(cache.quads(home).unwrap()), 6);
+}
+
+#[test]
+fn edited_and_evicted_meshes_cannot_draw_an_old_equal_size_upload() {
+    use craftverse_engine::world::{ChunkPos, World};
+    let mut world = World::default();
+    let pos = ChunkPos(0, 0);
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
+    world.finish_generation(&generation).unwrap();
+    let commit = world.edit([(Block([0, 5, 6]), Some(solid()))]).unwrap();
+    let mut cache = MeshCache::new();
+    let mut planner = ViewPlanner::new(192);
+    let a = Section([-1, 0, 0]);
+    let b = Section([0, 0, 0]);
+    let c = Section([1, 0, 0]);
+    let visible = [(a, 64), (b, 64), (c, 64)];
+    let mut data = SectionData::default();
+    put(&mut data, [2, 2, 2], Some(solid()));
+    let ensure = |cache: &mut MeshCache, k| cache.ensure(k, 0, &data, [false; 6], |_| None);
+    for k in [a, b, c] {
+        assert!(ensure(&mut cache, k))
+    }
+    assert_eq!(planner.frame_cached(&visible, &cache).upload_bytes, 192);
+    cache.edited(&commit);
+    assert_eq!(planner.resident_bytes(), 64);
+    assert_eq!(planner.frame_cached(&visible, &cache).draw, vec![c]);
+    for k in [a, b] {
+        assert!(ensure(&mut cache, k))
+    }
+    assert_eq!(planner.frame_cached(&visible, &cache).upload, vec![a, b]);
+    cache.retain(|k| k != a);
+    assert!(ensure(&mut cache, a));
+    assert_eq!(planner.frame_cached(&visible, &cache).upload, vec![a]);
+    assert_eq!(planner.missing(&[(b, 256)]), vec![b]);
+    assert!(planner.frame_cached(&[(b, 256)], &cache).draw.is_empty());
+    assert!(!planner.is_resident(b));
+}
+
+#[test]
+fn changed_payload_size_requires_a_new_upload() {
+    let s = Section([0; 3]);
+    let mut planner = ViewPlanner::new(128);
+    assert_eq!(planner.frame(&[(s, 32)]).upload_bytes, 32);
+    assert_eq!(planner.frame(&[(s, 128)]).upload_bytes, 128);
+    assert_eq!(planner.resident_bytes(), 128);
+}
