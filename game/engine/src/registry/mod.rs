@@ -106,7 +106,19 @@ impl Registry {
         files: &[Source<'_>],
     ) -> Result<(), RegistrationError> {
         let pack = Manifest::parse(source)?;
-        let error = |reason: &str| RegistrationError::new(source.path, reason);
+        if files.is_empty() {
+            return Err(RegistrationError::new(source.path, "no block definitions"));
+        }
+        self.register_mod(pack, source.path, files)
+    }
+
+    pub(crate) fn register_mod(
+        &mut self,
+        pack: Manifest,
+        origin: &str,
+        files: &[Source<'_>],
+    ) -> Result<(), RegistrationError> {
+        let error = |reason: &str| RegistrationError::new(origin, reason);
         if !matches!(pack.kind, crate::packs::Kind::Mod { .. }) {
             return Err(error("expected a mod"));
         }
@@ -115,9 +127,6 @@ impl Registry {
                 "duplicate package {} first declared at {first}",
                 pack.id
             )));
-        }
-        if files.is_empty() {
-            return Err(error("no block definitions"));
         }
         let mut pending = BTreeMap::new();
         for file in files {
@@ -145,7 +154,7 @@ impl Registry {
         }
         self.blocks.append(&mut pending);
         self.packs
-            .insert(pack.id.clone(), (pack, source.path.to_owned()));
+            .insert(pack.id.clone(), (pack, origin.to_owned()));
         Ok(())
     }
 }

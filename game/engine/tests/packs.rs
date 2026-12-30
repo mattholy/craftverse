@@ -22,6 +22,7 @@ fn package(json: &str) -> Package<'_> {
         source: "local",
         digest: "test-digest",
         manifest: json,
+        files: &[],
     }
 }
 fn roots(ids: &[&str]) -> BTreeMap<String, String> {
@@ -100,4 +101,79 @@ fn errors_are_distinct_and_bad_candidates_can_be_skipped() {
             "1.2.0"
         );
     }
+}
+
+use craftverse_engine::packs::{Active, LoadError};
+const WIND: &str = include_str!("../../../mod_sdk/examples/wind-brick/manifest.json");
+const BRICK: Source = Source {
+    path: "data/blocks/wind_brick.json",
+    json: include_str!("../../../mod_sdk/examples/wind-brick/data/blocks/wind_brick.json"),
+};
+fn with_files<'a>(manifest: &'a str, files: &'a [Source<'a>]) -> Package<'a> {
+    Package {
+        files,
+        ..package(manifest)
+    }
+}
+
+#[test]
+fn failed_stages_keep_old_registry_and_selection() {
+    let mut active = Active::default();
+    active
+        .activate(&[with_files(WIND, &[BRICK])], &roots(&["workshop"]))
+        .unwrap();
+    let old = active.lock().clone();
+    let bad_path = Source {
+        path: "data/blocks/../stone.json",
+        json: "{}",
+    };
+    let script = B.replace(
+        '}',
+        r#","script":{"entry":"scripts/main.wasm","capabilities":[]}}"#,
+    );
+    let assert_preserved = |active: &Active| {
+        assert_eq!(active.lock(), &old);
+        assert!(active.registry().block("workshop:wind_brick").is_some());
+        assert!(active.registry().manifest("b").is_none());
+    };
+    let mut attempt = |lib: &[Package<'_>]| {
+        let error = active.activate(lib, &roots(&["a"])).unwrap_err();
+        assert_preserved(&active);
+        error
+    };
+    assert!(matches!(
+        attempt(&[package("{")]),
+        LoadError::Resolve(ResolveError::Manifest(_))
+    ));
+    assert!(matches!(
+        attempt(&[package(A)]),
+        LoadError::Resolve(ResolveError::Missing(_))
+    ));
+    assert!(matches!(
+        attempt(&[package(A), package(&script)]),
+        LoadError::ScriptUnsupported(_)
+    ));
+    assert!(matches!(
+        attempt(&[with_files(A, &[bad_path]), package(B)]),
+        LoadError::InvalidFile { .. }
+    ));
+    // b registers successfully in staging before a tries to claim another namespace.
+    assert!(matches!(
+        attempt(&[with_files(A, &[BRICK]), package(B)]),
+        LoadError::Register(_)
+    ));
+    let mut changed = with_files(WIND, &[BRICK]);
+    changed.digest = "different";
+    assert_eq!(
+        active.restore(&[changed], &old),
+        Err(LoadError::LockMismatch)
+    );
+    assert_preserved(&active);
+    active.activate(&[], &roots(&[])).unwrap();
+    assert!(active.registry().block("workshop:wind_brick").is_none());
+    let update = WIND.replace("0.1.0", "0.2.0");
+    active
+        .restore(&[with_files(WIND, &[BRICK]), package(&update)], &old)
+        .unwrap();
+    assert_preserved(&active);
 }

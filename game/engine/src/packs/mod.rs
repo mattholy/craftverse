@@ -4,3 +4,6 @@ pub use manifest::{Kind, Manifest, Script};
 
 mod resolve;
 pub use resolve::{Lock, Locked, Package, ResolveError, resolve};
+
+mod load;
+pub use load::{Active, LoadError};

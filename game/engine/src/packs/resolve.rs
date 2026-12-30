@@ -14,6 +14,7 @@ pub struct Package<'a> {
     pub source: &'a str,
     pub digest: &'a str,
     pub manifest: &'a str,
+    pub files: &'a [Source<'a>],
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -61,6 +62,7 @@ impl Lock {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Candidate<'a> {
     pub record: Package<'a>,
     pub manifest: Manifest,
@@ -68,7 +70,7 @@ pub(super) struct Candidate<'a> {
 }
 
 type Library<'a> = BTreeMap<String, Vec<Candidate<'a>>>;
-type Selected<'a> = BTreeMap<&'a str, &'a Candidate<'a>>;
+type Selected<'a, 'data> = BTreeMap<&'a str, &'a Candidate<'data>>;
 
 fn matches(req: &str, version: &Version) -> bool {
     if req.starts_with(|c: char| c.is_ascii_digit()) {
@@ -78,7 +80,9 @@ fn matches(req: &str, version: &Version) -> bool {
     }
 }
 
-fn order<'a>(mut chosen: Selected<'a>) -> Result<Vec<&'a Candidate<'a>>, ResolveError> {
+fn order<'a, 'data>(
+    mut chosen: Selected<'a, 'data>,
+) -> Result<Vec<&'a Candidate<'data>>, ResolveError> {
     let mut result = Vec::new();
     while let Some((&first, _)) = chosen.first_key_value() {
         let (&id, _) = chosen
@@ -97,13 +101,13 @@ fn order<'a>(mut chosen: Selected<'a>) -> Result<Vec<&'a Candidate<'a>>, Resolve
 
 // Re-evaluate earlier decisions when another edge constrains a shared dependency.
 // Bound both search breadth and call depth on untrusted graphs.
-fn search<'a>(
-    library: &'a Library<'a>,
+fn search<'a, 'data>(
+    library: &'a Library<'data>,
     roots: &'a BTreeMap<String, String>,
-    chosen: Selected<'a>,
+    chosen: Selected<'a, 'data>,
     engine: &Version,
     budget: &mut usize,
-) -> Result<Vec<&'a Candidate<'a>>, ResolveError> {
+) -> Result<Vec<&'a Candidate<'data>>, ResolveError> {
     let mut pending = BTreeSet::new();
     for (id, req) in roots
         .iter()
@@ -161,6 +165,13 @@ pub fn resolve(
     packages: &[Package<'_>],
     roots: &BTreeMap<String, String>,
 ) -> Result<Lock, ResolveError> {
+    select(packages, roots).map(|(lock, _)| lock)
+}
+
+pub(super) fn select<'a>(
+    packages: &[Package<'a>],
+    roots: &BTreeMap<String, String>,
+) -> Result<(Lock, Vec<Candidate<'a>>), ResolveError> {
     for (id, req) in roots {
         if !valid_name(id) || !requirement(req) {
             return Err(ResolveError::InvalidRoot(id.clone()));
@@ -208,9 +219,12 @@ pub fn resolve(
             gameplay: matches!(c.manifest.kind, Kind::Mod { .. }),
         })
         .collect();
-    Ok(Lock {
-        format: 1,
-        engine: VERSION.into(),
-        packages,
-    })
+    Ok((
+        Lock {
+            format: 1,
+            engine: VERSION.into(),
+            packages,
+        },
+        selected.into_iter().cloned().collect(),
+    ))
 }
