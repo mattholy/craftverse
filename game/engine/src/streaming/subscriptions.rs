@@ -98,10 +98,13 @@ impl Subscriptions {
     fn reconcile(&mut self) {
         for (key, &(p, r)) in &self.wanted {
             if self.stream.entries.contains_key(key) {
-                self.stream.request(key.clone(), r, p);
-            } else {
-                self.deferred.offer(key.clone(), p);
+                if self.stream.request(key.clone(), r, p) {
+                    continue;
+                }
+                // Never expose an obsolete snapshot while waiting for capacity.
+                self.stream.cancel(key);
             }
+            self.deferred.offer(key.clone(), p);
         }
 
         self.fill();

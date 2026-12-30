@@ -373,3 +373,81 @@ fn a_tiny_queue_preserves_far_demand_when_a_second_player_moves() {
     assert_eq!(s.stats().ready, 10);
     assert_eq!(s.deferred(), 0);
 }
+
+#[test]
+fn rejected_replacement_keeps_the_previous_admission() {
+    let a = key(0, Layer::Section(0));
+    let b = key(1, Layer::Section(0));
+    let mut s = Stream::new(Budget {
+        queued: 1,
+        bytes: 2 * a.layer.bytes(),
+        ..Budget::default()
+    });
+    let p = view().priority(a.pos);
+    assert!(s.request(a.clone(), 0, p));
+    let t = s.dispatch().unwrap();
+    assert!(s.finish(t, Box::new([3])));
+    assert!(s.request(b.clone(), 0, p));
+    assert!(!s.request(a.clone(), 1, p));
+    assert_eq!(s.get(&a), Some([3].as_slice()));
+    let t = s.dispatch().unwrap();
+    assert!(!s.request(b.clone(), 1, p));
+    assert!(s.current(&t));
+    s.fail(t);
+    assert!(s.request(a.clone(), 1, p));
+    assert!(s.request(a.clone(), 2, p));
+    assert_eq!(s.dispatch().unwrap().revision(), 2);
+}
+
+#[test]
+fn full_queue_does_not_lose_a_stationary_subscription_after_an_edit() {
+    use craftverse_engine::{
+        coords::Section,
+        world::{Commit, Revision},
+    };
+    let center = key(0, Layer::Section(0));
+    let make = || {
+        view()
+            .window(
+                center.scope.clone(),
+                0,
+                Radii {
+                    detail: Some(1),
+                    simulation: None,
+                    horizon: None,
+                },
+                WindowLimits::default(),
+            )
+            .unwrap()
+    };
+    let mut s = Subscriptions::new(
+        Budget {
+            queued: 1,
+            ..Budget::default()
+        },
+        0,
+    );
+    s.update(0, Some(make())).unwrap();
+    let first = s.dispatch().unwrap();
+    assert_eq!(first.key(), &center);
+    assert!(s.finish(first, Box::new([0])));
+    s.update(0, Some(make())).unwrap();
+    assert_eq!(s.stats().queued, 1);
+    let mut edit = Commit::default();
+    edit.revisions.insert(
+        center.pos,
+        Revision {
+            base: 0,
+            current: 1,
+        },
+    );
+    edit.affected.insert(Section([0, 2, 0]));
+    s.edited(&center.scope, &edit);
+    assert_eq!(s.get(0, &center), None);
+    while let Some(t) = s.dispatch() {
+        let revision = t.revision() as i32;
+        assert!(s.finish(t, Box::new([revision])));
+    }
+    assert_eq!(s.get(0, &center), Some([1].as_slice()));
+    assert_eq!((s.stats().ready, s.deferred()), (9, 0));
+}

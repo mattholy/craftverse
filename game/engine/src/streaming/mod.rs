@@ -104,9 +104,10 @@ impl Stream {
         })
     }
 
-    /// Returns false under pressure. The host can retry on its next planning pass.
+    /// Rejected replacements leave the previous admission intact. Call cancel
+    /// when the old revision is no longer usable, even as a fallback.
     pub fn request(&mut self, key: Key, revision: u64, priority: Priority) -> bool {
-        if let Some(old) = self.entries.get(&key) {
+        if let Some(old) = self.entries.get_mut(&key) {
             if old.revision > revision {
                 return true;
             }
@@ -116,9 +117,21 @@ impl Stream {
                 }
                 return true;
             }
-            self.cancel(&key);
-        }
-        if self.entries.len() >= self.budget.entries || self.queue.len() >= self.budget.queued {
+            if !matches!(old.state, State::Waiting) && self.queue.len() >= self.budget.queued {
+                return false;
+            }
+            // A live worker keeps its own buffer. Otherwise reuse the same
+            // layer's reservation and, for waiting work, its queue position.
+            if !matches!(old.state, State::Running(_)) {
+                self.recycled += usize::from(matches!(old.state, State::Ready(_)));
+                old.revision = revision;
+                old.state = State::Waiting;
+                self.queue.offer(key, priority);
+                return true;
+            }
+        } else if self.entries.len() >= self.budget.entries
+            || self.queue.len() >= self.budget.queued
+        {
             return false;
         }
         let Some(reservation) =
