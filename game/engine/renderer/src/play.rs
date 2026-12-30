@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+mod window;
 const PALETTE: [(&str, u32); 11] = [
     ("grass", 0x86b956),
     ("rock", 0x80788a),
@@ -36,6 +37,7 @@ fn body(feet: Block) -> Aabb {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    window: window::Window,
     world: World,
     generator: Generator,
     loaded: BTreeSet<ChunkPos>,
@@ -65,6 +67,7 @@ impl Play {
         let mut shapes = Shapes::default();
         shapes.bind(ids[WATER], Shape::Empty);
         let mut host = Self {
+            window: Default::default(),
             generator,
             world: World::new(Default::default()),
             loaded: Default::default(),
@@ -80,12 +83,7 @@ impl Play {
             grounded: true,
             vertical: 0,
         };
-        let ChunkPos(cx, cz) = feet.into();
-        for dx in -1..=1 {
-            for dz in -1..=1 {
-                host.load(ChunkPos(cx + dx, cz + dz));
-            }
-        }
+        host.stream();
         host
     }
     pub fn colors(&self) -> Vec<u32> {
@@ -140,9 +138,20 @@ impl Play {
             }
             Action::Dig(hit.block)
         };
-        self.actor
-            .interact(&mut self.world, &self.shapes, direction(yaw, pitch), action)
-            .is_ok()
+        let Ok(commit) =
+            self.actor
+                .interact(&mut self.world, &self.shapes, direction(yaw, pitch), action)
+        else {
+            return false;
+        };
+        for (&block, change) in &commit.changes {
+            self.window
+                .journal
+                .entry(block.into())
+                .or_default()
+                .insert(block, change.after);
+        }
+        true
     }
     pub fn flying(&self) -> bool {
         self.flying
@@ -231,38 +240,6 @@ impl Play {
             state: None,
         }
     }
-    fn load(&mut self, pos: ChunkPos) {
-        let mut sections = BTreeMap::<i64, SectionData>::new();
-        for x in pos.0 * SIDE..(pos.0 + 1) * SIDE {
-            for z in pos.1 * SIDE..(pos.1 + 1) * SIDE {
-                let c = self.generator.column(x, z);
-                let surface = match c.surface {
-                    Material::Snow | Material::Ice => 4,
-                    Material::Rock | Material::Gravel => 1,
-                    Material::Sand => 3,
-                    Material::RedStone => 7,
-                    _ => 0,
-                };
-                for y in c.height - 10..=c.water.unwrap_or(c.height) {
-                    let index = match c.height - y {
-                        ..0 => WATER,
-                        0 => surface,
-                        1..=3 => 2,
-                        _ => 1,
-                    };
-                    let (Section([_, sy, _]), local) = Block([x, y, z]).split();
-                    sections
-                        .entry(sy)
-                        .or_default()
-                        .set(local, Some(self.voxel(index)));
-                }
-            }
-        }
-        let ticket = self.world.request(pos).unwrap();
-        self.world.begin_generation(&ticket).unwrap();
-        self.world.load_sections(&ticket, 0, sections).unwrap();
-        self.loaded.insert(pos);
-    }
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn blocks(&self) -> Vec<crate::island::Block> {
         let mut out = Vec::new();
@@ -344,6 +321,7 @@ mod tests {
     fn placement_uses_the_selected_face_across_a_negative_seam() {
         let mut p = Play::new(42, true);
         let Block([x, y, z]) = p.actor.body.origin().0;
+        while p.stream() {}
         let edge = x + 8;
         let y = y + 20;
         let wall = Block([edge, y, z]);

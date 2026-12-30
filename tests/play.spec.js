@@ -119,3 +119,38 @@ test('creative search replaces a slot, hidden HUD preserves wheel and number con
   await page.keyboard.press('F1')
   await expect(selected).toHaveText('1')
 })
+test('stream settles, releases on exit and cancels a second world during admission', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const canvas = await start(page)
+  await page.evaluate(() =>
+    globalThis.addEventListener('cv-release', (e) => {
+      ;(globalThis.released ??= []).push(e.detail)
+    }),
+  )
+  const settled = () =>
+    expect(canvas).toHaveAttribute('data-stream', '25,0,0,409600,25', { timeout: 25000 })
+  await settled()
+  const x = async () => Number((await canvas.getAttribute('data-eye')).split(',')[0])
+  const origin = await x()
+  await page.keyboard.press('f')
+  await page.keyboard.down('Space')
+  await page.keyboard.down('w')
+  await expect.poll(x, { timeout: 12000 }).toBeGreaterThan(origin + 10)
+  await page.keyboard.up('w')
+  await page.keyboard.up('Space')
+  await page.keyboard.down('s')
+  await expect.poll(x, { timeout: 12000 }).toBeLessThan(origin + 4)
+  await page.keyboard.up('s')
+  await settled()
+  await page.getByText('返回主菜单').click()
+  await page.getByText('新建世界').click()
+  await page.getByLabel('世界名称').fill('Second')
+  await page.getByText('创建', { exact: true }).click()
+  await page.locator('li').filter({ hasText: 'Second' }).getByText('进入').click()
+  await page.getByText('返回主菜单').click()
+  await expect
+    .poll(() => page.evaluate(() => globalThis.released))
+    .toEqual([Array(5).fill(0), Array(5).fill(0)])
+})

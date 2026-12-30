@@ -1,0 +1,188 @@
+use super::*;
+use craftverse_engine::{
+    streaming::{Budget, Radii, Subscriptions, View},
+    terrain::dimensions::Scope,
+    world::{Cell, Phase, VOLUME},
+};
+
+const RADIUS: u16 = 2;
+const COUNT: usize = (2 * RADIUS as usize + 1).pow(2);
+
+pub(super) struct Window {
+    center: Option<ChunkPos>,
+    jobs: Subscriptions,
+    pub(super) journal: BTreeMap<ChunkPos, BTreeMap<Block, Cell>>,
+}
+
+impl Default for Window {
+    fn default() -> Self {
+        Self {
+            center: None,
+            jobs: Subscriptions::new(
+                Budget {
+                    queued: 8,
+                    workers: 1,
+                    entries: COUNT,
+                    bytes: COUNT * VOLUME * 4,
+                },
+                COUNT,
+            ),
+            journal: Default::default(),
+        }
+    }
+}
+
+impl Play {
+    fn unload(&mut self, pos: ChunkPos) {
+        // All changes are already in the session journal. Never acknowledge a disk save here.
+        if self.world.phase(pos) == Phase::Dirty {
+            self.world.begin_save(pos).unwrap().confirm();
+        }
+        self.world.unload(pos).unwrap();
+        self.loaded.remove(&pos);
+    }
+
+    fn follow(&mut self, center: ChunkPos) {
+        if self.window.center == Some(center) {
+            return;
+        }
+        let scope = Scope {
+            world: "local:session".to_string().try_into().unwrap(),
+            instance: "craftverse:surface".to_string().try_into().unwrap(),
+        };
+        // Each job holds a compact 16x16 surface recipe, not a full stack of empty sections.
+        let view = View {
+            center,
+            heading: [0; 2],
+        }
+        .window(
+            scope,
+            0,
+            Radii {
+                simulation: Some(RADIUS),
+                detail: Some(RADIUS),
+                horizon: None,
+            },
+            Default::default(),
+        )
+        .unwrap();
+        for pos in self
+            .loaded
+            .difference(view.active())
+            .copied()
+            .collect::<Vec<_>>()
+        {
+            self.unload(pos);
+        }
+        self.window.jobs.update(0, Some(view)).unwrap();
+        self.window.center = Some(center);
+    }
+
+    fn materialize(&mut self, pos: ChunkPos, columns: &[i32]) {
+        let mut sections = BTreeMap::<i64, SectionData>::new();
+        let mut set = |b: Block, value: Cell| {
+            let (Section([_, sy, _]), local) = b.split();
+            sections.entry(sy).or_default().set(local, value);
+        };
+        for (i, col) in columns.as_chunks::<3>().0.iter().enumerate() {
+            let x = pos.0 * SIDE + i as i64 / SIDE;
+            let z = pos.1 * SIDE + i as i64 % SIDE;
+            let height = i64::from(col[0]);
+            for y in height - 10..=i64::from(col[1]) {
+                let index = match height - y {
+                    ..0 => WATER,
+                    0 => col[2] as usize,
+                    1..=3 => 2,
+                    _ => 1,
+                };
+                set(Block([x, y, z]), Some(self.voxel(index)));
+            }
+        }
+        if let Some(edits) = self.window.journal.get(&pos) {
+            for (&b, &value) in edits {
+                set(b, value);
+            }
+        }
+        let ticket = self.world.request(pos).unwrap();
+        self.world.begin_generation(&ticket).unwrap();
+        self.world.load_sections(&ticket, 0, sections).unwrap();
+        self.loaded.insert(pos);
+    }
+}
+
+pub(super) fn surface(m: Material) -> usize {
+    match m {
+        Material::Snow | Material::Ice => 4,
+        Material::Rock | Material::Gravel => 1,
+        Material::Sand => 3,
+        Material::RedStone => 7,
+        _ => 0,
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
+    /// Admit at most one generation job per animation frame.
+    pub fn stream(&mut self) -> bool {
+        self.follow(self.actor.body.origin().0.into());
+        let Some(ticket) = self.window.jobs.dispatch() else {
+            return false;
+        };
+        let key = ticket.key().clone();
+        let pos = key.pos;
+        let mut data = Vec::with_capacity((SIDE * SIDE * 3) as usize);
+        for x in pos.0 * SIDE..(pos.0 + 1) * SIDE {
+            for z in pos.1 * SIDE..(pos.1 + 1) * SIDE {
+                let c = self.generator.column(x, z);
+                data.extend([
+                    c.height as i32,
+                    c.water.unwrap_or(c.height) as i32,
+                    surface(c.surface) as i32,
+                ]);
+            }
+        }
+        if !self.window.jobs.finish(ticket, data.into_boxed_slice()) {
+            return false;
+        }
+        let columns = self.window.jobs.get(0, &key).unwrap().to_owned();
+        self.materialize(pos, &columns);
+        true
+    }
+
+    pub fn pressure(&self) -> Vec<u32> {
+        let s = self.window.jobs.stats();
+        [
+            s.ready,
+            s.queued + self.window.jobs.deferred(),
+            s.running,
+            s.reserved_bytes,
+            self.loaded.len(),
+        ]
+        .map(|v| v as u32)
+        .to_vec()
+    }
+    pub fn close(&mut self) -> Vec<u32> {
+        self.window.jobs.update(0, None).unwrap();
+        for pos in self.loaded.clone() {
+            self.unload(pos);
+        }
+        self.window.center = None;
+        self.window.journal.clear();
+        self.pressure()
+    }
+}
+
+#[test]
+fn reversal_cancels_queued_work_and_releases_every_reservation() {
+    let mut p = Play::new(42, true);
+    let start = p.actor.body;
+    let Block([x, y, z]) = start.origin().0;
+    for offset in [16, 64, 128, -128, 0] {
+        p.actor.body = body(Block([x + offset, y + 64, z]));
+        assert!(p.stream());
+        assert!(p.pressure()[3] <= COUNT as u32 * VOLUME as u32 * 4);
+    }
+    while p.stream() {}
+    assert_eq!(p.pressure(), [25, 0, 0, 409600, 25]);
+    assert_eq!(p.close(), [0; 5]);
+}

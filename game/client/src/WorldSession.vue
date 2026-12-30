@@ -148,6 +148,7 @@ function tick(now: number) {
     flight = false
     remainder--
   }
+  if (host?.stream()) scene?.terrain_blocks(host)
   for (const place of controls.takeEdits()) {
     if (host?.edit(yaw, pitch, place, slots.value[selected.value]!)) {
       edits++
@@ -182,6 +183,8 @@ function release() {
   stop()
   life.abort()
   clearTimeout(timer)
+  if (host)
+    window.dispatchEvent(new CustomEvent('cv-release', { detail: Array.from(host.close()) }))
   host?.free()
   host = undefined
   scene?.free()
@@ -202,6 +205,7 @@ function draw() {
   if (el.height !== h) el.height = h
   try {
     const eye = host.eye()
+    el.dataset.stream = host.pressure().join(',')
     el.dataset.eye = eye.join(',')
     el.dataset.flying = String(host.flying())
     const target = host.target(yaw, pitch)

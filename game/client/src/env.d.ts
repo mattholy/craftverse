@@ -26,6 +26,9 @@ declare module '*/generated/gpu.js' {
   }
   export class Play {
     constructor(seed: bigint, creative: boolean)
+    stream(): boolean
+    pressure(): Uint32Array
+    close(): Uint32Array
     colors(): Uint32Array
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
