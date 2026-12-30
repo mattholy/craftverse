@@ -222,6 +222,10 @@ impl World {
             return Err(WorldError::OutOfBounds(block));
         }
         let pos = ChunkPos::from(block);
+        self.chunk(pos)
+    }
+
+    pub fn chunk(&self, pos: ChunkPos) -> Result<&Chunk, WorldError> {
         match self.phase(pos) {
             Phase::Ready | Phase::Dirty => Ok(&self.chunks[&pos]),
             phase => Err(WorldError::WrongPhase(pos, phase)),

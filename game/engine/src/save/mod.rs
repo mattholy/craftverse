@@ -170,3 +170,13 @@ impl Manifest {
         Ok(manifest)
     }
 }
+
+mod chunk;
+pub use chunk::{ChunkImage, Encoding, Sections};
+
+// FNV-1a for accidental corruption and mismatched terrain, not authentication.
+fn checksum(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf29ce484222325, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+    })
+}
