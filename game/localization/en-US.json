@@ -188,5 +188,13 @@
     "start": "Invalid starting position",
     "bounds": "Starting position outside the track",
     "corrupt": "Corrupt scene data"
+  },
+  "menu": {
+    "worlds": "My worlds",
+    "local": "Single player",
+    "empty": "No local worlds yet.",
+    "readError": "Cannot read your worlds. Check site storage permissions.",
+    "refresh": "Reload list",
+    "check": "Check again"
   }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { t, msg } from './i18n'
 import { computed, ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import WorldMenu from './WorldMenu.vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type { ActionInput } from './input'
 
@@ -86,13 +87,15 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 <template>
   <SceneCanvas />
   <main>
-    <header><i></i> {{ t('app.lab') }}</header>
+    <header>
+      <div><i></i> {{ t('menu.local') }}</div>
+      <button class="quiet" @click="activate($event, 'inspect')">
+        {{ t('app.diagnostics') }} →
+      </button>
+    </header>
     <section>
       <h1>{{ t('app.name') }}</h1>
-      <p>{{ t('app.subtitle') }}</p>
-      <button @click="activate($event, 'inspect')">
-        {{ t('app.diagnostics') }} <span>→</span>
-      </button>
+      <WorldMenu :ready="state === 'ready'" />
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
       {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}
@@ -142,8 +145,44 @@ main {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 6vh 8vw;
+  padding: 5vh 7vw;
+  gap: 24px;
   background: linear-gradient(90deg, #101b32ba, transparent 76%);
+}
+header,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+}
+.actions a {
+  color: #ffda87;
+}
+button.quiet {
+  background: #23374d;
+  color: #fff9e7;
+  box-shadow: 0 4px #0a1a2b;
+  padding: 10px 16px;
+}
+button.quiet:hover,
+button.quiet:focus-visible {
+  background: #34506c;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+main section {
+  width: min(480px, 100%);
 }
 header,
 footer {
@@ -159,14 +198,10 @@ i {
   margin-right: 12px;
 }
 h1 {
-  font: 900 clamp(42px, 9vw, 144px)/1 system-ui;
+  font: 900 clamp(40px, 8.5vw, 108px)/1 system-ui;
   letter-spacing: -0.065em;
-  margin: 0;
+  margin: 0 0 28px;
   text-shadow: 0 6px #412e4655;
-}
-section p {
-  letter-spacing: 0.2em;
-  margin: 1.4em 0 2em;
 }
 button {
   cursor: pointer;
