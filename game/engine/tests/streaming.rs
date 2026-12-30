@@ -451,3 +451,79 @@ fn full_queue_does_not_lose_a_stationary_subscription_after_an_edit() {
     assert_eq!(s.get(0, &center), Some([1].as_slice()));
     assert_eq!((s.stats().ready, s.deferred()), (9, 0));
 }
+
+#[test]
+fn dropping_a_ticket_releases_memory_and_cannot_cancel_a_new_dispatch() {
+    let k = key(0, Layer::Section(0));
+    let mut s = Stream::new(Budget {
+        entries: 1,
+        ..Budget::default()
+    });
+    let p = view().priority(k.pos);
+    assert!(s.request(k.clone(), 0, p));
+    drop(s.dispatch().unwrap());
+    assert_eq!((s.stats().running, s.stats().reserved_bytes), (0, 0));
+    assert!(s.request(k.clone(), 0, p));
+    let stale = s.dispatch().unwrap();
+    s.cancel(&k);
+    assert!(s.request(k.clone(), 0, p));
+    let current = s.dispatch().unwrap();
+    drop(stale);
+    assert!(s.request(k.clone(), 0, p));
+    assert!(s.current(&current));
+    assert!(s.finish(current, Box::new([7])));
+}
+
+#[test]
+fn abandoned_and_failed_jobs_stop_until_explicit_retry_or_new_input() {
+    use craftverse_engine::{
+        coords::Section,
+        streaming::LoadFailure,
+        world::{Commit, Revision},
+    };
+    let win = window("test:a");
+    let mut s = Subscriptions::new(Budget::default(), 1);
+    let scope = win.scope().clone();
+    s.update(0, Some(win)).unwrap();
+    let first = s.dispatch().unwrap();
+    let k = first.key().clone();
+    drop(first);
+    let mut retries = 0;
+    while let Some(t) = s.dispatch() {
+        if t.key() == &k {
+            retries += 1;
+            assert!(retries <= 2);
+            s.fail(t);
+        } else {
+            assert!(s.finish(t, Box::new([1])));
+        }
+    }
+    assert_eq!(retries, 2);
+    assert_eq!(s.failures()[&k], LoadFailure::AttemptsExhausted);
+    assert_eq!(s.stats().ready, 2);
+    s.update(0, Some(window("test:a"))).unwrap();
+    assert!(s.dispatch().is_none());
+    assert!(s.retry(&k));
+    assert!(!s.retry(&k));
+    let t = s.dispatch().unwrap();
+    assert!(!s.finish(t, vec![0; k.layer.bytes() / 4 + 1].into_boxed_slice()));
+    assert_eq!(s.failures()[&k], LoadFailure::Oversized);
+    assert!(s.dispatch().is_none());
+    let mut edit = Commit::default();
+    edit.affected.insert(Section([0, 0, 0]));
+    edit.revisions.insert(
+        ChunkPos(0, 0),
+        Revision {
+            base: 0,
+            current: 1,
+        },
+    );
+    s.edited(&scope, &edit);
+    assert!(s.failures().is_empty());
+    while let Some(t) = s.dispatch() {
+        assert!(s.finish(t, Box::new([3])))
+    }
+    assert_eq!(s.stats().ready, 3);
+    s.update(0, None).unwrap();
+    assert_eq!(s.stats().reserved_bytes, 0);
+}

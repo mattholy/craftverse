@@ -10,7 +10,10 @@ use crate::{
     terrain::dimensions::Scope,
     world::{ChunkPos, Commit},
 };
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
 /// Horizontal keys are chunk coordinates, or tile indices for Horizon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,11 +30,15 @@ pub struct Key {
     pub layer: Layer,
 }
 
+// Only unacknowledged drops post a notice. A dispatch ID protects a later
+// request for the same key from delayed cancellation.
+type Abandoned = Mutex<Vec<(Key, u64)>>;
+
 #[derive(Debug)]
 #[must_use = "Return to finish or fail, even after cancellation"]
 pub struct Ticket {
-    reservation: Arc<Reservation>,
-    owner: Arc<()>,
+    reservation: Option<Reservation>,
+    owner: Arc<Abandoned>,
     id: u64,
     key: Key,
     revision: u64,
@@ -49,13 +56,22 @@ impl Ticket {
     }
 }
 
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        if self.reservation.take().is_some() {
+            self.owner.lock().unwrap().push((self.key.clone(), self.id));
+        }
+    }
+}
+
 enum State {
     Waiting,
     Running(u64),
     Ready(Box<[i32]>),
 }
 struct Entry {
-    reservation: Arc<Reservation>,
+    // While running, the ticket alone owns the buffer budget.
+    reservation: Option<Reservation>,
     revision: u64,
     state: State,
 }
@@ -67,7 +83,7 @@ pub struct Stream {
     budget: Budget,
     total: Arc<AtomicUsize>,
     recycled: usize,
-    owner: Arc<()>,
+    owner: Arc<Abandoned>,
     sequence: u64,
     queue: LoadQueue<Key>,
     entries: BTreeMap<Key, Entry>,
@@ -107,6 +123,27 @@ impl Stream {
     /// Rejected replacements leave the previous admission intact. Call cancel
     /// when the old revision is no longer usable, even as a fallback.
     pub fn request(&mut self, key: Key, revision: u64, priority: Priority) -> bool {
+        self.reap();
+        self.admit(key, revision, priority)
+    }
+
+    fn reap(&mut self) -> Vec<Key> {
+        let notices = std::mem::take(&mut *self.owner.lock().unwrap());
+        let mut lost = Vec::new();
+        for (key, id) in notices {
+            if self
+                .entries
+                .get(&key)
+                .is_some_and(|entry| matches!(entry.state, State::Running(n) if n == id))
+            {
+                self.entries.remove(&key);
+                lost.push(key);
+            }
+        }
+        lost
+    }
+
+    fn admit(&mut self, key: Key, revision: u64, priority: Priority) -> bool {
         if let Some(old) = self.entries.get_mut(&key) {
             if old.revision > revision {
                 return true;
@@ -143,7 +180,7 @@ impl Stream {
         self.entries.insert(
             key,
             Entry {
-                reservation,
+                reservation: Some(reservation),
                 revision,
                 state: State::Waiting,
             },
@@ -161,7 +198,7 @@ impl Stream {
         let entry = self.entries.get_mut(&key).unwrap();
         entry.state = State::Running(id);
         Some(Ticket {
-            reservation: entry.reservation.clone(),
+            reservation: entry.reservation.take(),
             owner: self.owner.clone(),
             id,
             key,
@@ -176,21 +213,25 @@ impl Stream {
             })
     }
 
-    pub fn fail(&mut self, t: Ticket) {
+    pub fn fail(&mut self, mut t: Ticket) {
         if self.current(&t) {
+            t.reservation.take();
             self.cancel(&t.key);
         }
     }
 
-    pub fn finish(&mut self, t: Ticket, data: Box<[i32]>) -> bool {
+    pub fn finish(&mut self, mut t: Ticket, data: Box<[i32]>) -> bool {
         if !self.current(&t) {
             return false;
         }
-        if size_of_val(data.as_ref()) > t.reservation.bytes {
+        let reservation = t.reservation.take().unwrap();
+        if size_of_val(data.as_ref()) > reservation.bytes {
             self.cancel(&t.key);
             return false;
         }
-        self.entries.get_mut(&t.key).unwrap().state = State::Ready(data);
+        let entry = self.entries.get_mut(&t.key).unwrap();
+        entry.reservation = Some(reservation);
+        entry.state = State::Ready(data);
         true
     }
 
@@ -215,8 +256,12 @@ impl Stream {
     /// Invalidate edited data and all meshes sharing an edited face,
     /// including a neighbour whose own revision has not changed.
     pub fn edited(&mut self, scope: &Scope, commit: &Commit) {
+        Self::invalidated(scope, commit, |key| self.cancel(&key));
+    }
+
+    fn invalidated(scope: &Scope, commit: &Commit, mut visit: impl FnMut(Key)) {
         for &ChunkPos(x, z) in commit.revisions.keys() {
-            self.cancel(&Key {
+            visit(Key {
                 scope: scope.clone(),
                 pos: ChunkPos(x.div_euclid(TILE_CHUNKS), z.div_euclid(TILE_CHUNKS)),
                 layer: Layer::Horizon,
@@ -225,13 +270,13 @@ impl Stream {
         for section in &commit.affected {
             let [x, y, z] = section.0;
             let pos = ChunkPos(x, z);
-            self.cancel(&Key {
+            visit(Key {
                 scope: scope.clone(),
                 pos,
                 layer: Layer::Mesh(y),
             });
             if commit.revisions.contains_key(&pos) {
-                self.cancel(&Key {
+                visit(Key {
                     scope: scope.clone(),
                     pos,
                     layer: Layer::Section(y),
@@ -248,4 +293,4 @@ mod horizon;
 pub use horizon::horizon_tile;
 
 mod subscriptions;
-pub use subscriptions::{Capacity, Subscriptions};
+pub use subscriptions::{Capacity, LoadFailure, Subscriptions};

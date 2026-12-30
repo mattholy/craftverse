@@ -42,16 +42,16 @@ pub(super) struct Reservation {
     pub bytes: usize,
 }
 impl Reservation {
-    pub fn acquire(total: &Arc<AtomicUsize>, bytes: usize, limit: usize) -> Option<Arc<Self>> {
+    pub fn acquire(total: &Arc<AtomicUsize>, bytes: usize, limit: usize) -> Option<Self> {
         total
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
                 used.checked_add(bytes).filter(|&n| n <= limit)
             })
             .ok()?;
-        Some(Arc::new(Self {
+        Some(Self {
             total: total.clone(),
             bytes,
-        }))
+        })
     }
 }
 impl Drop for Reservation {

@@ -12,6 +12,15 @@ pub enum Capacity {
     Disabled,
 }
 
+/// A stopped job stays visible until the host retries or the input changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoadFailure {
+    Oversized,
+    AttemptsExhausted,
+}
+
+const MAX_ATTEMPTS: u8 = 3;
+
 /// One shared admission budget. The active set and the work set are unions:
 /// leaving a view only releases keys with no remaining subscriber.
 pub struct Subscriptions {
@@ -21,6 +30,8 @@ pub struct Subscriptions {
     active: BTreeSet<(Scope, ChunkPos)>,
     wanted: BTreeMap<Key, (Priority, u64)>,
     deferred: LoadQueue<Key>,
+    attempts: BTreeMap<Key, u8>,
+    stopped: BTreeMap<Key, LoadFailure>,
 }
 
 impl Subscriptions {
@@ -32,6 +43,8 @@ impl Subscriptions {
             active: BTreeSet::new(),
             wanted: BTreeMap::new(),
             deferred: LoadQueue::default(),
+            attempts: BTreeMap::new(),
+            stopped: BTreeMap::new(),
         }
     }
 
@@ -82,6 +95,8 @@ impl Subscriptions {
         for key in self.wanted.keys() {
             if !work.contains_key(key) {
                 self.deferred.cancel(key);
+                self.attempts.remove(key);
+                self.stopped.remove(key);
             }
         }
         self.wanted = work
@@ -96,9 +111,13 @@ impl Subscriptions {
     }
 
     fn reconcile(&mut self) {
+        self.reap();
         for (key, &(p, r)) in &self.wanted {
+            if self.stopped.contains_key(key) {
+                continue;
+            }
             if self.stream.entries.contains_key(key) {
-                if self.stream.request(key.clone(), r, p) {
+                if self.stream.admit(key.clone(), r, p) {
                     continue;
                 }
                 // Never expose an obsolete snapshot while waiting for capacity.
@@ -123,7 +142,7 @@ impl Subscriptions {
     fn fill(&mut self) {
         while let Some(key) = self.deferred.peek() {
             let (p, r) = self.wanted[key];
-            if !self.stream.request(key.clone(), r, p) {
+            if !self.stream.admit(key.clone(), r, p) {
                 break;
             }
             self.deferred.pop();
@@ -131,6 +150,7 @@ impl Subscriptions {
     }
 
     pub fn dispatch(&mut self) -> Option<Ticket> {
+        self.reap();
         self.fill();
         self.stream.dispatch()
     }
@@ -139,20 +159,53 @@ impl Subscriptions {
         self.stream.current(t)
     }
     pub fn finish(&mut self, t: Ticket, data: Box<[i32]>) -> bool {
-        if data.len() > t.reservation.bytes / size_of::<i32>() {
-            self.fail(t);
+        if !self.stream.current(&t) {
             return false;
         }
-        self.stream.finish(t, data)
+        let key = t.key.clone();
+        self.attempts.remove(&key);
+        if !self.stream.finish(t, data) {
+            self.stopped.insert(key, LoadFailure::Oversized);
+            return false;
+        }
+        true
+    }
+
+    fn reap(&mut self) {
+        for key in self.stream.reap() {
+            self.failed_attempt(key);
+        }
+    }
+
+    fn failed_attempt(&mut self, key: Key) {
+        let attempts = self.attempts.entry(key.clone()).or_default();
+        *attempts += 1;
+        if *attempts >= MAX_ATTEMPTS {
+            self.stopped.insert(key, LoadFailure::AttemptsExhausted);
+        } else {
+            self.deferred.offer(key.clone(), self.wanted[&key].0);
+        }
     }
 
     pub fn fail(&mut self, t: Ticket) {
         if self.stream.current(&t) {
             let key = t.key.clone();
             self.stream.fail(t);
-            let p = self.wanted[&key].0;
-            self.deferred.offer(key, p);
+            self.failed_attempt(key);
         }
+    }
+
+    pub fn failures(&self) -> &BTreeMap<Key, LoadFailure> {
+        &self.stopped
+    }
+
+    pub fn retry(&mut self, key: &Key) -> bool {
+        if self.stopped.remove(key).is_none() {
+            return false;
+        }
+        self.attempts.remove(key);
+        self.deferred.offer(key.clone(), self.wanted[key].0);
+        true
     }
 
     pub fn get(&self, player: u64, key: &Key) -> Option<&[i32]> {
@@ -162,13 +215,21 @@ impl Subscriptions {
 
     /// The host supplies the latest source snapshot to the next dispatched job.
     pub fn edited(&mut self, scope: &Scope, edit: &Commit) {
-        self.stream.edited(scope, edit);
+        Stream::invalidated(scope, edit, |key| {
+            self.stream.cancel(&key);
+            self.stopped.remove(&key);
+            self.attempts.remove(&key);
+        });
         for (key, (_, r)) in &mut self.wanted {
             if &key.scope != scope || key.layer == Layer::Horizon {
                 continue;
             }
-            if let Some(rev) = edit.revisions.get(&key.pos) {
-                *r = (*r).max(rev.current);
+            if let Some(rev) = edit.revisions.get(&key.pos)
+                && rev.current > *r
+            {
+                self.stopped.remove(key);
+                self.attempts.remove(key);
+                *r = rev.current;
             }
         }
         self.reconcile();
