@@ -169,3 +169,18 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await page.keyboard.press('Tab')
   await expect(page.locator('footer')).toContainText('Enter')
 })
+test('only the active screen offers the terrain fallback and closing restores the menu', async ({
+  page,
+}) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+  await page.goto('./')
+  const fallback = page.locator('.shelf a')
+  await expect(fallback).toBeVisible()
+  await page.getByRole('button', { name: /环境检测/ }).click()
+  await expect(fallback).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /地形实验室/ })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(fallback).toBeVisible()
+  await fallback.click()
+  await expect(page.getByTestId('terrain')).toBeVisible()
+})

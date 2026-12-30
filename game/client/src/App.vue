@@ -68,6 +68,15 @@ const gpu = ref(false)
 const terrain = ref(false)
 const materials = ref(false)
 const inspecting = ref(false)
+const panelActive = computed(
+  () =>
+    benchmark.value ||
+    inspecting.value ||
+    terrain.value ||
+    gpu.value ||
+    materials.value ||
+    lighting.value,
+)
 function syncPanel() {
   if (location.hash.startsWith('#/') && location.hash !== '#/') world.value = undefined
   benchmark.value = location.hash === '#/benchmark'
@@ -76,14 +85,7 @@ function syncPanel() {
   lighting.value = location.hash === '#/lighting'
   gpu.value = location.hash === '#/gpu'
   materials.value = location.hash === '#/materials'
-  if (
-    benchmark.value ||
-    inspecting.value ||
-    terrain.value ||
-    gpu.value ||
-    materials.value ||
-    lighting.value
-  ) {
+  if (panelActive.value) {
     if (!panel.value?.open) panel.value?.showModal()
   } else if (panel.value?.open) panel.value.close()
 }
@@ -114,7 +116,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     @leave="world = undefined"
   />
   <SceneCanvas v-if="!world" />
-  <main v-if="!world">
+  <main v-if="!world" :inert="panelActive">
     <header>
       <div><i></i> {{ t('menu.local') }}</div>
       <div class="actions">
@@ -145,7 +147,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         @save="settings = $event"
         @close="editing = false"
       />
-      <WorldMenu v-else @enter="world = $event" :ready="state === 'ready'" />
+      <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive" />
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
       <div class="hint">
