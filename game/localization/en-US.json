@@ -311,7 +311,9 @@
     "bar": "Hotbar",
     "keys": "E or Tab for blocks · Left click to dig · Right click to place · F1 to hide HUD",
     "pad": "X / □ for blocks · Bumpers to select · Triggers to build",
-    "temporary": "Your builds and position will be lost on exit.",
+    "onExit": "Progress is saved when you return to the main menu.",
+    "saving": "Saving…",
+    "saveFailed": "Save failed. Your progress is still in memory. Check free space and folder permissions, then retry.",
     "back": "Back to game"
   }
 }

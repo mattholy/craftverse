@@ -156,7 +156,8 @@ for (const isolated of [false, true]) {
       }
     })
     await page.keyboard.press('Escape')
-    await page.getByText('返回主菜单').click()
+    await page.getByRole('button', { name: '返回主菜单' }).click()
+    await expect(page.locator('.session')).toHaveCount(0)
     const exit = await page.evaluate(() => globalThis.exitStats)
     const { state } = exit
     const summary = Object.fromEntries(

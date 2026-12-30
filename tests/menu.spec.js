@@ -79,7 +79,8 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  await page.getByText('返回主菜单').click()
+  await page.getByRole('button', { name: '返回主菜单' }).click()
+  await expect(enter).toBeEnabled()
   await expect(page.locator('canvas')).toHaveCount(1)
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()

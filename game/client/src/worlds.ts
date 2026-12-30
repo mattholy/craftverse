@@ -1,3 +1,4 @@
+import { manifest, openSave, fileName } from './storage'
 import { catalog } from './catalog'
 export interface World {
   id: string
@@ -28,12 +29,9 @@ export async function root(world: World) {
     throw new Error('cv:worldRead')
   return folder
 }
-export function manifest({ id, name, seed, mode, night, peak }: World) {
-  return JSON.stringify({ version: 1, id, name, seed, mode, night, peak })
-}
 export async function create(world: World) {
   const folder = await root(world)
-  const file = 'craftverse-' + world.id + '.json'
+  const file = fileName(world.id)
   const handle = await folder.getFileHandle(file, { create: true })
   try {
     const writer = await handle.createWritable()
@@ -51,10 +49,7 @@ export async function create(world: World) {
 export async function readWorld(world: World) {
   try {
     const dir = await root(world)
-    const handle = await dir.getFileHandle('craftverse-' + world.id + '.json')
-    const file = await handle.getFile()
-    if (!validSeed(world.seed) || file.size > 2048 || (await file.text()) !== manifest(world))
-      throw new Error()
+    return { dir, save: await openSave(dir, world) }
   } catch {
     throw new Error('cv:worldRead')
   }

@@ -26,6 +26,12 @@ declare module '*/generated/gpu.js' {
   }
   export class Play {
     static spawn(seed: bigint, creative: boolean, peak: boolean): Play
+    recipe(): string
+    player(): string
+    region(key: string): string | undefined
+    regions(): string[]
+    restore_player(data: string): boolean
+    restore_region(key: string, data: string): boolean
     stream(): boolean
     pressure(): Uint32Array
     close(): Uint32Array

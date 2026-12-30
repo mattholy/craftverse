@@ -3,6 +3,9 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
+import { capture as snapshot, restore } from './checkpoint'
+import { commit } from './storage'
+import { loadIdentities } from './identity/vault'
 import { readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
@@ -17,6 +20,10 @@ const screen = new AbortController()
 const life = new AbortController()
 const { signal } = life
 let scene: Scene | undefined
+let storage: Awaited<ReturnType<typeof readWorld>>
+let player: string
+const saving = ref(false)
+const saveFailed = ref(false)
 let timer = 0
 const locked = ref(false)
 const lockError = ref(false)
@@ -164,7 +171,7 @@ function pause() {
   stop()
 }
 function resume() {
-  if (signal.aborted) return
+  if (signal.aborted || saving.value) return
   inventory.value = false
   paused.value = false
   controls.suspend()
@@ -218,7 +225,33 @@ function draw() {
     fail(e)
   }
 }
-function leave() {
+async function leave() {
+  if (saving.value) return
+  if (host && stage.value === 'playing') {
+    pause()
+    saving.value = true
+    saveFailed.value = false
+    try {
+      const changes = snapshot(host, player, {
+        yaw,
+        pitch,
+        slots: slots.value,
+        selected: selected.value,
+      })
+      storage.save = await commit({
+        dir: storage.dir,
+        world: props.world,
+        base: storage.save,
+        recipe: host.recipe(),
+        changes,
+      })
+    } catch {
+      saveFailed.value = true
+      return
+    } finally {
+      saving.value = false
+    }
+  }
   emit('leave')
 }
 async function load() {
@@ -235,7 +268,8 @@ async function load() {
     memory = runtime.memory
     signal.throwIfAborted()
     stage.value = 'world'
-    await readWorld(props.world)
+    storage = await readWorld(props.world)
+    player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
     signal.throwIfAborted()
     stage.value = 'spawn'
     const next = await gpu.open_play(canvas.value!)
@@ -247,6 +281,14 @@ async function load() {
       props.world.mode === 'creative',
       !!props.world.peak,
     )
+    const saved = await restore(host, props.world, player, storage.dir, storage.save, signal)
+    signal.throwIfAborted()
+    if (saved) {
+      yaw = saved.yaw
+      pitch = saved.pitch
+      slots.value = saved.slots
+      selected.value = saved.selected
+    }
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     clearTimeout(timer)
     stage.value = 'playing'
@@ -360,12 +402,13 @@ onBeforeUnmount(() => {
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
-        <p>{{ t('play.temporary') }}</p>
-        <button class="quiet" @click="toggle">
+        <p v-if="saveFailed" role="alert">{{ t('play.saveFailed') }}</p>
+        <p v-else>{{ t(saving ? 'play.saving' : 'play.onExit') }}</p>
+        <button class="quiet" :disabled="saving" @click="toggle">
           {{ t(paused ? 'settings.resume' : 'settings.pause') }}
         </button>
       </template>
-      <button @click="leave">
+      <button :disabled="saving" @click="leave">
         {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
       </button>
     </template>

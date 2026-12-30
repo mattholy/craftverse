@@ -1,0 +1,107 @@
+import type { World } from './worlds'
+
+export interface Revision {
+  revision: number
+  recipe: string
+  records: Record<string, string>
+}
+export const empty = (): Revision => ({ revision: 0, recipe: '', records: {} })
+export const fileName = (id: string) => 'craftverse-' + id + '.json'
+const recordName = (id: string, hash: string) => 'craftverse-' + id + '-' + hash + '.dat'
+const maxBytes = 16 * 1024 * 1024
+
+export function manifest({ id, name, seed, mode, night, peak }: World, save?: Revision) {
+  return JSON.stringify({ version: save ? 2 : 1, id, name, seed, mode, night, peak, save })
+}
+
+async function digest(value: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+
+export async function read(dir: FileSystemDirectoryHandle, name: string) {
+  const file = await (await dir.getFileHandle(name)).getFile()
+  if (file.size > maxBytes) throw new Error('cv:worldRead')
+  return file.text()
+}
+
+async function write(dir: FileSystemDirectoryHandle, name: string, text: string) {
+  if (new Blob([text]).size > maxBytes) throw new Error()
+  const stream = await (await dir.getFileHandle(name, { create: true })).createWritable()
+  try {
+    await stream.write(text)
+    await stream.close()
+  } catch (e) {
+    await stream.abort().catch(() => {})
+    throw e
+  }
+}
+
+export async function openSave(dir: FileSystemDirectoryHandle, world: World) {
+  const raw = await read(dir, fileName(world.id))
+  if (raw === manifest(world)) return empty()
+  const { save } = JSON.parse(raw) as { save: Revision }
+  if (
+    raw !== manifest(world, save) ||
+    !Number.isSafeInteger(save.revision) ||
+    save.revision < 1 ||
+    typeof save.recipe !== 'string' ||
+    !save.recipe ||
+    !save.records ||
+    Array.isArray(save.records) ||
+    !Object.keys(save.records).length ||
+    Object.entries(save.records).some(
+      ([key, hash]) =>
+        !/^(surface\/-?\d+\/-?\d+|player\/(local|[a-zA-Z0-9_-]{43}))$/.test(key) ||
+        typeof hash !== 'string' ||
+        !/^[0-9a-f]{64}$/.test(hash),
+    )
+  )
+    throw new Error('cv:worldRead')
+  return save
+}
+
+export async function readRecord(
+  dir: FileSystemDirectoryHandle,
+  id: string,
+  key: string,
+  hash: string,
+) {
+  const value = await read(dir, recordName(id, hash))
+  if ((await digest(JSON.stringify([id, key, value]))) !== hash) throw new Error('cv:worldRead')
+  return value
+}
+
+export interface Batch {
+  dir: FileSystemDirectoryHandle
+  world: World
+  base: Revision
+  recipe: string
+  changes: Record<string, string>
+}
+
+// Write immutable records first. The old manifest continues to refer to complete
+// files until close() publishes the new one. Serialize competing commits per ID.
+export async function commit({ dir, world, base, recipe, changes }: Batch) {
+  const { id } = world
+  return navigator.locks.request(fileName(id), async () => {
+    const current = await openSave(dir, world)
+    if (current.revision !== base.revision || (current.revision && current.recipe !== recipe))
+      throw new Error()
+    const records = { ...current.records }
+    const retired = new Set<string>()
+    for (const [key, value] of Object.entries(changes)) {
+      const hash = await digest(JSON.stringify([id, key, value]))
+      if (hash === records[key]) continue
+      const old = records[key]
+      if (old) retired.add(old)
+      await write(dir, recordName(id, hash), value)
+      await readRecord(dir, id, key, hash)
+      records[key] = hash
+    }
+    const next = { revision: base.revision + 1, recipe, records }
+    await write(dir, fileName(id), manifest(world, next))
+    for (const hash of retired) await dir.removeEntry(recordName(id, hash)).catch(() => {})
+    return next
+  })
+}
