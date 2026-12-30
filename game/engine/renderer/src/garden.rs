@@ -16,6 +16,16 @@ impl Garden {
     pub fn new() -> Self {
         Self(Courtyard::default())
     }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn edit(&mut self) -> Result<(), JsValue> {
+        Ok(self.0.advance()?)
+    }
+
+    pub fn remesh(&mut self) -> u32 {
+        self.0.remesh();
+        self.0.faces.len() as u32
+    }
 }
 
 impl Garden {
@@ -55,7 +65,8 @@ mod tests {
     };
     #[test]
     fn shading_is_repeatable_and_leaves_voxels_and_light_unchanged() {
-        let garden = Garden::new();
+        let mut garden = Garden::new();
+        assert!(garden.remesh() > 0);
         let noon = Shading {
             minute: 720,
             daylight_cycle: true,

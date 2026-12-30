@@ -16,6 +16,18 @@
     "probe": "{build} · Worker #{id}",
     "noWorker": "{build} · Worker unavailable"
   },
+  "benchmark": {
+    "title": "Valley benchmark",
+    "warmup": "Seed {seed} · Warmup {ms} ms",
+    "still": "Still",
+    "flight": "Round trip",
+    "edit": "Editing",
+    "run": "Run replay",
+    "long": "Long frames {count}",
+    "frames": "Frame percentiles (ms)",
+    "canvas": "Lantern court below the summit",
+    "summary": "{faces} faces · {kb} KiB uploaded · {mb} MiB WASM"
+  },
   "diagnostics": {
     "checking": "Checking…",
     "restricted": "Access restricted",

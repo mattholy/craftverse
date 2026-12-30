@@ -11,6 +11,11 @@ struct Vertex {
     let uv = vec2f(f32(corner & 1u), f32(corner >> 1u)) - 0.5;
     let side = 0.5 - f32(face & 1u);
     let offset = array(vec3f(side,uv),vec3f(uv.x,side,uv.y),vec3f(uv,side))[face/2u];
+    if camera.w < 0. {
+        let delta = block.xyz + offset - camera.xyz;
+        let depth = -delta.z;
+        return Vertex(vec4f(delta.x * 0.84375,delta.y * 1.5,depth - 0.25,depth),tint*ao[corner]);
+    }
     let p = block.xyz + offset - vec3f(7.5,4.1,7.5);
     let x = dot(p.xz,vec2f(camera.x,-camera.y));
     let z = dot(p.xz,camera.yx);

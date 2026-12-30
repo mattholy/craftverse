@@ -6,7 +6,16 @@ use crate::{
     garden::{Garden, Instance as GardenFace},
     lighting::Shading,
 };
-use craftverse_engine::texture::mip_chain;
+use craftverse_engine::{benchmark, texture::mip_chain};
+#[wasm_bindgen]
+pub fn workload() -> Vec<u32> {
+    vec![
+        benchmark::SEED as u32,
+        benchmark::FRAMES,
+        benchmark::WARMUP_MS,
+    ]
+}
+
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
@@ -269,6 +278,29 @@ impl Scene {
             .join("\n")
     }
     pub fn draw(&mut self, width: u32, height: u32, degrees: f32) -> Result<(), JsValue> {
+        self.render(width, height, degrees, None)
+    }
+
+    pub fn capture(&mut self, width: u32, height: u32, frame: u32) -> Result<(), JsValue> {
+        if self.sunlight.is_none() {
+            return Err("cv:scene".into());
+        }
+        self.render(width, height, 0., Some(benchmark::camera(frame)))
+    }
+
+    pub fn mesh_bytes(&self) -> u32 {
+        self.blocks
+            .as_ref()
+            .map_or(0, |buffer| buffer.size() as u32)
+    }
+
+    fn render(
+        &mut self,
+        width: u32,
+        height: u32,
+        degrees: f32,
+        eye: Option<[f32; 3]>,
+    ) -> Result<(), JsValue> {
         if width == 0 || height == 0 {
             return Ok(());
         }
@@ -312,7 +344,10 @@ impl Scene {
         self.queue.write_buffer(
             &self.camera,
             0,
-            bytemuck::cast_slice(&[cos, sin, span / width as f32, span / height as f32]),
+            bytemuck::cast_slice(&eye.map_or(
+                [cos, sin, span / width as f32, span / height as f32],
+                |[x, y, z]| [x, y, z, -1.],
+            )),
         );
 
         let frame = match self.surface.get_current_texture() {

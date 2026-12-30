@@ -40,18 +40,28 @@ const TerrainLab = defineAsyncComponent(() => import('./TerrainLab.vue'))
 const GpuLab = defineAsyncComponent(() => import('./GpuLab.vue'))
 const MaterialLab = defineAsyncComponent(() => import('./MaterialLab.vue'))
 const LightingLab = defineAsyncComponent(() => import('./LightingLab.vue'))
+const BenchmarkLab = defineAsyncComponent(() => import('./BenchmarkLab.vue'))
+const benchmark = ref(false)
 const lighting = ref(false)
 const gpu = ref(false)
 const terrain = ref(false)
 const materials = ref(false)
 const inspecting = ref(false)
 function syncPanel() {
+  benchmark.value = location.hash === '#/benchmark'
   inspecting.value = location.hash === '#/diagnostics'
   terrain.value = location.hash === '#/terrain'
   lighting.value = location.hash === '#/lighting'
   gpu.value = location.hash === '#/gpu'
   materials.value = location.hash === '#/materials'
-  if (inspecting.value || terrain.value || gpu.value || materials.value || lighting.value) {
+  if (
+    benchmark.value ||
+    inspecting.value ||
+    terrain.value ||
+    gpu.value ||
+    materials.value ||
+    lighting.value
+  ) {
     if (!panel.value?.open) panel.value?.showModal()
   } else if (panel.value?.open) panel.value.close()
 }
@@ -93,17 +103,19 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     </footer>
   </main>
   <dialog
-    :class="{ terrain: terrain || gpu || materials || lighting }"
+    :class="{ terrain: benchmark || terrain || gpu || materials || lighting }"
     ref="panel"
     @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
   >
-    <TerrainLab v-if="terrain" />
+    <BenchmarkLab v-if="benchmark" />
+    <TerrainLab v-else-if="terrain" />
     <LightingLab v-else-if="lighting" />
     <GpuLab v-else-if="gpu" />
     <MaterialLab v-else-if="materials" />
     <h2 v-else>{{ t('app.diagnostics') }}</h2>
     <Diagnostics v-if="inspecting" :build="detail ? t(detail) : ''" />
     <nav v-if="inspecting">
+      <a href="#/benchmark">{{ t('benchmark.title') }} →</a>
       <a href="#/terrain">{{ t('terrain.title') }} →</a>
       <a href="#/gpu">{{ t('gpu.title') }} →</a>
       <a href="#/materials">{{ t('material.title') }} →</a>

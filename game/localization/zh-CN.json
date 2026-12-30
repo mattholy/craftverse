@@ -16,6 +16,18 @@
     "probe": "{build} · Worker #{id}",
     "noWorker": "{build} · Worker 不可用"
   },
+  "benchmark": {
+    "title": "山谷基准",
+    "warmup": "种子 {seed} · 预热 {ms} ms",
+    "still": "静止",
+    "flight": "往返飞行",
+    "edit": "连续编辑",
+    "run": "开始回放",
+    "long": "长帧 {count}",
+    "frames": "帧时间分位数（毫秒）",
+    "canvas": "雪峰下的灯庭",
+    "summary": "网格 {faces} 面 · 上传 {kb} KiB · WASM {mb} MiB"
+  },
   "diagnostics": {
     "checking": "检测中",
     "restricted": "访问受限",

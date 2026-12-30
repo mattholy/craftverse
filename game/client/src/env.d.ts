@@ -5,11 +5,16 @@ declare module '*/generated/engine.js' {
   export function load(): Promise<string>
 }
 declare module '*/generated/gpu.js' {
-  export default function init(options: { module_or_path: string }): Promise<unknown>
+  export default function init(options: {
+    module_or_path: string
+  }): Promise<{ memory: WebAssembly.Memory }>
   export interface Bloom {
     free(): void
   }
+  export function workload(): Uint32Array
   export class Garden {
+    edit(): void
+    remesh(): number
     free(): void
   }
   export function open_garden(canvas: HTMLCanvasElement): Promise<Scene>
@@ -18,6 +23,8 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    capture(width: number, height: number, frame: number): void
+    mesh_bytes(): number
     prepare_effect(json: string): Promise<Bloom>
     set_effect(effect: Bloom): void
     clear_effect(): void
