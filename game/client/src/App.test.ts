@@ -38,3 +38,50 @@ it('retries a failed probe without mounting again', async () => {
   expect(probe).toHaveBeenCalledTimes(2)
   view.unmount()
 })
+
+it('resumes only interrupted boots and ignores a late result from the old page', async () => {
+  let finishOld!: (value: ReturnType<typeof msg>) => void
+  let finishNew!: (value: ReturnType<typeof msg>) => void
+  vi.mocked(probe)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOld = resolve
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishNew = resolve
+        }),
+    )
+  const view = render()
+  const hide = () => window.dispatchEvent(new Event('pagehide'))
+  const show = () => window.dispatchEvent(new Event('pageshow'))
+  show()
+  hide()
+  hide()
+  show()
+  show()
+  expect(vi.mocked(probe).mock.calls[0]![0].aborted).toBe(true)
+  expect(probe).toHaveBeenCalledTimes(2)
+  finishOld(msg('app.development'))
+  await flushPromises()
+  expect(view.get('footer').attributes('data-state')).toBe('loading')
+  finishNew(msg('app.development'))
+  await flushPromises()
+  expect(view.get('footer').attributes('data-state')).toBe('ready')
+  hide()
+  show()
+  expect(probe).toHaveBeenCalledTimes(2)
+  view.unmount()
+})
+
+it('cancels a pending boot on unmount without restarting it on pageshow', () => {
+  vi.mocked(probe).mockImplementationOnce(() => new Promise(() => {}))
+  const view = render()
+  view.unmount()
+  expect(vi.mocked(probe).mock.calls[0]![0].aborted).toBe(true)
+  window.dispatchEvent(new Event('pageshow'))
+  expect(probe).toHaveBeenCalledTimes(1)
+})

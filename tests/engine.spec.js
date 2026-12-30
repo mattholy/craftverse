@@ -130,3 +130,41 @@ for (const [mode, transport, rtc] of [
     await expect(page.locator('dialog')).not.toBeVisible()
   })
 }
+
+for (const [locale, lang, ready] of [
+  ['zh-CN', 'zh-CN', '已就绪'],
+  ['en-GB', 'en-US', 'Ready'],
+  ['fr-FR', 'zh-CN', '已就绪'],
+]) {
+  test.describe('interrupted boot · ' + locale, () => {
+    test.use({ locale })
+    test('restores one real echo worker after pagehide', async ({ page }) => {
+      await page.addInitScript(() => {
+        globalThis.echoAttempts = 0
+        globalThis.Worker = class extends globalThis.Worker {
+          postMessage(data, ...args) {
+            if (typeof data === 'number' && ++globalThis.echoAttempts === 1) return
+            super.postMessage(data, ...args)
+          }
+        }
+      })
+      await page.goto('./')
+      await page.waitForFunction(() => globalThis.echoAttempts === 1)
+      await page.evaluate(() => {
+        globalThis.dispatchEvent(
+          new globalThis.PageTransitionEvent('pagehide', { persisted: true }),
+        )
+        globalThis.dispatchEvent(
+          new globalThis.PageTransitionEvent('pageshow', { persisted: true }),
+        )
+        globalThis.dispatchEvent(
+          new globalThis.PageTransitionEvent('pageshow', { persisted: true }),
+        )
+      })
+      await expect(page.locator('html')).toHaveAttribute('lang', lang)
+      await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
+      await expect(page.locator('footer')).toContainText(ready)
+      expect(await page.evaluate(() => globalThis.echoAttempts)).toBe(2)
+    })
+  })
+}

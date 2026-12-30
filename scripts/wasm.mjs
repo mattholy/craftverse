@@ -46,8 +46,8 @@ copyFileSync(
 writeFileSync(
   dir + '/engine.js',
   `import url from './engine.wasm?url'
-export async function load() {
-  const response = await fetch(url)
+export async function load(signal) {
+  const response = await fetch(url, { signal })
   if (!response.ok) throw new Error('cv:engineHttp:' + response.status)
   const buffer = await response.arrayBuffer()
   performance.mark('cv-init')
