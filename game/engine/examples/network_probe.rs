@@ -1,7 +1,7 @@
 //! Cross-runtime fixture. Treat all 64-bit values as opaque bytes in JS.
 use craftverse_engine::network::*;
 fn run_host(adapter: impl Transport) -> Vec<u8> {
-    let mut host = Authority::new(10, 2, [4; 32]);
+    let mut host = Authority::new(10, 2, [4; 32], [2; 32], [3; 32]);
     let raw = ed25519_dalek::SigningKey::from_bytes(&[7; 32])
         .verifying_key()
         .to_bytes();
@@ -58,6 +58,65 @@ fn run_host(adapter: impl Transport) -> Vec<u8> {
         trace.extend(bytes);
     }
     assert_eq!((host.stock(), host.inventory(user)), (1, Ok(1)));
+    host.allow_travel(user, 9).unwrap();
+    let travel = Frame::new(
+        user.number(),
+        Scope::default(),
+        Message::Command {
+            id: 3,
+            action: Action::Travel(9),
+        },
+    );
+    let ack = host.execute(user, travel).unwrap();
+    trace.extend(ack.encode());
+    assert_eq!(
+        ack.scope,
+        Scope {
+            dimension: 9,
+            generation: 1
+        }
+    );
+    assert_eq!(host.execute(user, travel), Err(Fault::Stale));
+    let stale = Frame::new(
+        user.number(),
+        Scope::default(),
+        Message::Command {
+            id: 4,
+            action: Action::Take(1),
+        },
+    );
+    assert_eq!(host.execute(user, stale), Err(Fault::Stale));
+    let mut replica = Replica::default();
+    replica.bind(user.number(), ack.scope);
+    assert_eq!(
+        replica.receive(Frame::new(
+            user.number(),
+            Scope::default(),
+            Message::Snapshot {
+                sequence: 90,
+                tick: 3,
+                processed: 1,
+                entity: 1,
+                position: [4, 5]
+            }
+        )),
+        Err(Fault::Stale)
+    );
+    let next = host.begin(hello, [6; 32], 3).unwrap();
+    let sig = ed25519_dalek::SigningKey::from_bytes(&[7; 32])
+        .sign(&next.transcript())
+        .to_bytes();
+    let proof = Frame::new(
+        next.challenge().session,
+        Scope::default(),
+        Message::Proof {
+            signature: [sig[..32].try_into().unwrap(), sig[32..].try_into().unwrap()],
+        },
+    );
+    let new_user = host.finish(next, proof, 4, true).unwrap();
+    assert_eq!(host.scope(new_user), Ok(ack.scope));
+    assert_eq!(host.inventory(new_user), Ok(1));
+    assert_eq!(host.inventory(user), Err(Fault::Session));
     trace
 }
 fn replay() -> Vec<u8> {

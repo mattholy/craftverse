@@ -19,6 +19,7 @@ impl Session {
 
 #[derive(Default)]
 struct Role {
+    destination: Option<u32>,
     active: u64,
     last_admitted: u64,
     inventory: u32,
@@ -32,15 +33,25 @@ pub struct Authority {
     host: [u8; 32],
     world: u64,
     last: u64,
-    stock: u32,
+    stocks: BTreeMap<u32, u32>,
+    packs: [u8; 32],
+    registry: [u8; 32],
     roles: BTreeMap<Key, Role>,
 }
 impl Authority {
-    pub fn new(world: u64, stock: u32, host: [u8; 32]) -> Self {
+    pub fn new(
+        world: u64,
+        stock: u32,
+        host: [u8; 32],
+        packs: [u8; 32],
+        registry: [u8; 32],
+    ) -> Self {
         Self {
             host,
             world,
-            stock,
+            stocks: BTreeMap::from([(0, stock)]),
+            packs,
+            registry,
             last: 0,
             roles: BTreeMap::new(),
         }
@@ -49,10 +60,21 @@ impl Authority {
         self.world
     }
     pub fn stock(&self) -> u32 {
-        self.stock
+        self.stocks[&0]
     }
     pub fn inventory(&self, s: Session) -> Result<u32, Fault> {
         Ok(self.role(s)?.inventory)
+    }
+    pub fn scope(&self, s: Session) -> Result<Scope, Fault> {
+        Ok(self.role(s)?.scope)
+    }
+    /// Only the host grants a destination after validating a portal or admin request.
+    pub fn allow_travel(&mut self, s: Session, target: u32) -> Result<(), Fault> {
+        if self.role(s)?.scope.dimension == target {
+            return Err(Fault::Invalid);
+        }
+        self.roles.get_mut(&s.key).unwrap().destination = Some(target);
+        Ok(())
     }
     fn role(&self, s: Session) -> Result<&Role, Fault> {
         self.roles
@@ -91,21 +113,31 @@ impl Authority {
             return Err(Fault::Invalid);
         };
         let role = self.roles.get_mut(&s.key).unwrap();
+        if frame.scope != role.scope {
+            return Err(Fault::Stale);
+        }
         if let Some(&(original, reply)) = role.receipts.get(&id) {
             if original != action {
                 return Err(Fault::Conflict);
             }
             return Ok(Frame::new(s.number, reply.scope, reply.message));
         }
-        if frame.scope != role.scope {
-            return Err(Fault::Stale);
-        }
+
         if role.receipts.len() >= 4096 {
             return Err(Fault::Limit);
         }
+        let stock = self.stocks.entry(role.scope.dimension).or_default();
         let moved = match action {
-            Action::Take(n) => transfer(&mut self.stock, &mut role.inventory, n),
-            Action::Deposit(n) => transfer(&mut role.inventory, &mut self.stock, n),
+            Action::Take(n) => transfer(stock, &mut role.inventory, n),
+            Action::Deposit(n) => transfer(&mut role.inventory, stock, n),
+            Action::Travel(target) if role.destination == Some(target) => {
+                role.scope = Scope {
+                    dimension: target,
+                    generation: role.scope.generation.checked_add(1).ok_or(Fault::Limit)?,
+                };
+                role.destination = None;
+                true
+            }
             Action::Travel(_) => false,
         };
         let result = if moved {
@@ -141,7 +173,7 @@ mod tests {
     use super::*;
     #[test]
     fn contested_item_and_lost_ack() {
-        let mut host = Authority::new(1, 1, [3; 32]);
+        let mut host = Authority::new(1, 1, [3; 32], [2; 32], [3; 32]);
         let a = host.admit(identity::fixture(1)).unwrap();
         let b = host.admit(identity::fixture(2)).unwrap();
         let request = |s: Session, action| {
@@ -153,7 +185,7 @@ mod tests {
         };
         let take = |s| request(s, Action::Take(1));
         let ack = host.execute(a, take(a)).unwrap();
-        let mut other = Authority::new(9, 0, [3; 32]);
+        let mut other = Authority::new(9, 0, [3; 32], [2; 32], [3; 32]);
         let same = other.admit(a.key).unwrap();
         assert_eq!(other.inventory(same), Ok(0));
         assert_eq!(other.inventory(a), Err(Fault::Session));

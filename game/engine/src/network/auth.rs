@@ -48,11 +48,19 @@ pub fn transcript(key: Key, challenge: Frame) -> Result<Vec<u8>, Fault> {
 
 impl Authority {
     pub fn begin(&mut self, hello: Frame, nonce: [u8; 32], now: u64) -> Result<Pending, Fault> {
-        let Message::Hello { key, .. } = hello.message else {
+        let Message::Hello {
+            key,
+            packs,
+            registry,
+        } = hello.message
+        else {
             return Err(Fault::Invalid);
         };
         if hello.session != 0 || hello.scope != Scope::default() {
             return Err(Fault::Invalid);
+        }
+        if packs != self.packs || registry != self.registry {
+            return Err(Fault::Dependencies);
         }
         let session = self.reserve(Key::ed25519(key)?)?;
         Ok(Pending {
@@ -88,6 +96,7 @@ impl Authority {
         if role.last_admitted >= session.number || (!takeover && role.active != 0) {
             return Err(Fault::Conflict);
         }
+        role.destination = None;
         role.active = session.number;
         role.last_admitted = session.number;
         Ok(session)
@@ -110,8 +119,23 @@ mod proof_tests {
                 registry: [3; 32],
             },
         );
-        let mut h = Authority::new(1, 2, [4; 32]);
-        let mut other = Authority::new(1, 2, [5; 32]);
+        let mut h = Authority::new(1, 2, [4; 32], [2; 32], [3; 32]);
+        let mut other = Authority::new(1, 2, [5; 32], [2; 32], [3; 32]);
+        for (packs, registry) in [([1; 32], [3; 32]), ([2; 32], [4; 32])] {
+            let invalid = Frame::new(
+                0,
+                Scope::default(),
+                Message::Hello {
+                    key: signer.verifying_key().to_bytes(),
+                    packs,
+                    registry,
+                },
+            );
+            assert!(matches!(
+                h.begin(invalid, [1; 32], 0),
+                Err(Fault::Dependencies)
+            ));
+        }
         let p = h.begin(hello, [1; 32], 0).unwrap();
         let sign = |p: &Pending, k: &SigningKey| {
             let bytes = k.sign(&p.transcript()).to_bytes();
