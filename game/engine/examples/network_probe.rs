@@ -2,8 +2,32 @@
 use craftverse_engine::network::*;
 fn run_host(adapter: impl Transport) -> Vec<u8> {
     let mut host = Authority::new(10, 2);
-    let user = host.admit([1; 32]).unwrap();
-    let mut trace = vec![];
+    let raw = ed25519_dalek::SigningKey::from_bytes(&[7; 32])
+        .verifying_key()
+        .to_bytes();
+    let key = Key::ed25519(raw).unwrap();
+    assert_eq!(Key::decode(key.encode()), Ok(key));
+    let user = host.admit(key).unwrap();
+    let mut trace = Frame::new(
+        0,
+        Scope::default(),
+        Message::Hello {
+            key: raw,
+            packs: [2; 32],
+            registry: [3; 32],
+        },
+    )
+    .encode();
+    trace.extend(
+        Frame::new(
+            0,
+            Scope::default(),
+            Message::Resync {
+                chunk: u64::from_be_bytes(key.fingerprint()),
+            },
+        )
+        .encode(),
+    );
     for (id, action) in [
         (1, Action::Take(2)),
         (1, Action::Take(2)),

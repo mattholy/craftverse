@@ -11,3 +11,5 @@ mod transport;
 pub use transport::*;
 mod storage;
 pub use storage::*;
+mod identity;
+pub use identity::*;

@@ -1,9 +1,9 @@
 use super::*;
 use std::collections::BTreeMap;
 
-pub type Key = [u8; 32];
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct Session {
+    world: u64,
     pub(super) key: Key,
     pub(super) number: u64,
 }
@@ -50,7 +50,7 @@ impl Authority {
     fn role(&self, s: Session) -> Result<&Role, Fault> {
         self.roles
             .get(&s.key)
-            .filter(|r| r.active == s.number)
+            .filter(|r| s.world == self.world && r.active == s.number)
             .ok_or(Fault::Session)
     }
     /// Host-only admission after identity verification. Replacement invalidates the old handle.
@@ -58,6 +58,7 @@ impl Authority {
         self.last = self.last.checked_add(1).ok_or(Fault::Limit)?;
         self.roles.entry(key).or_default().active = self.last;
         Ok(Session {
+            world: self.world,
             key,
             number: self.last,
         })
@@ -127,8 +128,8 @@ mod tests {
     #[test]
     fn contested_item_and_lost_ack() {
         let mut host = Authority::new(1, 1);
-        let a = host.admit([1; 32]).unwrap();
-        let b = host.admit([2; 32]).unwrap();
+        let a = host.admit(identity::fixture(1)).unwrap();
+        let b = host.admit(identity::fixture(2)).unwrap();
         let request = |s: Session, action| {
             Frame::new(
                 s.number,
@@ -138,6 +139,10 @@ mod tests {
         };
         let take = |s| request(s, Action::Take(1));
         let ack = host.execute(a, take(a)).unwrap();
+        let mut other = Authority::new(9, 0);
+        let same = other.admit(a.key).unwrap();
+        assert_eq!(other.inventory(same), Ok(0));
+        assert_eq!(other.inventory(a), Err(Fault::Session));
         assert_eq!(host.execute(b, take(a)), Err(Fault::Session));
         assert!(matches!(
             host.execute(b, take(b)).unwrap().message,
