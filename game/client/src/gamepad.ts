@@ -34,11 +34,12 @@ export function useGamepad(settings: Ref<Settings>) {
   const usingPad = ref(false)
   const life = new AbortController()
   let frame = 0
-  let held = false
+  // A held stick must not swallow a new pause or confirm press.
+  let held = 0
   let index: number | undefined
   function reset() {
     usingPad.value = false
-    held = true
+    held = 15
     index = undefined
   }
   function poll() {
@@ -62,20 +63,18 @@ export function useGamepad(settings: Ref<Settings>) {
     const vertical = down(12) ? -1 : down(13) ? 1 : direction(pad.axes[1] ?? 0)
     const horizontal = down(14) ? -1 : down(15) ? 1 : direction(pad.axes[0] ?? 0)
     const { confirm } = settings.value
-    const active = !!(vertical || horizontal || down(0) || down(1) || down(9))
-    if (!active) {
-      held = false
-      return
-    }
-    if (held) return
-    held = true
+    const buttons = (down(0) ? 1 : 0) | (down(1) ? 2 : 0) | (down(9) ? 4 : 0)
+    const active = buttons | (vertical || horizontal ? 8 : 0)
+    const pressed = active & ~held
+    held = active
+    if (!pressed) return
     usingPad.value = true
-    if (down(9) || down(1 - confirm)) {
+    if (pressed & (4 | (1 << (1 - confirm)))) {
       if (document.querySelector('dialog[open]')) location.hash = '/'
       else if (document.querySelector('.session')) window.dispatchEvent(new Event('cv-pause'))
       else document.querySelector<HTMLElement>('[data-back]')?.click()
     } else if (!document.querySelector('.session[data-stage="playing"][data-paused="false"]')) {
-      navigate(vertical || horizontal, !!horizontal, !!down(confirm))
+      navigate(vertical || horizontal, !!horizontal, !!(pressed & (1 << confirm)))
     }
   }
   onMounted(() => {
@@ -85,6 +84,7 @@ export function useGamepad(settings: Ref<Settings>) {
     }
     window.addEventListener('keydown', desktop, options)
     window.addEventListener('pointerdown', desktop, options)
+    window.addEventListener('pointermove', desktop, options)
     window.addEventListener('blur', reset, options)
     window.addEventListener('gamepaddisconnected', reset, options)
     frame = requestAnimationFrame(poll)

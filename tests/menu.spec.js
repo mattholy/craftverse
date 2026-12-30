@@ -88,7 +88,7 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   })
   await enter.click()
   await expect(page.getByRole('alert')).toContainText('无法打开世界')
-  await page.getByText('返回主菜单').click()
+  await page.keyboard.press('Escape')
   await expect(enter).toBeVisible()
 })
 test('persistent settings and controller-only creation, entry, pause and exit', async ({
@@ -105,7 +105,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
                 connected: true,
                 index: 0,
                 mapping: 'standard',
-                axes: [0, 0],
+                axes: [globalThis.stick ?? 0, 0],
                 buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === globalThis.key })),
               },
             ],
@@ -148,11 +148,16 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await press(1)
   const session = page.locator('.session')
   await expect(session).toHaveAttribute('data-stage', 'playing', { timeout: 12000 })
+  await page.evaluate(() => {
+    globalThis.stick = 1
+  })
+  await press(-1)
   await press(9)
   await expect(session).toHaveAttribute('data-paused', 'true')
   await press(9)
   await expect(session).toHaveAttribute('data-paused', 'false')
   await page.evaluate(() => {
+    globalThis.stick = 0
     globalThis.key = -2
     globalThis.dispatchEvent(new Event('gamepaddisconnected'))
   })

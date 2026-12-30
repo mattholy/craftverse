@@ -12,6 +12,8 @@ const emit = defineEmits<{ leave: [] }>()
 const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
 const error = shallowRef<Message>()
 const canvas = ref<HTMLCanvasElement>()
+// Keep the back action available after renderer failure until the screen closes.
+const screen = new AbortController()
 const life = new AbortController()
 const { signal } = life
 let scene: Scene | undefined
@@ -120,6 +122,7 @@ async function load() {
   }
 }
 onMounted(() => {
+  const { signal } = screen
   window.addEventListener('pagehide', leave, { signal })
   window.addEventListener('cv-pause', toggle, { signal })
   window.addEventListener('blur', pause, { signal })
@@ -140,11 +143,14 @@ onMounted(() => {
   )
   void load()
 })
-onBeforeUnmount(release)
+onBeforeUnmount(() => {
+  screen.abort()
+  release()
+})
 </script>
 <template>
   <canvas ref="canvas" :class="{ night: world.night }" :aria-label="world.name"></canvas>
-  <div class="session" :data-stage="stage" :data-paused="paused">
+  <div class="session" :data-stage="error ? 'failed' : stage" :data-paused="paused">
     <strong>{{ world.name }}</strong>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
