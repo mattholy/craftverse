@@ -13,6 +13,8 @@
 
 ## 无窗口回放
 
+用 `cargo run --locked -q -p craftverse-headless -- --benchmark` 回放 120 次方块编辑，输出与浏览器核对的状态摘要。测量方法和实机结果见[山谷基准](../../docs/benchmark.md)。
+
 在仓库根目录运行 `cargo run --locked -q -p craftverse-headless -- --ticks 100`，标准输出为一行 JSON。
 
 ```json

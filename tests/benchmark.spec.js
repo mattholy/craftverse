@@ -17,6 +17,16 @@ async function capture(page, browser, name, query = '') {
   const failures = []
   page.on('pageerror', (e) => failures.push(e.message))
   await page.addInitScript(() => {
+    const draw = globalThis.GPURenderPassEncoder.prototype.draw
+    globalThis.GPURenderPassEncoder.prototype.draw = function (...args) {
+      if (args[0] === 6 && args[1] >= 4096) {
+        const stats = globalThis.captureStats
+        stats.terrainDraws++
+        stats.minPatches = Math.min(stats.minPatches, args[1])
+        stats.maxPatches = Math.max(stats.maxPatches, args[1])
+      }
+      return draw.apply(this, args)
+    }
     const request = globalThis.GPUAdapter.prototype.requestDevice
     globalThis.GPUAdapter.prototype.requestDevice = async function (...args) {
       const device = await request.apply(this, args)
@@ -28,6 +38,10 @@ async function capture(page, browser, name, query = '') {
         isFallbackAdapter,
         errors: [],
         submits: 0,
+        isolated: globalThis.crossOriginIsolated,
+        terrainDraws: 0,
+        minPatches: Infinity,
+        maxPatches: 0,
       })
       device.addEventListener('uncapturederror', (e) => stats.errors.push(e.error.message))
       const submit = device.queue.submit.bind(device.queue)
@@ -90,6 +104,9 @@ async function capture(page, browser, name, query = '') {
   expect(failures).toEqual([])
   expect(adapter.errors).toEqual([])
   expect(adapter.submits).toBeGreaterThan(360)
+  expect(adapter.terrainDraws).toBe(adapter.submits)
+  expect(adapter.minPatches).toBe(report.terrain.patches)
+  expect(adapter.maxPatches).toBe(report.terrain.patches)
   expect(kind).toBe(edge ? 'hardware' : 'software')
   expect(report.rows.map((r) => r.phase)).toEqual(['still', 'flight', 'edit'])
   for (const row of report.rows) {
@@ -165,5 +182,83 @@ for (const [name, query] of [
     expect(scales.every((scale, i) => i === 0 || scale <= scales[i - 1])).toBe(true)
     if (name === 'reduced') expect(new Set(scales)).toEqual(new Set([0.75]))
     expect(report.width).toBe(1920 * report.rows[2].samples.at(-1).scale)
+  })
+}
+
+// Benchmark opt-in. Keep ordinary presentation and high-resolution timestamps
+// separate, with no browser flags to remove vsync or synthesize frames.
+for (const isolated of [false, true]) {
+  const mode = isolated ? 'isolated' : 'ordinary'
+  test('horizon tiers ' + mode, async ({ context, browser }) => {
+    test.skip(!edge || !process.env.CV_TIERS)
+    test.setTimeout(240000)
+    const tiers = []
+    let sha
+    for (const radius of [0, 256, 512, 1024]) {
+      const page = await context.newPage()
+      if (isolated)
+        await page.route('**/*', async (route) => {
+          if (!route.request().isNavigationRequest()) return route.continue()
+          const response = await route.fetch()
+          await route.fulfill({
+            response,
+            headers: {
+              ...response.headers(),
+              'Cross-Origin-Opener-Policy': 'same-origin',
+              'Cross-Origin-Embedder-Policy': 'require-corp',
+            },
+          })
+        })
+      const data = await capture(page, browser, mode + '-' + radius, '?radius=' + radius)
+      const { terrain, rows } = data
+      sha ??= data.sha
+      expect(data.sha).toBe(sha)
+      expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(isolated)
+      expect(data.radius).toBe(radius)
+      expect([data.width, data.height]).toEqual([1920, 1080])
+      expect(data.adaptive).toBe(false)
+      expect(data.lod).toBe(true)
+      const depth = Math.max(256, radius * 16)
+      // Independently count tiles overlapping the fixed horizontal field of view.
+      let expected = 0
+      for (let d = 256; d <= depth; d += 256) expected += 2 * Math.ceil(d / 0.84375 / 256)
+      expect(terrain.reach).toBe(depth)
+      expect(terrain.planned).toBe(expected)
+      expect(terrain.ready).toBe(expected)
+      expect(terrain.bytes).toBe(44 * terrain.patches)
+      const intervals = rows.flatMap((r) => r.samples.map((s) => s.interval)).sort((a, b) => a - b)
+      const p95 = intervals[Math.ceil(0.95 * intervals.length) - 1]
+      tiers.push({
+        radius,
+        ...terrain,
+        coverage: terrain.ready / expected,
+        missing: expected - terrain.ready,
+        peakWasm: Math.max(...rows.map((r) => r.peakWasm)),
+        peakBuffers: Math.max(...rows.map((r) => r.peakBuffers)),
+        nominalColorAndDepth: 1920 * 1080 * 8,
+        phases: rows.map(({ phase, frames, long, mesh, uploaded }) => ({
+          phase,
+          frames,
+          long,
+          mesh,
+          uploaded,
+        })),
+        p95,
+        // Only absorb binary subtraction error, well below the timestamp resolution.
+        meetsDefault: radius === 256 ? p95 <= 16.7 + 1e-8 : null,
+      })
+      await page.close()
+    }
+    const result = {
+      mode,
+      sha,
+      tiers,
+    }
+    writeFileSync('dist/benchmark/hardware/' + mode + '.json', JSON.stringify(result, null, 2))
+    expect(tiers.map((t) => t.patches)).toEqual(tiers.map((t) => t.patches).sort((a, b) => a - b))
+    console.log(
+      mode,
+      tiers.map((t) => [t.radius, t.p95, t.meetsDefault]),
+    )
   })
 }
