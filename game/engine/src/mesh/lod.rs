@@ -18,6 +18,18 @@ pub enum Level {
 impl Level {
     pub const ALL: [Self; 4] = [Self::Voxel, Self::Tile, Self::Overview, Self::Horizon];
 
+    /// Horizontal footprint in blocks, independent of the sampling step.
+    fn span(self) -> i64 {
+        let section = crate::coords::SIDE;
+        let tile = crate::streaming::TILE_CHUNKS * section;
+        match self {
+            Self::Voxel => section,
+            Self::Tile => tile,
+            Self::Overview => 2 * tile,
+            Self::Horizon => 4 * tile,
+        }
+    }
+
     /// Smallest feature this level can faithfully keep, in blocks.
     pub fn step(self) -> f32 {
         match self {
@@ -138,109 +150,38 @@ pub struct TileKey {
 impl TileKey {
     /// Parent key that contains this tile.
     pub fn parent(self) -> TileKey {
-        match self.level {
-            Level::Voxel => TileKey {
-                level: Level::Tile,
-                x: self.x.div_euclid(32),
-                z: self.z.div_euclid(32),
-            },
-            Level::Tile => TileKey {
-                level: Level::Overview,
-                x: self.x.div_euclid(2),
-                z: self.z.div_euclid(2),
-            },
-            Level::Overview => TileKey {
-                level: Level::Horizon,
-                x: self.x.div_euclid(2),
-                z: self.z.div_euclid(2),
-            },
-            Level::Horizon => self,
+        let Some(level) = self.level.coarser() else {
+            return self;
+        };
+        let width = level.span() / self.level.span();
+        Self {
+            level,
+            x: self.x.div_euclid(width),
+            z: self.z.div_euclid(width),
         }
     }
 
-    /// The four children that exactly cover this tile. Voxel has no children.
-    pub fn children(self) -> Option<[TileKey; 4]> {
-        match self.level {
-            Level::Voxel => None,
-            Level::Tile => {
-                let x0 = self.x * 32;
-                let z0 = self.z * 32;
-                Some([
-                    TileKey {
-                        level: Level::Voxel,
-                        x: x0,
-                        z: z0,
-                    },
-                    TileKey {
-                        level: Level::Voxel,
-                        x: x0 + 16,
-                        z: z0,
-                    },
-                    TileKey {
-                        level: Level::Voxel,
-                        x: x0,
-                        z: z0 + 16,
-                    },
-                    TileKey {
-                        level: Level::Voxel,
-                        x: x0 + 16,
-                        z: z0 + 16,
-                    },
-                ])
-            }
-            Level::Overview => {
-                let x0 = self.x * 2;
-                let z0 = self.z * 2;
-                Some([
-                    TileKey {
-                        level: Level::Tile,
-                        x: x0,
-                        z: z0,
-                    },
-                    TileKey {
-                        level: Level::Tile,
-                        x: x0 + 1,
-                        z: z0,
-                    },
-                    TileKey {
-                        level: Level::Tile,
-                        x: x0,
-                        z: z0 + 1,
-                    },
-                    TileKey {
-                        level: Level::Tile,
-                        x: x0 + 1,
-                        z: z0 + 1,
-                    },
-                ])
-            }
-            Level::Horizon => {
-                let x0 = self.x * 2;
-                let z0 = self.z * 2;
-                Some([
-                    TileKey {
-                        level: Level::Overview,
-                        x: x0,
-                        z: z0,
-                    },
-                    TileKey {
-                        level: Level::Overview,
-                        x: x0 + 1,
-                        z: z0,
-                    },
-                    TileKey {
-                        level: Level::Overview,
-                        x: x0,
-                        z: z0 + 1,
-                    },
-                    TileKey {
-                        level: Level::Overview,
-                        x: x0 + 1,
-                        z: z0 + 1,
-                    },
-                ])
-            }
-        }
+    /// Enumerate the complete horizontal footprint without allocating a list.
+    /// Voxel and keys outside the representable child lattice have no children.
+    pub fn children(self) -> Option<impl ExactSizeIterator<Item = Self> + Clone> {
+        let level = self.level.finer()?;
+        let width = self.level.span() / level.span();
+        let x = self.x.checked_mul(width)?;
+        let z = self.z.checked_mul(width)?;
+        Some((0..(width * width) as usize).map(move |i| Self {
+            level,
+            x: x + i as i64 % width,
+            z: z + i as i64 / width,
+        }))
+    }
+
+    /// Keep drawing the resident parent until every finer mesh is drawable.
+    pub fn replacement(
+        self,
+        ready: impl FnMut(Self) -> bool,
+    ) -> Option<impl ExactSizeIterator<Item = Self>> {
+        let children = self.children()?;
+        children.clone().all(ready).then_some(children)
     }
 }
 
@@ -289,15 +230,8 @@ impl FarCache {
     }
 
     fn covers(key: &TileKey, x: i64, z: i64) -> bool {
-        let span = match key.level {
-            Level::Voxel => 16,
-            Level::Tile => 32 * 16,
-            Level::Overview => 64 * 16,
-            Level::Horizon => 128 * 16,
-        };
-        let x0 = key.x * span;
-        let z0 = key.z * span;
-        x >= x0 && x < x0 + span && z >= z0 && z < z0 + span
+        let span = key.level.span();
+        x.div_euclid(span) == key.x && z.div_euclid(span) == key.z
     }
 
     /// Height after applying a local edit to a stored column sample.

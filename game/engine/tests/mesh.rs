@@ -536,37 +536,49 @@ fn terrain_cohort_from_4km_still_splits_by_feature() {
 
 #[test]
 fn parent_children_swap_has_no_holes() {
-    let parent = TileKey {
-        level: Level::Overview,
-        x: 3,
-        z: -2,
-    };
-    let children = parent.children().unwrap();
-    assert_eq!(children.len(), 4);
-    for child in children {
-        assert_eq!(child.parent(), parent);
+    use std::collections::BTreeSet;
+    for (level, finer, width) in [
+        (Level::Horizon, Level::Overview, 2),
+        (Level::Overview, Level::Tile, 2),
+        (Level::Tile, Level::Voxel, 32),
+    ] {
+        for (x, z) in [(-1, -1), (0, 0), (3, -2), (-4, 7)] {
+            let parent = TileKey { level, x, z };
+            let expected: BTreeSet<_> = (0..width)
+                .flat_map(|dz| {
+                    (0..width).map(move |dx| TileKey {
+                        level: finer,
+                        x: x * width + dx,
+                        z: z * width + dz,
+                    })
+                })
+                .collect();
+            let children = parent.children().unwrap();
+            assert_eq!(children.len(), expected.len());
+            assert!(children.clone().all(|child| child.parent() == parent));
+            assert_eq!(children.collect::<BTreeSet<_>>(), expected);
+            for missing in [expected.first().unwrap(), expected.last().unwrap()] {
+                assert!(parent.replacement(|k| k != *missing).is_none());
+            }
+            let swap = parent.replacement(|k| expected.contains(&k)).unwrap();
+            assert_eq!(swap.collect::<BTreeSet<_>>(), expected);
+        }
     }
-    // Children tile the parent's footprint as a 2×2 block of the finer key.
-    let mut cells: Vec<(i64, i64)> = children.iter().map(|c| (c.x, c.z)).collect();
-    cells.sort();
-    let mut expected = [
-        (parent.x * 2, parent.z * 2),
-        (parent.x * 2 + 1, parent.z * 2),
-        (parent.x * 2, parent.z * 2 + 1),
-        (parent.x * 2 + 1, parent.z * 2 + 1),
-    ];
-    expected.sort();
-    assert_eq!(cells, expected);
-
-    // Voxel sections under a Tile cover 32×32 section columns in 16-block steps.
-    let tile = TileKey {
-        level: Level::Tile,
-        x: 1,
-        z: 1,
+    let leaf = TileKey {
+        level: Level::Voxel,
+        x: i64::MIN,
+        z: i64::MAX,
     };
-    let parts = tile.children().unwrap();
-    assert!(parts.iter().all(|p| p.level == Level::Voxel));
-    assert_eq!(parts[0].parent(), tile);
+    assert!(leaf.children().is_none());
+    assert!(leaf.parent().children().unwrap().any(|k| k == leaf));
+    assert!(
+        TileKey {
+            level: Level::Tile,
+            ..leaf
+        }
+        .children()
+        .is_none()
+    );
 }
 
 #[test]

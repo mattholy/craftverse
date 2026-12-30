@@ -161,6 +161,10 @@ pnpm test:browser
 
 飞行样例按 20 Hz 运行 12,000 步，速度 160 米/秒。每个区块只生成 Y=64–79 的一段，窗口为 7×7，队列上限 12，每步最多处理 2 段。输出分时统计、停止移动后的排空步数和卸载后的余额。去掉 `--realtime` 可加速回放同一轨迹。
 
+## 网格与远景
+
+`TileKey` 使用各层自己的水平坐标。一个 Tile 覆盖 32×32 个体素段列，Overview 和 Horizon 分别覆盖 2×2 个下一级瓦片。`children()` 按行枚举完整覆盖，`replacement` 在所有子网格均可绘制时才返回替换集合，否则宿主继续绘制父级。用 `cargo test --locked -p craftverse-engine --test mesh` 复验几何和调度逻辑。
+
 ## 光照与后处理
 
 每个世界和维度实例单独持有一份 `lighting::Lighting`。用 `rebuild(&world, sections)` 初始化近景活跃分段。天空直射由整列的最高遮挡物决定，无遮挡处为 15 级。方块发光取自 `BlockState.brightness`。两个通道在六个相邻方向每格衰减一级，不透明方块能发光并阻挡入射光。未激活的分段不传递散射光或局部光，查询返回 `None`。缓存可重建，无需写入存档。
