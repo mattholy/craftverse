@@ -194,6 +194,7 @@
     "worlds": "My worlds",
     "local": "Single player",
     "empty": "No local worlds yet.",
+    "skipped": "Skipped {count} unreadable or duplicate world manifests. The original files are intact.",
     "readError": "Cannot read your worlds. Check site storage permissions.",
     "refresh": "Reload list",
     "check": "Check again",

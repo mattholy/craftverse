@@ -1,4 +1,4 @@
-import { manifest, openSave, fileName } from './storage'
+import { manifest, openSave, fileName, parseSave, read } from './storage'
 import { catalog } from './catalog'
 export interface World {
   id: string
@@ -29,7 +29,63 @@ export async function root(world: World) {
     throw new Error('cv:worldRead')
   return folder
 }
+const catalogLock = 'craftverse-worlds'
+const key = (world: World) => world.name.normalize('NFKC').toLowerCase()
+function valid(world: World) {
+  return (
+    world &&
+    typeof world.id === 'string' &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(world.id) &&
+    typeof world.name === 'string' &&
+    world.name.length <= 48 &&
+    world.name.trim() === world.name &&
+    world.name.length > 0 &&
+    typeof world.seed === 'string' &&
+    validSeed(world.seed) &&
+    (world.mode === 'creative' || world.mode === 'survival') &&
+    typeof world.night === 'boolean' &&
+    (world.peak === undefined || typeof world.peak === 'boolean')
+  )
+}
+
+// OPFS is authoritative. Only external directory handles require the old index.
+// Reconcile under the same lock as creation to avoid adopting a pending file.
+export async function listWorlds() {
+  return navigator.locks.request(catalogLock, async () => {
+    const indexed = await catalog<World[]>('worlds', 'readonly', (store) => store.getAll())
+    const worlds = new Map<string, World>()
+    for (const world of indexed) {
+      if (valid(world) && world.folder instanceof FileSystemDirectoryHandle)
+        worlds.set(key(world), world)
+    }
+    const dir = await navigator.storage.getDirectory()
+    let skipped = 0
+    for await (const file of dir.keys()) {
+      if (!file.startsWith('craftverse-') || !file.endsWith('.json')) continue
+      try {
+        const raw = await read(dir, file)
+        const { id, name, seed, mode, night, peak } = JSON.parse(raw)
+        const world = { id, name, seed, mode, night, peak }
+        if (!valid(world) || fileName(id) !== file || worlds.has(key(world))) throw new Error()
+        parseSave(raw, world)
+        worlds.set(key(world), world)
+      } catch {
+        skipped++
+      }
+    }
+    const list = await catalog<World[]>('worlds', 'readwrite', (store) => {
+      store.clear()
+      for (const [name, world] of worlds) store.add(world, name)
+      return store.getAll()
+    })
+    return { list, skipped }
+  })
+}
+
 export async function create(world: World) {
+  return navigator.locks.request(catalogLock, () => add(world))
+}
+async function add(world: World) {
   const folder = await root(world)
   const file = fileName(world.id)
   const handle = await folder.getFileHandle(file, { create: true })
@@ -38,9 +94,7 @@ export async function create(world: World) {
     await writer.write(manifest(world))
     await writer.close()
     // IDB add is exclusive even if two tabs submit the same normalized name.
-    await catalog('worlds', 'readwrite', (store) =>
-      store.add(world, world.name.normalize('NFKC').toLowerCase()),
-    )
+    await catalog('worlds', 'readwrite', (store) => store.add(world, key(world)))
   } catch (e) {
     await folder.removeEntry(file).catch(() => {})
     throw e

@@ -90,7 +90,8 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await enter.click()
   await expect(page.getByRole('alert')).toContainText('无法打开世界')
   await page.keyboard.press('Escape')
-  await expect(enter).toBeVisible()
+  await expect(page.locator('.shelf')).toContainText('还没有本地世界')
+  await expect(enter).toHaveCount(0)
 })
 test('persistent settings and controller-only creation, entry, pause and exit', async ({
   page,

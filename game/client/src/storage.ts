@@ -38,7 +38,9 @@ async function write(dir: FileSystemDirectoryHandle, name: string, text: string)
 }
 
 export async function openSave(dir: FileSystemDirectoryHandle, world: World) {
-  const raw = await read(dir, fileName(world.id))
+  return parseSave(await read(dir, fileName(world.id)), world)
+}
+export function parseSave(raw: string, world: World) {
   if (raw === manifest(world)) return empty()
   const { save } = JSON.parse(raw) as { save: Revision }
   if (

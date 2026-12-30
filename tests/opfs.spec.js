@@ -80,3 +80,54 @@ test('two edited worlds survive full browser restart', async ({ baseURL }) => {
     profile.remove()
   }
 })
+test('rebuild OPFS catalog after deletion, isolate damaged files and repair stale entries', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await create(page, 'First', '1')
+  await create(page, 'Other', '2')
+  await enter(page, 'Other')
+  await leave(page)
+  await page.evaluate(async () => {
+    await new Promise((resolve, reject) => {
+      const drop = globalThis.indexedDB.deleteDatabase('craftverse-worlds')
+      drop.onsuccess = resolve
+      drop.onerror = reject
+    })
+    const dir = await navigator.storage.getDirectory()
+    const file = await dir.getFileHandle('craftverse-broken.json', { create: true })
+    const out = await file.createWritable()
+    await out.write('{')
+    await out.close()
+  })
+  await page.reload()
+  await expect(page.locator('li')).toHaveCount(2)
+  await expect(page.getByRole('alert')).toContainText('已跳过 1')
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = globalThis.indexedDB.open('craftverse-worlds')
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('entries', 'readwrite')
+          const store = tx.objectStore('entries')
+          const count = store.count()
+          count.onsuccess = () => {
+            if (count.result !== 2) tx.abort()
+            else {
+              store.put(null, 'first')
+              store.put({ id: 'bogus' }, 'other')
+            }
+          }
+          tx.onabort = reject
+          tx.oncomplete = resolve
+          db.close()
+        }
+      }),
+  )
+  await page.reload()
+  await expect(page.locator('li')).toHaveCount(2)
+  await enter(page, 'Other')
+  await leave(page)
+  await enter(page, 'First')
+})

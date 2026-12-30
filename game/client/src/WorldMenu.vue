@@ -2,12 +2,12 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { t } from './i18n'
 import CreateWorld from './CreateWorld.vue'
-import type { World } from './worlds'
-import { catalog } from './catalog'
+import { listWorlds, type World } from './worlds'
 
 defineEmits<{ enter: [world: World] }>()
 defineProps<{ ready: boolean }>()
 const worlds = shallowRef<World[]>([])
+const skipped = ref(0)
 const creating = ref(false)
 function close(created: boolean) {
   creating.value = false
@@ -38,7 +38,9 @@ async function check() {
 async function list() {
   listing.value = 'loading'
   try {
-    worlds.value = await catalog('worlds', 'readonly', (store) => store.getAll())
+    const result = await listWorlds()
+    worlds.value = result.list
+    skipped.value = result.skipped
     listing.value = 'loaded'
   } catch {
     listing.value = 'failed'
@@ -76,6 +78,9 @@ onUnmounted(() => {
         ><small>{{ t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed }) }}</small>
       </li>
     </ul>
+    <p v-if="listing === 'loaded' && skipped" role="alert">
+      {{ t('menu.skipped', { count: skipped }) }}
+    </p>
     <button v-if="listing === 'loaded'" @click="creating = true">{{ t('menu.new') }}</button>
     <template v-if="ready && gpu === 'missing'">
       <p>{{ t('gpu.help') }}</p>
