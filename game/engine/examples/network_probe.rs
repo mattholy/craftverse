@@ -1,8 +1,37 @@
 //! Cross-runtime fixture. Treat all 64-bit values as opaque bytes in JS.
 use craftverse_engine::network::*;
+fn run_host(adapter: impl Transport) -> Vec<u8> {
+    let mut host = Authority::new(10, 2);
+    let user = host.admit([1; 32]).unwrap();
+    let mut trace = vec![];
+    for (id, action) in [
+        (1, Action::Take(2)),
+        (1, Action::Take(2)),
+        (2, Action::Deposit(1)),
+    ] {
+        let command = Frame::new(
+            user.number(),
+            Scope::default(),
+            Message::Command { id, action },
+        );
+        let (route, bytes) = dispatch(
+            &mut host,
+            user,
+            &adapter,
+            adapter.route(Lane::Control),
+            &command.encode(),
+        )
+        .unwrap();
+        assert_eq!(route, adapter.route(Lane::Control));
+        trace.extend(bytes);
+    }
+    assert_eq!((host.stock(), host.inventory(user)), (1, Ok(1)));
+    trace
+}
 fn replay() -> Vec<u8> {
     use Message::*;
-    let mut trace = Vec::new();
+    let mut trace = run_host(WebRtc);
+    assert_eq!(trace, run_host(WebTransport));
     for message in [
         Hello {
             key: [1; 32],
