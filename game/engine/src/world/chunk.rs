@@ -276,6 +276,13 @@ impl World {
         Ok(commit)
     }
 
+    pub(crate) fn modified(&self) -> impl Iterator<Item = (ChunkPos, u64)> + '_ {
+        self.chunks
+            .iter()
+            .filter(|(_, c)| c.revision > 0)
+            .map(|(&pos, c)| (pos, c.revision))
+    }
+
     pub fn begin_save(&mut self, pos: ChunkPos) -> Result<PendingSave<'_>, WorldError> {
         self.require(pos, Phase::Dirty)?;
         let chunk = self.chunks.get_mut(&pos).unwrap();

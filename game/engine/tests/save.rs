@@ -300,3 +300,193 @@ fn migrate_to_separate_generation_and_diagnose_damaged_inputs() {
         Some(Error::Corrupt)
     );
 }
+
+use craftverse_engine::{
+    physics::Aabb,
+    save::{Session, Travel},
+};
+
+#[test]
+fn legacy_entities_and_edits_land_only_in_the_primary_instance() {
+    let (old, installed) = legacy_world();
+    let catalog = catalog();
+    let registry = Registry::default();
+    let archive = Archive::migrate(&old, &catalog, id("test:standard"), &installed).unwrap();
+    let session = archive
+        .restore(&catalog, &registry, |_, _, _| panic!("full image"))
+        .unwrap();
+    let (home, state) = session.get("test:home").unwrap();
+    assert_eq!(state.tick, (1 << 53) + 1);
+    let (actor, components) = state.entities.iter().next().unwrap();
+    assert_eq!(actor.value(), 3);
+    assert_eq!(components.velocity, [0, 0, 2]);
+    let voxel = home.world().get(Block([-16, -16, 32])).unwrap().unwrap();
+    assert_eq!(Some(voxel.id), state.palette().id("test:glass"));
+    assert_eq!(home.world().revision(POS), Some(4));
+    let (away, state) = session.get("test:away").unwrap();
+    assert_eq!(state.tick, 0);
+    assert_eq!(state.entities.iter().count(), 0);
+    assert_eq!(away.world().phase(POS), Phase::Unloaded);
+}
+
+#[test]
+fn transfers_and_edits_commit_together_or_not_at_all() {
+    let catalog = catalog();
+    let registry = Registry::default();
+    let mut store = MemoryStore::default();
+    let key = id("test:session");
+    let mut live = Session::new(
+        key.clone(),
+        &catalog,
+        id("test:standard"),
+        Generator::new(42),
+        vec![],
+        |name| {
+            let mut names = [id("test:a"), id("test:b")];
+            if name.as_str() == "test:away" {
+                names.reverse();
+            }
+            registry.palette(&names).unwrap().0
+        },
+    )
+    .unwrap();
+    let at = Block([-1, 4, 33]);
+    for (name, tick) in [("test:home", 23), ("test:away", 46)] {
+        let (dim, state) = live.get_mut(name).unwrap();
+        state.tick = tick;
+        let world = dim.storage();
+        world.request(POS).unwrap();
+        world.begin_generation(POS).unwrap();
+        world.finish_generation(POS).unwrap();
+        let first = state.palette().names()[0].as_str();
+        world
+            .set(
+                at,
+                Some(Voxel {
+                    id: state.palette().id(first).unwrap(),
+                    state: None,
+                    opaque: true,
+                }),
+            )
+            .unwrap();
+    }
+    let body = Aabb::new(at, [0; 3], [128; 3]).unwrap();
+    let actor = live
+        .get_mut("test:home")
+        .unwrap()
+        .1
+        .entities
+        .spawn(body)
+        .unwrap();
+    live.travel.push(Travel {
+        instance: id("test:home"),
+        entity: actor,
+        return_instance: id("test:away"),
+        return_block: [0, 1, 2],
+        epoch: 9,
+    });
+    assert_eq!(
+        live.commit(&mut store, |d, _, _| Ok((d.scope().instance.as_str()
+            == "test:home")
+            .then(Sections::new))),
+        Ok(1)
+    );
+    let recover = |s: &MemoryStore| {
+        Archive::latest(s, &key, &catalog, &[])
+            .unwrap()
+            .unwrap()
+            .restore(&catalog, &registry, |_, _, _| Ok(Sections::new()))
+            .unwrap()
+    };
+    let (home, state) = live.get_mut("test:home").unwrap();
+    state.entities.despawn(actor).unwrap();
+    home.storage().set(at, None).unwrap();
+    state.tick += 1;
+    let (away, state) = live.get_mut("test:away").unwrap();
+    away.storage().set(at, None).unwrap();
+    state.tick += 2;
+    let other = state.entities.spawn(body).unwrap();
+    assert_eq!(
+        live.commit(&mut store, |_, _, _| Ok(None)),
+        Err(Error::Invalid)
+    );
+    live.travel[0] = Travel {
+        instance: id("test:away"),
+        entity: other,
+        return_instance: id("test:home"),
+        return_block: at.0,
+        epoch: 10,
+    };
+    store.fail_next(Fault::AfterBytes(500));
+    assert_eq!(
+        live.commit(&mut store, |_, _, _| Ok(None)),
+        Err(Error::Store(StoreError::WriteFailed))
+    );
+    assert_eq!(live.revision(), 1);
+    let previous = recover(&store);
+    assert_eq!(previous.travel[0].epoch, 9);
+    for (name, tick, tile, actors) in [
+        ("test:home", 23, "test:a", 1),
+        ("test:away", 46, "test:b", 0),
+    ] {
+        let (dim, state) = previous.get(name).unwrap();
+        assert_eq!(state.tick, tick);
+        assert_eq!(state.entities.iter().count(), actors);
+        assert_eq!(
+            Some(dim.world().get(at).unwrap().unwrap().id),
+            state.palette().id(tile)
+        );
+        assert_eq!(live.get(name).unwrap().0.world().phase(POS), Phase::Dirty);
+    }
+    assert_eq!(live.commit(&mut store, |_, _, _| Ok(None)), Ok(2));
+    for name in ["test:home", "test:away"] {
+        live.get_mut(name).unwrap().0.storage().unload(POS).unwrap();
+    }
+    assert_eq!(live.commit(&mut store, |_, _, _| panic!("unloaded")), Ok(3));
+    let current = recover(&store);
+    assert_eq!(current.travel, live.travel);
+    for (name, tick, actors) in [("test:home", 24, 0), ("test:away", 48, 1)] {
+        let (dim, state) = current.get(name).unwrap();
+        assert_eq!(state.tick, tick);
+        assert_eq!(state.entities.iter().count(), actors);
+        assert_eq!(dim.world().get(at), Ok(None));
+        assert_eq!(dim.world().revision(POS), Some(2));
+    }
+}
+
+#[test]
+fn malformed_chunk_or_wrong_recipe_cannot_restore_a_partial_realm() {
+    let catalog = catalog();
+    let (old, installed) = legacy_world();
+    let mut input: serde_json::Value = serde_json::from_slice(&old).unwrap();
+    input["chunks"][0]["payload"]["Full"][0][1][0][1] = 4097.into();
+    let archive = Archive::migrate(
+        input.to_string().as_bytes(),
+        &catalog,
+        id("test:standard"),
+        &installed,
+    )
+    .unwrap();
+    let registry = Registry::default();
+    assert!(matches!(
+        archive.restore(&catalog, &registry, |_, _, _| unreachable!()),
+        Err(Error::Invalid)
+    ));
+    let archive = Archive::migrate(&old, &catalog, id("test:standard"), &installed).unwrap();
+    let changed = Catalog::freeze([(
+        "test",
+        r#"{
+        "version":2,
+        "dimensions":[{"id":"test:empty","algorithm":"Empty","bounds":[-64,128]}],
+        "templates":[{"id":"test:standard","start":"test:home","instances":[
+            {"id":"test:away","dimension":"test:empty","salt":3},
+            {"id":"test:home","dimension":"test:empty","salt":0}
+        ]}]
+    }"#,
+    )])
+    .unwrap();
+    assert!(matches!(
+        archive.restore(&changed, &registry, |_, _, _| unreachable!()),
+        Err(Error::DependencyMismatch(_))
+    ));
+}

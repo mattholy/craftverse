@@ -95,6 +95,9 @@ impl Dimension<'_> {
     pub fn definition(&self) -> &DimensionType {
         self.kind
     }
+    pub fn world(&self) -> &World {
+        &self.storage
+    }
     pub fn storage(&mut self) -> &mut World {
         &mut self.storage
     }

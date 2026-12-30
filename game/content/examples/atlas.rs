@@ -5,6 +5,9 @@ use craftverse_engine::{
 };
 use std::{collections::BTreeSet, fmt::Write};
 
+#[path = "atlas/save.rs"]
+mod save;
+
 fn atlas() -> String {
     let catalog = craftverse_content::catalog();
     let make = |template| {
@@ -69,6 +72,7 @@ fn atlas() -> String {
             .collect::<BTreeSet<_>>(),
         natural.union(&presets).copied().collect()
     );
+    save::replay(&catalog, &mut output);
     output
 }
 

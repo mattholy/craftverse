@@ -23,10 +23,10 @@ struct Legacy {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct State {
-    pub instance: StableId,
-    pub entities: Snapshot,
-    pub chunks: Vec<ChunkImage>,
+struct State {
+    instance: StableId,
+    entities: Snapshot,
+    chunks: Vec<ChunkImage>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -35,6 +35,8 @@ struct Document {
     manifest: Manifest,
     catalog: u64,
     states: Vec<State>,
+    #[serde(default)]
+    travel: Vec<Travel>,
 }
 
 /// Checked world document. Semantic validation of generated terrain happens on load.
@@ -81,7 +83,10 @@ impl Archive {
             let mut chunks = BTreeSet::new();
             if state.instance != info.instance
                 || state.instance != spec.id
-                || state.chunks.iter().any(|c| !chunks.insert(c.pos()))
+                || state
+                    .chunks
+                    .iter()
+                    .any(|c| !chunks.insert(c.pos()) || !c.valid_slots(info.palette.len()))
             {
                 return Err(Error::Invalid);
             }
@@ -144,6 +149,7 @@ impl Archive {
             manifest,
             catalog: checksum(catalog.manifest().as_bytes()),
             states,
+            travel: vec![],
         });
         archive.check(catalog, installed)?;
         Ok(archive)
@@ -183,3 +189,6 @@ impl Archive {
         Ok(archive)
     }
 }
+
+mod session;
+pub use session::{InstanceState, Session, Travel};

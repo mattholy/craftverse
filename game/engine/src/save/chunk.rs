@@ -143,6 +143,22 @@ impl ChunkImage {
         })
     }
 
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub(super) fn valid_slots(&self, len: usize) -> bool {
+        let valid = |v: &Tile| (v.0 as usize) < len;
+        match &self.payload {
+            Payload::Full(layers) => layers
+                .iter()
+                .all(|(_, spans)| spans.iter().all(|run| valid(&run.2))),
+            Payload::Delta { edits, .. } => {
+                edits.iter().all(|(_, _, v)| v.as_ref().is_none_or(valid))
+            }
+        }
+    }
+
     pub fn pos(&self) -> ChunkPos {
         ChunkPos(self.pos[0], self.pos[1])
     }

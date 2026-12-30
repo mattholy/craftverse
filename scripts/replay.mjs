@@ -81,7 +81,17 @@ async function replay(pkg, example) {
 }
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)
-assert.equal(atlas.native.length, 95)
+assert.equal(atlas.native.length, 99)
+assert.deepEqual(
+  atlas.native.slice(95, 98).map((row) => row.slice(0, 3)),
+  [
+    ['save', 'craftverse:home', '42'],
+    ['save', 'craftverse:below', '12'],
+    ['save', 'craftverse:beyond', '99'],
+  ],
+)
+assert.equal(atlas.native[98][0], 'archive')
+console.log('Native and WASM agree on snapshot bytes and restored edits across three dimensions')
 console.log('Native and WASM agree on 73 natural biomes, 21 relief variants and 1 blank preset')
 const { native, wasm } = await replay('craftverse-engine', 'replay')
 const survey = native.splice(200)

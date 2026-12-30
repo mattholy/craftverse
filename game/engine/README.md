@@ -215,3 +215,14 @@ pnpm test:browser
 - `Navigator::next` 对地面角色执行四方向 A\*，目标格按碰撞箱下界所在格判定。每次返回一步可达位置、到达、不可达或搜索预算耗尽。预算按展开节点数计，耗尽后下次从当前位置重新搜索。每步复查地形，遇阻重新规划。台阶上下落差均受迈步高度限制。暂不涉及飞行、游泳和动态实体避让。
 
 运行 `cargo test --locked -p craftverse-engine --test entities --test schedule --test physics` 验证三个模块。`pnpm test:replay` 还会逐行对比原生和 WASM 的[绕行样例](examples/replay/navigation.rs)。第 2 tick 从上方放置障碍，第 4 tick 恢复实体，第 10 tick 到达目标。
+
+## 世界快照
+
+`save::Session` 持有一个世界的全部维度。在 tick 之间调用 `commit`，传入 `Store` 和区块基底回调。宿主更新各实例的 `tick`、实体和已完成的 `Travel` 记录。角色位置取自当前维度的实体，返回维度、锚点和订阅代次随同一次提交保存。扩展的精确版本与内容摘要由宿主提供。
+
+- 区块修订号 0 表示未编辑的生成地形。回调返回 `Some(Sections)` 时使用差异记录，必须给出与原始加载范围一致的全部生成段，包含被挖空的段。返回 `None` 时写完整快照，按连续相同方块编码。已提交的区块卸载后保留上次记录，重新加载时可取 `InstanceState::saved_chunk`。区块与基底必须共用本维度的调色板。
+- `Store` 以世界 ID 和上一修订号校验写入。只有原子发布成功后，区块才从 Dirty 转回 Ready。内存实现 `MemoryStore` 支持列举、读取旧版本和模拟中途失败。该实现随进程退出而丢失，尚未连接浏览器磁盘。
+- `Archive::latest` 读取最近完整提交，`restore` 在新建的世界中恢复全部维度。宿主只为差异区块重新生成基底。恢复时校验生成器、冻结目录、扩展和槽位映射，再重建列高、实体关系和空间索引。全部成功后再替换原世界。原型保留时钟值，未包含调度队列和游戏背包。
+- v2 由固定头和 JSON 正文组成，完整整数在 Rust 内处理。长度和 FNV-1a 校验用于发现意外损坏。旧单维度样本用 `Archive::migrate` 创建新版本，宿主指定原模板，起始实例的种子偏移须为 0。保留原件，先验证完整恢复再发布新版本。遇到地形版本不兼容时需单独迁移地形。
+
+运行 `cargo test --locked -p craftverse-engine --release --test save -- --nocapture` 验证迁移、故障恢复和稀疏、密集编辑的体积与耗时。计时不含地形生成和磁盘 I/O。`pnpm test:replay` 对照[官方三维度样例](../content/examples/atlas/save.rs)在原生和 Node WASM 下的完整存档字节和恢复结果。
