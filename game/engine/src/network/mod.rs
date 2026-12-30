@@ -5,3 +5,5 @@ mod authority;
 pub use authority::*;
 mod replica;
 pub use replica::*;
+mod simulator;
+pub use simulator::*;
