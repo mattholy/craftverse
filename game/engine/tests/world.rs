@@ -101,9 +101,9 @@ use craftverse_engine::{
 };
 
 fn ready(world: &mut World, pos: ChunkPos) {
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
-    world.finish_generation(pos).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
+    world.finish_generation(&generation).unwrap();
 }
 
 #[test]
@@ -113,13 +113,13 @@ fn dirty_chunks_survive_save_failure_and_unload_only_after_confirmation() {
     let pos = ChunkPos(-1, 1);
     assert_eq!(world.phase(pos), Phase::Unloaded);
     assert!(world.get(block).is_err());
-    world.request(pos).unwrap();
+    let generation = world.request(pos).unwrap();
     assert_eq!(world.phase(pos), Phase::Requested);
-    assert!(world.finish_generation(pos).is_err());
-    world.begin_generation(pos).unwrap();
+    assert!(world.finish_generation(&generation).is_err());
+    world.begin_generation(&generation).unwrap();
     assert_eq!(world.phase(pos), Phase::Generating);
     assert!(world.set(block, None).is_err());
-    world.finish_generation(pos).unwrap();
+    world.finish_generation(&generation).unwrap();
     world.set(block, None).unwrap();
     assert_eq!(world.phase(pos), Phase::Ready);
     let cell = Some(materials(1)[0]);
@@ -231,11 +231,11 @@ fn sparse_import_scales_with_resident_sections_and_restores_revisions() {
         WorldBounds::new(-10_000_000, 10_000_000).unwrap(),
     ] {
         let mut world = World::new(bounds);
-        world.request(pos).unwrap();
-        world.begin_generation(pos).unwrap();
+        let generation = world.request(pos).unwrap();
+        world.begin_generation(&generation).unwrap();
         world
             .load_sections(
-                pos,
+                &generation,
                 17,
                 [
                     (150, data.clone()),
@@ -270,9 +270,11 @@ fn sparse_import_scales_with_resident_sections_and_restores_revisions() {
         save.confirm();
         world.unload(pos).unwrap();
         assert_eq!(world.residency(-60..=150).sections, 0);
-        world.request(pos).unwrap();
-        world.begin_generation(pos).unwrap();
-        world.load_sections(pos, revision, snapshot).unwrap();
+        let generation = world.request(pos).unwrap();
+        world.begin_generation(&generation).unwrap();
+        world
+            .load_sections(&generation, revision, snapshot)
+            .unwrap();
         assert_eq!(world.revision(pos), Some(18));
         assert_eq!(world.get(Block([0, -960, 0])), Ok(cell));
     }
@@ -283,20 +285,22 @@ fn sparse_import_scales_with_resident_sections_and_restores_revisions() {
 fn malformed_sections_do_not_publish_partial_chunks() {
     let mut world = World::default();
     let pos = ChunkPos(0, 0);
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
     let mut data = SectionData::default();
     data.set(local(0), Some(materials(1)[0]));
     for y in [0, -65, 192, i64::MAX] {
         assert!(
             world
-                .load_sections(pos, 12, [(0, data.clone()), (y, data.clone())])
+                .load_sections(&generation, 12, [(0, data.clone()), (y, data.clone())])
                 .is_err()
         );
         assert_eq!(world.phase(pos), Phase::Generating);
         assert_eq!(world.residency(-64..=191).sections, 0);
     }
-    world.load_sections(pos, u64::MAX, [(0, data)]).unwrap();
+    world
+        .load_sections(&generation, u64::MAX, [(0, data)])
+        .unwrap();
     assert_eq!(
         world.set(Block([0, 0, 0]), None),
         Err(WorldError::RevisionExhausted(pos))
@@ -374,9 +378,9 @@ fn incremental_heights_and_direct_sky_match_full_column_after_each_edit() {
     pending.confirm();
     world.unload(pos).unwrap();
     assert!(world.heights(-1, -1).is_err());
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
-    world.load_sections(pos, rev, sections).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
+    world.load_sections(&generation, rev, sections).unwrap();
     compare(&world);
 }
 
@@ -398,4 +402,33 @@ fn sky_queries_skip_empty_height_ranges() {
     world.set(Block([0, i64::MAX - 1, 0]), None).unwrap();
     assert_eq!(world.heights(0, 0).unwrap().occluder, Some(i64::MIN));
     assert!(world.sees_sky(Block([0, i64::MIN + 1, 0])).unwrap());
+}
+
+#[test]
+fn cancelled_generation_cannot_touch_a_reused_position_or_another_world() {
+    let mut world = World::default();
+    let pos = ChunkPos(-1, 0);
+    let queued = world.request(pos).unwrap();
+    world.cancel_generation(&queued).unwrap();
+    assert_eq!(world.phase(pos), Phase::Unloaded);
+    let running = world.request(pos).unwrap();
+    assert_eq!(
+        world.begin_generation(&queued),
+        Err(WorldError::StaleGeneration(pos))
+    );
+    world.begin_generation(&running).unwrap();
+    world.cancel_generation(&running).unwrap();
+    let current = world.request(pos).unwrap();
+    world.begin_generation(&current).unwrap();
+    let foreign = World::default().request(pos).unwrap();
+    for old in [&running, &queued, &foreign] {
+        assert!(world.cancel_generation(old).is_err());
+        assert!(world.load_sections(old, 7, []).is_err());
+        assert_eq!(world.phase(pos), Phase::Generating);
+    }
+    world.finish_generation(&current).unwrap();
+    assert!(world.cancel_generation(&current).is_err());
+    world.set(Block([-1, 0, 0]), Some(materials(1)[0])).unwrap();
+    assert!(world.cancel_generation(&current).is_err());
+    assert_eq!(world.phase(pos), Phase::Dirty);
 }

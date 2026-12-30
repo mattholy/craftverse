@@ -2,7 +2,7 @@ use super::{Error, checksum};
 use crate::{
     coords::{Local, SIDE},
     registry::{BlockState, RuntimeId},
-    world::{ChunkPos, SectionData, VOLUME, Voxel, World},
+    world::{ChunkPos, Generation, SectionData, VOLUME, Voxel, World},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -174,11 +174,15 @@ impl ChunkImage {
     pub fn load(
         &self,
         world: &mut World,
+        generation: &Generation,
         slots: &[RuntimeId],
         base: &Sections,
     ) -> Result<(), Error> {
         let pos = self.pos();
-        if pos.0.checked_mul(SIDE).is_none() || pos.1.checked_mul(SIDE).is_none() {
+        if generation.pos() != pos
+            || pos.0.checked_mul(SIDE).is_none()
+            || pos.1.checked_mul(SIDE).is_none()
+        {
             return Err(Error::Invalid);
         }
         let mut sections = Sections::new();
@@ -229,7 +233,7 @@ impl ChunkImage {
             }
         }
         world
-            .load_sections(pos, self.revision, sections)
+            .load_sections(generation, self.revision, sections)
             .map_err(|_| Error::Invalid)
     }
 }

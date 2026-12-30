@@ -58,9 +58,9 @@ pub fn replay(catalog: &Catalog, output: &mut String) {
             state: None,
         };
         let world = dim.storage();
-        world.request(pos).unwrap();
-        world.begin_generation(pos).unwrap();
-        world.load_sections(pos, 0, terrain).unwrap();
+        let generation = world.request(pos).unwrap();
+        world.begin_generation(&generation).unwrap();
+        world.load_sections(&generation, 0, terrain).unwrap();
         world.set(at, Some(marker)).unwrap();
         state.tick = tick;
     }

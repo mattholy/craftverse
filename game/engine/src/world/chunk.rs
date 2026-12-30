@@ -4,7 +4,7 @@ use crate::{
     WorldBounds,
     coords::{Block, Section},
 };
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ChunkPos(pub i64, pub i64);
@@ -32,9 +32,24 @@ pub enum WorldError {
     RevisionExhausted(ChunkPos),
     InvalidSection(Section),
     WrongPhase(ChunkPos, Phase),
+    StaleGeneration(ChunkPos),
+}
+
+/// Identity is local to a single request, including across world replacement.
+#[derive(Clone, Debug)]
+pub struct Generation {
+    pos: ChunkPos,
+    id: Arc<()>,
+}
+
+impl Generation {
+    pub fn pos(&self) -> ChunkPos {
+        self.pos
+    }
 }
 
 pub struct Chunk {
+    pending: Option<Arc<()>>,
     phase: Phase,
     revision: u64,
     heights: HeightIndex,
@@ -111,38 +126,59 @@ impl World {
         }
     }
 
-    pub fn request(&mut self, pos: ChunkPos) -> Result<(), WorldError> {
+    pub fn request(&mut self, pos: ChunkPos) -> Result<Generation, WorldError> {
         self.require(pos, Phase::Unloaded)?;
+        let id = Arc::new(());
         self.chunks.insert(
             pos,
             Chunk {
+                pending: Some(id.clone()),
                 phase: Phase::Requested,
                 revision: 0,
                 heights: HeightIndex::default(),
                 sections: BTreeMap::new(),
             },
         );
+        Ok(Generation { pos, id })
+    }
+
+    fn pending(&self, generation: &Generation) -> Result<ChunkPos, WorldError> {
+        let pos = generation.pos;
+        self.chunks
+            .get(&pos)
+            .and_then(|chunk| chunk.pending.as_ref())
+            .filter(|id| Arc::ptr_eq(id, &generation.id))
+            .map(|_| pos)
+            .ok_or(WorldError::StaleGeneration(pos))
+    }
+
+    /// Only requested or generating chunks carry a pending identity.
+    pub fn cancel_generation(&mut self, generation: &Generation) -> Result<(), WorldError> {
+        let pos = self.pending(generation)?;
+        self.chunks.remove(&pos);
         Ok(())
     }
 
-    pub fn begin_generation(&mut self, pos: ChunkPos) -> Result<(), WorldError> {
+    pub fn begin_generation(&mut self, generation: &Generation) -> Result<(), WorldError> {
+        let pos = self.pending(generation)?;
         self.require(pos, Phase::Requested)?;
         self.chunks.get_mut(&pos).unwrap().phase = Phase::Generating;
         Ok(())
     }
 
-    pub fn finish_generation(&mut self, pos: ChunkPos) -> Result<(), WorldError> {
-        self.load_sections(pos, 0, [])
+    pub fn finish_generation(&mut self, generation: &Generation) -> Result<(), WorldError> {
+        self.load_sections(generation, 0, [])
     }
 
     /// Supply the nonempty sections of a generated or restored chunk in any order.
     /// Missing heights in this complete snapshot represent air.
     pub fn load_sections(
         &mut self,
-        pos: ChunkPos,
+        generation: &Generation,
         revision: u64,
         source: impl IntoIterator<Item = (i64, SectionData)>,
     ) -> Result<(), WorldError> {
+        let pos = self.pending(generation)?;
         self.require(pos, Phase::Generating)?;
         let mut sections = BTreeMap::new();
         let mut heights = HeightIndex::default();
@@ -168,6 +204,7 @@ impl World {
         self.chunks.insert(
             pos,
             Chunk {
+                pending: None,
                 phase: Phase::Ready,
                 revision,
                 heights,

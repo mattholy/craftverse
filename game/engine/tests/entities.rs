@@ -95,9 +95,9 @@ fn active_chunks_freeze_resume_and_deduplicate_seam_crossings() {
     let mut world = World::default();
     let chunks = [ChunkPos(-1, 0), ChunkPos(0, 0), ChunkPos(1, 0)];
     for pos in chunks {
-        world.request(pos).unwrap();
-        world.begin_generation(pos).unwrap();
-        world.finish_generation(pos).unwrap();
+        let generation = world.request(pos).unwrap();
+        world.begin_generation(&generation).unwrap();
+        world.finish_generation(&generation).unwrap();
     }
     let space = Space {
         world: &world,

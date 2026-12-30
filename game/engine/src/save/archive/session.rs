@@ -286,9 +286,11 @@ impl Archive {
                     Encoding::Delta => regenerate(dim, &palette, pos)?,
                 };
                 let world = dim.storage();
-                world.request(pos).map_err(|_| Error::Invalid)?;
-                world.begin_generation(pos).map_err(|_| Error::Invalid)?;
-                image.load(world, &slots, &base)?;
+                let generation = world.request(pos).map_err(|_| Error::Invalid)?;
+                world
+                    .begin_generation(&generation)
+                    .map_err(|_| Error::Invalid)?;
+                image.load(world, &generation, &slots, &base)?;
                 let normalized = if palette.names() == info.palette {
                     image
                 } else {

@@ -10,9 +10,9 @@ fn scene() -> (World, Shapes, [Voxel; 3]) {
     for x in -1..=0 {
         for z in -1..=0 {
             let pos = ChunkPos(x, z);
-            world.request(pos).unwrap();
-            world.begin_generation(pos).unwrap();
-            world.finish_generation(pos).unwrap();
+            let generation = world.request(pos).unwrap();
+            world.begin_generation(&generation).unwrap();
+            world.finish_generation(&generation).unwrap();
         }
     }
     let names = ["solid", "slab", "mist"].map(|s| StableId::try_from(format!("test:{s}")).unwrap());

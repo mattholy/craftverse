@@ -107,9 +107,9 @@ impl Courtyard {
         let faces = section_quads(HOME, &data, |_| None);
         let mut world = World::default();
         let pos = ChunkPos(0, 0);
-        world.request(pos).unwrap();
-        world.begin_generation(pos).unwrap();
-        world.load_sections(pos, 0, [(0, data)]).unwrap();
+        let generation = world.request(pos).unwrap();
+        world.begin_generation(&generation).unwrap();
+        world.load_sections(&generation, 0, [(0, data)]).unwrap();
         let lights = Lighting::rebuild(&world, [HOME]).unwrap();
         Self {
             world,

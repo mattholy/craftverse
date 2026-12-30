@@ -431,8 +431,8 @@ fn restored_recipe_populates_a_world_with_the_same_voxels() {
     let pos = ChunkPos(-1, 0);
     let bounds = WorldBounds::new(64, 144).unwrap();
     let mut world = World::with_terrain(bounds, Generator::restore(&json).unwrap());
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
     let sections: Vec<_> = (4..9)
         .rev()
         .map(|y| {
@@ -446,7 +446,7 @@ fn restored_recipe_populates_a_world_with_the_same_voxels() {
             )
         })
         .collect();
-    world.load_sections(pos, 0, sections).unwrap();
+    world.load_sections(&generation, 0, sections).unwrap();
     for y in 4..9 {
         let section = Section([-1, y, 0]);
         let reference = seed.populated_section(section, map).unwrap();

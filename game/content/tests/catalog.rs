@@ -60,9 +60,9 @@ fn same_coordinates_in_four_scopes_do_not_share_edits_or_generation() {
     let generate = |d: &mut craftverse_engine::terrain::dimensions::Dimension<'_>| {
         let section = d.section(Section([0, 0, 0]), |_| voxel).unwrap();
         let w = d.storage();
-        w.request(pos).unwrap();
-        w.begin_generation(pos).unwrap();
-        w.load_sections(pos, 0, [(0, section)]).unwrap();
+        let generation = w.request(pos).unwrap();
+        w.begin_generation(&generation).unwrap();
+        w.load_sections(&generation, 0, [(0, section)]).unwrap();
     };
     let mut keys = std::collections::BTreeSet::new();
     for realm in &mut worlds {

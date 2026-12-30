@@ -14,9 +14,9 @@ use std::fmt::Write;
 pub fn detour(out: &mut String) {
     let pos = ChunkPos(0, 0);
     let mut world = World::default();
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
-    world.finish_generation(pos).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
+    world.finish_generation(&generation).unwrap();
     let (_, ids) = Registry::default()
         .palette(&[StableId::try_from("sample:tile".to_string()).unwrap()])
         .unwrap();

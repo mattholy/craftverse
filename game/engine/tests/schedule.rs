@@ -8,9 +8,9 @@ use craftverse_engine::{
 fn trace() -> Vec<(u64, Event<char>)> {
     let mut world = World::default();
     let pos = ChunkPos(0, 0);
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
-    world.finish_generation(pos).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
+    world.finish_generation(&generation).unwrap();
     let (_, ids) = Registry::default()
         .palette(&[StableId::try_from("test:post".to_string()).unwrap()])
         .unwrap();

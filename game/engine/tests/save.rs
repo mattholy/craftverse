@@ -61,11 +61,11 @@ use craftverse_engine::{
 };
 
 const POS: ChunkPos = ChunkPos(-1, 2);
-fn generating() -> World {
+fn generating() -> (World, craftverse_engine::world::Generation) {
     let mut w = World::default();
-    w.request(POS).unwrap();
-    w.begin_generation(POS).unwrap();
-    w
+    let generation = w.request(POS).unwrap();
+    w.begin_generation(&generation).unwrap();
+    (w, generation)
 }
 
 #[test]
@@ -92,8 +92,8 @@ fn sparse_and_dense_round_trip_and_measure() {
         let data = generator.section(Section([-1, y, 2]), |_| rock).unwrap();
         base.insert(y, data);
     }
-    let mut w = generating();
-    w.load_sections(POS, 10, base.clone()).unwrap();
+    let (mut w, generation) = generating();
+    w.load_sections(&generation, 10, base.clone()).unwrap();
     w.edit([
         (Block([-2, -4, 34]), None),
         (Block([-1, 16, 32]), Some(glass)),
@@ -121,8 +121,9 @@ fn sparse_and_dense_round_trip_and_measure() {
                 size = bytes.len();
                 let start = Instant::now();
                 let image: ChunkImage = serde_json::from_slice(&bytes).unwrap();
-                out = generating();
-                image.load(&mut out, &slots, &base).unwrap();
+                let generation;
+                (out, generation) = generating();
+                image.load(&mut out, &generation, &slots, &base).unwrap();
                 restore += start.elapsed().as_nanos();
             }
             println!(
@@ -158,20 +159,25 @@ fn remap_slots_and_reject_wrong_base_before_publish() {
     let at = Local::new([0; 3]).unwrap();
     let mut base = Sections::new();
     base.entry(-1).or_default().set(at, Some(v(0)));
-    let mut w = generating();
-    w.load_sections(POS, 0, base.clone()).unwrap();
+    let (mut w, generation) = generating();
+    w.load_sections(&generation, 0, base.clone()).unwrap();
     w.set(Block([-16, 0, 32]), Some(v(1))).unwrap();
     for encoding in [Encoding::Full, Encoding::Delta] {
         let image = ChunkImage::capture(&w, POS, encoding, &base).unwrap();
-        let mut out = generating();
+        let (mut out, generation) = generating();
         let remap = [slots[1], slots[0]];
         if encoding == Encoding::Delta {
-            assert_eq!(image.load(&mut out, &remap, &base), Err(Error::Invalid));
+            assert_eq!(
+                image.load(&mut out, &generation, &remap, &base),
+                Err(Error::Invalid)
+            );
             assert_eq!(out.phase(POS), Phase::Generating);
         }
         let mut regenerated = base.clone();
         regenerated.get_mut(&-1).unwrap().set(at, Some(v(1)));
-        image.load(&mut out, &remap, &regenerated).unwrap();
+        image
+            .load(&mut out, &generation, &remap, &regenerated)
+            .unwrap();
         assert_eq!(out.get(Block([-16, -16, 32])), Ok(Some(v(1))));
         assert_eq!(out.get(Block([-16, 0, 32])), Ok(Some(v(0))));
     }
@@ -189,8 +195,8 @@ fn failed_writes_do_not_advance_the_head_or_clear_dirty_chunks() {
     assert!(store.revisions(&key).unwrap().is_empty());
     assert_eq!(store.commit(&key, 0, b"first"), Ok(1));
     assert_eq!(store.commit(&other, 0, b"independent"), Ok(1));
-    let mut w = generating();
-    w.finish_generation(POS).unwrap();
+    let (mut w, generation) = generating();
+    w.finish_generation(&generation).unwrap();
     let (_, slots) = Registry::default().palette(&[id("test:a")]).unwrap();
     w.set(
         Block([-1, 0, 32]),
@@ -355,9 +361,9 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
         let (dim, state) = live.get_mut(name).unwrap();
         state.tick = tick;
         let world = dim.storage();
-        world.request(POS).unwrap();
-        world.begin_generation(POS).unwrap();
-        world.finish_generation(POS).unwrap();
+        let generation = world.request(POS).unwrap();
+        world.begin_generation(&generation).unwrap();
+        world.finish_generation(&generation).unwrap();
         let first = state.palette().names()[0].as_str();
         world
             .set(

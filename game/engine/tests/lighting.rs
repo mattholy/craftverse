@@ -31,9 +31,9 @@ fn lamp(level: u8) -> Voxel {
 }
 
 fn load(world: &mut World, pos: ChunkPos) {
-    world.request(pos).unwrap();
-    world.begin_generation(pos).unwrap();
-    world.finish_generation(pos).unwrap();
+    let generation = world.request(pos).unwrap();
+    world.begin_generation(&generation).unwrap();
+    world.finish_generation(&generation).unwrap();
 }
 
 fn cave() -> World {
