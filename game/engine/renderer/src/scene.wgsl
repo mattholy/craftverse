@@ -1,12 +1,14 @@
 struct Vertex {
     @builtin(position) position: vec4f,
     @location(0) color: vec3f,
+    @location(1) edge: vec3f,
 }
 
 struct View {
     orbit: vec4f,
     eye: vec4f,
     rotation: vec4f,
+    selection: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 
@@ -27,7 +29,8 @@ struct View {
         let right = dot(d.xz, vec2f(-r.y, r.x));
         let up = d.y*r.z - forward*r.w;
         let depth = forward*r.z + d.y*r.w;
-        return Vertex(vec4f(vec2f(right*camera.z/camera.w, up)*1.428148, depth-0.04, depth), tint * light[face]);
+        return Vertex(vec4f(vec2f(right*camera.z/camera.w, up)*1.428148, depth-0.04, depth), tint * light[face],
+            vec3f(uv,select(0.,view.selection.w,all(floor(block.xyz)==view.selection.xyz))));
     }
     let p = block.xyz + axes[face / 2u] * block.w - vec3f(0, 3.5, 0);
     // Orthographic orbit. Larger camera-space z is nearer, WebGPU depth is 0..1.
@@ -36,9 +39,11 @@ struct View {
     let y = p.y * 0.8660254 - z * 0.5;
     let depth = p.y * 0.5 + z * 0.8660254;
     return Vertex(vec4f(vec2f(x, y) * camera.zw, 0.5 - depth / 40.0, 1),
-                  tint * light[face]);
+                  tint * light[face], vec3f(0));
 }
 
 @fragment fn fragment(in: Vertex) -> @location(0) vec4f {
+    let edge = max(abs(in.edge.x),abs(in.edge.y));
+    if in.edge.z > 0 && edge > 0.478 { return vec4f(1,0.95,0.72,1); }
     return vec4f(in.color, 1);
 }

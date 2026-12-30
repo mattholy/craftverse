@@ -29,6 +29,11 @@ export class Controls {
     this.waitForRelease = true
   }
 
+  private edits: boolean[] = []
+  private trigger = 0
+  takeEdits() {
+    return this.edits.splice(0)
+  }
   rise = false
   descend = false
   private toggle = false
@@ -53,6 +58,8 @@ export class Controls {
   }
 
   reset() {
+    this.edits = []
+    this.trigger = 0
     this.pressed = this.toggle = false
     this.releaseDesktop()
     this.waitForRelease ||= this.padActive
@@ -82,6 +89,8 @@ export class Controls {
     if (![...directions.map((k) => this.settings[k]), 'Mouse0', 'Mouse2'].includes(code)) return
     if (down) {
       this.desktop()
+      if (!this.held.has(code) && (code === 'Mouse0' || code === 'Mouse2'))
+        this.edits.push(code === 'Mouse2')
       this.held.add(code)
     } else this.held.delete(code)
   }
@@ -124,6 +133,12 @@ export class Controls {
         if (this.source === 'gamepad') this.rise = this.descend = false
       }
       if (flight && !this.pressed && !this.waitForRelease) this.toggle = true
+      const mask = Number(dig) + 2 * Number(place)
+      if (!this.waitForRelease) {
+        if (mask & ~this.trigger & 1) this.edits.push(false)
+        if (mask & ~this.trigger & 2) this.edits.push(true)
+      }
+      this.trigger = mask
       this.pressed = flight
       if (this.padActive && !this.waitForRelease) {
         this.releaseDesktop()

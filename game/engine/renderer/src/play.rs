@@ -1,8 +1,8 @@
 //! Local session host. Collision and rendering read the same voxel snapshot.
 use craftverse_engine::{
     coords::{Block, SIDE, Section},
-    physics::{Aabb, Actor, Shape, Shapes, Space, UNIT},
-    registry::{Registry, RuntimeId, StableId},
+    physics::{Aabb, Action, Actor, Hit, Shape, Shapes, Space, UNIT},
+    registry::{BlockState, Facing, Registry, RuntimeId, StableId},
     terrain::{Generator, Material},
     world::{ChunkPos, SectionData, Voxel, World},
 };
@@ -96,6 +96,51 @@ impl Play {
             .map(|(i, d)| base.0[i] as f32 + (offset[i] + d) as f32 / UNIT as f32)
             .collect()
     }
+    pub fn target(&self, yaw: f32, pitch: f32) -> Vec<f32> {
+        self.pick(yaw, pitch).map_or_else(Vec::new, |h| {
+            h.block
+                .0
+                .into_iter()
+                .chain(h.normal)
+                .map(|n| n as f32)
+                .collect()
+        })
+    }
+
+    pub fn edit(&mut self, yaw: f32, pitch: f32, place: bool, index: usize) -> bool {
+        if !self.creative || index >= WATER {
+            return false;
+        }
+        let Some(hit) = self.pick(yaw, pitch) else {
+            return false;
+        };
+        let [x, y, z] = hit.block.0;
+        let action = if place {
+            let facing = match hit.normal {
+                [1, 0, 0] => Facing::East,
+                [-1, 0, 0] => Facing::West,
+                [0, 1, 0] => Facing::Up,
+                [0, -1, 0] => Facing::Down,
+                [0, 0, 1] => Facing::South,
+                _ => Facing::North,
+            };
+            let mut v = self.voxel(index);
+            v.state = Some(BlockState {
+                facing,
+                brightness: (if index == 8 { 15 } else { 0 }).try_into().unwrap(),
+            });
+            let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
+            Action::Place(next, v)
+        } else {
+            if y <= self.generator.column(x, z).height - 10 {
+                return false;
+            }
+            Action::Dig(hit.block)
+        };
+        self.actor
+            .interact(&mut self.world, &self.shapes, direction(yaw, pitch), action)
+            .is_ok()
+    }
     pub fn flying(&self) -> bool {
         self.flying
     }
@@ -154,7 +199,22 @@ impl Play {
     }
 }
 
+fn direction(yaw: f32, pitch: f32) -> [f64; 3] {
+    let (sy, cy) = yaw.sin_cos();
+    let (sp, cp) = pitch.sin_cos();
+    [cy * cp, sp, sy * cp].map(f64::from)
+}
 impl Play {
+    fn pick(&self, yaw: f32, pitch: f32) -> Option<Hit> {
+        self.space()
+            .raycast(
+                self.actor.camera().ok()?,
+                direction(yaw, pitch),
+                self.actor.reach,
+            )
+            .ok()
+            .flatten()
+    }
     fn space(&self) -> Space<'_> {
         Space {
             world: &self.world,
@@ -275,5 +335,36 @@ mod tests {
             .unwrap();
         p.step(0., 0., 0., true, false, false);
         assert_eq!(p.vertical, 68);
+    }
+
+    #[test]
+    fn placement_uses_the_selected_face_across_a_negative_seam() {
+        let mut p = Play::new(42, true);
+        let Block([x, y, z]) = p.actor.body.origin().0;
+        let edge = x + 8;
+        let y = y + 20;
+        let wall = Block([edge, y, z]);
+        p.world.set(wall, Some(p.voxel(1))).unwrap();
+        p.actor.body = body(Block([edge - 3, y - 1, z]));
+        assert_eq!(p.pick(0., 0.).unwrap().block, wall);
+        for x in [edge - 1, edge - 2] {
+            assert!(p.edit(0., 0., true, 7));
+            let hit = p.pick(0., 0.).unwrap();
+            assert_eq!(hit.block, Block([x, y, z]));
+            assert_eq!(
+                p.world
+                    .get(hit.block)
+                    .unwrap()
+                    .unwrap()
+                    .state
+                    .unwrap()
+                    .facing,
+                Facing::West
+            );
+        }
+        assert!(!p.edit(0., 0., true, 7));
+        assert!(p.edit(0., 0., false, 7));
+        assert!(p.edit(0., 0., false, 7));
+        assert_eq!(p.pick(0., 0.).unwrap().block, wall);
     }
 }

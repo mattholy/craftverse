@@ -26,6 +26,7 @@ let previous = 0
 let host: Play | undefined
 let remainder = 0
 let flight = false
+let edits = 0
 function ownsMouse() {
   return document.pointerLockElement === canvas.value
 }
@@ -76,6 +77,12 @@ function tick(now: number) {
     flight = false
     remainder--
   }
+  for (const place of controls.takeEdits()) {
+    if (host?.edit(yaw, pitch, place, 7)) {
+      edits++
+      scene?.terrain_blocks(host)
+    }
+  }
   draw()
   if (!signal.aborted) frame = requestAnimationFrame(tick)
 }
@@ -125,7 +132,10 @@ function draw() {
     const eye = host.eye()
     el.dataset.eye = eye.join(',')
     el.dataset.flying = String(host.flying())
-    scene.first_person(w, h, eye, yaw, pitch)
+    const target = host.target(yaw, pitch)
+    el.dataset.target = target.join(',')
+    el.dataset.edits = String(edits)
+    scene.first_person(w, h, eye, target, yaw, pitch)
     el.dataset.view = [yaw, pitch].join(',')
   } catch (e) {
     fail(e)
@@ -212,6 +222,7 @@ onBeforeUnmount(() => {
     :class="{ night: world.night }"
     :aria-label="world.name"
   ></canvas>
+  <i v-if="!error && !paused && stage === 'playing'" class="reticle" aria-hidden="true"></i>
   <div
     v-show="!locked || paused || error"
     class="session"
@@ -234,6 +245,18 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.reticle {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
+  background:
+    linear-gradient(white, white) center/100% 2px no-repeat,
+    linear-gradient(white, white) center/2px 100% no-repeat;
+  filter: drop-shadow(0 1px 1px #12172a);
+}
 .session button {
   margin: 0 12px 8px 0;
 }

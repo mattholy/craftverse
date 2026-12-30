@@ -27,6 +27,8 @@ declare module '*/generated/gpu.js' {
   export class Play {
     constructor(seed: bigint, creative: boolean)
     eye(): Float32Array
+    target(yaw: number, pitch: number): Float32Array
+    edit(yaw: number, pitch: number, place: boolean, index: number): boolean
     flying(): boolean
     step(
       yaw: number,
@@ -40,7 +42,14 @@ declare module '*/generated/gpu.js' {
   }
   export interface Scene {
     terrain_blocks(world: Play): void
-    first_person(w: number, h: number, eye: Float32Array, yaw: number, pitch: number): void
+    first_person(
+      w: number,
+      h: number,
+      eye: Float32Array,
+      selection: Float32Array,
+      yaw: number,
+      pitch: number,
+    ): void
     valley(radius: number, lod: boolean): Uint32Array
     capture(width: number, height: number, frame: number): void
     mesh_bytes(): number

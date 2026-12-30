@@ -300,6 +300,7 @@ impl Scene {
         width: u32,
         height: u32,
         eye: &[f32],
+        selection: &[f32],
         yaw: f32,
         pitch: f32,
     ) -> Result<(), JsValue> {
@@ -313,6 +314,12 @@ impl Scene {
             16,
             bytemuck::cast_slice(&[x, y, z, 1., cy, sy, cp, sp]),
         );
+        let highlight = match selection {
+            &[x, y, z, ..] => [x, y, z, 1.],
+            _ => [0.; 4],
+        };
+        self.queue
+            .write_buffer(&self.camera, 48, bytemuck::cast_slice(&highlight));
         self.render(width, height, 0., None)
     }
 

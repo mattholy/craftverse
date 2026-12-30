@@ -28,7 +28,7 @@ pub enum Rejection {
 }
 
 impl Actor {
-    fn camera(&self) -> Result<Camera, Rejection> {
+    pub fn camera(&self) -> Result<Camera, Rejection> {
         let Aabb { min, max } = self.body;
         let eye = min[1] + i128::from(self.eye_height);
         if eye < min[1] || eye >= max[1] {
