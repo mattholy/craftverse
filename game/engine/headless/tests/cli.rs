@@ -24,6 +24,7 @@ fn rejects_invalid_tick_counts() {
     for args in [
         &[][..],
         &["--ticks"],
+        &["--benchmark", "extra"],
         &["--ticks", "-1"],
         &["--ticks", "1.5"],
     ] {
@@ -84,4 +85,22 @@ fn locale_changes_human_diagnostics_only() {
             b"{\"scene\":\"track-v1\",\"tick\":1,\"position\":4,\"track_length\":16}\n"
         );
     }
+}
+
+#[test]
+fn benchmark_is_independent_of_locale() {
+    let snapshot = |lang: &str| {
+        let result = Command::new(env!("CARGO_BIN_EXE_craftverse-headless"))
+            .env("CV_LANG", lang)
+            .arg("--benchmark")
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        assert!(result.stderr.is_empty());
+        result.stdout
+    };
+    let zh = snapshot("zh-CN");
+    assert!(String::from_utf8_lossy(&zh).contains("\"revision\":120"));
+    assert_eq!(snapshot("en-US"), zh);
+    assert_eq!(snapshot("fr"), zh);
 }

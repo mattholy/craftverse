@@ -18,7 +18,8 @@ struct Vertex {
         if block.w < 0. {
             let local = (uv+0.5)*vec2f(-block.w,block.w);
             delta = block.xyz + vec3f(local.x,ao[corner],local.y) - camera.xyz;
-            color = mix(tint,vec3f(0.66,0.78,0.88),clamp(-delta.z/11500.,0.,0.65));
+            let lit = mix(tint,vec3f(0.66,0.78,0.88),clamp(-delta.z/11500.,0.,0.65));
+            color = lit * mix(vec3f(0.13,0.21,0.4),vec3f(1.),-camera.w-1.);
         }
         let depth = -delta.z;
         return Vertex(vec4f(delta.x * 0.84375,delta.y * 1.5,depth - 0.25,depth),color);

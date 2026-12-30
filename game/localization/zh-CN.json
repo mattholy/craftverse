@@ -18,6 +18,7 @@
   },
   "benchmark": {
     "title": "山谷基准",
+    "night": "夜间光照",
     "warmup": "种子 {seed} · 预热 {ms} ms",
     "still": "静止",
     "flight": "往返飞行",
@@ -176,7 +177,7 @@
     "cycle": "渲染依赖存在循环"
   },
   "cli": {
-    "usage": "用法：craftverse-headless --ticks N [场景文件]",
+    "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",
     "missing": "找不到资源：{value}",
     "device": "图形设备不可用：{value}",
     "storage": "无法读取存储：{value}",

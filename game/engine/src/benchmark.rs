@@ -14,6 +14,7 @@ pub struct Courtyard {
     pub lights: Lighting,
     pub faces: Vec<Quad>,
     pub colors: BTreeMap<Block, u32>,
+    edits: Vec<([i64; 3], bool)>,
 }
 
 pub const LAMP: u32 = 0xffdc73;
@@ -115,6 +116,7 @@ impl Courtyard {
             lights,
             faces,
             colors,
+            edits: Vec::with_capacity(FRAMES as usize),
         }
     }
 }
@@ -175,7 +177,39 @@ impl Courtyard {
         self.lights
             .apply(&self.world, &commit)
             .map_err(|_| "cv:lighting")?;
+        self.edits.push((block.0, cell.is_some()));
         Ok(())
+    }
+
+    /// Compare the actual state after timing ends, including air and both light channels.
+    pub fn receipt(&self) -> String {
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        for y in 0..16 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    let block = Block([x, y, z]);
+                    let light = self.lights.get(block).unwrap();
+                    hash.update([light.sky, light.local]);
+                    if let Some(cell) = self.world.get(block).unwrap() {
+                        hash.update([1, cell.opaque as u8]);
+                        hash.update(cell.id.index().to_le_bytes());
+                        hash.update(self.colors[&block].to_le_bytes());
+                        hash.update(cell.state.map_or([0, 0], |state| {
+                            [1 + state.facing as u8, state.brightness.level()]
+                        }));
+                    } else {
+                        hash.update([0]);
+                    }
+                }
+            }
+        }
+        serde_json::json!({
+            "seed":SEED,"origin":VALLEY,"version":crate::terrain::VERSION,
+            "revision":self.world.revision(ChunkPos(0,0)), "edits":self.edits,
+            "faces":self.faces.len(),"state":format!("{:x}",hash.finalize())
+        })
+        .to_string()
     }
 
     pub fn remesh(&mut self) {

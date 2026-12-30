@@ -58,7 +58,21 @@ fn diagnostic(messages: &Messages, error: EngineError) -> String {
 fn run(messages: &Messages) -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let usage = messages.text("usage");
-    if args.next().as_deref() != Some("--ticks".as_ref()) {
+    let mode = args.next();
+    if mode.as_deref() == Some("--benchmark".as_ref()) {
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        use craftverse_engine::benchmark::{Courtyard, FRAMES};
+        let mut world = Courtyard::default();
+        for _ in 0..FRAMES {
+            world.advance().map_err(|_| messages.text("transition"))?;
+            world.remesh();
+        }
+        println!("{}", world.receipt());
+        return Ok(());
+    }
+    if mode.as_deref() != Some("--ticks".as_ref()) {
         return Err(usage.into());
     }
     let ticks = args

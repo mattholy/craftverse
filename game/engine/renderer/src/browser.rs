@@ -38,6 +38,7 @@ pub struct Scene {
     blocks: Option<Buffer>,
     count: u32,
     terrain: Option<(Buffer, u32)>,
+    day: f32,
 }
 
 #[wasm_bindgen]
@@ -125,6 +126,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
         blocks: None,
         count: 0,
         terrain: None,
+        day: 1.,
     })
 }
 
@@ -213,6 +215,7 @@ impl Scene {
             daylight_cycle,
             ambient_occlusion,
         };
+        self.day = shading.daylight();
         let faces = garden.instances(shading);
         self.queue.write_buffer(
             sunlight,
@@ -377,7 +380,7 @@ impl Scene {
             0,
             bytemuck::cast_slice(&eye.map_or(
                 [cos, sin, span / width as f32, span / height as f32],
-                |[x, y, z]| [x, y, z, -1.],
+                |[x, y, z]| [x, y, z, -1. - self.day],
             )),
         );
 

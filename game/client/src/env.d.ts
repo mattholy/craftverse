@@ -14,6 +14,7 @@ declare module '*/generated/gpu.js' {
   export function workload(): Uint32Array
   export class Garden {
     edit(): void
+    receipt(): string
     remesh(): number
     free(): void
   }

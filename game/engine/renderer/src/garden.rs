@@ -22,6 +22,11 @@ impl Garden {
         Ok(self.0.advance()?)
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn receipt(&self) -> String {
+        self.0.receipt()
+    }
+
     pub fn remesh(&mut self) -> u32 {
         self.0.remesh();
         self.0.faces.len() as u32

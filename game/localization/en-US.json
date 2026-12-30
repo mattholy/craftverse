@@ -18,6 +18,7 @@
   },
   "benchmark": {
     "title": "Valley benchmark",
+    "night": "Night lighting",
     "warmup": "Seed {seed} · Warmup {ms} ms",
     "still": "Still",
     "flight": "Round trip",
@@ -176,7 +177,7 @@
     "cycle": "Render dependency cycle"
   },
   "cli": {
-    "usage": "Usage: craftverse-headless --ticks N [SCENE]",
+    "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",
     "missing": "Resource not found: {value}",
     "device": "Graphics device unavailable: {value}",
     "storage": "Storage unavailable: {value}",

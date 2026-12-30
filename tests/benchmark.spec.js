@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { test, expect } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { cpus, arch, platform, release } from 'node:os'
@@ -34,6 +35,7 @@ async function capture(page, browser, name, query = '') {
         stats.submits++
         return submit(...args)
       }
+      globalThis.loseDevice = () => device.destroy()
       globalThis.flush = () => device.queue.onSubmittedWorkDone()
       return device
     }
@@ -74,6 +76,17 @@ async function capture(page, browser, name, query = '') {
     adapter,
     report.rows.map((r) => r.frames),
   )
+  const native = JSON.parse(
+    execFileSync(
+      'cargo',
+      ['run', '--quiet', '--locked', '-p', 'craftverse-headless', '--', '--benchmark'],
+      { encoding: 'utf8' },
+    ),
+  )
+  writeFileSync(dir + '/native.json', JSON.stringify(native, null, 2))
+  expect(native.revision).toBe(120)
+  expect(native.edits).toHaveLength(120)
+  expect(report.receipt).toEqual(native)
   expect(failures).toEqual([])
   expect(adapter.errors).toEqual([])
   expect(adapter.submits).toBeGreaterThan(360)
@@ -98,6 +111,28 @@ test('collect real frame intervals and completed WebGPU submissions', async ({ p
   expect(report.terrain.reach).toBe(4096)
   expect(report.terrain.ready).toBe(report.terrain.planned)
   expect(report.rows.flatMap((row) => row.samples).every((s) => s.scale === 1)).toBe(true)
+  expect(new Set(report.rows[2].samples.map((s) => s.faces)).size).toBeGreaterThan(10)
+  const dialog = page.getByRole('dialog')
+  const canvas = dialog.locator('canvas')
+  const status = dialog.getByRole('status')
+  const dir = 'dist/benchmark/' + (edge ? 'hardware' : 'software')
+  const day = await canvas.screenshot()
+  await dialog.getByRole('checkbox').check()
+  const night = await canvas.screenshot({ path: dir + '/night.png' })
+  expect(day.equals(night)).toBe(false)
+  await dialog.getByRole('combobox').selectOption('bloom')
+  await expect(status).toHaveText('已呈现 · 辉光')
+  expect((await canvas.screenshot({ path: dir + '/bloom.png' })).equals(night)).toBe(false)
+  await dialog.getByRole('combobox').selectOption('invalid')
+  await expect(status).toContainText('已恢复默认管线')
+  expect((await canvas.screenshot()).equals(night)).toBe(true)
+  await dialog.getByRole('checkbox').uncheck()
+  expect((await canvas.screenshot()).equals(day)).toBe(true)
+  await page.evaluate(() => globalThis.loseDevice())
+  await expect(page.getByTestId('benchmark')).toHaveAttribute('data-report', '')
+  await dialog.getByRole('button', { name: '开始回放' }).click()
+  await expect(status).toContainText('种子')
+  await expect(status).toHaveText('静止', { timeout: 10000 })
 })
 
 for (const [locale, title] of [

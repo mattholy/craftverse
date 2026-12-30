@@ -13,6 +13,9 @@ const canvas = ref<HTMLCanvasElement>()
 const status = shallowRef(msg('lighting.connecting'))
 const rows = shallowRef<ReturnType<typeof summarize>[]>([])
 const busy = ref(true)
+const night = ref(false)
+const effect = ref('off')
+const switching = ref(false)
 const report = ref('')
 let host: Scene | undefined
 let garden: Garden | undefined
@@ -20,6 +23,9 @@ let generation = 0
 const next = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
 function release() {
   generation++
+  night.value = false
+  effect.value = 'off'
+  switching.value = false
   host?.free()
   host = undefined
   garden?.free()
@@ -27,8 +33,49 @@ function release() {
 }
 function fail(error: unknown) {
   release()
+  report.value = ''
   busy.value = false
   status.value = failure(error)
+}
+
+function inspect() {
+  if (!host || !garden || !canvas.value) return
+  try {
+    host.shade(garden, night.value ? 0 : 720, true, true)
+    host.capture(canvas.value.width, canvas.value.height, 0)
+  } catch (error) {
+    fail(error)
+  }
+}
+async function toggle() {
+  const scene = host
+  if (!scene || switching.value) return
+  switching.value = true
+  try {
+    scene.clear_effect()
+    if (effect.value !== 'off') {
+      const bloom = await scene.prepare_effect(
+        JSON.stringify({
+          passes: [
+            { op: 'bloom', input: effect.value === 'invalid' ? 'hud' : 'color', output: 'glow' },
+          ],
+        }),
+      )
+      if (host !== scene) return bloom.free()
+      scene.set_effect(bloom)
+    }
+    status.value = msg(effect.value === 'off' ? 'lighting.ready' : 'lighting.withBloom')
+  } catch (error) {
+    if (host !== scene) return
+    effect.value = 'off'
+    scene.clear_effect()
+    status.value = msg('lighting.fallback', { reason: failure(error) })
+  } finally {
+    if (host === scene) {
+      switching.value = false
+      inspect()
+    }
+  }
 }
 
 async function run() {
@@ -116,6 +163,7 @@ async function run() {
     }
     const uploaded = rows.value.reduce((sum, row) => sum + row.uploaded, initialUpload)
     report.value = JSON.stringify({
+      receipt: JSON.parse(world.receipt()),
       sha: __SHA__,
       dirty: __DIRTY__,
       seed,
@@ -158,7 +206,24 @@ onBeforeUnmount(release)
         <small>{{ t('benchmark.long', { count: row.long }) }}</small>
       </div>
     </section>
-    <button :disabled="busy" @click="run">{{ t('benchmark.run') }}</button>
+    <footer>
+      <button :disabled="busy || switching" @click="run">{{ t('benchmark.run') }}</button>
+      <template v-if="report && !busy && host">
+        <label
+          ><input type="checkbox" v-model="night" :disabled="switching" @change="inspect" />{{
+            t('benchmark.night')
+          }}</label
+        >
+        <label
+          >{{ t('lighting.effects') }}
+          <select v-model="effect" :disabled="switching" @change="toggle">
+            <option value="off">{{ t('lighting.off') }}</option>
+            <option value="bloom">{{ t('lighting.bloom') }}</option>
+            <option value="invalid">{{ t('lighting.invalid') }}</option>
+          </select>
+        </label>
+      </template>
+    </footer>
   </div>
 </template>
 <style scoped>
@@ -194,8 +259,18 @@ small {
 span {
   margin: 0 12px 0 0;
 }
-button {
+footer {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  letter-spacing: normal;
   margin-bottom: 18px;
+}
+select {
+  background: #112032;
+  color: inherit;
+  padding: 6px;
 }
 button:disabled {
   opacity: 0.5;
