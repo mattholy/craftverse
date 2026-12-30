@@ -40,3 +40,11 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 宿主提供受信任的包命名空间和 JSON，整批冻结后才能创建世界。类型可以复用引擎提供的算法。群系按 `targets` 注入指定维度，也可由维度的 `biomes` 引用。匹配栖息环境与闭区间后，先取最高优先级，再按稳定 ID 顺序和正权重抽样。温度使用十分之一摄氏度，湿度和区域变化指数取 0–1000。水域深度为整柱水深，洞穴深度从地面向下计算。
 
 [注册测试](tests/catalog.rs) 包含外部维度、权重、乱序注册和多实例示例。当前为引擎数据接口。植被和资源字段只传递配方标识。浏览器装包、角色传送、动态流体和实机渲染尚待接入。
+
+## 通过包清单注册世界
+
+宿主把 `official_package(digest)` 和第三方包放入同一候选库，通过 `packs::Active::activate` 指定根包。纯数据 Mod 的 `data/worldgen.json` 使用上面的配方格式。指向其他包的群系、注入目标或维度类型必须在 manifest.json 中直接声明依赖，即使对方已经启用。配方里可选的 requires 也要在清单中声明。任何定义失败都会保留之前的启用集合、资源和目录。
+
+- [Sage](tests/fixtures/packs/sage/data/worldgen.json) 和 [Amber](tests/fixtures/packs/amber/data/worldgen.json) 同时向主世界 Land 注入群系。前者还注册新的高地维度类型。
+- [Trail 清单](tests/fixtures/packs/trail/manifest.json) 引用官方内容和 Sage。[模板](tests/fixtures/packs/trail/data/worldgen.json) 的 start 选择起始实例，spawn 可选，按 XYZ 指定脚部格。注册时检查脚部及上方一格在维度边界内。用 `Realm::start()` 取得实例及可选位置，宿主仍需按实际种子、区块和角色碰撞箱检查落点。
+- `cargo test --locked -p craftverse-content --test packs` 复验注册、回滚和存档摘要。运行 `pnpm test:replay` 比较两种包顺序下的锁定清单、起始位置和 136 个陆地采样结果。示例使用测试摘要，没有下载或安装文件。

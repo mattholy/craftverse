@@ -9,3 +9,16 @@ pub fn catalog() -> Catalog {
 
 #[cfg(target_arch = "wasm32")]
 mod browser;
+
+/// Supply the host-verified digest of the bundled content when mixing in extensions.
+pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
+    craftverse_engine::packs::Package {
+        source: "builtin:craftverse",
+        digest,
+        manifest: include_str!("../manifest.json"),
+        files: &[craftverse_engine::registry::Source {
+            path: "data/worldgen.json",
+            json: OFFICIAL.1,
+        }],
+    }
+}

@@ -81,7 +81,28 @@ async function replay(pkg, example) {
 }
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)
-assert.equal(atlas.native.length, 99)
+const [spawn, ...injections] = atlas.native.slice(99)
+assert.deepEqual(spawn.slice(0, 5), ['spawn', 'trail:ridge', '-7200', '58', '-16000'])
+assert.deepEqual(
+  JSON.parse(spawn[5]).packages.map((p) => p.id),
+  ['craftverse', 'amber', 'sage', 'trail'],
+)
+assert.equal(injections.length, 136)
+assert.equal(
+  injections.filter(
+    ([tag, , , id, material]) =>
+      tag === 'injection' && id === 'sage:meadow' && material === 'Grass',
+  ).length,
+  96,
+)
+assert.equal(
+  injections.filter(
+    ([tag, , , id, material]) =>
+      tag === 'injection' && id === 'amber:steppe' && material === 'Clay',
+  ).length,
+  40,
+)
+console.log('Native and WASM agree on pack lock, spawn and 136 land samples in both input orders')
 assert.deepEqual(
   atlas.native.slice(95, 98).map((row) => row.slice(0, 3)),
   [

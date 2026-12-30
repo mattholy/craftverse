@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "type": "mod",
+  "id": "sage",
+  "name": "Sage",
+  "version": "1.0.0",
+  "dependencies": { "craftverse": "^0.1.0" }
+}

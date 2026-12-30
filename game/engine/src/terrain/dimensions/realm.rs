@@ -16,6 +16,8 @@ pub struct Scope {
 /// The lifetime pins a single frozen catalog even if the host installs new packs.
 pub struct Realm<'a> {
     instances: BTreeMap<StableId, Dimension<'a>>,
+    start: StableId,
+    spawn: Option<crate::coords::Block>,
 }
 
 pub struct Dimension<'a> {
@@ -34,17 +36,20 @@ impl<'a> Realm<'a> {
         template: &str,
         base: Generator,
     ) -> Result<Self, String> {
-        let specs = &catalog
-            .template(template)
-            .ok_or("unknown template")?
-            .instances;
+        let recipe = catalog.template(template).ok_or("unknown template")?;
         let mut realm = Self {
             instances: BTreeMap::new(),
+            start: recipe.start.clone(),
+            spawn: recipe.spawn.map(crate::coords::Block),
         };
-        for spec in specs {
+        for spec in &recipe.instances {
             realm.insert(world.clone(), catalog, spec, base)?;
         }
         Ok(realm)
+    }
+
+    pub fn start(&self) -> (&Dimension<'a>, Option<crate::coords::Block>) {
+        (&self.instances[&self.start], self.spawn)
     }
 
     fn insert(

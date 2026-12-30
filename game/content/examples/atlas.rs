@@ -5,6 +5,8 @@ use craftverse_engine::{
 };
 use std::{collections::BTreeSet, fmt::Write};
 
+#[path = "../tests/fixtures/packs/mod.rs"]
+mod packs;
 #[path = "atlas/save.rs"]
 mod save;
 
@@ -73,6 +75,7 @@ fn atlas() -> String {
         natural.union(&presets).copied().collect()
     );
     save::replay(&catalog, &mut output);
+    packs::replay(&mut output);
     output
 }
 

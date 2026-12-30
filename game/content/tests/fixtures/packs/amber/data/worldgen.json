@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "biomes": [
+    {
+      "id": "amber:steppe",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "priority": 255,
+      "weight": 1,
+      "surface": "Clay"
+    }
+  ]
+}

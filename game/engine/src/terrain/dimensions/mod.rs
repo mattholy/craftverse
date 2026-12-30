@@ -79,6 +79,9 @@ pub struct Instance {
 pub struct Template {
     pub id: StableId,
     pub start: StableId,
+    /// Optional feet position in the starting instance. Omit for host-selected spawns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spawn: Option<[i64; 3]>,
     pub instances: Vec<Instance>,
 }
 
@@ -109,11 +112,47 @@ impl Catalog {
     pub fn freeze<'a>(
         sources: impl IntoIterator<Item = (&'a str, &'a str)>,
     ) -> Result<Self, String> {
+        Self::freeze_sources(sources.into_iter().map(|(ns, json)| (ns, json, None)))
+    }
+
+    pub(crate) fn freeze_packs<'a>(
+        sources: impl IntoIterator<Item = (&'a crate::packs::Manifest, &'a str)>,
+    ) -> Result<Self, String> {
+        Self::freeze_sources(
+            sources
+                .into_iter()
+                .map(|(m, json)| (m.id.as_str(), json, Some(m))),
+        )
+    }
+
+    fn freeze_sources<'a>(
+        sources: impl IntoIterator<Item = (&'a str, &'a str, Option<&'a crate::packs::Manifest>)>,
+    ) -> Result<Self, String> {
         let mut result = Self::default();
         let mut pending = BTreeMap::new();
-        for (ns, json) in sources {
+        for (ns, json, manifest) in sources {
             StableId::try_from(format!("{ns}:package"))?;
             let pack: Package = serde_json::from_str(json).map_err(|e| format!("{ns}: {e}"))?;
+            if let Some(manifest) = manifest {
+                // A coincidentally enabled package must not satisfy an undeclared reference.
+                let declared = |name: &str| manifest.dependencies.contains_key(name);
+                let foreign = pack
+                    .biomes
+                    .iter()
+                    .flat_map(|b| &b.targets)
+                    .chain(pack.dimensions.iter().flat_map(|d| &d.biomes))
+                    .chain(
+                        pack.templates
+                            .iter()
+                            .flat_map(|t| t.instances.iter().map(|i| &i.dimension)),
+                    )
+                    .map(|id| id.as_str().split_once(':').unwrap().0);
+                if pack.requires.iter().any(|dep| !declared(dep))
+                    || foreign.into_iter().any(|dep| dep != ns && !declared(dep))
+                {
+                    return Err(format!("undeclared world dependency in {ns}"));
+                }
+            }
             if pack.version == 0 || pending.insert(ns, pack).is_some() {
                 return Err(format!("invalid or duplicate package {ns}"));
             }
@@ -189,13 +228,21 @@ impl Catalog {
                 return Err(format!("missing biome in {}", d.id.as_str()));
             }
         }
-        if result
-            .templates
-            .values()
-            .flat_map(|t| &t.instances)
-            .any(|i| !result.dimensions.contains_key(&i.dimension))
-        {
-            return Err("missing dimension".into());
+        for template in result.templates.values() {
+            for instance in &template.instances {
+                let kind = result
+                    .dimensions
+                    .get(&instance.dimension)
+                    .ok_or("missing dimension")?;
+                if instance.id == template.start
+                    && let Some([_, feet, _]) = template.spawn
+                {
+                    let [min, end] = kind.bounds;
+                    if feet < min || feet.checked_add(1).is_none_or(|head| head >= end) {
+                        return Err("spawn outside starting dimension".into());
+                    }
+                }
+            }
         }
         Ok(result)
     }

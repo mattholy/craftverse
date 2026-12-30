@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "biomes": [
+    {
+      "id": "sage:meadow",
+      "targets": ["craftverse:surface"],
+      "habitat": "Land",
+      "priority": 255,
+      "weight": 2,
+      "surface": "Grass"
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "sage:uplands",
+      "algorithm": "Terrain",
+      "bounds": [-1024, 3072],
+      "biomes": ["sage:meadow", "craftverse:blossom"]
+    }
+  ]
+}

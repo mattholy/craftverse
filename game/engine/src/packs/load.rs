@@ -3,6 +3,7 @@ use super::{
     resolve::{Candidate, select},
 };
 use crate::registry::{RegistrationError, Registry, Source, valid_name};
+use crate::terrain::dimensions::Catalog;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -13,6 +14,7 @@ pub enum LoadError {
     ScriptUnsupported(String),
     InvalidFile { pack: String, path: String },
     Register(RegistrationError),
+    World(String),
 }
 
 /// The old selection stays live until a complete replacement has succeeded.
@@ -20,6 +22,7 @@ pub struct Active {
     lock: Lock,
     registry: Registry,
     layers: Layers,
+    catalog: Catalog,
 }
 
 impl Default for Active {
@@ -32,6 +35,7 @@ impl Default for Active {
             },
             registry: Registry::default(),
             layers: Layers::default(),
+            catalog: Catalog::default(),
         }
     }
 }
@@ -44,6 +48,9 @@ impl Active {
         &self.registry
     }
 
+    pub fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
     pub fn layers(&self) -> &Layers {
         &self.layers
     }
@@ -95,6 +102,15 @@ impl Active {
         }
         let files = plan.iter().map(validate).collect::<Result<Vec<_>, _>>()?;
         let layers = Layers::build(&plan, profile)?;
+        let catalog = Catalog::freeze_packs(plan.iter().filter_map(|item| {
+            let file = item
+                .record
+                .files
+                .iter()
+                .find(|file| file.path == "data/worldgen.json")?;
+            Some((&item.manifest, file.json))
+        }))
+        .map_err(LoadError::World)?;
         let mut registry = Registry::default();
         for (item, blocks) in plan.into_iter().zip(files) {
             if matches!(item.manifest.kind, Kind::Mod { .. }) {
@@ -107,6 +123,7 @@ impl Active {
             lock,
             registry,
             layers,
+            catalog,
         };
         Ok(())
     }
@@ -121,7 +138,8 @@ fn validate<'a>(item: &Candidate<'a>) -> Result<Vec<Source<'a>>, LoadError> {
     let mut blocks = Vec::new();
     for &file in item.record.files {
         let allowed = match (&pack.kind, file.path) {
-            (Kind::Mod { .. } | Kind::Resource {}, "assets/textures.json")
+            (Kind::Mod { .. }, "data/worldgen.json")
+            | (Kind::Mod { .. } | Kind::Resource {}, "assets/textures.json")
             | (Kind::Mod { .. } | Kind::Modpack {}, "config.json")
             | (Kind::Shader { .. }, "effects.json") => true,
             (Kind::Mod { .. }, path)
