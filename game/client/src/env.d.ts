@@ -27,6 +27,7 @@ declare module '*/generated/gpu.js' {
   export class Play {
     static spawn(seed: bigint, creative: boolean, peak: boolean): Play
     recipe(): string
+    check_realm(world: string, catalog: string, bytes: Uint8Array): boolean
     player(): string
     region(key: string): string | undefined
     take_regions(): string[]

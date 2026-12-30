@@ -25,6 +25,29 @@ impl Play {
         self.generator.manifest().unwrap()
     }
 
+    /// Check the optional full engine archive against this world before opening
+    /// the surface journal. Leave the original bytes intact for the realm host.
+    pub fn check_realm(&self, world: &str, catalog: &str, bytes: &[u8]) -> bool {
+        use craftverse_engine::{
+            save::{Archive, Error},
+            terrain::dimensions::Catalog,
+        };
+        let Ok(catalog) = Catalog::freeze([("craftverse", catalog)]) else {
+            return false;
+        };
+        let Ok(archive) = Archive::read(bytes, &catalog, &[]) else {
+            return false;
+        };
+        let key = format!("local:w{}", world.replace('-', ""));
+        archive.manifest().world.as_str() == key
+            && archive.manifest().generator() == Ok(self.generator)
+            && archive
+                .restore(&catalog, &Registry::default(), |_, _, _| {
+                    Err(Error::Invalid)
+                })
+                .is_ok()
+    }
+
     pub fn player(&self) -> String {
         let (base, offset) = self.actor.body.origin();
         serde_json::to_string(&Body {

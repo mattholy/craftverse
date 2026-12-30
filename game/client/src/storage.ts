@@ -54,7 +54,7 @@ export function parseSave(raw: string, world: World) {
     !Object.keys(save.records).length ||
     Object.entries(save.records).some(
       ([key, hash]) =>
-        !/^(surface\/-?\d+\/-?\d+|player\/(local|[a-zA-Z0-9_-]{43}))$/.test(key) ||
+        !/^(realm|surface\/-?\d+\/-?\d+|player\/(local|[a-zA-Z0-9_-]{43}))$/.test(key) ||
         typeof hash !== 'string' ||
         !/^[0-9a-f]{64}$/.test(hash),
     )
@@ -102,7 +102,9 @@ export async function commit({ dir, world, base, recipe, changes }: Batch) {
       records[key] = hash
     }
     const next = { revision: base.revision + 1, recipe, records }
-    await write(dir, fileName(id), manifest(world, next))
+    const header = manifest(world, next)
+    parseSave(header, world)
+    await write(dir, fileName(id), header)
     for (const hash of retired) await dir.removeEntry(recordName(id, hash)).catch(() => {})
     return next
   })

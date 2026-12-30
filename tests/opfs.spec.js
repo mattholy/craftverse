@@ -1,13 +1,20 @@
+import { execFileSync } from 'node:child_process'
 import { test, expect, chromium } from '@playwright/test'
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simulateLock } from './play-helpers.js'
 
-const args = ['--enable-unsafe-webgpu', '--use-angle=swiftshader']
-test.use({ launchOptions: { args } })
+const launchOptions = process.env.CV_EDGE
+  ? { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] }
+  : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] }
+test.use({ launchOptions })
 async function session(path, baseURL, run) {
-  const context = await chromium.launchPersistentContext(path, { baseURL, locale: 'zh-CN', args })
+  const context = await chromium.launchPersistentContext(path, {
+    baseURL,
+    locale: 'zh-CN',
+    ...launchOptions,
+  })
   try {
     const page = context.pages()[0]
     await simulateLock(page)
@@ -290,4 +297,188 @@ test('manual save restores both sides of a chunk seam, camera and custom hotbar'
   expect(regions).toHaveLength(2)
   for (const hit of hits)
     expect(regions.flat()).toContainEqual([hit.split(',').slice(0, 3).map(Number), null])
+})
+
+// Exercise the exact Worker emitted by Vite with the engine's optional full
+// archive, then check the live journal and the decoded Rust session separately.
+async function header(page, name) {
+  return page.evaluate(async (name) => {
+    const dir = await navigator.storage.getDirectory()
+    for await (const [file, handle] of dir.entries()) {
+      if (!file.endsWith('.json')) continue
+      const world = JSON.parse(await (await handle.getFile()).text())
+      if (world.name === name) return world
+    }
+    throw new Error()
+  }, name)
+}
+function probe(mode, id, slot, input) {
+  return execFileSync(
+    'cargo',
+    [
+      'run',
+      '--quiet',
+      '--locked',
+      '-p',
+      'craftverse-content',
+      '--example',
+      'opfs_probe',
+      '--',
+      mode,
+      id,
+      String(slot),
+    ],
+    { input },
+  )
+}
+async function publishRealm(page, workerUrl, world, realm) {
+  const next = await page.evaluate(
+    async ({ workerUrl, world, realm }) => {
+      const worker = new globalThis.Worker(workerUrl, { type: 'module' })
+      const dir = await navigator.storage.getDirectory()
+      try {
+        return await new Promise((resolve, reject) => {
+          worker.onmessage = (e) => resolve(e.data)
+          worker.onerror = reject
+          worker.postMessage({
+            world,
+            dir,
+            base: world.save,
+            recipe: world.save.recipe,
+            changes: { realm },
+          })
+        })
+      } finally {
+        worker.terminate()
+      }
+    },
+    { workerUrl, world, realm },
+  )
+  expect(next.revision).toBe(world.save.revision + 1)
+}
+test('same seed, distinct live players and three official dimensions per OPFS world', async ({
+  baseURL,
+}) => {
+  test.setTimeout(120000)
+  const profile = mkdtempDisposableSync(join(tmpdir(), 'cv-realms-'))
+  const names = ['Ochre', 'Indigo']
+  const saved = []
+  let workerUrl
+  try {
+    await session(profile.path, baseURL, async (page) => {
+      page.on('worker', (worker) => {
+        if (worker.url().includes('save.worker')) workerUrl = worker.url()
+      })
+      for (const [slot, name] of names.entries()) {
+        await create(page, name, '42')
+        const canvas = await enter(page, name)
+        const origin = await state(canvas)
+        if (slot) expect(origin).toEqual(saved[0].origin)
+        await canvas.click()
+        await page.keyboard.press(slot ? '9' : '8')
+        await page.mouse.click(640, 360, { button: slot ? 'right' : 'left' })
+        await expect(canvas).toHaveAttribute('data-edits', '1')
+        await page.keyboard.press('f')
+        await expect(canvas).toHaveAttribute('data-flying', 'true')
+        if (slot) {
+          await page.keyboard.down('Space')
+          await expect.poll(async () => (await state(canvas))[0]).not.toBe(origin[0])
+          await page.keyboard.up('Space')
+        }
+        await page.keyboard.press('Escape')
+        const result = await state(canvas)
+        await leave(page)
+        const world = await header(page, name)
+        const realm = probe('write', world.id, slot).toString('base64')
+        saved.push({ origin, result, id: world.id, realm })
+        await publishRealm(page, workerUrl, world, realm)
+      }
+    })
+    expect(saved[0].id).not.toBe(saved[1].id)
+    expect(saved[0].result[0]).not.toBe(saved[1].result[0])
+    await session(profile.path, baseURL, async (page) => {
+      for (const slot of [1, 0]) {
+        const name = names[slot]
+        const canvas = await enter(page, name)
+        await expect.poll(() => state(canvas)).toEqual(saved[slot].result)
+        await expect(page.locator('.hotbar [aria-current=true]')).toHaveText(slot ? '9' : '8')
+        await page.keyboard.press('3')
+        await leave(page)
+        const world = await header(page, name)
+        expect(world.id).toBe(saved[slot].id)
+        const realm = await page.evaluate(async (world) => {
+          const dir = await navigator.storage.getDirectory()
+          const file = await dir.getFileHandle(
+            'craftverse-' + world.id + '-' + world.save.records.realm + '.dat',
+          )
+          return (await file.getFile()).text()
+        }, world)
+        expect(realm).toEqual(saved[slot].realm)
+        probe('read', world.id, slot, Buffer.from(realm, 'base64'))
+      }
+      // Even with a fresh file digest, a different world's embedded ID is invalid.
+      await publishRealm(page, workerUrl, await header(page, names[0]), saved[1].realm)
+      await page.locator('li').filter({ hasText: names[0] }).getByText('进入').click()
+      await expect(page.getByRole('alert')).toContainText('无法打开世界')
+      await leave(page)
+      await enter(page, names[1])
+    })
+  } finally {
+    profile.remove()
+  }
+})
+
+test('same-name local identities share edits but keep separate hotbars and positions', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await simulateLock(page)
+  await page.goto('./')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  async function identity() {
+    await button('创建身份').click()
+    await page.getByLabel('昵称').fill('River')
+    await page.getByLabel('本地口令').fill('opfs fixture only')
+    await page.getByLabel('确认口令').fill('opfs fixture only')
+    await button('保存').click()
+    await expect(page.locator('.card')).toContainText('River')
+    await button('返回').click()
+  }
+  await button('本地身份').click()
+  await identity()
+  await create(page, 'Shared', '42')
+  const first = await enter(page, 'Shared')
+  const start = await state(first)
+  await first.click()
+  await page.keyboard.press('9')
+  await page.mouse.click(640, 360, { button: 'right' })
+  await expect(first).toHaveAttribute('data-edits', '1')
+  const edited = await state(first)
+  expect(edited[1]).not.toBe(start[1])
+  await page.keyboard.press('f')
+  await page.keyboard.down('Space')
+  await expect.poll(async () => (await state(first))[0]).not.toBe(start[0])
+  await page.keyboard.up('Space')
+  await page.keyboard.press('Escape')
+  const saved = await state(first)
+  await leave(page)
+  const menu = page.getByRole('button', { name: /身份 · River/ })
+  await menu.click()
+  await identity()
+  const second = await enter(page, 'Shared')
+  await expect.poll(() => state(second)).toEqual(edited)
+  await expect(page.locator('.hotbar strong')).toHaveText('草方块')
+  await page.keyboard.press('2')
+  await leave(page)
+  await menu.click()
+  await button('切换').click()
+  await button('返回').click()
+  const original = await enter(page, 'Shared')
+  await expect.poll(() => state(original)).toEqual(saved)
+  await expect(page.locator('.hotbar strong')).toHaveText('灯')
+  await leave(page)
+  const { save } = await header(page, 'Shared')
+  const keys = Object.keys(save.records).filter((k) => k.startsWith('player/'))
+  expect(keys).toHaveLength(2)
+  for (const k of keys) expect(k).toMatch(/^player\/[A-Za-z0-9_-]{43}$/)
 })
