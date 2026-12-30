@@ -22,7 +22,7 @@ pub struct Prediction {
     sent: u64,
     processed: u64,
     latest: Option<(u64, u64)>,
-    pending: VecDeque<(u64, [i16; 2])>,
+    pending: VecDeque<(u64, u64, [i16; 2])>,
 }
 impl Prediction {
     pub fn bind(&mut self, session: u64, scope: Scope, entity: u64, position: [i64; 2]) {
@@ -31,6 +31,14 @@ impl Prediction {
             position,
             ..Self::default()
         }
+    }
+    pub fn start(&mut self, ready: Frame, entity: u64) -> Result<(), Fault> {
+        let Message::Ready { position, tick, .. } = ready.message else {
+            return Err(Fault::Invalid);
+        };
+        self.bind(ready.session, ready.scope, entity, position);
+        self.latest = Some((tick, tick));
+        Ok(())
     }
     pub fn disconnect(&mut self) {
         *self = Self::default()
@@ -44,12 +52,14 @@ impl Prediction {
             return Err(Fault::Limit);
         }
         self.sent = self.sent.checked_add(1).ok_or(Fault::Limit)?;
-        self.pending.push_back((self.sent, movement));
+        let seen_tick = self.latest.map_or(0, |(_, t)| t);
+        self.pending.push_back((self.sent, seen_tick, movement));
         self.position = step(self.position, movement);
         Ok(Frame::new(
             session,
             scope,
             Message::Input {
+                seen_tick,
                 sequence: self.sent,
                 movement,
             },
@@ -78,15 +88,16 @@ impl Prediction {
         }
         self.latest = Some((sequence, tick));
         self.processed = processed;
-        while self
-            .pending
-            .front()
-            .is_some_and(|(seq, _)| *seq <= processed)
-        {
+        while self.pending.front().is_some_and(|(seq, seen, _)| {
+            *seq <= processed || tick.saturating_sub(*seen) > super::MAX_INPUT_AGE
+        }) {
             self.pending.pop_front();
         }
         let before = self.position;
-        self.position = self.pending.iter().fold(position, |p, (_, m)| step(p, *m));
+        self.position = self
+            .pending
+            .iter()
+            .fold(position, |p, (_, _, m)| step(p, *m));
         Ok(before)
     }
 }

@@ -1,5 +1,7 @@
 #[path = "auth.rs"]
 mod auth;
+#[path = "limits.rs"]
+mod limits;
 use super::*;
 pub use auth::*;
 use std::collections::BTreeMap;
@@ -19,6 +21,8 @@ impl Session {
 
 #[derive(Default)]
 struct Role {
+    budget: limits::Budget,
+    motion: limits::Motion,
     destination: Option<u32>,
     active: u64,
     last_admitted: u64,
@@ -27,9 +31,18 @@ struct Role {
     receipts: BTreeMap<u64, (Action, Frame)>,
 }
 
+impl Role {
+    fn rebind(&mut self, number: u64) {
+        self.active = number;
+        self.last_admitted = number;
+        self.destination = None;
+        self.motion = limits::Motion::at(self.motion.position);
+    }
+}
 /// One authoritative world. The sample container holds one type of material.
 /// The network adapter supplies an admitted connection, never a player from a command.
 pub struct Authority {
+    tick: u64,
     host: [u8; 32],
     world: u64,
     last: u64,
@@ -52,6 +65,7 @@ impl Authority {
             stocks: BTreeMap::from([(0, stock)]),
             packs,
             registry,
+            tick: 0,
             last: 0,
             roles: BTreeMap::new(),
         }
@@ -61,6 +75,20 @@ impl Authority {
     }
     pub fn stock(&self) -> u32 {
         self.stocks[&0]
+    }
+    /// Reliable baseline for a new connection, including the command high-water mark.
+    pub fn ready(&self, s: Session) -> Result<Frame, Fault> {
+        let r = self.role(s)?;
+        Ok(Frame::new(
+            s.number,
+            r.scope,
+            Message::Ready {
+                last_command: r.receipts.last_key_value().map(|(&id, _)| id),
+                tick: self.tick,
+                inventory: r.inventory,
+                position: r.motion.position,
+            },
+        ))
     }
     pub fn inventory(&self, s: Session) -> Result<u32, Fault> {
         Ok(self.role(s)?.inventory)
@@ -86,7 +114,8 @@ impl Authority {
     #[cfg(test)]
     fn admit(&mut self, key: Key) -> Result<Session, Fault> {
         let s = self.reserve(key)?;
-        self.roles.entry(key).or_default().active = s.number;
+        let r = self.roles.entry(key).or_default();
+        r.rebind(s.number);
         Ok(s)
     }
     fn reserve(&mut self, key: Key) -> Result<Session, Fault> {
@@ -113,6 +142,10 @@ impl Authority {
             return Err(Fault::Invalid);
         };
         let role = self.roles.get_mut(&s.key).unwrap();
+        if role.budget.commands >= 8 {
+            return Err(Fault::Limit);
+        }
+        role.budget.commands += 1;
         if frame.scope != role.scope {
             return Err(Fault::Stale);
         }
@@ -123,8 +156,17 @@ impl Authority {
             return Ok(Frame::new(s.number, reply.scope, reply.message));
         }
 
+        // Reliable ordered commands use monotonic IDs across reconnects.
+        // Retired IDs must never become executable again.
+        if role
+            .receipts
+            .last_key_value()
+            .is_some_and(|(&last, _)| id <= last)
+        {
+            return Err(Fault::Stale);
+        }
         if role.receipts.len() >= 4096 {
-            return Err(Fault::Limit);
+            role.receipts.pop_first();
         }
         let stock = self.stocks.entry(role.scope.dimension).or_default();
         let moved = match action {
@@ -136,6 +178,7 @@ impl Authority {
                     generation: role.scope.generation.checked_add(1).ok_or(Fault::Limit)?,
                 };
                 role.destination = None;
+                role.motion = limits::Motion::default();
                 true
             }
             Action::Travel(_) => false,
@@ -171,6 +214,42 @@ fn transfer(from: &mut u32, to: &mut u32, n: u16) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retired_commands_never_become_new() {
+        let mut h = Authority::new(1, 5000, [1; 32], [2; 32], [3; 32]);
+        let s = h.admit(identity::fixture(7)).unwrap();
+        let take = |id| {
+            Frame::new(
+                s.number,
+                Scope::default(),
+                Message::Command {
+                    id,
+                    action: Action::Take(1),
+                },
+            )
+        };
+        for id in 1..=4097 {
+            h.advance_tick().unwrap();
+            h.execute(s, take(id)).unwrap();
+        }
+        assert_eq!(h.execute(s, take(1)), Err(Fault::Stale));
+        assert_eq!(
+            h.execute(s, take(2)).unwrap().message,
+            Message::Ack {
+                id: 2,
+                inventory: 2
+            }
+        );
+        assert!(matches!(
+            h.ready(s).unwrap().message,
+            Message::Ready {
+                last_command: Some(4097),
+                inventory: 4097,
+                ..
+            }
+        ));
+        assert_eq!(h.stock(), 903);
+    }
     #[test]
     fn contested_item_and_lost_ack() {
         let mut host = Authority::new(1, 1, [3; 32], [2; 32], [3; 32]);

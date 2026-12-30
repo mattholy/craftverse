@@ -39,6 +39,12 @@ pub enum Fault {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub enum Message {
+    Ready {
+        last_command: Option<u64>,
+        tick: u64,
+        inventory: u32,
+        position: [i64; 2],
+    },
     Challenge {
         host: [u8; 32],
         world: u64,
@@ -58,6 +64,7 @@ pub enum Message {
         action: Action,
     },
     Input {
+        seen_tick: u64,
         sequence: u64,
         movement: [i16; 2],
     },

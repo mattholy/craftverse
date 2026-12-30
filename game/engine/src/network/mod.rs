@@ -17,3 +17,5 @@ mod prediction;
 pub use prediction::*;
 mod interpolation;
 pub use interpolation::*;
+
+const MAX_INPUT_AGE: u64 = 12;

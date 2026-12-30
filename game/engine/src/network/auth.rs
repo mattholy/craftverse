@@ -96,9 +96,7 @@ impl Authority {
         if role.last_admitted >= session.number || (!takeover && role.active != 0) {
             return Err(Fault::Conflict);
         }
-        role.destination = None;
-        role.active = session.number;
-        role.last_admitted = session.number;
+        role.rebind(session.number);
         Ok(session)
     }
 }

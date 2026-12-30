@@ -58,6 +58,30 @@ fn run_host(adapter: impl Transport) -> Vec<u8> {
         trace.extend(bytes);
     }
     assert_eq!((host.stock(), host.inventory(user)), (1, Ok(1)));
+    let mut prediction = Prediction::default();
+    let ready = host.ready(user).unwrap();
+    trace.extend(ready.encode());
+    prediction.start(ready, 1).unwrap();
+    let first = prediction.predict([1, 0]).unwrap();
+    let second = prediction.predict([0, 2]).unwrap();
+    let mut link = Link::new(1200, 2, 4).unwrap();
+    link.send(
+        0,
+        first,
+        Delivery {
+            loss: true,
+            ..Delivery::default()
+        },
+    )
+    .unwrap();
+    link.send(0, second, Delivery::default()).unwrap();
+    host.input(user, link.poll(0).unwrap().unwrap()).unwrap();
+    assert!(link.poll(0).is_none());
+    host.advance_tick().unwrap();
+    let snap = host.snapshot(user, 1).unwrap();
+    assert_eq!(prediction.reconcile(snap), Ok([1, 2]));
+    assert_eq!(prediction.position(), [0, 2]);
+    trace.extend(snap.encode());
     host.allow_travel(user, 9).unwrap();
     let travel = Frame::new(
         user.number(),
@@ -134,6 +158,7 @@ fn replay() -> Vec<u8> {
             action: Action::Take(1),
         },
         Input {
+            seen_tick: 0,
             sequence: 1,
             movement: [-1, 1],
         },
