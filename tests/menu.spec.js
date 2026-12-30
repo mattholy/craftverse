@@ -171,6 +171,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await press(-1)
   await press(13)
   await press(13)
+  await press(13)
   await press(1)
   await expect(enter).toBeVisible()
   await page.keyboard.press('Tab')

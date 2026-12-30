@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, watch, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
@@ -107,7 +107,15 @@ function ownsMouse() {
   return document.pointerLockElement === canvas.value
 }
 async function capture() {
-  if (inventory.value || stage.value !== 'playing' || signal.aborted || ownsMouse()) return
+  if (
+    exiting.value ||
+    error.value ||
+    inventory.value ||
+    stage.value !== 'playing' ||
+    signal.aborted ||
+    ownsMouse()
+  )
+    return
   if (paused.value) resume()
   lockError.value = false
   try {
@@ -179,7 +187,7 @@ function pause() {
   stop()
 }
 function resume() {
-  if (signal.aborted || exiting.value) return
+  if (signal.aborted || error.value || exiting.value) return
   inventory.value = false
   paused.value = false
   controls.suspend()
@@ -208,7 +216,13 @@ function release() {
 }
 function fail(e: unknown) {
   if (signal.aborted) return
-  release()
+  if (stage.value === 'playing') {
+    // A lost device must not take the unsaved CPU journal with it.
+    inventory.value = false
+    pause()
+    scene?.free()
+    scene = undefined
+  } else release()
   error.value = failure(e)
 }
 function draw() {
@@ -234,22 +248,32 @@ function draw() {
     fail(e)
   }
 }
-async function leave() {
-  if (exiting.value) return
+watch(saveStatus, (status) => {
+  if (status === 'failed') {
+    inventory.value = false
+    pause()
+  }
+})
+async function save(exit: boolean) {
+  if (exiting.value) return false
   if (host && saves && stage.value === 'playing') {
+    inventory.value = false
     pause()
     exiting.value = true
     try {
       // Finish an in-flight autosave, then flush any input it did not include.
       do {
-        if (!(await saves.save())) return
+        if (!(await saves.save())) return false
       } while (saves.status.value === 'dirty' && !signal.aborted)
     } finally {
       exiting.value = false
     }
   }
-  emit('leave')
+  if (exit) emit('leave')
+  return true
 }
+const leave = () => save(true)
+defineExpose({ leave })
 async function load() {
   timer = window.setTimeout(() => fail('cv:timeout'), 20000)
   try {
@@ -320,6 +344,16 @@ onMounted(() => {
     },
     { signal },
   )
+  window.addEventListener(
+    'beforeunload',
+    (e) => {
+      if (saveStatus.value && saveStatus.value !== 'saved') {
+        e.preventDefault()
+        e.returnValue = true
+      }
+    },
+    { signal },
+  )
   window.addEventListener('pagehide', leave, { signal })
   window.addEventListener('cv-pause', toggle, { signal })
   window.addEventListener('blur', pause, { signal })
@@ -327,7 +361,10 @@ onMounted(() => {
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden) pause()
+      if (document.hidden) {
+        pause()
+        if (saveStatus.value === 'dirty') void saves?.save()
+      }
     },
     { signal },
   )
@@ -408,20 +445,28 @@ onBeforeUnmount(() => {
       <strong>{{ world.name }}</strong>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
+      <p v-if="saveStatus === 'failed'" role="alert">{{ t('play.saveFailed') }}</p>
+      <p v-else-if="saveStatus" aria-live="polite" :data-save="saveStatus">
+        {{ t(`play.${saveStatus}`) }}
+      </p>
       <template v-if="!error && stage === 'playing'">
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
-        <p v-if="saveStatus === 'failed'" role="alert">{{ t('play.saveFailed') }}</p>
-        <p v-else-if="saveStatus" aria-live="polite" :data-save="saveStatus">
-          {{ t(`play.${saveStatus}`) }}
-        </p>
         <button class="quiet" :disabled="exiting" @click="toggle">
           {{ t(paused ? 'settings.resume' : 'settings.pause') }}
         </button>
       </template>
+      <button
+        v-if="stage === 'playing'"
+        class="quiet"
+        :disabled="exiting || saveStatus === 'saving'"
+        @click="save(false)"
+      >
+        {{ t(saveStatus === 'failed' ? 'play.retry' : 'play.save') }}
+      </button>
       <button :disabled="exiting" @click="leave">
-        {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
+        {{ t(stage === 'playing' ? 'play.exit' : error ? 'menu.exit' : 'menu.cancel') }}
       </button>
     </template>
   </div>

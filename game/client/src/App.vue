@@ -15,6 +15,7 @@ import type { ActionInput } from './input'
 import { useBoot } from './boot'
 import { probe } from './probe'
 const world = shallowRef<World>()
+const session = shallowRef<InstanceType<typeof WorldSession>>()
 const settings = ref(preferences())
 const editing = ref(false)
 const managing = ref(false)
@@ -77,8 +78,13 @@ const panelActive = computed(
     materials.value ||
     lighting.value,
 )
-function syncPanel() {
-  if (location.hash.startsWith('#/') && location.hash !== '#/') world.value = undefined
+async function syncPanel() {
+  if (world.value && location.hash.startsWith('#/') && location.hash !== '#/') {
+    if (!(await session.value?.leave())) {
+      history.replaceState(null, '', '#/')
+      return
+    }
+  }
   benchmark.value = location.hash === '#/benchmark'
   inspecting.value = location.hash === '#/diagnostics'
   terrain.value = location.hash === '#/terrain'
@@ -109,6 +115,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 </script>
 <template>
   <WorldSession
+    ref="session"
     v-if="world"
     :settings="settings"
     :using-pad="usingPad"
