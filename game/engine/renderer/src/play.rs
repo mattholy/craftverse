@@ -39,6 +39,7 @@ fn body(feet: Block) -> Aabb {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    light: craftverse_engine::lighting::Lighting,
     landscape: view::Landscape,
     home: ChunkPos,
     window: window::Window,
@@ -83,6 +84,7 @@ impl Play {
         shapes.bind(ids[WATER], Shape::Empty);
         let mut host = Self {
             home: feet.into(),
+            light: Default::default(),
             landscape: Default::default(),
             window: Default::default(),
             generator,
@@ -161,8 +163,21 @@ impl Play {
         else {
             return false;
         };
-        for &p in commit.revisions.keys() {
-            self.landscape.changed(p);
+        self.landscape.edited(&commit);
+        self.light.apply(&self.world, &commit).unwrap();
+        for &block in commit.changes.keys() {
+            let s = block.split().0;
+            if self
+                .world
+                .chunk(block.into())
+                .unwrap()
+                .sections()
+                .any(|(y, _)| y == s.0[1])
+            {
+                self.light.activate(&self.world, s).unwrap();
+            } else {
+                self.light.deactivate(s);
+            }
         }
         for (&block, change) in &commit.changes {
             self.window

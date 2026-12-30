@@ -216,3 +216,58 @@ test('resolve elevated silhouettes from the foothills', async ({ page }) => {
     .toEqual(['0', '0'])
   await page.screenshot({ path: 'dist/play/foothills.png' })
 })
+test('a lamp tower crosses sections with live GPU uploads and returns to the original ground', async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await simulateLock(page)
+  const canvas = await start(page)
+  await canvas.click()
+  await page.keyboard.press('9')
+  await page.keyboard.press('f')
+  await expect(canvas).toHaveAttribute('data-flying', 'true')
+  await expect(canvas).toHaveAttribute('data-stream', '25,0,0,409600,25', { timeout: 30000 })
+  const result = await canvas.evaluate(async (el) => {
+    const frame = () => new Promise((r) => globalThis.requestAnimationFrame(r))
+    const key = (code, down) =>
+      globalThis.dispatchEvent(new globalThis.KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
+    const y = () => Number(el.dataset.eye.split(',')[1])
+    const surface = () => Number(el.dataset.target.split(',')[1])
+    globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementY: 600 }))
+    await frame()
+    await frame()
+    const base = y(),
+      ground = surface()
+    const uploads = []
+    async function edit(button) {
+      for (const type of ['mousedown', 'mouseup'])
+        el.dispatchEvent(new globalThis.MouseEvent(type, { button, bubbles: true }))
+      await frame()
+      uploads.push(Number(el.dataset.render.split(',')[1]))
+    }
+    key('Space', true)
+    for (let i = 0; i < 400 && surface() < ground + 18; i++) {
+      await frame()
+      if (y() - base > surface() - ground + 1.15) await edit(2)
+    }
+    key('Space', false)
+    const top = surface()
+    await edit(0)
+    key('ShiftLeft', true)
+    for (let i = 0; i < 400 && surface() > ground; i++) {
+      await frame()
+      if (y() - base < surface() - ground + 1.65) await edit(0)
+    }
+    key('ShiftLeft', false)
+    return {
+      height: top - ground,
+      delta: surface() - ground,
+      count: Number(el.dataset.edits),
+      uploads,
+    }
+  })
+  expect(result.height).toBe(18)
+  expect(result.delta).toBe(0)
+  expect(result.count).toBe(36)
+  expect(result.uploads.filter((n) => n > 0).length).toBeGreaterThan(30)
+})

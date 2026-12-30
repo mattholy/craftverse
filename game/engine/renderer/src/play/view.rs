@@ -2,6 +2,11 @@ use super::*;
 use craftverse_engine::mesh::{
     Face, FramePlan, Frustum, MeshCache, Pose, ViewPlanner, cull, screen_px,
 };
+use craftverse_engine::{
+    lighting::Light,
+    mesh::{Quad, section_mesh},
+    world::Commit,
+};
 
 pub type Patch = [f32; 9];
 const UPLOAD: usize = 1024 * 1024;
@@ -26,6 +31,7 @@ struct Tile {
     max: f32,
 }
 pub(super) struct Landscape {
+    lighting: BTreeMap<Section, Vec<Light>>,
     cache: MeshCache,
     sizes: BTreeMap<Section, usize>,
     planner: ViewPlanner,
@@ -36,6 +42,7 @@ pub(super) struct Landscape {
 impl Default for Landscape {
     fn default() -> Self {
         Self {
+            lighting: Default::default(),
             cache: MeshCache::new(),
             sizes: Default::default(),
             planner: ViewPlanner::new(UPLOAD),
@@ -46,6 +53,13 @@ impl Default for Landscape {
 }
 
 impl Landscape {
+    pub(super) fn edited(&mut self, edit: &Commit) {
+        self.cache.edited(edit);
+        for &pos in edit.revisions.keys() {
+            self.changed(pos);
+            self.far.remove(&pos);
+        }
+    }
     pub(super) fn changed(&mut self, p: ChunkPos) {
         for (dx, dz) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
             self.dirty.insert(ChunkPos(p.0 + dx, p.1 + dz));
@@ -73,6 +87,20 @@ fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: usize) -> Patch {
         span[0] as f32,
         span[1] as f32,
     ]
+}
+fn shaded(q: &Quad, light: Light) -> Patch {
+    let mut p = patch(
+        q.block.0,
+        q.face,
+        q.span,
+        q.surface.material.index() as usize,
+    );
+    let sky = 0.46 + 0.54 * f32::from(light.sky) / 15.;
+    let local = f32::from(light.local) / 15.;
+    for (v, warm) in p[4..7].iter_mut().zip([0.68, 0.43, 0.22]) {
+        *v = *v * sky + warm * local;
+    }
+    p
 }
 fn cuboid(out: &mut Vec<Patch>, min: [i64; 3], size: [i64; 3], material: usize, terrain: bool) {
     for face in Face::ALL {
@@ -136,13 +164,73 @@ impl Play {
             }
         }
         l.cache.retain(|s| l.sizes.contains_key(&s));
-        l.planner.retain(|s| l.sizes.contains_key(&s));
+        // Lighting can cross a section even when its geometry hasn't changed.
+        l.lighting.retain(|s, _| l.sizes.contains_key(s));
+        let mut relit = BTreeSet::new();
+        for &s in l.sizes.keys() {
+            let samples: Vec<_> = l
+                .cache
+                .quads(s)
+                .unwrap()
+                .iter()
+                .map(|q| {
+                    let mut sample = q
+                        .face
+                        .neighbor(q.block)
+                        .and_then(|b| self.light.get(b))
+                        .unwrap_or(Light { sky: 15, local: 0 });
+                    if let Some(state) = q.surface.state {
+                        sample.local = sample.local.max(state.brightness.level());
+                    }
+                    sample
+                })
+                .collect();
+            if l.lighting.get(&s) != Some(&samples) {
+                l.lighting.insert(s, samples);
+                relit.insert(s);
+            }
+        }
+        l.planner
+            .retain(|s| l.sizes.contains_key(&s) && !relit.contains(&s));
     }
 
     fn distant(&self, pos: ChunkPos, step: i64) -> (Tile, Vec<Patch>) {
         let mut out = Vec::new();
         let mut low = i64::MAX;
         let mut high = i64::MIN;
+        if step == 1 {
+            // Rebuild edited footprints from the same recipe and journal, including
+            // removed cells and unsupported spans that a height field would fill.
+            let sections = self.sections(pos, &self.columns(pos));
+            for (&y, section) in &sections {
+                let s = Section([pos.0, y, pos.1]);
+                let quads = section_mesh(s, section, |b| {
+                    let (other, local) = b.split();
+                    if ChunkPos::from(b) != pos {
+                        return None;
+                    }
+                    sections.get(&other.0[1])?.get(local)
+                });
+                for q in quads {
+                    low = low.min(q.block.0[1]);
+                    high = high.max((y + 1) * SIDE);
+                    out.push(patch(
+                        q.block.0,
+                        q.face,
+                        q.span,
+                        q.surface.material.index() as usize,
+                    ));
+                }
+            }
+            return (
+                Tile {
+                    step,
+                    min: low as f32,
+                    max: high as f32,
+                },
+                out,
+            );
+        }
         for dx in (0..SIDE).step_by(step as usize) {
             for dz in (0..SIDE).step_by(step as usize) {
                 let (x, z) = (pos.0 * SIDE + dx, pos.1 * SIDE + dz);
@@ -195,14 +283,8 @@ impl Play {
                 .quads(s)
                 .unwrap()
                 .iter()
-                .map(|q| {
-                    patch(
-                        q.block.0,
-                        q.face,
-                        q.span,
-                        q.surface.material.index() as usize,
-                    )
-                })
+                .zip(&l.lighting[&s])
+                .map(|(q, &light)| shaded(q, light))
                 .collect();
             output.upload.push((Key::Near(s), data));
         }
@@ -239,12 +321,21 @@ impl Play {
             let z = (pos.1 * SIDE) as f32;
             let distance = (x + 8. - pose.origin[0]).hypot(z + 8. - pose.origin[2]);
             let old = self.landscape.far.get(&pos).map(|t| t.step);
-            let step = stride(screen_px(16., distance, height as f32, pose.fov_y), old);
+            let step = if self.window.journal.contains_key(&pos) {
+                1
+            } else {
+                stride(screen_px(16., distance, height as f32, pose.fov_y), old)
+            };
             if old != Some(step) {
                 // Replace a whole footprint in a single upload; retain its old coverage until then.
                 if work < 12 && bytes >= 8192 {
                     let (tile, data) = self.distant(pos, step);
-                    bytes -= data.len() * size_of::<Patch>();
+                    let size = data.len() * size_of::<Patch>();
+                    if size > bytes {
+                        output.missing += 1;
+                        continue;
+                    }
+                    bytes -= size;
                     output.upload.push((Key::Far(pos), data));
                     self.landscape.far.insert(pos, tile);
                     work += 1;
@@ -254,7 +345,7 @@ impl Play {
             }
             if let Some(tile) = self.landscape.far.get(&pos) {
                 output.levels[match tile.step {
-                    4 => 0,
+                    1 | 4 => 0,
                     8 => 1,
                     _ => 2,
                 }] += 1;
@@ -302,4 +393,72 @@ fn whole_footprints_survive_level_changes_and_settle() {
         assert_eq!(frame.levels.iter().sum::<usize>(), 416);
         assert!(frame.upload.is_empty());
     }
+}
+
+#[test]
+fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
+    use craftverse_engine::lighting::Lighting;
+    let mut p = Play::new(42, true);
+    let start = p.actor.body;
+    let Block([x, y, z]) = start.origin().0;
+    let pos = p.home;
+    let check = |p: &Play| {
+        let active = p.loaded.iter().flat_map(|&pos| {
+            p.world
+                .chunk(pos)
+                .unwrap()
+                .sections()
+                .map(move |(y, _)| Section([pos.0, y, pos.1]))
+        });
+        let reference = Lighting::rebuild(&p.world, active).unwrap();
+        assert!(reference == p.light);
+    };
+    let look = |p: &Play| Pose {
+        origin: p.eye().try_into().unwrap(),
+        yaw: 0.,
+        pitch: -1.56,
+        fov_y: 70f32.to_radians(),
+        aspect: 16. / 9.,
+        near: 0.04,
+        far: 4096.,
+    };
+    let move_away = |p: &mut Play| {
+        p.actor.body = body(Block([x + SIDE * 3, y + 42, z]));
+        p.stream();
+        let frame = p.frame(look(p), 1080);
+        frame
+            .upload
+            .into_iter()
+            .find(|(k, _)| *k == Key::Far(pos))
+            .unwrap()
+            .1
+    };
+    while p.stream() {}
+    for _ in 0..40 {
+        p.frame(look(&p), 1080);
+    }
+    for i in 0..20 {
+        p.actor.body = body(Block([x, y + i + 2, z]));
+        assert!(p.edit(0., -1.56, true, 8));
+        let frame = p.frame(look(&p), 1080);
+        assert!(frame.upload.iter().any(|(k, _)| matches!(k, Key::Near(_))));
+    }
+    let built = move_away(&mut p);
+    assert!(
+        built
+            .iter()
+            .any(|q| q[0] == x as f32 && q[1] == (y + 19) as f32 && q[2] == z as f32)
+    );
+    check(&p);
+    p.actor.body = start;
+    while p.stream() {}
+    check(&p);
+    for i in (0..20).rev() {
+        p.actor.body = body(Block([x, y + i + 2, z]));
+        assert!(p.edit(0., -1.56, false, 8));
+        p.frame(look(&p), 1080);
+    }
+    check(&p);
+    let removed = move_away(&mut p);
+    assert!(!removed.iter().any(|q| q[1] >= (y + 19) as f32));
 }

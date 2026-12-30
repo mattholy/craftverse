@@ -38,6 +38,7 @@ impl Play {
         if self.world.phase(pos) == Phase::Dirty {
             self.world.begin_save(pos).unwrap().confirm();
         }
+        self.light.unload(pos);
         self.world.unload(pos).unwrap();
         self.loaded.remove(&pos);
         self.landscape.changed(pos);
@@ -79,7 +80,21 @@ impl Play {
         self.window.center = Some(center);
     }
 
-    fn materialize(&mut self, pos: ChunkPos, columns: &[i32]) {
+    pub(super) fn columns(&self, pos: ChunkPos) -> Vec<i32> {
+        let mut data = Vec::with_capacity((SIDE * SIDE * 3) as usize);
+        for x in pos.0 * SIDE..(pos.0 + 1) * SIDE {
+            for z in pos.1 * SIDE..(pos.1 + 1) * SIDE {
+                let c = self.generator.column(x, z);
+                data.extend([
+                    c.height as i32,
+                    c.water.unwrap_or(c.height) as i32,
+                    surface(c.surface) as i32,
+                ]);
+            }
+        }
+        data
+    }
+    pub(super) fn sections(&self, pos: ChunkPos, columns: &[i32]) -> BTreeMap<i64, SectionData> {
         let mut sections = BTreeMap::<i64, SectionData>::new();
         let mut set = |b: Block, value: Cell| {
             let (Section([_, sy, _]), local) = b.split();
@@ -115,9 +130,18 @@ impl Play {
                 set(b, value);
             }
         }
+        sections
+    }
+    fn materialize(&mut self, pos: ChunkPos, columns: &[i32]) {
+        let sections = self.sections(pos, columns);
         let ticket = self.world.request(pos).unwrap();
         self.world.begin_generation(&ticket).unwrap();
         self.world.load_sections(&ticket, 0, sections).unwrap();
+        for (y, _) in self.world.chunk(pos).unwrap().sections() {
+            self.light
+                .activate(&self.world, Section([pos.0, y, pos.1]))
+                .unwrap();
+        }
         self.loaded.insert(pos);
         self.landscape.changed(pos);
     }
@@ -143,17 +167,7 @@ impl Play {
         };
         let key = ticket.key().clone();
         let pos = key.pos;
-        let mut data = Vec::with_capacity((SIDE * SIDE * 3) as usize);
-        for x in pos.0 * SIDE..(pos.0 + 1) * SIDE {
-            for z in pos.1 * SIDE..(pos.1 + 1) * SIDE {
-                let c = self.generator.column(x, z);
-                data.extend([
-                    c.height as i32,
-                    c.water.unwrap_or(c.height) as i32,
-                    surface(c.surface) as i32,
-                ]);
-            }
-        }
+        let data = self.columns(pos);
         if !self.window.jobs.finish(ticket, data.into_boxed_slice()) {
             return false;
         }
