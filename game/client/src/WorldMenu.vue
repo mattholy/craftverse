@@ -5,6 +5,7 @@ import CreateWorld from './CreateWorld.vue'
 import type { World } from './worlds'
 import { catalog } from './catalog'
 
+defineEmits<{ enter: [world: World] }>()
 defineProps<{ ready: boolean }>()
 const worlds = shallowRef<World[]>([])
 const creating = ref(false)
@@ -64,6 +65,13 @@ onUnmounted(() => {
     <p v-else-if="!worlds.length">{{ t('menu.empty') }}</p>
     <ul v-else>
       <li v-for="world in worlds" :key="world.id">
+        <button
+          class="quiet"
+          :disabled="!ready || gpu !== 'available'"
+          @click="$emit('enter', world)"
+        >
+          {{ t('menu.enter') }}
+        </button>
         <strong>{{ world.name }}</strong
         ><small>{{ t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed }) }}</small>
       </li>
@@ -80,7 +88,12 @@ onUnmounted(() => {
   </div>
 </template>
 <style>
+.shelf li button {
+  float: right;
+  margin-left: 10px;
+}
 .shelf li {
+  display: flow-root;
   padding: 12px 0;
   border-top: 1px solid #ffffff30;
 }

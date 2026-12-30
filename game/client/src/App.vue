@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { t, msg } from './i18n'
 import { computed, ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import WorldSession from './WorldSession.vue'
+import type { World } from './worlds'
+import { shallowRef } from 'vue'
+const world = shallowRef<World>()
 import WorldMenu from './WorldMenu.vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type { ActionInput } from './input'
@@ -49,6 +53,7 @@ const terrain = ref(false)
 const materials = ref(false)
 const inspecting = ref(false)
 function syncPanel() {
+  if (location.hash.startsWith('#/') && location.hash !== '#/') world.value = undefined
   benchmark.value = location.hash === '#/benchmark'
   inspecting.value = location.hash === '#/diagnostics'
   terrain.value = location.hash === '#/terrain'
@@ -85,8 +90,9 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 }
 </script>
 <template>
-  <SceneCanvas />
-  <main>
+  <WorldSession v-if="world" :world="world" @leave="world = undefined" />
+  <SceneCanvas v-if="!world" />
+  <main v-if="!world">
     <header>
       <div><i></i> {{ t('menu.local') }}</div>
       <button class="quiet" @click="activate($event, 'inspect')">
@@ -95,7 +101,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     </header>
     <section>
       <h1>{{ t('app.name') }}</h1>
-      <WorldMenu :ready="state === 'ready'" />
+      <WorldMenu @enter="world = $event" :ready="state === 'ready'" />
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
       {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}

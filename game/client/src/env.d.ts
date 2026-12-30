@@ -6,7 +6,7 @@ declare module '*/generated/engine.js' {
 }
 declare module '*/generated/gpu.js' {
   export default function init(options: {
-    module_or_path: string
+    module_or_path: string | ArrayBuffer
   }): Promise<{ memory: WebAssembly.Memory }>
   export interface Bloom {
     free(): void
@@ -20,6 +20,7 @@ declare module '*/generated/gpu.js' {
   }
   export function open_garden(canvas: HTMLCanvasElement): Promise<Scene>
   export class Island {
+    static spawn(seed: bigint): Island
     illuminate(lit: boolean): void
     free(): void
   }

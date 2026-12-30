@@ -135,3 +135,60 @@ fn toggling_lamps_restores_exact_block_data() {
     world.illuminate(true);
     assert_eq!(world.blocks, before);
 }
+
+// A bounded surface preview until the first-person streaming window takes over.
+// Keep positions relative to the spawn column for the orbit camera.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Island {
+    pub fn spawn(seed: u64) -> Self {
+        use craftverse_engine::terrain::{Generator, Material};
+        let generator = Generator::new(seed);
+        let (sx, sz) = (0..128)
+            .map(|i| ((i % 16 - 8) * 256, (i / 16 - 4) * 256))
+            .find(|&(x, z)| generator.column(x, z).water.is_none())
+            .unwrap_or_default();
+        let center = generator.column(sx, sz);
+        let base = center.water.unwrap_or(center.height);
+        let mut blocks = Vec::new();
+        for x in -7..=7 {
+            for z in -7..=7 {
+                let column = generator.column(sx + x, sz + z);
+                let top = (column.water.unwrap_or(column.height) - base).clamp(-4, 6);
+                let surface = if column.water.is_some() {
+                    0x409ac2
+                } else {
+                    match column.surface {
+                        Material::Snow | Material::Ice => 0xe3edf9,
+                        Material::Rock | Material::Gravel => 0x908e9a,
+                        Material::Sand => 0xe3c381,
+                        Material::RedStone => 0xb96541,
+                        _ => 0x7fb956,
+                    }
+                };
+                for y in -4..=top {
+                    let color = if y == top {
+                        surface
+                    } else if y + 2 >= top {
+                        0x985f48
+                    } else {
+                        0x605875
+                    };
+                    let [r, g, b] = tint(color);
+                    blocks.push([x as f32, (y + 3) as f32, z as f32, 1., r, g, b]);
+                }
+            }
+        }
+        Self {
+            blocks,
+            lamps: Vec::new(),
+        }
+    }
+}
+
+#[test]
+fn spawn_preview_uses_the_full_seed() {
+    let a = Island::spawn(42);
+    assert!(!a.blocks.is_empty());
+    assert_eq!(a.blocks, Island::spawn(42).blocks);
+    assert_ne!(a.blocks, Island::spawn(42 + (1 << 48)).blocks);
+}

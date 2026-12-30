@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { failure, t, type Message } from './i18n'
+import { readWorld, type World } from './worlds'
+import type { Scene } from './generated/gpu.js'
+import url from './generated/gpu_bg.wasm?url'
+
+const props = defineProps<{ world: World }>()
+const emit = defineEmits<{ leave: [] }>()
+const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
+const error = shallowRef<Message>()
+const canvas = ref<HTMLCanvasElement>()
+const life = new AbortController()
+const { signal } = life
+let scene: Scene | undefined
+let timer = 0
+const angle = 32
+function release() {
+  life.abort()
+  clearTimeout(timer)
+  scene?.free()
+  scene = undefined
+}
+function fail(e: unknown) {
+  if (signal.aborted) return
+  release()
+  error.value = failure(e)
+}
+function draw() {
+  const el = canvas.value
+  if (!scene || !el) return
+  const w = Math.round(el.clientWidth * devicePixelRatio)
+  const h = Math.round(el.clientHeight * devicePixelRatio)
+  if (!w || !h) return
+  if (el.width !== w) el.width = w
+  if (el.height !== h) el.height = h
+  try {
+    scene.draw(w, h, angle)
+  } catch (e) {
+    fail(e)
+  }
+}
+function leave() {
+  emit('leave')
+}
+async function load() {
+  timer = window.setTimeout(() => fail('cv:timeout'), 20000)
+  try {
+    const [gpu, response] = await Promise.all([
+      import('./generated/gpu.js'),
+      fetch(url, { signal }),
+    ])
+    if (!response.ok) throw new Error('cv:resource')
+    const bytes = await response.arrayBuffer()
+    signal.throwIfAborted()
+    await gpu.default({ module_or_path: bytes })
+    signal.throwIfAborted()
+    stage.value = 'world'
+    await readWorld(props.world)
+    signal.throwIfAborted()
+    stage.value = 'spawn'
+    const next = await gpu.open_scene(canvas.value!)
+    if (signal.aborted) return next.free()
+    scene = next
+    scene.on_lost((detail) => fail('cv:lost:' + detail))
+    const preview = gpu.Island.spawn(BigInt(props.world.seed))
+    try {
+      scene.upload(preview)
+    } finally {
+      preview.free()
+    }
+    clearTimeout(timer)
+    stage.value = 'playing'
+    window.addEventListener('resize', draw, { signal })
+    draw()
+  } catch (e) {
+    fail(e)
+  }
+}
+onMounted(() => {
+  window.addEventListener('pagehide', leave, { signal })
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code === 'Escape') leave()
+    },
+    { signal },
+  )
+  void load()
+})
+onBeforeUnmount(release)
+</script>
+<template>
+  <canvas ref="canvas" :class="{ night: world.night }" :aria-label="world.name"></canvas>
+  <div class="session" :data-stage="stage">
+    <strong>{{ world.name }}</strong>
+    <p v-if="error" role="alert">{{ t(error) }}</p>
+    <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
+    <button @click="leave">
+      {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
+    </button>
+  </div>
+</template>
+<style scoped>
+.night {
+  filter: brightness(0.55) hue-rotate(18deg);
+}
+.session {
+  position: fixed;
+  top: 4vh;
+  left: 4vw;
+  background: #102336ed;
+  max-width: 80vw;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+</style>

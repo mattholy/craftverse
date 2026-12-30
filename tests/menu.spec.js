@@ -55,3 +55,39 @@ test('validates 64-bit seeds and never overwrites a normalized name', async ({ p
   })
   expect(files).toHaveLength(1)
 })
+test('cancel a stalled resource then open, exit and reject a missing manifest', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByText('新建世界').click()
+  await page.getByText('创建', { exact: true }).click()
+  let pending
+  await page.route(
+    '**/gpu_bg*.wasm',
+    (route) => {
+      pending = route
+    },
+    { times: 1 },
+  )
+  const enter = page.getByRole('button', { name: '进入' })
+  await enter.click()
+  await expect(page.getByRole('status')).toContainText('加载渲染资源')
+  await expect.poll(() => !!pending).toBe(true)
+  await page.getByText('取消').click()
+  await pending.abort()
+  await enter.click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  await page.getByText('返回主菜单').click()
+  await expect(page.locator('canvas')).toHaveCount(1)
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    for await (const name of root.keys())
+      if (name.startsWith('craftverse-')) await root.removeEntry(name)
+  })
+  await enter.click()
+  await expect(page.getByRole('alert')).toContainText('无法打开世界')
+  await page.getByText('返回主菜单').click()
+  await expect(enter).toBeVisible()
+})

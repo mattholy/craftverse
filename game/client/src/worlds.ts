@@ -47,3 +47,14 @@ export async function create(world: World) {
     throw e
   }
 }
+export async function readWorld(world: World) {
+  try {
+    const dir = await root(world)
+    const handle = await dir.getFileHandle('craftverse-' + world.id + '.json')
+    const file = await handle.getFile()
+    if (!validSeed(world.seed) || file.size > 2048 || (await file.text()) !== manifest(world))
+      throw new Error()
+  } catch {
+    throw new Error('cv:worldRead')
+  }
+}

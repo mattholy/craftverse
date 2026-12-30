@@ -214,6 +214,12 @@
     "invalid": "Enter a name and leave the seed blank or enter an integer from 0 to 18446744073709551615.",
     "duplicate": "This world name is taken. Choose another name.",
     "writeError": "Could not create world. Check available space and folder access, then try again.",
-    "summary": "{mode} · Seed {seed}"
+    "summary": "{mode} · Seed {seed}",
+    "enter": "Enter",
+    "exit": "Main menu",
+    "resources": "1 / 3 · Loading rendering resources",
+    "world": "2 / 3 · Checking world file",
+    "spawn": "3 / 3 · Generating spawn area",
+    "playing": "Spawn preview"
   }
 }
