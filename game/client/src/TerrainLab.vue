@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { t, msg, failure } from './i18n'
+import { shallowRef, onMounted, onUnmounted, ref } from 'vue'
 import url from './generated/terrain.wasm?url'
 import { TerrainPool } from './streaming/pool'
 import { Horizon, point, height } from './streaming/horizon'
 import { Relief } from './streaming/relief'
-const message = ref('准备地形模块…')
+const message = shallowRef(msg('terrain.loading'))
 const canvas = ref<HTMLCanvasElement>()
 const first = ref(0),
   complete = ref(0),
@@ -31,6 +32,8 @@ function inspect(event: PointerEvent) {
   cursor.value = 'X ' + x + '   Y ' + height(horizon.samples[i]!) + '   Z ' + z
 }
 
+const mode = (workers: number) =>
+  workers ? msg('terrain.workers', { count: workers }) : msg('terrain.single')
 const checking = ref(false)
 let disposed = false
 let pool: TerrainPool | undefined
@@ -40,14 +43,14 @@ onMounted(async () => {
     const start = performance.now()
     relief = new Relief(canvas.value!)
     const response = await fetch(url, { signal: controller.signal })
-    if (!response.ok) throw new Error('Terrain HTTP ' + response.status)
+    if (!response.ok) throw new Error('cv:terrainHttp:' + response.status)
     const module = await WebAssembly.compile(await response.arrayBuffer())
     if (disposed) return
     horizon = new Horizon(module)
     pool = new TerrainPool(module, 4)
     reference = new TerrainPool(module, 0)
     total.value = horizon.total
-    message.value = '正在采样'
+    message.value = msg('terrain.sampling')
     const paint = () => {
       frame = 0
       if (disposed) return
@@ -59,7 +62,7 @@ onMounted(async () => {
       if (horizon.peak >= 0) peak.value = height(horizon.samples[horizon.peak]!)
       if (count.value === total.value) {
         complete.value = elapsed
-        message.value = (pool!.workers ? pool!.workers + ' Worker' : '单线程') + ' · 采样完成'
+        message.value = msg('terrain.sampled', { mode: mode(pool!.workers) })
       }
     }
     await horizon.stream(pool, controller.signal, () => {
@@ -71,7 +74,7 @@ onMounted(async () => {
       cancelAnimationFrame(frame)
       pool?.close()
       reference?.close()
-      message.value = String(error)
+      message.value = failure(error)
     }
   }
 })
@@ -94,11 +97,14 @@ async function compare() {
     for (const [i, job] of jobs.entries()) {
       const expected = await reference.run(job)
       if (expected.length !== 4096 || !expected.every((v, k) => values[i]?.[k] === v))
-        throw new Error('分段结果不一致')
+        throw new Error('cv:section')
     }
-    message.value = (pool.workers ? pool.workers + ' Worker' : '单线程') + ' · 16,384 格一致'
+    message.value = msg('terrain.verified', {
+      mode: mode(pool.workers),
+      count: values.reduce((total, data) => total + data.length, 0),
+    })
   } catch (error) {
-    message.value = String(error)
+    message.value = failure(error)
   } finally {
     checking.value = false
   }
@@ -113,17 +119,17 @@ onUnmounted(() => {
 </script>
 <template>
   <div class="caption">
-    <h2>山脊远景</h2>
-    <small>种子 42 · 主世界 · 半径 4,096 m</small>
+    <h2>{{ t('terrain.ridge') }}</h2>
+    <small>{{ t('terrain.caption', { seed: 42, radius: 4096 }) }}</small>
   </div>
   <div class="preview">
     <canvas
       ref="canvas"
-      aria-label="种子 42 的实时山脊高程采样"
+      :aria-label="t('terrain.canvas', { seed: 42 })"
       @pointermove="inspect"
       @pointerleave="cursor = ''"
     ></canvas>
-    <div class="coords">{{ cursor || '间距 32 m · 移动指针查看坐标' }}</div>
+    <div class="coords">{{ cursor || t('terrain.hint', { step: 32 }) }}</div>
     <div class="bar" :style="{ width: (total ? (100 * count) / total : 0) + '%' }"></div>
   </div>
   <div
@@ -136,21 +142,21 @@ onUnmounted(() => {
     :data-complete="complete"
   >
     <div>
-      瓦片覆盖<b>{{ count }} / {{ total || '—' }}</b>
+      {{ t('terrain.tiles') }}<b>{{ count }} / {{ total || '—' }}</b>
     </div>
     <div>
-      采样最高点<b>{{ peak || '—' }} m</b>
+      {{ t('terrain.peak') }}<b>{{ peak || '—' }} m</b>
     </div>
     <div>
-      首帧<b>{{ first || '—' }} ms</b>
+      {{ t('terrain.first') }}<b>{{ first || '—' }} ms</b>
     </div>
     <div>
-      完整覆盖<b>{{ complete || '—' }} ms</b>
+      {{ t('terrain.complete') }}<b>{{ complete || '—' }} ms</b>
     </div>
   </div>
-  <p role="status">{{ message }}</p>
+  <p role="status">{{ t(message) }}</p>
   <button :disabled="!complete || checking" @click="compare">
-    {{ checking ? '校验中…' : '校验分段' }}
+    {{ t(checking ? 'terrain.checking' : 'terrain.compare') }}
   </button>
 </template>
 <style scoped>

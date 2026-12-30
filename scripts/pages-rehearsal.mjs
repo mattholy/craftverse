@@ -205,7 +205,7 @@ try {
   assert.notEqual(preview, production)
   await verify(browser, preview, dev)
   await verify(browser, production, first)
-  const stalePage = await browser.newPage()
+  const stalePage = await browser.newPage({ locale: 'zh-CN' })
   await stalePage.goto(production)
   await stalePage.locator('footer[data-state=ready]').waitFor()
   const oldWasm = Array.from(first.files.keys()).find(

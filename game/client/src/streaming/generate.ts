@@ -23,7 +23,7 @@ export function generator(module: WebAssembly.Module) {
       job.seed !== BigInt.asUintN(64, job.seed) ||
       [job.x, job.y, job.z].some((n) => BigInt.asIntN(64, n) !== n)
     )
-      throw new RangeError('Invalid terrain request')
+      throw new RangeError('cv:request')
     const ptr = api.cv_name()
     new Uint8Array(api.memory.buffer, ptr, name.length).set(name)
     const count = api.cv_generate(
@@ -34,7 +34,7 @@ export function generator(module: WebAssembly.Module) {
       job.z,
       job.kind === 'section' ? 0 : 1,
     )
-    if (!count) throw new Error('Invalid dimension or coordinates')
+    if (!count) throw new Error('cv:dimension')
     const output = api.cv_output()
     return new Int32Array(api.memory.buffer, output, count).slice()
   }

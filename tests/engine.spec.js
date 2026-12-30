@@ -66,7 +66,7 @@ test('can retry a mismatched binding without reloading the document', async ({ p
     { times: 1 },
   )
   await page.goto('./')
-  await expect(page.locator('footer')).toContainText('ABI mismatch')
+  await expect(page.locator('footer')).toContainText('ABI 不匹配')
   await page.getByText('重试').click()
   await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
 })
@@ -88,7 +88,7 @@ for (const status of ['权限受限', '接口不可用', '未检测到设备']) 
       })
     }, status)
     await page.goto('./#/diagnostics')
-    await expect(page.getByTestId('probe')).toContainText('Worker unavailable')
+    await expect(page.getByTestId('probe')).toContainText('Worker 不可用')
     await expect(page.getByText(status, { exact: true })).toBeVisible()
   })
 }

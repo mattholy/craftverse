@@ -24,17 +24,17 @@ pub fn compile(json: &str, width: u32, height: u32) -> Result<Vec<Pass>, &'stati
         || width.max(height) > 4096
         || u64::from(width) * u64::from(height) > 1920 * 1080
     {
-        return Err("超出后处理预算");
+        return Err("cv:budget");
     }
-    let graph: Graph = serde_json::from_str(json).map_err(|_| "非法效果图")?;
+    let graph: Graph = serde_json::from_str(json).map_err(|_| "cv:graph")?;
     if graph.passes.len() > 1 {
-        return Err("超出后处理预算");
+        return Err("cv:budget");
     }
     let Some(node) = graph.passes.first() else {
-        return Err("非法效果图");
+        return Err("cv:graph");
     };
     if node.op != "bloom" || node.input != "color" || node.output != "glow" {
-        return Err("非法效果图");
+        return Err("cv:graph");
     }
     schedule(
         &[

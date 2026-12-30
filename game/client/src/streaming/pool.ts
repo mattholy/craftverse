@@ -43,7 +43,7 @@ export class TerrainPool {
   }
   async run(job: Job): Promise<Int32Array> {
     const slot = this.slots.find((s) => !s.stop)
-    if (this.closed || !slot) throw new Error(this.closed ? 'Pool closed' : 'Pool busy')
+    if (this.closed || !slot) throw new Error(this.closed ? 'cv:closed' : 'cv:busy')
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout>
       const finish = (value: Int32Array | Error) => {
@@ -54,7 +54,7 @@ export class TerrainPool {
         if (value instanceof Int32Array) resolve(value)
         else reject(value)
       }
-      slot.stop = () => finish(new DOMException('Closed', 'AbortError'))
+      slot.stop = () => finish(new DOMException('cv:closed', 'AbortError'))
       const fallback = () => {
         clearTimeout(timer)
         if (slot.worker) {
@@ -68,7 +68,7 @@ export class TerrainPool {
             this.local ??= generator(this.module)
             finish(this.local(job))
           } catch (error) {
-            finish(new Error(String(error)))
+            finish(error instanceof Error ? error : new Error(String(error)))
           }
         }, 0)
       }

@@ -55,3 +55,33 @@ fn failed_load_never_creates_or_overwrites_a_scene() {
     fs::remove_file(path).unwrap();
     fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn locale_changes_human_diagnostics_only() {
+    for (lang, usage, missing) in [
+        ("en_US.UTF-8", "Usage", "Resource not found"),
+        ("zh-CN", "用法", "找不到资源"),
+        ("fr", "用法", "找不到资源"),
+    ] {
+        let run = |args: &[&str]| {
+            Command::new(env!("CARGO_BIN_EXE_craftverse-headless"))
+                .env("CV_LANG", lang)
+                .args(args)
+                .output()
+                .unwrap()
+        };
+        assert!(
+            String::from_utf8(run(&[]).stderr)
+                .unwrap()
+                .starts_with(usage)
+        );
+        let output = run(&["--ticks", "1", "missing-test-fixture.scene"]);
+        let diagnostic = String::from_utf8(output.stderr).unwrap();
+        assert!(diagnostic.contains(missing) && diagnostic.contains("SupplyResource"));
+        let output = run(&["--ticks", "1"]);
+        assert_eq!(
+            output.stdout,
+            b"{\"scene\":\"track-v1\",\"tick\":1,\"position\":4,\"track_length\":16}\n"
+        );
+    }
+}

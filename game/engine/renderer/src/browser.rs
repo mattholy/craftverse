@@ -45,21 +45,21 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
     let instance = Instance::default();
     let surface = instance
         .create_surface(SurfaceTarget::Canvas(canvas))
-        .map_err(|e| format!("无法创建 WebGPU 画布：{e}"))?;
+        .map_err(|e| format!("cv:canvas:{e}"))?;
     let adapter = instance
         .request_adapter(&RequestAdapterOptions {
             compatible_surface: Some(&surface),
             ..Default::default()
         })
         .await
-        .map_err(|e| format!("没有可用的 WebGPU 适配器：{e}"))?;
+        .map_err(|e| format!("cv:adapter:{e}"))?;
     let config = surface
         .get_default_config(&adapter, 1, 1)
-        .ok_or("画布没有兼容的颜色格式")?;
+        .ok_or("cv:format")?;
     let (device, queue) = adapter
         .request_device(&DeviceDescriptor::default())
         .await
-        .map_err(|e| format!("无法创建设备：{e}"))?;
+        .map_err(|e| format!("cv:device:{e}"))?;
     let scope = device.push_error_scope(ErrorFilter::Validation);
 
     let pipeline = make_pipeline(&device, config.format, true, garden);
@@ -97,7 +97,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool) -> Result<Scene, JsValue>
     });
     if let Some(e) = scope.pop().await {
         device.destroy();
-        return Err(format!("渲染管线初始化失败：{e}").into());
+        return Err(format!("cv:pipeline:{e}").into());
     }
     Ok(Scene {
         surface,
@@ -183,7 +183,7 @@ impl Scene {
 
     pub fn upload(&mut self, world: &Island) -> Result<(), JsValue> {
         if self.sunlight.is_some() {
-            return Err("此场景需要光照网格".into());
+            return Err("cv:mesh".into());
         }
         self.upload_instances(bytemuck::cast_slice(&world.blocks), world.blocks.len());
         Ok(())
@@ -196,7 +196,7 @@ impl Scene {
         daylight_cycle: bool,
         ambient_occlusion: bool,
     ) -> Result<(), JsValue> {
-        let (sunlight, _) = self.sunlight.as_ref().ok_or("尚未启用光照场景")?;
+        let (sunlight, _) = self.sunlight.as_ref().ok_or("cv:lighting")?;
         let shading = Shading {
             minute,
             daylight_cycle,
@@ -235,7 +235,7 @@ impl Scene {
     pub fn prepare_effect(&mut self, json: &str) -> Result<js_sys::Promise, JsValue> {
         self.clear_effect();
         if self.depth.is_none() {
-            return Err("请先绘制场景".into());
+            return Err("cv:draw".into());
         }
         let plan = crate::post::compile(json, self.config.width, self.config.height)?;
         Ok(Bloom::prepare(&self.device, &self.config, plan))
@@ -244,7 +244,7 @@ impl Scene {
     pub fn set_effect(&mut self, effect: Bloom) -> Result<(), JsValue> {
         self.clear_effect();
         if effect.device != self.device || !effect.fits(self.config.width, self.config.height) {
-            return Err("后处理目标已失效".into());
+            return Err("cv:target".into());
         }
         self.effect = Some(effect);
         Ok(())
@@ -301,7 +301,7 @@ impl Scene {
                 texture_binding_view_dimension: None,
             }));
         }
-        let blocks = self.blocks.as_ref().ok_or("场景数据尚未上传")?;
+        let blocks = self.blocks.as_ref().ok_or("cv:scene")?;
         let depth = self
             .depth
             .as_ref()
@@ -319,7 +319,7 @@ impl Scene {
             CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => {
                 frame
             }
-            issue => return Err(format!("无法获取画面：{issue:?}").into()),
+            issue => return Err(format!("cv:frame:{issue:?}").into()),
         };
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
@@ -376,7 +376,7 @@ impl Scene {
                 pass.draw(0..3, 0..1);
             }
         }
-        Err("渲染计划缺少呈现阶段".into())
+        Err("cv:present".into())
     }
 }
 
@@ -446,21 +446,21 @@ async fn open_material_scene(
     let instance = Instance::default();
     let surface = instance
         .create_surface(SurfaceTarget::Canvas(canvas))
-        .map_err(|e| format!("无法创建 WebGPU 画布：{e}"))?;
+        .map_err(|e| format!("cv:canvas:{e}"))?;
     let adapter = instance
         .request_adapter(&RequestAdapterOptions {
             compatible_surface: Some(&surface),
             ..Default::default()
         })
         .await
-        .map_err(|e| format!("没有可用的 WebGPU 适配器：{e}"))?;
+        .map_err(|e| format!("cv:adapter:{e}"))?;
     let config = surface
         .get_default_config(&adapter, 1, 1)
-        .ok_or("画布没有兼容的颜色格式")?;
+        .ok_or("cv:format")?;
     let (device, queue) = adapter
         .request_device(&DeviceDescriptor::default())
         .await
-        .map_err(|e| format!("无法创建设备：{e}"))?;
+        .map_err(|e| format!("cv:device:{e}"))?;
     let scope = device.push_error_scope(ErrorFilter::Validation);
 
     let (camera_layout, tile_layout) = material_layouts(&device);
@@ -503,7 +503,7 @@ async fn open_material_scene(
     });
     if let Some(e) = scope.pop().await {
         device.destroy();
-        return Err(format!("渲染管线初始化失败：{e}").into());
+        return Err(format!("cv:pipeline:{e}").into());
     }
     Ok(MaterialScene {
         surface,
@@ -655,7 +655,7 @@ impl MaterialScene {
     pub fn prepare(&self, materials: &Materials) -> Result<js_sys::Promise, JsValue> {
         for tile in materials.index.layers() {
             if tile.width != TILE || tile.height != TILE {
-                return Err(format!("贴图尺寸必须为 {TILE}×{TILE}").into());
+                return Err(format!("cv:textureSize:{TILE}").into());
             }
         }
         let layers: Vec<Vec<_>> = materials.index.layers().iter().map(mip_chain).collect();
@@ -731,7 +731,7 @@ impl MaterialScene {
         Ok(wasm_bindgen_futures::future_to_promise(async move {
             for check in checks {
                 if let Some(error) = check.await {
-                    return Err(format!("贴图上传失败：{error}").into());
+                    return Err(format!("cv:upload:{error}").into());
                 }
             }
             Ok(candidate.into())
@@ -746,7 +746,7 @@ impl MaterialScene {
         if width == 0 || height == 0 {
             return Ok(());
         }
-        let tiles = &self.active.as_ref().ok_or("场景数据尚未上传")?.bindings;
+        let tiles = &self.active.as_ref().ok_or("cv:scene")?.bindings;
         let limit = self.device.limits().max_texture_dimension_2d;
         let scale = (limit as f32 / width.max(height) as f32).min(1.);
         let width = ((width as f32 * scale).round() as u32).max(1);
@@ -806,7 +806,7 @@ impl MaterialScene {
             CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => {
                 frame
             }
-            issue => return Err(format!("无法获取画面：{issue:?}").into()),
+            issue => return Err(format!("cv:frame:{issue:?}").into()),
         };
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
@@ -873,7 +873,7 @@ impl MaterialScene {
             pass.set_vertex_buffer(0, instances.slice(..));
             pass.draw(0..36, 0..self.counts[queue]);
         }
-        Err("渲染计划缺少呈现阶段".into())
+        Err("cv:present".into())
     }
 }
 

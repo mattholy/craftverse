@@ -51,6 +51,8 @@ pub use craftverse_simulation::bounds::WorldBounds;
 pub use craftverse_simulation::random;
 pub mod entities;
 pub mod lighting;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod localization;
 pub mod mesh;
 pub mod navigation;
 pub mod physics;

@@ -194,14 +194,14 @@ impl Materials {
         rgba: &[u8],
     ) -> Result<(), String> {
         if width != TILE || height != TILE {
-            return Err(format!("尺寸不匹配：实验室贴图为 {TILE}×{TILE}"));
+            return Err(format!("cv:textureSize:{TILE}"));
         }
-        let texture = Texture::new(width, height, rgba.to_vec())
-            .map_err(|e| format!("贴图数据无效：{e:?}"))?;
+        let texture =
+            Texture::new(width, height, rgba.to_vec()).map_err(|e| format!("cv:data:{e:?}"))?;
         self.index
             .replace(name, texture)
             .map(|_| ())
-            .map_err(|e| format!("替换失败：{e:?}"))
+            .map_err(|e| format!("cv:replace:{e:?}"))
     }
 
     /// Per-instance GPU rows of one queue: position and size, tint and alpha,

@@ -1,0 +1,11 @@
+{
+  "server": {
+    "banner": "Craftverse 无窗口环境检测",
+    "unknown": "未知提交",
+    "directory": "缺少检测目录，请使用 --probe <目录>",
+    "invalid": "检测数据无效",
+    "storage": "无法访问检测目录：{value}",
+    "created": "已创建检测数据",
+    "restored": "已恢复检测数据"
+  }
+}

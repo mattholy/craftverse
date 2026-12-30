@@ -1,42 +1,46 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { msg, t, type Message } from './i18n'
+import { shallowRef, onMounted, onUnmounted } from 'vue'
 defineProps<{ build: string }>()
-const gpu = ref('检测中')
-const adapter = ref('检测中')
-const webgl2 = ref('检测中')
-const storage = ref('检测中')
-const gamepad = ref('')
+const gpu = shallowRef(msg('diagnostics.checking'))
+const adapter = shallowRef(msg('diagnostics.checking'))
+const webgl2 = shallowRef(msg('diagnostics.checking'))
+const storage = shallowRef(msg('diagnostics.checking'))
+const gamepad = shallowRef(msg('diagnostics.checking'))
 const worker = typeof Worker !== 'undefined'
 const isolated = window.crossOriginIsolated
 // Inspect prototypes only. Opening diagnostics must never start a session.
-function networkApi(check: () => string) {
+function networkApi(check: () => Message) {
   try {
     return check()
   } catch {
-    return '访问受限'
+    return msg('diagnostics.restricted')
   }
 }
 const transport = networkApi(() => {
   const api = window.WebTransport
-  if (typeof api !== 'function') return '无接口'
-  if (typeof api.prototype.createBidirectionalStream !== 'function') return '缺少双向流'
-  if (!('datagrams' in api.prototype)) return '缺少数据报'
-  return '接口已提供'
+  if (typeof api !== 'function') return msg('diagnostics.absent')
+  if (typeof api.prototype.createBidirectionalStream !== 'function')
+    return msg('diagnostics.stream')
+  if (!('datagrams' in api.prototype)) return msg('diagnostics.datagrams')
+  return msg('diagnostics.present')
 })
 const rtc = networkApi(() => {
   const api = window.RTCPeerConnection
-  if (typeof api !== 'function') return '无接口'
-  return typeof api.prototype.createDataChannel === 'function' ? '接口已提供' : '缺少数据通道'
+  if (typeof api !== 'function') return msg('diagnostics.absent')
+  return typeof api.prototype.createDataChannel === 'function'
+    ? msg('diagnostics.present')
+    : msg('diagnostics.channel')
 })
 function refresh() {
   try {
     gamepad.value = !navigator.getGamepads
-      ? '接口不可用'
+      ? msg('diagnostics.noGamepad')
       : Array.from(navigator.getGamepads()).some((p) => p?.connected)
-        ? '已连接'
-        : '未检测到设备'
+        ? msg('diagnostics.connected')
+        : msg('diagnostics.disconnected')
   } catch {
-    gamepad.value = '权限受限'
+    gamepad.value = msg('diagnostics.denied')
   }
 }
 onMounted(async () => {
@@ -45,9 +49,12 @@ onMounted(async () => {
   window.addEventListener('gamepaddisconnected', refresh)
   try {
     const { quota } = await navigator.storage.estimate()
-    storage.value = quota === undefined ? '配额未知' : Math.round(quota / 1024 / 1024) + ' MiB'
+    storage.value =
+      quota === undefined
+        ? msg('diagnostics.unknownQuota')
+        : msg('diagnostics.quota', { size: Math.round(quota / 1024 / 1024) })
   } catch {
-    storage.value = '不可用'
+    storage.value = msg('diagnostics.unavailable')
   }
   try {
     const api = navigator as Navigator & {
@@ -58,18 +65,23 @@ onMounted(async () => {
       }
     }
     const found = await api.gpu?.requestAdapter()
-    gpu.value = found ? '可用' : '不可用'
-    if (!found) adapter.value = '未取得'
+    gpu.value = found ? msg('diagnostics.available') : msg('diagnostics.unavailable')
+    if (!found) adapter.value = msg('diagnostics.none')
     else {
       const { vendor, architecture, isFallbackAdapter } = found.info
-      const name = [vendor, architecture].filter(Boolean).join('/') || '未知适配器'
-      adapter.value = isFallbackAdapter ? '软件回退 · ' + name : name
+      const name =
+        [vendor, architecture].filter(Boolean).join('/') || msg('diagnostics.unknownAdapter')
+      adapter.value = isFallbackAdapter
+        ? msg('diagnostics.software', { name })
+        : msg('diagnostics.name', { name })
     }
   } catch {
-    gpu.value = '访问受限'
-    adapter.value = '访问受限'
+    gpu.value = msg('diagnostics.restricted')
+    adapter.value = msg('diagnostics.restricted')
   }
-  webgl2.value = document.createElement('canvas').getContext('webgl2') ? '可用' : '不可用'
+  webgl2.value = document.createElement('canvas').getContext('webgl2')
+    ? msg('diagnostics.available')
+    : msg('diagnostics.unavailable')
 })
 onUnmounted(() => {
   window.removeEventListener('gamepadconnected', refresh)
@@ -80,34 +92,32 @@ onUnmounted(() => {
   <p data-testid="probe">{{ build }}</p>
   <dl>
     <dt>WebGPU</dt>
-    <dd>{{ gpu }}</dd>
-    <dt>WebGPU 适配器</dt>
-    <dd data-testid="adapter">{{ adapter }}</dd>
+    <dd>{{ t(gpu) }}</dd>
+    <dt>{{ t('diagnostics.adapter') }}</dt>
+    <dd data-testid="adapter">{{ t(adapter) }}</dd>
     <dt>WebGL2</dt>
-    <dd>{{ webgl2 }}</dd>
-    <dt>存储配额</dt>
-    <dd>{{ storage }}</dd>
-    <dt>Worker 接口</dt>
-    <dd>{{ worker ? '可用' : '不可用' }}</dd>
-    <dt>跨源隔离</dt>
-    <dd>{{ isolated ? '已启用' : '未启用' }}</dd>
-    <dt>手柄</dt>
-    <dd>{{ gamepad }}</dd>
-    <dt>独立服 · WebTransport</dt>
-    <dd data-testid="transport">{{ transport }}</dd>
-    <dt>好友房间 · WebRTC</dt>
-    <dd data-testid="rtc">{{ rtc }}</dd>
+    <dd>{{ t(webgl2) }}</dd>
+    <dt>{{ t('diagnostics.storage') }}</dt>
+    <dd>{{ t(storage) }}</dd>
+    <dt>{{ t('diagnostics.worker') }}</dt>
+    <dd>{{ t(worker ? 'diagnostics.available' : 'diagnostics.unavailable') }}</dd>
+    <dt>{{ t('diagnostics.isolated') }}</dt>
+    <dd>{{ t(isolated ? 'diagnostics.enabled' : 'diagnostics.disabled') }}</dd>
+    <dt>{{ t('diagnostics.gamepad') }}</dt>
+    <dd>{{ t(gamepad) }}</dd>
+    <dt>{{ t('diagnostics.transport') }}</dt>
+    <dd data-testid="transport">{{ t(transport) }}</dd>
+    <dt>{{ t('diagnostics.rtc') }}</dt>
+    <dd data-testid="rtc">{{ t(rtc) }}</dd>
   </dl>
-  <p class="network-note">仅检查浏览器接口，尚未测试实际连接。</p>
-  <p class="network-note">
-    图形兼容：桌面 Chrome / Edge 以 WebGPU 渲染，不提供 WebGL2 场景渲染。无 WebGPU
-    时渲染实验室退出并提示，仍可打开地形实验室。全屏被拒时铺满窗口；设备丢失后可重连并保留世界数据。
-  </p>
+  <p class="network-note">{{ t('diagnostics.network') }}</p>
+  <p class="network-note">{{ t('diagnostics.compatibility') }}</p>
 </template>
 <style scoped>
 dl {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow-wrap: anywhere;
   line-height: 2;
   column-gap: 1em;
   margin-bottom: 0.5em;

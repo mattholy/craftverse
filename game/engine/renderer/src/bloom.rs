@@ -79,7 +79,7 @@ impl Bloom {
         wasm_bindgen_futures::future_to_promise(async move {
             for check in checks {
                 if let Some(error) = check.await {
-                    return Err(format!("辉光初始化失败，{error}").into());
+                    return Err(format!("cv:bloom:{error}").into());
                 }
             }
             Ok(candidate.into())

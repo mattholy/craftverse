@@ -9,6 +9,6 @@ self.onmessage = ({ data }: MessageEvent<WebAssembly.Module | Job>) => {
     const result = run(data)
     self.postMessage(result, { transfer: [result.buffer] })
   } catch (error) {
-    self.postMessage(String(error))
+    self.postMessage(error instanceof Error ? error.message : String(error))
   }
 }

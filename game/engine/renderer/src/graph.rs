@@ -67,7 +67,7 @@ pub fn schedule(passes: &[Pass], inputs: &[&str]) -> Result<Vec<Pass>, &'static 
         for output in pass.writes {
             if resources.contains(output) {
                 if !pass.reads.contains(output) {
-                    return Err("duplicate render resource");
+                    return Err("cv:duplicate");
                 }
             } else {
                 resources.push(output);
@@ -85,7 +85,7 @@ pub fn schedule(passes: &[Pass], inputs: &[&str]) -> Result<Vec<Pass>, &'static 
                 .collect();
             if writers.is_empty() {
                 if !resources.contains(read) {
-                    return Err("missing render input");
+                    return Err("cv:input");
                 }
                 continue;
             }
@@ -105,7 +105,7 @@ pub fn schedule(passes: &[Pass], inputs: &[&str]) -> Result<Vec<Pass>, &'static 
         let position = pending
             .iter()
             .position(|&i| deps[i].iter().all(|j| done.contains(j)))
-            .ok_or("render dependency cycle")?;
+            .ok_or("cv:cycle")?;
         let pass = pending.remove(position);
         done.push(pass);
         order.push(passes[pass]);
@@ -125,20 +125,14 @@ mod tests {
     fn rejects_cycles_even_after_valid_passes() {
         let mut cycle = FRAME;
         cycle[0].reads = &["sky", "display"];
-        assert_eq!(
-            schedule(&cycle, &["surface"]),
-            Err("render dependency cycle")
-        );
+        assert_eq!(schedule(&cycle, &["surface"]), Err("cv:cycle"));
         cycle[0].reads = &["color"];
-        assert_eq!(
-            schedule(&cycle, &["surface"]),
-            Err("render dependency cycle")
-        );
+        assert_eq!(schedule(&cycle, &["surface"]), Err("cv:cycle"));
     }
     #[test]
     fn rejects_missing_or_ambiguous_inputs() {
-        assert_eq!(schedule(&FRAME, &[]), Err("missing render input"));
-        assert_eq!(schedule(&FRAME, &["sky"]), Err("duplicate render resource"));
+        assert_eq!(schedule(&FRAME, &[]), Err("cv:input"));
+        assert_eq!(schedule(&FRAME, &["sky"]), Err("cv:duplicate"));
     }
     #[test]
     fn queue_updates_chain_after_the_opaque_pass() {
@@ -166,7 +160,7 @@ mod tests {
                 &frames,
                 &["camera", "tiles", "quads", "cutout", "translucent"]
             ),
-            Err("duplicate render resource")
+            Err("cv:duplicate")
         );
     }
 }

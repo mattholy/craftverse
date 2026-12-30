@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { t, msg, failure } from './i18n'
+import { shallowRef, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import init, { Garden, open_garden, type Scene } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
@@ -8,7 +9,7 @@ const hour = ref(12)
 const angle = ref(28)
 const ao = ref(true)
 const cycle = ref(true)
-const status = ref('正在连接 WebGPU…')
+const status = shallowRef(msg('lighting.connecting'))
 let scene: Scene | undefined
 let garden: Garden | undefined
 let attempt = 0
@@ -22,7 +23,7 @@ async function changeEffect() {
   try {
     if (effect.value === 'off') {
       host.clear_effect()
-      status.value = '已呈现'
+      status.value = msg('lighting.ready')
     } else {
       const node = {
         op: 'bloom',
@@ -33,13 +34,13 @@ async function changeEffect() {
       const candidate = await host.prepare_effect(JSON.stringify({ passes }))
       if (host !== scene) return candidate.free()
       host.set_effect(candidate)
-      status.value = '已呈现 · 辉光'
+      status.value = msg('lighting.withBloom')
     }
   } catch (error) {
     if (host !== scene) return
     host.clear_effect()
     effect.value = 'off'
-    status.value = String(error) + '，已恢复默认管线'
+    status.value = msg('lighting.fallback', { reason: failure(error) })
   } finally {
     if (host === scene) {
       pending.value = false
@@ -57,7 +58,7 @@ function release() {
 }
 function fail(message: unknown) {
   release()
-  status.value = String(message)
+  status.value = failure(message)
 }
 function draw() {
   if (!scene || !canvas.value) return
@@ -80,7 +81,7 @@ watch([hour, cycle, ao], shade)
 watch(angle, draw)
 async function connect() {
   const id = ++attempt
-  status.value = '正在连接 WebGPU…'
+  status.value = msg('lighting.connecting')
   try {
     await init({ module_or_path: url })
     if (!canvas.value || id !== attempt) return
@@ -89,12 +90,12 @@ async function connect() {
     if (id !== attempt) return next.free()
     scene = next
     next.on_lost((detail) => {
-      if (id === attempt) fail('设备已丢失，' + detail)
+      if (id === attempt) fail('cv:lost:' + detail)
     })
     shade()
     if (id !== attempt) return
     ready.value = true
-    status.value = '已呈现'
+    status.value = msg('lighting.ready')
   } catch (error) {
     if (id === attempt) fail(error)
   }
@@ -108,33 +109,38 @@ onBeforeUnmount(() => {
 <template>
   <div class="lab">
     <div class="heading">
-      <h2>光照实验室</h2>
-      <output role="status">{{ status }}</output>
+      <h2>{{ t('lighting.title') }}</h2>
+      <output role="status">{{ t(status) }}</output>
     </div>
     <div class="stage">
-      <canvas ref="canvas" width="1280" height="720" aria-label="石径与灯亭"></canvas>
+      <canvas ref="canvas" width="1280" height="720" :aria-label="t('lighting.canvas')"></canvas>
       <div class="hud" data-testid="hud">
-        灯亭　/　{{ String(cycle ? hour : 12).padStart(2, '0') }}:00　·　{{ angle }}°
+        {{ t('lighting.hud', { hour: String(cycle ? hour : 12).padStart(2, '0'), angle }) }}
       </div>
     </div>
     <fieldset :disabled="!ready">
-      <label><input type="checkbox" v-model="cycle" /> 昼夜</label>
+      <label><input type="checkbox" v-model="cycle" /> {{ t('lighting.cycle') }}</label>
       <label
-        >时刻 <input type="range" min="0" max="23" v-model.number="hour" :disabled="!cycle"
+        >{{ t('lighting.hour') }}
+        <input type="range" min="0" max="23" v-model.number="hour" :disabled="!cycle"
       /></label>
-      <label>视角 <input type="range" min="0" max="360" v-model.number="angle" /></label>
-      <label><input type="checkbox" v-model="ao" /> 环境遮蔽</label>
       <label
-        >后处理
+        >{{ t('gpu.angle') }} <input type="range" min="0" max="360" v-model.number="angle"
+      /></label>
+      <label><input type="checkbox" v-model="ao" /> {{ t('lighting.ao') }}</label>
+      <label
+        >{{ t('lighting.effects') }}
         <select v-model="effect" :disabled="pending" @change="changeEffect">
-          <option value="off">关闭</option>
-          <option value="bloom">辉光</option>
-          <option value="invalid">测试非法输入</option>
-          <option value="over">测试超出预算</option>
+          <option value="off">{{ t('lighting.off') }}</option>
+          <option value="bloom">{{ t('lighting.bloom') }}</option>
+          <option value="invalid">{{ t('lighting.invalid') }}</option>
+          <option value="over">{{ t('lighting.over') }}</option>
         </select>
       </label>
     </fieldset>
-    <button v-if="!ready && status !== '正在连接 WebGPU…'" @click="connect">重连</button>
+    <button v-if="!ready && status.key !== 'lighting.connecting'" @click="connect">
+      {{ t('lighting.retry') }}
+    </button>
   </div>
 </template>
 <style scoped>

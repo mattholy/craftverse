@@ -8,3 +8,9 @@
 | [content/](content/README.md) | 官方群系、维度和世界模板，另规划方块、物品与默认资源 |
 
 客户端与[根目录下的服务端](../server/README.md)共享引擎模拟规则。单机模式在本地运行模拟，开放房间时由房主浏览器继续模拟并保存。加入独立服务器时由原生服务端确认和保存世界变更。访客不自动落盘世界副本。第三方开发者使用独立的 [Mod SDK](../mod_sdk/README.md)。
+
+## 界面语言
+
+客户端在启动和浏览器语言偏好变化时按偏好顺序匹配语言。例如 `en-GB` 使用 `en-US`，没有匹配时使用 `zh-CN`。切换语言会更新当前提示和无障碍标签，无需重载世界。无窗口宿主可通过 `CV_LANG=en-US` 选择英文，回放 JSON 保持不变。
+
+[简体中文](localization/zh-CN.json)和[美式英语](localization/en-US.json)共用相同的消息键与命名占位符。组件用 `t('app.retry')` 显示文本，异步操作用 `msg` 保存键和参数。Worker 和 WASM 传回错误码，由[客户端](client/src/i18n.ts)翻译。运行 `pnpm check:i18n` 检查两端的语言包，运行 `pnpm lint` 检查 Vue 模板。

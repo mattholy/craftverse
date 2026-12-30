@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import { t, msg } from './i18n'
+import { computed, ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type { ActionInput } from './input'
 
@@ -8,12 +9,15 @@ import { probe } from './probe'
 const { state, detail, start } = useBoot(probe)
 void start()
 const version = __BUILD__
-const commit = __SHA__ + (__DIRTY__ ? ' dirty' : '')
+const commit = computed(() => {
+  const sha = __SHA__ === 'unknown' ? t('app.unknown') : __SHA__
+  return __DIRTY__ ? t('app.dirty', { commit: sha }) : sha
+})
 const panel = ref<HTMLDialogElement>()
 const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
 async function recoverChunk(event: Event) {
   event.preventDefault()
-  const key = 'cv-reloaded:' + commit + version
+  const key = 'cv-reloaded:' + __SHA__ + version
   try {
     const response = await fetch(import.meta.env.BASE_URL + 'version.json', { cache: 'no-store' })
     const latest = await response.json()
@@ -29,7 +33,7 @@ async function recoverChunk(event: Event) {
   } catch {
     /* Keep the running page usable offline. */
   }
-  detail.value = '资源暂不可用，请刷新页面'
+  detail.value = msg('errors.resource')
   state.value = 'failed'
 }
 const TerrainLab = defineAsyncComponent(() => import('./TerrainLab.vue'))
@@ -72,16 +76,19 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 <template>
   <SceneCanvas />
   <main>
-    <header><i></i> ENGINE LAB</header>
+    <header><i></i> {{ t('app.lab') }}</header>
     <section>
-      <h1>Craftverse</h1>
-      <p>浏览器引擎实验室</p>
-      <button @click="activate($event, 'inspect')">环境检测 <span>→</span></button>
+      <h1>{{ t('app.name') }}</h1>
+      <p>{{ t('app.subtitle') }}</p>
+      <button @click="activate($event, 'inspect')">
+        {{ t('app.diagnostics') }} <span>→</span>
+      </button>
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
-      {{ version }} · {{ state }}
+      {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}
       <template v-if="state === 'failed'"
-        >{{ detail }} <button @click="activate($event, 'retry')">重试</button></template
+        >{{ detail && t(detail) }}
+        <button @click="activate($event, 'retry')">{{ t('app.retry') }}</button></template
       >
     </footer>
   </main>
@@ -94,15 +101,15 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     <LightingLab v-else-if="lighting" />
     <GpuLab v-else-if="gpu" />
     <MaterialLab v-else-if="materials" />
-    <h2 v-else>环境检测</h2>
-    <Diagnostics v-if="inspecting" :build="detail" />
+    <h2 v-else>{{ t('app.diagnostics') }}</h2>
+    <Diagnostics v-if="inspecting" :build="detail ? t(detail) : ''" />
     <nav v-if="inspecting">
-      <a href="#/terrain">地形实验室 →</a>
-      <a href="#/gpu">渲染实验室 →</a>
-      <a href="#/materials">材质实验室 →</a>
-      <a href="#/lighting">光照实验室 →</a>
+      <a href="#/terrain">{{ t('terrain.title') }} →</a>
+      <a href="#/gpu">{{ t('gpu.title') }} →</a>
+      <a href="#/materials">{{ t('material.title') }} →</a>
+      <a href="#/lighting">{{ t('lighting.title') }} →</a>
     </nav>
-    <button @click="activate($event, 'back')">返回</button>
+    <button @click="activate($event, 'back')">{{ t('app.back') }}</button>
   </dialog>
 </template>
 <style>

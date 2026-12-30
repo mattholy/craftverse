@@ -40,9 +40,9 @@ export class Horizon {
       read(api.cv_sha_ptr(), api.cv_sha_len()) !== __SHA__ ||
       read(api.cv_build_ptr(), api.cv_build_len()) !== __BUILD__
     )
-      throw new Error('地形模块版本不匹配')
+      throw new Error('cv:terrainVersion')
     this.total = this.api.cv_begin((west + 4096) / 16, (north + 4096) / 16)
-    if (!this.total) throw new Error('无法创建远景窗口')
+    if (!this.total) throw new Error('cv:window')
   }
 
   async stream(pool: TerrainPool, signal: AbortSignal, dirty: () => void) {
@@ -64,7 +64,7 @@ export class Horizon {
           y: 0n,
         })
         if (signal.aborted) return
-        if (data.length !== 256) throw new Error('远景瓦片大小错误')
+        if (data.length !== 256) throw new Error('cv:tile')
         const out = api.cv_output()
         new Int32Array(api.memory.buffer, out, data.length).set(data)
         if (!api.cv_finish(id)) continue
@@ -88,7 +88,7 @@ export class Horizon {
     }
     await Promise.all(Array.from({ length: pool.capacity }, lane))
     if (!signal.aborted && (this.completed !== this.total || this.covered !== this.samples.length))
-      throw new Error('远景覆盖不完整')
+      throw new Error('cv:coverage')
   }
 }
 

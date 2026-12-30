@@ -18,8 +18,8 @@ it('rejects overflow instead of accumulating promises and aborts waiting fallbac
     kind: 'section' as const,
   }
   const first = pool.run(job)
-  await expect(pool.run(job)).rejects.toThrow('Pool busy')
+  await expect(pool.run(job)).rejects.toThrow('cv:busy')
   pool.close()
   await expect(first).rejects.toMatchObject({ name: 'AbortError' })
-  await expect(pool.run(job)).rejects.toThrow('Pool closed')
+  await expect(pool.run(job)).rejects.toThrow('cv:closed')
 })

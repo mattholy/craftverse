@@ -61,7 +61,7 @@ impl<H: Host> Engine<H> {
         if !matches!(self.state, State::Created) {
             return Err(EngineError::InvalidTransition);
         }
-        let sim = Simulation::new(scene).ok_or(EngineError::CorruptWorld("start outside track"))?;
+        let sim = Simulation::new(scene).ok_or(EngineError::CorruptWorld("bounds"))?;
         self.state = State::Running(sim, self.host.activate());
         Ok(())
     }

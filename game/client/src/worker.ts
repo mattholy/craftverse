@@ -10,7 +10,7 @@ export function ping(): Promise<number> {
     }
     const fail = () => {
       stop()
-      reject(new Error('Worker #' + id + ' failed'))
+      reject(new Error('cv:worker:' + id))
     }
     const timer = setTimeout(fail, 3000)
     window.addEventListener('pagehide', stop)

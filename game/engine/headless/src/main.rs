@@ -1,4 +1,4 @@
-use craftverse_engine::{Engine, EngineError, Host, Scene, SceneStore};
+use craftverse_engine::{Engine, EngineError, Host, Scene, SceneStore, localization::Messages};
 use std::{env, fs, path::PathBuf, process::ExitCode};
 
 struct ManualHost;
@@ -17,9 +17,7 @@ impl SceneStore for Track {
                 std::io::ErrorKind::NotFound => {
                     EngineError::MissingResource(path.display().to_string())
                 }
-                std::io::ErrorKind::InvalidData => {
-                    EngineError::CorruptWorld("invalid scene encoding")
-                }
+                std::io::ErrorKind::InvalidData => EngineError::CorruptWorld("encoding"),
                 _ => EngineError::StorageUnavailable(format!("{}: {e}", path.display())),
             })?,
             None => include_str!("../track.scene").to_owned(),
@@ -28,22 +26,38 @@ impl SceneStore for Track {
         let (Some("track-v1"), Some(length), Some(start), None) =
             (fields.next(), fields.next(), fields.next(), fields.next())
         else {
-            return Err(EngineError::CorruptWorld("invalid track format"));
+            return Err(EngineError::CorruptWorld("format"));
         };
         Ok(Scene {
             track_length: length
                 .parse()
-                .map_err(|_| EngineError::CorruptWorld("invalid track length"))?,
+                .map_err(|_| EngineError::CorruptWorld("length"))?,
             start: start
                 .parse()
-                .map_err(|_| EngineError::CorruptWorld("invalid start"))?,
+                .map_err(|_| EngineError::CorruptWorld("start"))?,
         })
     }
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
+fn diagnostic(messages: &Messages, error: EngineError) -> String {
+    let text = match &error {
+        EngineError::MissingResource(path) => messages.with_value("missing", path),
+        EngineError::DeviceUnavailable(detail) => messages.with_value("device", detail),
+        EngineError::StorageUnavailable(detail) => messages.with_value("storage", detail),
+        EngineError::CorruptWorld(code) => messages
+            .text(match *code {
+                "encoding" | "format" | "length" | "start" | "bounds" => code,
+                _ => "corrupt",
+            })
+            .to_owned(),
+        EngineError::InvalidTransition => messages.text("transition").to_owned(),
+    };
+    format!("{text} [{:?}]", error.recovery())
+}
+
+fn run(messages: &Messages) -> Result<(), String> {
     let mut args = env::args_os().skip(1);
-    let usage = "usage: craftverse-headless --ticks N [SCENE]";
+    let usage = messages.text("usage");
     if args.next().as_deref() != Some("--ticks".as_ref()) {
         return Err(usage.into());
     }
@@ -57,11 +71,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let mut engine = Engine::new(ManualHost);
-    engine.open(&track)?;
+    let report = |e| diagnostic(messages, e);
+    engine.open(&track).map_err(report)?;
     for _ in 0..ticks {
-        engine.step()?;
+        engine.step().map_err(report)?;
     }
-    let state = engine.snapshot()?;
+    let state = engine.snapshot().map_err(report)?;
     engine.destroy();
     println!(
         r#"{{"scene":"track-v1","tick":{},"position":{},"track_length":{}}}"#,
@@ -71,7 +86,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let messages = Messages::from_env(
+        "cli",
+        include_str!("../../../localization/zh-CN.json"),
+        include_str!("../../../localization/en-US.json"),
+    );
+    match run(&messages) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

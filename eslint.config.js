@@ -37,7 +37,15 @@ export default [
   {
     files: ['**/*.vue'],
     languageOptions: { parser, parserOptions: { parser: ts.parser } },
-    rules: { 'vue/multi-word-component-names': 'off' },
+    rules: {
+      'vue/multi-word-component-names': 'off',
+      'vue/no-bare-strings-in-template': [
+        'error',
+        {
+          allowlist: ['·', '→', '°', '/', 'm', 'ms', 'WebGPU', 'WebGL2', 'WGPU　/　WEBGPU'],
+        },
+      ],
+    },
   },
   { files: ['**/*.d.ts'], rules: { 'no-undef': 'off' } },
 ]

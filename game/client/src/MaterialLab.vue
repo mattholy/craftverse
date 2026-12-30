@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { t, msg, failure, type Message } from './i18n'
+import { shallowRef, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import url from './generated/gpu_bg.wasm?url'
 import init, { Materials, open_materials, type MaterialScene } from './generated/gpu.js'
 
 const canvas = ref<HTMLCanvasElement>()
-const error = ref('')
+const error = shallowRef<Message>()
 const ready = ref(false)
-const notice = ref('')
-const uploadDetail = ref('')
+const notice = shallowRef<Message>()
+const textureName = 'lab:grass'
 const swapping = ref(false)
 const keys = ref('')
 const missing = ref('')
@@ -49,7 +50,7 @@ function redraw() {
       scene.draw(w, h)
       ready.value = true
     } catch (e) {
-      fail(String(e))
+      fail(e)
     }
   })
 }
@@ -98,32 +99,31 @@ function release() {
   scene = undefined
   ready.value = false
 }
-function fail(message: string) {
+function fail(message: unknown) {
   release()
-  error.value = message
+  error.value = failure(message)
 }
 async function swap(width: number, height: number, pixels: Uint8Array) {
   if (!world || !scene || !ready.value || swapping.value) return
   const current = scene
   const attempt = generation
   swapping.value = true
-  notice.value = ''
-  uploadDetail.value = ''
+  notice.value = undefined
   let candidate: Materials | undefined
   try {
-    candidate = world.replacing('lab:grass', width, height, pixels)
+    candidate = world.replacing(textureName, width, height, pixels)
     const upload = await current.prepare(candidate)
     if (generation !== attempt) return upload.free()
     current.commit(upload)
     world.free()
     world = candidate
     candidate = undefined
-    notice.value = '已替换 lab:grass，纹理索引与方块 ID 未改变'
+    notice.value = msg('material.replaced', { name: textureName })
     redraw()
   } catch (e) {
     if (generation !== attempt) return
-    uploadDetail.value = String(e)
-    notice.value = '替换失败，已保留上一套资源：' + (candidate ? '贴图上传失败' : String(e))
+    const reason = failure(e)
+    notice.value = msg('material.failed', { reason: candidate ? msg('errors.upload') : reason })
   } finally {
     candidate?.free()
     if (generation === attempt) swapping.value = false
@@ -162,14 +162,13 @@ onBeforeUnmount(() => {
 async function connect() {
   const attempt = ++generation
   let opening: MaterialScene | undefined
-  error.value = ''
-  notice.value = ''
-  uploadDetail.value = ''
+  error.value = undefined
+  notice.value = undefined
   try {
-    if (!window.isSecureContext) throw new Error('WebGPU 需要 HTTPS 或本机环境')
-    if (!('gpu' in navigator && navigator.gpu)) throw new Error('浏览器未提供 WebGPU')
+    if (!window.isSecureContext) throw new Error('cv:secure')
+    if (!('gpu' in navigator && navigator.gpu)) throw new Error('cv:unsupported')
     timeout = window.setTimeout(() => {
-      fail('连接 WebGPU 设备超时')
+      fail('cv:timeout')
     }, 12000)
     await init({ module_or_path: url })
     if (!canvas.value || generation !== attempt) return
@@ -180,7 +179,7 @@ async function connect() {
     opening = next
     if (!canvas.value || generation !== attempt) return
     next.on_lost((detail) => {
-      if (generation === attempt) fail('图形设备已丢失，材质样例仍在内存中。' + detail)
+      if (generation === attempt) fail('cv:materialsLost:' + detail)
     })
     const upload = await next.prepare(world)
     if (generation !== attempt) return upload.free()
@@ -190,7 +189,7 @@ async function connect() {
     plan.value = next.dependencies()
     redraw()
   } catch (e) {
-    if (generation === attempt) fail(String(e))
+    if (generation === attempt) fail(e)
   } finally {
     opening?.free()
     if (generation === attempt) clearTimeout(timeout)
@@ -199,37 +198,42 @@ async function connect() {
 </script>
 <template>
   <div class="title">
-    <h2>材质实验室</h2>
+    <h2>{{ t('material.title') }}</h2>
     <small>WGPU　/　WEBGPU</small>
   </div>
   <div class="stage" v-show="!error">
-    <canvas ref="canvas" aria-label="材质样例" />
+    <canvas ref="canvas" :aria-label="t('material.canvas')" />
     <div class="controls">
       <label
-        >视角 <input type="range" min="0" max="360" v-model.number="angle" /> {{ angle }}°</label
+        >{{ t('gpu.angle') }} <input type="range" min="0" max="360" v-model.number="angle" />
+        {{ angle }}°</label
       >
-      <button @click="near">近景</button>
-      <button @click="far">远景</button>
-      <button @click="overlap">交叠</button>
-      <button :disabled="!ready || swapping" @click="replace">替换纹理</button>
-      <button :disabled="!ready || swapping" @click="badReplace">异常替换</button>
+      <button @click="near">{{ t('material.near') }}</button>
+      <button @click="far">{{ t('material.far') }}</button>
+      <button @click="overlap">{{ t('material.overlap') }}</button>
+      <button :disabled="!ready || swapping" @click="replace">{{ t('material.replace') }}</button>
+      <button :disabled="!ready || swapping" @click="badReplace">
+        {{ t('material.invalid') }}
+      </button>
     </div>
   </div>
   <div v-if="error" class="failure">
-    <p role="alert">{{ error }}</p>
-    <button @click="connect">重新连接</button>
+    <p role="alert">{{ t(error) }}</p>
+    <button @click="connect">{{ t('gpu.reconnect') }}</button>
   </div>
   <div v-else class="title">
-    <p role="status">{{ ready ? '材质样例 · 已呈现' : '正在准备画面…' }}</p>
+    <p role="status">{{ t(ready ? 'material.ready' : 'gpu.preparing') }}</p>
   </div>
-  <p v-if="notice" role="status" class="notice" :title="uploadDetail">{{ notice }}</p>
+  <p v-if="notice" role="status" class="notice">{{ t(notice) }}</p>
   <details v-if="!error">
-    <summary>纹理索引 · 默认资源</summary>
+    <summary>{{ t('material.keys') }}</summary>
     <pre data-testid="keys">{{ keys }}</pre>
-    <pre data-testid="missing">缺失（占位）：{{ missing || '无' }}</pre>
+    <pre data-testid="missing">{{
+      t('material.missing', { names: missing || t('material.none') })
+    }}</pre>
   </details>
   <details v-if="ready && !error">
-    <summary>渲染阶段 · 读取 → 写入</summary>
+    <summary>{{ t('gpu.plan') }}</summary>
     <pre data-testid="plan">{{ plan }}</pre>
   </details>
 </template>

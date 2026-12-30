@@ -1,0 +1,11 @@
+{
+  "server": {
+    "banner": "Craftverse headless probe",
+    "unknown": "Unknown commit",
+    "directory": "Missing directory. Use --probe <directory>",
+    "invalid": "Invalid probe data",
+    "storage": "Cannot access probe directory: {value}",
+    "created": "Probe data created",
+    "restored": "Probe data restored"
+  }
+}

@@ -14,3 +14,7 @@
 独立服采用 WebTransport over HTTP/3（QUIC over UDP）。方块编辑、背包交易等操作走可靠流，区块数据使用独立可靠流，位置与朝向快照使用不可靠数据报。好友房间使用 WebRTC DataChannel。
 
 公网部署需要受信任的 HTTPS 证书、可达的 UDP 端口和允许的网页来源。若使用代理，需透传 UDP 或完整支持 WebTransport 流与数据报。连接失败时允许重试，不回退到 WSS。
+
+## 命令行语言
+
+[简体中文](localization/zh-CN.json)和[美式英语](localization/en-US.json)随二进制文件一起编译。进程按 `CV_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` 的顺序读取第一个非空值，未设置或不支持时使用简体中文。例如 `CV_LANG=en-US cargo run -p craftverse-server -- --version` 使用英文提示。打包检查使用的 `--probe` 在最后一行保留固定的 `created` 或 `restored` 标记。
