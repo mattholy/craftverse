@@ -1,3 +1,6 @@
 //! Host-supplied package metadata and content. No filesystem or code execution.
 mod manifest;
 pub use manifest::{Kind, Manifest, Script};
+
+mod resolve;
+pub use resolve::{Lock, Locked, Package, ResolveError, resolve};

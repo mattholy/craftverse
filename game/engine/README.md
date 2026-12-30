@@ -226,3 +226,9 @@ pnpm test:browser
 - v2 由固定头和 JSON 正文组成，完整整数在 Rust 内处理。长度和 FNV-1a 校验用于发现意外损坏。旧单维度样本用 `Archive::migrate` 创建新版本，宿主指定原模板，起始实例的种子偏移须为 0。保留原件，先验证完整恢复再发布新版本。遇到地形版本不兼容时需单独迁移地形。
 
 运行 `cargo test --locked -p craftverse-engine --release --test save -- --nocapture` 验证迁移、故障恢复和稀疏、密集编辑的体积与耗时。计时不含地形生成和磁盘 I/O。`pnpm test:replay` 对照[官方三维度样例](../content/examples/atlas/save.rs)在原生和 Node WASM 下的完整存档字节和恢复结果。
+
+## 扩展加载
+
+`packs::resolve` 接收宿主提供的候选包、来源、已核验摘要和请求版本表。使用[清单格式 1](../../mod_sdk/README.md)，engine 对应引擎版本。包库中同 ID 同版本的重复记录视为歧义。按 ID 依次尝试数值版本从高到低的候选，遇到依赖不满足、互斥或循环时回溯。单次解析最多选择 128 个包，尝试 16384 个候选。返回的 `Lock` 可序列化为 JSON，依赖在前，同级按 ID 排序。`extensions()` 给出存档需要的 Mod 版本和摘要，客户端资源和光影不写入玩法依赖。
+
+在仓库根目录运行 `cargo test --locked -p craftverse-engine --test packs` 复验清单与依赖解析。
