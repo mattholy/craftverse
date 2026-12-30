@@ -1,3 +1,4 @@
+import { start, simulateLock } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({
   launchOptions: {
@@ -5,18 +6,6 @@ test.use({
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
-async function start(page, peak = false) {
-  await page.goto('./')
-  await page.getByText('新建世界').click()
-  await page.getByLabel('种子').fill(peak ? '0' : '42')
-  if (peak) await page.getByLabel('优先在山峰出生').check()
-  await page.getByText('创建', { exact: true }).click()
-  await page.getByRole('button', { name: '进入' }).click()
-  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
-    timeout: 15000,
-  })
-  return page.locator('canvas')
-}
 test('first click captures, Escape releases, recapture keeps orientation', async ({ page }) => {
   if (!process.env.CV_NATIVE_LOCK) await simulateLock(page)
   const canvas = await start(page)
@@ -38,20 +27,6 @@ test('first click captures, Escape releases, recapture keeps orientation', async
   expect(await view()).toBe(stopped)
 })
 
-// The macOS automation session can refuse lock even on a blank document.
-async function simulateLock(page) {
-  await page.addInitScript(() => {
-    const doc = globalThis.document
-    function change(element) {
-      Object.defineProperty(doc, 'pointerLockElement', { value: element, configurable: true })
-      doc.dispatchEvent(new Event('pointerlockchange'))
-    }
-    globalThis.Element.prototype.requestPointerLock = async function () {
-      change(this)
-    }
-    doc.exitPointerLock = () => change(null)
-  })
-}
 test('lock denial remains recoverable', async ({ page }) => {
   await page.addInitScript(() => {
     globalThis.Element.prototype.requestPointerLock = () => Promise.reject(new Error())
@@ -270,4 +245,22 @@ test('a lamp tower crosses sections with live GPU uploads and returns to the ori
   expect(result.delta).toBe(0)
   expect(result.count).toBe(36)
   expect(result.uploads.filter((n) => n > 0).length).toBeGreaterThan(30)
+})
+
+test('inventory and hotbar follow English and unsupported language changes', async ({ page }) => {
+  await start(page)
+  const language = (tag) =>
+    page.evaluate((tag) => {
+      Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, tag)
+  await language('en-GB')
+  await expect(page.locator('.hotbar strong')).toHaveText('Grass')
+  await expect(page.locator('.session')).toContainText('lost on exit')
+  await page.keyboard.press('e')
+  await expect(page.getByRole('textbox')).toHaveAccessibleName('Search blocks')
+  await language('fr-FR')
+  await expect(page.getByRole('textbox')).toHaveAccessibleName('搜索方块')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.hotbar strong')).toHaveText('草方块')
 })

@@ -24,6 +24,7 @@ let yaw = 0
 let pitch = -0.48
 let previous = 0
 let host: Play | undefined
+let memory: WebAssembly.Memory | undefined
 let remainder = 0
 let flight = false
 let edits = 0
@@ -211,6 +212,7 @@ function draw() {
     el.dataset.target = target.join(',')
     el.dataset.edits = String(edits)
     el.dataset.render = scene.first_person(w, h, host, target, yaw, pitch).join(',')
+    el.dataset.wasm = String(memory?.buffer.byteLength)
     el.dataset.view = [yaw, pitch].join(',')
   } catch (e) {
     fail(e)
@@ -229,7 +231,8 @@ async function load() {
     if (!response.ok) throw new Error('cv:resource')
     const bytes = await response.arrayBuffer()
     signal.throwIfAborted()
-    await gpu.default({ module_or_path: bytes })
+    const runtime = await gpu.default({ module_or_path: bytes })
+    memory = runtime.memory
     signal.throwIfAborted()
     stage.value = 'world'
     await readWorld(props.world)
