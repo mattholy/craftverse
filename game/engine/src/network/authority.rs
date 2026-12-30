@@ -1,8 +1,12 @@
+#[path = "auth.rs"]
+mod auth;
 use super::*;
+pub use auth::*;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct Session {
+    host: [u8; 32],
     world: u64,
     pub(super) key: Key,
     pub(super) number: u64,
@@ -16,6 +20,7 @@ impl Session {
 #[derive(Default)]
 struct Role {
     active: u64,
+    last_admitted: u64,
     inventory: u32,
     scope: Scope,
     receipts: BTreeMap<u64, (Action, Frame)>,
@@ -24,14 +29,16 @@ struct Role {
 /// One authoritative world. The sample container holds one type of material.
 /// The network adapter supplies an admitted connection, never a player from a command.
 pub struct Authority {
+    host: [u8; 32],
     world: u64,
     last: u64,
     stock: u32,
     roles: BTreeMap<Key, Role>,
 }
 impl Authority {
-    pub fn new(world: u64, stock: u32) -> Self {
+    pub fn new(world: u64, stock: u32, host: [u8; 32]) -> Self {
         Self {
+            host,
             world,
             stock,
             last: 0,
@@ -50,14 +57,21 @@ impl Authority {
     fn role(&self, s: Session) -> Result<&Role, Fault> {
         self.roles
             .get(&s.key)
-            .filter(|r| s.world == self.world && r.active == s.number)
+            .filter(|r| s.host == self.host && s.world == self.world && r.active == s.number)
             .ok_or(Fault::Session)
     }
     /// Host-only admission after identity verification. Replacement invalidates the old handle.
-    pub fn admit(&mut self, key: Key) -> Result<Session, Fault> {
+    #[cfg(test)]
+    fn admit(&mut self, key: Key) -> Result<Session, Fault> {
+        let s = self.reserve(key)?;
+        self.roles.entry(key).or_default().active = s.number;
+        Ok(s)
+    }
+    fn reserve(&mut self, key: Key) -> Result<Session, Fault> {
         self.last = self.last.checked_add(1).ok_or(Fault::Limit)?;
-        self.roles.entry(key).or_default().active = self.last;
+
         Ok(Session {
+            host: self.host,
             world: self.world,
             key,
             number: self.last,
@@ -127,7 +141,7 @@ mod tests {
     use super::*;
     #[test]
     fn contested_item_and_lost_ack() {
-        let mut host = Authority::new(1, 1);
+        let mut host = Authority::new(1, 1, [3; 32]);
         let a = host.admit(identity::fixture(1)).unwrap();
         let b = host.admit(identity::fixture(2)).unwrap();
         let request = |s: Session, action| {
@@ -139,7 +153,7 @@ mod tests {
         };
         let take = |s| request(s, Action::Take(1));
         let ack = host.execute(a, take(a)).unwrap();
-        let mut other = Authority::new(9, 0);
+        let mut other = Authority::new(9, 0, [3; 32]);
         let same = other.admit(a.key).unwrap();
         assert_eq!(other.inventory(same), Ok(0));
         assert_eq!(other.inventory(a), Err(Fault::Session));

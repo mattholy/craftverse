@@ -29,6 +29,14 @@ impl Key {
         Sha256::digest(self.encode())[..8].try_into().unwrap()
     }
 }
+impl Key {
+    pub(super) fn verify(self, message: &[u8], sig: [u8; 64]) -> Result<(), Fault> {
+        VerifyingKey::from_bytes(&self.0)
+            .map_err(|_| Fault::Invalid)?
+            .verify_strict(message, &ed25519_dalek::Signature::from_bytes(&sig))
+            .map_err(|_| Fault::Denied)
+    }
+}
 #[cfg(test)]
 pub(super) fn fixture(seed: u8) -> Key {
     Key::ed25519(

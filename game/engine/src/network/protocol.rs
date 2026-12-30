@@ -39,6 +39,15 @@ pub enum Fault {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub enum Message {
+    Challenge {
+        host: [u8; 32],
+        world: u64,
+        nonce: [u8; 32],
+        fingerprint: [u8; 8],
+    },
+    Proof {
+        signature: [[u8; 32]; 2],
+    },
     Hello {
         key: [u8; 32],
         packs: [u8; 32],

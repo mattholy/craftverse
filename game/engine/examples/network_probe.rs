@@ -1,14 +1,14 @@
 //! Cross-runtime fixture. Treat all 64-bit values as opaque bytes in JS.
 use craftverse_engine::network::*;
 fn run_host(adapter: impl Transport) -> Vec<u8> {
-    let mut host = Authority::new(10, 2);
+    let mut host = Authority::new(10, 2, [4; 32]);
     let raw = ed25519_dalek::SigningKey::from_bytes(&[7; 32])
         .verifying_key()
         .to_bytes();
     let key = Key::ed25519(raw).unwrap();
     assert_eq!(Key::decode(key.encode()), Ok(key));
-    let user = host.admit(key).unwrap();
-    let mut trace = Frame::new(
+    use ed25519_dalek::Signer;
+    let hello = Frame::new(
         0,
         Scope::default(),
         Message::Hello {
@@ -16,18 +16,26 @@ fn run_host(adapter: impl Transport) -> Vec<u8> {
             packs: [2; 32],
             registry: [3; 32],
         },
-    )
-    .encode();
-    trace.extend(
-        Frame::new(
-            0,
-            Scope::default(),
-            Message::Resync {
-                chunk: u64::from_be_bytes(key.fingerprint()),
-            },
-        )
-        .encode(),
     );
+    let pending = host.begin(hello, [5; 32], 0).unwrap();
+    let challenge = pending.challenge();
+    let bytes = ed25519_dalek::SigningKey::from_bytes(&[7; 32])
+        .sign(&transcript(key, challenge).unwrap())
+        .to_bytes();
+    let proof = Frame::new(
+        challenge.session,
+        Scope::default(),
+        Message::Proof {
+            signature: [
+                bytes[..32].try_into().unwrap(),
+                bytes[32..].try_into().unwrap(),
+            ],
+        },
+    );
+    let user = host.finish(pending, proof, 1, false).unwrap();
+    let mut trace = hello.encode();
+    trace.extend(challenge.encode());
+    trace.extend(proof.encode());
     for (id, action) in [
         (1, Action::Take(2)),
         (1, Action::Take(2)),
