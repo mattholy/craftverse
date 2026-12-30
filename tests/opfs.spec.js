@@ -131,3 +131,48 @@ test('rebuild OPFS catalog after deletion, isolate damaged files and repair stal
   await leave(page)
   await enter(page, 'First')
 })
+test('a blocked worker cannot acknowledge an edit made during publication', async ({ page }) => {
+  test.setTimeout(40000)
+  await simulateLock(page)
+  await page.goto('./')
+  await create(page, 'Delayed', '42')
+  await page.evaluate(async () => {
+    const dir = await navigator.storage.getDirectory()
+    const [name] = await Array.fromAsync(dir.keys())
+    await new Promise((ready) => {
+      navigator.locks.request(
+        name,
+        () =>
+          new Promise((release) => {
+            globalThis.finishSave = release
+            ready()
+          }),
+      )
+    })
+  })
+  const canvas = await enter(page, 'Delayed')
+  await canvas.click()
+  await page.mouse.click(640, 360, { button: 'right' })
+  await expect(canvas).toHaveAttribute('data-edits', '1')
+  const status = page.locator('[data-save]')
+  await expect(status).toHaveAttribute('data-save', 'saving', { timeout: 12000 })
+  await page.mouse.click(640, 360)
+  await expect(canvas).toHaveAttribute('data-edits', '2')
+  await page.keyboard.press('Escape')
+  await expect(status).toHaveText('正在保存…')
+  await page.evaluate(() => globalThis.finishSave())
+  await expect(status).toHaveAttribute('data-save', 'dirty')
+  await expect(status).toHaveText('已保存', { timeout: 10000 })
+  const save = await page.evaluate(async () => {
+    const dir = await navigator.storage.getDirectory()
+    const name = (await Array.fromAsync(dir.keys())).find((n) => n.endsWith('.json'))
+    const file = await (await dir.getFileHandle(name)).getFile()
+    return JSON.parse(await file.text()).save
+  })
+  expect(save.revision).toBe(2)
+  expect(Object.keys(save.records)).toHaveLength(2)
+  const result = await state(canvas)
+  await page.reload()
+  const restored = await enter(page, 'Delayed')
+  await expect.poll(() => state(restored)).toEqual(result)
+})

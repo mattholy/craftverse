@@ -175,6 +175,7 @@
     "duplicate": "Duplicate render resource",
     "input": "Missing render input",
     "cycle": "Render dependency cycle",
+    "worldWrite": "Cannot write world files.",
     "worldRead": "Cannot open the world. Check folder permissions and the world file."
   },
   "cli": {
@@ -312,7 +313,8 @@
     "bar": "Hotbar",
     "keys": "E or Tab for blocks · Left click to dig · Right click to place · F1 to hide HUD",
     "pad": "X / □ for blocks · Bumpers to select · Triggers to build",
-    "onExit": "Progress is saved when you return to the main menu.",
+    "saved": "Saved",
+    "dirty": "Unsaved progress. Autosave pending.",
     "saving": "Saving…",
     "saveFailed": "Save failed. Your progress is still in memory. Check free space and folder permissions, then retry.",
     "back": "Back to game"

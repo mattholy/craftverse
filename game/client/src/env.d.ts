@@ -29,7 +29,7 @@ declare module '*/generated/gpu.js' {
     recipe(): string
     player(): string
     region(key: string): string | undefined
-    regions(): string[]
+    take_regions(): string[]
     restore_player(data: string): boolean
     restore_region(key: string, data: string): boolean
     stream(): boolean
@@ -47,7 +47,7 @@ declare module '*/generated/gpu.js' {
       rise: boolean,
       descend: boolean,
       toggle: boolean,
-    ): void
+    ): boolean
     free(): void
   }
   export interface Scene {

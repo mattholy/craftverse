@@ -3,8 +3,8 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
-import { capture as snapshot, restore } from './checkpoint'
-import { commit } from './storage'
+import { restore } from './checkpoint'
+import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
 import { readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
@@ -20,10 +20,10 @@ const screen = new AbortController()
 const life = new AbortController()
 const { signal } = life
 let scene: Scene | undefined
-let storage: Awaited<ReturnType<typeof readWorld>>
-let player: string
-const saving = ref(false)
-const saveFailed = ref(false)
+let saves: Saves | undefined
+const saveStatus = computed(() => (stage.value === 'playing' ? saves?.status.value : undefined))
+const exiting = ref(false)
+let autosave = 0
 let timer = 0
 const locked = ref(false)
 const lockError = ref(false)
@@ -62,6 +62,7 @@ const matches = computed(() =>
     .filter((i) => label(i).toLowerCase().includes(query.value.trim().toLowerCase())),
 )
 function cycle(delta: number) {
+  saves?.mark()
   selected.value = (selected.value + 9 + (delta % 9)) % 9
 }
 function openInventory() {
@@ -72,6 +73,7 @@ function openInventory() {
   void nextTick(() => search.value?.focus())
 }
 function choose(id: number) {
+  saves?.mark()
   slots.value[selected.value] = id
   resume()
 }
@@ -96,7 +98,10 @@ function shortcut(e: KeyboardEvent) {
   ) {
     e.preventDefault()
     openInventory()
-  } else if (/^Digit[1-9]$/.test(e.code)) selected.value = Number(e.code.at(-1)) - 1
+  } else if (/^Digit[1-9]$/.test(e.code)) {
+    saves?.mark()
+    selected.value = Number(e.code.at(-1)) - 1
+  }
 }
 function ownsMouse() {
   return document.pointerLockElement === canvas.value
@@ -146,19 +151,22 @@ function tick(now: number) {
   }
   const factor = controls.source === 'gamepad' ? dt * 0.028 : 0.0025
   if (look[0] || look[1]) {
+    saves?.mark()
     yaw = (yaw + look[0] * factor) % (2 * Math.PI)
     pitch = Math.max(-1.56, Math.min(1.56, pitch - look[1] * factor))
   }
   remainder += dt * 60
   flight ||= controls.takeFlight()
   while (host && remainder >= 1) {
-    host.step(yaw, movement[0], movement[1], controls.rise, controls.descend, flight)
+    if (host.step(yaw, movement[0], movement[1], controls.rise, controls.descend, flight))
+      saves?.mark()
     flight = false
     remainder--
   }
   host?.stream()
   for (const place of controls.takeEdits()) {
     if (host?.edit(yaw, pitch, place, slots.value[selected.value]!)) {
+      saves?.mark()
       edits++
     }
   }
@@ -171,7 +179,7 @@ function pause() {
   stop()
 }
 function resume() {
-  if (signal.aborted || saving.value) return
+  if (signal.aborted || exiting.value) return
   inventory.value = false
   paused.value = false
   controls.suspend()
@@ -189,6 +197,7 @@ function toggle() {
 function release() {
   stop()
   life.abort()
+  clearInterval(autosave)
   clearTimeout(timer)
   if (host)
     window.dispatchEvent(new CustomEvent('cv-release', { detail: Array.from(host.close()) }))
@@ -226,30 +235,17 @@ function draw() {
   }
 }
 async function leave() {
-  if (saving.value) return
-  if (host && stage.value === 'playing') {
+  if (exiting.value) return
+  if (host && saves && stage.value === 'playing') {
     pause()
-    saving.value = true
-    saveFailed.value = false
+    exiting.value = true
     try {
-      const changes = snapshot(host, player, {
-        yaw,
-        pitch,
-        slots: slots.value,
-        selected: selected.value,
-      })
-      storage.save = await commit({
-        dir: storage.dir,
-        world: props.world,
-        base: storage.save,
-        recipe: host.recipe(),
-        changes,
-      })
-    } catch {
-      saveFailed.value = true
-      return
+      // Finish an in-flight autosave, then flush any input it did not include.
+      do {
+        if (!(await saves.save())) return
+      } while (saves.status.value === 'dirty' && !signal.aborted)
     } finally {
-      saving.value = false
+      exiting.value = false
     }
   }
   emit('leave')
@@ -268,8 +264,8 @@ async function load() {
     memory = runtime.memory
     signal.throwIfAborted()
     stage.value = 'world'
-    storage = await readWorld(props.world)
-    player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
+    const storage = await readWorld(props.world)
+    const player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
     signal.throwIfAborted()
     stage.value = 'spawn'
     const next = await gpu.open_play(canvas.value!)
@@ -291,6 +287,20 @@ async function load() {
     }
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     clearTimeout(timer)
+    saves = new Saves(
+      host,
+      player,
+      () => ({ yaw, pitch, slots: slots.value, selected: selected.value }),
+      {
+        dir: storage.dir,
+        world: props.world,
+        base: storage.save,
+        recipe: host.recipe(),
+      },
+    )
+    autosave = window.setInterval(() => {
+      if (saves?.status.value === 'dirty' && !exiting.value) void saves.save()
+    }, 5000)
     stage.value = 'playing'
     if (document.hidden || !document.hasFocus()) pause()
     else resume()
@@ -402,13 +412,15 @@ onBeforeUnmount(() => {
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
-        <p v-if="saveFailed" role="alert">{{ t('play.saveFailed') }}</p>
-        <p v-else>{{ t(saving ? 'play.saving' : 'play.onExit') }}</p>
-        <button class="quiet" :disabled="saving" @click="toggle">
+        <p v-if="saveStatus === 'failed'" role="alert">{{ t('play.saveFailed') }}</p>
+        <p v-else-if="saveStatus" aria-live="polite" :data-save="saveStatus">
+          {{ t(`play.${saveStatus}`) }}
+        </p>
+        <button class="quiet" :disabled="exiting" @click="toggle">
           {{ t(paused ? 'settings.resume' : 'settings.pause') }}
         </button>
       </template>
-      <button :disabled="saving" @click="leave">
+      <button :disabled="exiting" @click="leave">
         {{ t(stage === 'playing' || error ? 'menu.exit' : 'menu.cancel') }}
       </button>
     </template>

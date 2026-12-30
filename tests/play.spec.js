@@ -256,7 +256,7 @@ test('inventory and hotbar follow English and unsupported language changes', asy
     }, tag)
   await language('en-GB')
   await expect(page.locator('.hotbar strong')).toHaveText('Grass')
-  await expect(page.locator('.session')).toContainText('saved when you return')
+  await expect(page.locator('.session')).toContainText(/Autosave pending|Saving|Saved/)
   await page.keyboard.press('e')
   await expect(page.getByRole('textbox')).toHaveAccessibleName('Search blocks')
   await language('fr-FR')

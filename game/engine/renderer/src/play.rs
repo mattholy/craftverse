@@ -47,6 +47,7 @@ pub struct Play {
     world: World,
     generator: Generator,
     loaded: BTreeSet<ChunkPos>,
+    dirty: BTreeSet<ChunkPos>,
     ids: Vec<RuntimeId>,
     shapes: Shapes,
     actor: Actor,
@@ -91,6 +92,7 @@ impl Play {
             generator,
             world: World::new(Default::default()),
             loaded: Default::default(),
+            dirty: Default::default(),
             ids,
             shapes,
             actor: Actor {
@@ -181,6 +183,7 @@ impl Play {
             }
         }
         for (&block, change) in &commit.changes {
+            self.dirty.insert(block.into());
             self.window
                 .journal
                 .entry(block.into())
@@ -202,7 +205,8 @@ impl Play {
         rise: bool,
         descend: bool,
         toggle: bool,
-    ) {
+    ) -> bool {
+        let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if toggle && self.creative {
             self.flying = !self.flying;
             self.vertical = 0;
@@ -244,6 +248,7 @@ impl Play {
                 self.vertical = 0;
             }
         }
+        previous != (self.actor.body, self.vertical, self.grounded, self.flying)
     }
 }
 

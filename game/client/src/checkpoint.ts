@@ -9,14 +9,6 @@ export interface Camera {
   selected: number
 }
 
-export function capture(host: Play, player: string, camera: Camera) {
-  const changes: Record<string, string> = {
-    [player]: JSON.stringify({ ...camera, body: host.player() }),
-  }
-  for (const key of host.regions()) changes[key] = host.region(key)!
-  return changes
-}
-
 export async function restore(
   host: Play,
   world: World,

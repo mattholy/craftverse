@@ -1,0 +1,74 @@
+import { ref } from 'vue'
+import type { Batch, Revision } from './storage'
+import type { Play } from './generated/gpu.js'
+import type { Camera } from './checkpoint'
+
+async function publish(batch: Batch) {
+  const worker = new Worker(new URL('./save.worker.ts', import.meta.url), { type: 'module' })
+  try {
+    return await new Promise<Revision>((resolve, reject) => {
+      worker.onmessage = ({ data }: MessageEvent<Revision | string>) =>
+        typeof data === 'string' ? reject(new Error(data)) : resolve(data)
+      worker.onerror = worker.onmessageerror = () => reject(new Error('cv:worldWrite'))
+      worker.postMessage(batch)
+    })
+  } finally {
+    worker.terminate()
+  }
+}
+
+export class Saves {
+  readonly status = ref<'dirty' | 'saving' | 'saved' | 'failed'>('dirty')
+  private pending = new Set<string>()
+  private version = 0
+  private running?: Promise<boolean>
+  private lastPlayer?: string
+
+  constructor(
+    private host: Play,
+    private player: string,
+    private camera: () => Camera,
+    private target: Omit<Batch, 'changes'>,
+    private write = publish,
+  ) {
+    if (target.base.records[player]) {
+      this.lastPlayer = this.snapshot()
+      this.status.value = 'saved'
+    }
+  }
+  private snapshot() {
+    return JSON.stringify({ ...this.camera(), body: this.host.player() })
+  }
+  mark() {
+    this.version++
+    if (this.status.value === 'saved') this.status.value = 'dirty'
+  }
+  save(): Promise<boolean> {
+    if (this.running) return this.running
+    if (this.status.value === 'saved') return Promise.resolve(true)
+    this.running = this.flush().finally(() => {
+      this.running = undefined
+    })
+    return this.running
+  }
+  private async flush() {
+    const version = this.version
+    this.status.value = 'saving'
+    try {
+      for (const key of this.host.take_regions()) this.pending.add(key)
+      const current = this.snapshot()
+      const changes: Record<string, string> = {}
+      if (current !== this.lastPlayer) changes[this.player] = current
+      for (const key of this.pending) changes[key] = this.host.region(key)!
+      if (Object.keys(changes).length)
+        this.target.base = await this.write({ ...this.target, changes })
+      this.lastPlayer = current
+      this.pending.clear()
+      this.status.value = this.version === version ? 'saved' : 'dirty'
+      return true
+    } catch {
+      this.status.value = 'failed'
+      return false
+    }
+  }
+}

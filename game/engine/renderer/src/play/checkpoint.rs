@@ -37,10 +37,9 @@ impl Play {
         .unwrap()
     }
 
-    pub fn regions(&self) -> Vec<String> {
-        self.window
-            .journal
-            .keys()
+    pub fn take_regions(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.dirty)
+            .into_iter()
             .map(|p| format!("surface/{}/{}", p.0, p.1))
             .collect()
     }
@@ -144,12 +143,14 @@ fn replay_keeps_exact_position_facing_light_and_excavation() {
     assert!(host.edit(0., -0.48, true, 8));
     host.step(0., -100., 0., true, false, true);
     let mut copy = Play::new(42, true);
-    for key in host.regions() {
+    for key in host.take_regions() {
         let bytes = host.region(&key).unwrap();
         assert!(!copy.restore_region("surface/999/999", &bytes));
         assert!(copy.restore_region(&key, &bytes));
         assert!(!copy.restore_region(&key, &bytes));
     }
+    assert!(host.take_regions().is_empty());
+    assert!(copy.take_regions().is_empty());
     assert!(!copy.restore_player("{}"));
     assert!(copy.restore_player(&host.player()));
     assert_eq!(copy.player(), host.player());
