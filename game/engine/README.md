@@ -246,3 +246,15 @@ pnpm test:browser
 [实验性 ABI 1](../../mod_sdk/README.md#实验性-mod-abi-1) 仅用于内置样例。每个世界用自己的 `Session::mods` 和事件队列。权威宿主依次调用 `active.dispatch(&signal, sender, &mut session.mods)`，以调度器当前 tick 为准。启动事件由宿主构造，目标取自 `active.lock().packages`，后续在 `Scheduler::step` 内处理 `Event::Message`。失败返回结构化的 `mod_host::Fault`，由宿主决定是否停用该模块。
 
 存档格式 2 新增可选的 `mods` 字段。无私有状态时省略，原有存档仍可读。含此字段的存档需要新版读取器。状态和区块在同一代提交，待触发的调度器消息仅在内存中。导出分享副本时应移除私有数据。运行 `pnpm test:replay` 对比原生和 Node WASM，`tests/mod-host.spec.js` 另在浏览器中验证独立 Worker 终止和恢复。游戏安装入口尚未开放。
+
+## 联机契约原型
+
+[network](src/network/mod.rs) 提供无套接字的权威宿主、传输映射和内存链路。示例世界包含二维移动、单种材料容器、维度切换和以数值表示的区块样本。浏览器房间和独立服的真实传输、完整物理玩法、持久化背包仍待接入。
+
+- 协议 1 使用大端四字节长度和至多 16 KiB 的 UTF-8 JSON。流读取器须先用 `Frame::length` 检查长度，数据报另受当前路径上限约束。JS 直接转交字节，避免将 64 位整数转换为 Number。控制、区块和可替换快照分通道，不能推断通道间顺序。
+- 宿主创建每个世界的 `Authority`，注入已核对的玩法与注册表摘要、每次启动重新随机生成的宿主 ID。每条连接独占一次 `Pending`，由宿主提供密码学安全的随机挑战及单调 tick。签名前客户端须核对预期宿主、世界和会话。示例固定种子和挑战只用于回放。签名通过后将 `Session` 绑定到连接，换端接管须单独批准。访客使用 `StorageGate::guest`，不要捕获原世界写入器。
+- `Ready` 提供最新命令 ID、背包与位置。每个世界和完整公钥使用递增命令 ID，重试沿用原 ID。宿主保留最近 4096 笔内存回执，更旧请求拒绝执行。旧回执描述原交易结果，不能覆盖最新背包。进程重启后的去重需要将回执与存档一起提交。
+- 宿主每个模拟步调用一次 `advance_tick`。每个角色最多处理 8 条移动样本与 8 条事务请求，只采纳最新合法移动，超过 12 tick 的输入失效。预测历史最多 64 条。远端显示缓冲按抖动在 2 至 5 tick 间调整，最多外推 2 tick。以上均为原型参数。
+- 每条连接单独维护 `Outbox`。每 tick 根据传输压力补充字节额度，优先控制、实时和近景。可靠队列满时由生产者重试或生成新基线。切换会话或维度时重建队列并重置预测、订阅和远端视图。
+
+从仓库根目录运行 `cargo test --locked -p craftverse-engine --lib network::` 验证故障注入，`node scripts/network-replay.mjs` 双向校验原生与 Node WASM 帧。构建后运行 `pnpm exec playwright test tests/network.spec.js` 对照 Chromium 与原生回放。
