@@ -54,6 +54,7 @@ pub mod lighting;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod localization;
 pub mod mesh;
+pub mod mod_host;
 pub mod navigation;
 pub mod packs;
 pub mod physics;
