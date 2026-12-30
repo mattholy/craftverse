@@ -55,6 +55,7 @@ pub mod mesh;
 pub mod navigation;
 pub mod physics;
 pub mod registry;
+pub mod save;
 pub mod schedule;
 pub mod streaming;
 pub mod terrain;

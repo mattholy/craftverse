@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "world": "test:old",
+  "revision": 7,
+  "generator": {
+    "settings": {
+      "ore": { "max_y": -32, "min_y": -384, "per_thousand": 24 },
+      "scales": { "biome_m": 720, "detail_m": 96, "landform_percent": 100 },
+      "sea_level": 0,
+      "seed": 42,
+      "wind": "West"
+    },
+    "version": 12
+  },
+  "extensions": [{ "namespace": "test", "version": "1.2.0", "digest": "fixture-v1" }],
+  "tick": 9007199254740993,
+  "palette": ["test:rock", "test:glass"]
+}
