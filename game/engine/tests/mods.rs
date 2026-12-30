@@ -147,3 +147,51 @@ fn require_fresh_approval_on_capability_or_artifact_change_and_restore() {
         .unwrap();
     assert_eq!(report.processed, 1);
 }
+
+const LIMITS: &str = include_str!("fixtures/limits.wat");
+
+#[test]
+fn enforce_limits_during_load_and_execution_then_resume() {
+    let mut active = Active::default();
+    let target = load(&mut active, BELL, LIMITS, CAPS).unwrap();
+    for bad in [
+        "(memory 17)",
+        "(memory 1) (memory 1)",
+        "(table 1025 funcref)",
+    ] {
+        assert!(matches!(
+            load(&mut active, BELL, &LIMITS.replace("(memory 1)", bad), CAPS),
+            Err(LoadError::Script {
+                fault: Fault::InvalidModule,
+                ..
+            })
+        ));
+    }
+    let mut queue = Scheduler::new(32.try_into().unwrap(), 32);
+    for (value, fault) in [
+        (1, Fault::FuelLimit),
+        (2, Fault::GrowthLimit),
+        (3, Fault::CommandLimit),
+    ] {
+        let signal = Signal {
+            target: target.clone(),
+            value,
+        };
+        assert_eq!(active.dispatch(&signal, &mut queue.sender()), Err(fault));
+        assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 0);
+    }
+    active
+        .dispatch(&Signal { target, value: 4 }, &mut queue.sender())
+        .unwrap();
+    assert_eq!(queue.step(|_, _| panic!()).unwrap().pending, 32);
+    let report = queue
+        .step(|event, sender| {
+            let Event::Message(signal) = event else {
+                panic!()
+            };
+            assert_eq!(signal.value, 0);
+            active.dispatch(&signal, sender).unwrap();
+        })
+        .unwrap();
+    assert_eq!((report.processed, report.pending), (32, 0));
+}

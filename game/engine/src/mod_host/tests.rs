@@ -40,3 +40,11 @@ fn reject_unknown_or_ambiguous_abi_before_execution() {
         Err(Fault::InvalidModule)
     ));
 }
+
+#[test]
+fn reject_oversized_binary_before_decoding() {
+    assert!(matches!(
+        Program::compile(&vec![0; MODULE_BYTES + 1], &[]),
+        Err(Fault::ModuleLimit)
+    ));
+}

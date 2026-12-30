@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { wasmExample } from './wasm-example.mjs'
 import assert from 'node:assert/strict'
 
 const discrete = [
@@ -58,27 +58,24 @@ async function replay(pkg, example) {
       .split('\n')
       .map((line) => line.trim().split(/\s+/))
   const native = rows(cargo('run', '-q', ...args))
-  const build = cargo(
-    'build',
-    ...args,
-    '--target',
-    'wasm32-unknown-unknown',
-    '--message-format=json',
-  )
-  const artifact = build
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
-    .find((m) => m.target?.name === example && m.executable)
   const {
     instance: { exports: api },
-  } = await WebAssembly.instantiate(readFileSync(artifact.executable))
+  } = await WebAssembly.instantiate(wasmExample(pkg, example))
   // Building the trace can grow WASM memory and invalidate an earlier buffer.
   const offset = api.trace_ptr()
   const length = api.trace_len()
   const wasm = rows(new TextDecoder().decode(new Uint8Array(api.memory.buffer, offset, length)))
   return { native, wasm }
 }
+const mods = await replay('craftverse-engine', 'mod_probe')
+assert.deepEqual(mods.native, mods.wasm)
+assert.deepEqual(mods.native, [
+  ['0', 'Err(FuelLimit)', '0'],
+  ['1', 'Err(GrowthLimit)', '0'],
+  ['2', 'Err(CommandLimit)', '0'],
+  ['3', 'Ok(())', '32'],
+  ['4', '32', '0'],
+])
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)
 const [spawn, ...injections] = atlas.native.slice(99)
