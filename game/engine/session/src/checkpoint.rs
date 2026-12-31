@@ -13,8 +13,8 @@ struct Body {
     vertical: i32,
 }
 
-// TODO(CV-07): Restrict short names and the bundled catalog to the legacy save reader.
-type Edit = ([i64; 3], Option<(String, BlockState)>);
+use craftverse_engine::registry::StateRef;
+type Edit = ([i64; 3], Option<StateRef>);
 
 fn valid(pos: [i64; 3]) -> bool {
     pos.iter().all(|n| n.unsigned_abs() < 1 << 30)
@@ -23,43 +23,54 @@ fn valid(pos: [i64; 3]) -> bool {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn recipe(&self) -> String {
-        self.generator.manifest().unwrap()
+        serde_json::json!({"format":2,"start":self.game.start,"template":self.game.template,"instance":self.instance,"generator":self.generator.manifest().unwrap()}).to_string()
     }
 
-    /// Check the optional full engine archive against this world before opening
-    /// the surface journal. Leave the original bytes intact for the realm host.
-    pub fn check_realm(&self, world: &str, catalog: &str, bytes: &[u8]) -> bool {
-        use craftverse_engine::{
-            save::{Archive, Error},
-            terrain::dimensions::Catalog,
-        };
-        let Ok(catalog) = Catalog::freeze([("craftverse", catalog)]) else {
+    pub fn check_realm(&self, world: &str, lock: &str, bytes: &[u8]) -> bool {
+        use craftverse_engine::save::{Archive, Error, Extension};
+        if self.package_lock() != lock {
             return false;
-        };
-        let Ok(archive) = Archive::read(bytes, &catalog, &[]) else {
+        }
+        let installed: Vec<_> = self
+            .lock
+            .packages
+            .iter()
+            .map(|p| Extension {
+                namespace: p.id.clone(),
+                version: p.version.clone(),
+                digest: p.digest.clone(),
+            })
+            .collect();
+        let Ok(archive) = Archive::read(bytes, &self.catalog, &installed) else {
             return false;
         };
         let key = format!("local:w{}", world.replace('-', ""));
         archive.manifest().world.as_str() == key
+            && archive.manifest().template == self.game.template
             && archive.manifest().generator() == Ok(self.generator)
             && archive
-                .restore(&catalog, &Registry::default(), |_, _, _| {
-                    Err(Error::Invalid)
-                })
+                .restore(&self.catalog, &self.registry, |_, _, _| Err(Error::Invalid))
                 .is_ok()
     }
-
     pub fn transfer_realm(
         &self,
         source: &str,
         target: &str,
-        catalog: &str,
+        lock: &str,
         bytes: &[u8],
     ) -> Option<Vec<u8>> {
-        use craftverse_engine::{registry::StableId, save::Archive, terrain::dimensions::Catalog};
-        let catalog = Catalog::freeze([("craftverse", catalog)]).ok()?;
+        if !self.check_realm(source, lock, bytes) {
+            return None;
+        }
         let id = |s: &str| StableId::try_from(format!("local:w{}", s.replace('-', ""))).ok();
-        Archive::portable(bytes, &catalog, &id(source)?, id(target)?).ok()
+        craftverse_engine::save::Archive::portable(
+            bytes,
+            &self.catalog,
+            &self.registry,
+            &id(source)?,
+            id(target)?,
+        )
+        .ok()
     }
 
     pub fn player(&self) -> String {
@@ -88,20 +99,11 @@ impl Play {
             .map(|(b, cell)| {
                 (
                     b.0,
-                    cell.map(|v| {
-                        let id = &self.materials.entries[v.id.index() as usize].state.id;
-                        (
-                            id.as_str()
-                                .strip_prefix("craftverse:")
-                                .unwrap_or(id.as_str())
-                                .to_owned(),
-                            v.state.unwrap(),
-                        )
-                    }),
+                    cell.map(|v| self.materials.entries[v.id.index() as usize].state.clone()),
                 )
             })
             .collect();
-        serde_json::to_string(&cells).ok()
+        serde_json::to_string(&(self.instance.as_str(), cells)).ok()
     }
 
     /// Restore into a fresh host before the first draw. Invalid input is never
@@ -167,7 +169,13 @@ fn parse_key(key: &str) -> Option<ChunkPos> {
 impl Play {
     fn decode_region(&mut self, key: &str, data: &str) -> Option<()> {
         let pos = parse_key(key)?;
-        let cells: Vec<Edit> = serde_json::from_str(data).ok()?;
+        let (instance, cells): (StableId, Vec<Edit>) = serde_json::from_str(data).ok()?;
+        if instance != self.instance
+            || key != format!("surface/{}/{}", pos.0, pos.1)
+            || serde_json::to_string(&(&instance, &cells)).ok()? != data
+        {
+            return None;
+        }
         if cells.is_empty() || self.window.journal.contains_key(&pos) {
             return None;
         }
@@ -177,24 +185,9 @@ impl Play {
             if !valid(xyz) || ChunkPos::from(b) != pos {
                 return None;
             }
-            let cell = if let Some((name, state)) = value {
-                let id = if name.contains(':') {
-                    name
-                } else {
-                    format!("craftverse:{name}")
-                };
-                let index = self
-                    .materials
-                    .build
-                    .iter()
-                    .position(|(_, i)| self.materials.entries[*i].state.id.as_str() == id)?;
-                let v = self.materials.placement(index, state.facing);
-                if v.state != Some(state) {
-                    return None;
-                }
-                Some(v)
-            } else {
-                None
+            let cell = match value {
+                Some(state) => Some(self.materials.resolve(&state)?),
+                None => None,
             };
             if edits.insert(b, cell).is_some() {
                 return None;

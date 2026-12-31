@@ -295,8 +295,12 @@ test('manual save restores both sides of a chunk seam, camera and custom hotbar'
     return result
   })
   expect(regions).toHaveLength(2)
+  expect(regions.map(([instance]) => instance)).toEqual(['craftverse:home', 'craftverse:home'])
   for (const hit of hits)
-    expect(regions.flat()).toContainEqual([hit.split(',').slice(0, 3).map(Number), null])
+    expect(regions.flatMap(([, edits]) => edits)).toContainEqual([
+      hit.split(',').slice(0, 3).map(Number),
+      null,
+    ])
 })
 
 // Exercise the exact Worker emitted by Vite with the engine's optional full
@@ -590,6 +594,10 @@ test('frozen v12 workshop survives migration, OPFS reload and a second origin', 
     const restored = await header(other, name)
     expect(restored.id).toBe(world.id)
     const next = await localPlayer(other, restored)
+    expect(next.slots[7]).toBe('craftverse:slate')
+    expect(next.selected).toBe(7)
+    expect(JSON.parse(restored.save.lock).packages[0].digest).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.parse(restored.save.recipe).instance).toBe('craftverse:home')
     expect(next.workshop.kiln.slots).toEqual([{ item: 'craftverse:soil', count: 7 }, null])
     expect(next.workshop.kiln.output).toBeNull()
     expect(next.backpack[2]).toEqual({ item: 'craftverse:brick', count: 1 })
@@ -713,4 +721,35 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   expect(copy.id).not.toBe(original.id)
   expect(copy.save.records).toEqual({})
   expect(await header(page, 'Public')).toEqual(original)
+})
+
+test('missing package never rewrites a world and restoring its lock recovers it', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await create(page, 'Locked', '42')
+  await enter(page, 'Locked')
+  await leave(page)
+  const original = await header(page, 'Locked')
+  const save = async (data) =>
+    page.evaluate(async (data) => {
+      const dir = await navigator.storage.getDirectory()
+      const stream = await (
+        await dir.getFileHandle('craftverse-' + data.id + '.json')
+      ).createWritable()
+      await stream.write(JSON.stringify(data))
+      await stream.close()
+    }, data)
+  const bad = structuredClone(original)
+  const lock = JSON.parse(bad.save.lock)
+  lock.packages[0].digest = 'a'.repeat(64)
+  bad.save.lock = JSON.stringify(lock)
+  await save(bad)
+  await page.getByText('进入', { exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('必需扩展')
+  await leave(page)
+  expect(await header(page, 'Locked')).toEqual(bad)
+  await save(original)
+  await enter(page, 'Locked')
+  await leave(page)
 })

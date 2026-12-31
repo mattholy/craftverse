@@ -9,6 +9,7 @@ it('keeps newer edits to the same region and retries only changed records', asyn
   const host = {
     take_regions: () => dirty.splice(0),
     region: () => value,
+    directory: () => '[]',
     player: () => 'unchanged',
   } as unknown as Play
   const calls: Batch[] = []

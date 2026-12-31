@@ -221,6 +221,7 @@ impl Archive {
     pub fn portable(
         bytes: &[u8],
         catalog: &Catalog,
+        registry: &crate::registry::Registry,
         source: &StableId,
         target: StableId,
     ) -> Result<Vec<u8>, Error> {
@@ -245,9 +246,7 @@ impl Archive {
         } else {
             archive.encode()?
         };
-        archive.restore(catalog, &crate::registry::Registry::default(), |_, _, _| {
-            Err(Error::Invalid)
-        })?;
+        archive.restore(catalog, registry, |_, _, _| Err(Error::Invalid))?;
         Ok(out)
     }
 

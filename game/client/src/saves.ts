@@ -2,7 +2,7 @@ import { rescue } from './transfer'
 import { ref } from 'vue'
 import type { Batch, Revision } from './storage'
 import type { Play } from './generated/gpu.js'
-import type { Camera } from './checkpoint'
+import { snapshot, type Camera } from './checkpoint'
 
 async function publish(batch: Batch) {
   const worker = new Worker(new URL('./save.worker.ts', import.meta.url), { type: 'module' })
@@ -34,16 +34,16 @@ export class Saves {
     private host: Play,
     private player: string,
     private camera: () => Camera,
-    private target: Omit<Batch, 'changes'>,
+    private target: Omit<Batch, 'changes'> & { migration?: Record<string, string> },
     private write = publish,
   ) {
-    if (target.base.records[player]) {
+    if (target.base.records[player] && target.base.lock === target.lock) {
       this.lastPlayer = this.snapshot()
       this.status.value = 'saved'
     }
   }
   private snapshot() {
-    return JSON.stringify({ ...this.camera(), body: this.host.player() })
+    return snapshot(this.host, this.camera())
   }
   mark() {
     this.version++
@@ -63,11 +63,12 @@ export class Saves {
     try {
       for (const key of this.host.take_regions()) this.pending.add(key)
       const current = this.snapshot()
-      const changes: Record<string, string> = {}
+      const changes: Record<string, string> = { ...this.target.migration }
       if (current !== this.lastPlayer) changes[this.player] = current
       for (const key of this.pending) changes[key] = this.host.region(key)!
       if (Object.keys(changes).length)
         this.target.base = await this.write({ ...this.target, changes })
+      this.target.migration = undefined
       this.lastPlayer = current
       this.pending.clear()
       this.status.value = this.version === version ? 'saved' : 'dirty'

@@ -1,8 +1,7 @@
 import { fileName, digest, parseSave, manifest, readRecord, type Revision } from './storage'
-import official from '../../content/world.json?raw'
 import type { Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
-import { validatePlayer } from './checkpoint'
+import { regionData, validatePlayer } from './checkpoint'
 import type { World } from './worlds'
 
 function frame(value: string) {
@@ -76,7 +75,7 @@ export function contents(save: Revision, mode: Mode) {
 }
 export function remap(host: Play, source: string, target: string, text: string) {
   const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-  const result = host.transfer_realm(source, target, official, bytes)
+  const result = host.transfer_realm(source, target, host.package_lock(), bytes)
   if (!result) throw new Error('cv:reference')
   if (source === target) return text
   let raw = ''
@@ -97,16 +96,16 @@ export async function* frames(
   let transferred: string | undefined
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
-  const host = openPlay(gpu, world)
+  const host = openPlay(gpu, world, save)
   const records: Record<string, string> = {}
   try {
-    if (save.revision && host.recipe() !== save.recipe) throw new Error('cv:dependency')
     for (const [key, hash] of Object.entries(save.records)) {
       signal.throwIfAborted()
       let text = await readRecord(dir, world.id, key, hash)
       if (key === 'realm') text = transferred = remap(host, world.id, targetId, text)
-      if (key.startsWith('player/')) validatePlayer(host, JSON.parse(text))
-      else if (key !== 'realm' && !host.inspect_region(key, text)) throw new Error('cv:worldRead')
+      if (key.startsWith('player/')) validatePlayer(host, JSON.parse(text), save.lock === undefined)
+      else if (key !== 'realm' && !host.inspect_region(key, regionData(host, save, text)))
+        throw new Error('cv:worldRead')
       records[key] =
         targetId === world.id ? hash : await digest(JSON.stringify([targetId, key, text]))
     }

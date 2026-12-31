@@ -32,13 +32,15 @@ declare module '*/generated/gpu.js' {
     package_lock(): string
     instance(): string
     recipe(): string
+    legacy_recipe(): string | undefined
+    upgrade_region(data: string): string | undefined
     transfer_realm(
       source: string,
       target: string,
-      catalog: string,
+      lock: string,
       bytes: Uint8Array,
     ): Uint8Array | undefined
-    check_realm(world: string, catalog: string, bytes: Uint8Array): boolean
+    check_realm(world: string, lock: string, bytes: Uint8Array): boolean
     items(): string
     restore_items(data: string): boolean
     kiln_progress(): number

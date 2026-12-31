@@ -31,12 +31,19 @@ fn v12_browser_export_restores_and_finishes_once() {
     assert_eq!(player["slots"], json!([0, 1, 2, 3, 4, 5, 6, 9, 8]));
     assert_eq!(player["selected"], 7);
     let mut p = Play::new(42, true);
-    assert_eq!(save["recipe"], p.recipe());
-    assert_eq!(parse(&p.recipe())["version"], 12);
-    assert!(!p.restore_region(key, &edits.replace("lamp", "unknown")));
-    assert!(!p.restore_region(key, &edits.replace(":15", ":14")));
-    assert!(p.restore_region(key, edits));
-    assert_eq!(p.region(key).as_deref(), Some(edits));
+    assert_eq!(save["recipe"], p.legacy_recipe().unwrap());
+    assert_eq!(parse(&p.legacy_recipe().unwrap())["version"], 12);
+    assert!(
+        p.upgrade_region(&edits.replace("lamp", "unknown"))
+            .is_none()
+    );
+    assert!(p.upgrade_region(&edits.replace(":15", ":14")).is_none());
+    assert!(!p.restore_region(key, edits));
+    let upgraded = p.upgrade_region(edits).unwrap();
+    assert!(!p.restore_region(key, &upgraded.replace("up", "sideways")));
+    assert!(!p.restore_region(key, &upgraded.replace("home", "other")));
+    assert!(p.restore_region(key, &upgraded));
+    assert_eq!(p.region(key), Some(upgraded));
     assert!(p.restore_player(player["body"].as_str().unwrap()));
     assert_eq!(p.target(0., -0.48), [-2037., 100., -1016., -1., 0., 0.]);
     let items = json!({"backpack":player["backpack"],"workshop":player["workshop"]});

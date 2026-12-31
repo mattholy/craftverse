@@ -83,18 +83,26 @@ export interface Batch {
   dir: FileSystemDirectoryHandle
   world: World
   base: Revision
+  lock?: string
   recipe: string
   changes: Record<string, string>
 }
 
 // Write immutable records first. The old manifest continues to refer to complete
 // files until close() publishes the new one. Serialize competing commits per ID.
-export async function commit({ dir, world, base, recipe, changes }: Batch) {
+export async function commit({ dir, world, base, recipe, lock, changes }: Batch) {
   if (world.folder) throw new Error('cv:worldWrite')
   const { id } = world
   return navigator.locks.request(fileName(id), async () => {
     const current = await openSave(dir, world)
-    if (current.revision !== base.revision || (current.revision && current.recipe !== recipe))
+    if (
+      current.revision !== base.revision ||
+      current.recipe !== base.recipe ||
+      current.lock !== base.lock ||
+      (current.lock !== undefined &&
+        (current.recipe !== recipe || (lock !== undefined && current.lock !== lock))) ||
+      (current.revision && !lock && current.recipe !== recipe)
+    )
       throw new Error()
     if (!world.folder) await capacity(new Blob(Object.values(changes)).size)
     const records = { ...current.records }
@@ -107,7 +115,13 @@ export async function commit({ dir, world, base, recipe, changes }: Batch) {
       await readRecord(dir, id, key, hash)
       records[key] = hash
     }
-    const next = { ...current, revision: base.revision + 1, recipe, records }
+    const next = {
+      ...current,
+      revision: base.revision + 1,
+      recipe,
+      lock: lock ?? current.lock,
+      records,
+    }
     const header = manifest(world, next)
     parseSave(header, world)
     await publishRevision(dir, world, current, header)
@@ -174,6 +188,7 @@ export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: 
       ...old,
       revision: current.revision + 1,
       recipe: current.recipe,
+      lock: n ? old.lock : current.lock,
       records: old.records,
     })
     parseSave(header, world)

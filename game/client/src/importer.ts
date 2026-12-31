@@ -1,8 +1,7 @@
 import { openPlay } from './games'
 import { pinned } from './pins'
 import url from './generated/gpu_bg.wasm?url'
-import official from '../../content/world.json?raw'
-import { validatePlayer } from './checkpoint'
+import { regionData, validatePlayer } from './checkpoint'
 import { capacity } from './quota'
 import { digest, maxBytes, parseSave } from './storage'
 import { remap, dependencies, envelope } from './transfer'
@@ -32,7 +31,8 @@ export async function inspect(file: File) {
     throw new Error('cv:archive')
   const save = parseSave(head, world)
   if ((await envelope(world, save, mode, packages)) !== raw) throw new Error('cv:archive')
-  if (packages.length || pinned(save.lock).length) throw new Error('cv:dependency')
+  if (JSON.stringify(packages) !== JSON.stringify(pinned(save.lock)))
+    throw new Error('cv:dependency')
   await capacity(file.size)
   return { world, save, mode }
 }
@@ -42,7 +42,7 @@ export async function importWorld(file: File, migrate: boolean) {
   const target = { ...world, id: migrate ? world.id : crypto.randomUUID() }
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
-  const host = openPlay(gpu, world)
+  const host = openPlay(gpu, world, save)
   async function* records(check: boolean): AsyncGenerator<[string, string]> {
     const input = reader(file)
     await input.next()
@@ -51,21 +51,33 @@ export async function importWorld(file: File, migrate: boolean) {
       if ((await digest(JSON.stringify([world.id, key, value]))) !== hash)
         throw new Error('cv:archive')
       if (key === 'realm') {
-        if (dependencies(value).length) throw new Error('cv:dependency')
+        if (
+          dependencies(value).some(
+            (dep) =>
+              !pinned(save.lock).some(
+                (p) =>
+                  p.namespace === dep.namespace &&
+                  p.digest === dep.digest &&
+                  p.version === dep.version &&
+                  (!dep.source || dep.source === p.source),
+              ),
+          )
+        )
+          throw new Error('cv:dependency')
         const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
-        if (!host.check_realm(world.id, official, bytes)) throw new Error('cv:reference')
+        if (!host.check_realm(world.id, host.package_lock(), bytes)) throw new Error('cv:reference')
         if (!migrate) value = remap(host, world.id, target.id, value)
       } else if (key.startsWith('player/')) {
         if (mode === 'share') throw new Error('cv:archive')
-        if (check) validatePlayer(host, JSON.parse(value))
+        if (check) validatePlayer(host, JSON.parse(value), save.lock === undefined)
         if (!migrate) continue
-      } else if (check && !host.inspect_region(key, value)) throw new Error('cv:archive')
+      } else if (check && !host.inspect_region(key, regionData(host, save, value)))
+        throw new Error('cv:archive')
       yield [key, value]
     }
     if (!input.end()) throw new Error('cv:archive')
   }
   try {
-    if (save.revision && host.recipe() !== save.recipe) throw new Error('cv:dependency')
     // Fully validate a read-only File snapshot before creating any local file.
     for await (const entry of records(true)) void entry
     await install(target, { ...save, records: {} }, records(false))

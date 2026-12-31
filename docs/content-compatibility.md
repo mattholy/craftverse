@@ -32,7 +32,7 @@
 在仓库根目录运行以下命令。浏览器测试使用模拟指针锁定录制的存档，不验证原生指针锁定。
 
 ```sh
-cargo test --locked -p craftverse-renderer play::legacy
+cargo test --locked -p craftverse-session legacy
 pnpm --filter @craftverse/client exec vitest run src/ui/legacy.test.ts
 pnpm build
 pnpm exec playwright test tests/opfs.spec.js -g "frozen v12|cvworld crosses"
@@ -45,3 +45,9 @@ pnpm exec playwright test tests/opfs.spec.js -g "frozen v12|cvworld crosses"
 - **附加包。** 保留原版风鸣砖示例，另建独立副本。显式依赖官方包，使用官方材料合成新方块物品。在创造列表选取同一方块，检查外观、碰撞、状态和重载。缺依赖、重复 ID、失效引用要被拒绝。
 - **独立根包。** 仅选用 `coast`，自带模板、出生点、材料、海盐砖、烘干机、配方、面板和翻译。使用与附加包相同的客户端和宿主构建，确认依赖锁无官方包。验证开局、制造、放置、加工、重载、切换世界。移除模板、伪造权限或引用未声明的官方材料时拒绝。
 - **共同回归。** 变更输入顺序和运行时映射。比较浏览器与无窗口宿主的稳定 ID、物品数量、方块状态、事件结果及拒绝原因。安装外部文件、脚本授权和真实联机另行验证。
+
+## 锁定后的地表与玩家记录
+
+首次成功保存时写入包锁和格式 2 配方，包含初始规则、模板、实例和生成器清单。包锁记录宿主选定的 ID、版本、来源和内容摘要。重开、导入和导出都在本机受信配置中匹配完整包锁与配方。导入文件不提供代码、目录或权限。找不到匹配时保留原文件。
+
+地表键继续使用 `surface/x/z`，值为实例 ID 与按坐标排序的编辑列表。放置记录包含完整方块 ID 和属性，挖空为 null。快捷栏保存九个带命名空间的物品 ID，selected 仍是槽位位置。只有无锁且生成器匹配的旧世界进入 v12 读取器。全部玩家和区块验证后，下一次保存用同一批提交迁移，旧记录保留在历史版本。分享不含玩家记录。

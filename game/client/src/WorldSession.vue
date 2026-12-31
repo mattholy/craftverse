@@ -302,7 +302,7 @@ async function load() {
     if (signal.aborted) return next.free()
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
-    host = openPlay(gpu, props.world)
+    host = openPlay(gpu, props.world, storage.save)
     const pack = presentation(host)
     ui = createUi(props.settings.trail, pack)
     hud = ui.registry.list('hud')
@@ -310,7 +310,14 @@ async function load() {
     if (theme.rejected.length) throw new Error('cv:uiInvalid')
     items = JSON.parse(host.directory())
     slots.value = Array.from({ length: 9 }, (_, i) => i % items.length)
-    const saved = await restore(host, props.world, player, storage.dir, storage.save, signal)
+    const { state: saved, migration } = await restore(
+      host,
+      props.world,
+      player,
+      storage.dir,
+      storage.save,
+      signal,
+    )
     signal.throwIfAborted()
     if (saved) {
       yaw = saved.yaw
@@ -336,6 +343,8 @@ async function load() {
         world: props.world,
         base: storage.save,
         recipe: host.recipe(),
+        lock: host.package_lock(),
+        migration,
       },
     )
     autosave = window.setInterval(() => {

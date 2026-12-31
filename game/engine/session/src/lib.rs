@@ -17,6 +17,7 @@ mod landmarks;
 #[cfg(test)]
 mod legacy;
 mod materials;
+mod v12;
 pub mod view;
 mod window;
 use config::Game;
@@ -66,12 +67,6 @@ impl Play {
     }
     pub fn package_lock(&self) -> String {
         serde_json::to_string(&self.lock).unwrap()
-    }
-    pub fn counts(&self) -> Vec<u32> {
-        vec![
-            self.registry.palette(&[]).unwrap().0.names().len() as u32,
-            self.catalog.biomes().count() as u32,
-        ]
     }
     pub fn instance(&self) -> String {
         self.instance.as_str().into()

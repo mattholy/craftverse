@@ -1,3 +1,5 @@
+import type { Revision } from './storage'
+import { pinned } from './pins'
 import type { Play } from './generated/gpu.js'
 import { localizedLabels } from './ui/labels'
 import { t } from './i18n'
@@ -18,19 +20,40 @@ const sessions = new WeakMap<Play, Profile>()
 export function openPlay(
   gpu: { Play: typeof Play },
   world: { seed: string | number; mode: string; peak?: boolean },
+  save: Revision,
 ) {
-  const name = new URLSearchParams(location.search).get('profile') ?? 'default'
-  const game = Object.hasOwn(__GAMES__, name) && __GAMES__[name]
-  if (!game) throw new Error('cv:dependency')
-  const host = gpu.Play.open(
-    BigInt(world.seed),
-    world.mode === 'creative',
-    !!world.peak,
-    JSON.stringify(game),
-  )
-  if (!host) throw new Error('cv:dependency')
-  sessions.set(host, game)
-  return host
+  const name = save.revision
+    ? 'default'
+    : (new URLSearchParams(location.search).get('profile') ?? 'default')
+  const pins = pinned(save.lock)
+  const games = save.lock
+    ? Object.values(__GAMES__).filter((game) =>
+        pins.every((pin) => game.packages.some((p) => p.digest === pin.digest)),
+      )
+    : Object.hasOwn(__GAMES__, name)
+      ? [__GAMES__[name]!]
+      : []
+  for (const game of games) {
+    const host = gpu.Play.open(
+      BigInt(world.seed),
+      world.mode === 'creative',
+      !!world.peak,
+      JSON.stringify(game),
+    )
+    if (!host) continue
+    if (
+      save.revision &&
+      (save.lock !== undefined
+        ? save.lock !== host.package_lock() || save.recipe !== host.recipe()
+        : save.recipe !== host.legacy_recipe())
+    ) {
+      host.free()
+      continue
+    }
+    sessions.set(host, game)
+    return host
+  }
+  throw new Error('cv:dependency')
 }
 export function presentation(host?: Play) {
   const profile = host ? sessions.get(host) : __GAMES__.default
