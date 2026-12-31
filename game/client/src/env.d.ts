@@ -111,3 +111,7 @@ declare module '*/generated/gpu.js' {
     world: Materials,
   ): Promise<MaterialScene>
 }
+
+declare module 'virtual:cv-ui-schema' {
+  export default function validate(input: unknown): boolean
+}

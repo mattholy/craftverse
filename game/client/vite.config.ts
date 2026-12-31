@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import Ajv from 'ajv/dist/2020.js'
+import standaloneCode from 'ajv/dist/standalone/index.js'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
@@ -13,6 +15,21 @@ export default defineConfig({
   base,
   plugins: [
     vue(),
+    // Only bundled schemas are compiled, on the build host. The browser
+    // receives plain validators without a compiler or dynamic code generation.
+    {
+      name: 'craftverse-ui-schema',
+      resolveId(id) {
+        if (id === 'virtual:cv-ui-schema') return '\0' + id
+      },
+      load(id) {
+        if (id !== '\0virtual:cv-ui-schema') return
+        const file = resolve(import.meta.dirname, '../../mod_sdk/schemas/ui.schema.json')
+        this.addWatchFile(file)
+        const ajv = new Ajv({ code: { source: true, esm: true }, ownProperties: true })
+        return standaloneCode(ajv, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))))
+      },
+    },
     {
       name: 'craftverse-offline',
       apply: 'build',

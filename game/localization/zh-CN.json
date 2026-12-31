@@ -188,7 +188,10 @@
     "large": "超过 32 MiB，请使用支持流式保存的桌面浏览器。",
     "archive": "世界文件损坏、格式不兼容或无法读取。原存档未更改。",
     "dependency": "生成器或必需扩展不可用，未导入。",
-    "reference": "无法解析维度引用，已停止操作并保留原档。"
+    "reference": "无法解析维度引用，已停止操作并保留原档。",
+    "uiDenied": "界面扩展请求了未授权的操作或数据。",
+    "uiInvalid": "界面定义格式错误或超过限制。",
+    "uiConflict": "界面扩展与已有面板冲突。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",

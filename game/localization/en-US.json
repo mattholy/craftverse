@@ -188,7 +188,10 @@
     "large": "Over 32 MiB. Use a desktop browser that supports streaming file saves.",
     "archive": "Damaged, unreadable or incompatible world. Existing saves are unchanged.",
     "dependency": "Generator or required extensions unavailable. Import stopped.",
-    "reference": "Unresolved dimension reference. Operation stopped and original preserved."
+    "reference": "Unresolved dimension reference. Operation stopped and original preserved.",
+    "uiDenied": "This interface extension requested an unauthorized action or data.",
+    "uiInvalid": "The interface definition is invalid or exceeds the allowed limits.",
+    "uiConflict": "This interface extension conflicts with an existing panel."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",
