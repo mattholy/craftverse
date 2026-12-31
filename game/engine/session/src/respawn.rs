@@ -45,7 +45,7 @@ impl Play {
     }
 
     pub(super) fn respawn(&mut self) -> Option<()> {
-        self.dead().then_some(())?;
+        (self.dead() && self.mode != modes::Mode::Hardcore).then_some(())?;
         let offset = self.rules.life.as_ref()?.respawn.offset;
         let lost = self.in_void();
         let mut feet = self.actor.body.origin().0.0;

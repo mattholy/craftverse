@@ -127,6 +127,30 @@ impl Play {
     }
 }
 
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
+    /// Only at creation, before binding a participant or advancing the first tick.
+    pub fn start_night(&mut self) -> bool {
+        let Some(c) = &self.game.climate else {
+            return false;
+        };
+        if self.epoch == 0
+            || self.participant.is_some()
+            || self.sim.loaded
+            || !self.sim.cycles.is_empty()
+        {
+            return false;
+        }
+        self.sim
+            .cycles
+            .entry(self.instance.clone())
+            .or_default()
+            .dawn = c.day * 3 / 4;
+        self.sim.dirty = true;
+        true
+    }
+}
+
 #[test]
 fn climate_persists_and_rest_does_not_fast_forward_machines() {
     let mut p = Play::new(42, true);

@@ -10,12 +10,12 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   const canvas = await start(page)
   const defaults = Object.keys(readTiles('game/content/resources', true)).length
   await expect(canvas).toHaveAttribute('data-tiles', String(defaults))
-  if (defaults === 26) {
+  if (defaults >= 26) {
     await expect(page.locator('.hotbar .cube').first()).toHaveCSS('background-image', /data:image/)
   }
   const open = async (count) => {
     await page.keyboard.press('e')
-    if (count === 26) {
+    if (count >= 26) {
       await expect(page.locator('.choices i').first()).toHaveCSS('background-image', /data:image/)
     }
     await page.getByRole('button', { name: '探索地图' }).click()
@@ -84,4 +84,31 @@ test('a reload in a second dimension keeps the world and return pin', async ({ p
   await page.getByRole('button', { name: '前往主世界' }).click()
   await expect(page.locator('.atlas strong')).toHaveText(home)
   await expect(page.locator('.here.marked')).toHaveCount(1)
+})
+
+test('night start advances to dawn and reopening keeps the new clock', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.goto('./')
+  await page.getByText('新建世界').click()
+  await page.getByLabel('种子').fill('42')
+  await page.getByLabel('从夜晚开始').check()
+  await page.getByText('创建', { exact: true }).click()
+  async function map() {
+    await page.getByRole('button', { name: '进入' }).click()
+    await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+      timeout: 15000,
+    })
+    await page.keyboard.press('e')
+    await page.getByRole('button', { name: '探索地图' }).click()
+  }
+  await map()
+  await expect(page.locator('.atlas')).toContainText('夜晚')
+  await page.getByRole('button', { name: '休息到日出' }).click()
+  await expect(page.locator('.atlas')).toContainText('白天')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await expect(page.locator('.shelf')).toBeVisible()
+  await page.reload()
+  await map()
+  await expect(page.locator('.atlas')).toContainText('白天')
 })

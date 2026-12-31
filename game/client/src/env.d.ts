@@ -55,6 +55,7 @@ declare module '*/generated/gpu.js' {
     take_regions(): string[]
     restore_player(data: string): boolean
     inspect_region(key: string, data: string): boolean
+    shared_simulation(data: string): string | undefined
     restore_region(key: string, data: string): boolean
     stream(): boolean
     pressure(): Uint32Array
@@ -65,6 +66,7 @@ declare module '*/generated/gpu.js' {
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
     bind_actor(id: string): boolean
+    start_night(): boolean
     bind_world(id: string): boolean
     request_edit(yaw: number, pitch: number, place: boolean, item: string): string | undefined
     commit_edit(event: string): string

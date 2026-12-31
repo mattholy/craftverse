@@ -760,7 +760,7 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   await page.keyboard.press('9')
   await leave(page)
   const original = await header(page, 'Public')
-  const [key] = Object.keys(original.save.records)
+  const key = Object.keys(original.save.records).find((k) => k.startsWith('player/'))
   expect(key).toMatch(/^player\/[a-zA-Z0-9_-]{43}$/)
   const share = await exportFile(page, 'Public', false)
   const privateFile = await exportFile(page, 'Public', true)
@@ -775,7 +775,9 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   await expect(page.locator('li')).toHaveCount(2)
   const copy = await header(page, 'Public (2)')
   expect(copy.id).not.toBe(original.id)
-  expect(copy.save.records).toEqual({})
+  expect(Object.keys(copy.save.records)).toEqual(
+    Object.keys(original.save.records).filter((k) => k === 'simulation'),
+  )
   expect(await header(page, 'Public')).toEqual(original)
 })
 

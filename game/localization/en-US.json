@@ -19,7 +19,14 @@
     "rest": "Rest until dawn",
     "used": "Done",
     "creatures": "H Tame · G Breed · T Trade · V Strike · B Throw · J Challenge",
-    "use": "Right-click or R to use or rotate · U Insert · O Extract"
+    "use": "Right-click or R to use or rotate · U Insert · O Extract",
+    "base": "Default",
+    "adventure": "Adventure",
+    "spectator": "Spectator",
+    "hardcore": "Hardcore",
+    "permanent": "This character cannot respawn",
+    "confirmHard": "Hardcore permanently locks this character to one life. Enable it?",
+    "policy": "Character mode"
   },
   "app": {
     "name": "Craftverse",

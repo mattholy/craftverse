@@ -48,3 +48,9 @@ circuit.machine 绑定加工方块，使用本包 start.station 的配方、容�
 ## 操作与授权
 
 circuit.onUse 按方块稳定 ID 声明触发操作。pulse 只允许按钮，toggle 只允许保持开关，rotate 只允许方向装置。未知目标、未知操作或类型不匹配时拒绝整个包。未声明的目标没有交互权限。Play::set_permissions 由受信宿主调用，不接受包、网络或存档提供的授权。变更授权立即撤销待提交操作。挖放通过 request_edit 与 commit_edit 的一次性事件，物品、实体和装置操作只接收 verb、yaw、pitch 和 0–8 的 slot。目标和距离始终由宿主解析，不能传目标坐标。
+
+## 角色规则
+
+根包 game.json 可选 policies 列出 adventure、spectator、hardcore，每个条目以 dig、place、items 收紧宿主权限，不能扩大授权。spectator 要求三项皆 false，暂停本地模拟，只移动相机角色。hardcore 只在带生命的生存世界开放，角色选择后不能切换或复活。base 沿用创建世界时的基础模式。角色存档使用稳定名称，缺失策略拒绝恢复。
+
+角色与生物归属在迁移模式下保留。分享世界或导入为新副本时，宿主移除个人记录和生物归属，保留生物、物品、交易余量、冷却、生产进度与世界时钟。分享副本中的生物可重新驯养。

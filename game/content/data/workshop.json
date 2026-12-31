@@ -428,6 +428,10 @@
           {
             "item": "craftverse:rock",
             "count": 1
+          },
+          {
+            "item": "craftverse:grass",
+            "count": 1
           }
         ]
       },

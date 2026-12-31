@@ -180,5 +180,25 @@
       "shoal:duct": "rotate",
       "shoal:compactor": "rotate"
     }
-  }
+  },
+  "policies": [
+    {
+      "name": "adventure",
+      "dig": false,
+      "place": true,
+      "items": true
+    },
+    {
+      "name": "spectator",
+      "dig": false,
+      "place": false,
+      "items": false
+    },
+    {
+      "name": "hardcore",
+      "dig": true,
+      "place": true,
+      "items": true
+    }
+  ]
 }

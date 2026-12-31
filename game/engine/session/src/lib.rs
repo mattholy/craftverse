@@ -21,6 +21,7 @@ mod ecology;
 mod fire;
 mod flow;
 mod interaction;
+mod modes;
 pub use interaction::Permissions;
 mod items;
 mod landmarks;
@@ -45,6 +46,7 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    mode: modes::Mode,
     permissions: Permissions,
     port_script: Option<craftverse_engine::mod_host::PortScript>,
     participant: Option<String>,
@@ -114,6 +116,25 @@ impl Play {
         if epoch == 0 || epoch != self.epoch {
             return "stale".into();
         }
+        if action == r#""policies""# {
+            return self.choices();
+        }
+        if let Ok(request) = serde_json::from_str::<modes::Choose>(action) {
+            return if self.choose_mode(request) {
+                "ok"
+            } else {
+                "rejected"
+            }
+            .into();
+        }
+        if self.observing()
+            && !matches!(
+                action,
+                r#""atlas""# | r#""cancel""# | r#""climate""# | r#""ports""# | r#""fauna""#
+            )
+        {
+            return "rejected".into();
+        }
         if let Ok(request) = serde_json::from_str::<travel::Request>(action) {
             return if self.travel(request.travel, request.entry).is_some() {
                 "ok"
@@ -168,7 +189,7 @@ impl Play {
             .into();
         }
         if let Ok(aim) = serde_json::from_str::<mob::Aim>(action) {
-            if self.permissions.use_items && !self.dead() && self.perform(aim).is_some() {
+            if self.permit().use_items && !self.dead() && self.perform(aim).is_some() {
                 self.input.cancel();
                 self.sim.dirty = true;
                 return "ok".into();
@@ -285,6 +306,7 @@ impl Play {
         }
         let mut host = Self {
             port_script: None,
+            mode: modes::Mode::Base,
             permissions: Permissions::LOCAL,
             participant: None,
             seed,
@@ -501,11 +523,16 @@ impl Play {
         {
             return false;
         }
-        self.journey.tick(&self.instance);
+        let observing = self.observing();
+        if !observing {
+            self.journey.tick(&self.instance);
+        }
         self.input.advance();
-        let simulated = self.advance_simulation();
+        let simulated = !observing && self.advance_simulation();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
-        if toggle && self.creative {
+        if observing {
+            self.flying = true;
+        } else if toggle && self.creative {
             self.flying = !self.flying;
             self.vertical = 0;
         }
@@ -542,6 +569,9 @@ impl Play {
             if next.moved[1] != self.vertical {
                 self.vertical = 0;
             }
+        }
+        if observing {
+            return previous.0 != self.actor.body;
         }
         if self.actor.body.origin().0 != previous.0.origin().0 {
             self.explore();

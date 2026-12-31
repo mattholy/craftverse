@@ -73,6 +73,11 @@ export async function importWorld(file: File, migrate: boolean) {
         if (!migrate) continue
       } else if (check && !host.inspect_region(key, regionData(host, save, value)))
         throw new Error('cv:archive')
+      if (!migrate && key === 'simulation') {
+        const shared = host.shared_simulation(value)
+        if (!shared) throw new Error('cv:archive')
+        value = shared
+      }
       yield [key, value]
     }
     if (!input.end()) throw new Error('cv:archive')

@@ -227,5 +227,25 @@
       "craftverse:hopper": "rotate",
       "craftverse:furnace": "rotate"
     }
-  }
+  },
+  "policies": [
+    {
+      "name": "adventure",
+      "dig": false,
+      "place": false,
+      "items": true
+    },
+    {
+      "name": "spectator",
+      "dig": false,
+      "place": false,
+      "items": false
+    },
+    {
+      "name": "hardcore",
+      "dig": true,
+      "place": true,
+      "items": true
+    }
+  ]
 }

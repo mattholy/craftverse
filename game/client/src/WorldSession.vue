@@ -65,6 +65,25 @@ const selected = ref(0)
 const inventory = ref(false)
 const hidden = ref(false)
 const progress = ref(0)
+type Policy = 'base' | 'adventure' | 'spectator' | 'hardcore'
+const mode = ref<Policy>('base')
+const modes = ref<Policy[]>([])
+const legacyNight = ref(false)
+const hasPorts = ref(false)
+const hasFauna = ref(false)
+function changeMode(event: Event) {
+  const el = event.currentTarget as HTMLSelectElement
+  const name = el.value as Policy
+  if (
+    host &&
+    (name !== 'hardcore' || window.confirm(t('fieldMap.confirmHard'))) &&
+    host.command(host.epoch(), JSON.stringify({ mode: name })) === 'ok'
+  ) {
+    mode.value = name
+    saves?.mark()
+  }
+  el.value = mode.value
+}
 const creative = props.world.mode === 'creative'
 const survival = shallowRef<View>()
 const dead = computed(() => survival.value?.vitals?.health?.[0] === 0)
@@ -441,7 +460,12 @@ async function load() {
       signal,
     )
     signal.throwIfAborted()
-    const participant = 'player/' + (await digest(player))
+    if (props.world.night) {
+      legacyNight.value = host.command(host.epoch(), '"climate"') === 'null'
+      if (!legacyNight.value && !storage.save.revision && !host.start_night())
+        throw new Error('cv:worldRead')
+    }
+    const participant = 'player/' + (await digest(props.world.id + '/' + player))
     signal.throwIfAborted()
     if (
       !host.bind_actor(participant) ||
@@ -455,6 +479,11 @@ async function load() {
       selected.value = saved.selected
     }
     refresh()
+    const policy = JSON.parse(host.command(host.epoch(), '"policies"'))
+    modes.value = policy.options
+    mode.value = policy.active
+    hasPorts.value = host.command(host.epoch(), '"ports"') === 'yes'
+    hasFauna.value = host.command(host.epoch(), '"fauna"') === 'yes'
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     clearTimeout(timer)
     saves = new Saves(
@@ -554,7 +583,7 @@ onBeforeUnmount(() => {
     ref="canvas"
     @click="capture"
     @contextmenu.prevent
-    :class="{ night: world.night }"
+    :class="{ night: legacyNight }"
     :aria-label="world.name"
   ></canvas>
   <div
@@ -669,21 +698,26 @@ onBeforeUnmount(() => {
       <p v-if="rescueFailed" role="alert">{{ t('menu.writeError') }}</p>
       <template v-if="!error && dead">
         <p>{{ t('survival.death') }}</p>
-        <button class="revive" :disabled="exiting" @click="revive">
+        <small v-if="mode === 'hardcore'">{{ t('fieldMap.permanent') }}</small>
+        <button v-else class="revive" :disabled="exiting" @click="revive">
           {{ t('survival.revive') }}
         </button>
         <p v-if="unsafe" role="alert">{{ t('survival.unsafe') }}</p>
       </template>
       <template v-else-if="!error && stage === 'playing'">
+        <label v-if="paused && modes.length > 1"
+          >{{ t('fieldMap.policy') }}
+          <select :value="mode" :disabled="exiting || mode === 'hardcore'" @change="changeMode">
+            <option v-for="name in modes" :key="name" :value="name">
+              {{ t(`fieldMap.${name}`) }}
+            </option>
+          </select></label
+        >
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="!creative">{{ t('survival.guide') }}</p>
-        <small v-if="!usingPad && host?.command(host.epoch(), '&quot;ports&quot;') === 'yes'">{{
-          t('fieldMap.use')
-        }}</small>
-        <small v-if="!usingPad && host?.command(host.epoch(), '&quot;fauna&quot;') === 'yes'">{{
-          t('fieldMap.creatures')
-        }}</small>
+        <small v-if="!usingPad && hasPorts">{{ t('fieldMap.use') }}</small>
+        <small v-if="!usingPad && hasFauna">{{ t('fieldMap.creatures') }}</small>
         <p v-if="!creative">{{ t(usingPad ? 'bag.openPad' : 'bag.open') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
         <button class="quiet" :disabled="exiting" @click="toggle">

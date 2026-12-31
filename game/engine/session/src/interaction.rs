@@ -71,9 +71,9 @@ impl Play {
             return None;
         }
         if !(if place {
-            self.permissions.place
+            self.permit().place
         } else {
-            self.permissions.dig
+            self.permit().dig
         }) {
             return None;
         }

@@ -30,7 +30,7 @@ pub(super) struct Kind {
 #[serde(deny_unknown_fields)]
 pub(super) struct Mob {
     pub kind: StableId,
-    owner: Option<String>,
+    pub(super) owner: Option<String>,
     ready: u64,
     stock: u8,
     serial: u64,
@@ -509,6 +509,11 @@ mod care_tests {
         let mut p = other();
         arrange(&mut p);
         assert_eq!(act(&mut p, "tame", 0), "ok");
+        let original = p.region("simulation").unwrap();
+        let copy = p.shared_simulation(&original).unwrap();
+        assert!(!copy.contains("player/local"));
+        assert!(p.decode_sim(&copy).is_some());
+        assert_eq!(p.region("simulation").unwrap(), original);
         assert_eq!(act(&mut p, "breed", 1), "rejected");
         let mut p = reload(&mut p, other());
         assert!(p.bind_actor("player/local"));
@@ -715,6 +720,27 @@ mod trial_tests {
     use super::care_tests::*;
     use super::*;
     use flow::tests::*;
+    #[test]
+    fn survival_recovery_ends_trial_and_retry_spends_the_recovered_item() {
+        let mut p = Play::new(42, false);
+        arrange(&mut p);
+        p.sim.cycles.get_mut(&p.instance).unwrap().mobs.clear();
+        let start = |p: &mut Play| {
+            p.command(
+                p.epoch(),
+                r#"{"verb":"trial","yaw":0,"pitch":-0.65,"slot":0}"#,
+            )
+        };
+        assert_eq!(start(&mut p), "ok");
+        p.hurt(1000);
+        assert_eq!(start(&mut p), "rejected");
+        assert_eq!(p.command(p.epoch(), r#""respawn""#), "ok");
+        assert!(p.sim.cycles[&p.instance].mobs.is_empty());
+        assert_eq!(start(&mut p), "rejected");
+        assert!(p.inventory_action(r#"{"pickup":0}"#));
+        assert_eq!(start(&mut p), "ok");
+        assert!(p.items.backpack[0].is_none());
+    }
     #[test]
     fn preparation_retry_phase_and_persistent_reward() {
         for make in [other as fn() -> Play, || Play::new(42, true)] {

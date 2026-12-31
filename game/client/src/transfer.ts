@@ -94,6 +94,7 @@ export async function* frames(
   save = contents(save, mode)
   const packages = await references(dir, world, save)
   let transferred: string | undefined
+  let simulation: string | undefined
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
   const host = await openPlay(gpu, world, save)
@@ -106,8 +107,15 @@ export async function* frames(
       if (key.startsWith('player/')) validatePlayer(host, JSON.parse(text), save.lock === undefined)
       else if (key !== 'realm' && !host.inspect_region(key, regionData(host, save, text)))
         throw new Error('cv:worldRead')
+      if (mode === 'share' && key === 'simulation') {
+        simulation = host.shared_simulation(text)
+        if (!simulation) throw new Error('cv:worldRead')
+        text = simulation
+      }
       records[key] =
-        targetId === world.id ? hash : await digest(JSON.stringify([targetId, key, text]))
+        targetId === world.id && mode === 'migration'
+          ? hash
+          : await digest(JSON.stringify([targetId, key, text]))
     }
   } finally {
     host.free()
@@ -115,7 +123,13 @@ export async function* frames(
   yield frame(await envelope({ ...world, id: targetId }, { ...save, records }, mode, packages))
   for (const [key, hash] of Object.entries(save.records)) {
     signal.throwIfAborted()
-    yield frame(key === 'realm' ? transferred! : await readRecord(dir, world.id, key, hash))
+    yield frame(
+      key === 'realm'
+        ? transferred!
+        : key === 'simulation' && simulation
+          ? simulation
+          : await readRecord(dir, world.id, key, hash),
+    )
   }
 }
 

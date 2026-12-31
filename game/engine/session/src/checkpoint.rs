@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Body {
+    #[serde(default, skip_serializing_if = "modes::Mode::base")]
+    mode: modes::Mode,
     #[serde(default, skip_serializing_if = "travel::Journey::empty")]
     journey: travel::Journey,
     #[serde(default, skip_serializing_if = "atlas::Atlas::empty")]
@@ -91,6 +93,7 @@ impl Play {
     pub fn player(&self) -> String {
         let (base, offset) = self.actor.body.origin();
         serde_json::to_string(&Body {
+            mode: self.mode,
             journey: self.journey.clone(),
             atlas: self.atlas.clone(),
             base: base.0,
@@ -167,15 +170,27 @@ impl Play {
         valid
     }
 
+    /// Sharing or copying creates a different world with no inherited player capabilities.
+    pub fn shared_simulation(&self, data: &str) -> Option<String> {
+        let mut snapshot = self.decode_sim(data)?;
+        for t in snapshot.cycles.values_mut() {
+            for mob in &mut t.mobs {
+                mob.owner = None;
+            }
+        }
+        serde_json::to_string(&snapshot).ok()
+    }
+
     pub fn restore_player(&mut self, data: &str) -> bool {
         let Ok(player) = serde_json::from_str::<Body>(data) else {
             return false;
         };
-        if !player.atlas.valid(self)
+        if !self.supports(player.mode)
+            || !player.atlas.valid(self)
             || !valid(player.base)
             || player.offset.iter().any(|&n| !(0..UNIT).contains(&n))
             || !(-640..=160).contains(&player.vertical)
-            || (player.flying && !self.creative)
+            || (player.flying && !self.creative && player.mode != modes::Mode::Spectator)
         {
             return false;
         }
@@ -205,6 +220,8 @@ impl Play {
             return false;
         };
         self.change_instance(target);
+        self.mode = player.mode;
+        self.input.cancel();
         self.journey = player.journey;
         if !self.game.travel.is_empty() {
             self.journey.active = Some(self.instance.clone())

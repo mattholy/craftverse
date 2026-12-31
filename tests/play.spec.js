@@ -264,3 +264,84 @@ test('inventory and hotbar follow English and unsupported language changes', asy
   await page.keyboard.press('Escape')
   await expect(page.locator('.hotbar strong')).toHaveText('草方块')
 })
+
+test('paused character policies block edits and survive OPFS reopen', async ({ page }) => {
+  test.setTimeout(60000)
+  await simulateLock(page)
+  const canvas = await start(page)
+  const policy = page.getByRole('combobox', { name: '角色模式' })
+  for (const name of ['adventure', 'spectator']) {
+    await page.keyboard.press('Escape')
+    await policy.selectOption(name)
+    await expect(policy).toHaveValue(name)
+    await page.keyboard.press('Escape')
+    await canvas.click()
+    await page.mouse.click(500, 380, { button: 'right' })
+    await page.mouse.click(500, 380)
+    await page.keyboard.press('Escape')
+    await expect(canvas).toHaveAttribute('data-edits', '0')
+    await expect(policy).toHaveValue(name)
+    await page.keyboard.press('Escape')
+  }
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await expect(page.locator('.shelf')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  await page.keyboard.press('Escape')
+  await expect(policy).toHaveValue('spectator')
+  await policy.selectOption('base')
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.mouse.click(500, 380, { button: 'right' })
+  await expect(canvas).toHaveAttribute('data-edits', '1')
+})
+
+test('stone button opens a two-cell door through two wire segments', async ({ page }) => {
+  test.setTimeout(60000)
+  await simulateLock(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const canvas = await start(page)
+  const look = async (z) => {
+    const yaw = Math.atan2(z, 3)
+    const pitch = -Math.atan2(1.62, Math.hypot(z, 3))
+    await canvas.evaluate(
+      (el, [yaw, pitch]) => {
+        const [x, y] = el.dataset.view.split(',').map(Number)
+        globalThis.dispatchEvent(
+          new globalThis.MouseEvent('mousemove', {
+            movementX: Math.round((yaw - x) / 0.0025),
+            movementY: Math.round((y - pitch) / 0.0025),
+          }),
+        )
+      },
+      [yaw, pitch],
+    )
+  }
+  const target = (z, y) => new RegExp('^-2037,' + y + ',' + (-1016 + z) + ',')
+  let edits = 0
+  for (const [id, z] of [
+    ['oak_door', 1],
+    ['redstone_wire', 0],
+    ['redstone_wire', -1],
+    ['stone_button', -2],
+  ]) {
+    await page.keyboard.press('e')
+    await page.getByRole('textbox').fill('craftverse:' + id)
+    await page.locator('.choices button').click()
+    await canvas.click()
+    await look(z)
+    await expect(canvas).toHaveAttribute('data-target', target(z, 99))
+    await page.mouse.click(640, 400, { button: 'right' })
+    await expect(canvas).toHaveAttribute('data-edits', String(++edits))
+  }
+  await expect(canvas).toHaveAttribute('data-target', target(-2, 100))
+  await page.keyboard.press('r')
+  await look(1)
+  await expect(canvas).toHaveAttribute('data-target', target(1, 99))
+  await expect(canvas).toHaveAttribute('data-target', target(1, 100), { timeout: 15000 })
+  await expect(canvas).toHaveAttribute('data-edits', '4')
+})

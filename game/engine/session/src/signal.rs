@@ -442,6 +442,9 @@ mod tests {
                 let (yaw, pitch) = angles(2., -1., p.game.actor.eye as f32 / 1024. - 0.1);
                 let cmd =
                     serde_json::json!({"verb":"use","slot":0,"yaw":yaw,"pitch":pitch}).to_string();
+                let mut forged: serde_json::Value = serde_json::from_str(&cmd).unwrap();
+                forged["instance"] = "other:elsewhere".into();
+                assert_eq!(p.command(p.epoch(), &forged.to_string()), "rejected");
                 assert_eq!(p.command(p.epoch(), &cmd), "ok");
                 assert_eq!(p.command(p.epoch(), &cmd), "rejected");
             };
@@ -472,7 +475,16 @@ mod tests {
             );
             let mut p = reload(&mut p, make());
             assert!(p.bind_world("local:signal"));
+            let before = p.actor.body;
+            let opening = Block([x + 2, y, z + 2]);
+            p.actor.body = p.game.actor.body(opening).unwrap();
             tick(&mut p, 90);
+            assert_eq!(
+                p.shapes.shape(p.world.get(opening).unwrap().unwrap()),
+                Shape::Empty
+            );
+            p.actor.body = before;
+            tick(&mut p, 1);
             check(&p, false);
             press(&mut p);
             tick(&mut p, 1);

@@ -19,7 +19,14 @@
     "rest": "休息到日出",
     "used": "操作成功",
     "creatures": "H 驯养 · G 繁殖 · T 交易 · V 近战 · B 投掷 · J 挑战",
-    "use": "右键或 R 使用或旋转 · U 投入 · O 取出"
+    "use": "右键或 R 使用或旋转 · U 投入 · O 取出",
+    "base": "默认模式",
+    "adventure": "冒险",
+    "spectator": "旁观",
+    "hardcore": "极限生存",
+    "permanent": "角色死亡后无法复活",
+    "confirmHard": "启用极限生存后，此角色将永久锁定该模式，死亡后不能复活。确认启用？",
+    "policy": "角色模式"
   },
   "app": {
     "name": "Craftverse",
