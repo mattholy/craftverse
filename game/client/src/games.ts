@@ -33,8 +33,10 @@ export async function openPlay(
   world: { seed: string | number; mode: string; peak?: boolean },
   save: Revision,
 ) {
+  // Unlocked v12 players have a workshop but no life state. Migrate with the
+  // frozen pre-survival rules, then use their exact lock on subsequent opens.
   const name = save.revision
-    ? 'default'
+    ? 'p08'
     : (new URLSearchParams(location.search).get('profile') ?? 'default')
   const pins = pinned(save.lock)
   const games = save.lock

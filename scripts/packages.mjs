@@ -10,6 +10,18 @@ run(
   'playwright',
   'test',
   'tests/packages.spec.js',
+  'tests/survival.spec.js',
+  '--workers=1',
+  '--forbid-only',
+)
+run(
+  process.env.npm_execpath,
+  'exec',
+  'playwright',
+  'test',
+  'tests/opfs.spec.js',
+  '-g',
+  'v12|missing package',
   '--workers=1',
   '--forbid-only',
 )

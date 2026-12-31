@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { test, expect, chromium } from '@playwright/test'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -545,6 +546,60 @@ async function openOtherOrigin(page, baseURL) {
   )
   await page.goto(baseURL.replace('127.0.0.1', 'localhost'))
 }
+
+test('v12 survival keeps its workshop and pre-vitals rules after migration', async ({ page }) => {
+  // Synthetic survival variant. Keep the frozen player, kiln and terrain records byte-identical.
+  const original = readFileSync('tests/fixtures/workshop-v12.cvworld')
+  const end = 4 + original.readUInt32BE(0)
+  const envelope = JSON.parse(original.subarray(4, end))
+  const world = JSON.parse(envelope.head)
+  world.mode = 'survival'
+  envelope.head = JSON.stringify(world)
+  delete envelope.checksum
+  envelope.checksum = createHash('sha256').update(JSON.stringify(envelope)).digest('hex')
+  const frame = Buffer.from(JSON.stringify(envelope))
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(frame.length)
+  await page.goto('./')
+  await loadFile(page, Buffer.concat([length, frame, original.subarray(end)]), true)
+  await expect(page.locator('li')).toContainText(world.name)
+  const before = await header(page, world.name)
+  // Fail validation after import but before the first save. No new package
+  // lock or replacement player may be published until the record is repaired.
+  await page.evaluate(async ({ id, save }) => {
+    const dir = await navigator.storage.getDirectory()
+    const file = await dir.getFileHandle(
+      'craftverse-' + id + '-' + save.records['player/local'] + '.dat',
+    )
+    const original = await (await file.getFile()).text()
+    const write = async (text) => {
+      const out = await file.createWritable()
+      await out.write(text)
+      await out.close()
+    }
+    globalThis.undoDamage = () => write(original)
+    await write(original + ' ')
+  }, before)
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'failed', { timeout: 15000 })
+  await leave(page)
+  expect(await header(page, world.name)).toEqual(before)
+  await page.evaluate(() => globalThis.undoDamage())
+  await enter(page, world.name)
+  await leave(page)
+  const saved = await header(page, world.name)
+  const player = await localPlayer(page, saved)
+  expect(player.workshop.life).toBeUndefined()
+  expect(player.workshop.chest[0].durability).toBe(42)
+  expect(player.slots[7]).toBe('craftverse:slate')
+  const pins = JSON.parse(readFileSync('tests/fixtures/save-packs.json'))
+  expect(JSON.parse(saved.save.lock).packages.map((p) => p.digest)).toEqual([pins.P08])
+  await page.reload()
+  await enter(page, world.name)
+  await expect(page.locator('.vitals, .route')).toHaveCount(0)
+  await page.keyboard.press('e')
+  await expect(page.locator('.backpack .cell').nth(4)).toHaveAccessibleName(/木板 × 4/)
+})
 
 test('frozen v12 workshop survives migration, OPFS reload and a second origin', async ({
   page,

@@ -35,7 +35,7 @@
 cargo test --locked -p craftverse-session legacy
 pnpm --filter @craftverse/client exec vitest run src/ui/legacy.test.ts
 pnpm build
-pnpm exec playwright test tests/opfs.spec.js -g "frozen v12|cvworld crosses"
+pnpm exec playwright test tests/opfs.spec.js -g "v12|cvworld crosses"
 ```
 
 ## 两套受信玩法的回归
@@ -44,12 +44,17 @@ pnpm exec playwright test tests/opfs.spec.js -g "frozen v12|cvworld crosses"
 
 - [附加包](../mod_sdk/examples/bay/manifest.json)用官方岩石和泥土制作潮光砖。正反序配置产生相同包锁。测试验证放置、显示颜色、碰撞、背包和状态，缺依赖的包无法开局，已有世界仍能重开。
 - [独立根包](../mod_sdk/examples/salt-coast/game.json)只加载 coast。模板、出生坐标、地层、物品、压盐机、面板、语言与主题由根包提供。验证制造、加工、放置、退出重载和切回默认世界。移除模板、伪造权限或引用未声明的官方物品时拒绝。
+- [生存回放](../mod_sdk/survival.md)覆盖 shoal 独立开局时的采集、工具磨损与无饥饿规则，以及 mist 扩展效果的加载顺序和驱散。浏览器还从空手开始完成[云根灯屋](../tests/survival.spec.js)的制作、进食、封顶和重载。
 - `cargo test --locked -p craftverse-session package_order_changes` 在真实交互后交换包输入顺序，断言运行时编号改变、日志和射线目标保持一致。静态边界检查允许测试夹具、版本化旧档读取和构建打包，阻止正式依赖树引入官方内容、UI 依包名授权和已移除的临时实现回流。
 
 可玩地表目前支持 Terrain 起始维度、立方体与平色预览。示例内置于受信测试构建。全量方块功能、正式材质、玩家安装与权限确认、脚本信号和联机执行仍需分别实现和验证。
 
 ## 锁定后的地表与玩家记录
 
+[旧档包摘要](../tests/fixtures/save-packs.json)记录已支持的基础包。修改默认包前将旧包的完整输入保存在 `game/content/history/`，在构建库登记该版本，并保留旧摘要。即使只改包内翻译也会改变摘要。`pnpm test:packages` 先检查默认发布配置能否找到各版本，再用浏览器验证旧档迁移和缺包保护。新增生成器或存档格式还需单独保留读取器和旧版样本。
+
 首次成功保存时写入包锁和格式 2 配方，包含初始规则、模板、实例和生成器清单。包锁记录宿主选定的 ID、版本、来源和内容摘要。重开、导入和导出都在本机受信配置中匹配完整包锁与配方。导入文件不提供代码、目录或权限。找不到匹配时保留原文件。
 
 地表键继续使用 `surface/x/z`，值为实例 ID 与按坐标排序的编辑列表。放置记录包含完整方块 ID 和属性，挖空为 null。快捷栏保存九个带命名空间的物品 ID，selected 仍是槽位位置。只有无锁且生成器匹配的旧世界进入 v12 读取器。全部玩家和区块验证后，下一次保存用同一批提交迁移，旧记录保留在历史版本。分享不含玩家记录。
+
+v12 角色没有生命状态。迁移时按 [P08 归档工坊](../game/content/history/p08/data/workshop.json)读取并锁定原规则，保留背包、装备耐久和加工进度。生存兼容测试仅在内存中改写旧样本的模式与封装校验值，保留玩家和区块原始字节。新建的生存世界使用当前包，重开时必须提供包声明的生命状态，不能通过删除该字段重置角色。
