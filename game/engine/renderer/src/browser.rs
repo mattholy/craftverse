@@ -44,6 +44,9 @@ pub struct Scene {
     blocks: Option<Buffer>,
     parts: BTreeMap<Key, (Buffer, u32)>,
     visible: Vec<Key>,
+    path: u32,
+    pool: Vec<Buffer>,
+    indirect: Option<Buffer>,
     count: u32,
     terrain: Option<(Buffer, u32)>,
     day: f32,
@@ -141,6 +144,9 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
         blocks: None,
         parts: Default::default(),
         visible: vec![],
+        path: 0,
+        pool: vec![],
+        indirect: None,
         count: 0,
         terrain: None,
         day: 1.,
@@ -338,6 +344,12 @@ impl Scene {
         self.render(width, height, degrees, None)
     }
 
+    /// Only selected by the test build, before the first mesh arrives.
+    pub fn probe(&mut self, path: u32) {
+        if self.parts.is_empty() && path <= 4 {
+            self.path = path;
+        }
+    }
     pub fn first_person(
         &mut self,
         width: u32,
@@ -378,34 +390,82 @@ impl Scene {
             near: 0.04,
             far: 4096.,
         };
+        world.probe(self.path);
         let frame = world.frame(pose, height);
         self.parts.retain(|&k, (buffer, _)| {
             if world.keep(k) {
                 true
             } else {
-                buffer.destroy();
+                if self.path == 1 && self.pool.len() < 64 && buffer.size() <= 16384 {
+                    self.pool.push(buffer.clone());
+                } else {
+                    buffer.destroy();
+                }
                 false
             }
         });
         let mut bytes = 0;
         for (key, patches) in frame.upload {
-            let buffer = self.device.create_buffer_init(&util::BufferInitDescriptor {
-                label: Some("play terrain"),
-                contents: bytemuck::cast_slice(&patches),
-                usage: BufferUsages::VERTEX,
-            });
+            let contents = bytemuck::cast_slice(&patches);
+            let buffer = if self.path == 1
+                && let Some(i) = self
+                    .pool
+                    .iter()
+                    .position(|b| b.size() == contents.len() as u64)
+            {
+                let b = self.pool.swap_remove(i);
+                self.queue.write_buffer(&b, 0, contents);
+                b
+            } else {
+                self.device.create_buffer_init(&util::BufferInitDescriptor {
+                    label: Some("play terrain"),
+                    contents,
+                    usage: if self.path == 1 {
+                        BufferUsages::VERTEX | BufferUsages::COPY_DST
+                    } else {
+                        BufferUsages::VERTEX
+                    },
+                })
+            };
             bytes += buffer.size() as u32;
             if let Some((old, _)) = self.parts.insert(key, (buffer, patches.len() as u32)) {
                 old.destroy();
             }
         }
         self.visible = frame.draw;
+        if self.path == 2 && !self.visible.is_empty() {
+            let commands: Vec<[u32; 4]> = self
+                .visible
+                .iter()
+                .map(|k| [6, self.parts[k].1, 0, 0])
+                .collect();
+            let size = commands.len() as u64 * 16;
+            if self.indirect.as_ref().is_none_or(|b| b.size() < size) {
+                self.indirect = Some(self.device.create_buffer(&BufferDescriptor {
+                    label: Some("indirect"),
+                    size: size.next_power_of_two(),
+                    usage: BufferUsages::INDIRECT | BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }));
+            }
+            self.queue.write_buffer(
+                self.indirect.as_ref().unwrap(),
+                0,
+                bytemuck::cast_slice(&commands),
+            );
+            bytes += size as u32;
+        }
         self.render(width, height, 0., None)?;
         let mut stats = vec![
             self.visible.len() as u32,
             bytes,
             frame.missing as u32,
-            self.parts.values().map(|(b, _)| b.size() as u32).sum(),
+            self.parts
+                .values()
+                .map(|(b, _)| b.size() as u32)
+                .sum::<u32>()
+                + self.pool.iter().map(|b| b.size() as u32).sum::<u32>()
+                + self.indirect.as_ref().map_or(0, |b| b.size() as u32),
         ];
         stats.extend(frame.levels.map(|n| n as u32));
         // Dynamic geometry is rebuilt every frame, even when the terrain queue is empty.
@@ -572,10 +632,14 @@ impl Scene {
                         0..self.count,
                     );
                 } else {
-                    for k in &self.visible {
+                    for (i, k) in self.visible.iter().enumerate() {
                         let (buffer, count) = self.parts.get(k).ok_or("cv:mesh")?;
                         pass.set_vertex_buffer(0, buffer.slice(..));
-                        pass.draw(0..6, 0..*count);
+                        if let Some(args) = &self.indirect {
+                            pass.draw_indirect(args, i as u64 * 16)
+                        } else {
+                            pass.draw(0..6, 0..*count);
+                        }
                     }
                 }
             } else {

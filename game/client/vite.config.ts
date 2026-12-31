@@ -89,5 +89,6 @@ export default defineConfig({
     __SHA__: JSON.stringify(sha),
     __DIRTY__: process.env.CV_DIRTY === 'true',
     __BUILD__: JSON.stringify(version),
+    __RENDER_PROBE__: process.env.CV_RENDER_PROBE === '1',
   },
 })

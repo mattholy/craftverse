@@ -5,6 +5,7 @@ declare module 'virtual:cv-games' {
 }
 declare const __SHA__: string
 declare const __DIRTY__: boolean
+declare const __RENDER_PROBE__: boolean
 declare const __BUILD__: string
 declare module '*/generated/engine.js' {
   export function load(signal: AbortSignal): Promise<string>
@@ -84,6 +85,7 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    probe(path: number): void
     play_tiles(host: Play, ids: string, rgba: Uint8Array): number
     first_person(
       w: number,

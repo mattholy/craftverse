@@ -528,6 +528,11 @@ async function load() {
     const next = await gpu.open_play(canvas.value!)
     if (signal.aborted) return next.free()
     scene = next
+    if (__RENDER_PROBE__) {
+      const probe = sessionStorage.getItem('drawProbe') ?? '0'
+      scene.probe(Number(probe))
+      canvas.value!.dataset.probe = probe
+    }
     scene.on_lost((detail) => fail('cv:lost:' + detail))
     host = await openPlay(gpu, props.world, storage.save)
     if (signal.aborted) {

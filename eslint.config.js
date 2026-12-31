@@ -32,6 +32,7 @@ export default [
         __SHA__: 'readonly',
         __DIRTY__: 'readonly',
         __BUILD__: 'readonly',
+        __RENDER_PROBE__: 'readonly',
       },
     },
   },

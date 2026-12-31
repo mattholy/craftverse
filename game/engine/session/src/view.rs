@@ -1,4 +1,5 @@
 mod horizon;
+mod occlusion;
 use super::*;
 use craftverse_engine::mesh::{
     Face, FramePlan, Frustum, MeshCache, Pose, ViewPlanner, cull, screen_px,
@@ -41,6 +42,8 @@ pub(super) struct Landscape {
     dirty: BTreeSet<ChunkPos>,
     far: BTreeMap<ChunkPos, Tile>,
     horizon: horizon::Horizon,
+    fixed: bool,
+    occlusion: Option<occlusion::Depth>,
 }
 
 impl Default for Landscape {
@@ -53,6 +56,8 @@ impl Default for Landscape {
             dirty: Default::default(),
             far: Default::default(),
             horizon: Default::default(),
+            fixed: false,
+            occlusion: None,
         }
     }
 }
@@ -143,6 +148,12 @@ fn stride(px: f32, last: Option<i64>) -> i64 {
 }
 
 impl Play {
+    pub fn probe(&mut self, path: u32) {
+        self.landscape.fixed = path == 3;
+        if path == 4 && self.landscape.occlusion.is_none() {
+            self.landscape.occlusion = Some(Default::default())
+        }
+    }
     fn refresh(&mut self) {
         let l = &mut self.landscape;
         if l.dirty.is_empty() {
@@ -368,7 +379,11 @@ impl Play {
             let step = if self.window.journal.contains_key(&pos) {
                 1
             } else {
-                stride(screen_px(16., distance, height as f32, pose.fov_y), old)
+                if self.landscape.fixed {
+                    4
+                } else {
+                    stride(screen_px(16., distance, height as f32, pose.fov_y), old)
+                }
             };
             if old != Some(step) {
                 // Replace a whole footprint in a single upload; retain its old coverage until then.
@@ -552,6 +567,10 @@ impl Play {
             .sum();
         horizon.advance(self, center, UPLOAD.saturating_sub(used), &mut output);
         self.landscape.horizon = horizon;
+        if let Some(mut depth) = self.landscape.occlusion.take() {
+            depth.filter(self, pose, &mut output);
+            self.landscape.occlusion = Some(depth);
+        }
         output
     }
 }
