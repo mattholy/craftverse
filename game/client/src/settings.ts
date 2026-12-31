@@ -1,10 +1,10 @@
 export const scales = { economy: 0.75, balanced: 1, fine: 1.25 }
 export const distances = [0, 128, 256, 512, 1024, 2048, 4096] as const
-export const budgets = [64, 192, 768, 8192]
+export const budgets = [64, 192, 768, 8192, 32768]
 export const defaults = {
   language: 'auto' as 'auto' | 'zh-CN' | 'en-US',
   distance: 512,
-  budget: 8192,
+  budget: 32768,
   quality: 'balanced' as keyof typeof scales,
   fps: false,
   scale: 100,

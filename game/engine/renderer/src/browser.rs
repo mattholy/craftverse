@@ -49,6 +49,7 @@ pub struct Scene {
     camera: Buffer,
     bindings: BindGroup,
     play_tiles: Option<BindGroup>,
+    celestial: Option<(BindGroup, BindGroup)>,
     blocks: Option<Buffer>,
     parts: BTreeMap<Key, (Buffer, u32, u32)>,
     visible: Vec<Key>,
@@ -101,7 +102,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
     let sunlight = (garden || play).then(|| {
         let buffer = device.create_buffer(&BufferDescriptor {
             label: Some("daylight"),
-            size: 16,
+            size: if play { 48 } else { 16 },
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -136,6 +137,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
     let play_tiles =
         play.then(|| crate::play_tiles::bind(&device, &queue, &pipeline, &[255; 1024]));
     Ok(Scene {
+        celestial: play.then(|| crate::play_tiles::sky(&device, &queue, &sky, &pipeline, &[0; 4])),
         play_tiles,
         surface,
         device,
@@ -238,6 +240,21 @@ impl Scene {
                 let detail = format!("{reason:?} {message}");
                 let _ = notify.call1(&JsValue::UNDEFINED, &detail.into());
             });
+    }
+
+    /// Optional local pack. Row zero is the sun, then eight lunar phases.
+    pub fn play_sky(&mut self, rgba: &[u8]) -> bool {
+        if self.celestial.is_none() || !matches!(rgba.len(), 36864 | 299008) {
+            return false;
+        }
+        self.celestial = Some(crate::play_tiles::sky(
+            &self.device,
+            &self.queue,
+            &self.sky,
+            &self.pipeline,
+            rgba,
+        ));
+        true
     }
 
     /// Bind once before drawing this session's first mesh.
@@ -378,8 +395,8 @@ impl Scene {
         let &[x, y, z] = world.eye().as_slice() else {
             return Err("cv:scene".into());
         };
-        let mut sky = world.atmosphere();
-        sky[3] = pitch;
+        let sky = world.atmosphere();
+        let cloud_delta = world.cloud_height().map_or(0., |h| h as f32 - y);
         let (sunlight, _) = self.sunlight.as_ref().ok_or("cv:scene")?;
         self.queue
             .write_buffer(sunlight, 0, bytemuck::cast_slice(&sky));
@@ -388,9 +405,23 @@ impl Scene {
         let (sy, cy) = yaw.sin_cos();
         let (sp, cp) = pitch.sin_cos();
         self.queue.write_buffer(
+            sunlight,
+            16,
+            bytemuck::cast_slice(&[
+                cy,
+                sy,
+                cp,
+                sp,
+                width as f32 / height.max(1) as f32,
+                x,
+                z,
+                cloud_delta,
+            ]),
+        );
+        self.queue.write_buffer(
             &self.camera,
             16,
-            bytemuck::cast_slice(&[x, y, z, 1., cy, sy, cp, sp]),
+            bytemuck::cast_slice(&[x, y, z, cloud_delta, cy, sy, cp, sp]),
         );
         let highlight = match selection {
             &[x, y, z, ..] => [x, y, z, 1.],
@@ -644,6 +675,9 @@ impl Scene {
                 pass.set_bind_group(0, &self.bindings, &[]);
                 if let Some(tiles) = &self.play_tiles {
                     pass.set_bind_group(1, tiles, &[]);
+                    if let Some((_, group)) = &self.celestial {
+                        pass.set_bind_group(2, group, &[]);
+                    }
                 }
                 if let Some((buffer, count)) = &self.terrain {
                     pass.set_vertex_buffer(0, buffer.slice(..));
@@ -668,6 +702,9 @@ impl Scene {
                 }
             } else {
                 pass.set_pipeline(&self.sky);
+                if let Some((group, _)) = &self.celestial {
+                    pass.set_bind_group(1, group, &[]);
+                }
                 if let Some((_, group)) = &self.sunlight {
                     pass.set_bind_group(0, group, &[]);
                 }

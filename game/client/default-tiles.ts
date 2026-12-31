@@ -9,6 +9,8 @@ type Sources = {
   blocks: Record<string, null | string | string[] | { texture: string; uv: Rect[] }>
   items: Record<string, string>
   gui: Record<string, string>
+  celestial?: string[]
+  clouds?: string
   tints?: Record<string, string>
 }
 function json(file: string) {
@@ -128,6 +130,8 @@ export function preparePack(root = resources, missingOnly = false) {
       model('models/' + base, { parent: 'craftverse:block/' + local(places.id) })
     }
   }
+  if (spec.clouds) texture(spec.clouds, spec.clouds)
+  for (const path of spec.celestial ?? []) texture(path, path)
   for (const sprite of Object.values(spec.gui)) texture(guiPath(sprite), guiPath(sprite))
   for (const [path, bytes] of files) {
     if (missingOnly && existsSync(path)) continue
@@ -187,7 +191,13 @@ export function readPack(root = resources) {
   const gui = Object.fromEntries(
     Object.entries(spec.gui).map(([key, path]) => [key, png(guiPath(path))]),
   )
-  return { blocks, items, gui }
+  return {
+    blocks,
+    items,
+    gui,
+    celestial: spec.celestial?.map(png),
+    clouds: spec.clouds && png(spec.clouds),
+  }
 }
 
 export function defaultTiles(): Plugin {
@@ -203,7 +213,12 @@ export function defaultTiles(): Plugin {
       const missingGui = Object.values(spec.gui).some(
         (sprite) => !existsSync(resolve(target, 'textures', guiPath(sprite) + '.png')),
       )
-      if (missingBlock || missingGui) preparePack(resources, true)
+      const missingSky = spec.celestial?.some(
+        (path) => !existsSync(resolve(target, 'textures', pathName(path) + '.png')),
+      )
+      const missingClouds =
+        spec.clouds && !existsSync(resolve(target, 'textures', pathName(spec.clouds) + '.png'))
+      if (missingBlock || missingGui || missingSky || missingClouds) preparePack(resources, true)
     }
     const data = JSON.stringify(readPack() ?? null)
     server.middlewares.use(server.config.base + '__cv_local_pack.json', (req, res) => {

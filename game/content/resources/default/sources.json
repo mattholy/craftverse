@@ -1848,7 +1848,21 @@
     "tab_top_unselected_6": "container/creative_inventory/tab_top_unselected_6",
     "tab_top_unselected_7": "container/creative_inventory/tab_top_unselected_7"
   },
+  "clouds": "environment/clouds",
+  "celestial": [
+    "environment/celestial/sun",
+    "environment/celestial/moon/full_moon",
+    "environment/celestial/moon/waning_gibbous",
+    "environment/celestial/moon/third_quarter",
+    "environment/celestial/moon/waning_crescent",
+    "environment/celestial/moon/new_moon",
+    "environment/celestial/moon/waxing_crescent",
+    "environment/celestial/moon/first_quarter",
+    "environment/celestial/moon/waxing_gibbous"
+  ],
   "tints": {
+    "short_grass": "#91c458",
+    "fern": "#73ac54",
     "grass_block_top": "#96d865",
     "water_still": "#4294ea",
     "oak_leaves": "#79b347",

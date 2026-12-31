@@ -130,7 +130,9 @@ fn registered_surface_follows_the_natural_mountain_profile() {
     let w = world(&c);
     let d = w.get("craftverse:home").unwrap();
     let g = Generator::new(42)
+        .with_wild(d.definition().wild)
         .with_foothills(d.definition().foothills)
+        .and_then(|g| g.with_highlands(d.definition().highlands))
         .unwrap();
     for x in 5371..=8271 {
         assert_eq!(
@@ -138,7 +140,7 @@ fn registered_surface_follows_the_natural_mountain_profile() {
             g.column(x, 5031).height
         );
     }
-    assert_eq!(d.surface(5371, 5031).unwrap().at.0[1], 1755);
+    assert_eq!(d.surface(5371, 5031).unwrap().at.0[1], 2364);
 }
 
 #[test]
@@ -185,13 +187,14 @@ fn terrace_strata_and_surface_transition() {
     let w = world(&c);
     let d = w.get("craftverse:home").unwrap();
     let mut profile = Vec::new();
-    for x in -5120..=-2560 {
-        let s = d.surface(x, -16000).unwrap();
+    for x in -6664..=-6472 {
+        let s = d.surface(x, -17861).unwrap();
         profile.push(s.at.0[1]);
     }
     assert!(profile.windows(2).all(|p| p[0].abs_diff(p[1]) <= 3));
-    let layers: Vec<_> = (120..140)
-        .map(|y| d.sample(Block([-5120, y, -16000])).unwrap().material)
+    let Block([x, top, z]) = d.surface(-6460, -17915).unwrap().at;
+    let layers: Vec<_> = (top - 24..top - 4)
+        .map(|y| d.sample(Block([x, y, z])).unwrap().material)
         .collect();
     assert!(layers.contains(&Some(Material::Clay)) && layers.contains(&Some(Material::RedStone)));
 }
@@ -225,7 +228,9 @@ fn waterfront_and_thermal_zones() {
         "deep_warm",
     ]);
     let g = Generator::new(42)
+        .with_wild(d.definition().wild)
         .with_foothills(d.definition().foothills)
+        .and_then(|g| g.with_highlands(d.definition().highlands))
         .unwrap();
     let mut visit = |x, z| {
         let col = g.column(x, z);

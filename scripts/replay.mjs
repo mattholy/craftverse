@@ -101,22 +101,22 @@ assert.deepEqual(
   JSON.parse(spawn[5]).packages.map((p) => p.id),
   ['craftverse', 'amber', 'sage', 'trail'],
 )
-assert.equal(injections.length, 135)
+assert.equal(injections.length, 92)
 assert.equal(
   injections.filter(
     ([tag, , , id, material]) =>
       tag === 'injection' && id === 'sage:meadow' && material === 'Grass',
   ).length,
-  93,
+  63,
 )
 assert.equal(
   injections.filter(
     ([tag, , , id, material]) =>
       tag === 'injection' && id === 'amber:steppe' && material === 'Clay',
   ).length,
-  42,
+  29,
 )
-console.log('Native and WASM agree on pack lock, spawn and 135 land samples in both input orders')
+console.log('Native and WASM agree on pack lock, spawn and 92 land samples in both input orders')
 assert.deepEqual(
   atlas.native.slice(95, 98).map((row) => row.slice(0, 3)),
   [

@@ -237,6 +237,9 @@ impl Play {
             return None;
         }
         let (lock, registry, catalog, book) = active.into_parts();
+        if !game.valid_groves(&catalog) {
+            return None;
+        }
         let template = catalog.template(game.template.as_str())?;
         let instance = template.start.clone();
         let (rules, items) = items::Rules::open(book, game.start.as_str(), creative)?;
@@ -249,7 +252,10 @@ impl Play {
         let bounds = craftverse_engine::WorldBounds::new(min, end)?;
         let painted = catalog.biomes().any(|b| b.paint.is_some());
 
-        let generator = Generator::new(seed ^ spec.salt).with_foothills(dimension.foothills)?;
+        let generator = Generator::new(seed ^ spec.salt)
+            .with_wild(dimension.wild)
+            .with_foothills(dimension.foothills)
+            .and_then(|g| g.with_highlands(dimension.highlands))?;
         let (x, z) = generator.land_start();
         let c = generator.column(x, z);
         let feet = if game.spawn == "template" {
@@ -332,7 +338,7 @@ impl Play {
             light: Default::default(),
             landscape: Default::default(),
             distance: 0,
-            horizon_budget: 8192 * 1024,
+            horizon_budget: 32768 * 1024,
             window: Default::default(),
             generator,
             bounds,

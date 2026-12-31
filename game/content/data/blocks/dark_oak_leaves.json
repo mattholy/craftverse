@@ -3,7 +3,7 @@
   "name": "深色橡树树叶",
   "definition": {
     "model": "cube",
-    "color": [91, 144, 67],
+    "color": [52, 101, 48],
     "queue": "cutout",
     "collision": "full",
     "initial": {},

@@ -1,5 +1,6 @@
 //! Renderer-only side/top/bottom layers. A missing layer uses the palette color.
 use craftverse_engine::texture::{Texture as Pixels, mip_chain};
+use wgpu::util::DeviceExt;
 use wgpu::*;
 
 pub(super) fn bind(
@@ -94,4 +95,45 @@ pub(super) fn bind(
             },
         ],
     })
+}
+
+pub(super) fn sky(
+    device: &Device,
+    queue: &Queue,
+    pipeline: &RenderPipeline,
+    terrain: &RenderPipeline,
+    rgba: &[u8],
+) -> (BindGroup, BindGroup) {
+    let width = if rgba.len() == 4 { 1 } else { 32 };
+    let texture = device.create_texture_with_data(
+        queue,
+        &TextureDescriptor {
+            label: Some("celestial atlas"),
+            size: Extent3d {
+                width,
+                height: rgba.len() as u32 / (width * 4),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        },
+        util::TextureDataOrder::LayerMajor,
+        rgba,
+    );
+    let bind = |pipeline: &RenderPipeline, group| {
+        device.create_bind_group(&BindGroupDescriptor {
+            label: Some("celestial atlas"),
+            layout: &pipeline.get_bind_group_layout(group),
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: BindingResource::TextureView(&texture.create_view(&Default::default())),
+            }],
+        })
+    };
+    (bind(pipeline, 1), bind(terrain, 2))
 }

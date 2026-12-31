@@ -9,6 +9,8 @@ pub struct Paint {
     pub top: StableId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steep: Option<(StableId, NonZeroU16)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub understory: Vec<(StableId, NonZeroU16)>,
     pub plant: Option<(StableId, NonZeroU16)>,
     pub ore: Option<(StableId, NonZeroU16)>,
     pub structure: Option<StableId>,
@@ -26,6 +28,7 @@ impl Paint {
         std::iter::once(&self.top).chain(
             self.plant
                 .iter()
+                .chain(&self.understory)
                 .chain(&self.ore)
                 .chain(&self.steep)
                 .map(|(id, _)| id),
@@ -76,6 +79,20 @@ impl Catalog {
                     .block(id.as_str())
                     .is_some_and(|b| b.definition.is_some())
         };
+        for d in self.dimensions.values() {
+            if d.deep
+                .iter()
+                .map(|(_, id)| id)
+                .chain(
+                    d.veins
+                        .iter()
+                        .flat_map(|v| std::iter::once(&v.block).chain(&v.deep_block)),
+                )
+                .any(|id| !block(&d.id, id))
+            {
+                return Err(format!("invalid geology {}", d.id.as_str()));
+            }
+        }
         for s in self.structures.values() {
             if s.parts
                 .iter()
@@ -87,7 +104,8 @@ impl Catalog {
         }
         for b in self.biomes() {
             if let Some(p) = &b.paint
-                && (!p.blocks().all(|id| block(&b.id, id))
+                && (p.understory.len() > 8
+                    || !p.blocks().all(|id| block(&b.id, id))
                     || p.structure
                         .as_ref()
                         .is_some_and(|id| !check(&b.id, id) || !self.structures.contains_key(id)))

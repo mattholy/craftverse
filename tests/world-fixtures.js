@@ -57,7 +57,7 @@ export async function resumeAtSummit(page) {
   const world = await header(page)
   const player = await localPlayer(page, world)
   const body = JSON.parse(player.body)
-  body.base = [-14856, 1896, -5032]
+  body.base = [-14856, 2574, -5032]
   player.body = JSON.stringify(body)
   await publishRecords(page, (await saving).url(), world, {
     'player/local': JSON.stringify(player),

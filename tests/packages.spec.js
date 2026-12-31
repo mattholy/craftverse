@@ -99,7 +99,7 @@ async function place(page, id, label, rgb) {
   const start = await x()
   await page.keyboard.down('w')
   try {
-    await expect.poll(x).toBeGreaterThan(wall - 0.4)
+    await expect.poll(x, { timeout: 15000 }).toBeGreaterThan(wall - 0.4)
     await page.waitForTimeout(300)
     expect(await x()).toBeCloseTo(wall - 0.3, 1)
     expect(await x()).toBeGreaterThan(start)

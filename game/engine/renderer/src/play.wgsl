@@ -18,6 +18,7 @@ struct View {
 
 @group(1) @binding(0) var tiles: texture_2d_array<f32>;
 @group(1) @binding(1) var tile_sampler: sampler;
+@group(2) @binding(0) var atlas: texture_2d<f32>;
 
 @vertex fn vertex(@builtin(vertex_index) id: u32,
                   @location(0) block: vec4f, @location(1) tint: vec3f, @location(2) span: vec2f) -> Vertex {
@@ -100,7 +101,19 @@ struct View {
     let range = length(in.point);
     let ambient = mix(vec3f(0.15,0.21,0.36),vec3f(1.),view.sky.x);
     let lit = base * mix(ambient, vec3f(1.), clamp((base.r-0.86)*2.,0.,1.));
-    let haze = smoothstep(80.,800.,range)*0.20 + smoothstep(360.,3600.,range)*0.37 + smoothstep(3600.,38000.,range)*0.25;
+    let haze = smoothstep(100.,1050.,range)*0.13 + smoothstep(450.,5600.,range)*0.32 + smoothstep(5600.,42000.,range)*0.36;
     let air = mix(vec3f(0.12,0.15,0.23),mix(vec3f(0.77,0.87,0.99),vec3f(.43,.51,.58),view.sky.y*.75),view.sky.x);
-    return vec4f(mix(lit,air,haze),1.);
+    var color=mix(lit,air,haze);
+    // Only blend when the view segment actually crosses the cloud plane.
+    let delta=view.eye.w;
+    if delta*in.point.y>0. && abs(delta)<abs(in.point.y) && textureDimensions(atlas).y==2336u {
+        let fraction=delta/in.point.y;
+        let angle=view.sky.z*6.2831853;
+        let drift=vec2f(cos(angle)-1.,sin(angle))*420.;
+        let uvCloud=vec2i(floor((in.point.xz*fraction+view.eye.xz+drift)/48.)) & vec2i(255);
+        let sample=textureLoad(atlas,vec2i(uvCloud.x%32,288+uvCloud.y*8+uvCloud.x/32),0);
+        let cloud=mix(vec3f(.085,.106,.18),vec3f(.98,.99,1.),view.sky.x);
+        color=mix(color,cloud,sample.a*sample.r*.82*(1.-smoothstep(9000.,24000.,range*fraction)));
+    }
+    return vec4f(color,1.);
 }

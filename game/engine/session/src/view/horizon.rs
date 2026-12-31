@@ -85,13 +85,13 @@ impl Play {
         // Sample one real column per footprint. Every cap is horizontal and
         // the walls have integer coordinates even across different LODs.
         let divisions = match detail {
-            4 if c.side <= 2 => 16,
+            4 if c.side <= 2 || self.horizon_budget >= 32 * 1024 * 1024 => 16,
             4 => 8,
             3 => 4,
             _ => 2,
         };
         let step = span / divisions;
-        let depth = (step * 4).clamp(32, 4096);
+        let depth = (step * 6).clamp(96, 4096);
         for i in 0..divisions {
             let mut last = None;
             for j in 0..divisions {
@@ -135,14 +135,17 @@ impl Play {
         }
         // Preserve the real silhouettes beyond the single-chunk ring. Select
         // fewer source chunks per footprint as their screen coverage shrinks.
-        if detail >= 3 && c.side <= 8 {
+        let dense = detail == 4 && self.horizon_budget >= 32 * 1024 * 1024;
+        if detail >= 3 && c.side <= if dense { 16 } else { 8 } {
             for i in 0..c.side {
                 for j in 0..c.side {
                     let pos = ChunkPos(c.x + i, c.z + j);
                     if !self
                         .generator
                         .draw(947, pos.0, pos.1)
-                        .is_multiple_of(if c.side == 8 {
+                        .is_multiple_of(if dense {
+                            (c.side / 4).max(1) as u64
+                        } else if c.side == 8 {
                             8
                         } else {
                             (c.side / 2).max(1) as u64
@@ -150,7 +153,7 @@ impl Play {
                     {
                         continue;
                     }
-                    for part in self.landmark_lod(pos, c.side >= 4) {
+                    for part in self.landmark_lod(pos, c.side >= 4, step) {
                         cuboid(
                             &mut out,
                             part.min,
@@ -177,6 +180,7 @@ pub(super) struct Horizon {
     bytes: usize,
     pending: bool,
     front: i64,
+    visible: Option<ChunkPos>,
     uploaded: usize,
     bank: bool,
     pages: usize,
@@ -185,6 +189,9 @@ pub(super) struct Horizon {
 }
 
 impl Horizon {
+    pub(super) fn visible_center(&self) -> Option<ChunkPos> {
+        self.visible.filter(|_| self.pages > 0)
+    }
     #[cfg(test)]
     pub(super) fn settled(&self) -> bool {
         !self.pending
@@ -258,12 +265,13 @@ impl Horizon {
         if (self.requested, self.budget) != (play.distance, play.horizon_budget) {
             self.requested = play.distance;
             self.radius = play.distance;
-            self.budget = play.horizon_budget;
+
             // Rebuild reduced tiles when the user restores the budget. The
             // old complete GPU generation stays visible until the swap.
-            if self.detail != 4 {
+            if self.detail != 4 || self.budget != play.horizon_budget {
                 self.cache.clear();
             }
+            self.budget = play.horizon_budget;
             self.detail = 4;
             self.target = None;
         }
@@ -277,7 +285,7 @@ impl Horizon {
         // drawing the complete old mesh until the new generation fits a frame.
         if self.pending {
             // Cap expensive column sampling as well as upload traffic per frame.
-            for _ in 0..if self.detail == 4 { 40 } else { 72 } {
+            for _ in 0..if self.detail == 4 { 64 } else { 72 } {
                 let Some(c) = self.queue.pop() else { break };
                 let data = play.proxy(c, self.detail);
                 self.bytes += data.len() * size_of::<Patch>();
@@ -327,6 +335,7 @@ impl Horizon {
                     self.next_page += 1;
                 }
                 if self.staged == self.bytes {
+                    self.visible = Some(center);
                     self.bank = !self.bank;
                     self.pages = std::mem::take(&mut self.next_page);
                     self.pending = false;
@@ -344,7 +353,7 @@ impl Horizon {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn set_budget(&mut self, kib: u32) -> bool {
-        if !matches!(kib, 64 | 192 | 768 | 8192) {
+        if !matches!(kib, 64 | 192 | 768 | 8192 | 32768) {
             return false;
         }
         self.horizon_budget = kib as usize * 1024;
@@ -392,7 +401,7 @@ mod tests {
             if q[8] < 32. {
                 continue;
             }
-            assert_eq!(q[7], 8.);
+            assert_eq!(q[7], 4.);
             assert_eq!(q[1].fract(), 0.);
             area += q[7] as i64 * ((-q[3] as i64 - 1) / 2048 + 1);
         }
@@ -419,13 +428,13 @@ mod tests {
     #[test]
     fn cold_summit_matches_detailed_landing() {
         let mut p = Play::new(0, true);
-        p.actor.body = p.game.actor.body(Block([-14856, 1896, -5032])).unwrap();
+        p.actor.body = p.game.actor.body(Block([-14856, 2574, -5032])).unwrap();
         let Block([x, y, z]) = p.actor.body.origin().0;
         assert_eq!(p.generator.column(x, z).height + 1, y);
         let [u, v] = p.generator.range_plan(1, 0).unwrap().summit;
         assert_eq!([u, v], [15715, 5389]);
         let target = p.generator.column(u, v);
-        assert_eq!(target.height, 1881);
+        assert_eq!(target.height, 2547);
         assert_eq!(target.surface, Material::Snow);
         let (dx, dz) = ((u - x) as f64, (v - z) as f64);
         let length = dx.hypot(dz);

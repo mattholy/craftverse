@@ -3,7 +3,7 @@
   "name": "滨菊",
   "definition": {
     "model": "cross",
-    "color": [92, 148, 57],
+    "color": [251, 243, 203],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

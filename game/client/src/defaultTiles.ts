@@ -29,9 +29,9 @@ async function load(): Promise<Pack | undefined> {
   }
 }
 
-async function decode({ png, uv, tint }: Face) {
+async function decode({ png, uv, tint }: Face, size = 16) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 16
+  canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
   try {
     if (!png) throw new Error()
@@ -41,7 +41,8 @@ async function decode({ png, uv, tint }: Face) {
     ctx.imageSmoothingEnabled = false
     // Select a face from an entity atlas, or frame zero of a vertical strip.
     if (uv) ctx.drawImage(image, ...uv, 0, 0, 16, 16)
-    else ctx.drawImage(image, 0, 0, image.width, Math.min(image.width, image.height), 0, 0, 16, 16)
+    else
+      ctx.drawImage(image, 0, 0, image.width, Math.min(image.width, image.height), 0, 0, size, size)
     // Apply the pack's foliage, grass and water colors to the in-memory preview only.
     if (tint && /^#[0-9a-f]{6}$/i.test(tint)) {
       ctx.globalCompositeOperation = 'multiply'
@@ -57,7 +58,7 @@ async function decode({ png, uv, tint }: Face) {
     ctx.fillRect(0, 0, 8, 8)
     ctx.fillRect(8, 8, 8, 8)
   }
-  return { data: ctx.getImageData(0, 0, 16, 16).data, canvas }
+  return { data: ctx.getImageData(0, 0, size, size).data, canvas }
 }
 
 type Box = [number, number, number, number, number, number]
@@ -111,6 +112,14 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
     icons[id] = fallback.get(key)!
   })
   if (!pack) return { count: 0, icons }
+  if (pack.celestial?.length === 9) {
+    const sky = new Uint8Array((9 * 32 * 32 + (pack.clouds ? 256 * 256 : 0)) * 4)
+    const faces = await Promise.all(pack.celestial.map((png) => decode({ png }, 32)))
+    if (pack.clouds) sky.set((await decode({ png: pack.clouds }, 256)).data, 9 * 4096)
+    signal.throwIfAborted()
+    faces.forEach(({ data }, i) => sky.set(data, i * 4096))
+    scene.play_sky(sky)
+  }
   const cache = new Map<string, ReturnType<typeof decode>>()
   const ready = await Promise.all(
     Object.entries(pack.blocks)

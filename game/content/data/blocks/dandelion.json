@@ -3,7 +3,7 @@
   "name": "蒲公英",
   "definition": {
     "model": "cross",
-    "color": [92, 148, 57],
+    "color": [250, 203, 44],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

@@ -3,7 +3,7 @@
   "name": "粉红色郁金香",
   "definition": {
     "model": "cross",
-    "color": [234, 138, 168],
+    "color": [241, 147, 179],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

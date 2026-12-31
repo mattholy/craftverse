@@ -3,7 +3,7 @@
   "name": "虞美人",
   "definition": {
     "model": "cross",
-    "color": [92, 148, 57],
+    "color": [223, 53, 49],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

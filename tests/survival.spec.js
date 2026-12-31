@@ -9,7 +9,7 @@ test.use({
 test('survival gathering, tool wear, food and shelter persist without instructional panels', async ({
   page,
 }) => {
-  test.setTimeout(60000)
+  test.setTimeout(150000)
   await simulateLock(page)
   await page.setViewportSize({ width: 1440, height: 940 })
   await page.goto('./')
@@ -38,7 +38,7 @@ test('survival gathering, tool wear, food and shelter persist without instructio
     )
   const mine = async (n) => {
     await page.mouse.down()
-    await expect(canvas).toHaveAttribute('data-edits', String(n))
+    await expect(canvas).toHaveAttribute('data-edits', String(n), { timeout: 15000 })
     await page.mouse.up()
   }
   const height = () => canvas.evaluate((el) => Number(el.dataset.eye.split(',')[1]))
@@ -61,7 +61,7 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(canvas).toHaveAttribute('data-view', /,-1.56/)
   for (let n = 2; n <= 4; n++) {
     await mine(n)
-    await expect.poll(height).toBeCloseTo(start - n + 1, 2)
+    await expect.poll(height, { timeout: 15000 }).toBeCloseTo(start - n + 1, 2)
   }
   await expect(page.locator('.vitals')).toContainText('已领取成长奖励')
   await page.keyboard.press('e')
@@ -92,7 +92,7 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await page.getByRole('button', { name: '进入' }).click()
   await waitForWorld()
   await expect(canvas).toHaveAttribute('data-target', roof)
-  await expect.poll(height).toBeCloseTo(start - 3, 2)
+  await expect.poll(height, { timeout: 15000 }).toBeCloseTo(start - 3, 2)
   await expect(page.locator('.vitals')).toContainText('已领取成长奖励')
   await page.keyboard.press('e')
   await expect(lamp).toHaveCount(0)

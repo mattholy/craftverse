@@ -56,7 +56,21 @@ fn same_coordinates_in_four_scopes_do_not_share_edits_or_generation() {
         opaque: true,
     };
     let pos = ChunkPos(0, 0);
-    let at = Block([1, 1, 1]);
+    // Both independently salted worlds must have solid ground at the edit.
+    let at = (0..16)
+        .flat_map(|y| (0..16).flat_map(move |x| (0..16).map(move |z| Block([x, y, z]))))
+        .find(|&at| {
+            ["test:a", "test:b"].into_iter().all(|id| {
+                worlds[0]
+                    .get(id)
+                    .unwrap()
+                    .sample(at)
+                    .unwrap()
+                    .material
+                    .is_some()
+            })
+        })
+        .unwrap();
     let generate = |d: &mut craftverse_engine::terrain::dimensions::Dimension<'_>| {
         let section = d.section(Section([0, 0, 0]), |_| voxel).unwrap();
         let w = d.storage();

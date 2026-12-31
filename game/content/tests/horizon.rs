@@ -43,7 +43,7 @@ fn uncached_ridge_shore_and_negative_tiles_match_fine_samples() {
         ocean
             && peak.0.abs_diff(5371) < 32
             && peak.2.abs_diff(5031) < 32
-            && peak.1.abs_diff(1755) < 32
+            && peak.1.abs_diff(2364) < 32
     );
     assert_eq!(d.storage().residency(-64..=191).sections, 0);
 }

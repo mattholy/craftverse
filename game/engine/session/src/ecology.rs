@@ -92,6 +92,24 @@ impl Play {
                     data[slot] = self.materials.initial[id] as i32;
                 }
             }
+            if data[3] < 0
+                && wet.is_none()
+                && steep.is_none()
+                && ChunkPos::from(Block([x, h, z])) != self.home
+            {
+                for (i, (id, n)) in paint.understory.iter().enumerate() {
+                    let domain = 1200 + i as u64 * 2;
+                    if self
+                        .generator
+                        .draw(domain, x, z)
+                        .is_multiple_of(u64::from(n.get()))
+                        && self.generator.patch_density(domain + 1, x, z, 19) > 0.12
+                    {
+                        data[3] = self.materials.initial[id] as i32;
+                        break;
+                    }
+                }
+            }
         }
         data
     }
@@ -277,9 +295,9 @@ fn fixed_biomes_generate_registered_layers() {
     let d = p.sampler().unwrap();
     for (name, x, z, expected) in [
         ("dunes", -12000, -8440, ["sand", "stone"]),
-        ("grassland", -12000, -1053, ["grass_block", "stone"]),
-        ("woodland", -12000, 8381, ["dirt", "deepslate"]),
-        ("snowplain", -8150, 553, ["snow_block", "bricks"]),
+        ("grassland", -11925, -963, ["grass_block", "stone"]),
+        ("woodland", -2775, -371, ["dirt", "deepslate"]),
+        ("snowplain", -8060, 628, ["snow_block", "bricks"]),
     ] {
         let wanted = format!("craftverse:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);
@@ -525,4 +543,187 @@ fn cave_band_keeps_edits_when_streaming_and_reloading() {
         assert!(q.stream());
         assert_eq!(q.world.get(floor).unwrap(), None);
     }
+}
+
+#[test]
+fn wild_stream_crosses_a_chunk_seam_and_has_dry_headroom() {
+    let p = Play::new(42, true);
+    let g = p.generator;
+    let y = -21;
+    let stream = |x, z| {
+        let c = g.column(x, z);
+        c.water.is_none()
+            && c.height > y + 12
+            && g.layer(c, Block([x, y, z])) == Some(Material::Water)
+            && (1..=3).all(|dy| g.layer(c, Block([x, y + dy, z])).is_none())
+    };
+    let (x, z) = (-24..24)
+        .find_map(|i| {
+            (-128..128)
+                .find_map(|z| (stream(i * 16 - 1, z) && stream(i * 16, z)).then_some((i * 16, z)))
+        })
+        .unwrap();
+    for u in [x - 1, x] {
+        let pos = Block([u, y, z]).into();
+        let sections = p.sections_at(pos, &p.columns(pos), Some(y));
+        let at = |dy| {
+            let (s, l) = Block([u, y + dy, z]).split();
+            sections.get(&s.0[1]).and_then(|d| d.get(l))
+        };
+        assert_eq!(at(0), Some(p.voxel(p.materials.liquid)));
+        assert!(at(1).is_none() && at(2).is_none());
+    }
+}
+
+#[test]
+fn independent_groves_and_ground_cover_are_playable_and_validated() {
+    use serde_json::{Value, json};
+    let mut s = tests::selection();
+    s["roots"] = json!({"shoal":"*"});
+    s["packages"].as_array_mut().unwrap().truncate(1);
+    let mut game: Value = serde_json::from_str(s["packages"][0]["game"].as_str().unwrap()).unwrap();
+    let mut recipe: Value = serde_json::from_str(
+        s["packages"][0]["files"]["data/worldgen.json"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    game["spawn"] = json!("land");
+    game["layers"]["caves"] = json!(true);
+    game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:flats"]);
+    recipe["dimensions"][0]["wild"] = json!(true);
+    recipe["dimensions"][0]["veins"] = json!([{"salt":36,"block":"shoal:salt_brick","radius":3,"profile":[[-1024,1000],[2048,1000]]}]);
+    recipe["biomes"][0]["paint"] =
+        json!({"top":"shoal:crust","understory":[["shoal:salt_brick",2]]});
+    let open = |g: &Value, r: &Value| {
+        let mut selection = s.clone();
+        selection["packages"][0]["game"] = json!(g.to_string());
+        selection["packages"][0]["files"]["data/worldgen.json"] = json!(r.to_string());
+        Play::open(42, true, &selection.to_string())
+    };
+    let mut p = open(&game, &recipe).unwrap();
+    let salt = p
+        .materials
+        .initial
+        .iter()
+        .find(|(id, _)| id.as_str() == "shoal:salt_brick")
+        .unwrap()
+        .1;
+    let deep = p.sections_at(p.home, &p.columns(p.home), Some(-320));
+    assert!((-336..-304).any(|y| (0..16).any(|z| {
+        let (s, l) = Block([p.home.0 * 16 + 7, y, p.home.1 * 16 + z]).split();
+        deep.get(&s.0[1]).and_then(|sec| sec.get(l)) == Some(p.voxel(*salt))
+    })));
+    for (field, value) in [
+        ("radius", json!(4)),
+        ("profile", json!([[0, 0], [0, 1]])),
+        ("block", json!("shoal:absent")),
+        ("buried", json!(101)),
+    ] {
+        let mut bad = recipe.clone();
+        bad["dimensions"][0]["veins"][0][field] = value;
+        assert!(open(&game, &bad).is_none());
+    }
+    let mut bad = recipe.clone();
+    bad["dimensions"][0]["highlands"] = json!({"start":100,"percent":145,"ceiling":3072});
+    assert!(open(&game, &bad).is_none());
+    let mut seen = false;
+    for i in 1..32 {
+        let pos = ChunkPos(p.home.0 + i, p.home.1);
+        if p.landmarks(pos).is_empty() {
+            continue;
+        }
+        let columns = p.columns(pos);
+        let sections = p.sections(pos, &columns);
+        seen = columns.as_chunks::<7>().0.iter().enumerate().any(|(i, c)| {
+            let (s, l) = Block([
+                pos.0 * SIDE + i as i64 / SIDE,
+                i64::from(c[0]) + 1,
+                pos.1 * SIDE + i as i64 % SIDE,
+            ])
+            .split();
+            c[3] >= 0
+                && sections.get(&s.0[1]).and_then(|d| d.get(l)) == Some(p.voxel(c[3] as usize))
+        });
+        if seen {
+            break;
+        }
+    }
+    assert!(seen);
+    assert!(p.edit(0., -1.56, false, 0));
+    let mut q = open(&game, &recipe).unwrap();
+    for key in p.take_regions() {
+        assert!(q.restore_region(&key, &p.region(&key).unwrap()));
+    }
+    assert_eq!(q.window.journal, p.window.journal);
+    for invalid in [
+        json!([["shoal:missing", 2]]),
+        json!([["shoal:crust", 0]]),
+        json!(vec![("shoal:crust", 1); 9]),
+    ] {
+        let mut bad = recipe.clone();
+        bad["biomes"][0]["paint"]["understory"] = invalid;
+        assert!(open(&game, &bad).is_none());
+    }
+    game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:absent"]);
+    assert!(open(&game, &recipe).is_none());
+}
+
+#[test]
+fn mineral_lenses_reach_real_sections_and_follow_height() {
+    let p = Play::new(0, true);
+    assert_eq!(p.cloud_height(), Some(1976));
+    let mut seen = BTreeSet::new();
+    let mut seam = false;
+    let g = p.generator;
+    let d = p.sampler().unwrap();
+    let [x, z] = g.range_plan(-2, -1).unwrap().summit;
+    assert_eq!(g.column(x, z).height, 2576);
+    for mid in [-920, -660, -500, -370, -115, 340, 1760] {
+        for i in 0..6 {
+            let pos = ChunkPos(x.div_euclid(16) + i, z.div_euclid(16));
+            let data = p.sections_at(pos, &p.columns(pos), Some(mid));
+            for u in pos.0 * 16..pos.0 * 16 + 16 {
+                for v in pos.1 * 16..pos.1 * 16 + 16 {
+                    let col = g.column(u, v);
+                    for y in mid - 18..=mid + 18 {
+                        let at = Block([u, y, v]);
+                        let (s, l) = at.split();
+                        let Some(voxel) = data.get(&s.0[1]).and_then(|a| a.get(l)) else {
+                            continue;
+                        };
+                        let id = p.materials.entries[voxel.id.index() as usize]
+                            .state
+                            .id
+                            .as_str();
+                        if !id.ends_with("_ore") {
+                            continue;
+                        }
+                        assert_eq!(d.substrate(col, at).unwrap().as_str(), id);
+                        assert_eq!(d.ground(at, col).material, Some(Material::Ore));
+                        assert_eq!(id.contains("deepslate_"), y <= -512);
+                        if id.contains("diamond") {
+                            assert!(y <= -355)
+                        }
+                        if id.contains("emerald") {
+                            assert!(y >= 100)
+                        }
+                        seen.insert(
+                            id.trim_start_matches("craftverse:")
+                                .trim_start_matches("deepslate_"),
+                        );
+                        if u.rem_euclid(16) == 15 {
+                            let other = Block([u + 1, y, v]);
+                            seam |= d
+                                .substrate(g.column(u + 1, v), other)
+                                .is_some_and(|b| b.as_str() == id)
+                                && g.material(other).is_some();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(seen.len(), 8, "{seen:?}");
+    assert!(seam);
 }

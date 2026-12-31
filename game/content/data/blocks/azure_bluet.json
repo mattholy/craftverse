@@ -3,7 +3,7 @@
   "name": "蓝花美耳草",
   "definition": {
     "model": "cross",
-    "color": [92, 148, 57],
+    "color": [236, 234, 208],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

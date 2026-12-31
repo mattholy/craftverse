@@ -11,6 +11,8 @@ struct Cluster {
     scale: u16,
     attempts: u8,
     ground: StableId,
+    #[serde(default)]
+    biomes: Vec<StableId>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +31,17 @@ pub(super) struct BoxPart {
     pub material: usize,
 }
 impl Game {
+    pub fn valid_groves(&self, catalog: &Catalog) -> bool {
+        self.landmarks
+            .iter()
+            .filter_map(|r| r.cluster.as_ref())
+            .all(|c| {
+                c.biomes.len() <= 64
+                    && c.biomes
+                        .iter()
+                        .all(|id| catalog.biome(id.as_str()).is_some())
+            })
+    }
     pub fn references(&self) -> impl Iterator<Item = &StableId> {
         let l = &self.layers;
         [&l.top, &l.base, &l.fill, &l.liquid]
@@ -97,18 +110,28 @@ impl Play {
     }
 
     pub(super) fn landmarks(&self, pos: ChunkPos) -> Vec<BoxPart> {
-        self.landmark_lod(pos, false)
+        self.landmark_lod(pos, false, 1)
     }
 
-    pub(super) fn landmark_lod(&self, pos: ChunkPos, reduce: bool) -> Vec<BoxPart> {
+    pub(super) fn landmark_lod(&self, pos: ChunkPos, reduce: bool, step: i64) -> Vec<BoxPart> {
         let mut out = vec![];
         if self.instance != self.start_id || pos == self.home {
             return out;
         }
         let x = pos.0 * SIDE + 8;
         let z = pos.1 * SIDE + 8;
+        let sampler = self.sampler();
+        let habitat = sampler
+            .as_ref()
+            .and_then(|d| d.surface(x, z))
+            .and_then(|s| s.biome);
         for r in &self.game.landmarks {
             if let Some(c) = &r.cluster {
+                if !c.biomes.is_empty() && !habitat.is_some_and(|b| c.biomes.contains(&b.id)) {
+                    continue;
+                }
+                // Cull incompatible groves once per chunk before trying
+                // individual anchors. Each accepted anchor is checked again.
                 let domain = 0xC100_0000_0000_0000 | u64::from(c.salt) << 8;
                 let density = self.generator.patch_density(domain, x, z, c.scale);
                 let mut occupied: Vec<[i64; 4]> = Vec::new();
@@ -142,12 +165,38 @@ impl Play {
                     }) {
                         continue;
                     }
-                    let col = self.column_data(self.sampler().as_ref(), u, v);
+                    if !c.biomes.is_empty()
+                        && !sampler
+                            .as_ref()
+                            .and_then(|d| d.surface(u, v))
+                            .and_then(|s| s.biome)
+                            .is_some_and(|b| c.biomes.contains(&b.id))
+                    {
+                        continue;
+                    }
+                    let col = self.column_data(sampler.as_ref(), u, v);
                     if col[1] != col[0] || col[2] as usize != self.materials.initial[&c.ground] {
                         continue;
                     }
                     occupied.push([u + a, u + b, v + d, v + e]);
-                    let origin = [u, i64::from(col[0]) + 1, v];
+                    // Keep the actual root and species, but pin the whole crown
+                    // to the rendered cap, including when it crosses a steep slope.
+                    let height = if step > 1 {
+                        let a = u.div_euclid(step) * step;
+                        let b = v.div_euclid(step) * step;
+                        let [x, z] = self
+                            .generator
+                            .summit_in([a, b], step)
+                            .unwrap_or([a + step / 2, b + step / 2]);
+                        let sample = self.generator.column(x, z);
+                        if sample.water.is_some() {
+                            continue;
+                        }
+                        sample.height
+                    } else {
+                        i64::from(col[0])
+                    };
+                    let origin = [u, height + 1, v];
                     if reduce {
                         // Collapse a stack of same-material parts into one
                         // distant volume. Keep differently coloured supports.

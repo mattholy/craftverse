@@ -336,10 +336,13 @@ impl Play {
             );
         }
         let sampler = self.sampler();
-        for dx in (0..SIDE).step_by(step as usize) {
-            for dz in (0..SIDE).step_by(step as usize) {
+        // A zero stride requests one surface sample per block, without
+        // rebuilding unedited underground meshes beyond the simulation ring.
+        let sample = step.max(1);
+        for dx in (0..SIDE).step_by(sample as usize) {
+            for dz in (0..SIDE).step_by(sample as usize) {
                 let (x, z) = (pos.0 * SIDE + dx, pos.1 * SIDE + dz);
-                let col = self.column_data(sampler.as_ref(), x + step / 2, z + step / 2);
+                let col = self.column_data(sampler.as_ref(), x + sample / 2, z + sample / 2);
                 if col[0] == i32::MIN {
                     continue;
                 }
@@ -350,18 +353,21 @@ impl Play {
                 cuboid(
                     &mut out,
                     [x, top - 64, z],
-                    [step, 65, step],
+                    [sample, 65, sample],
                     self.materials.entries[m as usize].render(),
                 );
                 // A sampled plant is one voxel, never an entire terrain footprint.
                 if col[3] >= 0 {
                     high = high.max(top + 2);
-                    cuboid(
-                        &mut out,
-                        [x + step / 2, top + 1, z + step / 2],
-                        [1; 3],
-                        self.materials.entries[col[3] as usize].render(),
-                    );
+                    let at = Block([x + sample / 2, top + 1, z + sample / 2]);
+                    let entry = &self.materials.entries[col[3] as usize];
+                    if entry.geometry == Shape::Cross {
+                        let mut q = patch(at.0, Face::PosX, [1; 2], entry.render());
+                        q[3] += 17. * 16384.;
+                        out.push(q);
+                    } else {
+                        cuboid(&mut out, at.0, [1; 3], entry.render());
+                    }
                 }
             }
         }
@@ -369,7 +375,7 @@ impl Play {
             low = 0;
             high = 0;
         }
-        let parts = self.landmarks(pos);
+        let parts = self.landmark_lod(pos, false, sample);
         // Coarse ambient occlusion for ground samples under an overhang.
         // Use only the local silhouette; exact meshes use propagated light.
         if !parts.is_empty() {
@@ -471,8 +477,22 @@ impl Play {
         let center = ChunkPos::from(self.actor.body.origin().0);
         let frustum = Frustum::from_pose(pose);
         let mut candidates = vec![];
-        l.far
-            .retain(|p, _| (p.0 - center.0).abs().max((p.1 - center.1).abs()) <= RANGE);
+        // Cover the trailing strip until the replacement horizon is resident.
+        // It belonged to the hole in the old bank, so reusing its fine tiles
+        // cannot overlap the old distant surface.
+        let previous = l.horizon.visible_center();
+        l.far.retain(|p, tile| {
+            if (p.0 - center.0).abs().max((p.1 - center.1).abs()) <= RANGE {
+                return true;
+            }
+            let keep = previous.is_some_and(|c| (p.0 - c.0).abs().max((p.1 - c.1).abs()) <= RANGE);
+            let x = (p.0 * SIDE) as f32;
+            let z = (p.1 * SIDE) as f32;
+            if keep && frustum.intersects_aabb([x, tile.min, z], [x + 16., tile.max, z + 16.]) {
+                output.draw.push(Key::Far(*p));
+            }
+            keep
+        });
         for dx in -RANGE..=RANGE {
             for dz in -RANGE..=RANGE {
                 let pos = ChunkPos(center.0 + dx, center.1 + dz);
@@ -496,7 +516,16 @@ impl Play {
                 if self.landscape.fixed {
                     4
                 } else {
-                    stride(screen_px(16., distance, height as f32, pose.fov_y), old)
+                    let px = screen_px(16., distance, height as f32, pose.fov_y);
+                    if distance < if old == Some(0) { 88. } else { 72. } {
+                        0
+                    } else {
+                        stride(px, old).min(if self.horizon_budget >= 8192 * 1024 {
+                            2
+                        } else {
+                            8
+                        })
+                    }
                 }
             };
             if old != Some(step) {
@@ -518,7 +547,7 @@ impl Play {
             }
             if let Some(tile) = self.landscape.far.get(&pos) {
                 output.levels[match tile.step {
-                    1 | 2 => 0,
+                    0..=2 => 0,
                     4 => 1,
                     _ => 2,
                 }] += 1;
@@ -705,7 +734,7 @@ fn prism(out: &mut Vec<Patch>, min: [f32; 3], size: [f32; 3], color: u32) {
 #[test]
 fn whole_footprints_survive_level_changes_and_settle() {
     let mut play = Play::new(0, true);
-    play.actor.body = play.game.actor.body(Block([-14856, 1896, -5032])).unwrap();
+    play.actor.body = play.game.actor.body(Block([-14856, 2574, -5032])).unwrap();
     while play.stream() {}
     let mut pose = Pose {
         origin: play.eye().try_into().unwrap(),

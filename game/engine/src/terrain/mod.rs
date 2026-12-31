@@ -13,6 +13,7 @@ mod climate;
 mod drainage;
 pub use drainage::{Channel, Outlet};
 mod relief;
+mod wild;
 pub use relief::RangePlan;
 mod version;
 pub use version::RestoreError;
@@ -93,6 +94,20 @@ impl Default for Scales {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Highlands {
+    pub start: u16,
+    pub percent: u16,
+    pub ceiling: u16,
+}
+
+impl Highlands {
+    fn valid(self) -> bool {
+        self.start < self.ceiling && (100..=300).contains(&self.percent)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Generator {
     scales: Scales,
@@ -100,6 +115,8 @@ pub struct Generator {
     ore: OreBand,
     wind: Wind,
     foothills: u8,
+    wild: bool,
+    highlands: Option<Highlands>,
 }
 
 impl Generator {
@@ -110,9 +127,19 @@ impl Generator {
             ore: OreBand::default(),
             wind: Wind::West,
             foothills: 0,
+            wild: false,
+            highlands: None,
         }
     }
 
+    pub fn with_highlands(mut self, highlands: Option<Highlands>) -> Option<Self> {
+        self.highlands = highlands;
+        highlands.is_none_or(Highlands::valid).then_some(self)
+    }
+    pub fn with_wild(mut self, enabled: bool) -> Self {
+        self.wild = enabled;
+        self
+    }
     pub fn with_scales(mut self, scales: Scales) -> Option<Self> {
         if !(128..=8192).contains(&scales.biome_m)
             || !(100..=300).contains(&scales.landform_percent)
@@ -167,11 +194,19 @@ impl Generator {
         row(j) * (1.0 - v) + row(j + 1) * v
     }
 
-    /// Frozen v12 land search order shared by sessions and terrain surveys.
+    /// Use the same landing search for sessions and surveys. Skip exposed cliff edges.
     pub fn land_start(&self) -> (i64, i64) {
         (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
-            .find(|&(x, z)| self.column(x, z).water.is_none())
+            .find(|&(x, z)| {
+                let c = self.column(x, z);
+                c.water.is_none()
+                    && (!self.wild
+                        || [(2, 0), (-2, 0), (0, 2), (0, -2)].iter().all(|(a, b)| {
+                            let next = self.column(x + a, z + b);
+                            next.water.is_none() && next.height.abs_diff(c.height) <= 2
+                        }))
+            })
             .unwrap_or((8, 8))
     }
 
@@ -182,16 +217,28 @@ impl Generator {
             .estuary()
             .or_else(|| self.region(x, z).map(|plan| plan.bank(x, z)));
         let raw = self.relief(x, z, self.hills(x, z));
+        let raw = if self.wild {
+            self.escarpments(x, z, raw)
+        } else {
+            raw
+        };
         let height = match bank {
             Some(b) if b.distance <= 0.0 => b.bed as f64,
             Some(b) if b.distance < 600.0 => b.shape(coast.grade(raw), self.field(303, x, z, 72)),
             _ => coast.grade(raw),
         };
+        // Apply after river grading so the bank and its terraces share one profile.
+        let height = if let Some(h) = self.highlands {
+            let gain = f64::from(h.percent - 100) / 100.;
+            (height + (height - f64::from(h.start)).max(0.) * gain).min(f64::from(h.ceiling))
+        } else {
+            height
+        };
         (height, bank)
     }
 
     fn ground_height(&self, x: i64, z: i64) -> f64 {
-        let coast = self.coast(x, z);
+        let coast = self.shoreline(x, z);
         if coast.inland < 0. {
             SEA_LEVEL as f64
         } else {
@@ -200,7 +247,7 @@ impl Generator {
     }
 
     pub fn column(&self, x: i64, z: i64) -> Column {
-        let coast = self.coast(x, z);
+        let coast = self.shoreline(x, z);
         if coast.inland < 0.0 {
             let (height, seabed) = self.seabed(x, z, -coast.inland);
             return Column {
@@ -266,6 +313,11 @@ impl Generator {
                 .water
                 .filter(|&top| y <= top)
                 .map(|_| Material::Water)
+        } else if self.wild
+            && y < column.height
+            && let Some(m) = self.karst(column, block)
+        {
+            m
         } else if y == column.height {
             Some(column.surface)
         } else if y >= column.height - 3 {

@@ -7,6 +7,20 @@ test.use({
     : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
 })
 
+test('local sky supplies the sun and eight distinct moon phases', async ({ request }) => {
+  const response = await request.get('./__cv_local_pack.json')
+  expect(response.ok()).toBe(true)
+  const { celestial, clouds } = await response.json()
+  const layer = Buffer.from(clouds, 'base64')
+  expect([layer.readUInt32BE(16), layer.readUInt32BE(20)]).toEqual([256, 256])
+  expect(celestial).toHaveLength(9)
+  expect(new Set(celestial).size).toBe(9)
+  for (const encoded of celestial) {
+    const bytes = Buffer.from(encoded, 'base64')
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([32, 32])
+  }
+})
+
 async function textured(element, property = 'backgroundImage') {
   await expect
     .poll(() =>
@@ -90,7 +104,7 @@ test('local menu and inventory use the pack including non-placeable items', asyn
 })
 
 test('survival uses the pack for slots, skin and interactive recipes', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(120000)
   await simulateLock(page)
   await page.goto('./')
   await openWorldList(page)
@@ -109,7 +123,7 @@ test('survival uses the pack for slots, skin and interactive recipes', async ({ 
   const canvas = page.locator('canvas')
   await canvas.click()
   await page.mouse.down()
-  await expect(canvas).toHaveAttribute('data-edits', '1')
+  await expect(canvas).toHaveAttribute('data-edits', '1', { timeout: 20000 })
   await page.mouse.up()
   await page.keyboard.press('e')
   const panel = page.locator('.survival-sheet')

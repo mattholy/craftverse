@@ -109,7 +109,8 @@ impl Play {
         columns: &[i32],
         deep: Option<i64>,
     ) -> BTreeMap<i64, SectionData> {
-        let sampler = if deep.is_some() || self.instance != self.start_id {
+        let caves = self.instance == self.start_id && self.game.layers.caves;
+        let sampler = if caves || self.instance != self.start_id {
             self.sampler()
         } else {
             None
@@ -153,32 +154,61 @@ impl Play {
                     }
                 }
             }
-            if let (Some(mid), Some(d)) = (deep, &sampler) {
-                // Stream a bounded underground band. The same world-space
-                // field and journal apply across horizontal and vertical seams.
+            if caves && let Some(d) = &sampler {
+                // Materialize the mouth and the same rock below it on both
+                // sides of a cliff. Deep travel adds a sliding vertical band.
                 let column = self.generator.column(x, z);
-                let mut lining = None;
-                for y in (mid - 24..=(mid + 24).min(height - 8)).rev() {
-                    let at = Block([x, y, z]);
-                    if !self.bounds.contains(at) {
-                        continue;
+                let surface_bottom = height - self.game.layers.depth.max(24);
+                let upper = height - 3;
+                let mut carve = |bottom: i64, top: i64| {
+                    if bottom > top {
+                        return;
                     }
-                    let material = self.generator.layer(column, at);
-                    let cell = material.map(|_| {
-                        self.voxel(
-                            lining
-                                .take()
-                                .unwrap_or(self.materials.initial[&self.game.layers.base]),
-                        )
-                    });
-                    if material.is_none() {
-                        lining = d
-                            .ground(at, column)
-                            .biome
-                            .and_then(|b| b.paint.as_ref())
-                            .map(|p| self.materials.initial[&p.top]);
+                    let mut lining = None;
+                    for y in (bottom..=top).rev() {
+                        let at = Block([x, y, z]);
+                        if !self.bounds.contains(at) {
+                            continue;
+                        }
+                        let cell = match self.generator.layer(column, at) {
+                            None => {
+                                lining = d
+                                    .ground(at, column)
+                                    .biome
+                                    .and_then(|b| b.paint.as_ref())
+                                    .map(|p| self.materials.initial[&p.top]);
+                                None
+                            }
+                            Some(Material::Water) => {
+                                lining = None;
+                                Some(self.voxel(self.materials.liquid))
+                            }
+                            Some(_) => {
+                                let id = lining.take().unwrap_or_else(|| {
+                                    let layers = &self.game.layers;
+                                    let block = if height - y <= layers.fill_depth {
+                                        &layers.fill
+                                    } else {
+                                        d.substrate(column, at).unwrap_or(&layers.base)
+                                    };
+                                    self.materials.initial[block]
+                                });
+                                Some(self.voxel(id))
+                            }
+                        };
+                        set(at, cell);
                     }
-                    set(at, cell);
+                };
+                if let Some(mid) = deep
+                    && mid + 24 < surface_bottom - 1
+                {
+                    carve(mid - 24, mid + 24);
+                    carve(surface_bottom, upper);
+                } else {
+                    carve(
+                        deep.map_or(surface_bottom, |y| surface_bottom.min(y - 24)),
+                        upper,
+                    );
                 }
             }
             if col[3] >= 0 {

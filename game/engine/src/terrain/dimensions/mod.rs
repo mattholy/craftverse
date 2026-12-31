@@ -58,6 +58,12 @@ pub struct BiomeRule {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DimensionType {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlands: Option<super::Highlands>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deep: Option<(i64, StableId)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub veins: Vec<Vein>,
     pub id: StableId,
     pub algorithm: Algorithm,
     pub bounds: [i64; 2],
@@ -66,6 +72,8 @@ pub struct DimensionType {
     pub precipitation: bool,
     #[serde(default, skip_serializing_if = "super::version::is_zero")]
     pub foothills: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wild: bool,
     #[serde(default)]
     pub biomes: BTreeSet<StableId>,
 }
@@ -208,8 +216,9 @@ impl Catalog {
                     }),
                     _ => d.lava_level.is_none(),
                 };
-                if d.foothills > 64
-                    || (d.foothills > 0 && d.algorithm != Algorithm::Terrain)
+                if !d.valid_geology()
+                    || d.foothills > 64
+                    || ((d.wild || d.foothills > 0) && d.algorithm != Algorithm::Terrain)
                     || !valid_lava
                     || !owns(&d.id)
                     || d.bounds[0] >= d.bounds[1]
@@ -284,7 +293,9 @@ impl Catalog {
 }
 
 mod paint;
+mod veins;
 pub use paint::{Paint, Structure};
+pub use veins::Vein;
 mod realm;
 pub use realm::{Dimension, Realm, Scope};
 

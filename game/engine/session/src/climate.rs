@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub(super) struct Climate {
     day: u64,
+    cloud_y: Option<i32>,
     weather: u64,
     pub(super) rain: u8,
 }
@@ -81,6 +82,13 @@ impl Play {
         self.flow();
         true
     }
+    pub fn cloud_height(&self) -> Option<i32> {
+        self.game
+            .climate
+            .as_ref()?
+            .cloud_y
+            .filter(|_| self.instance == self.start_id)
+    }
     pub fn atmosphere(&self) -> [f32; 4] {
         let Some(c) = &self.game.climate else {
             return [1., 0., 0.25, 0.];
@@ -97,7 +105,7 @@ impl Play {
         let wet = (seed % 100 < u64::from(c.rain)) as u8 as f32;
         let light =
             (0.55 + 1.8 * (phase * std::f32::consts::TAU).sin()).clamp(0., 1.) * (1. - 0.34 * wet);
-        [light, wet, phase, 0.]
+        [light, wet, phase, ((now / c.day) % 8) as f32]
     }
     fn can_rest(&self) -> bool {
         !self.dead()

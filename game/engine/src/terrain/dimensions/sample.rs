@@ -76,7 +76,18 @@ impl<'a> Dimension<'a> {
         let [x, y, z] = at.0;
         let g = &self.generator;
         let mut material = g.layer(c, at);
-        let cave = y <= c.height - 8 && material.is_none();
+        // A registered vein profile replaces the legacy scatter in both
+        // section queries and the playable host's stable block mapping.
+        if !self.kind.veins.is_empty() && matches!(material, Some(Material::Rock | Material::Ore)) {
+            material = Some(
+                if g.layer(c, Block([x, y + 1, z])).is_some() && self.ore_at(c, at).is_some() {
+                    Material::Ore
+                } else {
+                    Material::Rock
+                },
+            );
+        }
+        let cave = y < c.height && material.is_none();
         let water = y > c.height && c.water.is_some_and(|top| y <= top);
         let habitat = if cave {
             Habitat::Cave

@@ -3,7 +3,7 @@
   "name": "矢车菊",
   "definition": {
     "model": "cross",
-    "color": [92, 148, 57],
+    "color": [84, 120, 220],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

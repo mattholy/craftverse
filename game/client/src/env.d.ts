@@ -89,6 +89,7 @@ declare module '*/generated/gpu.js' {
   }
   export interface Scene {
     probe(path: number): void
+    play_sky(rgba: Uint8Array): boolean
     play_tiles(host: Play, ids: string, rgba: Uint8Array): number
     first_person(
       w: number,

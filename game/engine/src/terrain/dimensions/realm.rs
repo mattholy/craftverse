@@ -66,7 +66,9 @@ impl<'a> Realm<'a> {
         let bounds = WorldBounds::new(min, end).ok_or("invalid bounds")?;
         generator.seed ^= spec.salt;
         let generator = generator
+            .with_wild(kind.wild)
             .with_foothills(kind.foothills)
+            .and_then(|g| g.with_highlands(kind.highlands))
             .ok_or("invalid dimension")?;
         let scope = Scope {
             world,
@@ -138,7 +140,10 @@ impl Catalog {
     pub fn sampler<'a>(&'a self, spec: &Instance, generator: Generator) -> Option<Dimension<'a>> {
         let kind = self.dimension(spec.dimension.as_str())?;
         let [min, end] = kind.bounds;
-        let generator = generator.with_foothills(kind.foothills)?;
+        let generator = generator
+            .with_wild(kind.wild)
+            .with_foothills(kind.foothills)
+            .and_then(|g| g.with_highlands(kind.highlands))?;
         Some(Dimension {
             catalog: self,
             kind,

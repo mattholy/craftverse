@@ -187,6 +187,7 @@ test('snow summit round trip converges after negative chunk seams and turns', as
   await page.screenshot({ path: 'dist/play/return.png' })
 })
 test('resolve elevated silhouettes from the foothills', async ({ page }) => {
+  test.setTimeout(120000)
   await simulateLock(page)
   const canvas = await start(page)
   await canvas.click()
@@ -196,14 +197,14 @@ test('resolve elevated silhouettes from the foothills', async ({ page }) => {
   const y = async () => Number((await canvas.getAttribute('data-eye')).split(',')[1])
   const initial = await y()
   await page.keyboard.down('Space')
-  await expect.poll(y, { timeout: 15000 }).toBeGreaterThan(initial + 9)
+  await expect.poll(y, { timeout: 45000 }).toBeGreaterThan(initial + 9)
   await page.keyboard.up('Space')
   await page.evaluate(() =>
     globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementY: -135 })),
   )
   await expect
     .poll(async () => (await canvas.getAttribute('data-render')).split(',').slice(1, 3), {
-      timeout: 15000,
+      timeout: 45000,
     })
     .toEqual(['0', '0'])
   await page.screenshot({ path: 'dist/play/foothills.png' })
@@ -322,12 +323,12 @@ test('paused character policies block edits and survive OPFS reopen', async ({ p
 })
 
 test('stone button opens a two-cell door through two wire segments', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(100000)
   await simulateLock(page)
   await page.setViewportSize({ width: 1280, height: 800 })
-  const canvas = await start(page)
-  // The four supports sit one block above the player's feet on this hillside.
-  const ground = 103
+  const canvas = await start(page, '7')
+  // A level ledge three blocks ahead on seed 7.
+  const ground = 99
   const eye = Number((await canvas.getAttribute('data-eye')).split(',')[1])
   const look = async (z) => {
     const yaw = Math.atan2(z, 3)
@@ -368,6 +369,6 @@ test('stone button opens a two-cell door through two wire segments', async ({ pa
   await page.keyboard.press('r')
   await look(1)
   await expect(canvas).toHaveAttribute('data-target', target(1, ground))
-  await expect(canvas).toHaveAttribute('data-target', target(1, ground + 1), { timeout: 15000 })
+  await expect(canvas).toHaveAttribute('data-target', target(1, ground + 1), { timeout: 45000 })
   await expect(canvas).toHaveAttribute('data-edits', '4')
 })

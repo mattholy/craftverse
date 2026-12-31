@@ -63,12 +63,21 @@ impl Generator {
             Wind::East => -1.0,
         };
         let exposure = (gradient * wind * 1.8).clamp(-1.0, 1.0);
-        let mut humidity = 1000.0 * self.field(4, x, z, i64::from(self.scales.biome_m));
-        if inland < 2400.0 {
+        let size = i64::from(self.scales.biome_m);
+        // Smaller catchments nest within each broad temperature region.
+        let basin = if self.wild { size * 2 / 9 } else { size };
+        let mut humidity = 1000.0 * self.field(4, x, z, basin);
+        // The windward influence of a sheltered inland sea is much shorter.
+        let fetch = if self.wild && self.coast(x, z).inland > inland {
+            360.
+        } else {
+            2400.
+        };
+        if inland < fetch {
             let left = self.coast(x.saturating_sub(192), z).inland;
             let right = self.coast(x.saturating_add(192), z).inland;
             let onshore = ((right - left) * wind / 384.0).clamp(-1.0, 1.0);
-            let reach = 1.0 - inland.max(0.0) / 2400.0;
+            let reach = 1.0 - inland.max(0.0) / fetch;
             humidity += reach * (100.0 + 200.0 * onshore);
             air += (self.water_temp(x, z) - air) * reach * (0.35 + 0.25 * onshore);
         }

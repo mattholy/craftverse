@@ -34,7 +34,9 @@ fn main() {
         .unwrap();
     let surface = catalog.dimension(start.dimension.as_str()).unwrap();
     let seed = Generator::new(42 ^ start.salt)
+        .with_wild(surface.wild)
         .with_foothills(surface.foothills)
+        .and_then(|g| g.with_highlands(surface.highlands))
         .unwrap();
     let code = |i: usize| (slot * INSTANCES.len() + i + 1) as i32;
     let marker = |i| id(&format!("fixture:tile{}", code(i)));

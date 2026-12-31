@@ -24,6 +24,10 @@ struct Settings {
     scales: Scales,
     #[serde(default, skip_serializing_if = "is_zero")]
     foothills: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    wild: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    highlands: Option<super::Highlands>,
 }
 
 pub(super) fn is_zero(v: &u8) -> bool {
@@ -41,6 +45,8 @@ impl Generator {
                 wind: self.wind,
                 scales: self.scales,
                 foothills: self.foothills,
+                wild: self.wild,
+                highlands: self.highlands,
             },
         })
     }
@@ -60,8 +66,10 @@ impl Generator {
             return Err(RestoreError::InvalidSettings);
         }
         Self::new(settings.seed)
+            .with_wild(settings.wild)
             .with_wind(settings.wind)
             .with_ore(settings.ore)
+            .and_then(|g| g.with_highlands(settings.highlands))
             .and_then(|g| g.with_scales(settings.scales))
             .and_then(|g| g.with_foothills(settings.foothills))
             .ok_or(RestoreError::InvalidSettings)

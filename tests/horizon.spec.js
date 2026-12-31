@@ -35,7 +35,7 @@ test('cold summit view covers the unvisited snow peak 32.298 km away', async ({ 
   expect(elapsed).toBeLessThan(60000)
   const [x, y, z] = state.eye.split(',').map(Number)
   expect(Math.hypot(15715 - x, 5389 - z)).toBeCloseTo(32298, 0)
-  expect(y).toBeGreaterThan(1895)
+  expect(y).toBeGreaterThan(2573)
   const [yaw, pitch] = state.view.split(',').map(Number)
   expect(yaw).toBeCloseTo(0.3285, 2)
   expect(pitch).toBeCloseTo(0, 2)

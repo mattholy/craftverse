@@ -3,7 +3,7 @@
   "name": "枯萎的灌木",
   "definition": {
     "model": "cross",
-    "color": [92, 148, 57],
+    "color": [164, 119, 60],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

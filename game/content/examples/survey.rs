@@ -9,7 +9,9 @@ fn generator(seed: u64) -> Generator {
     let catalog = craftverse_content::catalog();
     let world = catalog.dimension("craftverse:surface").unwrap();
     Generator::new(seed)
+        .with_wild(world.wild)
         .with_foothills(world.foothills)
+        .and_then(|g| g.with_highlands(world.highlands))
         .unwrap()
 }
 fn test_site(g: Generator, center: [i64; 2]) -> site::Site {

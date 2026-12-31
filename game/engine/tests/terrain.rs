@@ -486,3 +486,54 @@ fn foothills_replay_at_the_landing_and_preserve_water() {
     }
     assert!(rise >= 20 && fall >= 10 && wet > 0, "{rise} {fall} {wet}");
 }
+
+#[test]
+fn wild_ranges_change_outline_and_keep_nearby_coasts_and_open_caves() {
+    use craftverse_engine::terrain::{Highlands, WaterBody};
+    let mut shapes = std::collections::BTreeSet::new();
+    let mut coasts = 0;
+    let mut mouths = 0;
+    for seed in [0, 1, 2, 3, 42, 123] {
+        let g = Generator::new(seed)
+            .with_wild(true)
+            .with_highlands(Some(Highlands {
+                start: 400,
+                percent: 145,
+                ceiling: 2576,
+            }))
+            .unwrap()
+            .with_foothills(48)
+            .unwrap();
+        assert_eq!(Generator::restore(&g.manifest().unwrap()).unwrap(), g);
+        let plan = (-2..=2).find_map(|i| g.range_plan(i, 0)).unwrap();
+        let [a, b] = plan.summit;
+        // Compare normalized profiles, independent of summit altitude and position.
+        let height = g.column(a, b).height;
+        assert!((1850..=2576).contains(&height));
+        let profile = [(700, 0), (0, 700), (-700, 0), (0, -700), (500, 500)]
+            .map(|(x, z)| (height - g.column(a + x, b + z).height) * 10 / plan.rise);
+        assert!(shapes.insert(profile), "{seed} {profile:?}");
+        let (x, z) = g.land_start();
+        let mut ocean = false;
+        let mut open = false;
+        for i in -50..=50 {
+            for j in -50..=50 {
+                let (u, v) = (x + 20 * i, z + 20 * j);
+                let c = g.column(u, v);
+                ocean |= c.body == Some(WaterBody::Ocean);
+                if !open && c.water.is_none() {
+                    let y = g.column(u + 1, v).height;
+                    open = (y + 1..=c.height - 4).any(|h| {
+                        [h, h + 1]
+                            .iter()
+                            .all(|&h| g.layer(c, Block([u, h, v])).is_none())
+                    });
+                }
+            }
+        }
+        coasts += usize::from(ocean);
+        mouths += usize::from(open);
+    }
+    eprintln!("coasts={coasts} natural cave entrances={mouths}");
+    assert!(coasts >= 4 && mouths >= 2);
+}

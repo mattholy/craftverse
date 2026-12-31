@@ -3,7 +3,7 @@
   "name": "兰花",
   "definition": {
     "model": "cross",
-    "color": [51, 71, 150],
+    "color": [81, 187, 231],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},

@@ -113,6 +113,10 @@ impl Generator {
         if blend == 0.0 {
             return lowland;
         }
+        if self.wild {
+            let mountain = self.massif(x, z, plan, u, v, hills);
+            return lowland + (mountain - lowland) * blend;
+        }
         let peak = plan.rise as f64;
         let spur = plan.spur as f64;
         // Preserve the summit position while bending the watershed.

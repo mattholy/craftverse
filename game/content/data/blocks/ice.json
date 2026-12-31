@@ -3,7 +3,7 @@
   "name": "冰",
   "definition": {
     "model": "cube",
-    "color": [162, 232, 245],
+    "color": [183, 213, 241],
     "queue": "opaque",
     "collision": "full",
     "initial": {},
