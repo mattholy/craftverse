@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { test, expect, chromium } from '@playwright/test'
-import { mkdtempDisposableSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simulateLock } from './play-helpers.js'
@@ -516,7 +516,6 @@ async function exportFile(page, name, migration) {
   await page.getByText('导出世界', { exact: true }).click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/\.cvworld$/)
-  const { readFileSync } = await import('node:fs')
   const buffer = readFileSync(await file.path())
   await page.getByRole('button', { name: '返回', exact: true }).click()
   return buffer
@@ -536,6 +535,77 @@ async function realmBytes(page, world) {
     return (await handle.getFile()).text()
   }, world)
 }
+async function openOtherOrigin(page, baseURL) {
+  await page.route('**/*', (route) =>
+    route.continue({ url: route.request().url().replace('localhost', '127.0.0.1') }),
+  )
+  await page.goto(baseURL.replace('127.0.0.1', 'localhost'))
+}
+
+test('frozen v12 workshop survives migration, OPFS reload and a second origin', async ({
+  page,
+  baseURL,
+  browser,
+}) => {
+  test.setTimeout(90000)
+  const name = 'Workshop v12'
+  const original = readFileSync('tests/fixtures/workshop-v12.cvworld')
+  await page.goto('./')
+  await loadFile(page, original.subarray(0, -1), true)
+  await expect(page.getByRole('alert')).toContainText('损坏')
+  await page.getByText('取消').click()
+  await expect(page.locator('li')).toHaveCount(0)
+  await loadFile(page, original, true)
+  await expect(page.locator('li')).toContainText(name)
+  const world = await header(page, name)
+  expect(world.id).toBe('b6dbc68f-fa30-4172-aecf-b26745d96ced')
+  const player = await localPlayer(page, world)
+  expect(player.workshop.kiln.elapsed).toBe(24)
+  await page.reload()
+  const scene = await enter(page, name)
+  await expect(scene).toHaveAttribute('data-target', '-2037,100,-1016,-1,0,0')
+  await expect(page.locator('.hotbar [aria-current=true]')).toHaveText('8')
+  await expect(page.locator('.hotbar strong')).toHaveText('石板')
+  await page.keyboard.press('e')
+  const bag = page.locator('.backpack .cell')
+  await expect(bag.nth(4)).toHaveAccessibleName(/木板 × 4/)
+  await expect(bag.nth(5)).toHaveAccessibleName(/耐久 16/)
+  await expect(page.locator('.chest .cell').first()).toHaveAccessibleName(/耐久 42/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.firing')).toBeVisible()
+  await expect(page.locator('.firing')).toBeHidden({ timeout: 15000 })
+  await page.keyboard.press('e')
+  await expect(page.locator('.collect')).toHaveText('取出 红砖 × 1', { timeout: 10000 })
+  await page.locator('.collect').click()
+  await expect(page.locator('.collect')).toBeDisabled()
+  await expect(bag.nth(2)).toHaveAccessibleName(/红砖 × 1/)
+  await page.keyboard.press('Escape')
+  await leave(page)
+  const exported = await exportFile(page, name, true)
+  const other = await browser.newPage({ locale: 'zh-CN' })
+  try {
+    await openOtherOrigin(other, baseURL)
+    await loadFile(other, exported, true)
+    await expect(other.locator('li')).toContainText(name)
+    const restored = await header(other, name)
+    expect(restored.id).toBe(world.id)
+    const next = await localPlayer(other, restored)
+    expect(next.workshop.kiln.slots).toEqual([{ item: 'craftverse:soil', count: 7 }, null])
+    expect(next.workshop.kiln.output).toBeNull()
+    expect(next.backpack[2]).toEqual({ item: 'craftverse:brick', count: 1 })
+    const target = await enter(other, name)
+    await expect(target).toHaveAttribute('data-target', '-2037,100,-1016,-1,0,0')
+    await expect(other.locator('.hotbar strong')).toHaveText('石板')
+    await other.keyboard.press('9')
+    await expect(other.locator('.hotbar strong')).toHaveText('灯')
+    await other.keyboard.press('e')
+    await expect(other.locator('.collect')).toBeDisabled()
+    await expect(other.locator('.backpack .cell').nth(2)).toHaveAccessibleName(/红砖 × 1/)
+  } finally {
+    await other.close()
+  }
+})
+
 test('cvworld crosses origins and profiles with live edits, hotbar, entities and travel', async ({
   page,
   baseURL,
@@ -579,10 +649,7 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   probe('read', copy.id, 0, Buffer.from(await realmBytes(page, copy), 'base64'))
   const other = await browser.newPage({ locale: 'zh-CN' })
   try {
-    await other.route('**/*', (route) =>
-      route.continue({ url: route.request().url().replace('localhost', '127.0.0.1') }),
-    )
-    await other.goto(baseURL.replace('127.0.0.1', 'localhost'))
+    await openOtherOrigin(other, baseURL)
     await loadFile(other, migration.subarray(0, -1), true)
     await expect(other.getByRole('alert')).toContainText('损坏')
     await other.getByText('取消').click()

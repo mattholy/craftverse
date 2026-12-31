@@ -13,6 +13,8 @@ use wasm_bindgen::prelude::*;
 mod checkpoint;
 mod items;
 mod landmarks;
+#[cfg(test)]
+mod legacy;
 pub mod view;
 mod window;
 // TODO(CV-01): Replace prototype slots (including lamp and water) with world block definitions.
