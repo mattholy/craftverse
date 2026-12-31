@@ -9,7 +9,7 @@ import SettingsPanel from './SettingsPanel.vue'
 import StatusStrip from './StatusStrip.vue'
 import type { PackAction } from './packActions'
 import { FrameStats } from './frameStats'
-import { scales, shortcuts, valid, type Settings } from './settings'
+import { controls as controlKeys, scales, shortcuts, valid, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
@@ -245,7 +245,7 @@ function bound(code: string, pad = false) {
   return true
 }
 function shortcut(e: KeyboardEvent) {
-  if (e.repeat || stage.value !== 'playing' || error.value) return
+  if (e.defaultPrevented || e.repeat || stage.value !== 'playing' || error.value) return
   if (inventory.value) {
     if (
       e.code === 'Escape' ||
@@ -259,6 +259,22 @@ function shortcut(e: KeyboardEvent) {
   if (paused.value) return
   if (bound(e.code)) {
     e.preventDefault()
+    return
+  }
+  if (
+    host &&
+    !creative &&
+    lifeState.value &&
+    e.code === 'KeyF' &&
+    !controlKeys.some((key) => props.settings[key] === e.code)
+  ) {
+    e.preventDefault()
+    if (
+      host.command(host.epoch(), JSON.stringify({ offhand: ['backpack', selected.value] })) === 'ok'
+    ) {
+      saves?.mark()
+      refresh()
+    }
     return
   }
   const verb = shortcuts[e.code]
@@ -779,6 +795,17 @@ onBeforeUnmount(() => {
     :aria-label="t('bag.backpack')"
   >
     <strong>{{ notice ? t(notice) : held ? ui.name(held.item) : t('survival.hand') }}</strong>
+    <div
+      v-if="lifeState?.offhand"
+      class="offhand-hud"
+      role="img"
+      :aria-label="
+        t('bag.slot', { group: t('bag.offhand'), index: 1, item: ui.name(lifeState.offhand.item) })
+      "
+    >
+      <i class="cube" :style="{ backgroundImage: icons[lifeState.offhand.item] }"></i>
+      <b v-if="lifeState.offhand.count > 1">{{ lifeState.offhand.count }}</b>
+    </div>
     <span v-for="(stack, i) in hands" :key="i" :aria-current="selected === i">
       <template v-if="stack"
         ><i
@@ -1207,8 +1234,10 @@ onBeforeUnmount(() => {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.session.expanded:has(.creative-browser) {
-  width: 195px;
+.session.expanded:has(.creative-browser, .survival-sheet) {
+  --panel-width: 195px;
+  --panel-height: 192px;
+  width: var(--panel-width);
   max-width: none;
   max-height: none;
   padding: 0;
@@ -1217,11 +1246,43 @@ onBeforeUnmount(() => {
   overflow: visible;
   background: transparent;
   box-shadow: 0 0 0 100vmax #0009;
-  zoom: min(calc(var(--scale) * 2), tan(atan2(94dvw, 195px)), tan(atan2(95dvh, 192px)));
+  zoom: min(
+    calc(var(--scale) * 2),
+    tan(atan2(94dvw, var(--panel-width))),
+    tan(atan2(95dvh, var(--panel-height)))
+  );
 }
 @media (min-height: 850px) {
-  .session.expanded:has(.creative-browser) {
-    zoom: min(calc(var(--scale) * 3), tan(atan2(94dvw, 195px)), tan(atan2(95dvh, 192px)));
+  .session.expanded:has(.creative-browser, .survival-sheet) {
+    zoom: min(
+      calc(var(--scale) * 3),
+      tan(atan2(94dvw, var(--panel-width))),
+      tan(atan2(95dvh, var(--panel-height)))
+    );
   }
+}
+.session.expanded:has(.survival-sheet) {
+  --panel-width: 176px;
+  --panel-height: 166px;
+}
+.session.expanded:has(.survival-sheet .recipe-book) {
+  --panel-width: 358px;
+  box-sizing: border-box;
+  padding-left: 182px;
+}
+.offhand-hud {
+  position: absolute;
+  right: calc(100% + var(--slot) / 5);
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  aspect-ratio: 29/24;
+  background: var(--pack-offhand_left) center/100% 100% no-repeat;
+}
+.hotbar .offhand-hud .cube {
+  width: 60%;
+  height: 75%;
+  margin: auto;
 }
 </style>

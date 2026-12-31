@@ -122,6 +122,8 @@ impl Default for Workshop {
 #[serde(rename_all = "lowercase")]
 enum Group {
     Backpack,
+    Armor,
+    Offhand,
     Chest,
     Grid,
     Kiln,
@@ -154,6 +156,8 @@ enum Action {
         one: bool,
     },
     Settle(Option<Address>),
+    Close(Option<Address>),
+    Offhand(Address),
     Eatheld,
     Equipheld,
     Move {
@@ -168,6 +172,8 @@ enum Action {
     Quick(Address),
     Drop(Address),
     Pickup(usize),
+    ClearGrid,
+    Recipe(StableId),
     Craft,
     Collect,
 }
@@ -187,11 +193,13 @@ impl Items {
             next.xp = old.xp
         }
         if !rule.keep_items {
-            for slot in self
-                .backpack
-                .iter_mut()
-                .chain(std::iter::once(&mut old.gear))
-            {
+            for slot in self.backpack.iter_mut().chain([
+                &mut old.head,
+                &mut old.gear,
+                &mut old.legs,
+                &mut old.feet,
+                &mut old.offhand,
+            ]) {
                 if self.workshop.ground.len() == 256 {
                     break;
                 }
@@ -204,7 +212,10 @@ impl Items {
                 }
             }
         }
-        next.gear = old.gear.take();
+        for (dest, src) in next.armor_mut().into_iter().zip(old.armor_mut()) {
+            *dest = src.take();
+        }
+        next.offhand = old.offhand.take();
         self.workshop.life = Some(next);
         Some(())
     }
@@ -244,6 +255,9 @@ impl Items {
             Group::Chest => self.workshop.chest.get_mut(i),
             Group::Kiln => self.workshop.kiln.slots.get_mut(i),
             Group::Grid => self.workshop.grid.get_mut(i),
+            Group::Armor => self.workshop.life.as_mut()?.armor_mut().into_iter().nth(i),
+            Group::Offhand if i == 0 => Some(&mut self.workshop.life.as_mut()?.offhand),
+            Group::Offhand => None,
         }
     }
 
@@ -394,11 +408,44 @@ impl Items {
                 std::mem::swap(&mut held, self.backpack.get_mut(index)?);
                 *self.slot(rules, from)? = held;
             }
+            Action::Offhand(from) => {
+                let mut source = self.slot(rules, from)?.take();
+                std::mem::swap(&mut source, &mut self.workshop.life.as_mut()?.offhand);
+                *self.slot(rules, from)? = source;
+            }
+            Action::Close(origin) => {
+                self.workshop.life.as_ref()?;
+                self.apply(Action::Settle(origin), feet, instance, rules)?;
+                for slot in &mut self.workshop.grid {
+                    let limit = book.limit(slot);
+                    deposit(slot, &mut self.backpack, limit);
+                    if let Some(stack) = slot.take() {
+                        if self.workshop.ground.len() >= 256 {
+                            return None;
+                        }
+                        self.workshop.ground.push(Drop {
+                            instance: instance.cloned(),
+                            position: feet,
+                            stack,
+                        });
+                    }
+                }
+            }
             Action::Settle(origin) => {
                 let mut hand = self.workshop.cursor.take();
                 let limit = book.limit(&hand);
                 if let Some(addr) = origin {
-                    transfer(&mut hand, self.slot(rules, addr)?, limit, limit, false);
+                    let fits = match addr {
+                        (Group::Armor, i) => hand
+                            .as_ref()
+                            .and_then(|s| book.equipment(&s.item))
+                            .is_some_and(|e| e.slot as usize == i),
+                        _ => true,
+                    };
+                    let target = self.slot(rules, addr)?;
+                    if fits {
+                        transfer(&mut hand, target, limit, limit, false);
+                    }
                 }
                 deposit(&mut hand, &mut self.backpack, limit);
                 if let Some(stack) = hand {
@@ -443,6 +490,17 @@ impl Items {
                 let limit = book.limit(&self.workshop.kiln.output);
                 deposit(&mut self.workshop.kiln.output, &mut self.backpack, limit).then_some(())?;
             }
+            Action::ClearGrid => {
+                for slot in &mut self.workshop.grid {
+                    deposit(slot, &mut self.backpack, book.limit(slot));
+                    if slot.is_some() {
+                        return None;
+                    }
+                }
+            }
+            Action::Recipe(id) => {
+                book.place_recipe(&id, &mut self.workshop.grid, &mut self.backpack)?;
+            }
             Action::Craft => {
                 book.craft(&mut self.workshop.grid, &mut self.backpack)
                     .then_some(())?;
@@ -472,6 +530,15 @@ impl Items {
             }
             Action::Quick(from) => {
                 let mut source = self.slot(rules, from)?.take();
+                if matches!(from, (Group::Backpack, _))
+                    && !rules.portable
+                    && let Some(gear) = source.as_ref().and_then(|s| book.equipment(&s.item))
+                    && let Some(state) = self.workshop.life.as_mut()
+                    && state.armor()[gear.slot as usize].is_none()
+                {
+                    state.equip(rules, &mut source)?;
+                    return self.valid(rules).then_some(());
+                }
                 let target: &mut [Slot] = match from {
                     (Group::Backpack, _) if rules.portable => &mut self.workshop.chest,
                     (Group::Backpack, 0..9) => self.backpack.get_mut(9..)?,
@@ -528,6 +595,9 @@ impl Items {
                 }
             }
         }
+        if let Some(state) = self.workshop.life.as_mut() {
+            state.clamp(rules);
+        }
         rules.processor().changed(&old, &mut self.workshop.kiln);
         self.valid(rules).then_some(())
     }
@@ -583,6 +653,7 @@ impl Play {
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
             "cursorLimit":self.rules.catalog.limit(held),
+            "armorSlot":held.as_ref().and_then(|s|self.rules.catalog.equipment(&s.item)).map(|e|e.slot as usize),
             "canEat":held.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some()),
             "canEquip":held.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some()),
             "growth":self.rules.life.as_ref().and_then(|l|l.growth.as_ref()).map(|g|g.threshold),
@@ -623,6 +694,17 @@ impl Play {
 }
 
 impl Play {
+    pub(super) fn recipe_book(&self) -> String {
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        serde_json::to_string(
+            &self
+                .rules
+                .catalog
+                .recipe_book(&self.items.workshop.grid, &bag),
+        )
+        .unwrap()
+    }
     pub(super) fn loot(&mut self, position: [i64; 3], stack: Stack) -> Option<()> {
         let ground = &mut self.items.workshop.ground;
         if ground.len() >= 256 {
@@ -640,6 +722,97 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn book_fills_from_grid_and_split_stacks_without_creating_missing_materials() {
+        let mut p = Play::new(42, false);
+        let cmd = r#"{"recipe":"craftverse:crafting_table"}"#;
+        p.items.backpack = vec![stack("oak_planks", 1), stack("crimson_planks", 1)];
+        p.items.workshop.grid[3] = stack("crimson_planks", 1);
+        let before = p.items();
+        assert!(!p.inventory_action(cmd));
+        assert!(!p.inventory_action(r#"{"recipe":"missing:table"}"#));
+        assert_eq!(p.items(), before);
+        p.items.backpack.push(stack("crimson_planks", 1));
+        assert!(p.inventory_action(cmd));
+        assert!(p.items.backpack.iter().all(Option::is_none));
+        assert!(p.items.workshop.grid.iter().all(Option::is_some));
+        assert!(p.inventory_action(r#""craft""#));
+        assert_eq!(p.items.backpack[0], stack("crafting_table", 1));
+        assert!(!p.inventory_action(r#""craft""#));
+    }
+
+    #[test]
+    fn survival_offhand_and_grid_conserve_stacks_across_close_and_reload() {
+        let mut p = Play::new(42, false);
+        p.items.backpack = vec![stack("stone", 5)];
+        assert!(p.inventory_action(r#"{"offhand":["backpack",0]}"#));
+        let save = p.items();
+        let mut p = Play::new(42, false);
+        assert!(p.restore_items(&save));
+        assert_eq!(
+            p.items.workshop.life.as_ref().unwrap().offhand,
+            stack("stone", 5)
+        );
+        for bad in [
+            r#"{"offhand":["armor",0]}"#,
+            r#"{"quick":["offhand",1]}"#,
+            r#"{"move":{"from":["offhand",0],"to":["armor",1],"one":true}}"#,
+        ] {
+            assert!(!p.inventory_action(bad));
+            assert_eq!(p.items(), save);
+        }
+        assert!(p.inventory_action(r#"{"offhand":["grid",0]}"#));
+        assert!(p.inventory_action(r#"{"click":{"slot":["grid",0],"right":true}}"#));
+        assert!(p.inventory_action(r#"{"close":["grid",0]}"#));
+        assert!(p.items.workshop.grid.iter().all(Option::is_none));
+        assert!(p.items.workshop.cursor.is_none());
+        assert_eq!(p.items.backpack[0], stack("stone", 5));
+    }
+
+    #[test]
+    fn independent_recipe_book_rechecks_input_and_returns_remainder() {
+        let pack = ecology::tests::selection();
+        let mut p = Play::open(42, false, false, &pack.to_string()).unwrap();
+        p.items.backpack = serde_json::from_str(
+            r#"[{"item":"shoal:salt","count":1},{"item":"shoal:salt","count":2}]"#,
+        )
+        .unwrap();
+        let epoch = p.epoch();
+        let book: serde_json::Value =
+            serde_json::from_str(&p.command(epoch, r#""recipe_book""#)).unwrap();
+        assert_eq!(book[0]["id"], "shoal:pack");
+        assert_eq!(book[0]["available"], true);
+        let recipe = r#"{"recipe":"shoal:pack"}"#;
+        assert_eq!(p.command(0, recipe), "stale");
+        assert_eq!(p.command(epoch, recipe), "ok");
+        assert_eq!(p.command(epoch, r#""craft""#), "ok");
+        let after = p.items();
+        assert!(after.contains("shoal:salt_brick") && after.contains("shoal:wrap"));
+        assert_eq!(p.command(epoch, recipe), "rejected");
+        assert_eq!(p.items(), after);
+    }
+
+    #[test]
+    fn standalone_equipment_only_fits_its_declared_slot() {
+        let mut pack = ecology::tests::selection();
+        let file = &mut pack["packages"][0]["files"]["data/workshop.json"];
+        let mut data: serde_json::Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+        data["equipment"][0]["slot"] = serde_json::json!("head");
+        *file = serde_json::json!(data.to_string());
+        let open = || Play::open(42, false, false, &pack.to_string()).unwrap();
+        let mut p = open();
+        let tool = p.items.backpack[0].clone();
+        assert!(tool.is_some());
+        assert!(!p.inventory_action(r#"{"hotbar":{"from":["armor",1],"index":0}}"#));
+        assert!(p.inventory_action(r#"{"hotbar":{"from":["armor",0],"index":0}}"#));
+        let saved = p.items();
+        let mut q = open();
+        assert!(q.restore_items(&saved));
+        assert_eq!(q.items.workshop.life.as_ref().unwrap().head, tool);
+        assert!(q.inventory_action(r#"{"quick":["armor",0]}"#));
+        assert_eq!(q.items.backpack[0], tool);
+    }
+
     #[test]
     fn cursor_halves_swaps_distributes_and_conserves() {
         let mut p = Play::new(42, true);

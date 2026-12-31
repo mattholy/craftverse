@@ -148,6 +148,9 @@ impl Play {
             }
             .into();
         }
+        if action == r#""recipe_book""# && self.permit().use_items && !self.dead() {
+            return self.recipe_book();
+        }
         if action == r#""climate""# {
             return self.climate_view();
         }

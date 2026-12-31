@@ -82,9 +82,21 @@ impl Workshop {
     }
 }
 
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ArmorSlot {
+    Head,
+    #[default]
+    Chest,
+    Legs,
+    Feet,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equipment {
+    #[serde(default)]
+    pub slot: ArmorSlot,
     pub item: StableId,
     pub attribute: StableId,
     pub bonus: Option<NonZeroU16>,

@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import RecipeBook from './RecipeBook.vue'
+import InventoryPlayer from './InventoryPlayer.vue'
 import CreativeCatalog from './CreativeCatalog.vue'
 import UiPanel from './ui/UiPanel.vue'
-import type { UiHost, Stack, View } from './ui/host'
+import type { UiHost, Stack, View, Recipe } from './ui/host'
 import type { Group } from './ui/registry'
 import type { Play } from './generated/gpu.js'
 import { t } from './i18n'
 
-type Address = [Group, number]
+type SlotGroup = Group | 'armor' | 'offhand'
+type Address = [SlotGroup, number]
+const equipment = ['armor', 'offhand'] as const
+const armorNames = ['armorHead', 'armorChest', 'armorLegs', 'armorFeet'] as const
+const armorSprites = ['head', 'chest', 'legs', 'feet']
 const props = defineProps<{
   host: Play
   ui: UiHost
@@ -32,10 +38,18 @@ const life = computed(() => view.value.items.workshop.life)
 const kiln = computed(() => view.value.items.workshop.kiln)
 const groups = computed(() => ({
   backpack: view.value.items.backpack,
+  armor: [
+    life.value?.head ?? null,
+    life.value?.gear ?? null,
+    life.value?.legs ?? null,
+    life.value?.feet ?? null,
+  ],
+  offhand: [life.value?.offhand ?? null],
   chest: view.value.items.workshop.chest,
   grid: view.value.items.workshop.grid,
   kiln: kiln.value.slots,
 }))
+const firstEquipped = computed(() => groups.value.armor.find((stack) => stack !== null))
 const source = ref<Address>()
 const held = computed(() => view.value.items.workshop.cursor)
 const pointer = ref<{ x: number; y: number }>()
@@ -47,8 +61,50 @@ const blocked = ref(false)
 const root = ref<HTMLElement>()
 const query = ref('')
 const panels = [...props.ui.registry.list('inventory'), ...props.ui.registry.list('container')]
+// Only the standard personal layout fits the fixed slots in the pack atlas.
+const survival = !props.creative && !!life.value && !props.ui.portable
+const sheet =
+  survival &&
+  document.documentElement.hasAttribute('data-local-pack') &&
+  groups.value.backpack.length === 36 &&
+  groups.value.grid.length === 4 &&
+  panels.length === 2 &&
+  panels.some(
+    (p) =>
+      p.role === 'backpack' &&
+      !p.replace &&
+      p.children.length === 1 &&
+      p.children[0]?.type === 'slots' &&
+      p.children[0].columns === 9,
+  ) &&
+  panels.some(
+    (p) =>
+      p.role === 'grid' &&
+      !p.replace &&
+      p.children.length === 2 &&
+      p.children[0]?.type === 'slots' &&
+      p.children[0].columns === 2 &&
+      p.children[1]?.type === 'button' &&
+      p.children[1].name === 'craft',
+  )
 onBeforeUnmount(props.ui.attach({ read: () => view.value, describe: description, send: run }))
 const name = props.ui.name
+const bookOpen = ref(false)
+const recipes = shallowRef<Recipe[]>([])
+const ghost = shallowRef<Recipe>()
+function refreshBook() {
+  const response = props.host.command(epoch, '"recipe_book"')
+  recipes.value = response.startsWith('[') ? JSON.parse(response) : []
+}
+function toggleBook() {
+  bookOpen.value = !bookOpen.value
+  ghost.value = undefined
+  if (bookOpen.value) refreshBook()
+}
+function pickRecipe(recipe: Recipe) {
+  if (recipe.available) run({ recipe: recipe.id })
+  else if (!groups.value.grid.some(Boolean) || run('cleargrid')) ghost.value = recipe
+}
 const choices = computed(() =>
   props.palette
     .map((item, id) => ({ id, item, label: name(item) }))
@@ -77,12 +133,16 @@ function run(action: unknown) {
   blocked.value = props.host.command(epoch, JSON.stringify(action)) !== 'ok'
   if (blocked.value) return false
   view.value = read()
+  ghost.value = undefined
+  if (bookOpen.value) refreshBook()
   if (!held.value) source.value = undefined
   props.ui.updateCapacity(view.value.items.backpack)
   emit('change')
   return true
 }
 function settle() {
+  if (survival && (held.value || groups.value.grid.some(Boolean)))
+    return run({ close: source.value ?? null })
   return !held.value || run({ settle: source.value ?? null })
 }
 defineExpose({ settle })
@@ -99,6 +159,7 @@ function include(addr: Address) {
   const item = held.value
   if (
     !d ||
+    (addr[0] === 'armor' && view.value.armorSlot !== addr[1]) ||
     !item ||
     (!d.fill && d.slots.length >= item.count) ||
     d.slots.some((a) => same(a, addr))
@@ -135,7 +196,7 @@ const preview = computed(() => {
   }
   return { cells, capped, left }
 })
-function displayed(group: Group) {
+function displayed(group: SlotGroup) {
   if (!preview.value.cells.size) return groups.value[group]
   return groups.value[group].map((s, i) => preview.value.cells.get(group + i) ?? s)
 }
@@ -196,6 +257,11 @@ function key(e: KeyboardEvent) {
       e.preventDefault()
       return
     }
+    if (survival && addr && e.code === 'KeyF') {
+      if (!e.repeat) run({ offhand: addr })
+      e.preventDefault()
+      return
+    }
     if (e.code === 'KeyQ' && (addr || held.value)) {
       e.stopPropagation()
       run({ throw: { from: held.value ? null : addr, one: !e.ctrlKey } })
@@ -231,7 +297,8 @@ function key(e: KeyboardEvent) {
   e.preventDefault()
 }
 onMounted(() => {
-  nextTick(() => root.value?.querySelector<HTMLElement>('[data-slot]')?.focus())
+  if (sheet && !props.usingPad) root.value?.focus()
+  else nextTick(() => root.value?.querySelector<HTMLElement>('[data-slot]')?.focus())
   window.addEventListener(
     'mousemove',
     (e) => {
@@ -289,7 +356,12 @@ onMounted(() => {
     v-else
     class="inventory"
     ref="root"
-    :class="{ compact: !ui.portable, creative: creative && !ui.tabs.length }"
+    :class="{
+      compact: !sheet && !ui.portable,
+      creative: creative && !ui.tabs.length,
+      'survival-sheet': sheet,
+    }"
+    tabindex="-1"
     @keydown="key"
     @dragstart.prevent
   >
@@ -302,124 +374,180 @@ onMounted(() => {
       >
         <i v-if="icons[held.item]" :style="itemStyle(held)"></i>
         <abbr v-else>{{ name(held.item).slice(0, 2) }}</abbr>
-        <b>{{ preview.left }}</b>
+        <b v-if="!sheet || preview.left > 1">{{ preview.left }}</b>
       </div>
     </Teleport>
-    <div class="top">
+    <div v-if="!sheet" class="top">
       <strong>{{ t('bag.title') }}</strong>
       <button v-if="personal" class="quiet to-catalog" @click="settle() && (personal = false)">
         {{ t('play.inventory') }}
       </button>
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
     </div>
-    <small class="guide">{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
+    <small v-if="!sheet" class="guide">{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
 
+    <InventoryPlayer v-if="sheet" />
+    <button
+      v-if="sheet"
+      class="recipe-toggle"
+      :title="t('bag.recipeBook')"
+      :aria-label="t('bag.recipeBook')"
+      :aria-expanded="bookOpen"
+      @click="toggleBook"
+    ></button>
+    <RecipeBook
+      v-if="bookOpen"
+      :recipes="recipes"
+      :icons="icons"
+      :name="name"
+      :ghost="ghost"
+      @choose="pickRecipe"
+    />
     <div class="layout">
-      <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
-        <div class="cells" :style="{ '--columns': columns }">
-          <button
-            v-for="(stack, i) in displayed(group)"
-            :key="i"
-            class="quiet cell"
-            :class="{
-              hand: group === 'backpack' && !creative && i < 9 && columns === 9,
-              marked: drag?.slots.some((a) => same(a, [group, i])),
-            }"
-            :data-slot="JSON.stringify([group, i])"
-            :aria-pressed="same(source, [group, i])"
-            :aria-label="
-              t('bag.slot', {
-                group: group === 'kiln' ? ui.slotLabel(i) : t(`bag.${group}`),
-                index: i + 1,
-                item: description(stack),
-              })
-            "
-            :title="description(stack)"
-            @mousedown="down($event, [group, i])"
-            @mouseenter="include([group, i])"
-            @click="!$event.detail && activate([group, i], false, $event.shiftKey)"
-            @contextmenu.prevent="!$event.isTrusted && activate([group, i], true)"
-          >
-            <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
-            <template v-if="stack">
-              <i v-if="icons[stack.item]" :style="itemStyle(stack)"></i>
-              <abbr
-                v-else
-                :style="{ background: colors[palette.indexOf(stack.item)] ?? '#5e5260' }"
-                >{{ name(stack.item).slice(0, 2) }}</abbr
-              >
-              <span class="item-name">{{ name(stack.item) }}</span>
-              <b :class="{ capped: preview.capped.has(group + i) }">{{ stack.count }}</b>
-              <em v-if="stack.durability !== undefined">{{ stack.durability }}</em>
+      <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel">
+        <template #action="{ action, label }">
+          <template v-if="sheet && action === 'craft'">
+            <span class="item-name">{{ label }}</span>
+            <template v-if="view.output">
+              <i :title="label" :style="itemStyle(view.output)"></i>
+              <b v-if="view.output.count > 1">{{ view.output.count }}</b>
             </template>
-          </button>
-        </div>
+          </template>
+          <template v-else>{{ label }}</template>
+        </template>
+        <template #default="{ group, columns }">
+          <div class="cells" :style="{ '--columns': columns }">
+            <button
+              v-for="(stack, i) in displayed(group)"
+              :key="i"
+              class="quiet cell"
+              :class="{
+                hand: group === 'backpack' && !creative && i < 9 && columns === 9,
+                marked: drag?.slots.some((a) => same(a, [group, i])),
+              }"
+              :data-slot="JSON.stringify([group, i])"
+              :aria-pressed="same(source, [group, i])"
+              :aria-label="
+                t('bag.slot', {
+                  group: group === 'kiln' ? ui.slotLabel(i) : t(`bag.${group}`),
+                  index: i + 1,
+                  item: description(stack),
+                })
+              "
+              :title="description(stack)"
+              @mousedown="down($event, [group, i])"
+              @mouseenter="include([group, i])"
+              @click="!$event.detail && activate([group, i], false, $event.shiftKey)"
+              @contextmenu.prevent="!$event.isTrusted && activate([group, i], true)"
+            >
+              <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
+              <template v-if="stack">
+                <i v-if="icons[stack.item]" :style="itemStyle(stack)"></i>
+                <abbr
+                  v-else
+                  :style="{ background: colors[palette.indexOf(stack.item)] ?? '#5e5260' }"
+                  >{{ name(stack.item).slice(0, 2) }}</abbr
+                >
+                <span class="item-name">{{ name(stack.item) }}</span>
+                <b
+                  v-if="!sheet || stack.count > 1"
+                  :class="{ capped: preview.capped.has(group + i) }"
+                  >{{ stack.count }}</b
+                >
+                <em v-if="stack.durability !== undefined">{{ stack.durability }}</em>
+              </template>
+            </button>
+          </div>
+        </template>
       </UiPanel>
       <section class="tools">
-        <svg
-          v-if="
-            !ui.portable &&
-            !held &&
-            !blocked &&
-            !view.nearby.length &&
-            !life?.gear &&
-            !ui.extraHints().length
-          "
-          class="avatar"
-          viewBox="0 0 40 40"
-          shape-rendering="crispEdges"
-          aria-hidden="true"
-        >
-          <path fill="#171620" d="M8 35h23v3H8z" />
-          <path fill="#303d5c" d="M14 24h12v12H14z" />
-          <path fill="#485880" d="M14 24h6v9h-6zM21 24h4v9h-4z" />
-          <path fill="#98633d" d="M13 33h6v3h-6zM21 33h6v3h-6z" />
-          <path fill="#489692" d="M10 14h20v10h-4v2H14v-2h-4z" />
-          <path fill="#286066" d="M13 16h2v10h-2zM23 15h3v11h-3zM28 14h3v8h-3z" />
-          <path fill="#d29569" d="M10 22h4v4h-4zM26 22h5v4h-5z" />
-          <path fill="#ffb347" d="M13 13h13v3h-9v5h-2v-5h-2z" />
-          <path fill="#e4a878" d="M14 4h12v10H14z" />
-          <path fill="#936047" d="M23 6h3v8h-3zM18 12h2v1h-2z" />
-          <path fill="#603532" d="M13 3h13v8h-2V8h-4V6h-5v2h-2zM15 2h9v2h-9z" />
-          <path fill="#2a2735" d="M15 9h2v2h-2zM20 9h2v2h-2z" />
-          <path fill="#8ccebd" d="M10 20h3v2h-3zM26 20h2v2h-2z" />
-        </svg>
-        <div aria-live="polite" class="notice">
-          <template v-if="blocked">{{ t('bag.blocked') }}</template>
-          <template v-else-if="held">{{ description(held) }}</template>
-        </div>
-        <button v-if="life && view.canEat" class="quiet eat" @click="run('eatheld')">
-          {{ t('survival.eat') }}
-        </button>
-        <button v-if="life && view.canEquip" class="quiet equip" @click="run('equipheld')">
-          {{ t('survival.equip') }}
-        </button>
-        <button v-if="life?.gear" class="quiet unequip" @click="run('unequip')">
-          {{ t('survival.unequip', { name: name(life.gear.item) }) }}
-        </button>
-        <button
-          v-for="(a, id) in life?.effects"
-          :key="id"
-          class="quiet dispel"
-          @click="run({ dispel: id })"
-        >
-          {{
-            t('survival.dispel', {
-              name: ui.effect(id),
-              layers: a.layers,
-              time: Math.ceil(a.remaining / 60),
-            })
-          }}
-        </button>
-        <button v-if="held" class="quiet" @click="run({ throw: { from: null, one: false } })">
-          {{ t('bag.drop') }}
-        </button>
-        <small v-for="(hint, index) in ui.extraHints()" :key="index">{{ hint }}</small>
-        <h3 v-if="view.nearby.length">{{ t('bag.ground') }}</h3>
+        <template v-if="survival">
+          <div v-for="group in equipment" :key="group" :class="group">
+            <button
+              v-for="(stack, i) in displayed(group)"
+              :key="i"
+              class="quiet cell"
+              :class="{ marked: drag?.slots.some((a) => same(a, [group, i])) }"
+              :data-slot="JSON.stringify([group, i])"
+              :aria-pressed="same(source, [group, i])"
+              :aria-label="
+                t('bag.slot', {
+                  group: t(group === 'offhand' ? 'bag.offhand' : `bag.${armorNames[i]!}`),
+                  index: i + 1,
+                  item: description(stack),
+                })
+              "
+              :title="
+                stack
+                  ? description(stack)
+                  : t(group === 'offhand' ? 'bag.offhand' : `bag.${armorNames[i]!}`)
+              "
+              @mousedown="down($event, [group, i])"
+              @mouseenter="include([group, i])"
+              @click="!$event.detail && activate([group, i], false, $event.shiftKey)"
+              @contextmenu.prevent="!$event.isTrusted && activate([group, i], true)"
+            >
+              <i v-if="stack" :style="itemStyle(stack)"></i>
+              <i
+                v-else-if="sheet"
+                :style="{
+                  backgroundImage:
+                    'var(--pack-armor_' + (group === 'offhand' ? 'offhand' : armorSprites[i]) + ')',
+                }"
+              ></i>
+              <span v-else>{{
+                t(group === 'offhand' ? 'bag.offhand' : `bag.${armorNames[i]!}`)
+              }}</span>
+              <b v-if="stack && stack.count > 1">{{ stack.count }}</b>
+            </button>
+          </div>
+        </template>
+        <div class="context-actions">
+          <div aria-live="polite" class="notice">
+            <template v-if="blocked">{{ t('bag.blocked') }}</template>
+            <template v-else-if="held && (!sheet || usingPad)">{{ description(held) }}</template>
+          </div>
+          <button v-if="life && view.canEat" class="quiet eat" @click="run('eatheld')">
+            {{ t('survival.eat') }}
+          </button>
+          <button
+            v-if="!survival && life && view.canEquip"
+            class="quiet equip"
+            @click="run('equipheld')"
+          >
+            {{ t('survival.equip') }}
+          </button>
+          <button v-if="!survival && firstEquipped" class="quiet unequip" @click="run('unequip')">
+            {{ t('survival.unequip', { name: name(firstEquipped.item) }) }}
+          </button>
+          <button
+            v-for="(a, id) in life?.effects"
+            :key="id"
+            class="quiet dispel"
+            @click="run({ dispel: id })"
+          >
+            {{
+              t('survival.dispel', {
+                name: ui.effect(id),
+                layers: a.layers,
+                time: Math.ceil(a.remaining / 60),
+              })
+            }}
+          </button>
+          <button
+            v-if="held && (!sheet || usingPad)"
+            class="quiet"
+            @click="run({ throw: { from: null, one: false } })"
+          >
+            {{ t('bag.drop') }}
+          </button>
+          <small v-for="(hint, index) in ui.extraHints()" :key="index">{{ hint }}</small>
+          <h3 v-if="view.nearby.length">{{ t('bag.ground') }}</h3>
 
-        <button v-for="i in view.nearby" :key="i" class="quiet" @click="run({ pickup: i })">
-          {{ t('bag.pickup', { item: description(view.items.workshop.ground[i]!.stack) }) }}
-        </button>
+          <button v-for="i in view.nearby" :key="i" class="quiet" @click="run({ pickup: i })">
+            {{ t('bag.pickup', { item: description(view.items.workshop.ground[i]!.stack) }) }}
+          </button>
+        </div>
       </section>
       <section v-if="creative && !ui.tabs.length" class="catalog">
         <h3>{{ t('play.inventory') }}</h3>
@@ -802,14 +930,12 @@ input {
   max-height: 128px;
   overflow: auto;
 }
-.avatar {
-  display: block;
-  background: #282832;
-  border: 2px solid #5d5b67;
-  box-shadow: 2px 2px #fff;
-  width: 116px;
-  height: 116px;
-  margin: 0 auto 6px;
+.compact :is(.armor, .offhand) {
+  display: inline-flex;
+  vertical-align: top;
+}
+.compact :is(.armor, .offhand) .cell {
+  width: 48px;
 }
 .inventory .cell > * {
   pointer-events: none;
@@ -838,5 +964,149 @@ input {
   .compact .layout .tools {
     align-self: stretch;
   }
+}
+</style>
+<style scoped>
+/* Pixel coordinates in the inventory sheet, before the session's GUI zoom. */
+.survival-sheet {
+  width: 176px;
+  height: 166px;
+  outline: none;
+  background: var(--pack-survival_sheet) left top/256px 256px no-repeat;
+  image-rendering: pixelated;
+}
+.inventory.survival-sheet button.recipe-toggle {
+  position: absolute;
+  left: 104px;
+  top: 61px;
+  width: 20px;
+  height: 18px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-image: none !important;
+  box-shadow: none;
+  background: var(--pack-recipe_button) center/contain no-repeat !important;
+}
+.inventory.survival-sheet button.recipe-toggle:is(:hover, :focus-visible) {
+  background-image: var(--pack-recipe_button_highlighted) !important;
+}
+.survival-sheet .layout,
+.survival-sheet .tools {
+  display: contents;
+}
+.survival-sheet .backpack :deep(h3) {
+  display: none;
+}
+.survival-sheet .grid :deep(h3) {
+  position: absolute;
+  left: 97px;
+  top: 6px;
+  margin: 0;
+  font: normal 8px/9px sans-serif;
+  color: #404040;
+}
+.survival-sheet .cells,
+.survival-sheet .armor,
+.survival-sheet .offhand {
+  position: absolute;
+  display: grid;
+  gap: 0;
+  grid-template-columns: repeat(var(--columns, 1), 18px);
+}
+.survival-sheet .backpack .cells {
+  left: 7px;
+  top: 83px;
+}
+.survival-sheet .grid .cells {
+  left: 97px;
+  top: 17px;
+}
+.survival-sheet .armor {
+  left: 7px;
+  top: 7px;
+}
+.survival-sheet .offhand {
+  left: 76px;
+  top: 61px;
+}
+.survival-sheet .grid :deep(button.craft) {
+  position: absolute;
+  left: 153px;
+  top: 27px;
+}
+.inventory.survival-sheet .cell,
+.inventory.survival-sheet :deep(button.craft) {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  width: 18px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0 !important;
+  border-image: none !important;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent !important;
+  opacity: 1;
+}
+.survival-sheet .backpack .cell.hand {
+  margin-top: 4px;
+}
+.survival-sheet :is(.cell, .marked):is(:hover, :focus-visible, .marked)::after,
+.survival-sheet .grid :deep(.craft:enabled:hover::after) {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: #ffffff75;
+  pointer-events: none;
+}
+.survival-sheet .cell:focus-visible {
+  outline: 1px solid white;
+  outline-offset: -1px;
+}
+.survival-sheet i {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  background: transparent center/contain no-repeat;
+  clip-path: none;
+}
+.survival-sheet .cell b,
+.survival-sheet .grid b,
+.survival-sheet .cell em {
+  position: absolute;
+  bottom: 0;
+  right: 1px;
+  font: bold 8px/9px monospace;
+  color: white;
+  text-shadow: 1px 1px #353535;
+}
+.survival-sheet .cell em {
+  top: 0;
+  left: 1px;
+  bottom: auto;
+  color: #75e4cf;
+}
+.survival-sheet .context-actions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  max-height: max(20px, calc(50dvh / 3 - 83px));
+  overflow: auto;
+  font-size: 8px;
+}
+.survival-sheet .context-actions :is(button, small, h3, .notice) {
+  font-size: 8px;
+  color: white;
+  margin: 1px;
+  padding: 3px;
+  text-shadow: 1px 1px black;
 }
 </style>

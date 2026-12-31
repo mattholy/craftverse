@@ -18,12 +18,31 @@ pub(super) struct State {
     values: BTreeMap<StableId, Meter>,
     falling: u32,
     resting: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) head: Slot,
     pub(super) gear: Slot,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) legs: Slot,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) feet: Slot,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) offhand: Slot,
     pub(super) xp: u16,
     pub(super) claimed: bool,
     effects: BTreeMap<StableId, ActiveEffect>,
 }
 impl State {
+    pub(super) fn armor(&self) -> [&Slot; 4] {
+        [&self.head, &self.gear, &self.legs, &self.feet]
+    }
+    pub(super) fn armor_mut(&mut self) -> [&mut Slot; 4] {
+        [
+            &mut self.head,
+            &mut self.gear,
+            &mut self.legs,
+            &mut self.feet,
+        ]
+    }
     pub fn new(r: &Rules) -> Option<Self> {
         let mut s = Self::default();
         for (_, id) in r.life.as_ref()?.roles() {
@@ -70,13 +89,12 @@ impl State {
     }
     fn max(&self, r: &Rules, id: &StableId) -> u16 {
         let mut max = r.catalog.attribute(id).max.get();
-        if let Some(e) = self
-            .gear
-            .as_ref()
-            .and_then(|s| r.catalog.equipment(&s.item))
-            && &e.attribute == id
-        {
-            max = max.saturating_add(e.bonus.map_or(0, |n| n.get()));
+        for stack in self.armor().into_iter().flatten() {
+            if let Some(e) = r.catalog.equipment(&stack.item)
+                && &e.attribute == id
+            {
+                max = max.saturating_add(e.bonus.map_or(0, |n| n.get()));
+            }
         }
         for (key, a) in &self.effects {
             let e = r.catalog.effect(key).unwrap();
@@ -334,12 +352,16 @@ struct ActiveEffect {
 }
 impl State {
     fn sources_valid(&self, r: &Rules) -> bool {
-        self.gear.as_ref().is_none_or(|g| {
-            r.catalog.valid(g)
-                && r.catalog
-                    .equipment(&g.item)
-                    .is_some_and(|e| self.values.contains_key(&e.attribute))
-        }) && self.effects.len() <= 16
+        self.offhand.as_ref().is_none_or(|s| r.catalog.valid(s))
+            && self.armor().iter().enumerate().all(|(i, slot)| {
+                slot.as_ref().is_none_or(|g| {
+                    r.catalog.valid(g)
+                        && r.catalog.equipment(&g.item).is_some_and(|e| {
+                            e.slot as usize == i && self.values.contains_key(&e.attribute)
+                        })
+                })
+            })
+            && self.effects.len() <= 16
             && self.effects.iter().all(|(id, a)| {
                 r.catalog.effect(id).is_some_and(|e| {
                     self.values.contains_key(&e.attribute)
@@ -348,7 +370,7 @@ impl State {
                 })
             })
     }
-    fn clamp(&mut self, r: &Rules) {
+    pub(super) fn clamp(&mut self, r: &Rules) {
         for (_, id) in r.life.as_ref().unwrap().roles() {
             let cap = self.max(r, id);
             let m = self.values.get_mut(id).unwrap();
@@ -358,13 +380,13 @@ impl State {
     pub fn equip(&mut self, r: &Rules, slot: &mut Slot) -> Option<()> {
         let e = r.catalog.equipment(&slot.as_ref()?.item)?;
         self.values.get(&e.attribute)?;
-        std::mem::swap(&mut self.gear, slot);
+        std::mem::swap(self.armor_mut()[e.slot as usize], slot);
         self.clamp(r);
         Some(())
     }
     pub fn unequip(&mut self, r: &Rules, bag: &mut [Slot]) -> Option<()> {
         let empty = bag.iter_mut().find(|s| s.is_none())?;
-        *empty = Some(self.gear.take()?);
+        *empty = Some(self.armor_mut().into_iter().find_map(Option::take)?);
         self.clamp(r);
         Some(())
     }
@@ -472,7 +494,11 @@ impl Play {
         ) else {
             return;
         };
-        let damage = amount.saturating_sub(if state.gear.is_some() { c.guard } else { 0 });
+        let damage = amount.saturating_sub(if state.armor().iter().any(|slot| slot.is_some()) {
+            c.guard
+        } else {
+            0
+        });
         let hp = state.values.get_mut(&spec.health).unwrap();
         hp.value = hp.value.saturating_sub(damage);
     }

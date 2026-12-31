@@ -28,7 +28,7 @@ const title = computed(() => props.panel.title())
         :aria-expanded="child.expanded?.()"
         @click="child.press()"
       >
-        {{ child.label() }}
+        <slot name="action" :action="child.name" :label="child.label()">{{ child.label() }}</slot>
       </button>
       <svg
         v-else-if="child.type === 'icon'"

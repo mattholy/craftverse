@@ -641,7 +641,7 @@ html[data-local-pack] .hotbar:not([data-theme]) span[aria-current='true']::befor
 }
 html[data-local-pack]
   .session:not([data-theme])
-  .inventory:not(.creative-browser)
+  .inventory:not(.creative-browser, .survival-sheet)
   .cell:not(.marked) {
   background: var(--pack-slot) center / 100% 100% no-repeat;
   image-rendering: pixelated;
@@ -649,7 +649,7 @@ html[data-local-pack]
 }
 html[data-local-pack]
   .session:not([data-theme])
-  .inventory:not(.creative-browser)
+  .inventory:not(.creative-browser, .survival-sheet)
   .cell:is(:hover, [aria-pressed='true']) {
   box-shadow: inset 0 0 0 3px white;
 }

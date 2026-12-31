@@ -1,6 +1,6 @@
 // Only CV_TEST_LOCAL_PACK=1 runs these checks. No screenshots, traces or image fixtures.
 import { expect, test } from '@playwright/test'
-import { start, simulateLock, openWorldList } from './play-helpers.js'
+import { start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
     ? { channel: 'msedge' }
@@ -83,10 +83,13 @@ test('local menu and inventory use the pack including non-placeable items', asyn
   await expect(page.locator('.carried i')).toHaveCSS('clip-path', 'none')
 })
 
-test('survival uses the pack for vitals', async ({ page }) => {
+test('survival uses the pack for slots, skin and interactive recipes', async ({ page }) => {
+  test.setTimeout(60000)
+  await simulateLock(page)
   await page.goto('./')
   await openWorldList(page)
   await page.getByText('新建世界').click()
+  await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
   await page.getByRole('button', { name: '进入' }).click()
@@ -98,6 +101,92 @@ test('survival uses the pack for vitals', async ({ page }) => {
     await expect(icon).toBeVisible()
     await textured(icon)
   }
+  const canvas = page.locator('canvas')
+  await canvas.click()
+  await page.mouse.down()
+  await expect(canvas).toHaveAttribute('data-edits', '1')
+  await page.mouse.up()
+  await page.keyboard.press('e')
+  const panel = page.locator('.survival-sheet')
+  await textured(panel)
+  await expect(panel.locator('.guide,.avatar,.recipes')).toHaveCount(0)
+  const bag = panel.locator('.backpack .cell')
+  const grid = panel.locator('.grid .cell')
+  await expect(bag).toHaveCount(36)
+  await expect(panel.locator('.hand')).toHaveCount(9)
+  await expect(grid).toHaveCount(4)
+  await expect(panel.locator('.armor .cell')).toHaveCount(4)
+  const offhand = panel.locator('.offhand .cell')
+  for (const icon of await panel.locator('.armor i,.offhand i').all()) await textured(icon)
+  await textured(panel.locator('.skin-face').first())
+  const toggle = panel.locator('.recipe-toggle')
+  await textured(toggle)
+  await toggle.click()
+  const book = panel.locator('.recipe-book')
+  await textured(book)
+  expect((await book.boundingBox()).x + (await book.boundingBox()).width).toBeLessThanOrEqual(
+    (await panel.boundingBox()).x,
+  )
+  const search = book.locator('input')
+  await search.fill('工作台')
+  const results = book.locator('.results button')
+  await expect(results).toHaveCount(1)
+  await results.click()
+  await expect(panel.locator('.ghost')).toHaveCount(5)
+  await expect(panel.locator('.craft')).toBeDisabled()
+  await expect(grid.locator('i')).toHaveCount(0)
+  await expect(bag.first()).toHaveAccessibleName(/草方块/)
+  await book.locator('.filter').click()
+  await expect(results).toHaveCount(0)
+  await search.fill('craftverse:spade')
+  await results.click()
+  await expect(panel.locator('.ghost')).toHaveCount(0)
+  await expect(grid.locator('i')).toHaveCount(2)
+  await textured(panel.locator('.craft i'))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('e')
+  await expect(grid.locator('i')).toHaveCount(0)
+  await expect(bag.first()).toHaveAccessibleName(/草方块/)
+  await toggle.click()
+  await book.locator('.results .available').first().click()
+  await panel.locator('.craft').click()
+  await expect(bag.first()).toHaveAccessibleName(/云根铲/)
+  await toggle.click()
+  await expect(book).toHaveCount(0)
+  await bag.first().hover()
+  await page.keyboard.press('f')
+  await expect(offhand).toHaveAccessibleName(/云根铲/)
+  await page.keyboard.press('Escape')
+  await textured(page.locator('.offhand-hud'))
+  await page.keyboard.press('f')
+  await expect(page.locator('.hands strong')).toHaveText('云根铲')
+  await page.keyboard.press('f')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await expect(page.getByText('单人游戏')).toBeVisible()
+  await page.reload()
+  await selectWorld(page)
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.offhand-hud')).toBeVisible({ timeout: 15000 })
+  await page.keyboard.press('e')
+  await expect(offhand).toHaveAccessibleName(/云根铲/)
+  await toggle.click()
+  await page.setViewportSize({ width: 560, height: 480 })
+  await expect(book.locator('.book-tabs')).toBeInViewport({ ratio: 1 })
+  await expect(panel.locator('.craft')).toBeInViewport({ ratio: 1 })
+  const locale = (language) =>
+    page.evaluate((language) => {
+      Object.defineProperty(globalThis.navigator, 'languages', {
+        value: [language],
+        configurable: true,
+      })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, language)
+  await locale('en-US')
+  await expect(toggle).toHaveAccessibleName('Recipe Book')
+  await expect(search).toHaveAttribute('placeholder', 'Search…')
+  await locale('fr-FR')
+  await expect(toggle).toHaveAccessibleName('配方书')
 })
 
 test('only the active creative tab covers the panel edge, even while hovering another tab', async ({

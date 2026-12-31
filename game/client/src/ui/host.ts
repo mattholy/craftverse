@@ -6,8 +6,16 @@ import { installTrail } from './trail'
 import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
+export interface Recipe {
+  id: string
+  output: Stack
+  inputs: ({ items: string[]; count: number } | null)[]
+  available: boolean
+  category: 'building' | 'equipment' | 'misc'
+}
 export interface View {
   cursorLimit: number
+  armorSlot?: number | null
   canEat: boolean
   canEquip: boolean
   growth: number | null

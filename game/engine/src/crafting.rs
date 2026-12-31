@@ -130,7 +130,134 @@ impl Pattern {
     }
 }
 
+#[derive(serde::Serialize)]
+pub struct BookEntry<'a> {
+    id: &'a StableId,
+    output: &'a Stack,
+    inputs: [Option<Choices<'a>>; 4],
+    available: bool,
+    category: &'static str,
+}
+
+#[derive(serde::Serialize)]
+struct Choices<'a> {
+    items: &'a [StableId],
+    count: u16,
+}
+
+impl Pattern {
+    fn cells(&self) -> [Option<&Ingredient>; 4] {
+        match self {
+            Self::Fixed(shape) => shape.each_ref().map(Option::as_ref),
+            Self::Any(needs) => std::array::from_fn(|i| needs.get(i)),
+        }
+    }
+}
+
+// Reserve from a common pool so split stacks can be combined and a tag
+// cannot steal the only alternative for another cell. Only one matching
+// stack kind is needed per cell (tools have a stack limit of one).
+fn reserve(
+    needs: &[(usize, &Ingredient)],
+    tags: &Tags,
+    pool: &mut [Slot],
+    grid: &mut Grid,
+) -> bool {
+    let Some((&(index, need), rest)) = needs.split_first() else {
+        return true;
+    };
+    for id in need.members(tags) {
+        let mut left = need.count();
+        let mut used = Vec::new();
+        for (i, slot) in pool.iter_mut().enumerate() {
+            let Some(s) = slot.as_ref().filter(|s| &s.item == id) else {
+                continue;
+            };
+            let n = left.min(s.count.get());
+            let part = take(slot, n).unwrap();
+            used.push((i, part));
+            left -= n;
+            if left == 0 {
+                break;
+            }
+        }
+        if left == 0 {
+            let mut stack = used[0].1.clone();
+            stack.count = need.count().try_into().unwrap();
+            grid[index] = Some(stack);
+            if reserve(rest, tags, pool, grid) {
+                return true;
+            }
+            grid[index] = None;
+        }
+        for (i, mut stack) in used {
+            if let Some(other) = &pool[i] {
+                stack.count = stack.count.checked_add(other.count.get()).unwrap();
+            }
+            pool[i] = Some(stack);
+        }
+    }
+    false
+}
+
 impl Workshop {
+    fn plan(&self, recipe: &Recipe, grid: &Grid, bag: &[Slot]) -> Option<(Grid, Vec<Slot>)> {
+        let mut needs = recipe
+            .pattern
+            .cells()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, need)| Some((i, need?)))
+            .collect::<Vec<_>>();
+        needs.sort_by_key(|(_, need)| need.members(&self.tags).len());
+        let mut pool = grid.iter().chain(bag).cloned().collect::<Vec<_>>();
+        let mut next = Grid::default();
+        if !reserve(&needs, &self.tags, &mut pool, &mut next) {
+            return None;
+        }
+        let (old, remaining) = pool.split_at_mut(4);
+        for slot in old {
+            deposit(slot, remaining, self.limit(slot));
+            if slot.is_some() {
+                return None;
+            }
+        }
+        Some((next, pool.split_off(4)))
+    }
+    pub fn recipe_book(&self, grid: &Grid, bag: &[Slot]) -> Vec<BookEntry<'_>> {
+        self.recipes
+            .iter()
+            .map(|r| {
+                let item = self.item(r.output.item.as_str()).unwrap();
+                BookEntry {
+                    id: &r.id,
+                    output: &r.output,
+                    inputs: r.pattern.cells().map(|cell| {
+                        cell.map(|need| Choices {
+                            items: need.members(&self.tags),
+                            count: need.count(),
+                        })
+                    }),
+                    available: self.plan(r, grid, bag).is_some(),
+                    category: if item.places.is_some() {
+                        "building"
+                    } else if item.durability.is_some() || self.equipment(&item.id).is_some() {
+                        "equipment"
+                    } else {
+                        "misc"
+                    },
+                }
+            })
+            .collect()
+    }
+    pub fn place_recipe(&self, id: &StableId, grid: &mut Grid, bag: &mut [Slot]) -> Option<()> {
+        let recipe = self.recipes.iter().find(|r| &r.id == id)?;
+        let (next, remaining) = self.plan(recipe, grid, bag)?;
+        bag.clone_from_slice(&remaining);
+        *grid = next;
+        Some(())
+    }
+
     fn find(&self, grid: &Grid) -> Option<(&Recipe, Costs)> {
         if !grid.iter().flatten().all(|s| self.valid(s)) {
             return None;

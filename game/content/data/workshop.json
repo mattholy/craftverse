@@ -10047,6 +10047,25 @@
   ],
   "tags": [
     {
+      "id": "craftverse:planks",
+      "items": [
+        "craftverse:acacia_planks",
+        "craftverse:bamboo_planks",
+        "craftverse:birch_planks",
+        "craftverse:cherry_planks",
+        "craftverse:crimson_planks",
+        "craftverse:dark_oak_planks",
+        "craftverse:jungle_planks",
+        "craftverse:mangrove_planks",
+        "craftverse:oak_planks",
+        "craftverse:pale_oak_planks",
+        "craftverse:poplar_planks",
+        "craftverse:spruce_planks",
+        "craftverse:warped_planks",
+        "craftverse:plank"
+      ]
+    },
+    {
       "id": "craftverse:wood",
       "items": ["craftverse:spruce_log", "craftverse:plank"]
     },
@@ -10067,6 +10086,33 @@
     }
   ],
   "recipes": [
+    {
+      "id": "craftverse:crafting_table",
+      "pattern": {
+        "fixed": [
+          {
+            "tag": "craftverse:planks",
+            "count": 1
+          },
+          {
+            "tag": "craftverse:planks",
+            "count": 1
+          },
+          {
+            "tag": "craftverse:planks",
+            "count": 1
+          },
+          {
+            "tag": "craftverse:planks",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:crafting_table",
+        "count": 1
+      }
+    },
     {
       "id": "craftverse:boards",
       "pattern": {

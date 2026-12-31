@@ -32,7 +32,11 @@ export interface PersonalItems {
     life?: {
       xp: number
       claimed: boolean
+      head?: Backpack[number]
       gear: Backpack[number]
+      legs?: Backpack[number]
+      feet?: Backpack[number]
+      offhand?: Backpack[number]
       effects: Record<string, { remaining: number; layers: number }>
     }
     cursor?: Backpack[number]
