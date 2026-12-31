@@ -1,3 +1,4 @@
+declare const __GAMES__: Record<string, unknown>
 declare const __SHA__: string
 declare const __DIRTY__: boolean
 declare const __BUILD__: string
@@ -25,7 +26,11 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export class Play {
-    static spawn(seed: bigint, creative: boolean, peak: boolean): Play
+    static open(seed: bigint, creative: boolean, peak: boolean, selection: string): Play | undefined
+    epoch(): number
+    command(epoch: number, action: string): string
+    package_lock(): string
+    instance(): string
     recipe(): string
     transfer_realm(
       source: string,

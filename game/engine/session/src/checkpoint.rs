@@ -132,7 +132,11 @@ impl Play {
         let Ok(body) = Aabb::new(
             Block(player.base),
             player.offset,
-            [2 * HALF, 1843, 2 * HALF],
+            [
+                2 * self.game.actor.half,
+                self.game.actor.height,
+                2 * self.game.actor.half,
+            ],
         ) else {
             return false;
         };
@@ -142,7 +146,7 @@ impl Play {
         self.vertical = player.vertical;
         // Discard the seed-only spawn chunk, keeping the restored journal.
         let journal = std::mem::take(&mut self.window.journal);
-        self.close();
+        self.clear_window();
         self.window.journal = journal;
         self.stream();
         true

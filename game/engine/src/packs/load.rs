@@ -61,6 +61,9 @@ impl Active {
     pub fn workshop(&self) -> &Workshop {
         &self.workshop
     }
+    pub fn into_parts(self) -> (Lock, Registry, Catalog, Workshop) {
+        (self.lock, self.registry, self.catalog, self.workshop)
+    }
     pub fn into_workshop(self) -> Workshop {
         self.workshop
     }

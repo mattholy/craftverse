@@ -2,7 +2,7 @@
 use super::*;
 use serde_json::{Value, json};
 
-const EXPORT: &[u8] = include_bytes!("../../../../../tests/fixtures/workshop-v12.cvworld");
+const EXPORT: &[u8] = include_bytes!("../../../../tests/fixtures/workshop-v12.cvworld");
 
 fn frame<'a>(bytes: &mut &'a [u8]) -> &'a str {
     let (len, rest) = bytes.split_at(4);

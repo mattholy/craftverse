@@ -89,7 +89,7 @@ print((zipfile.ZipFile(p).read("build.json") if p.endswith(".zip") else tarfile.
     sha,
     items: entries,
     site,
-    compatibility: { engineABI: 1, sdk: 'draft-1', world: 'probe only' },
+    compatibility: { engineABI: 2, sdk: 'draft-1', world: 'probe only' },
   }
   const read = (file) => observed.get(file)
   assert.throws(() => verify(draft, manifest, read, 'production'))

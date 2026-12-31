@@ -162,6 +162,9 @@ pub(super) fn surface(m: Material) -> usize {
 impl Play {
     /// Admit at most one generation job per animation frame.
     pub fn stream(&mut self) -> bool {
+        if self.epoch == 0 {
+            return false;
+        }
         self.follow(self.actor.body.origin().0.into());
         let Some(ticket) = self.window.jobs.dispatch() else {
             return false;
@@ -190,6 +193,12 @@ impl Play {
         .to_vec()
     }
     pub fn close(&mut self) -> Vec<u32> {
+        self.epoch = 0;
+        self.clear_window()
+    }
+}
+impl Play {
+    pub(super) fn clear_window(&mut self) -> Vec<u32> {
         self.window.jobs.update(0, None).unwrap();
         for pos in self.loaded.clone() {
             self.unload(pos);
@@ -207,7 +216,7 @@ fn reversal_cancels_queued_work_and_releases_every_reservation() {
     let start = p.actor.body;
     let Block([x, y, z]) = start.origin().0;
     for offset in [16, 64, 128, -128, 0] {
-        p.actor.body = body(Block([x + offset, y + 64, z]));
+        p.actor.body = p.game.actor.body(Block([x + offset, y + 64, z])).unwrap();
         assert!(p.stream());
         assert!(p.pressure()[3] <= COUNT as u32 * VOLUME as u32 * 4);
     }

@@ -163,6 +163,8 @@ name = "craftverse-headless"
 version = "0.1.0"
 dependencies = [
  "craftverse-engine",
+ "craftverse-session",
+ "serde_json",
 ]
 
 [[package]]
@@ -170,8 +172,8 @@ name = "craftverse-renderer"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "craftverse-content",
  "craftverse-engine",
+ "craftverse-session",
  "js-sys",
  "serde",
  "serde_json",
@@ -186,6 +188,17 @@ name = "craftverse-server"
 version = "0.1.0"
 dependencies = [
  "craftverse-engine",
+]
+
+[[package]]
+name = "craftverse-session"
+version = "0.1.0"
+dependencies = [
+ "craftverse-content",
+ "craftverse-engine",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

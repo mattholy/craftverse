@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     stage = Path(tmp) / "stage"
     stage.mkdir()
     if sdk:
-        for entry in ["AGENTS.md", "README.md", "workshop.md", "validate.py", "validate_ui.py"]:
+        for entry in ["AGENTS.md", "README.md", "workshop.md", "game.md", "validate.py", "validate_ui.py"]:
             shutil.copy(root / "mod_sdk" / entry, stage)
         (stage / "examples").mkdir(exist_ok=True)
         shutil.copy(root / "mod_sdk/examples/manifests.json", stage / "examples")

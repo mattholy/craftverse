@@ -13,6 +13,7 @@ function frame(value: string) {
   return bytes
 }
 export type Mode = 'migration' | 'share'
+import { openPlay } from './games'
 import { pinned, portableLabel, type Dependency } from './pins'
 export type { Dependency } from './pins'
 
@@ -96,7 +97,7 @@ export async function* frames(
   let transferred: string | undefined
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
-  const host = gpu.Play.spawn(BigInt(world.seed), world.mode === 'creative', !!world.peak)
+  const host = openPlay(gpu, world)
   const records: Record<string, string> = {}
   try {
     if (save.revision && host.recipe() !== save.recipe) throw new Error('cv:dependency')

@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import Ajv from 'ajv/dist/2020.js'
 import standaloneCode from 'ajv/dist/standalone/index.js'
 import vue from '@vitejs/plugin-vue'
+import { library } from './library.ts'
 import { defineConfig } from 'vite'
 
 const base = process.env.CV_BASE ?? '/'
@@ -55,6 +56,9 @@ export default defineConfig({
   ],
   build: { assetsInlineLimit: 0 },
   define: {
+    __GAMES__: JSON.stringify(
+      library(resolve(import.meta.dirname, '../..'), process.env.CV_GAME_CONFIG),
+    ),
     __SHA__: JSON.stringify(sha),
     __DIRTY__: process.env.CV_DIRTY === 'true',
     __BUILD__: JSON.stringify(version),

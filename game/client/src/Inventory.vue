@@ -16,6 +16,7 @@ const props = defineProps<{
   usingPad: boolean
 }>()
 const emit = defineEmits<{ change: []; close: []; choose: [id: number] }>()
+const epoch = props.host.epoch()
 const read = (): View => JSON.parse(props.host.inventory_view())
 const view = shallowRef(read())
 const kiln = computed(() => view.value.items.workshop.kiln)
@@ -71,7 +72,7 @@ function description(stack: Stack | null) {
     : t('bag.tool', { ...params, value: stack.durability })
 }
 function run(action: unknown) {
-  blocked.value = !props.host.inventory_action(JSON.stringify(action))
+  blocked.value = props.host.command(epoch, JSON.stringify(action)) !== 'ok'
   source.value = undefined
   if (!blocked.value) {
     view.value = read()

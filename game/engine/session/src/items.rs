@@ -38,7 +38,7 @@ impl Rules {
     }
 }
 
-// TODO(CV-02): Only saves predating processing lack the legacy two-slot field.
+// Only saves predating processing lack the legacy two-slot field.
 fn legacy_machine() -> Machine {
     Machine {
         slots: vec![None, None],
@@ -258,6 +258,9 @@ impl Play {
         .to_string()
     }
     pub fn inventory_action(&mut self, json: &str) -> bool {
+        if self.epoch == 0 {
+            return false;
+        }
         let Ok(action) = serde_json::from_str(json) else {
             return false;
         };
@@ -419,20 +422,20 @@ mod tests {
         let create = || {
             let mut world = Active::default();
             let pack = Package {
-                manifest: include_str!("../../../../../mod_sdk/examples/salt-brick/manifest.json"),
+                manifest: include_str!("../../../../mod_sdk/examples/salt-brick/manifest.json"),
                 source: "file:coast",
                 digest: "coast-v1",
                 files: &[
                     Source {
                         path: "data/blocks/salt_brick.json",
                         json: include_str!(
-                            "../../../../../mod_sdk/examples/salt-brick/data/blocks/salt_brick.json"
+                            "../../../../mod_sdk/examples/salt-brick/data/blocks/salt_brick.json"
                         ),
                     },
                     Source {
                         path: "data/workshop.json",
                         json: include_str!(
-                            "../../../../../mod_sdk/examples/salt-brick/data/workshop.json"
+                            "../../../../mod_sdk/examples/salt-brick/data/workshop.json"
                         ),
                     },
                 ],
@@ -440,7 +443,9 @@ mod tests {
             world
                 .activate(&[pack], &BTreeMap::from([("coast".into(), "*".into())]))
                 .unwrap();
-            Play::with_workshop(42, false, false, world.into_workshop(), "coast:starter").unwrap()
+            let mut p = Play::new(42, false);
+            (p.rules, p.items) = Rules::open(world.into_workshop(), "coast:starter").unwrap();
+            p
         };
         let mut p = create();
         let old = p.items();

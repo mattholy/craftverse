@@ -149,3 +149,5 @@ cp -R examples/trail my-ui
 ### 资源包主题
 
 `resource` 包可提供 `ui/theme.json`。只允许 `format` 和非空的 `tokens`，文件上限 4 KiB。颜色用六位十六进制 RGB。背景 `surface` 和格子 `slot` 每个通道取 00 至 4F，强调色 `accent` 每通道取 A0 至 FF，圆角 `radius` 为 0 至 8 的整数像素。按从低到高的优先级逐项覆盖，未声明的值继承前一层。非法主题整层跳过。样式只影响工坊及游玩 HUD，身份和宿主提示使用原样式。
+
+可玩世界的根包声明见 [game.md](game.md)。

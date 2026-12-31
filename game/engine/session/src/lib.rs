@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use wasm_bindgen::prelude::*;
 
 mod checkpoint;
+mod config;
 mod items;
 mod landmarks;
 #[cfg(test)]
@@ -32,19 +33,21 @@ const PALETTE: [(&str, u32); 11] = [
     ("water", 0x397fae),
 ];
 const WATER: usize = 10;
-// TODO(CV-03): Move spawn, actor defaults and edit policy into the shared world session.
-const HALF: i32 = 307;
-fn body(feet: Block) -> Aabb {
-    Aabb::new(
-        feet,
-        [512 - HALF, 0, 512 - HALF],
-        [2 * HALF, 1843, 2 * HALF],
-    )
-    .unwrap()
-}
+use config::Game;
+use craftverse_engine::{
+    packs::{Active, Lock},
+    terrain::dimensions::Catalog,
+};
+static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    game: Game,
+    lock: Lock,
+    registry: Registry,
+    catalog: Catalog,
+    instance: StableId,
+    epoch: u32,
     rules: items::Rules,
     items: items::Items,
     light: craftverse_engine::lighting::Lighting,
@@ -66,26 +69,71 @@ pub struct Play {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
-    pub fn new(seed: u64, creative: bool) -> Self {
-        Self::spawn(seed, creative, false)
+    pub fn open(seed: u64, creative: bool, peak: bool, selection: &str) -> Option<Self> {
+        let (active, game) = serde_json::from_str::<config::Selection>(selection)
+            .ok()?
+            .load()?;
+        Self::start(seed, creative, peak, active, game)
     }
-    pub fn spawn(seed: u64, creative: bool, peak: bool) -> Self {
-        // TODO(CV-02): The legacy browser constructor selects the default pack until
-        // the session host supplies the world selection and start profile.
-        let (catalog, start) = craftverse_content::default_workshop();
-        Self::with_workshop(seed, creative, peak, catalog, start).expect("invalid workshop start")
+    pub fn epoch(&self) -> u32 {
+        self.epoch
+    }
+    pub fn package_lock(&self) -> String {
+        serde_json::to_string(&self.lock).unwrap()
+    }
+    pub fn counts(&self) -> Vec<u32> {
+        vec![
+            self.registry.palette(&[]).unwrap().0.names().len() as u32,
+            self.catalog.biomes().count() as u32,
+        ]
+    }
+    pub fn instance(&self) -> String {
+        self.instance.as_str().into()
+    }
+    pub fn command(&mut self, epoch: u32, action: &str) -> String {
+        if epoch == 0 || epoch != self.epoch {
+            return "stale".into();
+        }
+        if self.inventory_action(action) {
+            "ok"
+        } else {
+            "rejected"
+        }
+        .into()
     }
 }
-
+#[cfg(test)]
 impl Play {
-    fn with_workshop(
-        seed: u64,
-        creative: bool,
-        peak: bool,
-        catalog: craftverse_engine::workshop::Workshop,
-        start: &str,
-    ) -> Option<Self> {
-        let (rules, items) = items::Rules::open(catalog, start)?;
+    fn new(seed: u64, creative: bool) -> Self {
+        Self::spawn(seed, creative, false)
+    }
+    fn spawn(seed: u64, creative: bool, peak: bool) -> Self {
+        let mut active = Active::default();
+        active
+            .activate(
+                &[craftverse_content::official_package("fixture")],
+                &BTreeMap::from([("craftverse".into(), "*".into())]),
+            )
+            .unwrap();
+        Self::start(
+            seed,
+            creative,
+            peak,
+            active,
+            serde_json::from_str(include_str!("../../../content/game.json")).unwrap(),
+        )
+        .unwrap()
+    }
+}
+impl Play {
+    fn start(seed: u64, creative: bool, peak: bool, active: Active, game: Game) -> Option<Self> {
+        if !game.validate(creative) {
+            return None;
+        }
+        let (lock, registry, catalog, book) = active.into_parts();
+        let template = catalog.template(game.template.as_str())?;
+        let instance = template.start.clone();
+        let (rules, items) = items::Rules::open(book, game.start.as_str())?;
         let generator = Generator::new(seed);
         let (x, z) = (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
@@ -101,13 +149,31 @@ impl Play {
             [x, z]
         };
         let c = generator.column(x, z);
-        let feet = Block([x, c.water.unwrap_or(c.height) + 1, z]);
+        let feet = if game.spawn == "template" {
+            Block(template.spawn?)
+        } else {
+            Block([x, c.water.unwrap_or(c.height) + 1, z])
+        };
+        if feet.0.iter().any(|n| n.unsigned_abs() >= 1 << 29) {
+            return None;
+        }
         let names =
             PALETTE.map(|(name, _)| StableId::try_from(format!("craftverse:{name}")).unwrap());
         let ids = Registry::default().palette(&names).unwrap().1;
         let mut shapes = Shapes::default();
         shapes.bind(ids[WATER], Shape::Empty);
         let mut host = Self {
+            lock,
+            registry,
+            catalog,
+            instance,
+            epoch: NEXT
+                .try_update(
+                    std::sync::atomic::Ordering::Relaxed,
+                    std::sync::atomic::Ordering::Relaxed,
+                    |v| v.checked_add(1),
+                )
+                .ok()?,
             rules,
             items,
             home: feet.into(),
@@ -121,10 +187,11 @@ impl Play {
             ids,
             shapes,
             actor: Actor {
-                body: body(feet),
-                eye_height: 1659,
-                reach: 6.,
+                body: game.actor.body(feet)?,
+                eye_height: game.actor.eye,
+                reach: game.actor.reach,
             },
+            game,
             creative,
             flying: false,
             grounded: true,
@@ -142,11 +209,15 @@ impl Play {
     }
     pub fn eye(&self) -> Vec<f32> {
         let (base, offset) = self.actor.body.origin();
-        [HALF, self.actor.eye_height, HALF]
-            .into_iter()
-            .enumerate()
-            .map(|(i, d)| base.0[i] as f32 + (offset[i] + d) as f32 / UNIT as f32)
-            .collect()
+        [
+            self.game.actor.half,
+            self.actor.eye_height,
+            self.game.actor.half,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, d)| base.0[i] as f32 + (offset[i] + d) as f32 / UNIT as f32)
+        .collect()
     }
     pub fn target(&self, yaw: f32, pitch: f32) -> Vec<f32> {
         self.pick(yaw, pitch).map_or_else(Vec::new, |h| {
@@ -160,7 +231,12 @@ impl Play {
     }
 
     pub fn edit(&mut self, yaw: f32, pitch: f32, place: bool, index: usize) -> bool {
-        if !self.creative || index >= WATER {
+        if self.epoch == 0
+            || !yaw.is_finite()
+            || !pitch.is_finite()
+            || !self.creative
+            || index >= WATER
+        {
             return false;
         }
         let Some(hit) = self.pick(yaw, pitch) else {
@@ -235,6 +311,9 @@ impl Play {
         descend: bool,
         toggle: bool,
     ) -> bool {
+        if self.epoch == 0 || ![yaw, right, forward].into_iter().all(f32::is_finite) {
+            return false;
+        }
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if toggle && self.creative {
             self.flying = !self.flying;
@@ -338,7 +417,7 @@ mod tests {
     fn wall_corner_and_water_edge() {
         let mut p = Play::new(42, false);
         let Block([x, y, z]) = p.actor.body.origin().0;
-        p.actor.body = body(Block([x, y + 10, z]));
+        p.actor.body = p.game.actor.body(Block([x, y + 10, z])).unwrap();
         for dx in 0..=3 {
             for dz in 0..=3 {
                 p.world
@@ -373,7 +452,7 @@ mod tests {
         let y = y + 20;
         let wall = Block([edge, y, z]);
         p.world.set(wall, Some(p.voxel(1))).unwrap();
-        p.actor.body = body(Block([edge - 3, y - 1, z]));
+        p.actor.body = p.game.actor.body(Block([edge - 3, y - 1, z])).unwrap();
         assert_eq!(p.pick(0., 0.).unwrap().block, wall);
         for x in [edge - 1, edge - 2] {
             assert!(p.edit(0., 0., true, 7));

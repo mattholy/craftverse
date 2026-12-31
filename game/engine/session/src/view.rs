@@ -423,7 +423,7 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
         far: 4096.,
     };
     let move_away = |p: &mut Play| {
-        p.actor.body = body(Block([x + SIDE * 3, y + 42, z]));
+        p.actor.body = p.game.actor.body(Block([x + SIDE * 3, y + 42, z])).unwrap();
         p.stream();
         let frame = p.frame(look(p), 1080);
         frame
@@ -438,7 +438,7 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
         p.frame(look(&p), 1080);
     }
     for i in 0..20 {
-        p.actor.body = body(Block([x, y + i + 2, z]));
+        p.actor.body = p.game.actor.body(Block([x, y + i + 2, z])).unwrap();
         assert!(p.edit(0., -1.56, true, 8));
         let frame = p.frame(look(&p), 1080);
         assert!(frame.upload.iter().any(|(k, _)| matches!(k, Key::Near(_))));
@@ -454,7 +454,7 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
     while p.stream() {}
     check(&p);
     for i in (0..20).rev() {
-        p.actor.body = body(Block([x, y + i + 2, z]));
+        p.actor.body = p.game.actor.body(Block([x, y + i + 2, z])).unwrap();
         assert!(p.edit(0., -1.56, false, 8));
         p.frame(look(&p), 1080);
     }

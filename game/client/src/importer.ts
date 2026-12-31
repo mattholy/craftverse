@@ -1,3 +1,4 @@
+import { openPlay } from './games'
 import { pinned } from './pins'
 import url from './generated/gpu_bg.wasm?url'
 import official from '../../content/world.json?raw'
@@ -41,7 +42,7 @@ export async function importWorld(file: File, migrate: boolean) {
   const target = { ...world, id: migrate ? world.id : crypto.randomUUID() }
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
-  const host = gpu.Play.spawn(BigInt(world.seed), world.mode === 'creative', !!world.peak)
+  const host = openPlay(gpu, world)
   async function* records(check: boolean): AsyncGenerator<[string, string]> {
     const input = reader(file)
     await input.next()

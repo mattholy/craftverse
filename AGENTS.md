@@ -19,7 +19,7 @@ Craftverse Engine 是面向浏览器的通用体素游戏引擎，用 Rust 和 W
 版本是钉死的，换版本会破坏构建与 CI：
 
 - Node.js **24.24.0**（`.node-version`）、pnpm **10.34.10**（`corepack enable`）、Rust **1.101.0** + `wasm32-unknown-unknown`（`rust-toolchain.toml` 自动安装）。
-- JS 只有一个包：pnpm workspace 仅含 `game/client`（`@craftverse/client`）。Rust workspace 见根 `Cargo.toml`：`craftverse-engine`、`craftverse-simulation`、`craftverse-headless`、`craftverse-renderer`、`craftverse-content`、`craftverse-wasm-bindings`、`craftverse-server`。
+- JS 只有一个包：pnpm workspace 仅含 `game/client`（`@craftverse/client`）。Rust workspace 见根 `Cargo.toml`：`craftverse-engine`、`craftverse-simulation`、`craftverse-headless`、`craftverse-session`、`craftverse-renderer`、`craftverse-content`、`craftverse-wasm-bindings`、`craftverse-server`。
 - 依赖安装用 `pnpm install --frozen-lockfile`。要提交 `Cargo.lock` 与 `pnpm-lock.yaml`，不提交构建输出、生成绑定与本地凭据（`.cv-builds/`、`game/client/src/generated/`、`dist/` 均已忽略）。
 
 ## 常用命令
@@ -43,7 +43,7 @@ Craftverse Engine 是面向浏览器的通用体素游戏引擎，用 Rust 和 W
 ## 容易踩的坑
 
 - `game/client/src/generated/` 是 `pnpm wasm`/`pnpm dev` 产物，不要手改或提交；改了 Rust 导出后必须重跑 `pnpm dev`，否则浏览器加载的是旧绑定。
-- WASM ABI 固定为 `cv_abi() == 1`（见 `game/engine/src/browser.rs` 与 `scripts/wasm.mjs`）。改动导出签名或内存约定时，**同步升级两端 ABI 号**并一起发布。
+- WASM ABI 固定为 `cv_abi() == 2`（见 `game/engine/src/browser.rs` 与 `scripts/wasm.mjs`）。改动导出签名或内存约定时，**同步升级两端 ABI 号**并一起发布。
 - 子路径部署用 `CV_BASE=/craftverse/ pnpm build` 再 `CV_BASE=/craftverse/ pnpm preview`；冒烟已覆盖两个 base，不要只测 `/`。诊断深链接 `/#/diagnostics`。
 - CI（`.github/workflows/ci.yml`）分 js / rust / wasm / docs 四个只读作业，与本地 `pnpm check:<x>` 对齐；`docs/development.md` 记录开发产物归档（`CV_ARCHIVE=1`、`CV_VERSION`、`GITHUB_SHA`）与 Pages 演练（`pnpm test:pages`）的约定。
 - 示例 Mod 通过 `pnpm check:docs` 只是静态校验通过，**不代表游戏内可加载**（内置 UI 示例已接入，玩家自行安装外部包尚未开放）。

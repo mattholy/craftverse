@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { openPlay } from './games'
+
 import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
@@ -311,11 +313,7 @@ async function load() {
     if (signal.aborted) return next.free()
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
-    host = gpu.Play.spawn(
-      BigInt(props.world.seed),
-      props.world.mode === 'creative',
-      !!props.world.peak,
-    )
+    host = openPlay(gpu, props.world)
     const saved = await restore(host, props.world, player, storage.dir, storage.save, signal)
     signal.throwIfAborted()
     if (saved) {
