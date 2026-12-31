@@ -42,13 +42,12 @@ test('cold offline navigation can create, edit, save and reopen', async ({
   await cold.getByText('新建世界').click()
   await cold.getByLabel('种子').fill('42')
   await cold.getByText('创建', { exact: true }).click()
-  const enter = async () => {
-    await cold.getByText('进入', { exact: true }).click()
+  const waitForWorld = async () => {
     await expect(cold.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
   }
-  await enter()
+  await waitForWorld()
   const canvas = cold.locator('canvas')
   await canvas.click()
   await cold.mouse.click(640, 360, { button: 'right' })
@@ -60,7 +59,8 @@ test('cold offline navigation can create, edit, save and reopen', async ({
   await expect(cold.locator('li')).toHaveCount(1)
   await cold.reload()
   await selectWorld(cold)
-  await enter()
+  await cold.getByText('进入', { exact: true }).click()
+  await waitForWorld()
   await expect(canvas).toHaveAttribute('data-target', hit)
 })
 
@@ -145,7 +145,6 @@ test('failed update keeps the old offline shell, then save before activation', a
     await openWorldList(page)
     await page.getByText('新建世界').click()
     await page.getByText('创建', { exact: true }).click()
-    await page.getByText('进入', { exact: true }).click()
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
@@ -160,12 +159,20 @@ test('failed update keeps the old offline shell, then save before activation', a
     })
     await page.getByText('有新版本 · 保存并更新').click({ timeout: 12000 })
     await expect(page.locator('body')).toHaveAttribute('data-release', 'two', { timeout: 15000 })
-    await expect(page.getByRole('button', { name: '角色管理 · （1）' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '角色管理，共 1 个角色' })).toBeVisible()
+    await expect(page.locator('.identity-link span')).toHaveText('1')
     const keys = await page.evaluate(() => globalThis.caches.keys())
     expect(keys).toContain('other-app')
     expect(keys).toContain('craftverse-pack-library')
     expect(keys.filter((k) => k.startsWith('craftverse-app:'))).toHaveLength(1)
     expect(keys.some((k) => k.endsWith(hash('two')))).toBe(true)
+    generation = 'three'
+    expect(await update()).toBe('installed')
+    const first = page.locator('.title-actions > button').first()
+    await expect(first).toHaveText('有新版本 · 立即更新')
+    await expect(first).toHaveClass(/positive/)
+    await first.click()
+    await expect(page.locator('body')).toHaveAttribute('data-release', 'three')
     await selectWorld(page)
     await page.getByText('进入', { exact: true }).click()
     await expect(page.locator('.hotbar strong')).toHaveText('荧石', { timeout: 15000 })

@@ -196,7 +196,9 @@ function recolor(kind: 'avatar' | 'skin') {
             <div class="character-actions">
               <button @click="open(id, 'export')">{{ t('identity.export') }}</button>
               <button @click="edit(id)">{{ t('identity.edit') }}</button>
-              <button class="remove" @click="open(id, 'remove')">{{ t('identity.remove') }}</button>
+              <button class="negative" @click="open(id, 'remove')">
+                {{ t('identity.remove') }}
+              </button>
             </div>
           </ProfileCard>
         </template>
@@ -263,19 +265,19 @@ function recolor(kind: 'avatar' | 'skin') {
           {{ t('identity.import') }}
         </button>
       </template>
-      <button v-if="draft" class="save" form="edit-character" :disabled="busy || mismatch">
+      <button v-if="draft" class="positive" form="edit-character" :disabled="busy || mismatch">
         {{ t('settings.save') }}
       </button>
       <button
         v-if="page === 'export' && target?.gpg"
-        class="save"
+        class="positive"
         form="export-character"
         :disabled="busy"
       >
         {{ t('identity.download') }}
       </button>
       <button data-back :disabled="busy" @click="back">{{ t('app.back') }}</button>
-      <button v-if="page === 'remove'" class="remove" :disabled="busy" @click="remove">
+      <button v-if="page === 'remove'" class="negative" :disabled="busy" @click="remove">
         {{ t('identity.confirmDelete') }}
       </button>
     </div>
@@ -367,24 +369,6 @@ function recolor(kind: 'avatar' | 'skin') {
 }
 .characters .preview small {
   margin: 0;
-}
-.characters :is(.save, .remove):enabled {
-  position: relative;
-  isolation: isolate;
-}
-.characters :is(.save, .remove):enabled::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--tint);
-  mix-blend-mode: overlay;
-}
-.characters .save {
-  --tint: #26ad13;
-}
-.characters .remove {
-  --tint: #ed2722;
 }
 @media (max-width: 580px) {
   .characters .appearance {

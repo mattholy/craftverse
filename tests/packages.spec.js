@@ -16,6 +16,9 @@ test.beforeEach(async ({ page }) => {
 async function enter(page, name, invalid = false) {
   await selectWorld(page, name)
   await page.getByText('进入', { exact: true }).click()
+  await waitForWorld(page, invalid)
+}
+async function waitForWorld(page, invalid = false) {
   if (invalid) {
     await expect(page.getByRole('alert')).toBeVisible()
     return
@@ -31,7 +34,7 @@ async function create(page, profile, invalid = false) {
   await page.getByLabel('世界名称').fill(profile)
   await page.getByLabel('种子').fill('42')
   await page.getByText('创建', { exact: true }).click()
-  await enter(page, profile, invalid)
+  await waitForWorld(page, invalid)
 }
 async function leave(page) {
   await page.getByRole('button', { name: /返回主菜单/ }).click()
@@ -210,7 +213,7 @@ test('shoal gathers with a tiered chisel, crafts and restores wear', async ({ pa
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
-  await enter(page, 'shoal')
+  await waitForWorld(page)
   const canvas = page.locator('canvas')
   await expect(page.locator('.vitals .health')).toContainText('生命')
   await expect(page.locator('.vitals .hunger')).toHaveCount(0)

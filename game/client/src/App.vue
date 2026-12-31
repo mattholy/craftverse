@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import './menu-controls.css'
-import UiPanel from './ui/UiPanel.vue'
-import { createUi } from './ui/host'
 import { useOffline } from './offline'
 import { t, msg, type Message } from './i18n'
 import {
@@ -37,7 +35,6 @@ const settings = ref(preferences())
 function updateSettings(next: typeof settings.value) {
   Object.assign(settings.value, next)
 }
-const ui = computed(() => createUi(settings.value.trail, null))
 const screen = ref<'home' | 'settings' | 'identity' | 'single' | 'multi'>('home')
 const category = ref<'mods' | 'access' | 'language'>()
 function options(section?: typeof category.value) {
@@ -168,10 +165,10 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     :class="{ reduced: settings.reduce }"
     :style="{ '--scale': settings.scale / 100 }"
   >
-    <aside v-if="waiting" class="update" aria-live="polite">
+    <aside v-if="world && waiting" class="update" aria-live="polite">
       <small v-if="blocked">{{ t('app.busy') }}</small>
       <button :disabled="switching" @click="apply">
-        {{ t(world ? 'app.saveUpdate' : 'app.update') }}
+        {{ t('app.saveUpdate') }}
       </button>
     </aside>
     <WorldSession
@@ -242,11 +239,20 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         <div v-else class="shelf home">
           <TitleMark />
           <div class="title-actions">
+            <button v-if="waiting" class="positive" :disabled="switching" @click="apply">
+              {{ t('app.update') }}
+            </button>
+            <small v-if="waiting && blocked" role="alert">{{ t('app.busy') }}</small>
             <button @click="screen = 'single'">{{ t('menu.local') }}</button>
             <button @click="screen = 'multi'">{{ t('menu.multi') }}</button>
             <button @click="options('mods')">{{ t('settings.mods') }}</button>
-            <button class="identity-link" @click="screen = 'identity'">
-              {{ characters ? t('identity.manage', { count: characters }) : t('identity.login') }}
+            <button
+              class="identity-link"
+              :aria-label="characters ? t('identity.manage', { count: characters }) : undefined"
+              @click="screen = 'identity'"
+            >
+              {{ t(characters ? 'identity.title' : 'identity.login') }}
+              <span v-if="characters" aria-hidden="true">{{ characters }}</span>
             </button>
             <div class="shortcuts">
               <button
@@ -270,10 +276,6 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
               <button @click="options()">{{ t('menu.options') }}</button>
               <button @click="unavailable('menu.quit')">{{ t('menu.quit') }}</button>
             </div>
-            <template v-if="state === 'ready' && !panelActive">
-              <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
-              <UiPanel v-for="item in ui.registry.list('menu')" :key="item.id" :panel="item" />
-            </template>
           </div>
         </div>
       </section>
@@ -536,6 +538,23 @@ h2 {
   margin: 0 auto 16px;
   display: grid;
   gap: calc(4 * var(--unit));
+}
+.title-actions:has(> .positive) {
+  margin-top: calc(-24 * var(--unit));
+}
+.identity-link {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.identity-link::before {
+  content: '';
+}
+.identity-link span {
+  justify-self: end;
+  padding: 0 0.5em;
+  color: #ffdf87;
+  font: bold 0.95em monospace;
 }
 .shortcuts,
 .last-row {

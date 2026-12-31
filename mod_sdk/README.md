@@ -133,7 +133,7 @@ cp -R examples/trail my-ui
 
 | target | 展示位置 | 行囊助手获准使用的能力 |
 | --- | --- | --- |
-| `menu` | 主菜单世界列表就绪后 | 说明文字，离开列表时移除 |
+| `menu` | 保留注册，当前客户端不在主菜单展示 | 说明文字 |
 | `hud` | 游玩时右上角，随暂停或 F1 隐藏 | `capacity` 读取背包已用格数百分比，禁止按钮和物品格 |
 | `inventory` | 物品栏 | `backpack` 显示原背包的物品格 |
 | `container` | 容器扩展区域 | `toggle` 展开或收起示例的 `details` 提示 |

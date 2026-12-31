@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watchEffect } from 'vue'
 import { failure, type Message, t } from './i18n'
 import WorldImport from './WorldImport.vue'
 import WorldTools from './WorldTools.vue'
@@ -85,6 +85,17 @@ async function close(id?: string) {
   page.value?.focus()
 }
 const gpu = ref<'checking' | 'available' | 'missing'>('checking')
+// A keyboard or controller can submit before the adapter check finishes.
+// Keep the form mounted and locked until the new world can open.
+const pending = shallowRef<World>()
+watchEffect(() => {
+  const world = pending.value
+  if (!world) return
+  if (world.folder || gpu.value === 'missing') void close(world.id)
+  else if (props.ready && gpu.value === 'available') enter(world)
+  else return
+  pending.value = undefined
+})
 let attempt = 0
 let timer = 0
 async function check() {
@@ -129,7 +140,14 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <CreateWorld v-if="creating" @close="close" />
+  <CreateWorld
+    v-if="creating"
+    :worlds="worlds"
+    :checking="!ready || gpu === 'checking'"
+    :missing="gpu === 'missing'"
+    @created="pending = $event"
+    @close="close"
+  />
   <WorldImport v-else-if="importing" @close="close" />
   <WorldTools v-else-if="selected" :world="selected" @close="close()" />
   <div v-else class="shelf browser-menu" ref="page" tabindex="-1" @keydown.esc="emit('close')">

@@ -133,8 +133,6 @@ test('stream settles, releases on exit and cancels a second world during admissi
   await page.getByText('新建世界').click()
   await page.getByLabel('世界名称').fill('Second')
   await page.getByText('创建', { exact: true }).click()
-  await selectWorld(page, 'Second')
-  await page.getByText('进入', { exact: true }).click()
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await expect
     .poll(() => page.evaluate(() => globalThis.released))

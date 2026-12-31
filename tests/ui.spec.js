@@ -72,7 +72,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await page.getByText('模组').click()
   await trail.check()
   await done(page)
-  await expect(welcome).toContainText('每行显示五格')
+  await expect(welcome).toHaveCount(0)
   await page.getByRole('button', { name: '登录' }).click()
   await expect(welcome).toHaveCount(0)
   await start(page)

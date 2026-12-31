@@ -31,8 +31,6 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).press('Enter')
-  await expect(page.getByRole('button', { name: '进入' })).toBeEnabled({ timeout: 15000 })
-  await page.getByRole('button', { name: '进入' }).press('Enter')
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
@@ -69,7 +67,6 @@ test('presets only resize render buffers and F3 separates frames and callbacks',
   await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByText('创建', { exact: true }).click()
-  await page.getByRole('button', { name: '进入' }).click()
   const el = page.locator('canvas')
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,

@@ -139,3 +139,22 @@ html[data-local-pack] .client .shelf input[type='checkbox']:checked::after {
 .client progress::-webkit-progress-value {
   background: #8cc64a;
 }
+
+.client button:is(.positive, .negative):enabled {
+  position: relative;
+  isolation: isolate;
+}
+.client button:is(.positive, .negative):enabled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--tint);
+  mix-blend-mode: overlay;
+}
+.client button.positive {
+  --tint: #26ad13;
+}
+.client button.negative {
+  --tint: #ed2722;
+}

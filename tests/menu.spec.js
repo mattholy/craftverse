@@ -34,32 +34,91 @@ test('storage denial has an independent retry', async ({ page }) => {
   await page.getByRole('button', { name: '重新读取' }).click()
   await expect(page.locator('.shelf')).toContainText('还没有本地世界')
 })
-test('validates 64-bit seeds and never overwrites a normalized name', async ({ page }) => {
+test('text seeds, normalized names and direct entry survive reloading', async ({ page }) => {
+  test.setTimeout(60000)
   await page.goto('./')
-  await openWorldList(page)
-  await page.getByText('新建世界').click()
-  await page.getByLabel('世界名称').fill('West')
-  await page.getByLabel('种子').fill('18446744073709551616')
-  await page.getByText('创建', { exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('种子')
-  await page.getByLabel('种子').fill('18446744073709551615')
-  await page.getByLabel('模式').selectOption('survival')
-  await page.getByLabel('从夜晚开始').check()
-  await page.getByText('创建', { exact: true }).click()
-  await expect(page.locator('li')).toContainText('生存')
+  const create = page.getByRole('button', { name: '创建', exact: true })
+  for (const [name, actual, seed] of [
+    ['West', 'West', '18446744073709551615'],
+    [' west ', 'west-2', 'hello'],
+    ['Ｗest', 'Ｗest-3', '🌲'.repeat(127)],
+  ]) {
+    await openWorldList(page)
+    await page.getByText('新建世界').click()
+    await page.getByLabel('世界名称').fill(name)
+    if (name !== actual) await expect(page.locator('fieldset')).toContainText(actual)
+    await page.getByLabel('种子').fill('山'.repeat(128))
+    await expect(create).toBeDisabled()
+    await expect(page.getByRole('alert')).toContainText('127')
+    await page.getByLabel('种子').fill(seed)
+    await page.getByLabel('模式').selectOption('survival')
+    await page.getByLabel('从夜晚开始').check()
+    await create.click()
+    await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+      timeout: 15000,
+    })
+    await page.getByRole('button', { name: /返回主菜单/ }).click()
+    await expect(page.locator('.home')).toBeVisible()
+  }
   await page.reload()
   await openWorldList(page)
-  await page.getByText('新建世界').click()
-  await page.getByLabel('世界名称').fill(' west ')
-  await page.getByText('创建', { exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('同名')
-  await page.getByText('取消').click()
-  await expect(page.locator('li')).toContainText('18446744073709551615')
-  const files = await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory()
-    return Array.fromAsync(root.keys())
+  const rows = page.getByRole('listitem')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.filter({ has: page.getByText('West', { exact: true }) })).toContainText(
+    '18446744073709551615',
+  )
+  await expect(rows.filter({ hasText: 'west-2' })).toContainText('11831194018420276491')
+  await expect(rows.filter({ hasText: 'Ｗest-3' })).toContainText('生存')
+})
+test('keyboard creation waits for the adapter without reopening the list', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(() => {
+    const gpu = navigator.gpu
+    Object.defineProperty(navigator, 'gpu', {
+      configurable: true,
+      value: {
+        requestAdapter: () =>
+          new Promise((resolve) => {
+            globalThis.readyAdapter = () => {
+              delete navigator.gpu
+              resolve(gpu.requestAdapter())
+            }
+          }),
+      },
+    })
   })
-  expect(files).toHaveLength(1)
+  await openWorldList(page)
+  await page.getByText('新建世界').click()
+  const create = page.getByRole('button', { name: '创建', exact: true })
+  await create.press('Enter')
+  await expect(create).toBeDisabled()
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
+  await page.evaluate(() => globalThis.readyAdapter())
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+})
+test('two open forms reserve independent names at creation time', async ({ page, context }) => {
+  const other = await context.newPage()
+  await Promise.all(
+    [page, other].map(async (tab) => {
+      await tab.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+      await tab.goto('./')
+      await openWorldList(tab)
+      await tab.getByText('新建世界').click()
+      await tab.getByLabel('世界名称').fill('River')
+    }),
+  )
+  await Promise.all(
+    [page, other].map(async (tab) => {
+      await tab.getByText('创建', { exact: true }).click()
+      await expect(tab.getByRole('listitem').first()).toBeVisible()
+    }),
+  )
+  await page.reload()
+  await openWorldList(page)
+  await expect(page.getByRole('listitem')).toHaveText([/^River[^-]/, /^River-2/])
+  await other.close()
 })
 test('cancel a stalled resource then open, exit and reject a missing manifest', async ({
   page,
@@ -67,7 +126,6 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await page.goto('./')
   await openWorldList(page)
   await page.getByText('新建世界').click()
-  await page.getByText('创建', { exact: true }).click()
   let pending
   await page.route(
     '**/gpu_bg*.wasm',
@@ -77,7 +135,7 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
     { times: 1 },
   )
   const enter = page.getByRole('button', { name: '进入' })
-  await enter.click()
+  await page.getByText('创建', { exact: true }).click()
   await expect(page.getByRole('status')).toContainText('加载渲染资源')
   await expect.poll(() => !!pending).toBe(true)
   await page.getByText('取消').click()
@@ -157,9 +215,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await expect(page.getByText('新建世界')).toBeEnabled()
   await press(1)
   await expect(page.getByLabel('世界名称')).toBeVisible()
-  await press(1)
-  const enter = page.getByRole('button', { name: '进入' })
-  await expect(enter).toBeEnabled()
+  await expect(page.getByText('创建', { exact: true })).toBeEnabled()
   await press(1)
   const session = page.locator('.session')
   await expect(session).toHaveAttribute('data-stage', 'playing', { timeout: 12000 })

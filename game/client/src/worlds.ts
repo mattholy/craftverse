@@ -1,3 +1,4 @@
+import { availableName, nameKey, validSeed } from './world-input'
 import {
   digest,
   deleteSave,
@@ -29,9 +30,6 @@ const picker = (
 ).showDirectoryPicker
 export const pick =
   window.isSecureContext && typeof picker === 'function' ? picker.bind(window) : undefined
-export function validSeed(value: string) {
-  return /^\d{1,20}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn
-}
 type Folder = FileSystemDirectoryHandle & {
   queryPermission?: (options: { mode: 'read' | 'readwrite' }) => Promise<string>
 }
@@ -63,7 +61,7 @@ export async function reselect(world: World) {
   })
 }
 const catalogLock = 'craftverse-worlds'
-const key = (world: World) => world.name.normalize('NFKC').toLowerCase()
+const key = (world: World) => nameKey(world.name)
 export function valid(world: World) {
   return (
     world &&
@@ -121,7 +119,14 @@ export async function listWorlds() {
 }
 
 export async function create(world: World) {
-  return navigator.locks.request(catalogLock, () => add(world))
+  return navigator.locks.request(catalogLock, async () => {
+    // The list was reconciled on entry. Read it again inside the lock to include
+    // any worlds created in another tab while the form was open.
+    const indexed = await catalog<World[]>('worlds', 'readonly', (store) => store.getAll())
+    const next = { ...world, name: availableName(world.name, indexed) }
+    await add(next)
+    return next
+  })
 }
 async function add(world: World) {
   const folder = await root(world)

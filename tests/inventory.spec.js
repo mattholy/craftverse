@@ -206,7 +206,6 @@ test('optional processor pauses with inventory, resumes saved work and persists 
   await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByText('创建', { exact: true }).click()
-  await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
@@ -260,7 +259,6 @@ test('archived P08 survival has its own workshop without the creative catalog an
   await page.getByText('新建世界').click()
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
-  await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })

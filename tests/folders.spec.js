@@ -1,5 +1,9 @@
 import { openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
+// Exercise catalog management without starting a session or writing player records.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+})
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function choose(page) {
   await page.goto('./')

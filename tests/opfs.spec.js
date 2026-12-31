@@ -32,11 +32,14 @@ async function create(page, name, seed) {
   await page.getByLabel('世界名称').fill(name)
   await page.getByLabel('种子').fill(seed)
   await page.getByText('创建', { exact: true }).click()
-  await expect(page.locator('li').filter({ hasText: name })).toContainText(seed)
+  return waitForWorld(page)
 }
 async function enter(page, name) {
   await selectWorld(page, name)
   await page.getByText('进入', { exact: true }).click()
+  return waitForWorld(page)
+}
+async function waitForWorld(page) {
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
@@ -59,8 +62,7 @@ test('two edited worlds survive full browser restart', async ({ baseURL }) => {
   try {
     await session(profile.path, baseURL, async (page) => {
       for (const [name, seed] of worlds) {
-        await create(page, name, seed)
-        const canvas = await enter(page, name)
+        const canvas = await create(page, name, seed)
         await canvas.click()
         await page.keyboard.press('Space')
         await page.keyboard.press('Space')
@@ -98,8 +100,8 @@ test('rebuild OPFS catalog after deletion, isolate damaged files and repair stal
 }) => {
   await page.goto('./')
   await create(page, 'First', '1')
+  await leave(page)
   await create(page, 'Other', '2')
-  await enter(page, 'Other')
   await leave(page)
   await page.evaluate(async () => {
     await new Promise((resolve, reject) => {
@@ -150,7 +152,7 @@ test('a blocked worker cannot acknowledge an edit made during publication', asyn
   test.setTimeout(40000)
   await simulateLock(page)
   await page.goto('./')
-  await create(page, 'Delayed', '42')
+  const canvas = await create(page, 'Delayed', '42')
   await page.evaluate(async () => {
     const dir = await navigator.storage.getDirectory()
     const [name] = await Array.fromAsync(dir.keys())
@@ -165,7 +167,6 @@ test('a blocked worker cannot acknowledge an edit made during publication', asyn
       )
     })
   })
-  const canvas = await enter(page, 'Delayed')
   await canvas.click()
   await page.mouse.click(640, 360, { button: 'right' })
   await expect(canvas).toHaveAttribute('data-edits', '1')
@@ -194,8 +195,7 @@ test('a blocked worker cannot acknowledge an edit made during publication', asyn
 })
 test('failed exit stays paused and can retry in the current language', async ({ page }) => {
   await page.goto('./')
-  await create(page, 'Retry', '42')
-  const canvas = await enter(page, 'Retry')
+  const canvas = await create(page, 'Retry', '42')
   await page.getByRole('button', { name: '手动保存' }).click()
   await expect(page.locator('[data-save]')).toHaveText('已保存')
   await page.evaluate(async () => {
@@ -242,8 +242,7 @@ test('manual save restores both sides of a chunk seam, camera and custom hotbar'
   test.setTimeout(60000)
   await simulateLock(page)
   await page.goto('./')
-  await create(page, 'Seam', '42')
-  const canvas = await enter(page, 'Seam')
+  const canvas = await create(page, 'Seam', '42')
   await page.keyboard.press('8')
   await page.keyboard.press('e')
   await page.locator('.search-tab').click()
@@ -402,8 +401,7 @@ test('same seed, distinct live players and three official dimensions per OPFS wo
         if (worker.url().includes('save.worker')) workerUrl = worker.url()
       })
       for (const [slot, name] of names.entries()) {
-        await create(page, name, '42')
-        const canvas = await enter(page, name)
+        const canvas = await create(page, name, '42')
         const origin = await state(canvas)
         if (slot) expect(origin).toEqual(saved[0].origin)
         await canvas.click()
@@ -480,8 +478,7 @@ test('same-name local identities share edits but keep separate hotbars and posit
   }
   await button('登录').click()
   await identity()
-  await create(page, 'Shared', '42')
-  const first = await enter(page, 'Shared')
+  const first = await create(page, 'Shared', '42')
   const start = await state(first)
   await first.click()
   await page.keyboard.press('9')
@@ -497,7 +494,7 @@ test('same-name local identities share edits but keep separate hotbars and posit
   await page.keyboard.press('Escape')
   const saved = await state(first)
   await leave(page)
-  const menu = page.getByRole('button', { name: /角色管理 · / })
+  const menu = page.getByRole('button', { name: /角色管理/ })
   await menu.click()
   await identity()
   const second = await enter(page, 'Shared')
@@ -521,7 +518,6 @@ test('same-name local identities share edits but keep separate hotbars and posit
 test('a second tab cannot write until the first disappears', async ({ page, context }) => {
   await page.goto('./')
   await create(page, 'Lease', '42')
-  await enter(page, 'Lease')
   const other = await context.newPage()
   await other.goto('./')
   await selectWorld(other)
@@ -706,8 +702,7 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   })
   await simulateLock(page)
   await page.goto('./')
-  await create(page, 'Carry', '42')
-  const canvas = await enter(page, 'Carry')
+  const canvas = await create(page, 'Carry', '42')
   await page.keyboard.press('9')
   await canvas.click()
   await page.mouse.click(640, 360, { button: 'right' })
@@ -780,7 +775,6 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   await expect(page.locator('.card[data-current=true]')).toContainText('SecretProfile')
   await button('返回').click()
   await create(page, 'Public', '42')
-  await enter(page, 'Public')
   await page.keyboard.press('9')
   await leave(page)
   const original = await header(page, 'Public')
@@ -810,7 +804,6 @@ test('missing package never rewrites a world and restoring its lock recovers it'
 }) => {
   await page.goto('./')
   await create(page, 'Locked', '42')
-  await enter(page, 'Locked')
   await leave(page)
   const original = await header(page, 'Locked')
   const save = async (data) =>

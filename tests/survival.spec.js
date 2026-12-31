@@ -18,13 +18,12 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
-  async function enter() {
-    await page.getByRole('button', { name: '进入' }).click()
+  async function waitForWorld() {
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
   }
-  await enter()
+  await waitForWorld()
   const canvas = page.locator('canvas')
   const bag = page.locator('.backpack .cell')
   const grid = page.locator('.grid .cell')
@@ -90,7 +89,8 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(page.getByText('单人游戏')).toBeVisible()
   await page.reload()
   await selectWorld(page)
-  await enter()
+  await page.getByRole('button', { name: '进入' }).click()
+  await waitForWorld()
   await expect(canvas).toHaveAttribute('data-target', roof)
   await expect.poll(height).toBeCloseTo(start - 3, 2)
   await expect(page.locator('.vitals')).toContainText('已领取成长奖励')

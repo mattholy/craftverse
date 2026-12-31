@@ -26,6 +26,12 @@ test('local menu and inventory use the pack including non-placeable items', asyn
   await openWorldList(page)
   await textured(page.getByRole('searchbox'), 'borderImageSource')
   await textured(page.locator('.entries'))
+  await page.getByText('新建世界').click()
+  await textured(page.locator('.entries'))
+  await textured(page.getByLabel('种子'), 'borderImageSource')
+  await textured(page.getByLabel('从夜晚开始'))
+  await textured(page.getByText('创建', { exact: true }), 'borderImageSource')
+  await page.getByText('取消').click()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '选项…', exact: true }).click()
   await textured(page.getByRole('button', { name: '完成', exact: true }), 'borderImageSource')
@@ -92,7 +98,6 @@ test('survival uses the pack for slots, skin and interactive recipes', async ({ 
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
-  await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })

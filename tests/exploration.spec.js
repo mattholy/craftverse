@@ -88,15 +88,14 @@ test('night start advances to dawn and reopening keeps the new clock', async ({ 
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('从夜晚开始').check()
   await page.getByText('创建', { exact: true }).click()
-  async function openWorld() {
-    await page.getByRole('button', { name: '进入' }).click()
+  async function waitForWorld() {
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
     await page.keyboard.press('Escape')
     await page.locator('.world-actions summary').click()
   }
-  await openWorld()
+  await waitForWorld()
   await expect(page.locator('.world-actions')).toContainText('夜晚')
   await page.getByRole('button', { name: '休息到日出' }).click()
   await expect(page.locator('.world-actions')).toContainText('白天')
@@ -104,6 +103,7 @@ test('night start advances to dawn and reopening keeps the new clock', async ({ 
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
   await selectWorld(page)
-  await openWorld()
+  await page.getByRole('button', { name: '进入' }).click()
+  await waitForWorld()
   await expect(page.locator('.world-actions')).toContainText('白天')
 })

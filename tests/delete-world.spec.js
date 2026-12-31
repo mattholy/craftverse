@@ -3,6 +3,10 @@ import { expect, test } from '@playwright/test'
 
 test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
 
+// Exercise catalog management without starting a session or writing player records.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+})
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function create(page, name, external = false) {
   await button(page, '新建世界').click()

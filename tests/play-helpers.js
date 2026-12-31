@@ -17,8 +17,6 @@ export async function start(page, peak = false) {
   await page.getByLabel('种子').fill(peak ? '0' : '42')
   if (peak) await page.getByLabel('优先在山峰出生').check()
   await page.getByText('创建', { exact: true }).click()
-  await expect(page.getByRole('button', { name: '进入' })).toBeEnabled({ timeout: 15000 })
-  await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
