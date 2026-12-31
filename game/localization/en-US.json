@@ -14,7 +14,10 @@
     "failed": "Startup failed",
     "retrying": "Retrying",
     "probe": "{build} · Worker #{id}",
-    "noWorker": "{build} · Worker unavailable"
+    "noWorker": "{build} · Worker unavailable",
+    "update": "Update available · Restart",
+    "saveUpdate": "Update available · Save and restart",
+    "busy": "Update pending. Close other tabs for this site and retry."
   },
   "benchmark": {
     "title": "Valley benchmark",

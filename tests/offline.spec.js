@@ -59,3 +59,93 @@ test('cold offline navigation can create, edit, save and reopen', async ({
   await enter()
   await expect(canvas).toHaveAttribute('data-target', hit)
 })
+
+test('failed update keeps the old offline shell, then save before activation', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  const { createServer } = await import('node:http')
+  const { once } = await import('node:events')
+  const base = new URL(baseURL).pathname
+  const manifest = await (await fetch(baseURL + 'offline.json')).json()
+  const worker = await (await fetch(baseURL + 'sw.js')).text()
+  const html = await (await fetch(baseURL)).text()
+  let generation = 'one'
+  const server = createServer(async (req, res) => {
+    const path = req.url.slice(base.length)
+    const document = html.replace('<body', '<body data-release="' + generation + '"')
+    if (!path) return res.writeHead(200, { 'Content-Type': 'text/html' }).end(document)
+    if (path === 'sw.js') {
+      const next = {
+        ...manifest,
+        files: { ...manifest.files, 'index.html': hash(document) },
+        id: hash(generation),
+      }
+      return res
+        .writeHead(200, { 'Content-Type': 'text/javascript' })
+        .end(worker.replace(JSON.stringify(manifest), JSON.stringify(next)))
+    }
+    if (generation === 'broken' && path.includes('gpu_bg')) return res.writeHead(503).end()
+    const data = await fetch(baseURL + path)
+    res
+      .writeHead(data.status, { 'Content-Type': data.headers.get('Content-Type') ?? 'text/plain' })
+      .end(Buffer.from(await data.arrayBuffer()))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    await page.goto('http://127.0.0.1:' + server.address().port + base)
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+    await page.reload()
+    const update = () =>
+      page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.ready
+        const ready = new Promise((resolve) =>
+          reg.addEventListener(
+            'updatefound',
+            () => {
+              const worker = reg.installing
+              worker.addEventListener('statechange', () => {
+                if (['installed', 'redundant'].includes(worker.state)) resolve(worker.state)
+              })
+            },
+            { once: true },
+          ),
+        )
+        await reg.update()
+        return ready
+      })
+    generation = 'broken'
+    expect(await update()).toBe('redundant')
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.locator('body')).toHaveAttribute('data-release', 'one')
+    await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
+    await page.getByText('新建世界').click()
+    await page.getByText('创建', { exact: true }).click()
+    await page.getByText('进入', { exact: true }).click()
+    await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+      timeout: 15000,
+    })
+    await page.keyboard.press('9')
+    await context.setOffline(false)
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update().catch(() => {})
+    })
+    generation = 'two'
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update()
+    })
+    await page.getByText('有新版本 · 保存并更新').click({ timeout: 12000 })
+    await expect(page.locator('body')).toHaveAttribute('data-release', 'two', { timeout: 15000 })
+    await page.getByText('进入', { exact: true }).click()
+    await expect(page.locator('.hotbar strong')).toHaveText('灯', { timeout: 15000 })
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})

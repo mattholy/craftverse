@@ -14,7 +14,10 @@
     "failed": "启动失败",
     "retrying": "正在重试",
     "probe": "{build} · Worker #{id}",
-    "noWorker": "{build} · Worker 不可用"
+    "noWorker": "{build} · Worker 不可用",
+    "update": "有新版本 · 立即更新",
+    "saveUpdate": "有新版本 · 保存并更新",
+    "busy": "更新未切换。请关闭本站其他标签页后重试。"
   },
   "benchmark": {
     "title": "山谷基准",

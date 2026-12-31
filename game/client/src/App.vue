@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useOffline } from './offline'
 import { t, msg } from './i18n'
 import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import IdentityPanel from './identity/IdentityPanel.vue'
@@ -16,6 +17,9 @@ import { useBoot } from './boot'
 import { probe } from './probe'
 const world = shallowRef<World>()
 const session = shallowRef<InstanceType<typeof WorldSession>>()
+const { waiting, switching, apply, blocked } = useOffline(async () =>
+  session.value ? session.value.leave() : true,
+)
 const settings = ref(preferences())
 const editing = ref(false)
 const managing = ref(false)
@@ -39,6 +43,7 @@ const panel = ref<HTMLDialogElement>()
 const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
 async function recoverChunk(event: Event) {
   event.preventDefault()
+  if (world.value || waiting.value) return
   const key = 'cv-reloaded:' + __SHA__ + version
   try {
     const response = await fetch(import.meta.env.BASE_URL + 'version.json', { cache: 'no-store' })
@@ -114,6 +119,12 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 }
 </script>
 <template>
+  <aside v-if="waiting" class="update" aria-live="polite">
+    <small v-if="blocked">{{ t('app.busy') }}</small>
+    <button :disabled="switching" @click="apply">
+      {{ t(world ? 'app.saveUpdate' : 'app.update') }}
+    </button>
+  </aside>
   <WorldSession
     ref="session"
     v-if="world"
@@ -123,7 +134,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     @leave="world = undefined"
   />
   <SceneCanvas v-if="!world" />
-  <main v-if="!world" :inert="panelActive">
+  <main v-if="!world" :inert="panelActive || switching">
     <header>
       <div><i></i> {{ t('menu.local') }}</div>
       <div class="actions">
@@ -198,6 +209,19 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
   </dialog>
 </template>
 <style>
+.update {
+  position: fixed;
+  z-index: 4;
+  top: 12px;
+  right: 12px;
+  padding: 10px;
+  background: #102336;
+  max-width: 40vw;
+}
+.update small {
+  display: block;
+  margin-bottom: 8px;
+}
 :root {
   font-family: system-ui, sans-serif;
   color: #fff9e7;

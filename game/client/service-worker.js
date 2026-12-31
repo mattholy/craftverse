@@ -47,3 +47,18 @@ globalThis.addEventListener('fetch', (event) => {
       .then(async (cache) => (await cache.match(url.href)) ?? fetch(req)),
   )
 })
+
+// Do not replace the controller of another live session.
+globalThis.addEventListener('message', (event) => {
+  if (event.data !== 'activate') return
+  event.waitUntil(
+    (async () => {
+      const tabs = await globalThis.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (tabs.some((tab) => tab.id !== event.source.id && tab.url.startsWith(scope))) {
+        event.ports[0]?.postMessage('busy')
+        return
+      }
+      await globalThis.skipWaiting()
+    })(),
+  )
+})
