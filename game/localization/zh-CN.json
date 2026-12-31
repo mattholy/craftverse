@@ -286,7 +286,10 @@
     "keysGame": "点击画面转向 · 空格跳跃或上升 · Shift 下降 · F / Home 切换创造飞行 · Esc 暂停",
     "pause": "暂停",
     "resume": "继续",
-    "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。"
+    "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。",
+    "theme": "游戏界面主题",
+    "standard": "默认 · Craftverse",
+    "pine": "松林 · pine"
   },
   "identity": {
     "title": "本地身份",

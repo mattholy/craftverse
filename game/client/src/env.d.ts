@@ -115,3 +115,7 @@ declare module '*/generated/gpu.js' {
 declare module 'virtual:cv-ui-schema' {
   export default function validate(input: unknown): boolean
 }
+
+declare module 'virtual:cv-theme-schema' {
+  export default function validate(input: unknown): boolean
+}

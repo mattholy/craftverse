@@ -1,4 +1,5 @@
 export const defaults = {
+  theme: 'default' as 'default' | 'pine',
   forward: 'KeyW',
   left: 'KeyA',
   back: 'KeyS',
@@ -17,6 +18,7 @@ export const settingsKey = 'craftverse.settings.1'
 export function valid(s: Settings) {
   const keys = directions.map((k) => s[k])
   return (
+    (s.theme === 'default' || s.theme === 'pine') &&
     keys.every((k) => /^Key[A-Z]$|^Arrow(Up|Left|Down|Right)$/.test(k)) &&
     new Set(keys).size === 4 &&
     [s.sensitivity, s.volume, s.deadzone].every(Number.isInteger) &&
@@ -35,7 +37,10 @@ export function valid(s: Settings) {
 export function preferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(settingsKey) ?? 'null')
-    if (stored && valid(stored)) return stored as Settings
+    if (stored) {
+      const migrated = { theme: 'default', ...stored }
+      if (valid(migrated)) return migrated as Settings
+    }
   } catch {
     /* Storage may be disabled. */
   }

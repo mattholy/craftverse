@@ -20,11 +20,12 @@ export default defineConfig({
     {
       name: 'craftverse-ui-schema',
       resolveId(id) {
-        if (id === 'virtual:cv-ui-schema') return '\0' + id
+        if (id === 'virtual:cv-ui-schema' || id === 'virtual:cv-theme-schema') return '\0' + id
       },
       load(id) {
-        if (id !== '\0virtual:cv-ui-schema') return
-        const file = resolve(import.meta.dirname, '../../mod_sdk/schemas/ui.schema.json')
+        const type = /^\0virtual:cv-(ui|theme)-schema$/.exec(id)?.[1]
+        if (!type) return
+        const file = resolve(import.meta.dirname, `../../mod_sdk/schemas/${type}.schema.json`)
         this.addWatchFile(file)
         const ajv = new Ajv({ code: { source: true, esm: true }, ownProperties: true })
         return standaloneCode(ajv, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))))

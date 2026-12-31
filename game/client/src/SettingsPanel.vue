@@ -59,6 +59,13 @@ function save() {
     >
     <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
     <label>{{ t('settings.invert') }}<input v-model="draft.invert" type="checkbox" /></label>
+    <label
+      >{{ t('settings.theme') }}
+      <select v-model="draft.theme">
+        <option value="default">{{ t('settings.standard') }}</option>
+        <option value="pine">{{ t('settings.pine') }}</option>
+      </select>
+    </label>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">
       <button>{{ t('settings.save') }}</button

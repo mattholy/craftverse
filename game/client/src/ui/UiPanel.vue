@@ -68,7 +68,7 @@ const title = computed(() => props.panel.title())
   overflow-wrap: anywhere;
 }
 h3 {
-  color: #ffda87;
+  color: var(--cv-accent, #ffda87);
   font-size: 15px;
   margin: 10px 0 6px;
 }
@@ -84,6 +84,9 @@ small:empty {
   margin: 0;
   padding: 8px;
   font-size: 14px;
+}
+.ui-panel button:not(.quiet, :hover, :focus-visible) {
+  background: var(--cv-accent, #ffda87);
 }
 .ui-panel .recipes {
   width: 100%;
@@ -119,10 +122,11 @@ small:empty {
 }
 progress {
   width: 100%;
-  accent-color: #ffda87;
+  accent-color: var(--cv-accent, #ffda87);
 }
 .extension {
-  background: #102336ed;
+  background: var(--cv-surface, #102336ed);
+  border-radius: var(--cv-radius, 0);
   padding: 10px 14px;
   max-height: 28vh;
   overflow: auto;
@@ -133,7 +137,7 @@ progress {
 .extension svg {
   float: left;
   margin-right: 10px;
-  color: #ffda87;
+  color: var(--cv-accent, #ffda87);
 }
 .extension button {
   margin-top: 8px;

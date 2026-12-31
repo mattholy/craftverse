@@ -3,6 +3,7 @@ import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vu
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
+import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
 import type { UiHost } from './ui/host'
 import Inventory from './Inventory.vue'
@@ -16,6 +17,7 @@ import url from './generated/gpu_bg.wasm?url'
 
 const props = defineProps<{ world: World; settings: Settings; ui: UiHost; usingPad: boolean }>()
 const emit = defineEmits<{ leave: [] }>()
+const theme = selectedTheme(props.settings.theme)
 const hud = props.ui.registry.list('hud')
 const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
 const error = shallowRef<Message>()
@@ -420,11 +422,16 @@ onBeforeUnmount(() => {
     :class="{ night: world.night }"
     :aria-label="world.name"
   ></canvas>
-  <div class="extra-hud" v-if="hud.length && !hidden && !paused && !error && stage === 'playing'">
+  <div
+    class="extra-hud"
+    :style="theme.style"
+    v-if="hud.length && !hidden && !paused && !error && stage === 'playing'"
+  >
     <UiPanel v-for="panel in hud" :key="panel.id" :panel="panel" />
   </div>
   <div
     class="firing"
+    :style="theme.style"
     v-if="progress && !hidden && !paused && !error && stage === 'playing'"
     :data-progress="progress"
   >
@@ -438,6 +445,7 @@ onBeforeUnmount(() => {
   <div
     v-if="creative && !hidden && !paused && !error && stage === 'playing'"
     class="hotbar"
+    :style="theme.style"
     role="group"
     :aria-label="t('play.bar')"
   >
@@ -450,6 +458,8 @@ onBeforeUnmount(() => {
     v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
     class="session"
     :class="{ expanded: inventory }"
+    :style="inventory ? theme.style : undefined"
+    :data-theme="inventory ? theme.sources.surface : undefined"
     :data-stage="error ? 'failed' : stage"
     :data-paused="paused"
   >
@@ -517,9 +527,10 @@ onBeforeUnmount(() => {
   position: fixed;
   right: 4vw;
   top: 4vh;
-  background: #102336ed;
+  background: var(--cv-surface, #102336ed);
+  border-radius: var(--cv-radius, 0);
   padding: 6px 12px;
-  color: #ffda87;
+  color: var(--cv-accent, #ffda87);
   pointer-events: none;
 }
 .reticle {
@@ -542,7 +553,8 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
   bottom: 5vh;
   gap: 3px;
-  background: #0b192be0;
+  background: var(--cv-surface, #0b192be0);
+  border-radius: var(--cv-radius, 0);
   padding: 5px;
   box-shadow: 0 4px #081829;
 }
@@ -559,13 +571,14 @@ onBeforeUnmount(() => {
 .hotbar span {
   width: min(8vw, 48px);
   height: 48px;
-  background: #324458;
+  background: var(--cv-slot, #324458);
+  border-radius: var(--cv-radius, 0);
   position: relative;
   font: bold 11px system-ui;
   padding: 3px;
 }
 .hotbar [aria-current='true'] {
-  outline: 3px solid #ffda87;
+  outline: 3px solid var(--cv-accent, #ffda87);
   background: #56667b;
 }
 .cube {
@@ -602,7 +615,8 @@ onBeforeUnmount(() => {
   top: 50%;
   transform: translate(-50%, -50%);
   max-height: 94vh;
-  background: #102336fa;
+  background: var(--cv-surface, #102336fa);
+  border-radius: var(--cv-radius, 0);
   box-shadow:
     0 8px #09172b,
     0 16px 64px #09172b80;

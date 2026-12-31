@@ -286,7 +286,10 @@
     "keysGame": "Click to look · Space to jump or rise · Shift to descend · F / Home to toggle creative flight · Esc to pause",
     "pause": "Pause",
     "resume": "Resume",
-    "lockError": "Mouse capture failed. Click the world again or use a controller."
+    "lockError": "Mouse capture failed. Click the world again or use a controller.",
+    "theme": "Game interface theme",
+    "standard": "Default · Craftverse",
+    "pine": "Pine · pine"
   },
   "identity": {
     "title": "Local identities",

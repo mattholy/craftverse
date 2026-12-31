@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Craftverse UI theme 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "tokens"],
+  "properties": {
+    "format": { "const": 1 },
+    "tokens": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "surface": { "$ref": "#/$defs/dark" },
+        "slot": { "$ref": "#/$defs/dark" },
+        "accent": { "type": "string", "pattern": "^#([a-fA-F][0-9A-Fa-f]){3}$" },
+        "radius": { "type": "integer", "minimum": 0, "maximum": 8 }
+      }
+    }
+  },
+  "$defs": {
+    "dark": { "type": "string", "pattern": "^#([0-4][0-9a-fA-F]){3}$" }
+  }
+}

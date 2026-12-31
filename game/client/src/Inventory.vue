@@ -232,7 +232,7 @@ section {
   grid-column: 3;
 }
 h3 {
-  color: #ffda87;
+  color: var(--cv-accent, #ffda87);
   font-size: 15px;
   margin: 10px 0 6px;
 }
@@ -257,15 +257,19 @@ small {
 .inventory .cell {
   position: relative;
   height: 64px;
+  border-radius: var(--cv-radius, 0);
   padding: 3px;
   font-size: 11px;
   box-shadow:
     inset 0 2px #091827,
     inset 0 -2px #445d71;
 }
+.inventory .cell:not(:hover, :focus-visible, [aria-pressed='true']) {
+  background: var(--cv-slot, #23374d);
+}
 .cell[aria-pressed='true'] {
   background: #466679;
-  box-shadow: inset 0 0 0 3px #ffda87;
+  box-shadow: inset 0 0 0 3px var(--cv-accent, #ffda87);
 }
 .cell span {
   display: block;
@@ -320,7 +324,7 @@ input {
 }
 .notice {
   margin: 10px 0;
-  color: #ffda87;
+  color: var(--cv-accent, #ffda87);
 }
 .tools button {
   margin: 0 8px 6px 0;
