@@ -15,6 +15,7 @@ mod items;
 mod landmarks;
 pub mod view;
 mod window;
+// TODO(CV-01): Replace prototype slots (including lamp and water) with world block definitions.
 const PALETTE: [(&str, u32); 11] = [
     ("grass", 0x86b956),
     ("rock", 0x80788a),
@@ -29,6 +30,7 @@ const PALETTE: [(&str, u32); 11] = [
     ("water", 0x397fae),
 ];
 const WATER: usize = 10;
+// TODO(CV-03): Move spawn, actor defaults and edit policy into the shared world session.
 const HALF: i32 = 307;
 fn body(feet: Block) -> Aabb {
     Aabb::new(

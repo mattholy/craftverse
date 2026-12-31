@@ -15,12 +15,13 @@
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
 ![status](https://img.shields.io/badge/status-early%20development-F59E0B?style=for-the-badge)
-![world](https://img.shields.io/badge/world-not%20yet%20playable-94A3B8?style=for-the-badge)
+![world](https://img.shields.io/badge/world-local%20prototype-94A3B8?style=for-the-badge)
 ![mods](https://img.shields.io/badge/mods-static%20validation-22C55E?style=for-the-badge)
 [![license](https://img.shields.io/badge/license-MITNC--1.1-red?style=for-the-badge)](LICENSE)
 
-**Rust + WASM 驱动的浏览器体素沙盒与可复用引擎 —— 更高效率、更大世界、更远视距**
-_无需安装，打开网页即可探索、建造、联机与创作 Mod —— 从第一块方块开始。_
+**面向浏览器的通用体素引擎与第一款方块沙盒游戏**
+
+Rust + WASM · 单机原型 · 规划中的玩家房间与独立服务器
 
 [快速开始](#-运行指南) · [开发指南](#-开发指南) · [项目结构](#项目结构) · [Mod 创作](mod_sdk/README.md) · [公开文档](docs/README.md)
 
@@ -30,29 +31,21 @@ _无需安装，打开网页即可探索、建造、联机与创作 Mod —— �
 
 ## 🌌 简介
 
-**Craftverse** 是一个源码开放的浏览器体素沙盒项目，目标是把「可玩的方块世界」和「可复用的引擎」放在同一套清晰的边界里：
+**Craftverse Engine** 提供可复用的体素世界、模拟和渲染能力。**Craftverse** 是在它之上开发的第一款游戏。我们的目标是让官方玩法作为默认随游戏提供的基础 Mod，与第三方使用同一套公开接口。更换内容包和世界配置，就能用同一引擎运行另一款体素游戏。
 
-| 能力              | 愿景                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| 🧊 **体素世界**   | 浏览器内生成、探索与建造；引擎比 Java 版更高效，原生 4000+ 格世界高度、数十公里渲染距离 |
-| ⚙️ **可复用引擎** | Rust + WASM 的模拟 / 渲染 / 存储核心，可独立演进                                        |
-| 👥 **多人联机**   | 房间协作与独立服务器两种联机形态                                                        |
-| 🧩 **Mod 生态**   | 纯数据扩展、资源包、光影包与整合包                                                      |
-| 🔒 **可携带身份** | 加密身份包，跨设备恢复同一玩家进度                                                      |
+| 能力              | 愿景                                                                |
+| ----------------- | ------------------------------------------------------------------- |
+| 🧊 **体素世界**   | 浏览器内生成、探索与建造，目标是 4000+ 格世界高度、数十公里渲染距离 |
+| ⚙️ **可复用引擎** | Rust + WASM 的模拟 / 渲染 / 存储核心，可独立演进                    |
+| 👥 **多人联机**   | 房间协作与独立服务器两种联机形态                                    |
+| 🧩 **Mod 生态**   | 纯数据扩展、资源包、光影包与整合包                                  |
+| 🔒 **可携带身份** | 加密身份包，跨设备恢复同一玩家进度                                  |
 
 ### 当前进度
 
-> 项目处于 **早期开发** 阶段。浏览器外壳、Rust WASM 探针与无窗口原生探针已可运行；Mod 格式草案可做静态校验。**尚未实现可玩世界。**
+目前可以在浏览器中创建本地世界、建造、使用随身工坊和保存进度。游戏内可体验随构建提供的界面与主题示例。[Mod SDK](mod_sdk/README.md) 提供静态校验和实验性接口说明。
 
-```text
-┌──────────────────────────────────────────────────────────┐
-│  ✅ 浏览器客户端外壳 / 启动与诊断页                         │
-│  ✅ WASM 引擎探针（cv_abi = 1）与原生探针                   │
-│  ✅ Mod 纯数据示例 + JSON Schema 静态校验                   │
-│  ✅ 静态检查 / 测试 / CI / 开发产物归档                      │
-│  🚧 世界生成、渲染管线、Mod 游戏内加载、联机服务             │
-└──────────────────────────────────────────────────────────┘
-```
+官方玩法仍有部分规则写在渲染器和客户端中，详见[迁移清单](TODO.md)。整套玩法替换、玩家自行装包与真实联机仍在开发计划中。
 
 ### 项目结构
 
@@ -60,7 +53,7 @@ _无需安装，打开网页即可探索、建造、联机与创作 Mod —— �
 | --------------------------------------- | ------------ | ---------------------------- |
 | [game/](game/README.md)                 | 游戏开发者   | 游戏客户端与官方玩法         |
 | [game/engine/](game/engine/README.md)   | 引擎开发者   | Rust 体素引擎（wgpu / WASM） |
-| [game/content/](game/content/README.md) | 内容开发者   | 世界模板、维度和群系采样     |
+| [game/content/](game/content/README.md) | 内容开发者   | 官方基础 Mod 与世界模板      |
 | [server/](server/README.md)             | 服务端与服主 | 独立 Rust 多人服务端         |
 | [mod_sdk/](mod_sdk/README.md)           | 第三方作者   | Mod 格式、示例与编程助手指引 |
 | [docs/](docs/README.md)                 | 玩家与开发者 | 公开指南与架构说明           |
@@ -69,9 +62,9 @@ _无需安装，打开网页即可探索、建造、联机与创作 Mod —— �
 
 ## 🚀 运行指南
 
-### 推荐：使用 Release 中的 Docker 镜像
+### 使用 Release 中的 Docker 镜像（发布计划）
 
-**普通玩家与服主请优先使用官方 Docker 镜像**，无需在本机安装 Node.js、pnpm 或 Rust 工具链。镜像随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
+当前原型可按下文从源码运行。以下为正式发布时的命令示例，当前独立服仅打印版本。镜像随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
 
 | 镜像                                        | 用途                                                            |
 | ------------------------------------------- | --------------------------------------------------------------- |
@@ -220,7 +213,7 @@ pnpm exec playwright install chromium --only-shell
 
 ### 架构与扩展
 
-- 依赖方向：`game` → `engine`，第三方 Mod 只依赖公开契约。详见 [docs/architecture.md](docs/architecture.md)。
+- 客户端、房主和独立服复用引擎。官方与第三方玩法都应只依赖公开契约。详见 [docs/architecture.md](docs/architecture.md)。
 - 扩展形态：
 
 | 想做什么               | 选择                                   |

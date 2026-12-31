@@ -154,6 +154,7 @@ export class UiRegistry {
   }
 
   remove(owner: string) {
+    // TODO(CV-06): Protect required panels by host grant and world dependency, independent of ID.
     if (owner === 'craftverse') throw new Error('cv:uiDenied')
     for (const [id, panel] of this.panels) {
       if (id.split(':')[0] !== owner) continue

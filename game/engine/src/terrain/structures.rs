@@ -5,6 +5,7 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
+// TODO(CV-08): Keep placement and ownership generic, move the ruin layout into pack data.
 /// A stone foundation and four pillars. The center uniquely identifies the ruin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ruin {

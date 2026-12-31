@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Panel } from './registry'
 const props = defineProps<{ panel: Panel }>()
 // Layout roles are host-owned, never arbitrary class names from a package.
+// TODO(CV-06): Derive layout and button roles from host grants instead of official panel IDs.
 const role = computed(() => {
   switch (props.panel.replace ?? props.panel.id) {
     case 'craftverse:backpack':

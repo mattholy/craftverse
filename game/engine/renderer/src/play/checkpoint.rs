@@ -13,6 +13,7 @@ struct Body {
     vertical: i32,
 }
 
+// TODO(CV-07): Restrict short names and the bundled catalog to the legacy save reader.
 type Edit = ([i64; 3], Option<(String, BlockState)>);
 
 fn valid(pos: [i64; 3]) -> bool {

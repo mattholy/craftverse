@@ -53,6 +53,7 @@ let memory: WebAssembly.Memory | undefined
 let remainder = 0
 let flight = false
 let edits = 0
+// TODO(CV-05): Use the active world catalog instead of mirroring the prototype palette.
 const items = [
   'grass',
   'rock',

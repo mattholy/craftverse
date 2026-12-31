@@ -48,6 +48,7 @@ impl Play {
         if self.window.center == Some(center) {
             return;
         }
+        // TODO(CV-04): Read the instance and layer bindings from the active world template.
         let scope = Scope {
             world: "local:session".to_string().try_into().unwrap(),
             instance: "craftverse:surface".to_string().try_into().unwrap(),

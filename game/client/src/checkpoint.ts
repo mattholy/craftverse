@@ -1,4 +1,5 @@
 import { pinned } from './pins'
+// TODO(CV-07): Open, import and share against the saved package lock and dimension catalog.
 import official from '../../content/world.json?raw'
 import type { Play } from './generated/gpu.js'
 import { readRecord, type Revision } from './storage'

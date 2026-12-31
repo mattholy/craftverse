@@ -5,6 +5,7 @@ use craftverse_engine::inventory::{Slot, Stack, deposit, transfer};
 use craftverse_engine::processing::{Machine, Process};
 use std::sync::LazyLock;
 
+// TODO(CV-02): Resolve starter items, limits and recipes from each world instead of global defaults.
 static FIRING: LazyLock<Process> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../../../content/kiln.json")).unwrap());
 

@@ -7,6 +7,7 @@ pub(super) struct BoxPart {
 }
 
 impl Play {
+    // TODO(CV-04): Supply these prototype shapes and materials through the template.
     pub(super) fn landmarks(&self, pos: ChunkPos) -> Vec<BoxPart> {
         let (dx, dz) = (pos.0 - self.home.0, pos.1 - self.home.1);
         let x = pos.0 * SIDE + 8;
