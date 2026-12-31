@@ -84,6 +84,18 @@ export default defineConfig({
       },
     },
   ],
+  server: {
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem}',
+        '**/.git/**',
+        '**/resources/.mc/**',
+        '**/resources/default/assets/**',
+      ],
+    },
+  },
   build: { assetsInlineLimit: 0 },
   define: {
     __SHA__: JSON.stringify(sha),

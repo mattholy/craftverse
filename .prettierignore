@@ -1,3 +1,5 @@
 pnpm-lock.yaml
 mod_sdk/
 game/client/src/generated/
+game/content/resources/.mc/
+game/content/resources/default/assets/

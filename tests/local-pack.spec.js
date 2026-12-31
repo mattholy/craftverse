@@ -1,0 +1,56 @@
+// Only CV_TEST_LOCAL_PACK=1 runs these checks. No screenshots, traces or image fixtures.
+import { expect, test } from '@playwright/test'
+import { start } from './play-helpers.js'
+test.use({
+  launchOptions: process.env.CV_EDGE
+    ? { channel: 'msedge' }
+    : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
+})
+
+async function textured(element, property = 'backgroundImage') {
+  await expect
+    .poll(() =>
+      element.evaluate(
+        (el, key) => globalThis.getComputedStyle(el)[key].includes('data:image/png'),
+        property,
+      ),
+    )
+    .toBe(true)
+}
+
+test('local menu and inventory use the pack including non-placeable items', async ({ page }) => {
+  await page.goto('./')
+  await textured(page.getByText('新建世界'), 'borderImageSource')
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await textured(page.getByRole('button', { name: '保存', exact: true }), 'borderImageSource')
+  const canvas = await start(page)
+  await expect(canvas).toHaveAttribute('data-tiles', '37')
+  await textured(page.locator('.hotbar'))
+  await textured(page.locator('.hotbar .cube').first())
+  await textured(page.locator('.reticle'))
+  await page.keyboard.press('e')
+  const pick = page.locator('.backpack .cell').nth(4)
+  await textured(pick)
+  await textured(pick.locator('i'))
+  await expect(pick.locator('i')).toHaveCSS('clip-path', 'none')
+  await textured(page.locator('.choices i').first())
+  await pick.click()
+  await textured(page.locator('.carried i'))
+  await expect(page.locator('.carried i')).toHaveCSS('clip-path', 'none')
+})
+
+test('survival uses the pack for vitals', async ({ page }) => {
+  await page.goto('./')
+  await page.getByText('新建世界').click()
+  await page.getByLabel('模式').selectOption('survival')
+  await page.getByText('创建', { exact: true }).click()
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  for (const meter of ['health', 'hunger']) {
+    const icon = page.locator('.vitals .' + meter + ' i').first()
+    await expect(icon).toBeVisible()
+    await textured(icon)
+  }
+})

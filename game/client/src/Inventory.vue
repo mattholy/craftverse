@@ -15,7 +15,7 @@ const props = defineProps<{
   hotbar: number[]
   active: number
   colors: string[]
-  icons: (string | undefined)[]
+  icons: Record<string, string>
   palette: readonly string[]
   usingPad: boolean
 }>()
@@ -58,7 +58,7 @@ const choices = computed(() =>
 )
 function itemStyle(stack: Stack) {
   const i = props.palette.indexOf(stack.item)
-  return { color: props.colors[i] ?? '#8cc9d6', backgroundImage: props.icons[i] }
+  return { color: props.colors[i] ?? '#8cc9d6', backgroundImage: props.icons[stack.item] }
 }
 function description(stack: Stack | null) {
   if (!stack) return t('bag.empty')
@@ -280,7 +280,7 @@ onMounted(() => {
         class="carried"
         :style="{ left: pointer.x + 'px', top: pointer.y + 'px' }"
       >
-        <i v-if="icons[palette.indexOf(held.item)]" :style="itemStyle(held)"></i>
+        <i v-if="icons[held.item]" :style="itemStyle(held)"></i>
         <abbr v-else>{{ name(held.item).slice(0, 2) }}</abbr>
         <b>{{ preview.left }}</b>
       </div>
@@ -319,7 +319,7 @@ onMounted(() => {
           >
             <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
             <template v-if="stack">
-              <i v-if="icons[palette.indexOf(stack.item)]" :style="itemStyle(stack)"></i>
+              <i v-if="icons[stack.item]" :style="itemStyle(stack)"></i>
               <abbr
                 v-else
                 :style="{ background: colors[palette.indexOf(stack.item)] ?? '#5e5260' }"
@@ -411,7 +411,7 @@ onMounted(() => {
             @mousedown.middle.prevent="run({ palette: palette[id] })"
             @click="$event.shiftKey ? run({ palette: palette[id] }) : emit('choose', id)"
           >
-            <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i
+            <i :style="{ color: colors[id], backgroundImage: icons[palette[id]!] }"></i
             ><span class="item-name">{{ label }}</span>
           </button>
         </div>
@@ -429,7 +429,8 @@ onMounted(() => {
         :aria-pressed="active === i"
         @click="emit('select', i)"
       >
-        <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i><b>{{ i + 1 }}</b>
+        <i :style="{ color: colors[id], backgroundImage: icons[palette[id]!] }"></i
+        ><b>{{ i + 1 }}</b>
       </button>
     </div>
   </div>

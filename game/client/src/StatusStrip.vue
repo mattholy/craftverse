@@ -9,6 +9,12 @@ const shapes = {
   air: 'M2 0H7V1H8V2H9V7H8V8H7V9H2V8H1V7H0V2H1Z',
   stamina: 'M1 3H4V0H8V3H6V4H8V5H6V7H4V9H2V6H3V5H1Z',
 }
+function sprite(meter: string, value: number, max: number, index: number) {
+  const amount = (value / max) * 10 - (index - 1)
+  const part = amount >= 1 ? 'full' : amount > 0 ? 'half' : 'empty'
+  const base = 'var(--pack-' + meter + '_'
+  return base + part + '),' + base + 'empty)'
+}
 </script>
 <template>
   <aside class="vitals" :aria-label="t('survival.status')">
@@ -18,26 +24,27 @@ const shapes = {
           >{{ t(`survival.${k}`) }} <meter :value="value[0]" :max="value[1]"></meter
           >{{ value[0] }} / {{ value[1] }}</span
         >
-        <svg
-          v-for="n in 10"
-          :key="n"
-          viewBox="-1 -1 11 11"
-          aria-hidden="true"
-          shape-rendering="crispEdges"
-        >
-          <path :d="shapes[k]" fill="#322933" stroke="#14131a" stroke-width="2" />
-          <g
-            :style="{
-              clipPath:
-                'inset(0 ' +
-                Math.min(100, Math.max(0, (n - (value[0] / value[1]) * 10) * 100)) +
-                '% 0 0)',
-            }"
-          >
-            <path :d="shapes[k]" fill="currentColor" />
-            <path d="M2 2h2v1H3v1H2Z" fill="white" opacity=".8" />
-          </g>
-        </svg>
+        <template v-for="n in 10" :key="n">
+          <i
+            v-if="k !== 'stamina'"
+            aria-hidden="true"
+            :style="{ backgroundImage: sprite(k, value[0], value[1], n) }"
+          ></i>
+          <svg viewBox="-1 -1 11 11" aria-hidden="true" shape-rendering="crispEdges">
+            <path :d="shapes[k]" fill="#322933" stroke="#14131a" stroke-width="2" />
+            <g
+              :style="{
+                clipPath:
+                  'inset(0 ' +
+                  Math.min(100, Math.max(0, (n - (value[0] / value[1]) * 10) * 100)) +
+                  '% 0 0)',
+              }"
+            >
+              <path :d="shapes[k]" fill="currentColor" />
+              <path d="M2 2h2v1H3v1H2Z" fill="white" opacity=".8" />
+            </g>
+          </svg>
+        </template>
       </label>
     </template>
     <slot />
@@ -67,6 +74,16 @@ label {
   width: 1px;
   height: 1px;
   overflow: hidden;
+}
+.vitals i {
+  display: var(--pack-icon-display, none);
+  width: 10%;
+  aspect-ratio: 1;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+.vitals i + svg {
+  display: var(--pack-shape-display, block);
 }
 svg {
   width: 10%;

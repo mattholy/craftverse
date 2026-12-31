@@ -4,7 +4,7 @@ edition.workspace = true
 version.workspace = true
 license-file.workspace = true
 publish.workspace = true
-exclude = ["/resources/mc/"]
+exclude = ["/resources/mc/", "/resources/.mc/", "/resources/default/assets/"]
 
 [dependencies]
 craftverse-engine = { path = "../engine" }

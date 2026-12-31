@@ -1,7 +1,35 @@
 import type { Play, Scene } from './generated/gpu.js'
-import bundled from 'virtual:cv-default-tiles'
+import type { readPack } from '../default-tiles'
+type Pack = NonNullable<ReturnType<typeof readPack>>
+type Face = { png: string; uv?: [number, number, number, number] }
 
-async function decode(png: string) {
+const imageUrl = (png: string) => 'url(data:image/png;base64,' + png + ')'
+let request: Promise<Pack | undefined> | undefined
+export function loadDefaultPack() {
+  return (request ??= load())
+}
+async function load(): Promise<Pack | undefined> {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return
+  try {
+    const response = await fetch(import.meta.env.BASE_URL + '__cv_local_pack.json', {
+      cache: 'no-store',
+    })
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return
+    const pack: Pack | null = await response.json()
+    if (!pack) return
+    const root = document.documentElement
+    for (const [key, png] of Object.entries(pack.gui)) {
+      root.style.setProperty('--pack-' + key, imageUrl(png))
+    }
+    root.dataset.localPack = ''
+    return pack
+  } catch {
+    // Static builds and offline sessions use the active game's palette.
+    return
+  }
+}
+
+async function decode({ png, uv }: Face) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 16
   const ctx = canvas.getContext('2d')!
@@ -10,7 +38,10 @@ async function decode(png: string) {
     const image = new Image()
     image.src = 'data:image/png;base64,' + png
     await image.decode()
-    ctx.drawImage(image, 0, 0)
+    ctx.imageSmoothingEnabled = false
+    // Select a face from an entity atlas, or frame zero of a vertical strip.
+    if (uv) ctx.drawImage(image, ...uv, 0, 0, 16, 16)
+    else ctx.drawImage(image, 0, 0)
   } catch {
     ctx.fillStyle = '#231536'
     ctx.fillRect(0, 0, 16, 16)
@@ -38,35 +69,43 @@ function icon(side: HTMLCanvasElement, top: HTMLCanvasElement) {
 }
 
 export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortSignal) {
-  const tiles = bundled
+  const pack = await loadDefaultPack()
+  const icons: Record<string, string> = {}
+  if (!pack) return { count: 0, icons }
   const cache = new Map<string, ReturnType<typeof decode>>()
-  const layers = await Promise.all(
-    Object.entries(tiles)
+  const ready = await Promise.all(
+    Object.entries(pack.blocks)
       .slice(0, 85)
       .map(async ([id, faces]) => {
-        try {
-          if (!Array.isArray(faces) || faces.length !== 3) return undefined
-          const pixels = await Promise.all(
-            faces.map((face) => {
-              if (!cache.has(face)) cache.set(face, decode(face))
-              return cache.get(face)!
-            }),
-          )
-          return { id, pixels }
-        } catch {
-          return undefined
-        }
+        const pixels = await Promise.all(
+          faces.map((face) => {
+            const key = JSON.stringify(face)
+            if (!cache.has(key)) cache.set(key, decode(face))
+            return cache.get(key)!
+          }),
+        )
+        return { id, pixels }
       }),
   )
   signal.throwIfAborted()
-  const ready = layers.filter((v) => v !== undefined)
-  if (!ready.length) return { count: 0, icons: [] }
   const rgba = new Uint8Array(ready.length * 3072)
   ready.forEach(({ pixels }, i) => pixels.forEach((p, f) => rgba.set(p.data, 1024 * (i * 3 + f))))
   const count = scene.play_tiles(host, JSON.stringify(ready.map((r) => r.id)), rgba)
-  const icons = Array.from(host.item_tiles(), (tile) => {
-    const faces = ready[tile - 1]?.pixels
-    return faces ? icon(faces[0]!.canvas, faces[1]!.canvas) : undefined
+  const cubes = new Map(
+    ready.map(({ id, pixels }) => [
+      id.replace(':', ':block/'),
+      icon(pixels[0]!.canvas, pixels[1]!.canvas),
+    ]),
+  )
+  for (const [id, ref] of Object.entries(pack.items)) {
+    const image = ref.includes(':') ? cubes.get(ref) : imageUrl(ref)
+    if (image) icons[id] = image
+  }
+  // An add-on item can also place a block with an existing texture.
+  const directory: string[] = JSON.parse(host.directory())
+  host.item_tiles().forEach((tile, i) => {
+    const block = ready[tile - 1]
+    if (block) icons[directory[i]!] ??= cubes.get(block.id.replace(':', ':block/'))!
   })
   return { count, icons }
 }

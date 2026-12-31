@@ -1,45 +1,68 @@
-import { describe, expect, it, vi } from 'vitest'
-import { resolve } from 'node:path'
-import { readTiles } from '../default-tiles'
+import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import { preparePack, readPack } from '../default-tiles'
 
-const files = vi.hoisted(() => new Map<string, Buffer>())
-vi.mock('node:fs', () => ({
-  existsSync: (path: string) => files.has(path),
-  readFileSync: (path: string) => files.get(path),
-}))
-
-describe('default block faces', () => {
-  it('uses only bundled originals and marks missing or broken faces for the checkerboard', () => {
-    const root = resolve('fixture')
-    const put = (source: string, name: string, byte: number, height = 16) => {
-      const png = Buffer.alloc(34, byte)
-      png.writeUInt32BE(0x89504e47)
-      png.writeUInt32BE(16, 16)
-      png.writeUInt32BE(height, 20)
-      files.set(resolve(root, source, 'assets/island/textures/block', name + '.png'), png)
-      return png.toString('base64')
+describe('local base resource pack', () => {
+  it('resolves block, sprite and GUI IDs without changing source bytes', () => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'cv-pack-'))
+    const root = resolve(dir, 'resources')
+    const put = (path: string, data: unknown) => {
+      const file = resolve(root, path)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, Buffer.isBuffer(data) ? data : JSON.stringify(data))
     }
-    files.set(
-      resolve(root, 'default.json'),
-      Buffer.from(
-        JSON.stringify({
-          'island:loam': ['wall', 'top', 'base'],
-          'island:cliff': 'base',
-          'island:broken': 'short',
-          'island:absent': 'missing',
-          'island:path': '../other',
-        }),
-      ),
-    )
-    const base = put('default', 'base', 1)
-    put('mc', 'wall', 2)
-    put('default', 'short', 4, 15)
-    const top = put('default', 'top', 5)
-    expect(readTiles(root)).toEqual({
-      'island:cliff': [base, base, base],
-      'island:loam': ['', top, base],
-      'island:broken': ['', '', ''],
-      'island:absent': ['', '', ''],
-    })
+    try {
+      expect(readPack(root)).toBeUndefined()
+      const blocks = { 'craftverse:loam': ['wall', 'moss', 'soil'] }
+      const items = { 'craftverse:tool': 'item/pickaxe' }
+      const gui = { button: 'widget/button' }
+      put('default/pack.mcmeta', { pack: { description: 'test' } })
+      put('default/sources.json', { blocks, items, gui })
+      put('../data/blocks/loam.json', {})
+      put('../data/workshop.json', {
+        items: [
+          { id: 'craftverse:tool' },
+          { id: 'craftverse:grass', places: { id: 'craftverse:loam' } },
+        ],
+      })
+      const source = '.mc/assets/minecraft/textures/'
+      const paths = [
+        'block/wall',
+        'block/moss',
+        'block/soil',
+        'item/pickaxe',
+        'gui/sprites/widget/button',
+      ]
+      const images = paths.map((name, i) => {
+        const png = Buffer.alloc(34, i)
+        png.writeUInt32BE(0x89504e47)
+        png.writeUInt32BE(16, 16)
+        png.writeUInt32BE(16, 20)
+        put(source + name + '.png', png)
+        return png.toString('base64')
+      })
+      put(source + 'block/wall.png.mcmeta', { animation: { frametime: 3 } })
+      expect(preparePack(root)).toEqual({ blocks: 1, items: 2, gui: 1, images: 5, metadata: 1 })
+      const pack = readPack(root)!
+      expect(pack.blocks['craftverse:loam']!.map(({ png }) => png)).toEqual(images.slice(0, 3))
+      expect(pack.items).toEqual({
+        'craftverse:grass': 'craftverse:block/loam',
+        'craftverse:tool': images[3],
+      })
+      expect(pack.gui.button).toBe(images[4])
+      expect(
+        readFileSync(
+          resolve(root, 'default/assets/craftverse/textures/block/loam_side.png.mcmeta'),
+        ),
+      ).toEqual(readFileSync(resolve(root, source + 'block/wall.png.mcmeta')))
+      put('default/sources.json', { blocks, items, gui: { button: '../escape' } })
+      expect(() => preparePack(root)).toThrow('Invalid resource')
+      put('default/sources.json', { blocks, items: {}, gui })
+      expect(() => preparePack(root)).toThrow('Missing item')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

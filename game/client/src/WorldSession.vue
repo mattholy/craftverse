@@ -64,7 +64,7 @@ let remainder = 0
 let flight = false
 let edits = 0
 let items: string[] = []
-const icons = shallowRef<(string | undefined)[]>([])
+const icons = shallowRef<Record<string, string>>({})
 const colors = ref<string[]>([])
 const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
@@ -734,12 +734,13 @@ onBeforeUnmount(() => {
     v-if="creative && !hidden && !paused && !error && stage === 'playing'"
     class="hotbar"
     :style="theme.style"
+    :data-theme="theme.sources.surface"
     role="group"
     :aria-label="t('play.bar')"
   >
     <strong>{{ label(slots[selected]!) }}</strong>
     <span v-for="(id, i) in slots" :key="i" :aria-current="selected === i" :title="label(id)"
-      ><i class="cube" :style="{ color: colors[id], backgroundImage: icons[id] }"></i
+      ><i class="cube" :style="{ color: colors[id], backgroundImage: icons[items[id]!] }"></i
       >{{ i + 1 }}</span
     >
   </div>
@@ -747,6 +748,7 @@ onBeforeUnmount(() => {
     v-if="survival && !hidden && !paused && !error && stage === 'playing'"
     class="hotbar hands"
     :style="theme.style"
+    :data-theme="theme.sources.surface"
     role="group"
     :aria-label="t('bag.backpack')"
   >
@@ -757,7 +759,7 @@ onBeforeUnmount(() => {
           class="cube"
           :style="{
             color: colors[items.indexOf(stack.item)] ?? '#8cc9d6',
-            backgroundImage: icons[items.indexOf(stack.item)],
+            backgroundImage: icons[stack.item],
           }"
         ></i
         ><b>{{ stack.durability ?? stack.count }}</b></template

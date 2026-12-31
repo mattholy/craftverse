@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { readTiles } from '../game/client/default-tiles.ts'
 import { start } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
@@ -8,23 +7,13 @@ test.use({
 })
 test('pins and explored chunks persist across reload', async ({ page }) => {
   const canvas = await start(page)
-  const faces = readTiles('game/content/resources')
-  const defaults = Object.keys(faces).length
-  expect(defaults).toBe(35)
-  expect(Object.values(faces).flat().every(Boolean)).toBe(true)
-  await expect(canvas).toHaveAttribute('data-tiles', String(defaults))
-  if (defaults >= 26) {
-    await expect(page.locator('.hotbar .cube').first()).toHaveCSS('background-image', /data:image/)
-  }
-  const open = async (count) => {
+  await expect(canvas).toHaveAttribute('data-tiles', '0')
+  const open = async () => {
     await page.keyboard.press('e')
-    if (count >= 26) {
-      await expect(page.locator('.choices i').first()).toHaveCSS('background-image', /data:image/)
-    }
     await page.getByRole('button', { name: '探索地图' }).click()
     await expect(page.locator('.tiles span')).toHaveCount(121)
   }
-  await open(defaults)
+  await open()
   const pin = page.locator('.pin')
   await pin.click()
   const point = await page.locator('.atlas li').textContent()
@@ -48,9 +37,8 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  const shipped = Object.keys(readTiles('game/content/resources')).length
-  await expect(canvas).toHaveAttribute('data-tiles', String(shipped))
-  await open(shipped)
+  await expect(canvas).toHaveAttribute('data-tiles', '0')
+  await open()
   await expect(page.locator('.atlas li')).toHaveText(point)
   await expect(page.locator('.marked:not(.here)')).toHaveCount(1)
   await expect(page.locator('.atlas')).not.toContainText('已探索 1 个区块')

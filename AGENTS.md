@@ -115,5 +115,5 @@ Craftverse 官方游戏是 Craftverse Engine 的第一个使用者。将 `game/c
 
 # 数字资产
 
-- 内建材质统一使用项目自制贴图，见[基础 Mod 说明](game/content/README.md#内建方块材质)。P19 负责玩家自行导入资源包。
+- 官方基础材质包根目录为 `game/content/resources/default/`。开发时以用户提供的 `game/content/resources/.mc/` 为只读源，按 ID 映射复制原始贴图，见[基础 Mod 说明](game/content/README.md#内建方块材质)。P19 负责玩家自行导入资源包。
 - 不二次分发 Mojang 资源。临时文件只供本机开发与预览，不能提交、写入测试快照或加入发布与离线构建。发布资源须有可核实的来源与分发权。

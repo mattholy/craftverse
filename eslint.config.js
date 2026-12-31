@@ -12,6 +12,8 @@ export default [
       'target/**',
       'design/**',
       'game/content/resources/mc/**',
+      'game/content/resources/.mc/**',
+      'game/content/resources/default/assets/**',
       'mod_sdk/**',
       'playwright-report/**',
       'test-results/**',

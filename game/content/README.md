@@ -21,17 +21,21 @@
 
 ## 内建方块材质
 
-[默认映射](resources/default.json) 使用方块稳定 ID。单一文件名用于所有面，数组按侧面、顶面、底面排列。客户端按物品实际放置的方块生成快捷栏与背包图标。材质不参与世界配方、物品编号或存档校验。未匹配到贴图的方块保留包内颜色，独立玩法无需安装官方资源。
+官方基础资源包的根目录是 `game/content/resources/default/`。[包元数据](resources/default/pack.mcmeta) 和 [ID 映射](resources/default/sources.json) 随仓库维护。参照 [Java 版资源包结构](https://zh.minecraft.wiki/w/资源包)，以 `assets/craftverse/` 为命名空间目录，按以下步骤准备本机预览。
 
-开发、预览与离线发布统一读取 `resources/default/assets/<命名空间>/textures/block/<文件名>.png`。每组使用 16 × 16 像素的三张图，纵向动画条只读第一帧，最多绑定 85 组。映射缺图或解码失败时以紫红棋盘标出缺面。
+1. 将自己提供的本地源包解压到 `game/content/resources/.mc/`，确认存在 `.mc/assets/minecraft/textures/`。当前映射以 Java 版 26.4.1 为准。
+2. 在仓库根目录运行 `pnpm resources`，按映射生成 `blockstates/`、`models/block/`、`items/`、`models/item/`、`textures/block/`、`textures/item/` 和 `textures/gui/sprites/`。脚本只复制引用到的 PNG 及其同名 `.mcmeta`，逐文件核对 SHA-256。源包只读。
+3. `pnpm dev` 和 `pnpm preview` 首次启动时可自动生成缺失的基础包，以后直接读取 `default/`。使用 localhost 或 127.0.0.1 访问。修改映射后执行 `pnpm resources` 再重启服务，这会覆盖映射指定的目标文件。设置 `CV_LOCAL_PACK=0` 可验证无本地材质的行为。运行 `pnpm build` 后可用 `CV_TEST_LOCAL_PACK=1 pnpm exec playwright test --workers=1` 单独测试本地资源，关闭截图与追踪。
+
+方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:rock` 使用 `stone.png`，在包内命名为 `block/rock.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。渲染器仍按三面立方体和每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 85 组。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
+
+物品优先使用独立图标，其余引用放置方块的模型。GUI 映射包括菜单按钮、物品槽、快捷栏、选中框、准星与状态图标。映射不改玩法 ID、物品目录和存档。
 
 ### 视听资源来源
 
-- [映射表](resources/default.json) 的 35 组共 46 张自制 PNG，运行 `node scripts/paint-tiles.mjs` 可从项目内的调色板与绘制指令重建，无外部输入。
+- `.mc/` 和生成的 `default/assets/` 仅用于本机开发预览，不提交、不写入测试快照、不随发布和离线构建分发。缺少本地包时使用玩法包的方块颜色与客户端基础界面。
 - 菜单水车谷背景由 OpenAI 图像工具为项目生成。
 - 脚步、放置、风声使用合成噪声，无录音或音乐采样。
-
-以上项目资源随仓库按[项目许可](../../LICENSE)提供。私有素材目录不参与读取、打包或离线缓存。
 
 ## 世界模板与群系
 

@@ -8,6 +8,7 @@
   },
   "packageManager": "pnpm@10.34.10",
   "scripts": {
+    "resources": "node game/client/default-tiles.ts",
     "dev": "node scripts/build.mjs dev",
     "build": "node scripts/build.mjs build",
     "check": "pnpm check:js && pnpm check:rust && pnpm check:wasm && pnpm check:docs",

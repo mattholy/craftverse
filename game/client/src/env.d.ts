@@ -145,8 +145,3 @@ declare module 'virtual:cv-ui-schema' {
 declare module 'virtual:cv-theme-schema' {
   export default function validate(input: unknown): boolean
 }
-
-declare module 'virtual:cv-default-tiles' {
-  const tiles: Record<string, string[]>
-  export default tiles
-}

@@ -1,54 +1,181 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import type { Plugin } from 'vite'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import type { Connect, Plugin } from 'vite'
 
-const dir = resolve(import.meta.dirname, '../content/resources')
-const key = 'virtual:cv-default-tiles'
-
-function image(path: string) {
-  if (!existsSync(path)) return
-  const png = readFileSync(path)
-  if (png.length < 33 || png.length > 65536 || png.readUInt32BE(0) !== 0x89504e47) return
-  const height = png.readUInt32BE(20)
-  if (png.readUInt32BE(16) !== 16 || height < 16 || height > 1024 || height % 16) return
-  return png.toString('base64')
+const resources = resolve(import.meta.dirname, '../content/resources')
+type Rect = [number, number, number, number]
+type Sources = {
+  blocks: Record<string, string | string[] | { texture: string; uv: Rect[] }>
+  items: Record<string, string>
+  gui: Record<string, string>
 }
+function json(file: string) {
+  return JSON.parse(readFileSync(file, 'utf8'))
+}
+function pathName(value: string) {
+  if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/.test(value)) throw new Error('Invalid resource: ' + value)
+  return value
+}
+function local(id: string) {
+  if (!id.startsWith('craftverse:')) throw new Error('Invalid namespace: ' + id)
+  return pathName(id.slice(11))
+}
+function write(file: string, data: string | Buffer) {
+  if (existsSync(file) && readFileSync(file).equals(Buffer.from(data))) return
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, data)
+}
+const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
-export function readTiles(root: string) {
-  const spec: Record<string, string | string[]> = JSON.parse(
-    readFileSync(resolve(root, 'default.json'), 'utf8'),
+// Only this local preparation step knows about the source pack. Never decode or encode PNGs here.
+export function preparePack(root = resources) {
+  const pack = resolve(root, 'default')
+  const source = resolve(root, '.mc/assets/minecraft/textures')
+  const target = resolve(pack, 'assets/craftverse')
+  const spec: Sources = json(resolve(pack, 'sources.json'))
+  const items: { id: string; places?: { id: string } }[] = json(
+    resolve(root, '../data/workshop.json'),
+  ).items
+  const blocks = readdirSync(resolve(root, '../data/blocks')).filter((f) => f.endsWith('.json'))
+  if (
+    blocks.length !== Object.keys(spec.blocks).length ||
+    blocks.some((f) => !spec.blocks['craftverse:' + f.slice(0, -5)])
   )
-  const tiles: Record<string, string[]> = {}
-  for (const [block, value] of Object.entries(spec)) {
-    const namespace = /^([a-z0-9_-]+):[a-z0-9_/-]+$/.exec(block)?.[1]
-    const faces = typeof value === 'string' ? [value, value, value] : value
-    if (!namespace || !Array.isArray(faces) || faces.length !== 3) continue
-    const images: string[] = []
-    for (const face of faces) {
-      const match = /^([a-z0-9_]+)$/.exec(face)
-      if (!match) break
-      const path = resolvePath(namespace, match[1]!)
-      const owned = image(resolve(root, 'default', path))
-      images.push(owned ?? '')
+    throw new Error('Block mapping mismatch')
+  let images = 0,
+    metadata = 0
+  const files = new Map<string, Buffer>()
+  function texture(from: string, to: string) {
+    const input = resolve(source, pathName(from) + '.png')
+    const output = resolve(target, 'textures', pathName(to) + '.png')
+    const png = readFileSync(input)
+    if (png.length < 33 || png.readUInt32BE(0) !== 0x89504e47)
+      throw new Error('Invalid PNG: ' + input)
+    files.set(output, png)
+    images++
+    if (existsSync(input + '.mcmeta')) {
+      files.set(output + '.mcmeta', readFileSync(input + '.mcmeta'))
+      metadata++
     }
-    if (images.length === 3) tiles[block] = images
+    return 'craftverse:' + to
   }
-  return tiles
+  function model(file: string, data: unknown) {
+    files.set(resolve(target, file + '.json'), Buffer.from(JSON.stringify(data, null, 2) + '\n'))
+  }
+  for (const [id, value] of Object.entries(spec.blocks)) {
+    const name = local(id)
+    const base = 'block/' + name
+    const ref = 'craftverse:' + base
+    model('blockstates/' + name, { variants: { '': { model: ref } } })
+    if (Array.isArray(value)) {
+      if (value.length !== 3) throw new Error('Invalid faces: ' + id)
+      const textures = Object.fromEntries(
+        ['side', 'top', 'bottom'].map((face, i) => [
+          face,
+          texture('block/' + value[i], base + '_' + face),
+        ]),
+      )
+      model('models/' + base, { parent: 'minecraft:block/cube_bottom_top', textures })
+    } else {
+      const atlas = typeof value !== 'string'
+      const all = texture(atlas ? value.texture : 'block/' + value, base)
+      model('models/' + base, {
+        parent: 'minecraft:block/cube_all',
+        textures: { all },
+        craftverse_uv: atlas ? value.uv : undefined,
+      })
+    }
+  }
+  for (const { id, places } of items) {
+    const name = local(id)
+    const sprite = spec.items[id]
+    const base = 'item/' + name
+    model('items/' + name, { model: { type: 'minecraft:model', model: 'craftverse:' + base } })
+    if (sprite) {
+      model('models/' + base, {
+        parent: 'minecraft:item/generated',
+        textures: { layer0: texture(sprite, base) },
+      })
+    } else {
+      if (!places || !spec.blocks[places.id]) throw new Error('Missing item: ' + id)
+      model('models/' + base, { parent: 'craftverse:block/' + local(places.id) })
+    }
+  }
+  for (const sprite of Object.values(spec.gui))
+    texture('gui/sprites/' + sprite, 'gui/sprites/' + sprite)
+  for (const [path, bytes] of files) {
+    write(path, bytes)
+    if (sha(readFileSync(path)) !== sha(bytes))
+      throw new Error('Resource verification failed: ' + path)
+  }
+  return {
+    blocks: blocks.length,
+    items: items.length,
+    gui: Object.keys(spec.gui).length,
+    images,
+    metadata,
+  }
 }
 
-function resolvePath(namespace: string, name: string) {
-  return `assets/${namespace}/textures/block/${name}.png`
+if (import.meta.main) console.log(JSON.stringify(preparePack()))
+
+// Resolve the subset of Java resource models understood by the current three-face renderer.
+export function readPack(root = resources) {
+  const pack = resolve(root, 'default')
+  const assets = resolve(pack, 'assets/craftverse')
+  if (!existsSync(assets)) return
+  if (!json(resolve(pack, 'pack.mcmeta')).pack) throw new Error('Invalid pack.mcmeta')
+  const spec: Sources = json(resolve(pack, 'sources.json'))
+  const model = (ref: string) => json(resolve(assets, 'models', local(ref) + '.json'))
+  const png = (path: string) =>
+    readFileSync(resolve(assets, 'textures', pathName(path) + '.png')).toString('base64')
+  const blocks = Object.fromEntries(
+    Object.keys(spec.blocks).map((id) => {
+      const state = json(resolve(assets, 'blockstates', local(id) + '.json'))
+      const { textures: t, craftverse_uv: uv } = model(state.variants[''].model)
+      const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom]
+      return [id, faces.map((ref, i) => ({ png: png(local(ref)), uv: uv?.[i] }))]
+    }),
+  )
+  const items: Record<string, string> = {}
+  for (const file of readdirSync(resolve(assets, 'items'))) {
+    if (!file.endsWith('.json')) continue
+    const ref = json(resolve(assets, 'items', file)).model.model
+    const item = model(ref)
+    const id = 'craftverse:' + pathName(file.slice(0, -5))
+    items[id] = item.textures ? png(local(item.textures.layer0)) : item.parent
+  }
+  const gui = Object.fromEntries(
+    Object.entries(spec.gui).map(([key, path]) => [key, png('gui/sprites/' + path)]),
+  )
+  return { blocks, items, gui }
 }
 
 export function defaultTiles(): Plugin {
-  return {
-    name: 'cv-default-tiles',
-    resolveId(id) {
-      if (id === key) return '\0' + id
-    },
-    load(id) {
-      if (id !== '\0' + key) return
-      return 'export default ' + JSON.stringify(readTiles(dir))
-    },
+  function serve(server: { middlewares: Connect.Server; config: { base: string } }) {
+    if (process.env.CV_LOCAL_PACK === '0') return
+    // Bootstrap once. Restarting the server must not overwrite local edits to the base pack.
+    if (
+      !existsSync(resolve(resources, 'default/assets/craftverse')) &&
+      existsSync(resolve(resources, '.mc/assets/minecraft/textures'))
+    )
+      preparePack()
+    const data = JSON.stringify(readPack() ?? null)
+    server.middlewares.use(server.config.base + '__cv_local_pack.json', (req, res) => {
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+      if (
+        !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') ||
+        !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')
+      ) {
+        res.statusCode = 403
+        res.end()
+        return
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(data)
+    })
   }
+  return { name: 'cv-local-pack', configureServer: serve, configurePreviewServer: serve }
 }

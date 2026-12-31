@@ -1,6 +1,8 @@
 /design/
 # Private local resources, never a release input.
 /game/content/resources/mc/
+/game/content/resources/.mc/
+/game/content/resources/default/assets/
 /target/
 node_modules/
 dist/

@@ -104,24 +104,14 @@ struct View {
     if view.selection.w > 0 && all(cell==view.selection.xyz) && edge>0.478 {
         return vec4f(1.,0.96,0.75,1.);
     }
-    let p = fract(cell*vec3f(0.1031,0.1030,0.0973));
-    let hash = fract(dot(p,p.yzx+33.33));
-    let variation = (hash-0.5)*0.12 - 0.085*smoothstep(0.478,0.5,edge);
     var base = in.color;
     if in.layer >= 0 {
         let texel = textureSampleGrad(tiles, tile_sampler, in.uv, in.layer, gx, gy);
         base *= mix(vec3f(0.15,0.25,0.12),texel.rgb,texel.a);
     }
-    // Keep block-scale variation as textures converge to their last mip.
     let range = length(in.point);
-    let clump = floor(point.xz/4.);
-    let q = fract(clump.xyx*vec3f(.1031,.11369,.13787));
-    let fleck = fract(dot(q,q.yzx+31.32));
-    let grain = (hash-0.5)*0.085*(1.-smoothstep(180.,680.,range))
-              + (fleck-0.5)*0.09*(1.-smoothstep(380.,1400.,range));
-    let color = base*(1.+mix(variation,grain,smoothstep(8.,30.,range)));
     let ambient = mix(vec3f(0.15,0.21,0.36),vec3f(1.),view.sky.x);
-    let lit = color * mix(ambient, vec3f(1.), clamp((base.r-0.86)*2.,0.,1.));
+    let lit = base * mix(ambient, vec3f(1.), clamp((base.r-0.86)*2.,0.,1.));
     let haze = smoothstep(28.,460.,range)*0.31 + smoothstep(180.,1850.,range)*0.34 + smoothstep(1850.,38000.,range)*0.17;
     let air = mix(vec3f(0.12,0.15,0.23),mix(vec3f(0.77,0.87,0.99),vec3f(.43,.51,.58),view.sky.y*.75),view.sky.x);
     return vec4f(mix(lit,air,haze),1.);

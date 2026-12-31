@@ -401,4 +401,75 @@ dialog::backdrop {
 h2 {
   margin-top: 0;
 }
+html[data-local-pack] {
+  --pack-icon-display: block;
+  --pack-shape-display: none;
+}
+html[data-local-pack] .client :is(.shelf, .session.overlay, .inventory) button:not(.cell) {
+  background: transparent;
+  border-image: var(--pack-button) 3 fill / 6px;
+  box-shadow: none;
+  color: white;
+}
+html[data-local-pack]
+  .client
+  :is(.shelf, .session.overlay, .inventory)
+  button:not(.cell):is(:hover, :focus-visible) {
+  border-image-source: var(--pack-hover);
+}
+html[data-local-pack] .client :is(.shelf, .session.overlay, .inventory) button:not(.cell):disabled {
+  border-image-source: var(--pack-disabled);
+  opacity: 1;
+  color: #aaa;
+}
+html[data-local-pack] .reticle {
+  background: var(--pack-crosshair) center / contain no-repeat;
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+  mix-blend-mode: difference;
+  filter: none;
+}
+html[data-local-pack] .hotbar:not([data-theme]) {
+  background: var(--pack-bar) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  padding: calc(var(--slot) / 20);
+  box-shadow: none;
+}
+html[data-local-pack] .hotbar:not([data-theme]) span {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+html[data-local-pack] .hotbar:not([data-theme]) span[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: -10%;
+  top: -10%;
+  width: 120%;
+  height: 115%;
+  background: var(--pack-selected) center / 100% 100% no-repeat;
+}
+html[data-local-pack] .session:not([data-theme]) .inventory .cell:not(.marked) {
+  background: var(--pack-slot) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  box-shadow: none;
+}
+html[data-local-pack]
+  .session:not([data-theme])
+  .inventory
+  .cell:is(:hover, [aria-pressed='true']) {
+  box-shadow: inset 0 0 0 3px white;
+}
+html[data-local-pack] :is(.inventory i, .carried i, .hotbar .cube)[style*='background-image'] {
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  clip-path: none;
+}
+html[data-local-pack] .hotbar .cube[style*='background-image']::before,
+html[data-local-pack] .hotbar .cube[style*='background-image']::after {
+  content: none;
+}
 </style>
