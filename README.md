@@ -21,7 +21,7 @@
 
 **面向浏览器的通用体素引擎与第一款方块沙盒游戏**
 
-Rust + WASM · 单机原型 · 规划中的玩家房间与独立服务器
+你的下一款体素游戏，何不跑在浏览器里呢？
 
 [快速开始](#-运行指南) · [开发指南](#-开发指南) · [项目结构](#项目结构) · [Mod 创作](mod_sdk/README.md) · [公开文档](docs/README.md)
 
@@ -300,6 +300,7 @@ pnpm exec playwright install chromium --only-shell
 - 感谢把体素、沙盒与开放模组文化带到网页的先行者们。
 - 感谢 **MiMo** 与 **Codex** 在开发过程中的协助。
 - 感谢 **Minecraft** 与 [Horizon](https://github.com/horizon-rust/horizon) 带来的灵感。
+- 感谢 [Minecraft Wiki（中文）](https://zh.minecraft.wiki/) 提供的方块与机制资料参考。
 - 特别感谢正在阅读本 README 的 **你** —— 下一块方块，也许就来自你的创意。
 
 ---
