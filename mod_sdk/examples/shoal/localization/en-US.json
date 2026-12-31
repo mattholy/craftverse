@@ -8,5 +8,6 @@
   "press": "Salt press",
   "instructions": "Load two salt crystals, then resume play to press a salt brick.",
   "item_chisel": "Tide chisel",
-  "effect_diver": "Dive"
+  "effect_diver": "Dive",
+  "item_bucket": "Brine bucket"
 }

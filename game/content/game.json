@@ -87,5 +87,9 @@
     "day": 36000,
     "weather": 5400,
     "rain": 26
+  },
+  "fluid": {
+    "volume": 8,
+    "interval": 12
   }
 }

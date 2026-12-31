@@ -24,6 +24,14 @@
       "id": "shoal:chisel",
       "limit": 1,
       "durability": 8
+    },
+    {
+      "id": "shoal:bucket",
+      "limit": 64,
+      "places": {
+        "id": "shoal:brine",
+        "properties": {}
+      }
     }
   ],
   "tags": [

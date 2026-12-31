@@ -87,10 +87,10 @@ impl Play {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use serde_json::{Value, json};
-    fn selection() -> Value {
+    pub(crate) fn selection() -> Value {
         macro_rules! src {
             ($path:literal) => {
                 include_str!(concat!("../../../../mod_sdk/examples/", $path))

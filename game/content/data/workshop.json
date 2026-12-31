@@ -130,6 +130,14 @@
       "id": "craftverse:spade",
       "limit": 1,
       "durability": 24
+    },
+    {
+      "id": "craftverse:bucket",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:water",
+        "properties": {}
+      }
     }
   ],
   "tags": [

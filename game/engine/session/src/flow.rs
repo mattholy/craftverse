@@ -1,0 +1,171 @@
+use super::*;
+use craftverse_engine::world::Cell;
+use serde::Deserialize;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Fluid {
+    volume: u8,
+    interval: u64,
+}
+impl Fluid {
+    pub fn valid(&self) -> bool {
+        (2..=16).contains(&self.volume) && (1..=600).contains(&self.interval)
+    }
+}
+pub(super) fn around([x, y, z]: [i64; 3]) -> [[i64; 3]; 6] {
+    [
+        [x, y - 1, z],
+        [x + 1, y, z],
+        [x - 1, y, z],
+        [x, y, z + 1],
+        [x, y, z - 1],
+        [x, y + 1, z],
+    ]
+}
+impl Play {
+    pub(super) fn valid_at(&self, id: &StableId, at: [i64; 3]) -> bool {
+        at.iter().all(|a| a.unsigned_abs() < 1 << 30)
+            && self
+                .destination(id)
+                .is_some_and(|d| d.bounds.contains(Block(at)))
+    }
+    pub(super) fn valid_water(&self, id: &StableId, t: &climate::Cycle) -> bool {
+        let Some(f) = &self.game.fluid else {
+            return t.water.is_empty();
+        };
+        let mut unique = BTreeSet::new();
+        t.water.len() <= 512
+            && t.water.iter().all(|&(a, n)| {
+                self.valid_at(id, a) && unique.insert(a) && (1..=f.volume).contains(&n)
+            })
+    }
+    pub(super) fn track_water(&mut self, b: Block, cell: Cell) {
+        let Some(f) = &self.game.fluid else { return };
+        let put = cell.is_some_and(|v| v.id.index() as usize == self.materials.liquid);
+        if !put && !self.sim.cycles.contains_key(&self.instance) {
+            return;
+        }
+        let t = self.sim.cycles.entry(self.instance.clone()).or_default();
+        let old = t.water.len();
+        t.water.retain(|(a, _)| *a != b.0);
+        if put {
+            t.water.push((b.0, f.volume))
+        }
+        self.sim.dirty |= put || old != t.water.len();
+    }
+    pub(super) fn flow(&mut self) {
+        let Some(f) = &self.game.fluid else { return };
+        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        if t.water.is_empty() || !t.tick.is_multiple_of(f.interval) {
+            return;
+        }
+        let mut cells = std::mem::take(&mut t.water);
+        let n = cells.len().min(32);
+        let v = self.voxel(self.materials.liquid);
+        for (at, mut volume) in cells.drain(..n).collect::<Vec<_>>() {
+            let b = Block(at);
+            if !self.loaded.contains(&b.into()) {
+                cells.push((at, volume));
+                continue;
+            }
+            if self.world.get(b) != Ok(Some(v)) {
+                continue;
+            }
+            let targets = around(at);
+            let below = Block(targets[0]);
+            if self.world.get(below) == Ok(None)
+                && let Ok(commit) = self.world.edit([(b, None), (below, Some(v))])
+            {
+                self.record_commit(commit);
+                cells.push((below.0, volume));
+                continue;
+            }
+            if volume > 1 && cells.len() + n < 512 {
+                for &dest in &targets[1..5] {
+                    if volume <= 1 || cells.len() + n >= 512 {
+                        break;
+                    }
+                    let next = Block(dest);
+                    if self.world.get(next) == Ok(None)
+                        && let Ok(commit) = self.world.edit([(next, Some(v))])
+                    {
+                        self.record_commit(commit);
+                        cells.push((dest, 1));
+                        volume -= 1;
+                    }
+                }
+            }
+            cells.push((at, volume))
+        }
+        self.sim.cycles.get_mut(&self.instance).unwrap().water = cells;
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::*;
+    pub fn other() -> Play {
+        Play::open(42, true, false, &ecology::tests::selection().to_string()).unwrap()
+    }
+    pub fn tick(p: &mut Play, n: usize) {
+        for _ in 0..n {
+            p.advance_simulation();
+        }
+    }
+    pub fn reload(p: &mut Play, mut q: Play) -> Play {
+        for key in p.take_regions() {
+            let bytes = p.region(&key).unwrap();
+            assert!(q.restore_region(&key, &bytes), "{key}");
+        }
+        assert!(q.restore_items(&p.items()));
+        assert!(q.restore_player(&p.player()));
+        while q.stream() {}
+        q
+    }
+    pub fn put(p: &mut Play, at: [i64; 3], index: Option<usize>) {
+        let cell = index.map(|i| p.voxel(i));
+        let b = Block(at);
+        let c = p.world.edit([(b, cell)]).unwrap();
+        p.track_water(b, cell);
+        p.record_commit(c);
+    }
+    #[test]
+    fn two_liquids_cross_seams_without_creating_volume() {
+        for make in [other as fn() -> Play, || Play::new(42, true)] {
+            let mut p = make();
+            while p.stream() {}
+            let [x, y, z] = p.spawn_point.0;
+            let x = x.div_euclid(16) * 16 + 15;
+            let y = y + 17;
+            let rock = p.materials.initial[&p.game.layers.base];
+            let liquid = p.materials.liquid;
+            for a in x - 3..=x + 3 {
+                for b in z - 3..=z + 3 {
+                    put(&mut p, [a, y - 1, b], Some(rock));
+                    put(&mut p, [a, y, b], None);
+                }
+            }
+            put(&mut p, [x - 1, y, z], Some(rock));
+            put(&mut p, [x, y, z], Some(liquid));
+            tick(&mut p, 12);
+            assert_eq!(p.world.get(Block([x + 1, y, z])), Ok(Some(p.voxel(liquid))));
+            assert_eq!(p.world.get(Block([x - 1, y, z])), Ok(Some(p.voxel(rock))));
+            let mut q = reload(&mut p, make());
+            tick(&mut q, 120);
+            let water = &q.sim.cycles[&q.instance].water;
+            assert_eq!(water.iter().map(|v| v.1).sum::<u8>(), 8);
+            assert_eq!(water.len(), 4);
+            put(&mut q, [x - 1, y, z], None);
+            tick(&mut q, 24);
+            assert_eq!(q.sim.cycles[&q.instance].water.len(), 5);
+            assert_eq!(
+                q.sim.cycles[&q.instance]
+                    .water
+                    .iter()
+                    .map(|v| v.1)
+                    .sum::<u8>(),
+                8
+            );
+        }
+    }
+}

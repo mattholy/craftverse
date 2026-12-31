@@ -17,6 +17,7 @@ mod checkpoint;
 mod climate;
 mod config;
 mod ecology;
+mod flow;
 mod interaction;
 mod items;
 mod landmarks;
@@ -352,6 +353,15 @@ impl Play {
             };
             let v = self.materials.placement(index, facing);
             let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
+            if v.id.index() as usize == self.materials.liquid
+                && self
+                    .sim
+                    .cycles
+                    .get(&self.instance)
+                    .is_some_and(|c| c.water.len() >= 512)
+            {
+                return false;
+            }
             Action::Place(next, v)
         } else {
             if y <= self.bounds.heights().start
@@ -369,6 +379,18 @@ impl Play {
         else {
             return false;
         };
+        for (&at, change) in &commit.changes {
+            self.track_water(at, change.after);
+        }
+        self.record_commit(commit);
+        true
+    }
+    pub fn flying(&self) -> bool {
+        self.flying
+    }
+}
+impl Play {
+    fn record_commit(&mut self, commit: craftverse_engine::world::Commit) {
         self.landscape.edited(&commit);
         self.light.apply(&self.world, &commit).unwrap();
         for &block in commit.changes.keys() {
@@ -393,12 +415,10 @@ impl Play {
                 .or_default()
                 .insert(block, change.after);
         }
-        true
     }
-    pub fn flying(&self) -> bool {
-        self.flying
-    }
-
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
     /// 60 Hz, in 1/1024 block units per step.
     pub fn step(
         &mut self,

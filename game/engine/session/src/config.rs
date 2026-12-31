@@ -41,6 +41,7 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub fluid: Option<flow::Fluid>,
     pub climate: Option<climate::Climate>,
     // Packaging order only affects ephemeral mesh slots, never gameplay or the lock.
     #[serde(skip)]
@@ -135,7 +136,11 @@ impl Selection {
 impl Game {
     pub fn validate(&self, creative: bool) -> bool {
         let a = &self.actor;
-        (1..=512).contains(&a.half)
+        (self
+            .fluid
+            .as_ref()
+            .is_none_or(|f| self.climate.is_some() && f.valid()))
+            && (1..=512).contains(&a.half)
             && (2..=4096).contains(&a.height)
             && (1..a.height).contains(&a.eye)
             && (0.1..=32.).contains(&a.reach)

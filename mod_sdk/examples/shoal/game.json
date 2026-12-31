@@ -33,5 +33,9 @@
     "day": 1800,
     "weather": 600,
     "rain": 45
+  },
+  "fluid": {
+    "volume": 8,
+    "interval": 12
   }
 }
