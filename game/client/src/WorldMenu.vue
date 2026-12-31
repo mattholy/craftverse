@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { t } from './i18n'
+import { failure, type Message, t } from './i18n'
 import WorldTools from './WorldTools.vue'
 const selected = shallowRef<World>()
 import CreateWorld from './CreateWorld.vue'
-import { listWorlds, type World } from './worlds'
+import { pick, attach, listWorlds, type World } from './worlds'
 
 defineEmits<{ enter: [world: World] }>()
 defineProps<{ ready: boolean }>()
 const worlds = shallowRef<World[]>([])
 const blocked = shallowRef(new Set<string>())
+const problem = ref<Message>()
+async function connect() {
+  problem.value = undefined
+  try {
+    await attach()
+    await list()
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === 'AbortError')) problem.value = failure(e)
+  }
+}
 const skipped = ref(0)
 const creating = ref(false)
 function close(created: boolean) {
@@ -75,12 +85,13 @@ onUnmounted(() => {
       <li v-for="world in worlds" :key="world.id">
         <button
           class="quiet"
-          :disabled="!ready || gpu !== 'available'"
+          :disabled="!!world.folder || !ready || gpu !== 'available'"
           @click="$emit('enter', world)"
         >
           {{ t('menu.enter') }}
         </button>
         <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
+        <small v-if="world.folder">{{ t('menu.readonly') }}</small>
         <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small
         ><strong>{{ world.name }}</strong
         ><small>{{ t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed }) }}</small>
@@ -90,6 +101,10 @@ onUnmounted(() => {
       {{ t('menu.skipped', { count: skipped }) }}
     </p>
     <button v-if="listing === 'loaded'" @click="creating = true">{{ t('menu.new') }}</button>
+    <button class="quiet" v-if="pick && listing === 'loaded'" @click="connect">
+      {{ t('menu.attach') }}
+    </button>
+    <p role="alert" v-if="problem">{{ t(problem) }}</p>
     <template v-if="ready && gpu === 'missing'">
       <p>{{ t('gpu.help') }}</p>
       <div class="actions">

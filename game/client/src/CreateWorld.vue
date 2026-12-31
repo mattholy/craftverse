@@ -70,6 +70,7 @@ async function submit() {
           <option :value="false" :disabled="!pick">{{ t('menu.folder') }}</option>
         </select></label
       >
+      <small v-if="!local">{{ t('menu.risk') }}</small>
       <label>{{ t('play.peak') }}<input type="checkbox" v-model="peak" /></label>
       <label>{{ t('menu.night') }}<input type="checkbox" v-model="night" /></label>
       <p v-if="error" role="alert">{{ t(error) }}</p>

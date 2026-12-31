@@ -50,9 +50,10 @@ onMounted(() => run(refresh))
 <template>
   <div class="shelf">
     <h2>{{ world.name }}</h2>
+    <p v-if="world.folder">{{ t('menu.risk') }}</p>
     <fieldset :disabled="busy">
       <p v-if="head">{{ t('menu.revision', { n: head.revision }) }}</p>
-      <div class="actions" v-if="points.length">
+      <div class="actions" v-if="!world.folder && points.length">
         <button
           class="quiet"
           v-for="p in points"

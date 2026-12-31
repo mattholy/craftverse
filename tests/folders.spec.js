@@ -83,3 +83,59 @@ test('switch location only after both copies verify', async ({ page }) => {
     }),
   ).toBe(true)
 })
+
+test('two origins attach the same disk directory read-only', async ({ browser, baseURL }) => {
+  const { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync } =
+    await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const folder = mkdtempDisposableSync(tmpdir() + '/cv-folder-')
+  const id = crypto.randomUUID()
+  const file = 'craftverse-' + id + '.json'
+  const raw = JSON.stringify({
+    version: 1,
+    id,
+    name: 'Across',
+    seed: '42',
+    mode: 'creative',
+    night: false,
+  })
+  writeFileSync(folder.path + '/' + file, raw)
+  try {
+    for (const origin of [baseURL, baseURL.replace('127.0.0.1', 'localhost')]) {
+      const page = await browser.newPage({ locale: 'zh-CN' })
+      if (origin !== baseURL)
+        await page.route('**/*', (route) =>
+          route.continue({ url: route.request().url().replace('localhost', '127.0.0.1') }),
+        )
+      await page.goto(origin)
+      await page.evaluate(() => {
+        globalThis.addEventListener('dragover', (e) => e.preventDefault())
+        globalThis.addEventListener('drop', (e) => {
+          e.preventDefault()
+          const handle = e.dataTransfer.items[0].getAsFileSystemHandle()
+          globalThis.showDirectoryPicker = () => handle
+        })
+      })
+      const client = await page.context().newCDPSession(page)
+      for (const type of ['dragEnter', 'dragOver', 'drop'])
+        await client.send('Input.dispatchDragEvent', {
+          type,
+          x: 50,
+          y: 50,
+          data: { items: [], files: [folder.path], dragOperationsMask: 1 },
+        })
+      await button(page, '连接只读目录').click()
+      await expect(page.locator('li')).toContainText('Across')
+      await expect(button(page, '进入')).toBeDisabled()
+      await button(page, '管理').click()
+      await expect(page.locator('.shelf')).toContainText('并发')
+      await button(page, '复制并切换到本站').click()
+      await expect(page.locator('li')).not.toContainText('只读')
+      await page.close()
+    }
+    expect(readdirSync(folder.path)).toEqual([file])
+    expect(readFileSync(folder.path + '/' + file, 'utf8')).toBe(raw)
+  } finally {
+    folder.remove()
+  }
+})

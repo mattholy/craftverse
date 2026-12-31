@@ -210,3 +210,23 @@ export async function relocate(world: World) {
     lease.abort()
   }
 }
+
+// Directory handles are not a cross-origin mutex. Never edit an attached
+// manifest in place. A directory contains one world for unambiguous attachment.
+export async function attach() {
+  const folder = await pick!({ mode: 'read' })
+  const files: string[] = []
+  for await (const name of folder.keys())
+    if (/^craftverse-[a-f0-9-]+\.json$/.test(name)) files.push(name)
+  if (files.length !== 1) throw new Error('cv:wrongFolder')
+  const raw = await read(folder, files[0]!)
+  const { id, name, seed, mode, night, peak } = JSON.parse(raw)
+  const world = { id, name, seed, mode, night, peak, folder }
+  if (!valid(world) || files[0] !== fileName(id)) throw new Error('cv:wrongFolder')
+  parseSave(raw, world)
+  await navigator.locks.request(catalogLock, async () => {
+    const worlds = await catalog<World[]>('worlds', 'readonly', (s) => s.getAll())
+    if (worlds.some((w) => w.id === id || key(world) === key(w))) throw new Error('cv:conflict')
+    await catalog('worlds', 'readwrite', (s) => s.add(world, key(world)))
+  })
+}

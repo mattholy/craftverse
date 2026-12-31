@@ -233,7 +233,10 @@
     "manage": "Manage",
     "reselect": "Choose original folder again",
     "toSite": "Copy and switch to this site",
-    "toFolder": "Copy and switch to a folder"
+    "toFolder": "Copy and switch to a folder",
+    "readonly": "Read-only folder · Copy in Manage to play",
+    "risk": "Sites cannot coordinate concurrent writes. Folder snapshots stay read-only. Copy to this site to play.",
+    "attach": "Attach read-only folder"
   },
   "settings": {
     "title": "Settings",

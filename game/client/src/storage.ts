@@ -87,6 +87,7 @@ export interface Batch {
 // Write immutable records first. The old manifest continues to refer to complete
 // files until close() publishes the new one. Serialize competing commits per ID.
 export async function commit({ dir, world, base, recipe, changes }: Batch) {
+  if (world.folder) throw new Error('cv:worldWrite')
   const { id } = world
   return navigator.locks.request(fileName(id), async () => {
     const current = await openSave(dir, world)
@@ -159,6 +160,7 @@ async function prune(dir: FileSystemDirectoryHandle, world: World, current: Revi
     if (!live.has(hash)) await dir.removeEntry(recordName(world.id, hash))
 }
 export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: number) {
+  if (world.folder) throw new Error('cv:worldWrite')
   return navigator.locks.request(fileName(world.id), async () => {
     const current = await openSave(dir, world)
     const old = (await history(dir, world, current)).find((r) => r.revision === n)
