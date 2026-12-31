@@ -12,7 +12,7 @@ const override = { ...base, id: 'coast:pocket', replace: base.id }
 
 it('checks package scope, host authority and conflicts before exposing a replacement', () => {
   const r = new UiRegistry()
-  r.register(doc(base), grant('craftverse'))
+  r.register(doc(base), { ...grant('craftverse'), required: true })
   expect(() => r.register(doc(override), grant('coast'))).toThrow('cv:uiDenied')
   const allowed = { ...grant('coast'), replaceBackpack: true }
   expect(() =>
@@ -95,4 +95,18 @@ it('reads live data and checks action availability again at dispatch', () => {
       targets: { hud: ports },
     }),
   ).toThrow('cv:uiDenied')
+})
+
+it('grants required roles independently of namespace and releases them on close', () => {
+  const r = new UiRegistry()
+  r.register(doc(base), grant('craftverse'))
+  expect(r.list('inventory')[0]!.role).toBeUndefined()
+  r.remove('craftverse')
+  const root = { ...base, id: 'isle:satchel' }
+  r.register(doc(root), { ...grant('isle'), required: true })
+  expect(() => r.remove('isle')).toThrow('cv:uiDenied')
+  r.register(doc(override), { ...grant('coast'), replaceBackpack: true })
+  expect(r.list('inventory')[0]!.id).toBe(override.id)
+  r.clear()
+  expect(r.list('inventory')).toEqual([])
 })

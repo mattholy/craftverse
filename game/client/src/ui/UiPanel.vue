@@ -3,21 +3,7 @@ import { computed } from 'vue'
 import type { Panel } from './registry'
 const props = defineProps<{ panel: Panel }>()
 // Layout roles are host-owned, never arbitrary class names from a package.
-// TODO(CV-06): Derive layout and button roles from host grants instead of official panel IDs.
-const role = computed(() => {
-  switch (props.panel.replace ?? props.panel.id) {
-    case 'craftverse:backpack':
-      return 'backpack'
-    case 'craftverse:chest':
-      return 'chest'
-    case 'craftverse:grid':
-      return 'grid'
-    case 'craftverse:kiln':
-      return 'kiln'
-    default:
-      return 'extension'
-  }
-})
+const role = computed(() => props.panel.role ?? 'extension')
 const title = computed(() => props.panel.title())
 </script>
 <template>
@@ -37,9 +23,7 @@ const title = computed(() => props.panel.title())
       <button
         v-else-if="child.type === 'button'"
         type="button"
-        :class="
-          panel.id.startsWith('craftverse:') ? [child.name, { quiet: !!child.expanded }] : 'quiet'
-        "
+        :class="panel.role ? [child.name, { quiet: !!child.expanded }] : 'quiet'"
         :disabled="!child.enabled()"
         :aria-expanded="child.expanded?.()"
         @click="child.press()"

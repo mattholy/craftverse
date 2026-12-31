@@ -1,14 +1,10 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { createUi } from './host'
-
-// Supply the old document, keeping production validation, grants and dispatch intact.
-vi.mock(
-  '../../../content/ui.json?raw',
-  async () => import('../../../../tests/fixtures/workshop-ui-v1.json?raw'),
-)
+import { presentation } from '../games'
+import legacy from '../../../../tests/fixtures/workshop-ui-v1.json?raw'
 
 it('retains the UI 1 workshop bindings and reversible Trail override', () => {
-  const ui = createUi(true)
+  const ui = createUi(true, { ...presentation(), raw: legacy })
   expect(ui.problem).toBeUndefined()
   const { registry } = ui
   expect(registry.list('inventory').map((panel) => panel.id)).toEqual([

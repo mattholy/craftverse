@@ -23,7 +23,7 @@ const { waiting, switching, apply, blocked } = useOffline(async () =>
   session.value ? session.value.leave() : true,
 )
 const settings = ref(preferences())
-const ui = computed(() => createUi(settings.value.trail))
+const ui = computed(() => createUi(settings.value.trail, null))
 const editing = ref(false)
 const managing = ref(false)
 const active = shallowRef<Identity>()

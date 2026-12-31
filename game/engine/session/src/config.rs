@@ -13,6 +13,15 @@ pub(super) struct PackageData {
     digest: String,
     files: BTreeMap<String, String>,
     game: Option<String>,
+    // Bound into the package digest by the host. Only the UI validates and mounts these.
+    #[serde(rename = "ui")]
+    _ui: Option<String>,
+    #[serde(rename = "theme")]
+    _theme: Option<String>,
+    #[serde(rename = "zh")]
+    _zh: Option<String>,
+    #[serde(rename = "en")]
+    _en: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

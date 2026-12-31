@@ -11,3 +11,9 @@
 当前可玩窗口支持 Terrain 起始维度。模板选择起始实例，实例 salt 与种子异或。build 数组给出创造物品的优先顺序，其他带 places 的物品按稳定 ID 追加。放置先尝试将 facing 调整到目标面，若组合未声明则保留 places 的完整状态。网格颜色、发光和碰撞均从方块声明取得。
 
 layers 指定 top、fill、base 和 liquid 的方块 ID，depth 为地表向下深度 1–64，fillDepth 为填充深度 0–depth。surfaces 是有序 [生成器材料名, 方块 ID] 列表，未匹配时使用 top。可选 landmarks 最多 128 条，出生区块留空。按顺序匹配相对区块 chunk [dx,dz] 或陆地散布 scatter [a,b,n,k]，后者选择绝对区块坐标满足 (ax+bz) mod n 小于 k 的区块。每条包含至多 64 个 parts，每项为 [相对区块中心地面上方的偏移, 正尺寸, 方块 ID]，不得越出区块，纵向限制为 [-64,64)。近景、远景和碰撞读取同一份定义。
+
+## UI 1 与语言
+
+宿主只把工坊绑定授予选定根包的 ui/panels.json（兼容 ui.json）。inventory 允许 backpack、chest、grid 槽组与 craft、recipes 按钮，container 允许 kiln 槽组、progress 进度与 collect 按钮。四个槽组各出现一次。旧版替换字段指向宿主授予的背包角色，仍需独立替换授权。根包可提供 ui/theme.json，玩家选定主题最后覆盖。附加数据包请求面板或主题会被拒绝。
+
+每包可提供 localization/zh-CN.json 与 en-US.json，值为纯文本，缺译回退中文。item_ 加本包物品短名定义名称，hint_ 开头的提示在展开配方时显示。根包可在库存面板引用更多提示，在加工面板定义标题与说明。未授予的绑定拒绝挂载。切换世界时销毁面板和回调。

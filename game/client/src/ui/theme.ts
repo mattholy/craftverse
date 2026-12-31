@@ -38,6 +38,9 @@ export function resolveThemes(layers: Layer[]) {
   }
   return { style, sources, rejected }
 }
-export function selectedTheme(name: Settings['theme']) {
-  return resolveThemes(name === 'pine' ? [{ owner: manifest.id, raw: pine }] : [])
+export function selectedTheme(name: Settings['theme'], root?: Layer) {
+  return resolveThemes([
+    ...(root ? [root] : []),
+    ...(name === 'pine' ? [{ owner: manifest.id, raw: pine }] : []),
+  ])
 }

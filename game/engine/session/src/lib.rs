@@ -194,6 +194,17 @@ impl Play {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
+    pub fn directory(&self) -> String {
+        serde_json::to_string(
+            &self
+                .materials
+                .build
+                .iter()
+                .map(|(id, _)| id)
+                .collect::<Vec<_>>(),
+        )
+        .unwrap()
+    }
     pub fn colors(&self) -> Vec<u32> {
         self.materials
             .build

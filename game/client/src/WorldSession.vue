@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { openPlay } from './games'
+import { openPlay, presentation } from './games'
 
 import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
@@ -19,9 +19,9 @@ import url from './generated/gpu_bg.wasm?url'
 
 const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
 const emit = defineEmits<{ leave: [] }>()
-const theme = selectedTheme(props.settings.theme)
-const ui = createUi(props.settings.trail)
-const hud = ui.registry.list('hud')
+let theme = selectedTheme(props.settings.theme)
+let ui: ReturnType<typeof createUi>
+let hud: ReturnType<typeof ui.registry.list> = []
 const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
 const error = shallowRef<Message>()
 const canvas = ref<HTMLCanvasElement>()
@@ -55,19 +55,7 @@ let memory: WebAssembly.Memory | undefined
 let remainder = 0
 let flight = false
 let edits = 0
-// TODO(CV-05): Use the active world catalog instead of mirroring the prototype palette.
-const items = [
-  'grass',
-  'rock',
-  'soil',
-  'sand',
-  'snow',
-  'cedar',
-  'leaves',
-  'brick',
-  'lamp',
-  'slate',
-] as const
+let items: string[] = []
 const colors = ref<string[]>([])
 const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
@@ -75,7 +63,7 @@ const inventory = ref(false)
 const hidden = ref(false)
 const progress = ref(0)
 const creative = props.world.mode === 'creative'
-const label = (id: number) => t(`play.${items[id]!}`)
+const label = (id: number) => ui.name(items[id]!)
 function cycle(delta: number) {
   saves?.mark()
   selected.value = (selected.value + 9 + (delta % 9)) % 9
@@ -217,6 +205,7 @@ function toggle() {
 }
 function release() {
   stop()
+  ui?.registry.clear()
   life.abort()
   clearInterval(autosave)
   clearTimeout(timer)
@@ -314,6 +303,13 @@ async function load() {
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
     host = openPlay(gpu, props.world)
+    const pack = presentation(host)
+    ui = createUi(props.settings.trail, pack)
+    hud = ui.registry.list('hud')
+    theme = selectedTheme(props.settings.theme, pack.theme)
+    if (theme.rejected.length) throw new Error('cv:uiInvalid')
+    items = JSON.parse(host.directory())
+    slots.value = Array.from({ length: 9 }, (_, i) => i % items.length)
     const saved = await restore(host, props.world, player, storage.dir, storage.save, signal)
     signal.throwIfAborted()
     if (saved) {

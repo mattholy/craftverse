@@ -20,6 +20,7 @@ export interface Ports {
 export interface Grant {
   owner: string
   targets: Partial<Record<Target, Ports>>
+  required?: boolean
   replaceBackpack?: boolean
 }
 type Node =
@@ -87,6 +88,7 @@ export interface Panel {
   id: string
   target: Target
   replace?: string
+  role?: Group
   title: Text
   children: Widget[]
 }
@@ -107,6 +109,7 @@ function parse(raw: string): Definition[] {
 // Register a whole document or nothing. Disabling an override reveals its
 // original panel in place. Rebuild per session so callbacks never cross worlds.
 export class UiRegistry {
+  private readonly required = new Set<string>()
   private readonly panels = new Map<string, Panel>()
   private readonly overrides = new Map<string, Panel>()
 
@@ -115,7 +118,14 @@ export class UiRegistry {
     if (this.panels.size + definitions.length > 32) throw new Error('cv:uiInvalid')
     const pending = new Map<string, Panel>()
     const replacements = new Set<string>()
-    for (const { id, target, title, children, replace } of definitions) {
+    for (const { id, target, title, children, replace: legacyRole } of definitions) {
+      // UI 1 only defines a replacement for the backpack role.
+      const replace =
+        legacyRole &&
+        Array.from(this.panels.values()).find(
+          (panel) => panel.role === 'backpack' && !panel.replace,
+        )?.id
+      if (legacyRole && !replace) throw new Error('cv:uiDenied')
       if (id.split(':')[0] !== grant.owner) throw new Error('cv:uiDenied')
       if (this.panels.has(id) || pending.has(id)) throw new Error('cv:uiConflict')
       const ports = port(grant.targets, target)
@@ -138,9 +148,11 @@ export class UiRegistry {
           throw new Error('cv:uiConflict')
         replacements.add(replace)
       }
+      if (grant.required || replace) panel.role = groups[0]
       panel.children = widgets
       pending.set(id, panel)
     }
+    if (grant.required) this.required.add(grant.owner)
     for (const [id, panel] of pending) {
       this.panels.set(id, panel)
       if (panel.replace) this.overrides.set(panel.replace, panel)
@@ -153,9 +165,14 @@ export class UiRegistry {
       .map((panel) => this.overrides.get(panel.id) ?? panel)
   }
 
+  clear() {
+    this.panels.clear()
+    this.overrides.clear()
+    this.required.clear()
+  }
+
   remove(owner: string) {
-    // TODO(CV-06): Protect required panels by host grant and world dependency, independent of ID.
-    if (owner === 'craftverse') throw new Error('cv:uiDenied')
+    if (this.required.has(owner)) throw new Error('cv:uiDenied')
     for (const [id, panel] of this.panels) {
       if (id.split(':')[0] !== owner) continue
       this.panels.delete(id)

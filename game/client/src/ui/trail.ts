@@ -8,12 +8,14 @@ import type { UiRegistry } from './registry'
 
 // Explicit host policy for the bundled example. Pack files provide only
 // data. No package code receives the registry or the workshop controller.
-export function installTrail(registry: UiRegistry, capacity: () => number) {
+export function installTrail(registry: UiRegistry, capacity: () => number, menuOnly = false) {
   const expanded = ref(false)
   const labels = localizedLabels(zh, en)
   const details = labels.details
   if (!details) throw new Error('cv:uiInvalid')
-  registry.register(panels, {
+  const data = JSON.parse(panels)
+  if (menuOnly) data.panels = data.panels.filter((p: { target: string }) => p.target === 'menu')
+  registry.register(JSON.stringify(data), {
     owner: manifest.id,
     replaceBackpack: true,
     targets: {

@@ -12,7 +12,15 @@ export function pack(directory: string) {
   }).sort())
     files[path] = read(path)
   if (existsSync(resolve(directory, 'world.json'))) files['data/worldgen.json'] = read('world.json')
-  const bytes = { manifest: read('manifest.json'), game: optional('game.json'), files }
+  const bytes = {
+    manifest: read('manifest.json'),
+    game: optional('game.json'),
+    files,
+    ui: optional('ui/panels.json') ?? optional('ui.json'),
+    theme: optional('ui/theme.json'),
+    zh: optional('localization/zh-CN.json'),
+    en: optional('localization/en-US.json'),
+  }
   return { ...bytes, digest: createHash('sha256').update(JSON.stringify(bytes)).digest('hex') }
 }
 export function library(root: string, path?: string) {

@@ -33,36 +33,16 @@ const root = ref<HTMLElement>()
 const query = ref('')
 const panels = [...props.ui.registry.list('inventory'), ...props.ui.registry.list('container')]
 onBeforeUnmount(props.ui.attach({ read: () => view.value, describe: description, send: run }))
-const names = [
-  'grass',
-  'rock',
-  'soil',
-  'sand',
-  'snow',
-  'cedar',
-  'leaves',
-  'brick',
-  'lamp',
-  'slate',
-  'pick',
-  'plank',
-  'resin',
-  'jar',
-] as const
-function name(item: string) {
-  const key = names.find((n) => item === 'craftverse:' + n)
-  return key ? t(`play.${key}`) : t('bag.unknown', { id: item })
-}
+const name = props.ui.name
 const choices = computed(() =>
   props.palette
-    .map((item, id) => ({ id, label: name('craftverse:' + item) }))
-    .filter(({ label }) => label.toLowerCase().includes(query.value.trim().toLowerCase())),
+    .map((item, id) => ({ id, item, label: name(item) }))
+    .filter(({ item, label }) =>
+      [item, label].some((value) => value.toLowerCase().includes(query.value.trim().toLowerCase())),
+    ),
 )
 function color(stack: Stack) {
-  return (
-    props.colors[props.palette.findIndex((n) => stack.item === 'craftverse:' + n)] ??
-    (stack.item === 'craftverse:plank' ? '#e5b171' : '#8cc9d6')
-  )
+  return props.colors[props.palette.indexOf(stack.item)] ?? '#8cc9d6'
 }
 function description(stack: Stack | null) {
   if (!stack) return t('bag.empty')
@@ -182,6 +162,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
         <button class="quiet" :disabled="!source" @click="run({ drop: source })">
           {{ t('bag.drop') }}
         </button>
+        <small v-for="(hint, index) in ui.extraHints()" :key="index">{{ hint }}</small>
         <h3>{{ t('bag.ground') }}</h3>
         <small v-if="!view.nearby.length">{{ t('bag.clear') }}</small>
         <button v-for="i in view.nearby" :key="i" class="quiet" @click="run({ pickup: i })">

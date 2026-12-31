@@ -1,4 +1,4 @@
-declare const __GAMES__: Record<string, unknown>
+declare const __GAMES__: Record<string, import('./games').Profile>
 declare const __SHA__: string
 declare const __DIRTY__: boolean
 declare const __BUILD__: string
@@ -53,6 +53,7 @@ declare module '*/generated/gpu.js' {
     stream(): boolean
     pressure(): Uint32Array
     close(): Uint32Array
+    directory(): string
     colors(): Uint32Array
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
