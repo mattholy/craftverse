@@ -225,3 +225,35 @@ test('shoal gathers with a tiered chisel, crafts and restores wear', async ({ pa
   await page.locator('.unequip').click()
   await expect(bag.first()).toHaveAccessibleName(/潮凿.*7/)
 })
+
+test('world sound layers feed real placement and close on leave', async ({ page }) => {
+  await page.addInitScript(() => {
+    const create = globalThis.AudioContext.prototype.createBiquadFilter
+    globalThis.filters = []
+    globalThis.AudioContext.prototype.createBiquadFilter = function () {
+      const f = create.call(this)
+      globalThis.filters.push(f)
+      return f
+    }
+  })
+  for (const [profile, hz] of [
+    ['coast', 2800],
+    ['bay', 1750],
+    ['default', 920],
+  ]) {
+    await create(page, profile)
+    await page.locator('canvas').click()
+    await page.mouse.click(720, 470, { button: 'right' })
+    await expect(page.locator('canvas')).toHaveAttribute('data-edits', '1')
+    expect(await page.evaluate(() => globalThis.filters.map((f) => f.frequency.value))).toContain(
+      hz,
+    )
+    await page.keyboard.press('Escape')
+    await leave(page)
+    await expect
+      .poll(() =>
+        page.evaluate(() => globalThis.filters.every((f) => f.context.state === 'closed')),
+      )
+      .toBe(true)
+  }
+})

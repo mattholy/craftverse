@@ -475,6 +475,9 @@ impl Play {
         self.record_commit(commit);
         true
     }
+    pub fn walking_surface(&self) -> bool {
+        self.grounded && !self.flying()
+    }
     pub fn flying(&self) -> bool {
         self.flying
     }

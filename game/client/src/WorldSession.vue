@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Soundscape, sounds } from './sound'
 import { applyDefaultTiles } from './defaultTiles'
 import { openPlay, presentation } from './games'
 
@@ -31,6 +32,7 @@ const canvas = ref<HTMLCanvasElement>()
 const screen = new AbortController()
 const life = new AbortController()
 const { signal } = life
+let sound: Soundscape | undefined
 let scene: Scene | undefined
 let saves: Saves | undefined
 const saveStatus = computed(() => (stage.value === 'playing' ? saves?.status.value : undefined))
@@ -123,10 +125,12 @@ function interact(place: boolean) {
     return
   }
   const item = creative ? items[slots.value[selected.value]!]! : String(selected.value)
+  const hit = place ? host.target(yaw, pitch) : undefined
   const event = host.request_edit(yaw, pitch, place, item)
   const result = event ? host.commit_edit(event) : 'rejected'
   if (result === 'ok') {
     saves?.mark()
+    if (hit) sound?.place(hit, host.eye(), yaw)
     edits++
     notice.value = undefined
   }
@@ -245,6 +249,7 @@ const controls = new Controls(props.settings)
 let dispose: (() => void) | undefined
 let frame = 0
 function stop() {
+  sound?.stop()
   if (ownsMouse()) document.exitPointerLock()
   cancelAnimationFrame(frame)
   dispose?.()
@@ -299,6 +304,7 @@ function tick(now: number) {
     return
   }
   progress.value = host?.kiln_progress() ?? 0
+  if (host) sound?.move(host.eye(), yaw, host.walking_surface())
   host?.stream()
   for (const place of presses) {
     if (creative || place) interact(place)
@@ -322,6 +328,7 @@ function resume() {
   }
   inventory.value = false
   paused.value = false
+  sound?.start()
   controls.suspend()
   flight = false
   remainder = 0
@@ -445,6 +452,7 @@ async function load() {
     icons.value = tiles.icons
     canvas.value!.dataset.tiles = String(tiles.count)
     const pack = presentation(host)
+    sound = new Soundscape(sounds(pack.audio), props.settings.volume)
     ui = createUi(props.settings.trail, pack)
     hud = ui.registry.list('hud')
     theme = selectedTheme(props.settings.theme, pack.theme)
@@ -537,6 +545,8 @@ onMounted(() => {
     },
     { signal },
   )
+  window.addEventListener('pointerdown', () => sound?.unlock(), { signal })
+  window.addEventListener('keydown', () => sound?.unlock(), { signal })
   window.addEventListener('pagehide', leave, { signal })
   window.addEventListener('cv-pause', toggle, { signal })
   window.addEventListener('blur', pause, { signal })

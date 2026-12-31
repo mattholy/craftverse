@@ -18,6 +18,8 @@ pub(super) struct PackageData {
     _ui: Option<String>,
     #[serde(rename = "theme")]
     _theme: Option<String>,
+    #[serde(rename = "sounds")]
+    _sounds: Option<String>,
     #[serde(rename = "zh")]
     _zh: Option<String>,
     #[serde(rename = "en")]

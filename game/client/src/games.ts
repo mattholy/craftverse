@@ -13,6 +13,7 @@ export interface Profile {
     ui?: string
     zh?: string
     en?: string
+    sounds?: string
     theme?: string
   }[]
 }
@@ -85,10 +86,12 @@ export function packageView(
   const hints: Record<string, () => string> = Object.create(null)
   let raw = ''
   let labels: Record<string, () => string> = {}
+  const audio: { owner: string; raw?: string }[] = []
   let theme
   for (const { id, digest } of pins) {
     const p = profile.packages.find((p) => p.digest === digest && JSON.parse(p.manifest).id === id)
     if (!p) throw new Error('cv:dependency')
+    audio.push({ owner: id, raw: p.sounds })
     const local = localizedLabels(JSON.parse(p.zh ?? '{}'), JSON.parse(p.en ?? '{}'))
     for (const [key, text] of Object.entries(local)) {
       if (key.startsWith('dimension_')) dimensions.set(id + ':' + key.slice(10), text)
@@ -103,6 +106,7 @@ export function packageView(
     } else if (p.ui || p.theme) throw new Error('cv:uiDenied')
   }
   return {
+    audio,
     owner: profile.root,
     raw,
     labels,

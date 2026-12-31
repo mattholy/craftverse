@@ -70,6 +70,7 @@ declare module '*/generated/gpu.js' {
     bind_world(id: string): boolean
     request_edit(yaw: number, pitch: number, place: boolean, item: string): string | undefined
     commit_edit(event: string): string
+    walking_surface(): boolean
     flying(): boolean
     step(
       yaw: number,
