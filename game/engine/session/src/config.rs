@@ -145,6 +145,12 @@ impl Selection {
                     .flat_map(|c| [&c.food.item, &c.price.item, &c.goods.item]),
             )
             .chain(game.combat.iter().map(|c| &c.ammo.item))
+            .chain(
+                game.fauna
+                    .iter()
+                    .flatten()
+                    .filter_map(|k| k.trial.as_ref().map(|v| &v.cost.item)),
+            )
             .chain(&game.build)
             .chain(&game.travel)
             .all(valid)

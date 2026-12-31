@@ -71,6 +71,7 @@ impl Play {
             if lost { spawn.0 } else { feet },
             (self.instance != self.start_id).then_some(&self.instance),
         )?;
+        self.end_trials();
         self.actor.body = body;
         self.vertical = 0;
         self.grounded = true;

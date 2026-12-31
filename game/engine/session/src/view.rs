@@ -398,7 +398,8 @@ impl Play {
                     continue;
                 }
                 let [x, y, z] = m.at.map(|i| i as f32);
-                let tint = self.kind(&m.kind).color;
+                let kind = self.kind(&m.kind);
+                let tint = kind.phase(m).map_or(kind.color, |v| v.tint);
                 prism(
                     &mut parts,
                     [x + 0.1, y + 0.24, z + 0.14],

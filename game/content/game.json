@@ -168,6 +168,31 @@
       "sense": 10,
       "stride": 36,
       "attack": 3
+    },
+    {
+      "id": "craftverse:amber_guard",
+      "ground": "craftverse:grass",
+      "light": [0, 100],
+      "cap": 1,
+      "hp": 12,
+      "color": 3759218,
+      "drop": {
+        "item": "craftverse:resin",
+        "count": 4
+      },
+      "mind": "chase",
+      "sense": 16,
+      "stride": 48,
+      "attack": 2,
+      "trial": {
+        "cost": {
+          "item": "craftverse:wheat",
+          "count": 1
+        },
+        "threshold": 6,
+        "rage": 4,
+        "tint": 14575170
+      }
     }
   ],
   "combat": {

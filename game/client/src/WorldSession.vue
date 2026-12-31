@@ -129,6 +129,7 @@ function choose(id: number) {
   resume()
 }
 const actions: Record<string, string> = {
+  KeyJ: 'trial',
   KeyV: 'strike',
   KeyB: 'shoot',
   KeyH: 'tame',

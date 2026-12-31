@@ -118,6 +118,34 @@
         "wait": 180
       },
       "attack": 0
+    },
+    {
+      "id": "shoal:reef_guard",
+      "ground": "shoal:crust",
+      "light": [
+        0,
+        100
+      ],
+      "cap": 1,
+      "hp": 12,
+      "color": 3759218,
+      "drop": {
+        "item": "shoal:salt_brick",
+        "count": 4
+      },
+      "mind": "chase",
+      "sense": 16,
+      "stride": 48,
+      "attack": 2,
+      "trial": {
+        "cost": {
+          "item": "shoal:carrots",
+          "count": 1
+        },
+        "threshold": 9,
+        "rage": 4,
+        "tint": 14575170
+      }
     }
   ],
   "combat": {

@@ -19,6 +19,7 @@ impl Climate {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Cycle {
+    pub won: bool,
     pub shot: Option<mob::Shot>,
     pub swing: u64,
     pub mobs: Vec<mob::Mob>,

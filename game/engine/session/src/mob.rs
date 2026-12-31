@@ -13,6 +13,7 @@ enum Mind {
 #[serde(deny_unknown_fields)]
 pub(super) struct Kind {
     pub care: Option<Care>,
+    pub trial: Option<Trial>,
     attack: u16,
     mind: Mind,
     sense: u64,
@@ -39,6 +40,16 @@ pub(super) struct Mob {
 
 pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
     let mut ids = BTreeSet::new();
+    if game
+        .fauna
+        .iter()
+        .flatten()
+        .filter(|k| k.trial.is_some())
+        .count()
+        > 1
+    {
+        return false;
+    }
     game.combat.as_ref().is_none_or(|c| {
         game.fauna.is_some()
             && c.melee > 0
@@ -50,6 +61,16 @@ pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
             && kinds.len() <= 8
             && kinds.iter().all(|k| {
                 ids.insert(&k.id)
+                    && k.trial.as_ref().is_none_or(|v| {
+                        game.combat.is_some()
+                            && k.care.is_none()
+                            && k.cap == 1
+                            && matches!(k.mind, Mind::Chase)
+                            && r.catalog.valid(&v.cost)
+                            && (1..k.hp).contains(&v.threshold)
+                            && v.rage > 0
+                            && v.tint <= 0xffffff
+                    })
                     && (1..=16).contains(&k.sense)
                     && (12..=240).contains(&k.stride)
                     && k.light[0] <= k.light[1]
@@ -79,12 +100,20 @@ impl Play {
     }
     pub(super) fn valid_mobs(&self, id: &StableId, t: &climate::Cycle) -> bool {
         let mut seen = BTreeSet::new();
-        t.shot.as_ref().is_none_or(|s| {
-            self.game.combat.is_some()
-                && self.valid_at(id, s.pos.map(|v| v.div_euclid(1024)))
-                && (1..=64).contains(&s.life)
-                && s.step.iter().all(|n| n.unsigned_abs() <= 256)
-        }) && t.mobs.len() <= 64
+        (!t.won
+            || self
+                .game
+                .fauna
+                .iter()
+                .flatten()
+                .any(|k| k.trial.is_some() && !t.mobs.iter().any(|m| m.kind == k.id)))
+            && t.shot.as_ref().is_none_or(|s| {
+                self.game.combat.is_some()
+                    && self.valid_at(id, s.pos.map(|v| v.div_euclid(1024)))
+                    && (1..=64).contains(&s.life)
+                    && s.step.iter().all(|n| n.unsigned_abs() <= 256)
+            })
+            && t.mobs.len() <= 64
             && t.mobs.iter().all(|m| {
                 self.valid_at(id, m.at)
                     && seen.insert(m.serial)
@@ -123,7 +152,7 @@ impl Play {
             let goal = match k.mind {
                 Mind::Chase if distance > 1 => player,
                 Mind::Chase => {
-                    harm = harm.saturating_add(k.attack);
+                    harm = harm.saturating_add(k.phase(m).map_or(k.attack, |v| v.rage));
                     continue;
                 }
                 Mind::Flee => {
@@ -161,7 +190,8 @@ impl Play {
         }
         let light = (self.atmosphere()[0] * 100.) as u8;
         let Some(k) = kinds.iter().find(|k| {
-            (k.light[0]..=k.light[1]).contains(&light)
+            k.trial.is_none()
+                && (k.light[0]..=k.light[1]).contains(&light)
                 && t.mobs.iter().filter(|v| v.kind == k.id).count() < k.cap
         }) else {
             return;
@@ -296,6 +326,7 @@ enum Verb {
     Tame,
     Breed,
     Trade,
+    Trial,
     Strike,
     Shoot,
 }
@@ -362,6 +393,9 @@ impl Play {
     pub(super) fn perform(&mut self, a: Aim) -> Option<()> {
         if a.slot >= 9 || !a.yaw.is_finite() || !a.pitch.is_finite() {
             return None;
+        }
+        if matches!(a.verb, Verb::Trial) {
+            return self.start_trial(&a);
         }
         if matches!(a.verb, Verb::Strike | Verb::Shoot) {
             return self.fight(&a);
@@ -514,7 +548,9 @@ impl Play {
         let m = self.sim.cycles.get(&self.instance)?.mobs.get(i)?;
         if power >= m.hp {
             let drop = self.kind(&m.kind).drop.clone();
+            let won = self.kind(&m.kind).trial.is_some();
             self.loot(m.at, drop)?;
+            self.sim.cycles.get_mut(&self.instance)?.won |= won;
             self.sim.cycles.get_mut(&self.instance)?.mobs.remove(i);
         } else {
             self.sim.cycles.get_mut(&self.instance)?.mobs[i].hp -= power;
@@ -601,5 +637,129 @@ mod combat_tests {
         tick(&mut p, 6);
         assert!(p.inventory_action(r#"{"pickup":0}"#));
         assert!(!p.inventory_action(r#"{"pickup":0}"#));
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Trial {
+    pub cost: Stack,
+    threshold: u16,
+    rage: u16,
+    pub tint: u32,
+}
+impl Kind {
+    pub fn phase(&self, m: &Mob) -> Option<&Trial> {
+        self.trial.as_ref().filter(|v| m.hp <= v.threshold)
+    }
+}
+impl Play {
+    fn start_trial(&mut self, a: &Aim) -> Option<()> {
+        let hit = self.pick(a.yaw, a.pitch)?;
+        if hit.normal != [0, 1, 0] {
+            return None;
+        }
+        let k = self
+            .game
+            .fauna
+            .iter()
+            .flatten()
+            .find(|k| k.trial.is_some())?;
+        let at = flow::around(hit.block.0)[5];
+        let t = self.sim.cycles.get(&self.instance)?;
+        if t.won
+            || t.mobs.iter().any(|v| v.kind == k.id || v.at == at)
+            || self.block_name(hit.block.0) != Some(&k.ground)
+            || self.world.get(Block(at)) != Ok(None)
+            || at == self.actor.body.origin().0.0
+        {
+            return None;
+        }
+        let bag = self.perform_cost(a.slot, &k.trial.as_ref()?.cost, None)?;
+        let mob = Mob {
+            kind: k.id.clone(),
+            hp: k.hp,
+            serial: t.serial.checked_add(1)?,
+            owner: None,
+            at,
+            ready: 0,
+            stock: 0,
+        };
+        let t = self.sim.cycles.get_mut(&self.instance)?;
+        t.serial = mob.serial;
+        t.mobs.push(mob);
+        self.items.backpack = bag;
+        Some(())
+    }
+    pub(super) fn end_trials(&mut self) {
+        if let Some(k) = self.game.fauna.iter().flatten().find(|k| k.trial.is_some()) {
+            for t in self.sim.cycles.values_mut() {
+                let n = t.mobs.len();
+                t.mobs.retain(|m| m.kind != k.id);
+                self.sim.dirty |= n != t.mobs.len();
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod trial_tests {
+    use super::care_tests::*;
+    use super::*;
+    use flow::tests::*;
+    #[test]
+    fn preparation_retry_phase_and_persistent_reward() {
+        for make in [other as fn() -> Play, || Play::new(42, true)] {
+            let mut p = make();
+            arrange(&mut p);
+            p.sim.cycles.get_mut(&p.instance).unwrap().mobs.clear();
+            let start = |p: &mut Play| {
+                p.command(
+                    p.epoch(),
+                    r#"{"verb":"trial","yaw":0,"pitch":-0.65,"slot":0}"#,
+                )
+            };
+            assert_eq!(start(&mut p), "ok");
+            assert_eq!(start(&mut p), "rejected");
+            p.end_trials();
+            assert_eq!(start(&mut p), "rejected");
+            p.items.backpack.swap(0, 1);
+            assert_eq!(start(&mut p), "ok");
+            for n in 1..=4 {
+                assert_eq!(act(&mut p, "strike", 0), "ok");
+                if n == 1 {
+                    let m = &p.sim.cycles[&p.instance].mobs[0];
+                    assert_eq!(
+                        p.kind(&m.kind).phase(m).is_some(),
+                        p.game.fauna.as_ref().unwrap().len() == 2
+                    );
+                }
+                if n == 2 {
+                    let m = &p.sim.cycles[&p.instance].mobs[0];
+                    assert!(p.kind(&m.kind).phase(m).is_some());
+                    p = reload(&mut p, make());
+                }
+                if n < 4 {
+                    tick(&mut p, 24);
+                }
+            }
+            let mut q = reload(&mut p, make());
+            assert!(q.sim.cycles[&q.instance].won);
+            q.items.backpack[0] = Some(
+                q.game
+                    .fauna
+                    .as_ref()
+                    .unwrap()
+                    .last()
+                    .unwrap()
+                    .trial
+                    .as_ref()
+                    .unwrap()
+                    .cost
+                    .clone(),
+            );
+            assert_eq!(start(&mut q), "rejected");
+            assert!(q.inventory_action(r#"{"pickup":0}"#));
+            assert!(!q.inventory_action(r#"{"pickup":0}"#));
+        }
     }
 }
