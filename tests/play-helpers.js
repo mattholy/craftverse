@@ -10,12 +10,11 @@ export async function selectWorld(page, name) {
     .getByRole('button')
     .click()
 }
-export async function start(page, peak = false) {
+export async function start(page, seed = '42') {
   await page.goto('./')
   await openWorldList(page)
   await page.getByText('新建世界').click()
-  await page.getByLabel('种子').fill(peak ? '0' : '42')
-  if (peak) await page.getByLabel('优先在山峰出生').check()
+  await page.getByLabel('种子').fill(seed)
   await page.getByText('创建', { exact: true }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,

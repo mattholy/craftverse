@@ -401,7 +401,7 @@ mod model_tests {
             .unwrap();
         item["places"]["properties"] = json!({"type":"bottom"});
         files["data/workshop.json"] = json!(book.to_string());
-        let open = || Play::open(42, true, false, &pack.to_string()).unwrap();
+        let open = || Play::open(42, true, &pack.to_string()).unwrap();
         let mut p = open();
         assert!(p.bind_world("local:slabs"));
         let [x, y, z] = platform(&mut p);

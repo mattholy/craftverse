@@ -487,7 +487,7 @@ fn independently_declared_triggers_never_grant_host_permissions() {
         .unwrap()
         .replace("\"toggle\"", "\"rotate\"")
         .into();
-    assert!(Play::open(42, true, false, &selection.to_string()).is_none());
+    assert!(Play::open(42, true, &selection.to_string()).is_none());
     let mut p = flow::tests::other();
     while p.stream() {}
     p.bind_world("local:permissions");

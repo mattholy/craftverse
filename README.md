@@ -201,7 +201,7 @@ pnpm exec playwright install chromium --only-shell
 ### WASM / ABI 约定
 
 - `pnpm wasm` 使用仓库固定的 Rust **1.101.0** 与 Node.js **24.24.0** 生成绑定。
-- 绑定通过标准 WebAssembly API 检查 `cv_abi() == 3`。
+- 绑定通过标准 WebAssembly API 检查 `cv_abi() == 4`。
 - 变更导出签名或内存约定时，**同步升级两端 ABI 号** 并一起发布。
 - 修改 Rust 后请重跑 `pnpm dev`。
 

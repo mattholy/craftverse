@@ -14,8 +14,8 @@ const recordPrefix = (id: string) => 'craftverse-' + id + '-'
 export const recordName = (id: string, hash: string) => recordPrefix(id) + hash + '.dat'
 export const maxBytes = 16 * 1024 * 1024
 
-export function manifest({ id, name, seed, mode, night, peak }: World, save?: Revision) {
-  return JSON.stringify({ version: save ? 2 : 1, id, name, seed, mode, night, peak, save })
+export function manifest({ id, name, seed, mode, night }: World, save?: Revision) {
+  return JSON.stringify({ version: save ? 2 : 1, id, name, seed, mode, night, save })
 }
 
 export async function digest(value: string) {

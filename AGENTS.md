@@ -43,7 +43,7 @@ Craftverse Engine 是面向浏览器的通用体素游戏引擎，用 Rust 和 W
 ## 容易踩的坑
 
 - `game/client/src/generated/` 是 `pnpm wasm`/`pnpm dev` 产物，不要手改或提交；改了 Rust 导出后必须重跑 `pnpm dev`，否则浏览器加载的是旧绑定。
-- WASM ABI 固定为 `cv_abi() == 3`（见 `game/engine/src/browser.rs` 与 `scripts/wasm.mjs`）。改动导出签名或内存约定时，**同步升级两端 ABI 号**并一起发布。
+- WASM ABI 固定为 `cv_abi() == 4`（见 `game/engine/src/browser.rs` 与 `scripts/wasm.mjs`）。改动导出签名或内存约定时，**同步升级两端 ABI 号**并一起发布。
 - 子路径部署用 `CV_BASE=/craftverse/ pnpm build` 再 `CV_BASE=/craftverse/ pnpm preview`；冒烟已覆盖两个 base，不要只测 `/`。诊断深链接 `/#/diagnostics`。
 - CI（`.github/workflows/ci.yml`）分 js / rust / wasm / docs 四个只读作业，与本地 `pnpm check:<x>` 对齐；`docs/development.md` 记录开发产物归档（`CV_ARCHIVE=1`、`CV_VERSION`、`GITHUB_SHA`）与 Pages 演练（`pnpm test:pages`）的约定。
 - 改动可玩会话、包映射或界面权限时，运行 `pnpm test:packages`。它构建受信测试配置并运行附加包和独立根包。发布前使用无 CV_GAME_CONFIG 的常规构建。

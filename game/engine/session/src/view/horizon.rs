@@ -418,9 +418,10 @@ mod tests {
 
     #[test]
     fn cold_summit_matches_detailed_landing() {
-        let mut p = Play::spawn(0, true, true);
+        let mut p = Play::new(0, true);
+        p.actor.body = p.game.actor.body(Block([-14856, 1896, -5032])).unwrap();
         let Block([x, y, z]) = p.actor.body.origin().0;
-        assert_eq!([x, y, z], [-14856, 1896, -5032]);
+        assert_eq!(p.generator.column(x, z).height + 1, y);
         let [u, v] = p.generator.range_plan(1, 0).unwrap().summit;
         assert_eq!([u, v], [15715, 5389]);
         let target = p.generator.column(u, v);
@@ -501,7 +502,7 @@ mod tests {
         let selection = ecology::tests::selection();
         for mut p in [
             Play::new(42, true),
-            Play::open(42, true, false, &selection.to_string()).unwrap(),
+            Play::open(42, true, &selection.to_string()).unwrap(),
         ] {
             let state = (p.player(), p.items(), p.pressure());
             let mut h = Horizon::default();
@@ -548,7 +549,7 @@ mod tests {
         for (mut p, id) in [
             (Play::new(42, true), "craftverse:stone"),
             (
-                Play::open(42, true, false, &selection.to_string()).unwrap(),
+                Play::open(42, true, &selection.to_string()).unwrap(),
                 "shoal:crust",
             ),
         ] {

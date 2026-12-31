@@ -10,7 +10,6 @@ const name = ref(t('menu.default'))
 const seed = ref('')
 const mode = ref<World['mode']>('creative')
 const local = ref(true)
-const peak = ref(false)
 const night = ref(false)
 const busy = ref(false)
 const error = ref<Message['key']>()
@@ -34,7 +33,6 @@ async function submit() {
       seed: resolvedSeed.value,
       mode: mode.value,
       night: night.value,
-      peak: peak.value || undefined,
     }
     if (!local.value) world.folder = await pick!({ mode: 'readwrite' })
     emit('created', await create(world))
@@ -89,7 +87,6 @@ async function submit() {
         <small v-else-if="seed && resolvedSeed !== seed" class="wide">{{
           t('menu.seedValue', { seed: resolvedSeed })
         }}</small>
-        <label class="toggle"><input type="checkbox" v-model="peak" />{{ t('play.peak') }}</label>
         <label class="toggle"><input type="checkbox" v-model="night" />{{ t('menu.night') }}</label>
         <small v-if="!local" class="wide">{{ t('menu.risk') }}</small>
         <small v-else-if="waiting" class="wide">{{ t('diagnostics.checking') }}</small>

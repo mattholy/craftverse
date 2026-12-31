@@ -1,0 +1,71 @@
+import { expect } from '@playwright/test'
+import { start, selectWorld } from './play-helpers.js'
+
+export async function header(page, name) {
+  return page.evaluate(async (name) => {
+    const dir = await navigator.storage.getDirectory()
+    for await (const [file, handle] of dir.entries()) {
+      if (!file.endsWith('.json')) continue
+      const world = JSON.parse(await (await handle.getFile()).text())
+      if (name === undefined || world.name === name) return world
+    }
+    throw new Error()
+  }, name)
+}
+export async function localPlayer(page, world) {
+  return page.evaluate(async ({ id, save }) => {
+    const dir = await navigator.storage.getDirectory()
+    const handle = await dir.getFileHandle(
+      'craftverse-' + id + '-' + save.records['player/local'] + '.dat',
+    )
+    return JSON.parse(await (await handle.getFile()).text())
+  }, world)
+}
+export async function publishRecords(page, workerUrl, world, changes) {
+  const next = await page.evaluate(
+    async ({ workerUrl, world, changes }) => {
+      const worker = new globalThis.Worker(workerUrl, { type: 'module' })
+      const dir = await navigator.storage.getDirectory()
+      try {
+        return await new Promise((resolve, reject) => {
+          worker.onmessage = (e) => resolve(e.data)
+          worker.onerror = reject
+          worker.postMessage({
+            world,
+            dir,
+            base: world.save,
+            recipe: world.save.recipe,
+            changes,
+          })
+        })
+      } finally {
+        worker.terminate()
+      }
+    },
+    { workerUrl, world, changes },
+  )
+  expect(next.revision).toBe(world.save.revision + 1)
+}
+
+// Restore a recorded observation point without changing the world's spawn rules.
+export async function resumeAtSummit(page) {
+  const canvas = await start(page, '0')
+  const saving = page.waitForEvent('worker', (worker) => worker.url().includes('save.worker'))
+  await page.keyboard.press('9')
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await expect(page.locator('.home')).toBeVisible()
+  const world = await header(page)
+  const player = await localPlayer(page, world)
+  const body = JSON.parse(player.body)
+  body.base = [-14856, 1896, -5032]
+  player.body = JSON.stringify(body)
+  await publishRecords(page, (await saving).url(), world, {
+    'player/local': JSON.stringify(player),
+  })
+  await selectWorld(page)
+  await page.getByText('进入', { exact: true }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  return canvas
+}

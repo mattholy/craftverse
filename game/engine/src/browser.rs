@@ -28,5 +28,5 @@ pub extern "C" fn cv_build_len() -> usize {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn cv_abi() -> u32 {
-    3
+    4
 }

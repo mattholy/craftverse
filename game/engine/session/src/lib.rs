@@ -92,11 +92,11 @@ pub struct Play {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
-    pub fn open(seed: u64, creative: bool, peak: bool, selection: &str) -> Option<Self> {
+    pub fn open(seed: u64, creative: bool, selection: &str) -> Option<Self> {
         let (active, game) = serde_json::from_str::<config::Selection>(selection)
             .ok()?
             .load()?;
-        Self::start(seed, creative, peak, active, game)
+        Self::start(seed, creative, active, game)
     }
     pub fn bind_actor(&mut self, id: &str) -> bool {
         if self.epoch == 0 || self.participant.is_some() || !mob::valid_actor(id) {
@@ -215,9 +215,6 @@ impl Play {
 #[cfg(test)]
 impl Play {
     fn new(seed: u64, creative: bool) -> Self {
-        Self::spawn(seed, creative, false)
-    }
-    fn spawn(seed: u64, creative: bool, peak: bool) -> Self {
         let mut active = Active::default();
         active
             .activate(
@@ -228,7 +225,6 @@ impl Play {
         Self::start(
             seed,
             creative,
-            peak,
             active,
             serde_json::from_str(include_str!("../../../content/game.json")).unwrap(),
         )
@@ -236,7 +232,7 @@ impl Play {
     }
 }
 impl Play {
-    fn start(seed: u64, creative: bool, peak: bool, active: Active, game: Game) -> Option<Self> {
+    fn start(seed: u64, creative: bool, active: Active, game: Game) -> Option<Self> {
         if !game.validate(creative) || game.climate.as_ref().is_some_and(|c| !c.valid()) {
             return None;
         }
@@ -255,15 +251,6 @@ impl Play {
 
         let generator = Generator::new(seed ^ spec.salt).with_foothills(dimension.foothills)?;
         let (x, z) = generator.land_start();
-        let [x, z] = if peak {
-            (-4..=4)
-                .flat_map(|i| (-4..=4).map(move |j| (i, j)))
-                .find_map(|(i, j)| generator.range_plan(i, j))
-                .map(|r| r.summit.map(|a| a.div_euclid(SIDE) * SIDE + 8))
-                .unwrap_or([x, z])
-        } else {
-            [x, z]
-        };
         let c = generator.column(x, z);
         let feet = if game.spawn == "template" {
             Block(template.spawn?)

@@ -32,7 +32,7 @@ pub(super) fn p10(creative: bool) -> Play {
         "manifest":pack.manifest, "digest":pack.digest,
         "game":include_str!("../../../content/history/p10/game.json"), "files":files
     }]});
-    Play::open(42, creative, false, &selection.to_string()).unwrap()
+    Play::open(42, creative, &selection.to_string()).unwrap()
 }
 
 const EXPORT: &[u8] = include_bytes!("../../../../tests/fixtures/workshop-v12.cvworld");
@@ -159,7 +159,7 @@ fn package_order_changes_runtime_slots_but_not_the_journal() {
     let open = |a: &Value, b: &Value| {
         let selection =
             json!({"root":"craftverse","roots":{"bay":"*","craftverse":"*"},"packages":[a,b]});
-        Play::open(42, true, false, &selection.to_string()).unwrap()
+        Play::open(42, true, &selection.to_string()).unwrap()
     };
     let mut a = open(&base, &addon);
     let mut b = open(&addon, &base);

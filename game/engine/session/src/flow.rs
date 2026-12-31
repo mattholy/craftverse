@@ -105,7 +105,7 @@ impl Play {
 pub(super) mod tests {
     use super::*;
     pub fn other() -> Play {
-        Play::open(42, true, false, &ecology::tests::selection().to_string()).unwrap()
+        Play::open(42, true, &ecology::tests::selection().to_string()).unwrap()
     }
     pub fn tick(p: &mut Play, n: usize) {
         for _ in 0..n {

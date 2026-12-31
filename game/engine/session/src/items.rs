@@ -772,7 +772,7 @@ mod tests {
     #[test]
     fn independent_recipe_book_rechecks_input_and_returns_remainder() {
         let pack = ecology::tests::selection();
-        let mut p = Play::open(42, false, false, &pack.to_string()).unwrap();
+        let mut p = Play::open(42, false, &pack.to_string()).unwrap();
         p.items.backpack = serde_json::from_str(
             r#"[{"item":"shoal:salt","count":1},{"item":"shoal:salt","count":2}]"#,
         )
@@ -799,7 +799,7 @@ mod tests {
         let mut data: serde_json::Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
         data["equipment"][0]["slot"] = serde_json::json!("head");
         *file = serde_json::json!(data.to_string());
-        let open = || Play::open(42, false, false, &pack.to_string()).unwrap();
+        let open = || Play::open(42, false, &pack.to_string()).unwrap();
         let mut p = open();
         let tool = p.items.backpack[0].clone();
         assert!(tool.is_some());
@@ -1041,7 +1041,7 @@ mod tests {
                     }
                 }]
             });
-            let p = Play::open(42, false, false, &selection.to_string()).unwrap();
+            let p = Play::open(42, false, &selection.to_string()).unwrap();
             assert_eq!(p.instance(), "coast:inlet");
             assert!(p.landmarks(ChunkPos(p.home.0 + 3, p.home.1)).is_empty());
             p

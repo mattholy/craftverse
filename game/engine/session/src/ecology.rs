@@ -129,7 +129,7 @@ pub(super) mod tests {
     #[test]
     fn foothills_follow_the_root_dimension_and_reject_invalid_settings() {
         let mut s = selection();
-        let open = |s: &Value| Play::open(42, true, false, &s.to_string());
+        let open = |s: &Value| Play::open(42, true, &s.to_string());
         let mut p = open(&s).unwrap();
         let before = p.generator;
         assert_eq!(before, before.with_foothills(24).unwrap());
@@ -167,7 +167,7 @@ pub(super) mod tests {
         let mut pack: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
         pack["biomes"][0]["paint"]["plant"][1] = json!(1);
         *file = json!(pack.to_string());
-        let p = Play::open(42, true, false, &s.to_string()).unwrap();
+        let p = Play::open(42, true, &s.to_string()).unwrap();
         let sampler = p.sampler();
         let [x, z] = (0..8)
             .find_map(|i| p.generator.range_plan(i, 0))
@@ -215,7 +215,7 @@ pub(super) mod tests {
     #[test]
     fn alternate_root_can_travel_without_official_instances() {
         let mut s = selection();
-        let mut p = Play::open(42, true, false, &s.to_string()).unwrap();
+        let mut p = Play::open(42, true, &s.to_string()).unwrap();
         assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:clouds"}"#), "ok");
         assert_eq!(p.instance(), "shoal:clouds");
         assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:inlet"}"#), "ok");
@@ -223,12 +223,12 @@ pub(super) mod tests {
             serde_json::from_str(s["packages"][0]["game"].as_str().unwrap()).unwrap();
         game["travel"][1] = json!("shoal:missing");
         s["packages"][0]["game"] = json!(game.to_string());
-        assert!(Play::open(42, true, false, &s.to_string()).is_none());
+        assert!(Play::open(42, true, &s.to_string()).is_none());
     }
     #[test]
     fn data_only_ground_changes_real_cells_and_rejects_invalid_bindings() {
         let mut s = selection();
-        let open = |s: &Value| Play::open(42, true, false, &s.to_string());
+        let open = |s: &Value| Play::open(42, true, &s.to_string());
         let mut p = open(&s).unwrap();
         s["packages"].as_array_mut().unwrap().reverse();
         let mut q = open(&s).unwrap();

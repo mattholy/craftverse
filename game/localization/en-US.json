@@ -448,7 +448,6 @@
   },
   "play": {
     "swapped": "{inventory} for backpack and blocks · Right click to dig · Left click to place · F1 to hide HUD",
-    "peak": "Prefer a mountain spawn",
     "inventory": "Creative inventory",
     "search": "Search blocks",
     "empty": "No matching blocks",

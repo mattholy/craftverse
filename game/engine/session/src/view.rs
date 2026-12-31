@@ -704,7 +704,8 @@ fn prism(out: &mut Vec<Patch>, min: [f32; 3], size: [f32; 3], color: u32) {
 
 #[test]
 fn whole_footprints_survive_level_changes_and_settle() {
-    let mut play = Play::spawn(0, true, true);
+    let mut play = Play::new(0, true);
+    play.actor.body = play.game.actor.body(Block([-14856, 1896, -5032])).unwrap();
     while play.stream() {}
     let mut pose = Pose {
         origin: play.eye().try_into().unwrap(),

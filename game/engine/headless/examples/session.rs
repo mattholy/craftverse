@@ -6,7 +6,6 @@ fn main() {
     let Some(mut play) = Play::open(
         input["seed"].as_u64().unwrap(),
         input["creative"] == true,
-        false,
         &input["selection"].to_string(),
     ) else {
         println!("{}", json!({"error":"dependency"}));

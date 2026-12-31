@@ -95,7 +95,7 @@ for (const [name, selection] of Object.entries(profiles)) {
       { input: JSON.stringify(input) },
     ),
   )
-  const open = () => Play.open(42n, input.creative, false, JSON.stringify(selection))
+  const open = () => Play.open(42n, input.creative, JSON.stringify(selection))
   const play = open()
   if (rejected.has(name)) {
     assert.equal(play, undefined)

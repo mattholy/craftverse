@@ -1,3 +1,4 @@
+import { header, localPlayer, publishRecords } from './world-fixtures.js'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { test, expect, chromium } from '@playwright/test'
@@ -323,17 +324,6 @@ test('manual save restores both sides of a chunk seam, camera and custom hotbar'
 
 // Exercise the exact Worker emitted by Vite with the engine's optional full
 // archive, then check the live journal and the decoded Rust session separately.
-async function header(page, name) {
-  return page.evaluate(async (name) => {
-    const dir = await navigator.storage.getDirectory()
-    for await (const [file, handle] of dir.entries()) {
-      if (!file.endsWith('.json')) continue
-      const world = JSON.parse(await (await handle.getFile()).text())
-      if (world.name === name) return world
-    }
-    throw new Error()
-  }, name)
-}
 function probe(mode, id, slot, input) {
   return execFileSync(
     'cargo',
@@ -353,39 +343,13 @@ function probe(mode, id, slot, input) {
     { input },
   )
 }
-async function localPlayer(page, world) {
-  return page.evaluate(async ({ id, save }) => {
-    const dir = await navigator.storage.getDirectory()
-    const handle = await dir.getFileHandle(
-      'craftverse-' + id + '-' + save.records['player/local'] + '.dat',
-    )
-    return JSON.parse(await (await handle.getFile()).text())
-  }, world)
-}
 async function publishRealm(page, workerUrl, world, realm, player) {
-  const next = await page.evaluate(
-    async ({ workerUrl, world, realm, player }) => {
-      const worker = new globalThis.Worker(workerUrl, { type: 'module' })
-      const dir = await navigator.storage.getDirectory()
-      try {
-        return await new Promise((resolve, reject) => {
-          worker.onmessage = (e) => resolve(e.data)
-          worker.onerror = reject
-          worker.postMessage({
-            world,
-            dir,
-            base: world.save,
-            recipe: world.save.recipe,
-            changes: player ? { realm, 'player/local': JSON.stringify(player) } : { realm },
-          })
-        })
-      } finally {
-        worker.terminate()
-      }
-    },
-    { workerUrl, world, realm, player },
+  await publishRecords(
+    page,
+    workerUrl,
+    world,
+    player ? { realm, 'player/local': JSON.stringify(player) } : { realm },
   )
-  expect(next.revision).toBe(world.save.revision + 1)
 }
 test('same seed, distinct live players and three official dimensions per OPFS world', async ({
   baseURL,

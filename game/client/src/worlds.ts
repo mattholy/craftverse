@@ -17,7 +17,6 @@ export interface World {
   name: string
   seed: string
   mode: 'creative' | 'survival'
-  peak?: boolean
   night: boolean
   folder?: FileSystemDirectoryHandle
 }
@@ -74,8 +73,7 @@ export function valid(world: World) {
     typeof world.seed === 'string' &&
     validSeed(world.seed) &&
     (world.mode === 'creative' || world.mode === 'survival') &&
-    typeof world.night === 'boolean' &&
-    (world.peak === undefined || typeof world.peak === 'boolean')
+    typeof world.night === 'boolean'
   )
 }
 
@@ -96,8 +94,8 @@ export async function listWorlds() {
       if (!file.startsWith('craftverse-') || !file.endsWith('.json')) continue
       try {
         const raw = await read(dir, file)
-        const { id, name, seed, mode, night, peak } = JSON.parse(raw)
-        const world = { id, name, seed, mode, night, peak }
+        const { id, name, seed, mode, night } = JSON.parse(raw)
+        const world = { id, name, seed, mode, night }
         if (worlds.get(key(world))?.id === id) continue
         if (!valid(world) || fileName(id) !== file || worlds.has(key(world))) throw new Error()
         revisions.set(id, parseSave(raw, world).revision)
@@ -254,8 +252,8 @@ export async function attach() {
     if (/^craftverse-[a-f0-9-]+\.json$/.test(name)) files.push(name)
   if (files.length !== 1) throw new Error('cv:wrongFolder')
   const raw = await read(folder, files[0]!)
-  const { id, name, seed, mode, night, peak } = JSON.parse(raw)
-  const world = { id, name, seed, mode, night, peak, folder }
+  const { id, name, seed, mode, night } = JSON.parse(raw)
+  const world = { id, name, seed, mode, night, folder }
   if (!valid(world) || files[0] !== fileName(id)) throw new Error('cv:wrongFolder')
   parseSave(raw, world)
   await navigator.locks.request(catalogLock, async () => {

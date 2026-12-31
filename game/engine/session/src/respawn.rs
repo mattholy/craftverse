@@ -114,7 +114,7 @@ mod tests {
                 "data/worldgen.json":source!("data/worldgen.json")
             }
         }]});
-        Play::open(42, false, false, &selection.to_string())
+        Play::open(42, false, &selection.to_string())
     }
     fn lethal_fall(p: &mut Play) {
         let [x, y, z] = p.spawn_point.0;

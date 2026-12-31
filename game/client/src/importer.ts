@@ -25,8 +25,8 @@ function reader(file: Blob) {
 export async function inspect(file: File) {
   const raw = await reader(file).next()
   const { head, mode, packages } = JSON.parse(raw)
-  const { id, name, seed, night, mode: game, peak } = JSON.parse(head)
-  const world = { id, name, seed, night, mode: game, peak }
+  const { id, name, seed, night, mode: game } = JSON.parse(head)
+  const world = { id, name, seed, night, mode: game }
   if (!valid(world) || !['migration', 'share'].includes(mode) || !Array.isArray(packages))
     throw new Error('cv:archive')
   const save = parseSave(head, world)

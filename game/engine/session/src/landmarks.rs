@@ -211,7 +211,7 @@ mod tests {
         selection["packages"].as_array_mut().unwrap().truncate(1);
         for p in [
             Play::new(42, true),
-            Play::open(42, true, false, &selection.to_string()).unwrap(),
+            Play::open(42, true, &selection.to_string()).unwrap(),
         ] {
             let mut offsets = BTreeSet::new();
             assert!(p.landmarks(p.home).is_empty());
@@ -272,7 +272,7 @@ mod tests {
             root["landmarks"][0] = valid.clone();
             root["landmarks"][0][key] = value;
             s["packages"][0]["game"] = json!(root.to_string());
-            assert!(Play::open(42, true, false, &s.to_string()).is_none());
+            assert!(Play::open(42, true, &s.to_string()).is_none());
         }
     }
 }

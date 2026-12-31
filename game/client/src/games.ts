@@ -34,7 +34,7 @@ export async function loadProfile(entry: (typeof profiles)[string]): Promise<Pro
 const sessions = new WeakMap<Play, Profile>()
 export async function openPlay(
   gpu: { Play: typeof Play },
-  world: { seed: string | number; mode: string; peak?: boolean },
+  world: { seed: string | number; mode: string },
   save: Revision,
 ) {
   // Unlocked v12 players have a workshop but no life state. Migrate with the
@@ -52,12 +52,7 @@ export async function openPlay(
       : []
   for (const entry of games.sort((a, b) => a.packages.length - b.packages.length)) {
     const game = await loadProfile(entry)
-    const host = gpu.Play.open(
-      BigInt(world.seed),
-      world.mode === 'creative',
-      !!world.peak,
-      JSON.stringify(game),
-    )
+    const host = gpu.Play.open(BigInt(world.seed), world.mode === 'creative', JSON.stringify(game))
     if (!host) continue
     if (
       save.revision &&

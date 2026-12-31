@@ -241,7 +241,7 @@ mod tests {
         let mut s = ecology::tests::selection();
         let game = &mut s["packages"][0]["game"];
         *game = game.as_str().unwrap().replace("flee", "bogus").into();
-        assert!(Play::open(42, true, false, &s.to_string()).is_none());
+        assert!(Play::open(42, true, &s.to_string()).is_none());
         let mut p = other();
         while p.stream() {}
         let [x, y, z] = p.actor.body.origin().0.0;

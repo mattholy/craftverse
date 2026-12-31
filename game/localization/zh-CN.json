@@ -448,7 +448,6 @@
   },
   "play": {
     "swapped": "{inventory} 打开背包和目录 · 右键挖掘 · 左键放置 · F1 隐藏界面",
-    "peak": "优先在山峰出生",
     "inventory": "创造目录",
     "search": "搜索方块",
     "empty": "没有匹配的方块",

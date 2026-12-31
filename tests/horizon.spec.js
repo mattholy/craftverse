@@ -1,3 +1,4 @@
+import { resumeAtSummit } from './world-fixtures.js'
 import { test, expect } from '@playwright/test'
 import { start, simulateLock } from './play-helpers.js'
 test.use({
@@ -16,7 +17,7 @@ test('cold summit view covers the unvisited snow peak 32.298 km away', async ({ 
   await page.addInitScript(() =>
     globalThis.localStorage.setItem('craftverse.settings.1', JSON.stringify({ distance: 2048 })),
   )
-  const canvas = await start(page, true)
+  const canvas = await resumeAtSummit(page)
   const begin = Date.now()
   await canvas.click()
   await page.keyboard.press('F1')

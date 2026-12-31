@@ -1,3 +1,4 @@
+import { resumeAtSummit } from './world-fixtures.js'
 import { start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({
@@ -144,7 +145,7 @@ test('snow summit round trip converges after negative chunk seams and turns', as
   await page.addInitScript(() =>
     globalThis.localStorage.setItem('craftverse.settings.1', JSON.stringify({ distance: 4096 })),
   )
-  const canvas = await start(page, true)
+  const canvas = await resumeAtSummit(page)
   await canvas.click()
   const coords = async () => (await canvas.getAttribute('data-eye')).split(',').map(Number)
   const [x, y, z] = await coords()

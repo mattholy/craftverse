@@ -45,6 +45,7 @@ test('text seeds, normalized names and direct entry survive reloading', async ({
   ]) {
     await openWorldList(page)
     await page.getByText('新建世界').click()
+    await expect(page.getByRole('checkbox')).toHaveCount(1)
     await page.getByLabel('世界名称').fill(name)
     if (name !== actual) await expect(page.locator('fieldset')).toContainText(actual)
     await page.getByLabel('种子').fill('山'.repeat(128))

@@ -36,7 +36,7 @@ export class Horizon {
     const read = (ptr: number, len: number) =>
       new TextDecoder().decode(new Uint8Array(api.memory.buffer, ptr, len))
     if (
-      api.cv_abi?.() !== 3 ||
+      api.cv_abi?.() !== 4 ||
       read(api.cv_sha_ptr(), api.cv_sha_len()) !== __SHA__ ||
       read(api.cv_build_ptr(), api.cv_build_len()) !== __BUILD__
     )
