@@ -22,6 +22,8 @@ fn climb(seed: u64) {
     p.rebuild();
     let first = p.eye()[1];
     let mut mined = 0;
+    let mut placed = 0;
+    let step = p.materials.build[1].0.clone();
     let mut stuck = 0;
     let mut ticks = 0;
     while p.eye()[0] > x as f32 + 0.55 {
@@ -36,6 +38,21 @@ fn climb(seed: u64) {
             stuck += 1
         } else {
             stuck = 0
+        }
+        // Use a jump placement at the crest of a blocked jump. Mining
+        // straight into a cliff otherwise leaves the walker in a tunnel.
+        if stuck >= 15 && (0..=5).contains(&p.vertical) && !p.grounded {
+            let [a, b, c] = now.0.0;
+            let down = -PI / 2.;
+            if g.column(a - 1, c).height >= b
+                && p.pick(PI, down)
+                    .is_some_and(|hit| hit.block.0 == [a, b - 2, c])
+                && p.request_edit(PI, down, true, step.as_str())
+                    .is_some_and(|e| p.commit_edit(&e) == "ok")
+            {
+                placed += 1;
+                stuck = 0;
+            }
         }
         if stuck >= 60 && p.grounded {
             // Cut headroom through branches and the far wall of a sunken ruin.
@@ -57,7 +74,7 @@ fn climb(seed: u64) {
         }
         assert!(
             stuck < 180 && ticks < 180000,
-            "seed {seed} stalled at {now:?} after {ticks}"
+            "seed {seed} stalled at {now:?} after {ticks} placed={placed} mined={mined}"
         );
     }
     for _ in 0..80 {
@@ -85,7 +102,7 @@ fn climb(seed: u64) {
         p.pick(0., pitch).unwrap().block
     );
     println!(
-        "seed={seed} summit={x},{summit},{z} climb={} ticks={ticks} mined={mined}",
+        "seed={seed} summit={x},{summit},{z} climb={} ticks={ticks} mined={mined} placed={placed}",
         top[1] - first
     );
 }

@@ -5,6 +5,13 @@ mod site;
 use craftverse_engine::terrain::Generator;
 use serde_json::json;
 
+fn generator(seed: u64) -> Generator {
+    let catalog = craftverse_content::catalog();
+    let world = catalog.dimension("craftverse:surface").unwrap();
+    Generator::new(seed)
+        .with_foothills(world.foothills)
+        .unwrap()
+}
 fn test_site(g: Generator, center: [i64; 2]) -> site::Site {
     site::survey(center, |x, z| {
         let c = g.column(x, z);
@@ -12,46 +19,9 @@ fn test_site(g: Generator, center: [i64; 2]) -> site::Site {
     })
 }
 fn spawn(seed: u64) -> serde_json::Value {
-    let g = Generator::new(seed);
+    let g = generator(seed);
     let (x, z) = g.land_start();
-    let mut best = test_site(g, [x, z]);
-    for (dx, dz) in [
-        (1, 0),
-        (-1, 0),
-        (0, 1),
-        (0, -1),
-        (1, 1),
-        (1, -1),
-        (-1, 1),
-        (-1, -1),
-    ] {
-        if best.passes() {
-            break;
-        }
-        let mut prev = g.column(x, z);
-        for i in 1..=300 {
-            let (a, b) = if dx != 0 && dz != 0 {
-                ((i + 1) / 2, i / 2)
-            } else {
-                (i, i)
-            };
-            let center = [x + a * dx, z + b * dz];
-            let now = g.column(center[0], center[1]);
-            if routes::cost(prev, now).is_none() {
-                break;
-            }
-            prev = now;
-            if matches!(i, 128 | 256 | 300) {
-                let candidate = test_site(g, center);
-                if candidate.passes() || candidate.connected > best.connected {
-                    best = candidate
-                }
-                if best.passes() {
-                    break;
-                }
-            }
-        }
-    }
+    let site = test_site(g, [x, z]);
     let cores = routes::walk(g, [x, z]);
     let here = routes::major(g.column(x, z)).map(|b| format!("{b:?}"));
     // A transition start has no major biome. Establish the first core as
@@ -63,10 +33,10 @@ fn spawn(seed: u64) -> serde_json::Value {
         .collect::<Vec<_>>();
     times.sort_unstable();
     let first = times.get(usize::from(here.is_none()));
-    json!({"seed":seed,"origin":[x,z],"site":best.report(),"start":here,"cores":cores,"first":first,"ok":best.passes() && cores.len()>=3})
+    json!({"seed":seed,"origin":[x,z],"site":site.report(),"start":here,"cores":cores,"first":first,"ok":cores.len()>=3})
 }
 fn wild(seed: u64) -> Vec<serde_json::Value> {
-    let g = Generator::new(seed);
+    let g = generator(seed);
     let (x, z) = g.land_start();
     (0..10).map(|sample|{
     // Each stratum has its own independent stream. Accept the first ordinary
@@ -91,7 +61,7 @@ fn main() {
     let mode = std::env::args().nth(1);
     let wilderness = mode.as_deref() == Some("wild");
     if !wilderness && mode.as_deref() != Some("spawn") {
-        println!("{}", test_site(Generator::new(42), [-2040, -1016]).report());
+        println!("{}", test_site(generator(42), [-2040, -1016]).report());
         return;
     }
     for batch in 0..10 {

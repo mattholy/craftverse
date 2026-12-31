@@ -1,4 +1,4 @@
-//! An isolated overlay experiment. No live world or save reader selects it.
+//! Compare the isolated folded overlay and the live foothill sampler with the baseline.
 use craftverse_engine::terrain::{Channel, Generator};
 use serde_json::json;
 
@@ -86,36 +86,18 @@ impl Trial {
                     .max(h(i, boundary - 1).abs_diff(h(i, boundary)));
             }
         }
-        let (sx, sz) = (0..128)
-            .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
-            .find(|&(x, z)| !self.column(x, z).1)
-            .unwrap();
-        let mut dry_plots = 0;
-        for i in 0..256 {
-            let mut low = i64::MAX;
-            let mut high = i64::MIN;
-            let mut dry = true;
-            for j in 0..256 {
-                let (y, wet) = self.column(
-                    sx + (i % 16 - 8) * 16 + j % 16,
-                    sz + (i / 16 - 8) * 16 + j / 16,
-                );
-                dry &= !wet;
-                low = low.min(y);
-                high = high.max(y);
-            }
-            dry_plots += usize::from(dry && high - low <= 3);
-        }
         json!({"seed":seed,"summit":[x,z],"rise":rise,"maxStep":step,"seam":seam,"riverErrors":up,
-            "origin":[sx,sz],"dryPlots":dry_plots,"sample":self.sample().to_string()})
+            "sample":self.sample().to_string()})
     }
 }
 fn survey() -> String {
-    let cases = ["baseline-v12", "folded-v1"].map(|name| {
+    let cases = ["baseline-v12", "folded-v1", "foothills-48"].map(|name| {
         let rows = (42..52)
             .map(|seed| {
                 Trial {
-                    g: Generator::new(seed),
+                    g: Generator::new(seed)
+                        .with_foothills(if name == "foothills-48" { 48 } else { 0 })
+                        .unwrap(),
                     overlay: name == "folded-v1",
                 }
                 .measure(seed)
@@ -128,8 +110,10 @@ fn survey() -> String {
 #[unsafe(no_mangle)]
 pub extern "C" fn bench(mode: u32) -> u64 {
     Trial {
-        g: Generator::new(42),
-        overlay: mode != 0,
+        g: Generator::new(42)
+            .with_foothills(if mode == 2 { 48 } else { 0 })
+            .unwrap(),
+        overlay: mode == 1,
     }
     .sample()
 }
@@ -137,7 +121,7 @@ pub extern "C" fn bench(mode: u32) -> u64 {
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let results = survey();
-    let timing = [0, 1].map(|mode| {
+    let timing = [0, 1, 2].map(|mode| {
         let start = std::time::Instant::now();
         let result = bench(std::hint::black_box(mode));
         json!({"ns":start.elapsed().as_nanos()/N as u128,"digest":result.to_string()})

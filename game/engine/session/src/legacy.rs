@@ -10,6 +10,10 @@ pub(super) fn p10(creative: bool) -> Play {
         .map(|s| (s.path, s.json))
         .collect::<BTreeMap<_, _>>();
     files.insert(
+        "data/worldgen.json",
+        include_str!("../../../content/history/p10/world.json"),
+    );
+    files.insert(
         "data/workshop.json",
         include_str!("../../../content/history/p10/data/workshop.json"),
     );

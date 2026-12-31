@@ -313,9 +313,12 @@ test('stone button opens a two-cell door through two wire segments', async ({ pa
   await simulateLock(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const canvas = await start(page)
+  // The four supports sit one block above the player's feet on this hillside.
+  const ground = 103
+  const eye = Number((await canvas.getAttribute('data-eye')).split(',')[1])
   const look = async (z) => {
     const yaw = Math.atan2(z, 3)
-    const pitch = -Math.atan2(1.62, Math.hypot(z, 3))
+    const pitch = -Math.atan2(eye - ground - 1, Math.hypot(z, 3))
     await canvas.evaluate(
       (el, [yaw, pitch]) => {
         const [x, y] = el.dataset.view.split(',').map(Number)
@@ -342,14 +345,14 @@ test('stone button opens a two-cell door through two wire segments', async ({ pa
     await page.locator('.choices button').click()
     await canvas.click()
     await look(z)
-    await expect(canvas).toHaveAttribute('data-target', target(z, 99))
+    await expect(canvas).toHaveAttribute('data-target', target(z, ground))
     await page.mouse.click(640, 400, { button: 'right' })
     await expect(canvas).toHaveAttribute('data-edits', String(++edits))
   }
-  await expect(canvas).toHaveAttribute('data-target', target(-2, 100))
+  await expect(canvas).toHaveAttribute('data-target', target(-2, ground + 1))
   await page.keyboard.press('r')
   await look(1)
-  await expect(canvas).toHaveAttribute('data-target', target(1, 99))
-  await expect(canvas).toHaveAttribute('data-target', target(1, 100), { timeout: 15000 })
+  await expect(canvas).toHaveAttribute('data-target', target(1, ground))
+  await expect(canvas).toHaveAttribute('data-target', target(1, ground + 1), { timeout: 15000 })
   await expect(canvas).toHaveAttribute('data-edits', '4')
 })

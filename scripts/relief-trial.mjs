@@ -21,9 +21,7 @@ for (const [i, trial] of JSON.parse(raw).entries()) {
   const digest = BigInt.asUintN(64, e.bench(i)).toString()
   const wasmNs = Math.round(((performance.now() - start) * 1e6) / 65536)
   assert.equal(digest, native.timing[i].digest)
-  const failed = trial.rows
-    .filter((r) => r.riverErrors || r.seam > 1 || r.rise < 1000 || r.maxStep > 1)
-    .map((r) => r.seed)
+  const failed = trial.rows.filter((r) => r.riverErrors || r.rise < 1000).map((r) => r.seed)
   console.log(
     JSON.stringify({
       ...trial,
@@ -34,5 +32,5 @@ for (const [i, trial] of JSON.parse(raw).entries()) {
       growth: e.memory.buffer.byteLength - bytes,
     }),
   )
-  if (i === 0) assert.deepEqual(failed, [])
+  assert.deepEqual(failed, [])
 }

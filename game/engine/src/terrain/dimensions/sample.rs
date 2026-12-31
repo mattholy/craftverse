@@ -130,6 +130,15 @@ impl<'a> Dimension<'a> {
             e.moisture = (g.volume(521, at.0) * 1000.0) as i32;
         }
         if habitat == Habitat::Land && c.height < 400 {
+            if g.foothills > 0 {
+                // Shift climate boundaries at two scales without changing bed
+                // elevations, habitat depth or the regional rain shadow.
+                let edge = |key| {
+                    (g.field(key, x, z, 52) - 0.5) + (g.field(key + 1, x, z, 15) - 0.5) * 0.38
+                };
+                e.temperature += (edge(932) * 12.).round() as i32;
+                e.variation = (e.variation + (edge(934) * 96.).round() as i32).clamp(0, 1000);
+            }
             let dry = g.aridity(x, z);
             let bias = ((dry - 0.5) * 4.0).clamp(0.0, 1.0);
             e.temperature += (bias * 130.0) as i32;

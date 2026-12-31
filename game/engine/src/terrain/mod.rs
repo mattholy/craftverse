@@ -99,6 +99,7 @@ pub struct Generator {
     seed: u64,
     ore: OreBand,
     wind: Wind,
+    foothills: u8,
 }
 
 impl Generator {
@@ -108,6 +109,7 @@ impl Generator {
             scales: Scales::default(),
             ore: OreBand::default(),
             wind: Wind::West,
+            foothills: 0,
         }
     }
 
@@ -119,6 +121,15 @@ impl Generator {
             return None;
         }
         self.scales = scales;
+        Some(self)
+    }
+
+    /// Amplitude of the folded field, independent of where a player starts.
+    pub fn with_foothills(mut self, height: u8) -> Option<Self> {
+        if height > 64 {
+            return None;
+        }
+        self.foothills = height;
         Some(self)
     }
 
@@ -137,12 +148,20 @@ impl Generator {
 
     /// Smooth value noise. Only bounded offsets enter floating-point arithmetic.
     fn field(&self, domain: u64, x: i64, z: i64, span: i64) -> f64 {
-        let axis = |v: i64| {
-            let f = v.rem_euclid(span) as f64 / span as f64;
-            (v.div_euclid(span), f * f * (3.0 - 2.0 * f))
+        self.shifted_field(domain, x, z, span, [0.; 2])
+    }
+
+    fn shifted_field(&self, domain: u64, x: i64, z: i64, span: i64, shift: [f64; 2]) -> f64 {
+        let axis = |v: i64, offset: f64| {
+            let t = (v.rem_euclid(span) as f64 + offset) / span as f64;
+            let f = t - t.floor();
+            (
+                v.div_euclid(span) + t.floor() as i64,
+                f * f * (3.0 - 2.0 * f),
+            )
         };
-        let (i, u) = axis(x);
-        let (j, v) = axis(z);
+        let (i, u) = axis(x, shift[0]);
+        let (j, v) = axis(z, shift[1]);
         let node = |a, b| (self.draw(domain, a, b) >> 32) as f64 / u32::MAX as f64;
         let row = |b| node(i, b) * (1.0 - u) + node(i + 1, b) * u;
         row(j) * (1.0 - v) + row(j + 1) * v
@@ -177,7 +196,7 @@ impl Generator {
             .estuary()
             .or_else(|| self.region(x, z).map(|plan| plan.bank(x, z)));
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
-        let raw = self.relief(x, z);
+        let raw = self.relief(x, z, self.hills(x, z));
         let height = match bank {
             Some(b) if b.distance <= 0.0 => b.bed,
             Some(b) if b.distance < 600.0 => {

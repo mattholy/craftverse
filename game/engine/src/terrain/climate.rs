@@ -55,8 +55,9 @@ impl Generator {
     ) -> Climate {
         let sea_temp = 80.0 + 125.0 * self.field(3, x, z, i64::from(self.scales.biome_m) * 4 / 3);
         let mut air = sea_temp - 0.065 * height as f64;
-        let gradient =
-            (self.relief(x.saturating_add(192), z) - self.relief(x.saturating_sub(192), z)) / 384.0;
+        let gradient = (self.relief(x.saturating_add(192), z, 0.)
+            - self.relief(x.saturating_sub(192), z, 0.))
+            / 384.0;
         let wind = match self.wind {
             Wind::West => 1.0,
             Wind::East => -1.0,

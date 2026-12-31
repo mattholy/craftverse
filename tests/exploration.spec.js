@@ -30,6 +30,8 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   const point = await page.locator('.atlas li').textContent()
   await page.keyboard.press('Escape')
   await page.keyboard.press('f')
+  // Climb while crossing the hillside and its tree canopy.
+  await page.keyboard.down('Space')
   await page.keyboard.down('w')
   await expect
     .poll(async () => Number((await canvas.getAttribute('data-eye')).split(',')[0]), {
@@ -37,6 +39,7 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
     })
     .toBeGreaterThan(-2029)
   await page.keyboard.up('w')
+  await page.keyboard.up('Space')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()

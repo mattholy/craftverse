@@ -175,19 +175,21 @@ fn sow_and_harvest_through_authoritative_actions() {
     use flow::tests::*;
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:farm"));
-    let [x, y, z] = p.pick(0., -0.6).unwrap().block.0;
+    // Aim at the top of the rise, not the exposed face of the bank.
+    let pitch = -0.22;
+    let [x, y, z] = p.pick(0., pitch).unwrap().block.0;
     let c = p.game.crop.as_ref().unwrap();
     let soil = p.materials.initial[&c.soil];
     let product = c.produce.clone();
     p.items.backpack = vec![Some(c.seed.clone())];
     put(&mut p, [x, y, z], Some(soil));
-    let e = p.request_edit(0., -0.6, true, "0").unwrap();
+    let e = p.request_edit(0., pitch, true, "0").unwrap();
     assert_eq!(p.commit_edit(&e), "ok");
     assert!(p.items.backpack[0].is_none());
     p.game.climate.as_mut().unwrap().rain = 100;
     tick(&mut p, 560);
     p.step(0., 0., 0., false, false, false);
-    let e = p.request_edit(0., -0.6, false, "0").unwrap();
+    let e = p.request_edit(0., pitch, false, "0").unwrap();
     assert_eq!(p.commit_edit(&e), "ok");
     assert_eq!(p.commit_edit(&e), "stale");
     assert!(p.items.backpack.contains(&Some(product)));

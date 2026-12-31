@@ -125,17 +125,20 @@ fn temperate_cold_and_mountains() {
 }
 
 #[test]
-fn registered_surfaces_keep_the_ascent() {
+fn registered_surface_follows_the_natural_mountain_profile() {
     let c = catalog();
     let w = world(&c);
     let d = w.get("craftverse:home").unwrap();
-    let mut last = 31;
-    for x in (5371..=8271).rev() {
-        let y = d.surface(x, 5031).unwrap().at.0[1];
-        assert!(y.abs_diff(last) <= 1);
-        last = y;
+    let g = Generator::new(42)
+        .with_foothills(d.definition().foothills)
+        .unwrap();
+    for x in 5371..=8271 {
+        assert_eq!(
+            d.surface(x, 5031).unwrap().at.0[1],
+            g.column(x, 5031).height
+        );
     }
-    assert_eq!(last, 1755);
+    assert_eq!(d.surface(5371, 5031).unwrap().at.0[1], 1755);
 }
 
 #[test]
@@ -221,7 +224,9 @@ fn waterfront_and_thermal_zones() {
         "warm",
         "deep_warm",
     ]);
-    let g = Generator::new(42);
+    let g = Generator::new(42)
+        .with_foothills(d.definition().foothills)
+        .unwrap();
     let mut visit = |x, z| {
         let col = g.column(x, z);
         let at = Block([x, col.water.unwrap_or(col.height), z]);

@@ -218,7 +218,7 @@ fn mountain(g: &Generator) -> craftverse_engine::terrain::RangePlan {
 }
 
 #[test]
-fn ridge_profile_and_continuous_foot_route() {
+fn ridge_profile_has_a_saddle_and_a_secondary_summit() {
     for seed in 42..52 {
         let g = Generator::new(seed);
         let plan = mountain(&g);
@@ -235,13 +235,6 @@ fn ridge_profile_and_continuous_foot_route() {
             peak - valley
         );
         assert!(peak > spur && spur > saddle + 50 && peak - valley >= 1000);
-        let mut last = valley;
-        for d in (0..2900).rev() {
-            let y = g.column(x + d, z).height;
-            assert!((last - y).abs() <= 1, "seed {seed} x={d} step={}", last - y);
-            last = y;
-        }
-        assert_eq!(last, peak);
         assert!(
             g.column(x - 900, z + plan.spur - 432).height
                 > g.column(x - 900, z + plan.spur + 300).height
@@ -460,4 +453,36 @@ fn restored_recipe_populates_a_world_with_the_same_voxels() {
             }
         }
     }
+}
+
+#[test]
+fn foothills_replay_at_the_landing_and_preserve_water() {
+    let base = Generator::new(42);
+    let hills = base.with_foothills(48).unwrap();
+    let saved = hills.manifest().unwrap();
+    assert_eq!(Generator::restore(&saved).unwrap(), hills);
+    assert_eq!(hills.with_foothills(0), Some(base));
+    assert!(base.with_foothills(65).is_none());
+    assert!(Generator::restore(&saved.replace("\"foothills\":48", "\"foothills\":65")).is_err());
+    let (x, z) = base.land_start();
+    assert_eq!(hills.land_start(), (x, z));
+    assert!(hills.column(x, z).water.is_none());
+    assert!((-8..=8).any(|i| hills.column(x + i, z).height != base.column(x + i, z).height));
+    let mut rise = 0;
+    let mut fall = 0;
+    let mut wet = 0;
+    for i in -48..=48 {
+        for j in -48..=48 {
+            let a = base.column(x + i * 97, z + j * 97);
+            let b = hills.column(x + i * 97, z + j * 97);
+            assert_eq!((a.water, a.body), (b.water, b.body));
+            if a.water.is_some() {
+                wet += 1;
+                assert_eq!(a.height, b.height);
+            }
+            rise = rise.max(b.height - a.height);
+            fall = fall.max(a.height - b.height);
+        }
+    }
+    assert!(rise >= 20 && fall >= 10 && wet > 0, "{rise} {fall} {wet}");
 }

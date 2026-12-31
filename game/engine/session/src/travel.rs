@@ -67,7 +67,11 @@ impl Play {
         }
         let t = self.catalog.template(self.game.template.as_str())?;
         let spec = t.instances.iter().find(|s| &s.id == id)?;
-        let generator = Generator::new(self.seed ^ spec.salt);
+        let generator = if id == &self.start_id {
+            self.start_generator
+        } else {
+            Generator::new(self.seed ^ spec.salt)
+        };
         let d = self.catalog.sampler(spec, generator)?;
         let [a, b] = d.definition().bounds;
         let entry = if id == &self.start_id {

@@ -4,6 +4,7 @@
     {
       "id": "craftverse:surface",
       "algorithm": "Terrain",
+      "foothills": 48,
       "bounds": [-1024, 3072],
       "precipitation": true
     },

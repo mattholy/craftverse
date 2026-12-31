@@ -80,8 +80,9 @@ assert.deepEqual(mods.native, [
 ])
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)
-const [spawn, ...injections] = atlas.native.slice(99, 99 + 1 + 136)
-const blockStates = atlas.native.slice(99 + 1 + 136, -1)
+const firstBlock = atlas.native.findIndex(([tag]) => tag === 'block')
+const [spawn, ...injections] = atlas.native.slice(99, firstBlock)
+const blockStates = atlas.native.slice(firstBlock, -1)
 const [workshop, bag, machine] = atlas.native.at(-1)
 assert.equal(workshop, 'workshop')
 assert.deepEqual(
@@ -100,22 +101,22 @@ assert.deepEqual(
   JSON.parse(spawn[5]).packages.map((p) => p.id),
   ['craftverse', 'amber', 'sage', 'trail'],
 )
-assert.equal(injections.length, 136)
+assert.equal(injections.length, 135)
 assert.equal(
   injections.filter(
     ([tag, , , id, material]) =>
       tag === 'injection' && id === 'sage:meadow' && material === 'Grass',
   ).length,
-  96,
+  93,
 )
 assert.equal(
   injections.filter(
     ([tag, , , id, material]) =>
       tag === 'injection' && id === 'amber:steppe' && material === 'Clay',
   ).length,
-  40,
+  42,
 )
-console.log('Native and WASM agree on pack lock, spawn and 136 land samples in both input orders')
+console.log('Native and WASM agree on pack lock, spawn and 135 land samples in both input orders')
 assert.deepEqual(
   atlas.native.slice(95, 98).map((row) => row.slice(0, 3)),
   [

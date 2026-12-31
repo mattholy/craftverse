@@ -57,7 +57,9 @@ struct View {
         return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1);
     }
     var layer = (group_id - 1) * 3 + select(0, i32(face) - 1, face / 2u == 1u);
-    let corner = array(0u,1u,3u,0u,3u,2u)[id%6u];
+    // Split the top along the gentler diagonal, keeping each skirt intact.
+    let flip = slope && face==2u && abs(heights.x-heights.w)>abs(heights.y-heights.z);
+    let corner = array(0u,1u,3u,0u,3u,2u)[id%6u] ^ u32(flip);
     let uv = extent * vec2f(f32(corner & 1u),f32(corner >> 1u));
     let side = 1.-f32(face & 1u);
     let axis = face/2u;
@@ -79,7 +81,7 @@ struct View {
         d.y += dot(heights,vec4f((1.-at.x)*(1.-at.y),at.x*(1.-at.y),(1.-at.x)*at.y,at.x*at.y))-block.y;
         let grade = vec2f(heights.y+heights.w-heights.x-heights.z,
                           heights.z+heights.w-heights.x-heights.y)/(2.*span.x);
-        color *= clamp(1.+dot(grade,vec2f(0.33,-0.47)),0.60,1.14);
+        color *= clamp(1.+dot(grade,vec2f(0.24,-0.32)),0.74,1.12);
     }
     let r = view.rotation;
     let forward = dot(d.xz, r.xy);

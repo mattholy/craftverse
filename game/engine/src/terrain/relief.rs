@@ -70,7 +70,30 @@ impl Generator {
         )
     }
 
-    pub(super) fn relief(&self, x: i64, z: i64) -> f64 {
+    /// Fold a broad, warped field into ridgelines. Erosion suppresses the
+    /// ridge and its secondary spurs together, leaving room for plains.
+    pub(super) fn hills(&self, x: i64, z: i64) -> f64 {
+        if self.foothills == 0 {
+            return 0.;
+        }
+        let smooth = |t: f64| {
+            let t = t.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let noise = |key, span| self.field(key, x, z, span) - 0.5;
+        let warp = |key| noise(key, 119) * 60. + noise(key + 1, 41) * 13.;
+        let shift = [warp(920), warp(922)];
+        let f = |key, span| self.shifted_field(key, x, z, span, shift) - 0.5;
+        let erosion = smooth(0.45 + f(924, 386) * 1.1 + f(925, 132) * 0.55);
+        let ridge = 1. - (f(926, 191) * 2. + f(927, 79) * 0.54).abs();
+        let folds = smooth((ridge - 0.24) / 0.76) - 0.32;
+        let coarse = folds * (1. - 0.84 * erosion) + 0.30 * f(928, 71);
+        let fine =
+            (0.18 * f(929, 35) + 0.073 * f(930, 16) + 0.034 * f(931, 8)) * (1. - 0.56 * erosion);
+        (coarse + fine) * f64::from(self.foothills)
+    }
+
+    pub(super) fn relief(&self, x: i64, z: i64, hills: f64) -> f64 {
         let lowland = 24.0
             + 120.0 * self.field(1, x, z, 640 * i64::from(self.scales.landform_percent) / 100)
             + 12.0 * self.field(2, x, z, i64::from(self.scales.detail_m));
@@ -79,7 +102,7 @@ impl Generator {
         let plateau = ((dry - 0.7) * 8.0).clamp(0.0, 1.0);
         let layers = self.field(510, x, z, 450) * 4.0;
         let terrace = layers.floor() + (layers.fract() * 4.0).min(1.0);
-        let lowland = lowland + dune + terrace * 24.0 * plateau;
+        let lowland = lowland + dune + terrace * 24.0 * plateau + hills;
         let Some(plan) = self.region(x, z) else {
             return lowland;
         };
@@ -92,8 +115,7 @@ impl Generator {
         }
         let peak = plan.rise as f64;
         let spur = plan.spur as f64;
-        // Bend the watershed at two wavelengths. Fade distortion near the
-        // summit and the east-west pass to retain a continuous gentler ascent.
+        // Preserve the summit position while bending the watershed.
         let scale = i64::from(self.scales.landform_percent);
         let warp = |domain| {
             (self.field(domain, x, z, 840 * scale / 100) - 0.5) * 780.0
@@ -114,7 +136,10 @@ impl Generator {
             * uplift
             * (1.0 - uplift);
         let basin = 42.0 + 0.000002 * (u - 2900.0).powi(2) + 0.000002 * v * v;
-        let mountain = basin + peak * uplift + roughness;
+        // Fold the flanks across the watershed too. The envelope vanishes
+        // at the summit and basin, without reserving a path up the ridge.
+        let flanks = hills * 12. * uplift * (1. - uplift);
+        let mountain = basin + peak * uplift + roughness + flanks;
         lowland + (mountain - lowland) * blend
     }
 }

@@ -69,14 +69,12 @@ impl Play {
     fn proxy(&self, c: Cell, detail: i64) -> Vec<Patch> {
         if c.side == 1 {
             let p = ChunkPos(c.x, c.z);
-            let step = if self.window.journal.contains_key(&p) {
-                1
-            } else if detail == 4 {
-                8
-            } else {
-                16
-            };
-            return self.distant(p, step).1;
+            if self.window.journal.contains_key(&p) || !self.fragments(p).is_empty() {
+                return self.distant(p, 1).1;
+            }
+            if detail < 4 {
+                return self.distant(p, 16).1;
+            }
         }
         let span = c.side * SIDE;
         let x = c.x * SIDE;
@@ -112,7 +110,8 @@ impl Play {
             }
         }
         let refine = detail == 4
-            && (c.side <= 4 || (c.side <= 32 && max.saturating_sub(min) > span as i32 * 11 / 20));
+            && ((2..=4).contains(&c.side)
+                || (c.side >= 8 && c.side <= 32 && max.saturating_sub(min) > span as i32 * 9 / 20));
         let divisions = if refine { 4 } else { 2 };
         let step = span / divisions;
         if refine {
@@ -189,7 +188,11 @@ impl Play {
                     if !self
                         .generator
                         .draw(947, pos.0, pos.1)
-                        .is_multiple_of(if c.side == 8 { 8 } else { (c.side / 2) as u64 })
+                        .is_multiple_of(if c.side == 8 {
+                            8
+                        } else {
+                            (c.side / 2).max(1) as u64
+                        })
                     {
                         continue;
                     }

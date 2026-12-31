@@ -116,6 +116,40 @@ pub(super) mod tests {
         ]})
     }
     #[test]
+    fn foothills_follow_the_root_dimension_and_reject_invalid_settings() {
+        let mut s = selection();
+        let open = |s: &Value| Play::open(42, true, false, &s.to_string());
+        let mut p = open(&s).unwrap();
+        let before = p.generator;
+        assert_eq!(before, before.with_foothills(24).unwrap());
+        let path = "data/worldgen.json";
+        let mut pack: Value =
+            serde_json::from_str(s["packages"][0]["files"][path].as_str().unwrap()).unwrap();
+        pack["dimensions"][0]["foothills"] = json!(0);
+        s["packages"][0]["files"][path] = json!(pack.to_string());
+        let baseline = open(&s).unwrap();
+        let point = (0..32)
+            .map(|i| (-1700 + i * 17, -1016))
+            .find(|&(x, z)| {
+                p.column_data(p.sampler().as_ref(), x, z)[0]
+                    != baseline.column_data(baseline.sampler().as_ref(), x, z)[0]
+            })
+            .unwrap();
+        let height = |p: &Play| p.column_data(p.sampler().as_ref(), point.0, point.1)[0];
+        let y = height(&p);
+        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:clouds"}"#), "ok");
+        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:inlet"}"#), "ok");
+        assert_eq!(height(&p), y);
+        assert_eq!(height(&open(&selection()).unwrap()), y);
+        for (idx, bad) in [(0, json!(65)), (0, json!(1.5)), (1, json!(16))] {
+            let mut invalid = pack.clone();
+            invalid["dimensions"][idx]["foothills"] = bad;
+            s["packages"][0]["files"][path] = json!(invalid.to_string());
+            assert!(open(&s).is_none());
+        }
+    }
+
+    #[test]
     fn alternate_root_can_travel_without_official_instances() {
         let mut s = selection();
         let mut p = Play::open(42, true, false, &s.to_string()).unwrap();
@@ -180,7 +214,7 @@ fn fixed_biomes_generate_registered_layers() {
         ("dunes", -12000, -8440, ["sand", "cedar", "rock"]),
         ("grassland", -12000, -1053, ["grass", "leaves", "rock"]),
         ("woodland", -12000, 8381, ["soil", "cedar", "slate"]),
-        ("snowplain", -8150, 549, ["snow", "leaves", "brick"]),
+        ("snowplain", -8150, 553, ["snow", "leaves", "brick"]),
     ] {
         let wanted = format!("craftverse:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);

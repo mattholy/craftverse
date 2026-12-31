@@ -64,6 +64,8 @@ pub struct DimensionType {
     pub lava_level: Option<i64>,
     #[serde(default)]
     pub precipitation: bool,
+    #[serde(default, skip_serializing_if = "super::version::is_zero")]
+    pub foothills: u8,
     #[serde(default)]
     pub biomes: BTreeSet<StableId>,
 }
@@ -206,7 +208,9 @@ impl Catalog {
                     }),
                     _ => d.lava_level.is_none(),
                 };
-                if !valid_lava
+                if d.foothills > 64
+                    || (d.foothills > 0 && d.algorithm != Algorithm::Terrain)
+                    || !valid_lava
                     || !owns(&d.id)
                     || d.bounds[0] >= d.bounds[1]
                     || result.dimensions.insert(d.id.clone(), d).is_some()

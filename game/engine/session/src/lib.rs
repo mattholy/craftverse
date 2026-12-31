@@ -247,7 +247,7 @@ impl Play {
         let bounds = craftverse_engine::WorldBounds::new(min, end)?;
         let painted = catalog.biomes().any(|b| b.paint.is_some());
 
-        let generator = Generator::new(seed ^ spec.salt);
+        let generator = Generator::new(seed ^ spec.salt).with_foothills(dimension.foothills)?;
         let (x, z) = generator.land_start();
         let [x, z] = if peak {
             (-4..=4)

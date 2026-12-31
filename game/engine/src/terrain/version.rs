@@ -22,6 +22,12 @@ struct Settings {
     ore: OreBand,
     wind: Wind,
     scales: Scales,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    foothills: u8,
+}
+
+pub(super) fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 impl Generator {
@@ -34,6 +40,7 @@ impl Generator {
                 ore: self.ore,
                 wind: self.wind,
                 scales: self.scales,
+                foothills: self.foothills,
             },
         })
     }
@@ -56,6 +63,7 @@ impl Generator {
             .with_wind(settings.wind)
             .with_ore(settings.ore)
             .and_then(|g| g.with_scales(settings.scales))
+            .and_then(|g| g.with_foothills(settings.foothills))
             .ok_or(RestoreError::InvalidSettings)
     }
 }

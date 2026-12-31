@@ -140,7 +140,8 @@ for (const { radius, isolated } of runs) {
       key('KeyF', false)
       key('Space', true)
       const base = read('eye')
-      for (let i = 0; i < 150 && read('eye')[1] < base[1] + 12; i++) await sample('ascent')
+      // Clear the hillside and canopy before the measured 48-block traverse.
+      for (let i = 0; i < 240 && read('eye')[1] < base[1] + 24; i++) await sample('ascent')
       key('Space', false)
       key('KeyW', true)
       for (let i = 0; i < 400 && read('eye')[0] < base[0] + 48; i++) await sample('move')

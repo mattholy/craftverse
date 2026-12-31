@@ -4,6 +4,7 @@
     {
       "id": "shoal:shore",
       "algorithm": "Terrain",
+      "foothills": 24,
       "bounds": [
         -1024,
         3072
@@ -35,7 +36,7 @@
       "start": "shoal:inlet",
       "spawn": [
         -2040,
-        100,
+        101,
         -1016
       ],
       "instances": [
