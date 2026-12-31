@@ -2,6 +2,28 @@
 use super::*;
 use craftverse_engine::inventory::{deposit, take, wear};
 
+/// An upper bound on player actions, owned by the host.
+#[derive(Copy, Clone)]
+pub struct Permissions {
+    pub dig: bool,
+    pub place: bool,
+    pub use_items: bool,
+    pub modes: bool,
+}
+impl Permissions {
+    pub const LOCAL: Self = Self {
+        dig: true,
+        place: true,
+        use_items: true,
+        modes: true,
+    };
+}
+impl Play {
+    pub fn set_permissions(&mut self, permissions: Permissions) {
+        self.input.cancel();
+        self.permissions = permissions;
+    }
+}
 struct Mining {
     target: Block,
     revision: u64,
@@ -46,6 +68,13 @@ struct Intent {
 impl Play {
     fn event(&self, yaw: f32, pitch: f32, place: bool, index: usize) -> Option<String> {
         if self.dead() || self.epoch == 0 || !yaw.is_finite() || !pitch.is_finite() {
+            return None;
+        }
+        if !(if place {
+            self.permissions.place
+        } else {
+            self.permissions.dig
+        }) {
             return None;
         }
         let hit = self.pick(yaw, pitch)?;
@@ -440,4 +469,60 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         }
     }
     assert_eq!(q.actor.body.origin().0, Block([x, y, z]));
+}
+
+#[test]
+fn independently_declared_triggers_never_grant_host_permissions() {
+    let mut selection = ecology::tests::selection();
+    let game = &mut selection["packages"][0]["game"];
+    *game = game
+        .as_str()
+        .unwrap()
+        .replace("\"toggle\"", "\"rotate\"")
+        .into();
+    assert!(Play::open(42, true, false, &selection.to_string()).is_none());
+    let mut p = flow::tests::other();
+    while p.stream() {}
+    p.bind_world("local:permissions");
+    let lever = "shoal:latch";
+    let pending = p.request_edit(0., -0.48, true, lever).unwrap();
+    let denied = Permissions {
+        dig: false,
+        place: false,
+        use_items: false,
+        modes: false,
+    };
+    p.set_permissions(denied);
+    assert_eq!(p.commit_edit(&pending), "stale");
+    assert!(p.request_edit(0., -0.48, true, lever).is_none());
+    p.set_permissions(Permissions::LOCAL);
+    let e = p.request_edit(0., -0.48, true, lever).unwrap();
+    assert_eq!(p.commit_edit(&e), "ok");
+    let use_port = r#"{"verb":"use","yaw":0,"pitch":-0.48,"slot":0}"#;
+    assert_eq!(p.command(p.epoch(), use_port), "ok");
+    p.set_permissions(denied);
+    let before = p.region("simulation");
+    assert_eq!(p.command(p.epoch(), use_port), "rejected");
+    assert!(!p.inventory_action(r#"{"drop":["backpack",0]}"#));
+    assert!(p.request_edit(0., -0.48, false, lever).is_none());
+    p.set_permissions(Permissions::LOCAL);
+    assert_eq!(
+        p.command(
+            p.epoch(),
+            &use_port.replace("\"slot\":0", "\"slot\":0,\"at\":[1,2,3]")
+        ),
+        "rejected"
+    );
+    assert_eq!(
+        p.command(p.epoch(), &use_port.replace("\"slot\":0", "\"slot\":9")),
+        "rejected"
+    );
+    assert_eq!(
+        p.command(p.epoch(), &use_port.replace("-0.48", "1.5")),
+        "rejected"
+    );
+    assert_eq!(p.region("simulation"), before);
+    let e = p.request_edit(0., -0.48, false, lever).unwrap();
+    assert_eq!(p.commit_edit(&e), "ok");
+    assert_eq!(p.command(p.epoch(), use_port), "rejected");
 }

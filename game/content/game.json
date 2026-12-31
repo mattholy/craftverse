@@ -218,6 +218,14 @@
     "storage": "craftverse:chest",
     "hopper": "craftverse:hopper",
     "interval": 12,
-    "machine": "craftverse:furnace"
+    "machine": "craftverse:furnace",
+    "onUse": {
+      "craftverse:stone_button": "pulse",
+      "craftverse:lever": "toggle",
+      "craftverse:repeater": "rotate",
+      "craftverse:redstone_torch": "rotate",
+      "craftverse:hopper": "rotate",
+      "craftverse:furnace": "rotate"
+    }
   }
 }

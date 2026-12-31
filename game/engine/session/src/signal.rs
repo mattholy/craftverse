@@ -11,7 +11,19 @@ use std::collections::VecDeque;
 type Pos = [i64; 3];
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+enum Trigger {
+    #[serde(rename = "pulse")]
+    Pulse,
+    #[serde(rename = "toggle")]
+    Toggle,
+    #[serde(rename = "rotate")]
+    Rotate,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Circuit {
+    #[serde(rename = "onUse")]
+    triggers: BTreeMap<StableId, Trigger>,
     pub button: StableId,
     pub wire: StableId,
     pub door: StableId,
@@ -82,7 +94,11 @@ impl Circuit {
         })
     }
     pub fn bind(&self, m: &materials::Materials, shapes: &mut Shapes) -> bool {
-        if !(1..=600).contains(&self.interval)
+        if self.triggers.iter().any(|(id, op)| !match op {
+            Trigger::Pulse => *id == self.button,
+            Trigger::Toggle => *id == self.lever,
+            Trigger::Rotate => self.logic(id) || *id == self.machine || *id == self.hopper,
+        }) || !(1..=600).contains(&self.interval)
             || !(1..=120).contains(&self.delay)
             || self.ids().collect::<BTreeSet<_>>().len() != self.ids().count()
             || !(1..=600).contains(&self.pulse)
@@ -222,16 +238,17 @@ impl Play {
         let id = self.block_name(at)?.clone();
         let t = self.sim.cycles.get_mut(&self.instance)?;
         let p = t.ports.iter_mut().find(|p| p.at == at && p.id == id)?;
-        if id == c.button && p.until <= t.tick {
-            p.until = t.tick.checked_add(u64::from(c.pulse))?;
-        } else if id == c.lever {
-            p.latched = !p.latched;
-        } else if c.logic(&id) || id == c.machine || id == c.hopper {
-            p.facing = (p.facing + 1) % 4;
-            p.pending = None;
-            p.latched = false;
-        } else {
-            return None;
+        match c.triggers.get(&id)? {
+            Trigger::Pulse if p.until <= t.tick => {
+                p.until = t.tick.checked_add(u64::from(c.pulse))?
+            }
+            Trigger::Pulse => return None,
+            Trigger::Toggle => p.latched = !p.latched,
+            Trigger::Rotate => {
+                p.facing = (p.facing + 1) % 4;
+                p.pending = None;
+                p.latched = false;
+            }
         }
         Some(())
     }

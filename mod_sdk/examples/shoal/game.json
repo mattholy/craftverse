@@ -171,6 +171,14 @@
     "storage": "shoal:crate",
     "hopper": "shoal:duct",
     "interval": 12,
-    "machine": "shoal:compactor"
+    "machine": "shoal:compactor",
+    "onUse": {
+      "shoal:key": "pulse",
+      "shoal:latch": "toggle",
+      "shoal:delay": "rotate",
+      "shoal:inverse": "rotate",
+      "shoal:duct": "rotate",
+      "shoal:compactor": "rotate"
+    }
   }
 }

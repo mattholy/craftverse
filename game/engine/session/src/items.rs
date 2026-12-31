@@ -363,7 +363,7 @@ impl Play {
         .to_string()
     }
     pub fn inventory_action(&mut self, json: &str) -> bool {
-        if self.epoch == 0 || self.dead() {
+        if !self.permissions.use_items || self.epoch == 0 || self.dead() {
             return false;
         }
         let Ok(action) = serde_json::from_str(json) else {

@@ -21,6 +21,7 @@ mod ecology;
 mod fire;
 mod flow;
 mod interaction;
+pub use interaction::Permissions;
 mod items;
 mod landmarks;
 #[cfg(test)]
@@ -44,6 +45,7 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    permissions: Permissions,
     port_script: Option<craftverse_engine::mod_host::PortScript>,
     participant: Option<String>,
     seed: u64,
@@ -166,7 +168,7 @@ impl Play {
             .into();
         }
         if let Ok(aim) = serde_json::from_str::<mob::Aim>(action) {
-            if !self.dead() && self.perform(aim).is_some() {
+            if self.permissions.use_items && !self.dead() && self.perform(aim).is_some() {
                 self.input.cancel();
                 self.sim.dirty = true;
                 return "ok".into();
@@ -283,6 +285,7 @@ impl Play {
         }
         let mut host = Self {
             port_script: None,
+            permissions: Permissions::LOCAL,
             participant: None,
             seed,
             start_id: instance.clone(),
