@@ -180,7 +180,8 @@
     "occupied": "This world is open in another tab. Close it there and try again.",
     "quota": "Not enough space to save. Free some space and retry.",
     "permission": "Use Manage to grant folder access again.",
-    "wrongFolder": "The world ID or manifest does not match this folder."
+    "wrongFolder": "The world ID or manifest does not match this folder.",
+    "conflict": "Another version exists. Choose an empty folder or import a new copy."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",
@@ -230,7 +231,9 @@
     "revision": "Current save {n} · Up to three restore points",
     "restore": "Restore revision {n}",
     "manage": "Manage",
-    "reselect": "Choose original folder again"
+    "reselect": "Choose original folder again",
+    "toSite": "Copy and switch to this site",
+    "toFolder": "Copy and switch to a folder"
   },
   "settings": {
     "title": "Settings",

@@ -7,7 +7,7 @@ import { restore } from './checkpoint'
 import { persist } from './quota'
 import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
-import { occupy, readWorld, type World } from './worlds'
+import { assertLocation, occupy, readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
@@ -301,6 +301,7 @@ async function load() {
     stage.value = 'world'
     if (!props.world.folder) void persist().then((ok) => (protectedStorage.value = ok))
     await occupy(props.world, signal)
+    await assertLocation(props.world)
     const storage = await readWorld(props.world)
     const player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
     signal.throwIfAborted()

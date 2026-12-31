@@ -180,7 +180,8 @@
     "occupied": "其他标签页正在占用这个世界。请先退出，再重试。",
     "quota": "空间不足，保存失败。请释放空间后重试。",
     "permission": "请在管理中重新授权目录。",
-    "wrongFolder": "目录与世界 ID 或存档信息不匹配。"
+    "wrongFolder": "目录与世界 ID 或存档信息不匹配。",
+    "conflict": "目标已有不同版本，请选择空目录或导入新副本。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",
@@ -230,7 +231,9 @@
     "revision": "当前存档版本 {n} · 保留最近三个恢复点",
     "restore": "恢复到版本 {n}",
     "manage": "管理",
-    "reselect": "重新选择原目录"
+    "reselect": "重新选择原目录",
+    "toSite": "复制并切换到本站",
+    "toFolder": "复制并切换到文件夹"
   },
   "settings": {
     "title": "设置",

@@ -1,4 +1,13 @@
-import { manifest, openSave, fileName, parseSave, read } from './storage'
+import {
+  readRecord,
+  recordName,
+  write,
+  manifest,
+  openSave,
+  fileName,
+  parseSave,
+  read,
+} from './storage'
 import { catalog } from './catalog'
 export interface World {
   id: string
@@ -88,6 +97,7 @@ export async function listWorlds() {
         const raw = await read(dir, file)
         const { id, name, seed, mode, night, peak } = JSON.parse(raw)
         const world = { id, name, seed, mode, night, peak }
+        if (worlds.get(key(world))?.id === id) continue
         if (!valid(world) || fileName(id) !== file || worlds.has(key(world))) throw new Error()
         parseSave(raw, world)
         worlds.set(key(world), world)
@@ -149,4 +159,54 @@ export function occupy(world: World, signal: AbortSignal) {
       })
       .catch(reject)
   })
+}
+export async function assertLocation(world: World) {
+  const current = await catalog<World | undefined>('worlds', 'readonly', (s) => s.get(key(world)))
+  if (
+    !current ||
+    current.id !== world.id ||
+    (world.folder
+      ? !current.folder || !(await current.folder.isSameEntry(world.folder))
+      : current.folder)
+  )
+    throw new Error('cv:worldRead')
+}
+export async function exists(dir: FileSystemDirectoryHandle, name: string) {
+  try {
+    await dir.getFileHandle(name)
+    return true
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'NotFoundError') return false
+    throw e
+  }
+}
+export async function relocate(world: World) {
+  const folder = world.folder ? undefined : await pick!({ mode: 'readwrite' })
+  const target = folder ?? (await navigator.storage.getDirectory())
+  const lease = new AbortController()
+  try {
+    await occupy(world, lease.signal)
+    await navigator.locks.request(catalogLock, () =>
+      navigator.locks.request(fileName(world.id), async () => {
+        await assertLocation(world)
+        const { dir, save } = await readWorld(world)
+        const name = fileName(world.id)
+        const expected = manifest(world, save.revision ? save : undefined)
+        const present = await exists(target, name)
+        if (present && (await read(target, name)) !== expected) throw new Error('cv:conflict')
+        for (const [key, hash] of Object.entries(save.records)) {
+          const text = await readRecord(dir, world.id, key, hash)
+          const record = recordName(world.id, hash)
+          if (!(await exists(target, record))) await write(target, record, text)
+          await readRecord(target, world.id, key, hash)
+        }
+        if ((await read(dir, name)) !== expected) throw new Error('cv:worldRead')
+        if (!present) await write(target, name, expected)
+        if ((await read(target, name)) !== expected) throw new Error('cv:worldWrite')
+        await catalog('worlds', 'readwrite', (s) => s.put({ ...world, folder }, key(world)))
+      }),
+    )
+  } finally {
+    lease.abort()
+  }
 }

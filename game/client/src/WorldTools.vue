@@ -2,7 +2,7 @@
 import { ref, shallowRef, onMounted } from 'vue'
 import { t, failure, type Message } from './i18n'
 import { history, rollback, type Revision } from './storage'
-import { pick, reselect, occupy, readWorld, type World } from './worlds'
+import { relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
 const points = shallowRef<Revision[]>([])
@@ -37,6 +37,10 @@ async function recover(n: number) {
     lease.abort()
   }
 }
+async function move() {
+  await relocate(props.world)
+  emit('close')
+}
 async function authorize() {
   await reselect(props.world)
   emit('close')
@@ -58,6 +62,9 @@ onMounted(() => run(refresh))
           {{ t('menu.restore', { n: p.revision }) }}
         </button>
       </div>
+      <button v-if="head && (world.folder || pick)" class="quiet" @click="run(move)">
+        {{ t(world.folder ? 'menu.toSite' : 'menu.toFolder') }}
+      </button>
       <button v-if="world.folder && pick" class="quiet" @click="run(authorize)">
         {{ t('menu.reselect') }}
       </button>
