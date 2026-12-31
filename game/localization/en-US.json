@@ -11,7 +11,12 @@
     "legend": "North is up. Each tile spans 16 m. White shows your position, gold outlines mark pins.",
     "add": "Pin my position",
     "remove": "Remove this pin",
-    "full": "All 64 pins are in use."
+    "full": "All 64 pins are in use.",
+    "night": "Night",
+    "day": "Day",
+    "rain": "Rain",
+    "clear": "Clear",
+    "rest": "Rest until dawn"
   },
   "app": {
     "name": "Craftverse",

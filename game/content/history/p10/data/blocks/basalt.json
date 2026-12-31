@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:basalt",
+  "name": "玄武岩",
+  "definition": {
+    "model": "cube",
+    "color": [82, 76, 92],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

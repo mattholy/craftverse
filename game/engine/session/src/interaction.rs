@@ -294,7 +294,7 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
         }
     }
     assert_eq!(p.items.backpack, before);
-    assert!(p.take_regions().is_empty());
+    assert_eq!(p.take_regions(), ["simulation"]);
     for i in 0..2 {
         assert!(p.inventory_action(&serde_json::json!({"quick":["backpack",i]}).to_string()));
     }
@@ -305,7 +305,13 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
         }
     }
     assert_eq!(p.items.backpack[4].as_ref().unwrap().durability, Some(41));
-    assert_eq!(p.take_regions().len(), 1);
+    assert_eq!(
+        p.take_regions()
+            .iter()
+            .filter(|k| k.starts_with("surface/"))
+            .count(),
+        1
+    );
 }
 
 #[test]

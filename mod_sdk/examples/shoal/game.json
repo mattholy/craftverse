@@ -28,5 +28,10 @@
   "travel": [
     "shoal:inlet",
     "shoal:clouds"
-  ]
+  ],
+  "climate": {
+    "day": 1800,
+    "weather": 600,
+    "rain": 45
+  }
 }

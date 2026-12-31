@@ -12,6 +12,7 @@ struct View {
     eye: vec4f,
     rotation: vec4f,
     selection: vec4f,
+    sky: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 
@@ -60,5 +61,7 @@ struct View {
         base *= mix(vec3f(0.15,0.25,0.12),texel.rgb,texel.a);
     }
     let color = base*(1.+variation*(1.-smoothstep(8.,30.,in.distance)));
-    return vec4f(mix(color,vec3f(0.88,0.79,0.71),smoothstep(16.,200.,in.distance)*0.85),1.);
+    let ambient = mix(vec3f(0.15,0.21,0.36),vec3f(1.),view.sky.x);
+    let lit = color * mix(ambient, vec3f(1.), clamp((in.color.r-0.86)*2.,0.,1.));
+    return vec4f(mix(lit,vec3f(0.88,0.79,0.71)*ambient,smoothstep(16.,200.,in.distance)*0.85),1.);
 }

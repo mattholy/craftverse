@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:podzol",
+  "name": "灰化土",
+  "definition": {
+    "model": "cube",
+    "color": [121, 88, 65],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:moss_block",
+  "name": "苔藓块",
+  "definition": {
+    "model": "cube",
+    "color": [99, 134, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

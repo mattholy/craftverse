@@ -14,6 +14,7 @@ use wasm_bindgen::prelude::*;
 mod ascent;
 mod atlas;
 mod checkpoint;
+mod climate;
 mod config;
 mod ecology;
 mod interaction;
@@ -41,6 +42,7 @@ pub struct Play {
     start_id: StableId,
     start_spawn: Block,
     start_generator: Generator,
+    sim: climate::Simulation,
     journey: travel::Journey,
     away: BTreeMap<StableId, window::Journal>,
     atlas: atlas::Atlas,
@@ -103,6 +105,17 @@ impl Play {
             }
             .into();
         }
+        if action == r#""climate""# {
+            return self.climate_view();
+        }
+        if action == r#""rest""# {
+            return if self.rest_until_dawn() {
+                "ok"
+            } else {
+                "rejected"
+            }
+            .into();
+        }
         if action == r#""atlas""# {
             return self.map_view();
         }
@@ -154,7 +167,7 @@ impl Play {
 }
 impl Play {
     fn start(seed: u64, creative: bool, peak: bool, active: Active, game: Game) -> Option<Self> {
-        if !game.validate(creative) {
+        if !game.validate(creative) || game.climate.as_ref().is_some_and(|c| !c.valid()) {
             return None;
         }
         let (lock, registry, catalog, book) = active.into_parts();
@@ -221,6 +234,7 @@ impl Play {
             start_id: instance.clone(),
             start_generator: generator,
             start_spawn: feet,
+            sim: Default::default(),
             journey,
             away: Default::default(),
             painted,
@@ -401,6 +415,7 @@ impl Play {
         }
         self.journey.tick(&self.instance);
         self.input.advance();
+        let simulated = self.advance_simulation();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if toggle && self.creative {
             self.flying = !self.flying;
@@ -445,6 +460,7 @@ impl Play {
         }
         let changed = self.metabolism(actual);
         self.rules.processor().step(&mut self.items.workshop.kiln)
+            || simulated
             || changed
             || previous != (self.actor.body, self.vertical, self.grounded, self.flying)
     }

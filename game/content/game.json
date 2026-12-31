@@ -82,5 +82,10 @@
         [[-1, 6, -1], [3, 2, 3], "craftverse:leaves"]
       ]
     }
-  ]
+  ],
+  "climate": {
+    "day": 36000,
+    "weather": 5400,
+    "rain": 26
+  }
 }

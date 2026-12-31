@@ -178,7 +178,8 @@ test('a blocked worker cannot acknowledge an edit made during publication', asyn
     return JSON.parse(await file.text()).save
   })
   expect(save.revision).toBe(2)
-  expect(Object.keys(save.records)).toHaveLength(2)
+  expect(save.records.simulation).toBeTruthy()
+  expect(Object.keys(save.records)).toHaveLength(3)
   const result = await state(canvas)
   await page.reload()
   const restored = await enter(page, 'Delayed')

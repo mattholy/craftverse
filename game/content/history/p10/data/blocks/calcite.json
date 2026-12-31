@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:calcite",
+  "name": "方解石",
+  "definition": {
+    "model": "cube",
+    "color": [231, 220, 202],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

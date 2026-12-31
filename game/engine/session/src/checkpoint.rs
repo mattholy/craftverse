@@ -103,13 +103,18 @@ impl Play {
     }
 
     pub fn take_regions(&mut self) -> Vec<String> {
+        let sim = std::mem::take(&mut self.sim.dirty);
         std::mem::take(&mut self.dirty)
             .into_iter()
             .map(|(id, p)| self.key(&id, p))
+            .chain(sim.then(|| "simulation".to_owned()))
             .collect()
     }
 
     pub fn region(&self, key: &str) -> Option<String> {
+        if key == "simulation" {
+            return serde_json::to_string(&self.sim).ok();
+        }
         let (id, pos) = self.parse_key(key)?;
         let edits = if id == self.instance {
             &self.window.journal
@@ -132,11 +137,25 @@ impl Play {
     /// Restore into a fresh host before the first draw. Invalid input is never
     /// rendered or allowed to replace the saved generation.
     pub fn restore_region(&mut self, key: &str, data: &str) -> bool {
+        if key == "simulation" {
+            if self.sim.loaded {
+                return false;
+            }
+            let Some(s) = self.decode_sim(data) else {
+                return false;
+            };
+            self.sim = s;
+            self.sim.loaded = true;
+            return true;
+        }
         self.decode_region(key, data).is_some()
     }
 
     /// Validate a portable record without accumulating a second live journal.
     pub fn inspect_region(&mut self, key: &str, data: &str) -> bool {
+        if key == "simulation" {
+            return self.decode_sim(data).is_some();
+        }
         let Some((id, pos)) = self.parse_key(key) else {
             return false;
         };

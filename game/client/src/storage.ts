@@ -58,7 +58,7 @@ export function parseSave(raw: string, world: World) {
     typeof save.records !== 'object' ||
     Object.entries(save.records).some(
       ([key, hash]) =>
-        !/^(realm|surface\/-?\d+\/-?\d+(?:\/[a-z][a-z0-9_]*:[a-z][a-z0-9_]*)?|player\/(local|[a-zA-Z0-9_-]{43}))$/.test(
+        !/^(realm|simulation|surface\/-?\d+\/-?\d+(?:\/[a-z][a-z0-9_]*:[a-z][a-z0-9_]*)?|player\/(local|[a-zA-Z0-9_-]{43}))$/.test(
           key,
         ) ||
         typeof hash !== 'string' ||

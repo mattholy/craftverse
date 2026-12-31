@@ -41,6 +41,7 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub climate: Option<climate::Climate>,
     // Packaging order only affects ephemeral mesh slots, never gameplay or the lock.
     #[serde(skip)]
     pub material_order: BTreeMap<String, usize>,

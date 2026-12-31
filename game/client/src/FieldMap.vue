@@ -6,6 +6,20 @@ import { t } from './i18n'
 const props = defineProps<{ host: Play; label: (id: string) => string }>()
 const emit = defineEmits<{ change: [] }>()
 const epoch = props.host.epoch()
+const sky = shallowRef(
+  JSON.parse(props.host.command(epoch, '"climate"')) as {
+    night: boolean
+    rain: boolean
+    rest: boolean
+  } | null,
+)
+function rest() {
+  if (props.host.command(epoch, '"rest"') === 'ok') {
+    sky.value = JSON.parse(props.host.command(epoch, '"climate"'))
+    refresh()
+    emit('change')
+  }
+}
 interface MapData {
   gate: boolean
   travel: string[]
@@ -23,6 +37,7 @@ function travel(id: string, entry = false) {
   refused.value =
     props.host.command(epoch, JSON.stringify({ travel: id, entry })) !== 'ok' ? id : undefined
   if (!refused.value) {
+    sky.value = JSON.parse(props.host.command(epoch, '"climate"'))
     full.value = false
     refresh()
     emit('change')
@@ -60,6 +75,11 @@ function pin() {
       <div>
         <strong>{{ t('fieldMap.coords', { point: view.position.join(' · ') }) }}</strong>
         <p>{{ label(view.instance) }} · {{ t('fieldMap.visited', { count: view.visited }) }}</p>
+        <p v-if="sky">
+          {{ sky.night ? t('fieldMap.night') : t('fieldMap.day') }} ·
+          {{ sky.rain ? t('fieldMap.rain') : t('fieldMap.clear') }}
+        </p>
+        <button v-if="sky?.rest" class="quiet" @click="rest">{{ t('fieldMap.rest') }}</button>
         <template v-if="view.travel.length">
           <p>{{ t('fieldMap.elapsed', { seconds: Math.floor(view.ticks / 60) }) }}</p>
           <button

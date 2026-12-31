@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:netherrack",
+  "name": "下界岩",
+  "definition": {
+    "model": "cube",
+    "color": [142, 64, 55],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

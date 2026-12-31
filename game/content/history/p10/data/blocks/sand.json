@@ -1,0 +1,19 @@
+{
+  "id": "craftverse:sand",
+  "name": "沙子",
+  "definition": {
+    "model": "cube",
+    "color": [234, 200, 135],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": { "facing": "up" },
+    "states": [
+      { "properties": { "facing": "up" }, "brightness": 0 },
+      { "properties": { "facing": "north" }, "brightness": 0 },
+      { "properties": { "facing": "east" }, "brightness": 0 },
+      { "properties": { "facing": "south" }, "brightness": 0 },
+      { "properties": { "facing": "west" }, "brightness": 0 },
+      { "properties": { "facing": "down" }, "brightness": 0 }
+    ]
+  }
+}

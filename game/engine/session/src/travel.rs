@@ -251,7 +251,7 @@ mod tests {
         assert_eq!(p.recipe(), recipe);
         let mut q = Play::new(42, true);
         let keys = p.take_regions();
-        assert_eq!(keys.len(), 2);
+        assert_eq!(keys.iter().filter(|k| k.starts_with("surface/")).count(), 2);
         for k in keys {
             let data = p.region(&k).unwrap();
             assert!(q.restore_region(&k, &data));

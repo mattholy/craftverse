@@ -87,7 +87,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
 
     let pipeline = make_pipeline(&device, config.format, true, garden, play);
     let sky = make_pipeline(&device, config.format, false, garden, play);
-    let sunlight = garden.then(|| {
+    let sunlight = (garden || play).then(|| {
         let buffer = device.create_buffer(&BufferDescriptor {
             label: Some("daylight"),
             size: 16,
@@ -106,7 +106,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
     });
     let camera = device.create_buffer(&BufferDescriptor {
         label: Some("camera"),
-        size: 64,
+        size: 80,
         usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -350,6 +350,12 @@ impl Scene {
         let &[x, y, z] = world.eye().as_slice() else {
             return Err("cv:scene".into());
         };
+        let sky = world.atmosphere();
+        let (sunlight, _) = self.sunlight.as_ref().ok_or("cv:scene")?;
+        self.queue
+            .write_buffer(sunlight, 0, bytemuck::cast_slice(&sky));
+        self.queue
+            .write_buffer(&self.camera, 64, bytemuck::cast_slice(&sky));
         let (sy, cy) = yaw.sin_cos();
         let (sp, cp) = pitch.sin_cos();
         self.queue.write_buffer(

@@ -30,7 +30,7 @@ export function library(root: string, path?: string) {
   > = path ? JSON.parse(readFileSync(resolve(root, path), 'utf8')) : {}
   profiles.default = { root: 'craftverse', roots: { craftverse: '*' }, packages: ['game/content'] }
   // Historical worlds resolve by the exact archived bytes, never by latest version.
-  for (const version of ['p08', 'p09']) {
+  for (const version of ['p08', 'p09', 'p10']) {
     profiles[version] = { ...profiles.default, packages: ['game/content/history/' + version] }
   }
   return Object.fromEntries(

@@ -1,0 +1,131 @@
+use super::*;
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Climate {
+    day: u64,
+    weather: u64,
+    rain: u8,
+}
+impl Climate {
+    pub fn valid(&self) -> bool {
+        (600..=5184000).contains(&self.day)
+            && (60..=5184000).contains(&self.weather)
+            && self.rain <= 100
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Cycle {
+    pub tick: u64,
+    dawn: u64,
+}
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Simulation {
+    pub cycles: BTreeMap<StableId, Cycle>,
+    #[serde(skip)]
+    pub dirty: bool,
+    #[serde(skip)]
+    pub loaded: bool,
+}
+impl Play {
+    pub(super) fn decode_sim(&self, data: &str) -> Option<Simulation> {
+        let s: Simulation = serde_json::from_str(data).ok()?;
+        let c = self.game.climate.as_ref()?;
+        if s.cycles.is_empty()
+            || s.cycles.iter().any(|(id, time)| {
+                self.destination(id).is_none()
+                    || time.dawn < time.tick
+                    || time.dawn > u64::MAX - c.day
+            })
+            || serde_json::to_string(&s).ok()? != data
+        {
+            return None;
+        }
+        Some(s)
+    }
+    pub(super) fn advance_simulation(&mut self) -> bool {
+        if self.game.climate.is_none() {
+            return false;
+        }
+        let time = self.sim.cycles.entry(self.instance.clone()).or_default();
+        time.tick = time.tick.saturating_add(1);
+        time.dawn = time.dawn.saturating_add(1);
+        self.sim.dirty = true;
+        true
+    }
+    pub fn atmosphere(&self) -> [f32; 4] {
+        let Some(c) = &self.game.climate else {
+            return [1., 0., 0.25, 0.];
+        };
+        let now = self.sim.cycles.get(&self.instance).map_or(0, |t| t.dawn);
+        let phase = (now % c.day) as f32 / c.day as f32;
+        let seed = self
+            .instance
+            .as_str()
+            .bytes()
+            .fold(self.seed.wrapping_add(now / c.weather), |a, b| {
+                a.wrapping_mul(1099511628211) ^ u64::from(b)
+            });
+        let wet = (seed % 100 < u64::from(c.rain)) as u8 as f32;
+        let light =
+            (0.55 + 1.8 * (phase * std::f32::consts::TAU).sin()).clamp(0., 1.) * (1. - 0.34 * wet);
+        [light, wet, phase, 0.]
+    }
+    fn can_rest(&self) -> bool {
+        !self.dead()
+            && self.grounded
+            && !self.flying
+            && !self.submerged(0)
+            && self.atmosphere()[2] >= 0.5
+    }
+    pub(super) fn climate_view(&self) -> String {
+        if self.game.climate.is_none() {
+            return "null".into();
+        }
+        let [_, rain, phase, _] = self.atmosphere();
+        serde_json::json!({"phase":phase,"night":phase>=0.5,"rain":rain>0.,"rest":self.can_rest()})
+            .to_string()
+    }
+    pub(super) fn rest_until_dawn(&mut self) -> bool {
+        if !self.can_rest() {
+            return false;
+        }
+        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        let day = self.game.climate.as_ref().unwrap().day;
+        t.dawn = t.dawn.saturating_add(day - t.dawn % day);
+        self.input.cancel();
+        self.sim.dirty = true;
+        true
+    }
+}
+
+#[test]
+fn climate_persists_and_rest_does_not_fast_forward_machines() {
+    let mut p = Play::new(42, true);
+    assert_eq!(p.command(p.epoch(), r#""rest""#), "rejected");
+    let c = p.game.climate.as_mut().unwrap();
+    c.day = 600;
+    c.weather = 60;
+    c.rain = 100;
+    for _ in 0..420 {
+        p.step(0., 0., 0., false, false, false);
+    }
+    assert_eq!(p.atmosphere()[..2], [0., 1.]);
+    let bytes = p.region("simulation").unwrap();
+    let mut q = Play::new(42, true);
+    let expected = p.atmosphere();
+    q.game.climate = p.game.climate.take();
+    assert!(!q.restore_region("simulation", &bytes.replace("420", "-1")));
+    assert!(q.restore_region("simulation", &bytes));
+    assert_eq!(q.atmosphere(), expected);
+    assert_eq!(q.atmosphere()[..2], [0., 1.]);
+    assert!(!q.restore_region("simulation", &bytes));
+    assert_eq!(q.command(q.epoch(), r#""rest""#), "ok");
+    assert_eq!(q.atmosphere()[2], 0.);
+    assert_eq!(q.sim.cycles[&q.instance].tick, 420);
+    assert_eq!(q.command(q.epoch(), r#""rest""#), "rejected");
+}
