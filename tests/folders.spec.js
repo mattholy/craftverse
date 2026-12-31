@@ -11,7 +11,10 @@ test('no picker leaves site storage available', async ({ page }) => {
     globalThis.showDirectoryPicker = undefined
   })
   await choose(page)
-  await expect(page.locator('option').filter({ hasText: '选择文件夹' })).toBeDisabled()
+  await expect(page.locator('option').filter({ hasText: '选择文件夹' })).toHaveJSProperty(
+    'disabled',
+    true,
+  )
   await button(page, '创建').click()
   await expect(page.locator('li')).toContainText('Hill')
 })
@@ -107,13 +110,14 @@ test('two origins attach the same disk directory read-only', async ({ browser, b
         await page.route('**/*', (route) =>
           route.continue({ url: route.request().url().replace('localhost', '127.0.0.1') }),
         )
+      await page.addInitScript(() => (globalThis.showDirectoryPicker = () => globalThis.attached))
       await page.goto(origin)
       await page.evaluate(() => {
         globalThis.addEventListener('dragover', (e) => e.preventDefault())
         globalThis.addEventListener('drop', (e) => {
           e.preventDefault()
           const handle = e.dataTransfer.items[0].getAsFileSystemHandle()
-          globalThis.showDirectoryPicker = () => handle
+          globalThis.attached = handle
         })
       })
       const client = await page.context().newCDPSession(page)
@@ -130,6 +134,7 @@ test('two origins attach the same disk directory read-only', async ({ browser, b
       await button(page, '管理').click()
       await expect(page.locator('.shelf')).toContainText('并发')
       await button(page, '复制并切换到本站').click()
+      await expect(page.locator('li')).toContainText('Across')
       await expect(page.locator('li')).not.toContainText('只读')
       await page.close()
     }

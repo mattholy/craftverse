@@ -83,6 +83,7 @@ onUnmounted(() => {
     <p v-else-if="!worlds.length">{{ t('menu.empty') }}</p>
     <ul v-else>
       <li v-for="world in worlds" :key="world.id">
+        <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
         <button
           class="quiet"
           :disabled="!!world.folder || !ready || gpu !== 'available'"
@@ -90,7 +91,7 @@ onUnmounted(() => {
         >
           {{ t('menu.enter') }}
         </button>
-        <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
+
         <small v-if="world.folder">{{ t('menu.readonly') }}</small>
         <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small
         ><strong>{{ world.name }}</strong
