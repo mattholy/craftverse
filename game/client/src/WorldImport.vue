@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { shallowRef, ref } from 'vue'
+import { inspect, importWorld } from './importer'
+import { spaceError } from './quota'
+import { t, type Message } from './i18n'
+const emit = defineEmits<{ close: [created: boolean] }>()
+const file = shallowRef<File>()
+const preview = shallowRef<Awaited<ReturnType<typeof inspect>>>()
+const busy = ref(false)
+const migrate = ref(false)
+const problem = ref<Message['key']>()
+async function run(operation: () => Promise<void>) {
+  busy.value = true
+  problem.value = undefined
+  try {
+    await operation()
+  } catch (e) {
+    problem.value = spaceError(e)
+      ? 'errors.quota'
+      : e instanceof Error && e.message === 'cv:dependency'
+        ? 'errors.dependency'
+        : e instanceof Error && e.message === 'cv:conflict'
+          ? 'errors.conflict'
+          : 'errors.archive'
+  } finally {
+    busy.value = false
+  }
+}
+function choose(event: Event) {
+  preview.value = undefined
+  migrate.value = false
+  file.value = (event.target as HTMLInputElement).files?.[0]
+  if (file.value)
+    void run(async () => {
+      preview.value = await inspect(file.value!)
+    })
+}
+async function submit() {
+  await importWorld(file.value!, migrate.value)
+  emit('close', true)
+}
+</script>
+<template>
+  <div class="shelf">
+    <h2>{{ t('menu.import') }}</h2>
+    <fieldset :disabled="busy">
+      <label>{{ t('menu.archive') }}<input type="file" accept=".cvworld" @change="choose" /></label>
+      <template v-if="preview">
+        <strong>{{ preview.world.name }}</strong>
+        <p>
+          {{
+            t('menu.summary', {
+              mode: t(preview.world.mode === 'creative' ? 'menu.creative' : 'menu.survival'),
+              seed: preview.world.seed,
+            })
+          }}
+        </p>
+        <label v-if="preview.mode === 'migration'"
+          >{{ t('menu.migrate') }}<input type="checkbox" v-model="migrate"
+        /></label>
+        <button @click="run(submit)">{{ t(migrate ? 'menu.original' : 'menu.copy') }}</button>
+      </template>
+      <p v-if="problem" role="alert">{{ t(problem) }}</p>
+      <button data-back class="quiet" @click="emit('close', false)">{{ t('menu.cancel') }}</button>
+    </fieldset>
+  </div>
+</template>

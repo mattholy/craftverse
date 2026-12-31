@@ -36,23 +36,32 @@ export async function restore(
       if (!host.restore_player(host.player())) throw new Error()
       return
     }
-    const { yaw, pitch, slots, selected, body } = state
-    if (
-      !Number.isFinite(yaw) ||
-      Math.abs(yaw) > 2 * Math.PI ||
-      !Number.isFinite(pitch) ||
-      Math.abs(pitch) > 1.56 ||
-      !Array.isArray(slots) ||
-      slots.length !== 9 ||
-      slots.some((v) => !Number.isInteger(v) || v < 0 || v >= 10) ||
-      !Number.isInteger(selected) ||
-      selected < 0 ||
-      selected >= 9 ||
-      !host.restore_player(body)
-    )
-      throw new Error()
+    validatePlayer(host, state)
     return state
   } catch {
     throw new Error('cv:worldRead')
   }
+}
+
+export function validatePlayer(host: Play, state: Camera & { body: string }) {
+  if (
+    Object.keys(state).some((k) => !['yaw', 'pitch', 'slots', 'selected', 'body'].includes(k)) ||
+    typeof state.body !== 'string'
+  )
+    throw new Error('cv:worldRead')
+  const { yaw, pitch, slots, selected, body } = state
+  if (
+    !Number.isFinite(yaw) ||
+    Math.abs(yaw) > 2 * Math.PI ||
+    !Number.isFinite(pitch) ||
+    Math.abs(pitch) > 1.56 ||
+    !Array.isArray(slots) ||
+    slots.length !== 9 ||
+    slots.some((v) => !Number.isInteger(v) || v < 0 || v >= 10) ||
+    !Number.isInteger(selected) ||
+    selected < 0 ||
+    selected >= 9 ||
+    !host.restore_player(body)
+  )
+    throw new Error()
 }

@@ -182,7 +182,9 @@
     "permission": "请在管理中重新授权目录。",
     "wrongFolder": "目录与世界 ID 或存档信息不匹配。",
     "conflict": "目标已有不同版本，请选择空目录或导入新副本。",
-    "large": "超过 32 MiB，请使用支持流式保存的桌面浏览器。"
+    "large": "超过 32 MiB，请使用支持流式保存的桌面浏览器。",
+    "archive": "世界文件损坏、格式不兼容或无法读取。原存档未更改。",
+    "dependency": "生成器或必需扩展不可用，未导入。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",
@@ -238,7 +240,12 @@
     "readonly": "外部只读 · 在管理中复制后游玩",
     "risk": "不同站点无法防止并发写入。目录中的世界保持只读，请复制到本站后游玩。",
     "attach": "连接只读目录",
-    "export": "导出世界"
+    "export": "导出世界",
+    "import": "导入世界",
+    "archive": "选择 .cvworld",
+    "migrate": "迁移原世界，保留 ID 和玩家数据",
+    "original": "迁移原世界",
+    "copy": "创建独立副本"
   },
   "settings": {
     "title": "设置",

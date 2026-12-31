@@ -1,4 +1,5 @@
 import {
+  digest,
   readRecord,
   recordName,
   write,
@@ -62,7 +63,7 @@ export async function reselect(world: World) {
 }
 const catalogLock = 'craftverse-worlds'
 const key = (world: World) => world.name.normalize('NFKC').toLowerCase()
-function valid(world: World) {
+export function valid(world: World) {
   return (
     world &&
     typeof world.id === 'string' &&
@@ -228,5 +229,43 @@ export async function attach() {
     const worlds = await catalog<World[]>('worlds', 'readonly', (s) => s.getAll())
     if (worlds.some((w) => w.id === id || key(world) === key(w))) throw new Error('cv:conflict')
     await catalog('worlds', 'readwrite', (s) => s.add(world, key(world)))
+  })
+}
+export async function install(
+  world: World,
+  save: import('./storage').Revision,
+  records: AsyncIterable<[string, string]>,
+) {
+  return navigator.locks.request(catalogLock, async () => {
+    const dir = await navigator.storage.getDirectory()
+    const file = fileName(world.id)
+    const indexed = await catalog<World[]>('worlds', 'readonly', (s) => s.getAll())
+    if (indexed.some((w) => w.id === world.id) || (await exists(dir, file)))
+      throw new Error('cv:conflict')
+    const original = world.name
+    for (let n = 2; indexed.some((w) => key(w) === key(world)); n++)
+      world.name = original.slice(0, 36) + ' (' + n + ')'
+    const created: string[] = []
+    try {
+      for await (const [key, value] of records) {
+        const hash = await digest(JSON.stringify([world.id, key, value]))
+        const name = recordName(world.id, hash)
+        if (!(await exists(dir, name))) {
+          created.push(name)
+          await write(dir, name, value)
+        }
+        await readRecord(dir, world.id, key, hash)
+        save.records[key] = hash
+      }
+      const header = manifest(world, save.revision ? save : undefined)
+      parseSave(header, world)
+      created.push(file)
+      await write(dir, file, header)
+      if ((await read(dir, file)) !== header) throw new Error('cv:worldWrite')
+      await catalog('worlds', 'readwrite', (s) => s.add(world, key(world)))
+    } catch (e) {
+      for (const name of created.reverse()) await dir.removeEntry(name).catch(() => {})
+      throw e
+    }
   })
 }

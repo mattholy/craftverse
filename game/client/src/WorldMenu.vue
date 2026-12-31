@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { failure, type Message, t } from './i18n'
+import WorldImport from './WorldImport.vue'
+const importing = ref(false)
 import WorldTools from './WorldTools.vue'
 const selected = shallowRef<World>()
 import CreateWorld from './CreateWorld.vue'
@@ -23,6 +25,7 @@ async function connect() {
 const skipped = ref(0)
 const creating = ref(false)
 function close(created: boolean) {
+  importing.value = false
   selected.value = undefined
   creating.value = false
   if (created) void list()
@@ -72,7 +75,11 @@ onUnmounted(() => {
 </script>
 <template>
   <CreateWorld v-if="creating" @close="close" />
-  <WorldTools v-else-if="selected" :world="selected" @close="close(true)" />
+  <WorldImport v-else-if="importing" @close="close" /><WorldTools
+    v-else-if="selected"
+    :world="selected"
+    @close="close(true)"
+  />
   <div v-else class="shelf" aria-live="polite">
     <h2>{{ t('menu.worlds') }}</h2>
     <template v-if="listing === 'failed'">
@@ -102,6 +109,9 @@ onUnmounted(() => {
       {{ t('menu.skipped', { count: skipped }) }}
     </p>
     <button v-if="listing === 'loaded'" @click="creating = true">{{ t('menu.new') }}</button>
+    <button v-if="listing === 'loaded'" class="quiet" @click="importing = true">
+      {{ t('menu.import') }}
+    </button>
     <button class="quiet" v-if="pick && listing === 'loaded'" @click="connect">
       {{ t('menu.attach') }}
     </button>

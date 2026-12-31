@@ -182,7 +182,9 @@
     "permission": "Use Manage to grant folder access again.",
     "wrongFolder": "The world ID or manifest does not match this folder.",
     "conflict": "Another version exists. Choose an empty folder or import a new copy.",
-    "large": "Over 32 MiB. Use a desktop browser that supports streaming file saves."
+    "large": "Over 32 MiB. Use a desktop browser that supports streaming file saves.",
+    "archive": "Damaged, unreadable or incompatible world. Existing saves are unchanged.",
+    "dependency": "Generator or required extensions unavailable. Import stopped."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",
@@ -238,7 +240,12 @@
     "readonly": "Read-only folder · Copy in Manage to play",
     "risk": "Sites cannot coordinate concurrent writes. Folder snapshots stay read-only. Copy to this site to play.",
     "attach": "Attach read-only folder",
-    "export": "Export world"
+    "export": "Export world",
+    "import": "Import world",
+    "archive": "Choose .cvworld",
+    "migrate": "Migrate original world with ID and player data",
+    "original": "Migrate original",
+    "copy": "Create independent copy"
   },
   "settings": {
     "title": "Settings",
