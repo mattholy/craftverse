@@ -174,7 +174,8 @@ function tick(now: number) {
   progress.value = host?.kiln_progress() ?? 0
   host?.stream()
   for (const place of controls.takeEdits()) {
-    if (host?.edit(yaw, pitch, place, slots.value[selected.value]!)) {
+    const event = host?.request_edit(yaw, pitch, place, items[slots.value[selected.value]!]!)
+    if (event && host?.commit_edit(event) === 'ok') {
       saves?.mark()
       edits++
     }
@@ -319,6 +320,8 @@ async function load() {
       signal,
     )
     signal.throwIfAborted()
+    if (!host.bind_world('local:w' + props.world.id.replaceAll('-', '')))
+      throw new Error('cv:worldRead')
     if (saved) {
       yaw = saved.yaw
       pitch = saved.pitch

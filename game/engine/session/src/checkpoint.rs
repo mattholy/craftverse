@@ -148,6 +148,7 @@ impl Play {
         ) else {
             return false;
         };
+        self.input.cancel();
         self.actor.body = body;
         self.flying = player.flying;
         self.grounded = player.grounded;

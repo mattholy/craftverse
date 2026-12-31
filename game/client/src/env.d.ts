@@ -59,7 +59,9 @@ declare module '*/generated/gpu.js' {
     colors(): Uint32Array
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
-    edit(yaw: number, pitch: number, place: boolean, index: number): boolean
+    bind_world(id: string): boolean
+    request_edit(yaw: number, pitch: number, place: boolean, item: string): string | undefined
+    commit_edit(event: string): string
     flying(): boolean
     step(
       yaw: number,

@@ -12,6 +12,7 @@ use wasm_bindgen::prelude::*;
 
 mod checkpoint;
 mod config;
+mod interaction;
 mod items;
 mod landmarks;
 #[cfg(test)]
@@ -30,6 +31,7 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
     game: Game,
+    input: interaction::Input,
     lock: Lock,
     registry: Registry,
     catalog: Catalog,
@@ -148,6 +150,7 @@ impl Play {
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         let mut host = Self {
+            input: Default::default(),
             lock,
             registry,
             catalog,
@@ -230,7 +233,7 @@ impl Play {
         })
     }
 
-    pub fn edit(&mut self, yaw: f32, pitch: f32, place: bool, index: usize) -> bool {
+    fn edit(&mut self, yaw: f32, pitch: f32, place: bool, index: usize) -> bool {
         if self.epoch == 0
             || !yaw.is_finite()
             || !pitch.is_finite()
@@ -310,6 +313,7 @@ impl Play {
         if self.epoch == 0 || ![yaw, right, forward].into_iter().all(f32::is_finite) {
             return false;
         }
+        self.input.cancel();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if toggle && self.creative {
             self.flying = !self.flying;
