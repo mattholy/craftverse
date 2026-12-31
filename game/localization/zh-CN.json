@@ -176,7 +176,8 @@
     "input": "缺少渲染输入",
     "cycle": "渲染依赖存在循环",
     "worldWrite": "无法写入世界文件。",
-    "worldRead": "无法打开世界，请检查目录权限及世界文件。"
+    "worldRead": "无法打开世界，请检查目录权限及世界文件。",
+    "occupied": "其他标签页正在占用这个世界。请先退出，再重试。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",

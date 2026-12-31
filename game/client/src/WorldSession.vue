@@ -6,7 +6,7 @@ import { failure, t, type Message } from './i18n'
 import { restore } from './checkpoint'
 import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
-import { readWorld, type World } from './worlds'
+import { occupy, readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
@@ -288,6 +288,7 @@ async function load() {
     memory = runtime.memory
     signal.throwIfAborted()
     stage.value = 'world'
+    await occupy(props.world, signal)
     const storage = await readWorld(props.world)
     const player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
     signal.throwIfAborted()

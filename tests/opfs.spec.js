@@ -482,3 +482,17 @@ test('same-name local identities share edits but keep separate hotbars and posit
   expect(keys).toHaveLength(2)
   for (const k of keys) expect(k).toMatch(/^player\/[A-Za-z0-9_-]{43}$/)
 })
+
+test('a second tab cannot write until the first disappears', async ({ page, context }) => {
+  await page.goto('./')
+  await create(page, 'Lease', '42')
+  await enter(page, 'Lease')
+  const other = await context.newPage()
+  await other.goto('./')
+  await other.getByText('进入', { exact: true }).click()
+  await expect(other.getByRole('alert')).toContainText('占用')
+  await page.close()
+  await leave(other)
+  await enter(other, 'Lease')
+  await leave(other)
+})

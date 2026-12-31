@@ -176,7 +176,8 @@
     "input": "Missing render input",
     "cycle": "Render dependency cycle",
     "worldWrite": "Cannot write world files.",
-    "worldRead": "Cannot open the world. Check folder permissions and the world file."
+    "worldRead": "Cannot open the world. Check folder permissions and the world file.",
+    "occupied": "This world is open in another tab. Close it there and try again."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",

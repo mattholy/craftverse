@@ -108,3 +108,19 @@ export async function readWorld(world: World) {
     throw new Error('cv:worldRead')
   }
 }
+
+// Web Locks releases the lease even when a tab disappears without pagehide.
+export function occupy(world: World, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    navigator.locks
+      .request('craftverse-play-' + world.id, { ifAvailable: true }, async (lock) => {
+        signal.throwIfAborted()
+        if (!lock) throw new Error('cv:occupied')
+        await new Promise<void>((release) => {
+          signal.addEventListener('abort', () => release(), { once: true })
+          resolve()
+        })
+      })
+      .catch(reject)
+  })
+}
