@@ -143,6 +143,14 @@ impl Generator {
         row(j) * (1.0 - v) + row(j + 1) * v
     }
 
+    /// Frozen v12 land search order shared by sessions and terrain surveys.
+    pub fn land_start(&self) -> (i64, i64) {
+        (0..128)
+            .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
+            .find(|&(x, z)| self.column(x, z).water.is_none())
+            .unwrap_or((8, 8))
+    }
+
     pub fn column(&self, x: i64, z: i64) -> Column {
         let coast = self.coast(x, z);
         if coast.inland < 0.0 {

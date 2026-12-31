@@ -171,10 +171,7 @@ impl Play {
         let painted = catalog.biomes().any(|b| b.paint.is_some());
 
         let generator = Generator::new(seed ^ spec.salt);
-        let (x, z) = (0..128)
-            .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
-            .find(|&(x, z)| generator.column(x, z).water.is_none())
-            .unwrap_or((8, 8));
+        let (x, z) = generator.land_start();
         let [x, z] = if peak {
             (-4..=4)
                 .flat_map(|i| (-4..=4).map(move |j| (i, j)))
