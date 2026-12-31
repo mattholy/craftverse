@@ -37,7 +37,7 @@ struct View {
     let up = d.y*r.z - forward*r.w;
     let depth = forward*r.z + d.y*r.w;
     let light = array(0.80,0.74,1.,0.49,0.86,0.66)[face];
-    return Vertex(vec4f(vec2f(right*view.orbit.z/view.orbit.w, up)*1.428148, depth-0.04, depth),
+    return Vertex(vec4f(vec2f(right*view.orbit.z/view.orbit.w, up)*1.428148, 0.04, depth),
         tint*light, d, n, depth,
         array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis],layer);
 }
@@ -63,5 +63,5 @@ struct View {
     let color = base*(1.+variation*(1.-smoothstep(8.,30.,in.distance)));
     let ambient = mix(vec3f(0.15,0.21,0.36),vec3f(1.),view.sky.x);
     let lit = color * mix(ambient, vec3f(1.), clamp((in.color.r-0.86)*2.,0.,1.));
-    return vec4f(mix(lit,vec3f(0.88,0.79,0.71)*ambient,smoothstep(16.,200.,in.distance)*0.85),1.);
+    return vec4f(mix(lit,vec3f(0.88,0.79,0.71)*ambient,smoothstep(16.,300.,in.distance)*0.38 + smoothstep(300.,65536.,in.distance)*0.44),1.);
 }

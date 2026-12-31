@@ -109,14 +109,19 @@ pub(super) struct Horizon {
     cache: BTreeMap<Cell, Vec<Patch>>,
     queue: Vec<Cell>,
     target: Option<ChunkPos>,
-    resident: bool,
+    requested: i64,
+    budget: usize,
     radius: i64,
+    detail: i64,
     bytes: usize,
+    pending: bool,
+    front: i64,
+    uploaded: usize,
 }
 
 impl Horizon {
     pub(super) fn keep(&self) -> bool {
-        self.resident
+        self.front != 0
     }
     pub(super) fn edited(&mut self, pos: ChunkPos) {
         self.cache.retain(|c, _| !c.contains(pos));
@@ -128,15 +133,34 @@ impl Horizon {
             self.target = None;
         }
     }
-    fn prepare(&mut self, play: &Play, center: ChunkPos, radius: i64) {
+    fn prepare(&mut self, play: &Play, center: ChunkPos) {
         self.target = Some(center);
-        self.radius = radius;
-        let cells = plan(center, radius, 4, &play.window.journal);
+        self.pending = true;
+        let mut cells = plan(center, self.radius, self.detail, &play.window.journal);
         let mut previous = std::mem::take(&mut self.cache);
         self.queue.clear();
         self.bytes = 0;
-        for c in cells {
-            if let Some(data) = previous.remove(&c) {
+        while let Some(c) = cells.pop() {
+            // Hold a previous subdivision in a half-cell band on the return trip.
+            // Keep isolated summits narrow even in the outermost tier.
+            let side = c.side / 2;
+            if side > 0
+                && ((c.distances(center).0 < self.detail * c.side + side
+                    && previous.contains_key(&Cell { side, ..c }))
+                    || (self.detail == 4
+                        && c.side > 16
+                        && play.instance == play.start_id
+                        && play
+                            .generator
+                            .summit_in([c.x * SIDE, c.z * SIDE], c.side * SIDE)
+                            .is_some()))
+            {
+                for x in [c.x, c.x + side] {
+                    for z in [c.z, c.z + side] {
+                        cells.push(Cell { x, z, side });
+                    }
+                }
+            } else if let Some(data) = previous.remove(&c) {
                 self.bytes += data.len() * size_of::<Patch>();
                 self.cache.insert(c, data);
             } else {
@@ -151,39 +175,66 @@ impl Horizon {
         bytes: usize,
         frame: &mut Frame,
     ) {
-        let radius = play.distance;
-        if radius == 0 {
-            if self.radius > 0 {
-                *self = Self::default()
+        if play.distance == 0 {
+            if self.requested > 0 {
+                *self = Self::default();
             }
             return;
         }
-        let moved = self.target != Some(center) || self.radius != radius;
-        if moved {
-            self.prepare(play, center, radius)
+        if (self.requested, self.budget) != (play.distance, play.horizon_budget) {
+            self.requested = play.distance;
+            self.radius = play.distance;
+            self.budget = play.horizon_budget;
+            self.detail = 4;
+            self.target = None;
         }
-        let building = moved || !self.queue.is_empty() || !self.resident;
-        // All work is synchronous and bounded; a new plan discards unstarted jobs.
-        if building {
+        if self.radius == 0 {
+            return;
+        }
+        if self.target != Some(center) {
+            self.prepare(play, center)
+        }
+        // One generation at a time. A reversal cancels unstarted work. Keep
+        // drawing the complete old mesh until the new generation fits a frame.
+        if self.pending {
             for _ in 0..72 {
                 let Some(c) = self.queue.pop() else { break };
                 let data = play.proxy(c);
                 self.bytes += data.len() * size_of::<Patch>();
                 self.cache.insert(c, data);
+                if self.bytes > self.budget {
+                    break;
+                }
             }
-            if self.queue.is_empty() {
-                if self.bytes <= bytes {
-                    let data: Vec<_> = self.cache.values().flatten().copied().collect();
-                    self.resident = !data.is_empty();
-                    if self.resident {
-                        frame.upload.push((Key::Horizon, data));
-                    }
+            if self.bytes > self.budget {
+                if self.detail > 1 {
+                    self.detail /= 2;
                 } else {
-                    self.target = None;
+                    self.radius /= 2;
+                }
+                self.target = None;
+                self.cache.clear();
+                self.queue.clear();
+                self.bytes = 0;
+                if self.radius <= RANGE {
+                    self.radius = 0;
+                    self.front = 0;
+                    self.uploaded = 0;
+                    self.pending = false;
+                }
+            } else if self.queue.is_empty() && self.bytes <= bytes {
+                self.pending = false;
+                self.uploaded = self.bytes;
+                self.front = if self.bytes > 0 { self.radius } else { 0 };
+                if self.keep() {
+                    frame.upload.push((
+                        Key::Horizon,
+                        self.cache.values().flatten().copied().collect(),
+                    ));
                 }
             }
         }
-        if self.resident {
+        if self.keep() {
             frame.draw.push(Key::Horizon);
         }
     }
@@ -191,6 +242,28 @@ impl Horizon {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
+    pub fn set_budget(&mut self, kib: u32) -> bool {
+        if !matches!(kib, 64 | 192 | 768) {
+            return false;
+        }
+        self.horizon_budget = kib as usize * 1024;
+        true
+    }
+    pub fn distance_stats(&self) -> Vec<u32> {
+        let h = &self.landscape.horizon;
+        let ready = h.cache.len();
+        let total = ready + h.queue.len();
+        vec![
+            self.distance as u32,
+            h.front as u32,
+            self.horizon_budget as u32,
+            h.bytes as u32,
+            (h.queue.len() + usize::from(h.pending)) as u32,
+            h.detail as u32,
+            (ready * 100 / total.max(1)) as u32,
+            h.uploaded as u32,
+        ]
+    }
     pub fn set_distance(&mut self, radius: u32) -> bool {
         if !matches!(radius, 0 | 128 | 256 | 512 | 1024 | 2048 | 4096) {
             return false;
@@ -221,6 +294,51 @@ mod tests {
         for x in -128i64..=128 {
             for z in -128i64..=128 {
                 assert_eq!(covered.contains(&(x, z)), x.abs().max(z.abs()) > RANGE);
+            }
+        }
+    }
+    #[test]
+    fn replacement_is_atomic_and_never_changes_either_root() {
+        let selection = ecology::tests::selection();
+        for mut p in [
+            Play::new(42, true),
+            Play::open(42, true, false, &selection.to_string()).unwrap(),
+        ] {
+            let state = (p.player(), p.items(), p.pressure());
+            let mut h = Horizon::default();
+            assert!(!p.set_distance(1) && !p.set_budget(u32::MAX));
+            for (radius, budget) in [(256, 768), (4096, 768), (4096, 64), (128, 768), (0, 768)] {
+                p.set_distance(radius);
+                p.set_budget(budget);
+                let old = h.front;
+                for dx in [100, -200, 0] {
+                    h.advance(
+                        &p,
+                        ChunkPos(p.home.0 + dx, p.home.1),
+                        0,
+                        &mut Frame::default(),
+                    );
+                    if radius != 0 {
+                        assert_eq!(old, h.front);
+                    }
+                }
+                for _ in 0..500 {
+                    h.advance(&p, p.home, UPLOAD, &mut Frame::default());
+                    if !h.pending {
+                        break;
+                    }
+                }
+                eprintln!(
+                    "{radius}/{budget} front={} detail={} bytes={}",
+                    h.front, h.detail, h.uploaded
+                );
+                assert!(!h.pending && h.uploaded <= p.horizon_budget);
+                if budget == 768 {
+                    assert_eq!(h.front, i64::from(radius));
+                } else {
+                    assert!(h.detail < 4);
+                }
+                assert_eq!((p.player(), p.items(), p.pressure()), state);
             }
         }
     }

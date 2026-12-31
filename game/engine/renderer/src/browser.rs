@@ -202,9 +202,17 @@ fn make_pipeline(
         }),
         primitive: Default::default(),
         depth_stencil: geometry.then_some(DepthStencilState {
-            format: DEPTH,
+            format: if play {
+                TextureFormat::Depth32Float
+            } else {
+                DEPTH
+            },
             depth_write_enabled: Some(true),
-            depth_compare: Some(CompareFunction::Less),
+            depth_compare: Some(if play {
+                CompareFunction::Greater
+            } else {
+                CompareFunction::Less
+            }),
             stencil: Default::default(),
             bias: Default::default(),
         }),
@@ -547,7 +555,11 @@ impl Scene {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: TextureDimension::D2,
-                format: DEPTH,
+                format: if self.play_tiles.is_some() {
+                    TextureFormat::Depth32Float
+                } else {
+                    DEPTH
+                },
                 usage: TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
                 texture_binding_view_dimension: None,
@@ -608,7 +620,7 @@ impl Scene {
                 depth_stencil_attachment: opaque.then_some(RenderPassDepthStencilAttachment {
                     view: &depth,
                     depth_ops: Some(Operations {
-                        load: LoadOp::Clear(1.),
+                        load: LoadOp::Clear(if self.play_tiles.is_some() { 0. } else { 1. }),
                         store: StoreOp::Discard,
                     }),
                     stencil_ops: None,
