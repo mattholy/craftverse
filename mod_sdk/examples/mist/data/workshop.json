@@ -28,7 +28,7 @@
       "pattern": {
         "any": [
           {
-            "item": "craftverse:sand",
+            "tag": "craftverse:earth",
             "count": 1
           }
         ]

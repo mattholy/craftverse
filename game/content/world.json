@@ -61,10 +61,10 @@
       "temperature": [46, 199],
       "moisture": [0, 430],
       "variation": [500, 1000],
-      "surface": "Sand",
+      "surface": "Grass",
       "vegetation": "craftverse:sunbloom",
       "paint": {
-        "top": "craftverse:sand",
+        "top": "craftverse:grass",
         "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }

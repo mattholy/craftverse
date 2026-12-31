@@ -309,7 +309,7 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
 }
 
 #[test]
-fn lantern_burrow_can_be_built_lit_reopened_and_exited_by_player_inputs() {
+fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:burrow"));
     let Block([x, y, z]) = p.actor.body.origin().0;
@@ -405,7 +405,7 @@ fn lantern_burrow_can_be_built_lit_reopened_and_exited_by_player_inputs() {
             .get(),
         1
     );
-    for id in ["craftverse:soil", "craftverse:soil", "craftverse:sand"] {
+    for id in ["craftverse:soil", "craftverse:soil", "craftverse:grass"] {
         tick(&mut q, true);
         for _ in 0..18 {
             tick(&mut q, false)

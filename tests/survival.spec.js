@@ -6,7 +6,7 @@ test.use({
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
-test('Lantern Burrow from an empty bag, with food, a crafted tool and a saved roof', async ({
+test('survival gathering, tool wear, food and shelter persist without instructional panels', async ({
   page,
 }) => {
   test.setTimeout(60000)
@@ -29,16 +29,7 @@ test('Lantern Burrow from an empty bag, with food, a crafted tool and a saved ro
   const grid = page.locator('.grid .cell')
   const bar = page.locator('.hands')
   await expect(bar.locator('b')).toHaveCount(0)
-  for (const [tag, title] of [
-    ['en-US', 'The Lantern Burrow'],
-    ['fr-FR', '云根灯屋'],
-  ]) {
-    await page.evaluate((tag) => {
-      Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
-      globalThis.dispatchEvent(new Event('languagechange'))
-    }, tag)
-    await expect(page.locator('.route')).toContainText(title)
-  }
+  await expect(page.locator('.route')).toHaveCount(0)
   const look = async (movementY) =>
     page.evaluate(
       (movementY) =>
@@ -55,7 +46,8 @@ test('Lantern Burrow from an empty bag, with food, a crafted tool and a saved ro
   await canvas.click()
   await mine(1)
   await page.keyboard.press('e')
-  await expect(bag.first()).toHaveAccessibleName(/沙子 × 1/)
+  await expect(page.locator('.route, .backpack details')).toHaveCount(0)
+  await expect(bag.first()).toHaveAccessibleName(/草方块 × 1/)
   await expect(bag.nth(1)).toHaveAccessibleName(/云根球 × 1/)
   for (const i of [0, 1]) {
     await bag.nth(i).click()
