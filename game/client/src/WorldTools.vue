@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, onMounted } from 'vue'
 import { t, failure, type Message } from './i18n'
-import { rescue, contents, dependencies, type Dependency } from './transfer'
+import { rescue, contents, references, type Dependency } from './transfer'
 import { spaceError } from './quota'
-import { readRecord, history, rollback, type Revision } from './storage'
+import { history, rollback, type Revision } from './storage'
 import { relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
@@ -55,11 +55,9 @@ async function run(operation: () => Promise<void>) {
 async function refresh() {
   const { dir, save } = await readWorld(props.world)
   source = dir
-  packages.value = save.records.realm
-    ? dependencies(await readRecord(dir, props.world.id, 'realm', save.records.realm))
-    : []
   head.value = save
   points.value = await history(dir, props.world, save)
+  packages.value = await references(dir, props.world, save)
 }
 async function recover(n: number) {
   const lease = new AbortController()

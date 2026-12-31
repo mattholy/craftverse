@@ -59,3 +59,22 @@ it('bounds outstanding writes for a 256 MiB stream and aborts before closing', a
   expect(aborted).toBe(true)
   expect(closed).toBe(false)
 })
+
+it('preserves the engine lock verbatim and refuses paths and authority fields', async () => {
+  const { pinned } = await import('./pins')
+  const world = {
+    id: crypto.randomUUID(),
+    name: 'A',
+    seed: '42',
+    mode: 'creative' as const,
+    night: false,
+  }
+  const owner = { id: 'bell', version: '1.0.0', source: 'local', digest: 'fixture', gameplay: true }
+  const lock = (pkg: object) => JSON.stringify({ format: 1, engine: '1.0.0', packages: [pkg] })
+  const save = { ...empty(), revision: 1, recipe: '1', lock: lock(owner) }
+  const header = JSON.parse(await envelope(world, save, 'migration', pinned(save.lock)))
+  expect(JSON.parse(header.head).save.lock).toBe(save.lock)
+  expect(header.packages[0].namespace).toBe('bell')
+  expect(() => pinned(lock({ ...owner, source: '/Users/private' }))).toThrow()
+  expect(() => pinned(lock({ ...owner, admin: true }))).toThrow()
+})

@@ -1,3 +1,4 @@
+import { pinned } from './pins'
 import official from '../../content/world.json?raw'
 import type { Play } from './generated/gpu.js'
 import { readRecord, type Revision } from './storage'
@@ -44,6 +45,7 @@ export async function restore(
   signal: AbortSignal,
 ) {
   if (!save.revision) return
+  if (pinned(save.lock).length) throw new Error('cv:dependency')
   try {
     if (save.recipe !== host.recipe()) throw new Error()
     let state: (Camera & { body: string }) | undefined

@@ -1,8 +1,10 @@
+import { pinned } from './pins'
 import { capacity } from './quota'
 import type { World } from './worlds'
 
 export interface Revision {
   revision: number
+  lock?: string
   recipe: string
   records: Record<string, string>
 }
@@ -52,7 +54,7 @@ export function parseSave(raw: string, world: World) {
     !save.recipe ||
     !save.records ||
     Array.isArray(save.records) ||
-    Object.keys(save).some((k) => !['revision', 'recipe', 'records'].includes(k)) ||
+    Object.keys(save).some((k) => !['revision', 'recipe', 'records', 'lock'].includes(k)) ||
     typeof save.records !== 'object' ||
     Object.entries(save.records).some(
       ([key, hash]) =>
@@ -62,6 +64,7 @@ export function parseSave(raw: string, world: World) {
     )
   )
     throw new Error('cv:worldRead')
+  pinned(save.lock)
   return save
 }
 
@@ -104,7 +107,7 @@ export async function commit({ dir, world, base, recipe, changes }: Batch) {
       await readRecord(dir, id, key, hash)
       records[key] = hash
     }
-    const next = { revision: base.revision + 1, recipe, records }
+    const next = { ...current, revision: base.revision + 1, recipe, records }
     const header = manifest(world, next)
     parseSave(header, world)
     await publishRevision(dir, world, current, header)
@@ -168,6 +171,7 @@ export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: 
     for (const [key, hash] of Object.entries(old.records))
       await readRecord(dir, world.id, key, hash)
     const header = manifest(world, {
+      ...old,
       revision: current.revision + 1,
       recipe: current.recipe,
       records: old.records,

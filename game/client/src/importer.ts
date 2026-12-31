@@ -1,3 +1,4 @@
+import { pinned } from './pins'
 import url from './generated/gpu_bg.wasm?url'
 import official from '../../content/world.json?raw'
 import { validatePlayer } from './checkpoint'
@@ -30,7 +31,7 @@ export async function inspect(file: File) {
     throw new Error('cv:archive')
   const save = parseSave(head, world)
   if ((await envelope(world, save, mode, packages)) !== raw) throw new Error('cv:archive')
-  if (packages.length) throw new Error('cv:dependency')
+  if (packages.length || pinned(save.lock).length) throw new Error('cv:dependency')
   await capacity(file.size)
   return { world, save, mode }
 }

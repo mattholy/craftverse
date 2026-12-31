@@ -13,19 +13,32 @@ function frame(value: string) {
   return bytes
 }
 export type Mode = 'migration' | 'share'
-export interface Dependency {
-  namespace: string
-  version: string
-  digest: string
-  source?: string
+import { pinned, portableLabel, type Dependency } from './pins'
+export type { Dependency } from './pins'
+
+export async function references(dir: FileSystemDirectoryHandle, world: World, save: Revision) {
+  const pins = pinned(save.lock)
+  if (!save.records.realm) return pins
+  const required = dependencies(await readRecord(dir, world.id, 'realm', save.records.realm))
+  if (!save.lock) return required
+  for (const dep of required) {
+    const pin = pins.find((item) => item.namespace === dep.namespace)
+    if (
+      !pin ||
+      pin.version !== dep.version ||
+      pin.digest !== dep.digest ||
+      (dep.source && pin.source !== dep.source)
+    )
+      throw new Error('cv:dependency')
+  }
+  return pins
 }
 export function dependencies(value: string): Dependency[] {
   const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
   const doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(24)))
   const sources = new Map<string, string>()
   for (const { owner } of doc.mods ?? []) {
-    if (typeof owner.source !== 'string' || !/^[a-zA-Z0-9_.:-]+$/.test(owner.source))
-      throw new Error('cv:worldRead')
+    if (!portableLabel(owner.source)) throw new Error('cv:worldRead')
     sources.set(owner.id, owner.source)
   }
   return doc.manifest.extensions.map(({ namespace, version, digest }: Dependency) => {
@@ -79,8 +92,7 @@ export async function* frames(
   signal = new AbortController().signal,
 ) {
   save = contents(save, mode)
-  const realm = save.records.realm
-  const packages = realm ? dependencies(await readRecord(dir, world.id, 'realm', realm)) : []
+  const packages = await references(dir, world, save)
   let transferred: string | undefined
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
