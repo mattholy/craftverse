@@ -1,0 +1,150 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "shoal:salt",
+      "limit": 8
+    },
+    {
+      "id": "shoal:salt_brick",
+      "limit": 4,
+      "places": {
+        "id": "shoal:salt_brick",
+        "properties": {
+          "facing": "east",
+          "finish": "polished"
+        }
+      }
+    },
+    {
+      "id": "shoal:wrap",
+      "limit": 2
+    },
+    {
+      "id": "shoal:chisel",
+      "limit": 1,
+      "durability": 8
+    }
+  ],
+  "tags": [
+    {
+      "id": "shoal:crystals",
+      "items": [
+        "shoal:salt"
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "shoal:pack",
+      "pattern": {
+        "any": [
+          {
+            "tag": "shoal:crystals",
+            "count": 3
+          }
+        ]
+      },
+      "output": {
+        "item": "shoal:salt_brick",
+        "count": 1
+      },
+      "remainder": {
+        "item": "shoal:wrap",
+        "count": 1
+      }
+    }
+  ],
+  "stations": [
+    {
+      "id": "shoal:press",
+      "slots": [
+        6
+      ],
+      "output": 2
+    }
+  ],
+  "processes": [
+    {
+      "id": "shoal:press_salt",
+      "station": "shoal:press",
+      "inputs": [
+        {
+          "item": "shoal:salt",
+          "count": 2
+        }
+      ],
+      "ticks": 3,
+      "output": {
+        "item": "shoal:salt_brick",
+        "count": 1
+      }
+    }
+  ],
+  "starts": [
+    {
+      "id": "shoal:starter",
+      "capacity": 6,
+      "items": [
+        {
+          "item": "shoal:chisel",
+          "count": 1,
+          "durability": 8
+        }
+      ],
+      "station": "shoal:press"
+    }
+  ],
+  "gathering": {
+    "toolKinds": [
+      "shoal:mining"
+    ],
+    "tools": [
+      {
+        "item": "shoal:chisel",
+        "kind": "shoal:mining",
+        "level": 2
+      }
+    ],
+    "tables": [
+      {
+        "id": "shoal:crust",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:salt",
+              "count": 3
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:salt_brick",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:salt_brick",
+              "count": 1
+            }
+          }
+        ]
+      }
+    ],
+    "harvest": [
+      {
+        "block": "shoal:crust",
+        "kind": "shoal:mining",
+        "ticks": 12,
+        "table": "shoal:crust",
+        "level": 2
+      },
+      {
+        "block": "shoal:salt_brick",
+        "kind": "shoal:mining",
+        "ticks": 15,
+        "table": "shoal:salt_brick",
+        "level": 1
+      }
+    ]
+  }
+}

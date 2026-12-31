@@ -1,15 +1,38 @@
 //! Host-only input. A panel or package never receives Play or the right to issue intents.
 use super::*;
+use craftverse_engine::inventory::{deposit, take, wear};
+
+struct Mining {
+    target: Block,
+    revision: u64,
+    slot: usize,
+    elapsed: u16,
+    ticks: u16,
+}
 
 #[derive(Default)]
 pub(super) struct Input {
     world: Option<StableId>,
     serial: u32,
     pending: Option<Intent>,
+    spent: bool,
+    mining: Option<Mining>,
 }
 impl Input {
     pub(super) fn cancel(&mut self) {
         self.pending = None;
+        self.mining = None;
+    }
+    pub(super) fn advance(&mut self) {
+        self.pending = None;
+        if !std::mem::take(&mut self.spent) {
+            self.mining = None;
+        }
+    }
+    pub(super) fn percent(&self) -> u32 {
+        self.mining
+            .as_ref()
+            .map_or(0, |m| 100 * u32::from(m.elapsed) / u32::from(m.ticks))
     }
 }
 struct Intent {
@@ -28,13 +51,25 @@ impl Play {
         let hit = self.pick(yaw, pitch)?;
         let voxel = self.world.get(hit.block).ok()??;
         let state = &self.materials.entries[voxel.id.index() as usize].state;
-        let item = &self.materials.build.get(index)?.0;
+        let command = if self.creative {
+            let item = &self.materials.build.get(index)?.0;
+            if place {
+                serde_json::json!({"place":item})
+            } else {
+                serde_json::json!("dig")
+            }
+        } else {
+            if index >= self.rules.capacity.min(9) {
+                return None;
+            }
+            serde_json::json!({"place":place,"slot":index,"held":self.items.backpack.get(index)})
+        };
         Some(serde_json::json!({
           "version":1,"epoch":self.epoch,"request":self.input.serial,
           "world":self.input.world.as_ref()?,"instance":self.instance,"actor":format!("local:p{}",self.epoch),
           "position":hit.block.0,"face":hit.normal,"target":state,
           "revision":self.world.chunk(hit.block.into()).ok()?.revision().to_string(),
-          "command":if place{serde_json::json!({"place":item})}else{serde_json::json!("dig")}
+          "command":command
         }).to_string())
     }
 }
@@ -58,11 +93,14 @@ impl Play {
     ) -> Option<String> {
         self.input.pending = None;
         self.input.serial = self.input.serial.checked_add(1)?;
-        let index = self
-            .materials
-            .build
-            .iter()
-            .position(|(id, _)| id.as_str() == item)?;
+        let index = if self.creative {
+            self.materials
+                .build
+                .iter()
+                .position(|(id, _)| id.as_str() == item)?
+        } else {
+            item.parse().ok()?
+        };
         let event = self.event(yaw, pitch, place, index)?;
         self.input.pending = Some(Intent {
             yaw,
@@ -87,11 +125,12 @@ impl Play {
             index,
             ..
         } = self.input.pending.take().unwrap();
-        if !self.creative {
-            return "denied".into();
-        }
+
         if self.event(yaw, pitch, place, index).as_deref() != Some(event) {
             return "stale".into();
+        }
+        if !self.creative {
+            return self.survival_edit(yaw, pitch, place, index).into();
         }
         if self.edit(yaw, pitch, place, index) {
             "ok"
@@ -129,10 +168,130 @@ fn intents_are_scoped_and_single_use() {
     assert_eq!(p.commit_edit(&stale), "stale");
     let mut other = Play::new(42, false);
     assert!(other.bind_world("local:one"));
-    let denied = other.request_edit(0., -0.48, false, item).unwrap();
+    assert!(other.request_edit(0., -0.48, false, item).is_none());
     assert_eq!(other.commit_edit(&e), "stale");
-    assert_eq!(other.commit_edit(&denied), "denied");
+
     assert!(other.take_regions().is_empty());
     other.close();
     assert!(other.request_edit(0., -0.48, true, item).is_none());
+}
+
+impl Play {
+    // Only called after verifying the single-use event and rechecking its ray.
+    fn survival_edit(&mut self, yaw: f32, pitch: f32, place: bool, slot: usize) -> &'static str {
+        if std::mem::replace(&mut self.input.spent, true) {
+            return "stale";
+        }
+        let previous = self.input.mining.take();
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        let mut index = 0;
+        if place {
+            let Some(stack) = take(&mut bag[slot], 1) else {
+                return "denied";
+            };
+            let Some(i) = self
+                .materials
+                .build
+                .iter()
+                .position(|(id, _)| id == &stack.item)
+            else {
+                return "denied";
+            };
+            index = i;
+        } else {
+            let target = self.pick(yaw, pitch).unwrap().block;
+            let revision = self.world.chunk(target.into()).unwrap().revision();
+            let voxel = self.world.get(target).unwrap().unwrap();
+            let id = &self.materials.entries[voxel.id.index() as usize].state.id;
+            let natural = !self
+                .window
+                .journal
+                .get(&target.into())
+                .is_some_and(|cells| cells.contains_key(&target));
+            let Some(rule) = self.rules.catalog.harvest(id, &bag[slot], natural) else {
+                return "denied";
+            };
+            let elapsed = previous
+                .filter(|m| m.target == target && m.slot == slot && m.revision == revision)
+                .map_or(1, |m| m.elapsed + 1);
+            if elapsed < rule.ticks {
+                self.input.mining = Some(Mining {
+                    target,
+                    revision,
+                    slot,
+                    elapsed,
+                    ticks: rule.ticks,
+                });
+                return "working";
+            }
+            if rule.wear > 0 && !wear(&mut bag[slot], rule.wear) {
+                return "denied";
+            }
+            for drop in rule.drops(target.0) {
+                let mut stack = Some(drop);
+                let limit = self.rules.catalog.limit(&stack);
+                deposit(&mut stack, &mut bag, limit);
+                if stack.is_some() {
+                    return "full";
+                }
+            }
+        }
+        if !self.edit(yaw, pitch, place, index) {
+            return "rejected";
+        }
+        self.items.backpack = bag;
+        "ok"
+    }
+}
+
+#[test]
+fn harvest_needs_consecutive_steps_and_full_payment() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:one"));
+    let mine = |p: &mut Play, slot: &str| {
+        let event = p.request_edit(0., -0.48, false, slot).unwrap();
+        let outcome = p.commit_edit(&event);
+        assert_eq!(p.commit_edit(&event), "stale");
+        outcome
+    };
+    let tick = |p: &mut Play| {
+        p.step(0., 0., 0., false, false, false);
+    };
+    let tool = p.items.backpack[4].clone().unwrap();
+    p.items
+        .backpack
+        .resize(p.rules.capacity, Some(tool.clone()));
+    p.items.backpack.fill(Some(tool));
+    let before = p.items();
+    assert_eq!(mine(&mut p, "4"), "working");
+    assert_eq!(mine(&mut p, "4"), "stale");
+    tick(&mut p);
+    assert_eq!(mine(&mut p, "4"), "working");
+    let progress = p.input.percent();
+    tick(&mut p);
+    assert_eq!(mine(&mut p, "5"), "working");
+    assert!(p.input.percent() < progress);
+    tick(&mut p);
+    tick(&mut p);
+    assert_eq!(p.input.percent(), 0);
+    for _ in 0..60 {
+        tick(&mut p);
+        let status = mine(&mut p, "4");
+        if status != "working" {
+            assert_eq!(status, "full");
+            break;
+        }
+    }
+    assert_eq!(p.items(), before);
+    assert!(p.take_regions().is_empty());
+    assert!(p.inventory_action(r#"{"quick":["backpack",0]}"#));
+    for _ in 0..60 {
+        tick(&mut p);
+        if mine(&mut p, "4") == "ok" {
+            break;
+        }
+    }
+    assert_eq!(p.items.backpack[4].as_ref().unwrap().durability, Some(41));
+    assert_eq!(p.take_regions().len(), 1);
 }

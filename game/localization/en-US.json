@@ -383,5 +383,13 @@
     "full": "Output full. Processing paused.",
     "collect": "Collect {item}",
     "firing": "Processing {percent}%"
+  },
+  "survival": {
+    "hand": "Empty hand",
+    "guide": "Hold left mouse or the dig trigger to gather. Right mouse or the place trigger uses one block. Select the first nine bag slots with number keys, the wheel or bumpers.",
+    "denied": "Check your tool tier or held item",
+    "full": "Not enough bag space",
+    "rejected": "Cannot edit here",
+    "mining": "Gathering {percent}%"
   }
 }

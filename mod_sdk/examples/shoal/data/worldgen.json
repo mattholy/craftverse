@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "dimensions": [
+    {
+      "id": "shoal:shore",
+      "algorithm": "Terrain",
+      "bounds": [
+        -1024,
+        3072
+      ]
+    }
+  ],
+  "biomes": [
+    {
+      "id": "shoal:flats",
+      "targets": [
+        "shoal:shore"
+      ],
+      "habitat": "Any",
+      "weight": 1
+    }
+  ],
+  "templates": [
+    {
+      "id": "shoal:lagoon",
+      "start": "shoal:inlet",
+      "spawn": [
+        -2040,
+        100,
+        -1016
+      ],
+      "instances": [
+        {
+          "id": "shoal:inlet",
+          "dimension": "shoal:shore",
+          "salt": 0
+        }
+      ]
+    }
+  ]
+}

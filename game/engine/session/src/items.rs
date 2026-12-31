@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub(super) struct Rules {
     pub(super) catalog: Catalog,
     station: StableId,
-    capacity: usize,
+    pub(super) capacity: usize,
 }
 impl Rules {
     pub(super) fn open(catalog: Catalog, id: &str) -> Option<(Self, Items)> {
@@ -75,7 +75,7 @@ pub(super) struct Workshop {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Items {
-    backpack: Vec<Slot>,
+    pub(super) backpack: Vec<Slot>,
     #[serde(default)]
     pub(super) workshop: Workshop,
 }
@@ -228,6 +228,7 @@ impl Play {
         if !items.valid(&self.rules) {
             return false;
         }
+        self.input.cancel();
         self.items = items;
         true
     }
@@ -251,7 +252,7 @@ impl Play {
             .collect::<Vec<_>>();
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
-            "items":view,"nearby":nearby,"output":output,
+            "mining":self.input.percent(),"items":view,"nearby":nearby,"output":output,
             "full":self.rules.processor().full(&view.workshop.kiln),
             "progress":self.kiln_progress()
         })
@@ -273,6 +274,7 @@ impl Play {
         {
             return false;
         }
+        self.input.cancel();
         self.items = next;
         true
     }

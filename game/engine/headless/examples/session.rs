@@ -19,7 +19,13 @@ fn main() {
         .unwrap()
         .iter()
         .map(|a| {
-            if let Some(item) = a["place"].as_str() {
+            if let Some(slot) = a["dig"].as_str() {
+                play.step(0., 0., 0., false, false, false);
+                let event = play.request_edit(0., -0.48, false, slot).unwrap();
+                let result = play.commit_edit(&event);
+                assert_eq!(play.commit_edit(&event), "stale");
+                result
+            } else if let Some(item) = a["place"].as_str() {
                 let event = play.request_edit(0., -0.48, true, item).unwrap();
                 let outcome = play.commit_edit(&event);
                 assert_eq!(play.commit_edit(&event), "stale");

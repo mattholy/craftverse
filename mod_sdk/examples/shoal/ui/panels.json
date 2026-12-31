@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "panels": [
+    {
+      "id": "shoal:satchel",
+      "target": "inventory",
+      "title": "backpack",
+      "children": [
+        {
+          "type": "slots",
+          "bind": "backpack",
+          "columns": 3
+        }
+      ]
+    },
+    {
+      "id": "shoal:crate",
+      "target": "inventory",
+      "title": "chest",
+      "children": [
+        {
+          "type": "slots",
+          "bind": "chest",
+          "columns": 6
+        }
+      ]
+    },
+    {
+      "id": "shoal:bench",
+      "target": "inventory",
+      "title": "grid",
+      "children": [
+        {
+          "type": "slots",
+          "bind": "grid",
+          "columns": 2
+        },
+        {
+          "type": "button",
+          "action": "craft",
+          "label": "product"
+        },
+        {
+          "type": "button",
+          "action": "recipes",
+          "label": "recipes"
+        },
+        {
+          "type": "text",
+          "label": "recipe"
+        }
+      ]
+    },
+    {
+      "id": "shoal:press",
+      "target": "container",
+      "title": "press",
+      "children": [
+        {
+          "type": "text",
+          "label": "instructions"
+        },
+        {
+          "type": "slots",
+          "bind": "kiln",
+          "columns": 1
+        },
+        {
+          "type": "progress",
+          "bind": "progress",
+          "label": "firing"
+        },
+        {
+          "type": "button",
+          "action": "collect",
+          "label": "output"
+        }
+      ]
+    }
+  ]
+}

@@ -78,6 +78,10 @@ impl Play {
         if epoch == 0 || epoch != self.epoch {
             return "stale".into();
         }
+        if action == r#""cancel""# {
+            self.input.cancel();
+            return "ok".into();
+        }
         if self.inventory_action(action) {
             "ok"
         } else {
@@ -245,7 +249,6 @@ impl Play {
         if self.epoch == 0
             || !yaw.is_finite()
             || !pitch.is_finite()
-            || !self.creative
             || index >= self.materials.build.len()
         {
             return false;
@@ -321,7 +324,7 @@ impl Play {
         if self.epoch == 0 || ![yaw, right, forward].into_iter().all(f32::is_finite) {
             return false;
         }
-        self.input.cancel();
+        self.input.advance();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if toggle && self.creative {
             self.flying = !self.flying;

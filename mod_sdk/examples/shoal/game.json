@@ -1,0 +1,27 @@
+{
+  "start": "shoal:starter",
+  "template": "shoal:lagoon",
+  "spawn": "template",
+  "modes": [
+    "creative",
+    "survival"
+  ],
+  "actor": {
+    "half": 307,
+    "height": 1843,
+    "eye": 1659,
+    "reach": 5
+  },
+  "build": [
+    "shoal:salt_brick"
+  ],
+  "layers": {
+    "top": "shoal:crust",
+    "liquid": "shoal:brine",
+    "fill": "shoal:crust",
+    "base": "shoal:crust",
+    "depth": 6,
+    "fillDepth": 1,
+    "surfaces": []
+  }
+}

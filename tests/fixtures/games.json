@@ -1,18 +1,39 @@
 {
   "bay": {
     "root": "craftverse",
-    "roots": { "bay": "*", "craftverse": "*" },
+    "roots": {
+      "bay": "*",
+      "craftverse": "*"
+    },
     "packages": ["game/content", "mod_sdk/examples/bay"]
   },
   "reverse": {
     "root": "craftverse",
-    "roots": { "craftverse": "*", "bay": "*" },
+    "roots": {
+      "craftverse": "*",
+      "bay": "*"
+    },
     "packages": ["mod_sdk/examples/bay", "game/content"]
   },
-  "missing": { "root": "bay", "roots": { "bay": "*" }, "packages": ["mod_sdk/examples/bay"] },
+  "missing": {
+    "root": "bay",
+    "roots": {
+      "bay": "*"
+    },
+    "packages": ["mod_sdk/examples/bay"]
+  },
   "coast": {
     "root": "coast",
-    "roots": { "coast": "*" },
+    "roots": {
+      "coast": "*"
+    },
     "packages": ["mod_sdk/examples/salt-coast"]
+  },
+  "shoal": {
+    "root": "shoal",
+    "roots": {
+      "shoal": "*"
+    },
+    "packages": ["mod_sdk/examples/shoal"]
   }
 }

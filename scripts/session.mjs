@@ -21,8 +21,25 @@ const coast = [
   'collect',
   { place: 'coast:salt_brick' },
 ]
-const cases = { bay, reverse: bay, coast }
+const shoal = [
+  { dig: '1' },
+  ...Array(4).fill({ dig: '0' }),
+  move(1, 0),
+  move(1, 0),
+  move(1, 0),
+  'craft',
+]
+const cases = { bay, reverse: bay, coast, shoal }
 const rejected = new Set(['missing'])
+if (profiles.shoal) {
+  const broken = structuredClone(profiles.shoal)
+  const files = broken.packages[0].files
+  const book = JSON.parse(files['data/workshop.json'])
+  book.gathering.tables[0].drops[0].stack.item = 'shoal:missing'
+  files['data/workshop.json'] = JSON.stringify(book)
+  profiles.missingDrop = broken
+  rejected.add('missingDrop')
+}
 if (profiles.coast) {
   for (const [key, overrides] of Object.entries({
     missingTemplate: { template: 'coast:absent' },
@@ -48,7 +65,7 @@ for (const [name, selection] of Object.entries(profiles)) {
     { quick: ['backpack', 9999] },
     'craft',
   ]
-  const input = { selection, seed: 42, creative: true, actions }
+  const input = { selection, seed: 42, creative: actions !== shoal, actions }
   const expected = JSON.parse(
     execFileSync(
       'cargo',
@@ -56,7 +73,7 @@ for (const [name, selection] of Object.entries(profiles)) {
       { input: JSON.stringify(input) },
     ),
   )
-  const open = () => Play.open(42n, true, false, JSON.stringify(selection))
+  const open = () => Play.open(42n, input.creative, false, JSON.stringify(selection))
   const play = open()
   if (rejected.has(name)) {
     assert.equal(play, undefined)
@@ -67,6 +84,13 @@ for (const [name, selection] of Object.entries(profiles)) {
   assert.ok(play.bind_world('local:probe'))
   const epoch = play.epoch()
   const outcomes = actions.map((a) => {
+    if (a.dig) {
+      play.step(0, 0, 0, false, false, false)
+      const event = play.request_edit(0, -0.48, false, a.dig)
+      const outcome = play.commit_edit(event)
+      assert.equal(play.commit_edit(event), 'stale')
+      return outcome
+    }
     if (a.place) {
       const event = play.request_edit(0, -0.48, true, a.place)
       const result = play.commit_edit(event)
@@ -80,7 +104,22 @@ for (const [name, selection] of Object.entries(profiles)) {
     return play.command(epoch, JSON.stringify(a))
   })
   const regions = play.take_regions().map((k) => play.region(k))
-  if (actions === bay) {
+  if (actions === shoal) {
+    assert.deepEqual(outcomes, [
+      'denied',
+      'working',
+      'working',
+      'working',
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+    ])
+    assert.equal(JSON.parse(play.items()).backpack[0].durability, 7)
+    assert.equal(JSON.parse(play.items()).backpack[1].item, 'shoal:salt_brick')
+    assert.equal(regions.length, 1)
+  } else if (actions === bay) {
     assert.deepEqual(outcomes, ['ok', 'rejected', 'ok', 'ok', 'ok'])
     assert.deepEqual(JSON.parse(play.items()).backpack[7], { item: 'bay:brick', count: 1 })
     assert.equal(JSON.parse(regions[0])[1][0][1].properties.finish, 'polished')
@@ -113,7 +152,7 @@ if (process.argv.includes('--record')) {
   )
   assert.ok(id && version && sha)
   const locks = {}
-  for (const name of ['default', 'bay', 'reverse', 'coast']) {
+  for (const name of ['default', 'bay', 'reverse', 'coast', 'shoal', 'p08']) {
     const lock = JSON.parse(results.get(name).lock)
     for (const pkg of lock.packages)
       assert.ok(Object.keys(files).some((path) => path.includes(pkg.digest)))

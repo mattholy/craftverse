@@ -276,5 +276,199 @@
       ],
       "station": "craftverse:kiln"
     }
-  ]
+  ],
+  "gathering": {
+    "toolKinds": ["craftverse:mining"],
+    "tools": [
+      {
+        "item": "craftverse:pick",
+        "kind": "craftverse:mining",
+        "level": 2
+      }
+    ],
+    "tables": [
+      {
+        "id": "craftverse:grass",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:grass",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:rock",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:rock",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:soil",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:soil",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:sand",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:sand",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:snow",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:snow",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:cedar",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:cedar",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:leaves",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:leaves",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:brick",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:brick",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:lamp",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:lamp",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:slate",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:slate",
+              "count": 1
+            }
+          }
+        ]
+      }
+    ],
+    "harvest": [
+      {
+        "block": "craftverse:grass",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:grass",
+        "level": 0
+      },
+      {
+        "block": "craftverse:rock",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0
+      },
+      {
+        "block": "craftverse:soil",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:soil",
+        "level": 0
+      },
+      {
+        "block": "craftverse:sand",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:sand",
+        "level": 0
+      },
+      {
+        "block": "craftverse:snow",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:snow",
+        "level": 0
+      },
+      {
+        "block": "craftverse:cedar",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:cedar",
+        "level": 0
+      },
+      {
+        "block": "craftverse:leaves",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:leaves",
+        "level": 0
+      },
+      {
+        "block": "craftverse:brick",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:brick",
+        "level": 0
+      },
+      {
+        "block": "craftverse:lamp",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:lamp",
+        "level": 0
+      },
+      {
+        "block": "craftverse:slate",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:slate",
+        "level": 1
+      }
+    ]
+  }
 }

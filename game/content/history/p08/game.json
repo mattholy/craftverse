@@ -1,0 +1,77 @@
+{
+  "start": "craftverse:starter",
+  "template": "craftverse:standard",
+  "spawn": "land",
+  "modes": ["creative", "survival"],
+  "actor": { "half": 307, "height": 1843, "eye": 1659, "reach": 6 },
+  "build": [
+    "craftverse:grass",
+    "craftverse:rock",
+    "craftverse:soil",
+    "craftverse:sand",
+    "craftverse:snow",
+    "craftverse:cedar",
+    "craftverse:leaves",
+    "craftverse:brick",
+    "craftverse:lamp",
+    "craftverse:slate"
+  ],
+  "layers": {
+    "top": "craftverse:grass",
+    "liquid": "craftverse:water",
+    "fill": "craftverse:soil",
+    "base": "craftverse:rock",
+    "depth": 10,
+    "fillDepth": 3,
+    "surfaces": [
+      ["Snow", "craftverse:snow"],
+      ["Ice", "craftverse:snow"],
+      ["Rock", "craftverse:rock"],
+      ["Gravel", "craftverse:rock"],
+      ["Sand", "craftverse:sand"],
+      ["RedStone", "craftverse:brick"]
+    ]
+  },
+  "landmarks": [
+    {
+      "chunk": [3, 0],
+      "parts": [
+        [[-1, -6, -7], [2, 14, 2], "craftverse:slate"],
+        [[-1, -6, 5], [2, 14, 2], "craftverse:slate"],
+        [[-2, 7, -7], [4, 1, 14], "craftverse:cedar"],
+        [[-2, 8, -7], [1, 1, 14], "craftverse:brick"],
+        [[1, 8, -7], [1, 1, 14], "craftverse:brick"]
+      ]
+    },
+    {
+      "chunk": [3, 1],
+      "parts": [
+        [[-4, -5, -6], [9, 11, 3], "craftverse:rock"],
+        [[-4, -5, 3], [9, 11, 3], "craftverse:rock"],
+        [[-4, 6, -6], [9, 2, 12], "craftverse:rock"],
+        [[-2, 8, -4], [6, 2, 8], "craftverse:grass"],
+        [[4, -5, -3], [1, 11, 6], "craftverse:slate"]
+      ]
+    },
+    {
+      "chunk": [4, -1],
+      "parts": [
+        [[-3, -5, -3], [6, 18, 6], "craftverse:sand"],
+        [[-4, 13, -4], [8, 1, 8], "craftverse:slate"],
+        [[-2, 14, -2], [4, 3, 4], "craftverse:lamp"],
+        [[-4, 17, -4], [8, 1, 8], "craftverse:brick"],
+        [[-3, 18, -3], [6, 1, 6], "craftverse:brick"],
+        [[-2, 19, -2], [4, 1, 4], "craftverse:brick"],
+        [[-1, 20, -1], [2, 1, 2], "craftverse:brick"]
+      ]
+    },
+    {
+      "scatter": [7, 13, 5, 2],
+      "parts": [
+        [[0, -1, 0], [1, 7, 1], "craftverse:cedar"],
+        [[-2, 4, -2], [5, 2, 5], "craftverse:leaves"],
+        [[-1, 6, -1], [3, 2, 3], "craftverse:leaves"]
+      ]
+    }
+  ]
+}

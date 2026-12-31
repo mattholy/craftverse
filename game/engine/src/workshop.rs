@@ -1,4 +1,5 @@
 //! World-local data. Only Active publishes a fully checked set of definitions.
+mod gather;
 use crate::{
     crafting::{Ingredient, Pattern, Recipe},
     inventory::{Slot, Stack},
@@ -51,10 +52,13 @@ struct Data {
     processes: Vec<Process>,
     #[serde(default)]
     starts: Vec<Start>,
+    #[serde(default)]
+    gathering: gather::Gathering,
 }
 
 #[derive(Default)]
 pub struct Workshop {
+    gather: gather::GatheringBook,
     items: BTreeMap<StableId, Item>,
     pub(crate) tags: BTreeMap<StableId, Vec<StableId>>,
     pub(crate) recipes: Vec<Recipe>,
@@ -182,6 +186,7 @@ impl Workshop {
             )?;
             self.tags.insert(tag.id, tag.items);
         }
+        self.add_gathering(pack, registry, data.gathering)?;
         for recipe in data.recipes {
             own(&recipe.id)?;
             let needs: Vec<_> = match &recipe.pattern {

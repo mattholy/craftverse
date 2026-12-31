@@ -63,10 +63,44 @@ const inventory = ref(false)
 const hidden = ref(false)
 const progress = ref(0)
 const creative = props.world.mode === 'creative'
+const survival = shallowRef<View>()
+const hands = computed(() => survival.value?.items.backpack.slice(0, 9) ?? [])
+const held = computed(() => hands.value[selected.value])
+const notice = ref<Message>()
+let released = true
+let until = 0
+function refresh() {
+  if (!host || (creative && !hud.length)) return
+  const view: View = JSON.parse(host.inventory_view())
+  if (!creative) survival.value = view
+  if (hud.length) ui.updateCapacity(view.items.backpack)
+}
+function interact(place: boolean) {
+  if (!host) return
+  const item = creative ? items[slots.value[selected.value]!]! : String(selected.value)
+  const event = host.request_edit(yaw, pitch, place, item)
+  const result = event ? host.commit_edit(event) : 'rejected'
+  if (result === 'ok') {
+    saves?.mark()
+    edits++
+    notice.value = undefined
+  }
+  if (creative) return
+  refresh()
+  if (result === 'working') {
+    notice.value = { key: 'survival.mining', params: { percent: survival.value!.mining } }
+  } else {
+    released = false
+    if (result === 'denied' || result === 'full' || result === 'rejected')
+      notice.value = { key: `survival.${result}` }
+  }
+  until = performance.now() + 1200
+}
 const label = (id: number) => ui.name(items[id]!)
 function cycle(delta: number) {
   saves?.mark()
-  selected.value = (selected.value + 9 + (delta % 9)) % 9
+  const count = creative ? 9 : hands.value.length
+  selected.value = (selected.value + count + (delta % count)) % count
 }
 function openInventory() {
   if (paused.value) return
@@ -98,7 +132,10 @@ function shortcut(e: KeyboardEvent) {
   ) {
     e.preventDefault()
     openInventory()
-  } else if (creative && /^Digit[1-9]$/.test(e.code)) {
+  } else if (
+    /^Digit[1-9]$/.test(e.code) &&
+    (creative || Number(e.code.at(-1)) <= hands.value.length)
+  ) {
     saves?.mark()
     selected.value = Number(e.code.at(-1)) - 1
   }
@@ -148,12 +185,12 @@ function tick(now: number) {
   if (signal.aborted || paused.value) return
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
-  const { look, movement } = controls.poll(navigator)
+  const { look, movement, dig } = controls.poll(navigator)
   if (controls.inventory) {
     openInventory()
     return
   }
-  if (creative && controls.cycle) {
+  if (controls.cycle) {
     cycle(controls.cycle)
     controls.cycle = 0
   }
@@ -163,33 +200,41 @@ function tick(now: number) {
     yaw = (yaw + look[0] * factor) % (2 * Math.PI)
     pitch = Math.max(-1.56, Math.min(1.56, pitch - look[1] * factor))
   }
+  if (now > until) notice.value = undefined
+  if (!creative && !dig) {
+    released = true
+    if (notice.value?.key === 'survival.mining') {
+      host?.command(host.epoch(), '"cancel"')
+      notice.value = undefined
+    }
+  }
   remainder += dt * 60
   flight ||= controls.takeFlight()
   while (host && remainder >= 1) {
     if (host.step(yaw, movement[0], movement[1], controls.rise, controls.descend, flight))
       saves?.mark()
+    if (!creative && dig && released) interact(false)
     flight = false
     remainder--
   }
   progress.value = host?.kiln_progress() ?? 0
   host?.stream()
   for (const place of controls.takeEdits()) {
-    const event = host?.request_edit(yaw, pitch, place, items[slots.value[selected.value]!]!)
-    if (event && host?.commit_edit(event) === 'ok') {
-      saves?.mark()
-      edits++
-    }
+    if (creative || place) interact(place)
   }
   draw()
   if (!signal.aborted) frame = requestAnimationFrame(tick)
 }
 function pause() {
   if (stage.value !== 'playing' || signal.aborted) return
+  host?.command(host.epoch(), '"cancel"')
+  notice.value = undefined
   paused.value = true
   stop()
 }
 function resume() {
   if (signal.aborted || error.value || exiting.value) return
+  refresh()
   inventory.value = false
   paused.value = false
   controls.suspend()
@@ -333,7 +378,7 @@ async function load() {
       slots.value = saved.slots
       selected.value = saved.selected
     }
-    if (hud.length) ui.updateCapacity((JSON.parse(host.inventory_view()) as View).items.backpack)
+    refresh()
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     clearTimeout(timer)
     saves = new Saves(
@@ -404,7 +449,7 @@ onMounted(() => {
   window.addEventListener(
     'wheel',
     (e) => {
-      if (!creative || !host || paused.value || !e.deltaY) return
+      if (!host || paused.value || !e.deltaY) return
       e.preventDefault()
       cycle(Math.sign(e.deltaY))
     },
@@ -469,6 +514,22 @@ onBeforeUnmount(() => {
     >
   </div>
   <div
+    v-if="survival && !hidden && !paused && !error && stage === 'playing'"
+    class="hotbar hands"
+    :style="theme.style"
+    role="group"
+    :aria-label="t('bag.backpack')"
+  >
+    <strong>{{ notice ? t(notice) : held ? ui.name(held.item) : t('survival.hand') }}</strong>
+    <span v-for="(stack, i) in hands" :key="i" :aria-current="selected === i">
+      <template v-if="stack"
+        ><i class="cube" :style="{ color: colors[items.indexOf(stack.item)] ?? '#8cc9d6' }"></i
+        ><b>{{ stack.durability ?? stack.count }}</b></template
+      >
+      {{ i + 1 }}
+    </span>
+  </div>
+  <div
     v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
     class="session"
     :class="{ expanded: inventory }"
@@ -507,6 +568,7 @@ onBeforeUnmount(() => {
       <template v-if="!error && stage === 'playing'">
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
+        <p v-if="!creative">{{ t('survival.guide') }}</p>
         <p v-if="!creative">{{ t(usingPad ? 'bag.openPad' : 'bag.open') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
         <button class="quiet" :disabled="exiting" @click="toggle">
@@ -571,6 +633,13 @@ onBeforeUnmount(() => {
   border-radius: var(--cv-radius, 0);
   padding: 5px;
   box-shadow: 0 4px #081829;
+}
+.hands b {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  text-shadow: 0 1px 3px black;
+  font-size: 14px;
 }
 .hotbar strong {
   position: absolute;

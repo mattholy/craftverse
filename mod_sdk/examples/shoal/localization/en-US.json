@@ -1,0 +1,9 @@
+{
+  "item_salt": "Salt",
+  "item_salt_brick": "Salt brick",
+  "item_wrap": "Wrapper",
+  "recipe": "Use three salt crystals in one slot to make a salt brick and recover the wrapper.",
+  "press": "Salt press",
+  "instructions": "Load two salt crystals, then resume play to press a salt brick.",
+  "item_chisel": "Tide chisel"
+}

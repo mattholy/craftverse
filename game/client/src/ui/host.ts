@@ -7,6 +7,7 @@ import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
 export interface View {
+  mining: number
   items: PersonalItems
   nearby: number[]
   full: boolean
