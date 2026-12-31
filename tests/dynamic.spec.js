@@ -29,8 +29,10 @@ function summarize(rows) {
   }
 }
 
-for (const isolated of [false, true]) {
-  const mode = isolated ? 'isolated' : 'ordinary'
+const tiers = process.env.CV_TIERS ? [256, 0, 128, 512, 1024, 2048, 4096] : [256]
+const runs = tiers.flatMap((radius) => [false, true].map((isolated) => ({ radius, isolated })))
+for (const { radius, isolated } of runs) {
+  const mode = (isolated ? 'isolated' : 'ordinary') + (process.env.CV_TIERS ? '-' + radius : '')
   test('1080p live world ' + mode, async ({ page, browser }) => {
     test.setTimeout(120000)
     if (isolated)
@@ -48,6 +50,11 @@ for (const isolated of [false, true]) {
         })
       })
     await simulateLock(page)
+    await page.addInitScript(
+      (distance) =>
+        globalThis.localStorage.setItem('craftverse.settings.1', JSON.stringify({ distance })),
+      radius,
+    )
     await page.addInitScript(() => {
       const request = globalThis.GPUAdapter.prototype.requestDevice
       globalThis.GPUAdapter.prototype.requestDevice = async function (...args) {
@@ -81,9 +88,11 @@ for (const isolated of [false, true]) {
       })
     })
     const canvas = await start(page)
+    const begin = Date.now()
     await canvas.click()
     await page.keyboard.press('9')
     await expect(canvas).toHaveAttribute('data-stream', '25,0,0,409600,25', { timeout: 30000 })
+    const warmupMs = Date.now() - begin
     const run = await canvas.evaluate(async (el) => {
       const frame = () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve))
       const key = (code, down) =>
@@ -99,6 +108,7 @@ for (const isolated of [false, true]) {
         const count = globalThis.deviceStats.submits
         rows.push({
           phase,
+          horizon: read('horizon'),
           interval: now - last,
           submits: count - submits,
           draws,
@@ -171,6 +181,21 @@ for (const isolated of [false, true]) {
     const overall = summarize(
       run.rows.filter((r) => ['edit', 'move', 'turn', 'return'].includes(r.phase)),
     )
+    const ready = run.rows.findIndex((r) => r.horizon[1] === radius && r.horizon[4] === 0)
+    const coverage = {
+      requested: radius,
+      actual: run.rows.at(-1).horizon[1],
+      firstFullMs:
+        ready < 0
+          ? null
+          : warmupMs + run.rows.slice(0, ready + 1).reduce((n, r) => n + r.interval, 0),
+      fullFrames:
+        run.rows.filter((r) => r.horizon[1] === radius && r.horizon[4] === 0).length /
+        run.rows.length,
+      totalUpload: run.rows.reduce((n, r) => n + r.uploaded, 0),
+      peakCache: Math.max(...run.rows.map((r) => r.horizon[3])),
+      peakMesh: Math.max(...run.rows.map((r) => r.horizon[7])),
+    }
     const machine = {
       browser: browser.version(),
       platform: platform(),
@@ -180,10 +205,14 @@ for (const isolated of [false, true]) {
     mkdirSync('dist/play', { recursive: true })
     writeFileSync(
       'dist/play/' + mode + '.json',
-      JSON.stringify({ machine, mode, exit, summary, overall, ...run }, null, 2),
+      JSON.stringify({ machine, mode, exit, summary, overall, coverage, ...run }, null, 2),
     )
     console.log(mode, overall, exit)
     expect([run.width, run.height, run.isolated]).toEqual([1920, 1080, isolated])
+    expect(ready).toBeGreaterThanOrEqual(0)
+    expect(run.rows.slice(-30).every((r) => r.horizon[1] === radius && r.horizon[4] === 0)).toBe(
+      true,
+    )
     expect(state.isFallbackAdapter).toBeFalsy()
     expect([state.vendor, state.description, state.architecture].join(' ')).toMatch(
       /apple|nvidia|intel|amd/i,

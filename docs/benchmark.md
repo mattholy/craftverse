@@ -75,3 +75,13 @@ CV_EDGE=1 CV_TIERS=1 pnpm exec playwright test tests/benchmark.spec.js -g "horiz
 按 F3 临时切换，或在设置中指定默认状态。性能、标准、精细按设备像素的 75%、100%、125% 生成画面。每秒分别统计返回成功的场景渲染次数和浏览器动画帧回调，暂停重置。显示回调代表浏览器给出的刷新机会，不能证明显示器实际扫描输出。面板的 p95 和 p99 按渲染返回时间差取最近秩，保留长帧。绘制、上传和地形顶点缓冲是更新面板时那一帧的数据。跨版本比较仍用动态路线的原始回调间隔与独立队列提交计数。
 
 动态路线按总上传量验收每帧预算，并单列生物、信号装置等每帧重建的动态几何。停稳时要求地形上传量归零。Apple M4、Edge Metal、1080p 标准预设下，各 708 个动态样本的 p95 / p99 分别为普通页面 16.70 / 16.80 ms、隔离页面 16.67 / 16.67 ms，与 S3.P02.T08 的同机结果一致。
+
+### 可玩世界远景对照
+
+运行 `CV_DYNAMIC=1 CV_TIERS=1 pnpm exec playwright test tests/dynamic.spec.js --workers=1`。每种页面先测默认 256 区块，再测关闭、128、512、1024、2048 和 4096。各组新建同种子世界，用默认 768 KiB 远景网格预算。记录保存在 `dist/play/{ordinary,isolated}-<区块数>.json`。
+
+- `coverage` 记录请求半径、结束时的实际半径、首次完整覆盖的观测时间上界、完整帧比例、采样期间总上传量和远景缓存、网格字节峰值。首次观测包含点击和等待近区加载。完整帧表示请求半径已提交且无待处理远景任务。
+- 逐帧 `horizon` 顺序为请求半径、已提交半径、预算字节、待替换缓存字节、待处理工作数、细节级别、计划瓦片就绪百分比、已提交字节。关闭或无法容纳最小远景时，实际半径为零，近区仍在运行。
+- `tests/horizon.spec.js` 单测冷启动山顶视线和 64 KiB 预算下近处挖放。`cargo test --locked -p craftverse-session cold_summit` 分段检查视线、代理高度和目标位置的实地射线。
+
+绘制路径实验需要先运行 `CV_RENDER_PROBE=1 pnpm build`，再运行 `CV_RENDER_PROBE=1 pnpm exec playwright test tests/draw-paths.spec.js --workers=1`。设置 `CV_EDGE=1` 可换用 Edge。实验结束后使用不带环境开关的常规构建。
