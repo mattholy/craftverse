@@ -50,6 +50,8 @@ pub(super) struct Game {
     pub landmarks: Vec<landmarks::Landmark>,
     pub start: StableId,
     pub template: StableId,
+    #[serde(default)]
+    pub travel: Vec<StableId>,
     pub spawn: String,
     pub modes: Vec<String>,
     pub actor: BodySpec,
@@ -114,7 +116,11 @@ impl Selection {
             let ns = id.as_str().split_once(':').unwrap().0;
             ns == self.root || manifest.dependencies.contains_key(ns)
         };
-        if !game.references().chain(&game.build).all(valid)
+        if !game
+            .references()
+            .chain(&game.build)
+            .chain(&game.travel)
+            .all(valid)
             || !valid(&game.start)
             || !valid(&game.template)
         {

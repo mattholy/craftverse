@@ -1,0 +1,250 @@
+//! Swap only the sampling context during preflight. The live window, player
+//! and queued edits remain intact until a safe landing has been found.
+use super::*;
+use craftverse_engine::{WorldBounds, terrain::dimensions::Algorithm};
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Request {
+    pub travel: StableId,
+}
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Journey {
+    pub active: Option<StableId>,
+    stops: BTreeMap<StableId, ([i64; 3], [i32; 3], bool)>,
+    ticks: BTreeMap<StableId, u64>,
+}
+impl Journey {
+    pub fn empty(&self) -> bool {
+        self.active.is_none() && self.ticks.is_empty() && self.stops.is_empty()
+    }
+    pub fn valid(&self, p: &Play) -> bool {
+        self.active
+            .iter()
+            .chain(self.ticks.keys())
+            .all(|id| p.game.travel.contains(id))
+            && self.stops.iter().all(|(id, (xyz, offset, flight))| {
+                (!flight || p.creative)
+                    && p.game.travel.contains(id)
+                    && xyz.iter().all(|n| n.unsigned_abs() < 1 << 30)
+                    && offset.iter().all(|n| (0..UNIT).contains(n))
+                    && p.destination(id)
+                        .is_some_and(|d| d.bounds.contains(Block(*xyz)))
+            })
+    }
+    pub fn elapsed(&self, id: &StableId) -> u64 {
+        self.ticks.get(id).copied().unwrap_or(0)
+    }
+    pub fn tick(&mut self, id: &StableId) {
+        if self.active.is_some() {
+            let t = self.ticks.entry(id.clone()).or_default();
+            *t = t.saturating_add(1);
+        }
+    }
+}
+
+pub(super) struct Destination {
+    id: StableId,
+    generator: Generator,
+    pub bounds: WorldBounds,
+    entry: Block,
+}
+impl Play {
+    pub(super) fn destination(&self, id: &StableId) -> Option<Destination> {
+        if id != &self.start_id && !self.game.travel.contains(id) {
+            return None;
+        }
+        let t = self.catalog.template(self.game.template.as_str())?;
+        let spec = t.instances.iter().find(|s| &s.id == id)?;
+        let generator = Generator::new(self.seed ^ spec.salt);
+        let d = self.catalog.sampler(spec, generator)?;
+        let [a, b] = d.definition().bounds;
+        let entry = if id == &self.start_id {
+            self.start_spawn
+        } else {
+            if !matches!(
+                d.definition().algorithm,
+                Algorithm::Cavern | Algorithm::Islands
+            ) {
+                return None;
+            }
+            d.safe_entry()?
+        };
+        Some(Destination {
+            id: id.clone(),
+            generator,
+            bounds: WorldBounds::new(a, b)?,
+            entry,
+        })
+    }
+    pub(super) fn change_instance(&mut self, d: Destination) {
+        if self.instance == d.id {
+            return;
+        }
+        let old = std::mem::replace(&mut self.instance, d.id);
+        self.away
+            .insert(old, std::mem::take(&mut self.window.journal));
+        self.window.journal = self.away.remove(&self.instance).unwrap_or_default();
+        self.spawn_point = d.entry;
+        self.home = d.entry.into();
+        self.generator = d.generator;
+        self.bounds = d.bounds;
+    }
+    pub(super) fn rebuild(&mut self) {
+        self.input.cancel();
+        let journal = std::mem::take(&mut self.window.journal);
+        self.window = Default::default();
+        self.window.journal = journal;
+        self.world = World::new(self.bounds);
+        self.loaded.clear();
+        self.light = Default::default();
+        self.landscape = Default::default();
+        self.explore();
+        self.stream();
+    }
+    // A foot box may straddle four chunks. Check every occupied voxel,
+    // including the saved sub-block offset, before restoring exact position.
+    fn safe_return(&self, [x, y, z]: [i64; 3], offset: [i32; 3], flight: bool) -> bool {
+        let a = &self.game.actor;
+        let extent = |i: usize, n: i32| i64::from((offset[i] + n - 1) / UNIT);
+        let mut cache = BTreeMap::new();
+        let mut supported = false;
+        for dx in 0..=extent(0, 2 * a.half) {
+            for dz in 0..=extent(2, 2 * a.half) {
+                for dy in -1..=extent(1, a.height) {
+                    let b = Block([x + dx, y + dy, z + dz]);
+                    if !self.bounds.contains(b) {
+                        return false;
+                    }
+                    let pos = b.into();
+                    let sections = cache
+                        .entry(pos)
+                        .or_insert_with(|| self.sections(pos, &self.columns(pos)));
+                    let (s, l) = b.split();
+                    if let Some(v) = sections.get(&s.0[1]).and_then(|section| section.get(l)) {
+                        if dy >= 0 {
+                            return false;
+                        }
+                        supported |= self.shapes.shape(v)
+                            == craftverse_engine::physics::Shape::Full
+                            && v.id.index() as usize != self.materials.liquid;
+                    }
+                }
+            }
+        }
+        flight || (supported && offset[1] == 0)
+    }
+    pub(super) fn travel(&mut self, id: StableId) -> Option<()> {
+        if self.dead() || self.instance == id || !self.game.travel.contains(&id) {
+            return None;
+        }
+        let target = self.destination(&id)?;
+        let old = Destination {
+            id: self.instance.clone(),
+            generator: self.generator,
+            bounds: self.bounds,
+            entry: self.spawn_point,
+        };
+        let last = self.journey.stops.get(&id).copied();
+        let preferred = last.map_or(target.entry, |(xyz, _, _)| Block(xyz));
+        self.change_instance(target);
+        let landing = last
+            .and_then(|(xyz, off, flight)| {
+                let a = &self.game.actor;
+                let body = Aabb::new(Block(xyz), off, [2 * a.half, a.height, 2 * a.half]).ok()?;
+                self.safe_return(xyz, off, flight).then_some((body, flight))
+            })
+            .or_else(|| {
+                let feet = self.safe_near(preferred, [0, 0])?;
+                Some((self.game.actor.body(feet)?, false))
+            });
+        let Some((body, flight)) = landing else {
+            self.change_instance(old);
+            return None;
+        };
+        let (base, off) = self.actor.body.origin();
+        self.journey
+            .stops
+            .insert(old.id, (base.0, off, self.flying));
+        self.journey.active = Some(id);
+        self.actor.body = body;
+        self.flying = flight;
+        self.grounded = !flight;
+        self.vertical = 0;
+        self.rebuild();
+        Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn go(p: &mut Play, id: &str) -> String {
+        p.command(p.epoch(), &serde_json::json!({"travel":id}).to_string())
+    }
+    #[test]
+    fn round_trip_persists_independent_edits_clock_and_pack() {
+        let mut p = Play::new(42, true);
+        let recipe = p.recipe();
+        let items = p.items();
+        for _ in 0..5 {
+            p.step(0., 0., 0., false, false, false);
+        }
+        let home = p.eye();
+        assert!(p.edit(0., -0.6, false, 0));
+        assert_eq!(go(&mut p, "craftverse:below"), "ok");
+        while p.stream() {}
+        p.step(0., 0., 0., false, false, false);
+        let below = p.eye();
+        assert!(p.edit(0., -0.8, false, 0));
+        assert_eq!(p.recipe(), recipe);
+        let mut q = Play::new(42, true);
+        let keys = p.take_regions();
+        assert_eq!(keys.len(), 2);
+        for k in keys {
+            let data = p.region(&k).unwrap();
+            assert!(q.restore_region(&k, &data));
+        }
+        assert!(q.restore_player(&p.player()));
+        assert!(q.restore_items(&p.items()));
+        assert_eq!(q.eye(), below);
+        assert_eq!(p.window.journal, q.window.journal);
+        assert_eq!(q.journey.elapsed(&q.instance), 1);
+        assert_eq!(go(&mut q, "craftverse:home"), "ok");
+        assert_eq!(q.eye(), home);
+        assert_eq!(q.journey.elapsed(&q.instance), 5);
+        assert_eq!(q.window.journal, p.away[&q.instance]);
+        assert_eq!(q.items(), items);
+        assert_eq!(go(&mut q, "craftverse:beyond"), "ok");
+        assert_eq!(go(&mut q, "craftverse:below"), "ok");
+        assert_eq!(q.eye(), below);
+    }
+    #[test]
+    fn rejected_destination_preserves_live_window() {
+        let mut p = Play::new(42, false);
+        let saved = (p.player(), p.items(), p.pressure());
+        let id: StableId = "craftverse:beyond".to_owned().try_into().unwrap();
+        let [x, y, z] = p.destination(&id).unwrap().entry.0;
+        let wall = Some(p.voxel(p.materials.build[0].1));
+        for dx in -4..=4 {
+            for dz in -4..=4 {
+                for dy in -4..=4 {
+                    let b = Block([x + dx, y + dy, z + dz]);
+                    p.away
+                        .entry(id.clone())
+                        .or_default()
+                        .entry(b.into())
+                        .or_default()
+                        .insert(b, wall);
+                }
+            }
+        }
+        assert_eq!(go(&mut p, id.as_str()), "rejected");
+        assert_eq!(go(&mut p, "unknown:missing"), "rejected");
+        assert_eq!((p.player(), p.items(), p.pressure()), saved);
+        assert!(p.pick(0., -0.6).is_some());
+    }
+}

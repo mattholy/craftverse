@@ -231,6 +231,9 @@ impl Play {
             for dz in (0..SIDE).step_by(step as usize) {
                 let (x, z) = (pos.0 * SIDE + dx, pos.1 * SIDE + dz);
                 let col = self.column_data(sampler.as_ref(), x + step / 2, z + step / 2);
+                if col[0] == i32::MIN {
+                    continue;
+                }
                 let top = i64::from(col[1]) + i64::from(col[3] >= 0);
                 low = low.min(top);
                 high = high.max(top + 1);
@@ -249,6 +252,10 @@ impl Play {
                     true,
                 );
             }
+        }
+        if out.is_empty() {
+            low = 0;
+            high = 0;
         }
         for part in self.landmarks(pos) {
             high = high.max(part.min[1] + part.size[1]);

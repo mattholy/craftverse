@@ -2,7 +2,7 @@ use super::*;
 use craftverse_engine::terrain::dimensions::{Dimension, Paint};
 impl Play {
     pub(super) fn sampler(&self) -> Option<Dimension<'_>> {
-        if !self.painted {
+        if !self.painted && self.instance == self.start_id {
             return None;
         }
         let spec = self
@@ -14,6 +14,24 @@ impl Play {
         self.catalog.sampler(spec, self.generator)
     }
     pub(super) fn column_data(&self, d: Option<&Dimension<'_>>, x: i64, z: i64) -> [i32; 5] {
+        if self.instance != self.start_id {
+            let d = d.unwrap();
+            let Some(s) = d.surface(x, z) else {
+                return [i32::MIN, i32::MIN, 0, -1, -1];
+            };
+            let h = s.at.0[1];
+            let top = s.biome.and_then(|b| b.paint.as_ref()).map_or_else(
+                || self.surface(s.material.unwrap()),
+                |p| self.materials.initial[&p.top],
+            );
+            return [
+                h as i32,
+                d.definition().lava_level.unwrap_or(h).max(h) as i32,
+                top as i32,
+                -1,
+                -1,
+            ];
+        }
         let c = self.generator.column(x, z);
         let paint = d
             .and_then(|d| d.ground(Block([x, c.height, z]), c).biome)
@@ -65,6 +83,19 @@ mod tests {
         }},
         {"manifest":src!("dune/manifest.json"),"digest":"dune","files":{"data/worldgen.json":src!("dune/data/worldgen.json"),"data/blocks/ripple.json":src!("dune/data/blocks/ripple.json")}}
         ]})
+    }
+    #[test]
+    fn alternate_root_can_travel_without_official_instances() {
+        let mut s = selection();
+        let mut p = Play::open(42, true, false, &s.to_string()).unwrap();
+        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:clouds"}"#), "ok");
+        assert_eq!(p.instance(), "shoal:clouds");
+        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:inlet"}"#), "ok");
+        let mut game: Value =
+            serde_json::from_str(s["packages"][0]["game"].as_str().unwrap()).unwrap();
+        game["travel"][1] = json!("shoal:missing");
+        s["packages"][0]["game"] = json!(game.to_string());
+        assert!(Play::open(42, true, false, &s.to_string()).is_none());
     }
     #[test]
     fn data_only_ground_changes_real_cells_and_rejects_invalid_bindings() {
@@ -156,6 +187,9 @@ fn fixed_biomes_generate_registered_layers() {
 impl Play {
     pub(super) fn fragments(&self, pos: ChunkPos) -> BTreeMap<Block, Option<Voxel>> {
         let mut cells = BTreeMap::new();
+        if self.instance != self.start_id {
+            return cells;
+        }
         let Some(d) = self.sampler() else {
             return cells;
         };

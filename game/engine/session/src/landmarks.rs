@@ -53,7 +53,7 @@ impl Game {
 }
 impl Play {
     pub(super) fn landmarks(&self, pos: ChunkPos) -> Vec<BoxPart> {
-        if pos == self.home || self.game.landmarks.is_empty() {
+        if self.instance != self.start_id || pos == self.home || self.game.landmarks.is_empty() {
             return vec![];
         }
         let x = pos.0 * SIDE + 8;

@@ -1,6 +1,7 @@
 {
   "start": "craftverse:starter",
   "template": "craftverse:standard",
+  "travel": ["craftverse:home", "craftverse:below", "craftverse:beyond"],
   "spawn": "land",
   "modes": ["creative", "survival"],
   "actor": { "half": 307, "height": 1843, "eye": 1659, "reach": 6 },

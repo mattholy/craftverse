@@ -3,10 +3,12 @@ import { shallowRef, ref } from 'vue'
 import type { Play } from './generated/gpu.js'
 import { t } from './i18n'
 
-const props = defineProps<{ host: Play }>()
+const props = defineProps<{ host: Play; label: (id: string) => string }>()
 const emit = defineEmits<{ change: [] }>()
 const epoch = props.host.epoch()
 interface MapData {
+  travel: string[]
+  ticks: number
   position: number[]
   instance: string
   tiles: [number | null, boolean][]
@@ -15,6 +17,15 @@ interface MapData {
   pinned: boolean
 }
 const view = shallowRef<MapData>()
+const refused = ref(false)
+function travel(id: string) {
+  refused.value = props.host.command(epoch, JSON.stringify({ travel: id })) !== 'ok'
+  if (!refused.value) {
+    full.value = false
+    refresh()
+    emit('change')
+  }
+}
 const full = ref(false)
 function refresh() {
   view.value = JSON.parse(props.host.command(epoch, '"atlas"'))
@@ -46,7 +57,20 @@ function pin() {
       </div>
       <div>
         <strong>{{ t('fieldMap.coords', { point: view.position.join(' · ') }) }}</strong>
-        <p>{{ view.instance }} · {{ t('fieldMap.visited', { count: view.visited }) }}</p>
+        <p>{{ label(view.instance) }} · {{ t('fieldMap.visited', { count: view.visited }) }}</p>
+        <template v-if="view.travel.length">
+          <p>{{ t('fieldMap.elapsed', { seconds: Math.floor(view.ticks / 60) }) }}</p>
+          <button
+            v-for="id in view.travel.filter((id) => id !== view?.instance)"
+            :key="id"
+            class="quiet"
+            :data-travel="id"
+            @click="travel(id)"
+          >
+            {{ t('fieldMap.travel', { name: label(id) }) }}
+          </button>
+          <p v-if="refused" role="alert">{{ t('fieldMap.refused') }}</p>
+        </template>
         <small>{{ t('fieldMap.legend') }}</small>
         <button class="quiet pin" @click="pin">
           {{ t(view.pinned ? 'fieldMap.remove' : 'fieldMap.add') }}
@@ -92,6 +116,10 @@ function pin() {
 .here {
   border-radius: 50%;
   outline: 2px solid white;
+}
+small {
+  display: block;
+  margin-top: 10px;
 }
 .sheet p {
   margin: 5px 0;

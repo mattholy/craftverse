@@ -1,5 +1,8 @@
 {
   "fieldMap": {
+    "travel": "Travel to {name}",
+    "elapsed": "Active time here · {seconds} s",
+    "refused": "No safe landing. You stayed in place.",
     "title": "Field map",
     "coords": "Position X · Y · Z　{point}",
     "visited": "Chunks explored · {count}",

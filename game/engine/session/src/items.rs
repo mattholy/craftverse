@@ -57,15 +57,19 @@ fn legacy_machine() -> Machine {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Drop {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    instance: Option<StableId>,
     position: [i64; 3],
     stack: Stack,
 }
 impl Drop {
-    fn nearby(&self, feet: [i64; 3]) -> bool {
-        self.position
-            .iter()
-            .zip(feet)
-            .all(|(a, b)| a.abs_diff(b) <= 2)
+    fn nearby(&self, feet: [i64; 3], instance: Option<&StableId>) -> bool {
+        self.instance.as_ref() == instance
+            && self
+                .position
+                .iter()
+                .zip(feet)
+                .all(|(a, b)| a.abs_diff(b) <= 2)
     }
 }
 
@@ -130,7 +134,12 @@ enum Action {
 }
 
 impl Items {
-    pub(super) fn revive(&mut self, r: &Rules, position: [i64; 3]) -> Option<()> {
+    pub(super) fn revive(
+        &mut self,
+        r: &Rules,
+        position: [i64; 3],
+        instance: Option<&StableId>,
+    ) -> Option<()> {
         let rule = &r.life.as_ref()?.respawn;
         let mut next = life::State::new(r)?;
         let old = self.workshop.life.as_mut()?;
@@ -148,7 +157,11 @@ impl Items {
                     break;
                 }
                 if let Some(stack) = slot.take() {
-                    self.workshop.ground.push(Drop { position, stack });
+                    self.workshop.ground.push(Drop {
+                        instance: instance.cloned(),
+                        position,
+                        stack,
+                    });
                 }
             }
         }
@@ -189,7 +202,13 @@ impl Items {
 
     // Mutate only the candidate. Invalid addresses, a failed exchange or a
     // partial craft output discard the entire candidate before publication.
-    fn apply(&mut self, action: Action, feet: [i64; 3], rules: &Rules) -> Option<()> {
+    fn apply(
+        &mut self,
+        action: Action,
+        feet: [i64; 3],
+        instance: Option<&StableId>,
+        rules: &Rules,
+    ) -> Option<()> {
         let old = self.workshop.kiln.clone();
         let book = &rules.catalog;
         match action {
@@ -257,13 +276,14 @@ impl Items {
                 }
                 let stack = self.slot(from)?.take()?;
                 self.workshop.ground.push(Drop {
+                    instance: instance.cloned(),
                     position: feet,
                     stack,
                 });
             }
             Action::Pickup(i) => {
                 let d = self.workshop.ground.get(i)?;
-                if !d.nearby(feet) {
+                if !d.nearby(feet, instance) {
                     return None;
                 }
                 let mut stack = Some(d.stack.clone());
@@ -287,7 +307,13 @@ impl Play {
         let Ok(items) = serde_json::from_str::<Items>(json) else {
             return false;
         };
-        if !items.valid(&self.rules) {
+        if !items.valid(&self.rules)
+            || items.workshop.ground.iter().any(|d| {
+                d.instance
+                    .as_ref()
+                    .is_some_and(|id| *id == self.start_id || !self.game.travel.contains(id))
+            })
+        {
             return false;
         }
         self.input.cancel();
@@ -310,7 +336,13 @@ impl Play {
             .ground
             .iter()
             .enumerate()
-            .filter_map(|(i, d)| d.nearby(feet).then_some(i))
+            .filter_map(|(i, d)| {
+                d.nearby(
+                    feet,
+                    (self.instance != self.start_id).then_some(&self.instance),
+                )
+                .then_some(i)
+            })
             .collect::<Vec<_>>();
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
@@ -335,7 +367,12 @@ impl Play {
         next.backpack
             .resize(next.backpack.len().max(self.rules.capacity), None);
         if next
-            .apply(action, self.actor.body.origin().0.0, &self.rules)
+            .apply(
+                action,
+                self.actor.body.origin().0.0,
+                (self.instance != self.start_id).then_some(&self.instance),
+                &self.rules,
+            )
             .is_none()
         {
             return false;

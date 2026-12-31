@@ -8,10 +8,11 @@ use craftverse_engine::{
 const RADIUS: u16 = 2;
 const COUNT: usize = (2 * RADIUS as usize + 1).pow(2);
 
+pub(super) type Journal = BTreeMap<ChunkPos, BTreeMap<Block, Cell>>;
 pub(super) struct Window {
     center: Option<ChunkPos>,
     jobs: Subscriptions,
-    pub(super) journal: BTreeMap<ChunkPos, BTreeMap<Block, Cell>>,
+    pub(super) journal: Journal,
 }
 
 impl Default for Window {
@@ -102,6 +103,9 @@ impl Play {
         for (i, col) in columns.as_chunks::<5>().0.iter().enumerate() {
             let x = pos.0 * SIDE + i as i64 / SIDE;
             let z = pos.1 * SIDE + i as i64 % SIDE;
+            if col[0] == i32::MIN {
+                continue;
+            }
             let height = i64::from(col[0]);
             for y in height - self.game.layers.depth..=i64::from(col[1]) {
                 let index = match height - y {

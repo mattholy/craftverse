@@ -53,6 +53,11 @@ function description(stack: Stack | null) {
     ? t('bag.stack', params)
     : t('bag.tool', { ...params, value: stack.durability })
 }
+function mapChanged() {
+  source.value = undefined
+  view.value = read()
+  emit('change')
+}
 function run(action: unknown) {
   blocked.value = props.host.command(epoch, JSON.stringify(action)) !== 'ok'
   source.value = undefined
@@ -116,7 +121,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
     </div>
     <small>{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
-    <FieldMap :host="host" @change="emit('change')" />
+    <FieldMap :host="host" :label="ui.dimension" @change="mapChanged" />
     <div class="layout">
       <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
         <div class="cells" :style="{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }">

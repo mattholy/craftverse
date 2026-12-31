@@ -23,5 +23,9 @@
     "depth": 6,
     "fillDepth": 1,
     "surfaces": []
-  }
+  },
+  "travel": [
+    "shoal:inlet",
+    "shoal:clouds"
+  ]
 }

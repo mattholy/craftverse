@@ -22,6 +22,7 @@ mod legacy;
 mod life;
 mod materials;
 mod respawn;
+mod travel;
 mod v12;
 pub mod view;
 mod window;
@@ -34,6 +35,12 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    seed: u64,
+    start_id: StableId,
+    start_spawn: Block,
+    start_generator: Generator,
+    journey: travel::Journey,
+    away: BTreeMap<StableId, window::Journal>,
     atlas: atlas::Atlas,
     game: Game,
     input: interaction::Input,
@@ -55,7 +62,7 @@ pub struct Play {
     painted: bool,
 
     loaded: BTreeSet<ChunkPos>,
-    dirty: BTreeSet<ChunkPos>,
+    dirty: BTreeSet<(StableId, ChunkPos)>,
     materials: materials::Materials,
     shapes: Shapes,
     actor: Actor,
@@ -85,6 +92,14 @@ impl Play {
     pub fn command(&mut self, epoch: u32, action: &str) -> String {
         if epoch == 0 || epoch != self.epoch {
             return "stale".into();
+        }
+        if let Ok(request) = serde_json::from_str::<travel::Request>(action) {
+            return if self.travel(request.travel).is_some() {
+                "ok"
+            } else {
+                "rejected"
+            }
+            .into();
         }
         if action == r#""atlas""# {
             return self.map_view();
@@ -180,7 +195,35 @@ impl Play {
         }
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
+        let mut journey = travel::Journey::default();
+        if !game.travel.is_empty() {
+            use craftverse_engine::terrain::dimensions::Algorithm;
+            if !game.travel.contains(&instance)
+                || game.travel.iter().collect::<BTreeSet<_>>().len() != game.travel.len()
+            {
+                return None;
+            }
+            for id in &game.travel {
+                if *id == instance {
+                    continue;
+                }
+                let s = template.instances.iter().find(|s| s.id == *id)?;
+                if !matches!(
+                    catalog.dimension(s.dimension.as_str())?.algorithm,
+                    Algorithm::Cavern | Algorithm::Islands
+                ) {
+                    return None;
+                }
+            }
+            journey.active = Some(instance.clone());
+        }
         let mut host = Self {
+            seed,
+            start_id: instance.clone(),
+            start_generator: generator,
+            start_spawn: feet,
+            journey,
+            away: Default::default(),
             painted,
             atlas: Default::default(),
             input: Default::default(),
@@ -298,7 +341,9 @@ impl Play {
             let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
             Action::Place(next, v)
         } else {
-            if y <= self.generator.column(x, z).height - self.game.layers.depth {
+            if y <= i64::from(self.column_data(self.sampler().as_ref(), x, z)[0])
+                - self.game.layers.depth
+            {
                 return false;
             }
             Action::Dig(hit.block)
@@ -326,7 +371,7 @@ impl Play {
             }
         }
         for (&block, change) in &commit.changes {
-            self.dirty.insert(block.into());
+            self.dirty.insert((self.instance.clone(), block.into()));
             self.window
                 .journal
                 .entry(block.into())
@@ -353,6 +398,7 @@ impl Play {
         {
             return false;
         }
+        self.journey.tick(&self.instance);
         self.input.advance();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if toggle && self.creative {

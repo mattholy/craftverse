@@ -5,7 +5,10 @@ use craftverse_engine::physics::Shape;
 
 impl Play {
     fn safe_spawn(&self, offset: [i64; 2]) -> Option<Block> {
-        let [x, y, z] = self.spawn_point.0;
+        self.safe_near(self.spawn_point, offset)
+    }
+    pub(super) fn safe_near(&self, center: Block, offset: [i64; 2]) -> Option<Block> {
+        let [x, y, z] = center.0;
         let mut cache = BTreeMap::new();
         let mut cell = |block: Block| {
             let pos = ChunkPos::from(block);
@@ -47,7 +50,11 @@ impl Play {
         let spawn = self.safe_spawn(rule.offset)?;
         let body = self.game.actor.body(spawn)?;
         let feet = self.actor.body.origin().0.0;
-        self.items.revive(&self.rules, feet)?;
+        self.items.revive(
+            &self.rules,
+            feet,
+            (self.instance != self.start_id).then_some(&self.instance),
+        )?;
         self.input.cancel();
         self.actor.body = body;
         self.explore();

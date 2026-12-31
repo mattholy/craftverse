@@ -1,5 +1,8 @@
 {
   "fieldMap": {
+    "travel": "前往{name}",
+    "elapsed": "本区活动时间 {seconds} 秒",
+    "refused": "找不到安全落点，已留在原地。",
     "title": "探索地图",
     "coords": "位置 X · Y · Z　{point}",
     "visited": "已探索 {count} 个区块",

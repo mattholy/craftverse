@@ -1,4 +1,7 @@
 {
+  "dimension_home": "Overworld",
+  "dimension_below": "Ember Depths",
+  "dimension_beyond": "Sky Frontier",
   "item_grass": "Grass",
   "item_rock": "Rock",
   "item_soil": "Soil",

@@ -80,6 +80,7 @@ export function packageView(
   const pins =
     selected ?? profile.packages.map((p) => ({ id: JSON.parse(p.manifest).id, digest: p.digest }))
   const names = new Map<string, () => string>()
+  const dimensions = new Map<string, () => string>()
   const effects = new Map<string, () => string>()
   const hints: Record<string, () => string> = Object.create(null)
   let raw = ''
@@ -90,6 +91,7 @@ export function packageView(
     if (!p) throw new Error('cv:dependency')
     const local = localizedLabels(JSON.parse(p.zh ?? '{}'), JSON.parse(p.en ?? '{}'))
     for (const [key, text] of Object.entries(local)) {
+      if (key.startsWith('dimension_')) dimensions.set(id + ':' + key.slice(10), text)
       if (key.startsWith('effect_')) effects.set(id + ':' + key.slice(7), text)
       if (key.startsWith('item_')) names.set(id + ':' + key.slice(5), text)
       if (key.startsWith('hint_')) hints[id + ':' + key] = text
@@ -106,6 +108,7 @@ export function packageView(
     labels,
     hints,
     theme,
+    dimension: (id: string) => dimensions.get(id)?.() ?? id,
     effect: (id: string) => effects.get(id)?.() ?? id,
     name: (id: string) => names.get(id)?.() ?? t('bag.unknown', { id }),
   }

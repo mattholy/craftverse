@@ -116,6 +116,7 @@ export function createUi(trail: boolean, pack: ReturnType<typeof presentation> |
           ),
         }
       : undefined,
+    dimension: pack?.dimension ?? ((id: string) => id),
     effect: pack?.effect ?? ((id: string) => id),
     name: pack?.name ?? ((id: string) => t('bag.unknown', { id })),
     slotLabel: (index: number) => pack?.labels[`slot_${index + 1}`]?.() ?? t('bag.input'),

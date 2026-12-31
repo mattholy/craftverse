@@ -1,4 +1,6 @@
 {
+  "dimension_inlet": "Inlet",
+  "dimension_clouds": "Clouds",
   "item_salt": "Salt",
   "item_salt_brick": "Salt brick",
   "item_wrap": "Wrapper",
