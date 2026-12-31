@@ -12,6 +12,7 @@ import {
   read,
 } from './storage'
 import { catalog } from './catalog'
+import { setTrail } from './ui/worldTrail'
 export interface World {
   id: string
   name: string
@@ -213,6 +214,11 @@ export async function removeWorld(world: World, revision?: number) {
     const { dir, save } = await readWorld(world)
     if (save.revision !== revision) throw new Error('cv:worldChanged')
     let incomplete = !(await deleteSave(dir, world))
+    try {
+      setTrail(world.id, false)
+    } catch {
+      incomplete = true
+    }
     // A list refresh also rebuilds the index if IndexedDB becomes unavailable.
     await forget().catch(() => {
       incomplete = true

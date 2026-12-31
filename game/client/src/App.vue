@@ -36,7 +36,7 @@ function updateSettings(next: typeof settings.value) {
   Object.assign(settings.value, next)
 }
 const screen = ref<'home' | 'settings' | 'identity' | 'single' | 'multi'>('home')
-const category = ref<'mods' | 'access' | 'language'>()
+const category = ref<'access' | 'language'>()
 function options(section?: typeof category.value) {
   category.value = section
   screen.value = 'settings'
@@ -245,7 +245,6 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
             <small v-if="waiting && blocked" role="alert">{{ t('app.busy') }}</small>
             <button @click="screen = 'single'">{{ t('menu.local') }}</button>
             <button @click="screen = 'multi'">{{ t('menu.multi') }}</button>
-            <button @click="options('mods')">{{ t('settings.mods') }}</button>
             <button
               class="identity-link"
               :aria-label="characters ? t('identity.manage', { count: characters }) : undefined"

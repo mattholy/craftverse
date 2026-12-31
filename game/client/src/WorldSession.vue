@@ -11,6 +11,7 @@ import type { PackAction } from './packActions'
 import { FrameStats } from './frameStats'
 import { controls as controlKeys, scales, shortcuts, valid, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
+import { trailEnabled } from './ui/worldTrail'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
 import { createUi, type View } from './ui/host'
@@ -189,13 +190,17 @@ let extra: PackAction[] = []
 let pack: ReturnType<typeof presentation>
 const caption = ref<'wind' | 'place' | 'step'>()
 let hideCaption = 0
-function configure(settings: Settings) {
-  host?.set_distance(settings.distance)
-  host?.set_budget(settings.budget)
-  const next = createUi(settings.trail, pack, host?.portable_storage())
+function configureUi() {
+  const next = createUi(trailEnabled(props.world.id), pack, host?.portable_storage())
   ui?.registry.clear()
   ui = next
   hud = ui.registry.list('hud')
+}
+
+function configure(settings: Settings) {
+  host?.set_distance(settings.distance)
+  host?.set_budget(settings.budget)
+  configureUi()
   theme = selectedTheme(settings.theme, pack.theme)
   if (theme.rejected.length) throw new Error('cv:uiInvalid')
   sound?.stop()
@@ -211,7 +216,6 @@ function applySettings(value: Settings) {
   const previous = props.settings
   if (previous.fps !== value.fps) showStats.value = value.fps
   if (
-    previous.trail !== value.trail ||
     previous.theme !== value.theme ||
     previous.cues !== value.cues ||
     previous.volume !== value.volume
@@ -853,6 +857,8 @@ onBeforeUnmount(() => {
       v-if="configuring"
       :settings="settings"
       :actions="extra"
+      :world="world"
+      @trail-change="configureUi"
       :horizon="horizon"
       @change="applySettings"
       @inspect="emit('inspect', $event)"

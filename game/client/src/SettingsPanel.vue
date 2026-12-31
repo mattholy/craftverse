@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted, watch } from 'vue'
 import { applyLocale, t, type Message } from './i18n'
+import WorldContent from './WorldContent.vue'
+import type { World } from './worlds'
 import type { PackAction } from './packActions'
 import {
   distances,
@@ -14,15 +16,19 @@ import {
 } from './settings'
 const props = defineProps<{
   settings: Settings
-  initial?: Category
+  initial?: 'access' | 'language'
+  world?: World
   horizon?: { requested: number; actual: number; budget: number }
   actions?: PackAction[]
 }>()
-const categories = ['video', 'input', 'interface', 'access', 'language', 'mods'] as const
-type Category = (typeof categories)[number]
+const categories = ['video', 'input', 'interface', 'access', 'language'] as const
+const worldCategories = ['mods', 'textures'] as const
+type Category = (typeof categories)[number] | (typeof worldCategories)[number]
+const targetId = ref('')
 const emit = defineEmits<{
   change: [settings: Settings]
   close: []
+  trailChange: []
   inspect: [event: MouseEvent]
 }>()
 const section = ref<Category | undefined>(props.initial)
@@ -96,7 +102,13 @@ watch(
         {{ t(`settings.${group}`) }}
       </button>
       <button type="button" @click="emit('inspect', $event)">{{ t('app.diagnostics') }}</button>
-      <button type="button" @click="draft = copy(defaults)">{{ t('settings.reset') }}</button>
+      <button type="button" class="reset" @click="draft = copy(defaults)">
+        {{ t('settings.reset') }}
+      </button>
+      <h3>{{ t('settings.worldContent') }}</h3>
+      <button type="button" v-for="group in worldCategories" :key="group" @click="show(group)">
+        {{ t(`settings.${group}`) }}
+      </button>
     </div>
     <div v-else-if="section === 'input'" class="bindings">
       <label v-for="k in controls" :key="k"
@@ -194,9 +206,13 @@ watch(
         </select>
       </label>
     </div>
-    <div v-else-if="section === 'mods'" class="bindings">
-      <label>{{ t('settings.trail') }}<input v-model="draft.trail" type="checkbox" /></label>
-    </div>
+    <WorldContent
+      v-else
+      v-model="targetId"
+      :section="section"
+      :world="world"
+      @trail-change="emit('trailChange')"
+    />
     <template v-if="section === 'input' && actions?.length">
       <h3>{{ t('settings.bindings') }}</h3>
       <div class="bindings" v-for="a in actions" :key="a.id">
@@ -235,6 +251,20 @@ watch(
 }
 .categories {
   margin-top: calc(8dvh / var(--menu-scale));
+}
+.categories h3,
+.categories .reset {
+  grid-column: 1 / -1;
+}
+.categories .reset {
+  width: var(--menu-width);
+  max-width: 100%;
+  justify-self: center;
+}
+.categories h3 {
+  margin: calc(10 * var(--unit)) 0 calc(2 * var(--unit));
+  font-size: calc(9 * var(--unit));
+  font-weight: 400;
 }
 .config button[aria-pressed='true'] {
   outline: 2px solid white;

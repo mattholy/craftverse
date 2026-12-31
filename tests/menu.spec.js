@@ -252,7 +252,9 @@ test('title actions, options and unavailable commands stay on their own screens'
 }) => {
   await page.goto('./')
   const button = (name) => page.getByRole('button', { name, exact: true })
-  await expect(page.locator('.home')).not.toContainText(/Realms|环境检测|新建世界|实验室/)
+  await expect(page.locator('.home')).not.toContainText(
+    /Realms|环境检测|新建世界|实验室|模组|材质包/,
+  )
   for (const name of ['好友列表', '退出游戏']) {
     await button(name).click()
     await expect(page.getByRole('dialog')).toContainText(name === '退出游戏' ? '关闭' : '尚未实现')
@@ -264,8 +266,17 @@ test('title actions, options and unavailable commands stay on their own screens'
   await expect(page.getByRole('dialog')).toContainText('尚未实现')
   await page.getByRole('dialog').getByRole('button').click()
   await button('返回').click()
-  await button('模组').click()
-  await expect(page.getByLabel(/行囊助手/)).toBeVisible()
+  await button('选项…').click()
+  const mods = button('模组')
+  const textures = button('材质包')
+  await expect(textures).toBeVisible()
+  expect((await mods.boundingBox()).y).toBe((await textures.boundingBox()).y)
+  for (const entry of [mods, textures]) {
+    await entry.click()
+    await expect(page.locator('.world-content')).toContainText('创建一个本地世界')
+    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    await button('完成').click()
+  }
   await button('完成').click()
   await button('辅助功能').click()
   await expect(page.getByLabel('减少动态效果')).toBeVisible()
@@ -288,7 +299,12 @@ test('title actions, options and unavailable commands stay on their own screens'
   await button('English').click()
   await button('Done').click()
   await page.reload()
-  await expect(button('Options…')).toBeVisible()
+  await button('Options…').click()
+  await expect(button('Mods')).toBeVisible()
+  await button('Texture Packs').click()
+  await expect(page.locator('.world-content')).toContainText('selected world')
+  await button('Done').click()
+  await button('Done').click()
   await button('Language').click()
   await button('Browser default').click()
   await button('完成').click()

@@ -14,7 +14,6 @@ export const defaults = {
   inventory: 'KeyE',
   jump: 'Space',
   bindings: {} as Record<string, { key: string; pad: string }>,
-  trail: false,
   theme: 'default' as 'default' | 'pine',
   forward: 'KeyW',
   left: 'KeyA',
@@ -74,7 +73,6 @@ export function valid(s: Settings, active: string[] = []) {
     [75, 100, 125, 150].includes(s.scale) &&
     [s.reduce, s.cues, s.mouse].every((v) => typeof v === 'boolean') &&
     keys.every((k) => !Object.hasOwn(shortcuts, k)) &&
-    typeof s.trail === 'boolean' &&
     (s.theme === 'default' || s.theme === 'pine') &&
     controls.every(
       (key) =>
