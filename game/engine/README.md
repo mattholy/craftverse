@@ -84,7 +84,9 @@
 
 ### 方块状态
 
-宿主可为已注册的方块调用 `register_states`，传入允许的状态组合数组，例如 `[{"facing":"north","brightness":0}]`。朝向可取 north、east、south、west、up、down，亮度为 0–15 的整数。`load_state` 只接受该方块已登记的组合。状态列表独立于 SDK 草案 1，原始方块 JSON 仍只包含 ID 和名称。
+[方块定义](../../mod_sdk/README.md#方块定义与静态检查)通过 `packs::Active` 一次性校验并冻结在世界的注册表。每种方块的 `BlockDefinition` 包含模型、颜色、材质队列、碰撞、初始属性和允许的属性组合。用 `Palette::resolve_block` 将带完整 ID 和属性表的 `StateRef` 解析为当前编号、定义与发光值。缺失槽、仅登记名称的方块和未声明的组合返回 `None`。注册和状态往返用 `cargo test --locked -p craftverse-content --test blocks` 复验，接入实际挖放和地表存档仍在迁移中。
+
+旧原型保留单独的状态表。宿主仅可为没有 `definition` 的旧草案方块调用 `register_states`，传入允许的状态组合数组，例如 `[{"facing":"north","brightness":0}]`。朝向可取 north、east、south、west、up、down，亮度为 0–15 的整数。`load_state` 只接受该方块已登记的组合。此表用于旧版朝向与亮度探针，不能覆盖包内定义。
 
 ### 跨包标签
 

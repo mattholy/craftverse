@@ -2,6 +2,10 @@
 
 [清单](manifest.json) 的包 ID 为 `craftverse`。目标是让官方内容与第三方 Mod 使用同一套公开接口。当前 [初始物资](starter.json)、[合成](recipes.json)、[砖窑](kiln.json) 与[界面](ui.json) 随构建提供，尚未统一通过包加载器。它们是原型数据，外部作者可用的格式见 [Mod SDK](../../mod_sdk/README.md)。
 
+## 方块目录
+
+`official_package` 将 `data/blocks/` 下的 11 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。当前可玩原型仍使用旧地表映射，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
+
 ## 世界模板与群系
 
 [官方配方](world.json) 通过与外部数据包相同的 `Catalog::freeze` 接口注册。配方 v1 和地形生成器 v12 使用不同的版本号。以下命令在仓库根目录运行，只依赖仓库内的公开文件。

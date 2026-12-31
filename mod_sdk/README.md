@@ -12,7 +12,7 @@
 
 | 范围 | 可验证的行为 | 限制 |
 | --- | --- | --- |
-| 清单 1、纯数据方块草案 1 | [风鸣砖](examples/wind-brick/data/blocks/wind_brick.json) 由 `workshop` 0.1.0 声明。文件名、命名空间、ID 和名称可静态校验。 | 当前只有 `id` 和 `name`。登记成功不代表能在游戏中选择、放置或触发信号。 |
+| 清单 1、纯数据方块草案 1 | [风鸣砖](examples/wind-brick/data/blocks/wind_brick.json) 由 `workshop` 0.1.0 声明。文件名、命名空间、ID 和名称可静态校验。 | 原示例只有 `id` 和 `name`。可选 `definition` 见海盐砖示例。登记成功不代表能在游戏中选择、放置或触发信号。 |
 | UI 1、主题 1 | `trail` 1.0.0 和 `pine` 1.0.0 可独立校验。内置副本可在设置中启用。 | 宿主决定可见数据、操作、面板替换和停用。复制示例不会继承授权。 |
 | 实验性 Mod ABI 1 | 钟示例覆盖受限信号、调度与私有状态接口。 | 不能修改任意方块或运行浏览器脚本。浏览器引擎 ABI 与 Mod ABI 分别升级。 |
 | 世界、物品与工坊 | 引擎已有世界配方注册测试，游戏可体验内置工坊。 | 还没有可供作者完整替换玩法的安装入口。内置物品、配方、设备和地标数据不构成已发布的文件格式。 |
@@ -57,47 +57,30 @@
 
 例如 `coast:salt_brick` 对应 `data/blocks/salt_brick.json`。这个最小示例只定义方块身份和名称。它不包含纹理、发光或信号逻辑。
 
-## 静态检查
+## 方块定义与静态检查
 
-发行样本解压后也可在 SDK 根目录执行 `python3 validate.py examples/wind-brick`。
-
-需要 Python 3 和支持 Draft 2020-12 的 jsonschema 4.18+。如未安装，可在虚拟环境中执行 `python3 -m pip install 'jsonschema>=4.18,<5'`。在 SDK 根目录运行以下命令，将第一行的 `examples/wind-brick` 换成 `my-mod` 即可检查自己的副本。
+用 Python 3 和 jsonschema 4.18+。如未安装，可在虚拟环境中执行 `python3 -m pip install 'jsonschema>=4.18,<5'`。在独立 SDK 根目录运行以下命令，把示例目录换成自己的副本即可检查新包。
 
 ```sh
-python3 - examples/wind-brick <<'PY'
-import json, sys
-from pathlib import Path
-from jsonschema import ValidationError, validate
-
-def read(path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        sys.exit(f"{path}: {error}")
-
-def checked(path, schema):
-    data = read(path)
-    try:
-        validate(data, read(Path("schemas") / schema))
-    except ValidationError as error:
-        sys.exit(f"{path} {error.json_path}: {error.message}")
-    return data
-
-root = Path(sys.argv[1])
-manifest = checked(root / "manifest.json", "manifest.schema.json")
-blocks = sorted((root / "data/blocks").glob("*.json"))
-if not blocks:
-    sys.exit("未找到方块定义")
-for path in blocks:
-    block = checked(path, "block.schema.json")
-    expected = f"{manifest['id']}:{path.stem}"
-    if block["id"] != expected:
-        sys.exit(f"{path} 的方块 ID 应为 {expected}")
-print(f"通过静态检查：{manifest['id']}，{len(blocks)} 个方块")
-PY
+python3 validate.py examples/wind-brick
+python3 validate.py examples/salt-brick
 ```
 
-原示例应输出 `通过静态检查：workshop，1 个方块`。检查范围仅包含清单、方块字段和 ID 对应关系。它不会执行包内代码，也不能验证游戏效果。
+[风鸣砖](examples/wind-brick/manifest.json) 只登记身份与名称。[海盐砖](examples/salt-brick/data/blocks/salt_brick.json) 在同一文件中增加可选的 `definition`。只有提供完整定义的方块才有可解析的放置状态。旧版校验器可能不认识该字段。下面是当前实验性契约，清单格式仍为 1。
+
+| 字段 | 取值与约束 |
+| --- | --- |
+| `model`、`color` | 模型为 `cube`，颜色是 RGB 三个 0–255 整数字面量。 |
+| `queue` | 不透明 `opaque`、裁剪 `cutout` 或半透明 `translucent`。 |
+| `collision` | 整块 `full` 或无碰撞 `empty`。独立于材质队列。 |
+| `initial` | 完整的初始属性组合，必须恰好匹配一条状态记录。 |
+| `states` | 1–256 条。每条含 `properties` 属性表与 `brightness` 发光值，发光值为 0–15 整数字面量。属性组合不能重复。 |
+
+每条记录与初始状态使用相同的属性键，最多 8 个。无属性时用空对象。键以小写英文字母开头，键和值均为 1–32 个小写英文字母、数字或下划线组成的字符串。`facing` 限 `north`、`east`、`south`、`west`、`up`、`down`。只接受显式列出的组合。状态以完整方块 ID 和属性表标识，亮度从定义派生。
+
+例如海盐砖的 `{"facing":"east","finish":"polished"}` 发光值为 6。复制示例，把初始属性改成这组值，校验应通过。再把朝向改成 `north` 并保留 `polished`，校验应拒绝，因为该组合没有声明。改变属性顺序不改变含义。
+
+`validate.py` 在 Schema 之外检查文件名、命名空间、属性集合、初始引用和重复组合。成功时退出码为 0 并打印包 ID 与方块数。失败时退出码为 1，标准错误输出含 `code` 的 JSON，字段结构错误还会标出 `field`。静态校验不会运行包内代码，也不会把方块加入可玩世界。当前尚未开放自行安装和放置新包方块的入口。
 
 ## 实验性 Mod ABI 1
 

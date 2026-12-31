@@ -14,6 +14,10 @@ fn loads_public_wind_brick_and_keeps_the_first_registration() {
     let mut registry = Registry::default();
     registry.register(PACK, &[BRICK]).unwrap();
     assert_eq!(registry.manifest("workshop").unwrap().version, "0.1.0");
+    let (palette, _) = registry.palette(&[]).unwrap();
+    let draft = serde_json::from_str(r#"{"id":"workshop:wind_brick","properties":{}}"#).unwrap();
+    assert!(palette.id("workshop:wind_brick").is_some());
+    assert!(palette.resolve_block(&draft).is_none());
     let duplicate = Source {
         path: "other/manifest.json",
         ..PACK

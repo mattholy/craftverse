@@ -1,11 +1,42 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Craftverse 纯数据方块草案 1",
+  "title": "Craftverse 方块草案 1 与可选的方块定义",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name"],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$", "description": "包 ID 与方块本地名称用冒号分隔。" },
-    "name": { "type": "string", "minLength": 1, "description": "方块的显示名称。" }
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*(?![\\s\\S])", "description": "包 ID 与方块本地名称用冒号分隔。" },
+    "name": { "type": "string", "minLength": 1, "description": "方块的显示名称。" },
+    "definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "color", "queue", "collision", "initial", "states"],
+      "properties": {
+        "model": { "const": "cube" },
+        "color": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 0, "maximum": 255 } },
+        "queue": { "enum": ["opaque", "cutout", "translucent"] },
+        "collision": { "enum": ["full", "empty"] },
+        "initial": { "$ref": "#/$defs/properties" },
+        "states": { "type": "array", "minItems": 1, "maxItems": 256, "uniqueItems": true, "items": { "$ref": "#/$defs/state" } }
+      }
+    }
+  },
+  "$defs": {
+    "properties": {
+      "type": "object",
+      "maxProperties": 8,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])" },
+      "properties": { "facing": { "enum": ["north", "east", "south", "west", "up", "down"] } },
+      "additionalProperties": { "type": "string", "pattern": "^[a-z0-9_]{1,32}(?![\\s\\S])" }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["properties", "brightness"],
+      "properties": {
+        "properties": { "$ref": "#/$defs/properties" },
+        "brightness": { "type": "integer", "minimum": 0, "maximum": 15 }
+      }
+    }
   }
 }

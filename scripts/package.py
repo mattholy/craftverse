@@ -25,6 +25,27 @@ def run(*args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
 
 
+def check_block_cases(sdk_dir):
+    # Exercise the shipped validator against the same fixtures as the Rust loader.
+    scratch = sdk_dir.parent / "example copy"
+    shutil.copytree(sdk_dir / "examples/salt-brick", scratch)
+    block = scratch / "data/blocks/salt_brick.json"
+    original = block.read_text(encoding="utf-8")
+    for expected, pointer, replacement in json.loads((root / "tests/fixtures/block-cases.json").read_text()):
+        sample = json.loads(original)
+        target = sample
+        *parents, key = pointer.lstrip("/").split("/")
+        for name in parents:
+            target = target[int(name) if isinstance(target, list) else name]
+        target[int(key) if isinstance(target, list) else key] = replacement
+        block.write_text(json.dumps(sample), encoding="utf-8")
+        result = subprocess.run([sys.executable, "validate.py", scratch], cwd=sdk_dir,
+                                capture_output=True, text=True)
+        assert result.returncode == (0 if expected == "valid" else 1), (pointer, result)
+        if expected == "invalid":
+            assert json.loads(result.stderr)["ok"] is False
+
+
 with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     stage = Path(tmp) / "stage"
     stage.mkdir()
@@ -36,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
         (stage / "examples/bell").mkdir()
         for entry in ["manifest.json", "main.wat"]:
             shutil.copy(root / "mod_sdk/examples/bell" / entry, stage / "examples/bell")
-        for entry in ["schemas", "examples/wind-brick", "examples/trail", "examples/pine"]:
+        for entry in ["schemas", "examples/wind-brick", "examples/salt-brick", "examples/trail", "examples/pine"]:
             for path in (root / "mod_sdk" / entry).rglob("*.json"):
                 output = stage / path.relative_to(root / "mod_sdk")
                 output.parent.mkdir(parents=True, exist_ok=True)
@@ -55,7 +76,9 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
         assert (unpacked / "AGENTS.md").is_file()
         for entry in ["manifest.json", "main.wat"]:
             assert (unpacked / "examples/bell" / entry).read_bytes() == (root / "mod_sdk/examples/bell" / entry).read_bytes()
-        subprocess.run([sys.executable, "validate.py", "examples/wind-brick"], cwd=unpacked, check=True)
+        for example in ("wind-brick", "salt-brick"):
+            subprocess.run([sys.executable, "validate.py", "examples/" + example], cwd=unpacked, check=True)
+        check_block_cases(unpacked)
         for example in ("trail", "pine"):
             result = run(sys.executable, "validate_ui.py", "examples/" + example, cwd=unpacked)
             assert json.loads(result) == {"ok": True, "id": example}

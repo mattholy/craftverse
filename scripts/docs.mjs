@@ -9,10 +9,8 @@ import GithubSlugger from 'github-slugger'
 const read = (file) => readFileSync(file, 'utf8')
 const json = (file) => JSON.parse(read(file))
 const ajv = new Ajv()
-const manifest = json('mod_sdk/examples/wind-brick/manifest.json')
 const validManifest = ajv.compile(json('mod_sdk/schemas/manifest.schema.json'))
 const validBlock = ajv.compile(json('mod_sdk/schemas/block.schema.json'))
-assert(validManifest(manifest), ajv.errorsText(validManifest.errors))
 assert(
   validManifest(json('mod_sdk/examples/bell/manifest.json')),
   ajv.errorsText(validManifest.errors),
@@ -40,23 +38,25 @@ for (const [group, cases] of Object.entries(samples)) {
   for (const item of cases)
     assert.equal(validManifest(item), group === 'valid', JSON.stringify(item))
 }
-function checkBlock(file, block) {
+function checkBlock(file, block, owner) {
   assert(validBlock(block), ajv.errorsText(validBlock.errors))
-  assert.equal(
-    block.id,
-    manifest.id + ':' + basename(file, '.json'),
-    'namespace or filename mismatch',
-  )
+  assert.equal(block.id, owner + ':' + basename(file, '.json'), 'namespace or filename mismatch')
 }
-const blocks = globSync('mod_sdk/examples/wind-brick/data/blocks/*.json')
-assert(blocks.length)
-for (const file of blocks) {
-  const block = json(file)
-  checkBlock(file, block)
-  assert.throws(
-    () => checkBlock(file, { ...block, id: 'wrong:' + basename(file, '.json') }),
-    /namespace/,
-  )
+let blockCount = 0
+for (const root of ['mod_sdk/examples/wind-brick', 'mod_sdk/examples/salt-brick', 'game/content']) {
+  const pack = json(root + '/manifest.json')
+  assert(validManifest(pack), ajv.errorsText(validManifest.errors))
+  const blocks = globSync(root + '/data/blocks/*.json')
+  assert(blocks.length)
+  for (const file of blocks) {
+    const block = json(file)
+    checkBlock(file, block, pack.id)
+    assert.throws(
+      () => checkBlock(file, { ...block, id: 'wrong:' + basename(file, '.json') }, pack.id),
+      /namespace/,
+    )
+    blockCount++
+  }
 }
 
 const docs = globSync('**/*.md', {
@@ -105,6 +105,6 @@ console.log(
     ' Markdown files, ' +
     links.length +
     ' links, ' +
-    blocks.length +
+    blockCount +
     ' blocks; negative namespace rejected',
 )

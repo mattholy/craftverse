@@ -80,7 +80,13 @@ assert.deepEqual(mods.native, [
 ])
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)
-const [spawn, ...injections] = atlas.native.slice(99)
+const [spawn, ...injections] = atlas.native.slice(99, 99 + 1 + 136)
+const blockStates = atlas.native.slice(99 + 1 + 136)
+assert.equal(blockStates.length, 64)
+assert(blockStates.every(([tag]) => tag === 'block'))
+const salt = blockStates.filter((row) => JSON.parse(row[2]).id === 'coast:salt_brick')
+assert.deepEqual(salt.map((row) => Number(row[3])).sort(), [0, 0, 6])
+console.log('Native and WASM agree on 64 official and external block states')
 assert.deepEqual(spawn.slice(0, 5), ['spawn', 'trail:ridge', '-7200', '58', '-16000'])
 assert.deepEqual(
   JSON.parse(spawn[5]).packages.map((p) => p.id),

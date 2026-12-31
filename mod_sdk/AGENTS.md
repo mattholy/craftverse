@@ -2,7 +2,7 @@
 
 本文件所在目录为 SDK 根目录。单独拿到此目录也可以完成纯数据示例。
 
-1. 阅读同目录 README.md。用 schemas/ 下的 JSON Schema 确认字段和取值，用 examples/wind-brick/ 确认目录结构。
+1. 阅读同目录 README.md。用 schemas/ 下的 JSON Schema 确认字段和取值，用 examples/wind-brick/ 确认最小目录结构。需要模型、碰撞、属性组合或发光时参考 examples/salt-brick/，用 validate.py 同时校验 Schema 和状态引用。
 2. 根据用户需求选择独立输出目录。若已存在，先检查内容。保留 SDK 的原始示例；在新目录中修改副本。
 3. 修改 manifest.json 的 id、name 和版本，并同步更新方块 ID 的命名空间及文件名。保持已发布内容的稳定 ID，除非用户要求迁移。
 4. 只使用草案中有定义的字段。若需求需要事件、WASM 或其他未定义接口，列出缺失能力，说明已完成的部分。不要自行发明接口或改变 Schema 来让作品通过校验。

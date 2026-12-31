@@ -1,0 +1,36 @@
+[
+  ["valid", "/definition/queue", "cutout"],
+  ["valid", "/definition/collision", "empty"],
+  ["valid", "/definition/states/2/brightness", 15],
+  ["valid", "/definition/initial", { "finish": "polished", "facing": "east" }],
+  ["invalid", "/id", "other:salt_brick"],
+  ["invalid", "/id", "coast:another"],
+  ["invalid", "/definition", null],
+  ["invalid", "/definition/collision", "partial"],
+  ["invalid", "/definition/color", [0, 0, 256]],
+  ["invalid", "/definition/queue", "dynamic"],
+  ["invalid", "/definition/model", "external"],
+  ["invalid", "/definition/initial", { "facing": "north", "finish": "polished" }],
+  ["invalid", "/definition/states", []],
+  ["invalid", "/definition/states/0/brightness", 16],
+  ["invalid", "/definition/states/0/brightness", 1.5],
+  ["invalid", "/definition/states/1/properties/facing", "sideways"],
+  ["invalid", "/definition/states/2/properties", { "facing": "up" }],
+  ["invalid", "/definition/states/2/properties", { "finish": "raw", "facing": "north" }],
+  ["invalid", "/definition/states/2/properties/finish", "not allowed"],
+  [
+    "invalid",
+    "/definition/states/2",
+    { "properties": { "finish": "polished", "facing": "east" }, "brightness": 0, "script": "run" }
+  ],
+  ["invalid", "/definition/model", { "cube": null }],
+  ["invalid", "/definition/queue", { "opaque": null }],
+  ["invalid", "/definition/states/2", [{ "facing": "east", "finish": "polished" }, 6]],
+  ["invalid", "/definition/states/2/properties/finish", "salt\n"],
+  ["invalid", "/definition/collision", { "full": null }],
+  [
+    "invalid",
+    "/definition/initial",
+    { "a": "a", "b": "a", "c": "a", "d": "a", "e": "a", "f": "a", "g": "a", "h": "a", "i": "a" }
+  ]
+]

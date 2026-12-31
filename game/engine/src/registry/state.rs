@@ -49,7 +49,7 @@ impl Registry {
     ) -> Result<(), RegistrationError> {
         let error = |message: &str| RegistrationError::new(source.path, format!("{id}: {message}"));
         let block = self.block(id).ok_or_else(|| error("unknown block"))?;
-        if self.states.contains_key(id) {
+        if block.definition.is_some() || self.states.contains_key(id) {
             return Err(error("states already registered"));
         }
         let entries: Vec<BlockState> = source.parse()?;

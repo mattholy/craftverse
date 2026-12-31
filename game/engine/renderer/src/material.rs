@@ -10,17 +10,7 @@ use wasm_bindgen::prelude::*;
 /// Every tile in the lab is one layer of the texture array.
 pub const TILE: u32 = 8;
 
-/// Render queue of a material. Queues draw in declaration order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Kind {
-    Opaque,
-    Cutout,
-    Translucent,
-}
-
-impl Kind {
-    pub const ALL: [Self; 3] = [Self::Opaque, Self::Cutout, Self::Translucent];
-}
+pub(crate) use craftverse_engine::registry::MaterialQueue as Kind;
 
 fn key(value: &str) -> StableId {
     value.to_owned().try_into().unwrap()

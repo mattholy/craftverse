@@ -10,15 +10,37 @@ pub fn catalog() -> Catalog {
 #[cfg(target_arch = "wasm32")]
 mod browser;
 
+macro_rules! block {
+    ($name:literal) => {
+        craftverse_engine::registry::Source {
+            path: concat!("data/blocks/", $name, ".json"),
+            json: include_str!(concat!("../data/blocks/", $name, ".json")),
+        }
+    };
+}
+
 /// Supply the host-verified digest of the bundled content when mixing in extensions.
 pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
     craftverse_engine::packs::Package {
         source: "builtin:craftverse",
         digest,
         manifest: include_str!("../manifest.json"),
-        files: &[craftverse_engine::registry::Source {
-            path: "data/worldgen.json",
-            json: OFFICIAL.1,
-        }],
+        files: &[
+            craftverse_engine::registry::Source {
+                path: "data/worldgen.json",
+                json: OFFICIAL.1,
+            },
+            block!("grass"),
+            block!("rock"),
+            block!("soil"),
+            block!("sand"),
+            block!("snow"),
+            block!("cedar"),
+            block!("leaves"),
+            block!("brick"),
+            block!("lamp"),
+            block!("slate"),
+            block!("water"),
+        ],
     }
 }

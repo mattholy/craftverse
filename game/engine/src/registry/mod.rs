@@ -81,6 +81,9 @@ pub use crate::packs::Manifest;
 pub struct Block {
     pub id: StableId,
     pub name: String,
+    /// Identity-only draft blocks are valid catalog entries, not placement definitions.
+    #[serde(default, deserialize_with = "definition::definition")]
+    pub definition: Option<BlockDefinition>,
 }
 
 #[derive(Debug, Default)]
@@ -130,7 +133,7 @@ impl Registry {
         }
         let mut pending = BTreeMap::new();
         for file in files {
-            let block: Block = file.parse()?;
+            let definition::Object(block) = file.parse::<definition::Object<Block>>()?;
             let error = |reason: &str| RegistrationError::new(file.path, reason);
             if block.name.is_empty() {
                 return Err(error("empty block name"));
@@ -158,6 +161,9 @@ impl Registry {
         Ok(())
     }
 }
+
+mod definition;
+pub use definition::{BlockDefinition, MaterialQueue, Model, Properties, ResolvedBlock, StateRef};
 
 mod palette;
 pub use palette::{Palette, RuntimeId, Slot};
