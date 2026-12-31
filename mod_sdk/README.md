@@ -12,6 +12,8 @@
 
 ### 现在能验证什么
 
+下表中的方块样例仅供 SDK 校验和引擎测试使用。默认游戏没有加载这些示例包，示例名称和 ID 也不代表计划加入官方游戏的内容。
+
 | 范围 | 可验证的行为 | 限制 |
 | --- | --- | --- |
 | 清单 1、纯数据方块草案 1 | [风鸣砖](examples/wind-brick/data/blocks/wind_brick.json) 由 `workshop` 0.1.0 声明。文件名、命名空间、ID 和名称可静态校验。 | 原示例只有 `id` 和 `name`。可选 `definition` 见海盐砖示例。登记成功不代表能在游戏中选择、放置或触发信号。 |
@@ -68,7 +70,7 @@ python3 validate.py examples/wind-brick
 python3 validate.py examples/salt-brick
 ```
 
-[风鸣砖](examples/wind-brick/manifest.json) 只登记身份与名称。[海盐砖](examples/salt-brick/data/blocks/salt_brick.json) 在同一文件中增加可选的 `definition`。只有提供完整定义的方块才有可解析的放置状态。旧版校验器可能不认识该字段。下面是当前实验性契约，清单格式仍为 1。
+[最小清单示例](examples/wind-brick/manifest.json) 只登记身份与名称。[海盐砖](examples/salt-brick/data/blocks/salt_brick.json) 在同一文件中增加可选的 `definition`。只有提供完整定义的方块才有可解析的放置状态。旧版校验器可能不认识该字段。下面是当前实验性契约，清单格式仍为 1。
 
 | 字段 | 取值与约束 |
 | --- | --- |

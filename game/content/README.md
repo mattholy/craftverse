@@ -6,6 +6,8 @@
 
 ## 方块目录
 
+默认世界只加载所选基础包。SDK 的注册样例与独立测试玩法不扩充官方方块目录。开发时用现有方块验证交互，将需要额外包的测试放在独立配置中。旧方块的稳定 ID 按原包锁恢复，显示名和材质文件名不决定存档映射。
+
 `official_package` 将 `data/blocks/` 下的 26 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。新世界通过群系绑定生成方块，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
 
 ## 内建方块材质
