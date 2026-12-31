@@ -1,13 +1,41 @@
+import { createHash } from 'node:crypto'
+import { writeFileSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
+const base = process.env.CV_BASE ?? '/'
+const version = process.env.CV_VERSION ?? 'local-dev'
+const sha = process.env.GITHUB_SHA ?? 'unknown'
+const digest = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')
+
 export default defineConfig({
-  base: process.env.CV_BASE ?? '/',
-  plugins: [vue()],
+  base,
+  plugins: [
+    vue(),
+    {
+      name: 'craftverse-offline',
+      apply: 'build',
+      writeBundle(options, bundle) {
+        if (!options.dir || !/^\/(?:[\w.-]+\/)*$/.test(base) || base.includes('..'))
+          throw new Error('Invalid site root')
+        const dir = options.dir
+        const paths = [...new Set([...Object.keys(bundle), 'index.html', 'icon.svg'])].sort()
+        const files = Object.fromEntries(
+          paths.map((name) => [name, digest(readFileSync(resolve(dir, name)))]),
+        )
+        const release = { version, sha, base, files }
+        writeFileSync(
+          resolve(dir, 'offline.json'),
+          JSON.stringify({ ...release, id: digest(JSON.stringify(release)) }),
+        )
+      },
+    },
+  ],
   build: { assetsInlineLimit: 0 },
   define: {
-    __SHA__: JSON.stringify(process.env.GITHUB_SHA ?? 'unknown'),
+    __SHA__: JSON.stringify(sha),
     __DIRTY__: process.env.CV_DIRTY === 'true',
-    __BUILD__: JSON.stringify(process.env.CV_VERSION ?? 'local-dev'),
+    __BUILD__: JSON.stringify(version),
   },
 })

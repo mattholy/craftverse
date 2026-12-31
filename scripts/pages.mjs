@@ -60,7 +60,7 @@ export async function deploy(event, artifact, env, pages) {
     throw new Error('Incomplete site')
   for (const [path, bytes] of files) {
     if (
-      !/^(index\.html|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(path) ||
+      !/^(index\.html|offline\.json|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(path) ||
       digest(bytes) !== manifest.files[path]
     )
       throw new Error('Unsafe or corrupt site')
