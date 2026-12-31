@@ -99,7 +99,8 @@ pub(super) mod tests {
         json!({"root":"shoal","roots":{"shoal":"*","dune":"*"},"packages":[
         {"manifest":src!("shoal/manifest.json"),"digest":"shoal","game":src!("shoal/game.json"),"files":{
         "data/workshop.json":src!("shoal/data/workshop.json"),"data/worldgen.json":src!("shoal/data/worldgen.json"),
-        "data/blocks/crust.json":src!("shoal/data/blocks/crust.json"),"data/blocks/brine.json":src!("shoal/data/blocks/brine.json"),"data/blocks/salt_brick.json":src!("shoal/data/blocks/salt_brick.json")
+        "data/blocks/crust.json":src!("shoal/data/blocks/crust.json"),"data/blocks/brine.json":src!("shoal/data/blocks/brine.json"),
+        "data/blocks/carrots.json":src!("shoal/data/blocks/carrots.json"),"data/blocks/salt_brick.json":src!("shoal/data/blocks/salt_brick.json")
         }},
         {"manifest":src!("dune/manifest.json"),"digest":"dune","files":{"data/worldgen.json":src!("dune/data/worldgen.json"),"data/blocks/ripple.json":src!("dune/data/blocks/ripple.json")}}
         ]})

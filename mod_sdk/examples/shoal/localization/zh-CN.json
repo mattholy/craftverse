@@ -9,5 +9,7 @@
   "instructions": "放入两份盐晶，继续游戏后取出海盐砖。",
   "item_chisel": "潮凿",
   "effect_diver": "潜潮",
-  "item_bucket": "盐水桶"
+  "item_bucket": "盐水桶",
+  "item_carrots_seeds": "胡萝卜种子",
+  "item_carrots": "胡萝卜"
 }

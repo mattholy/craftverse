@@ -101,6 +101,18 @@ impl Materials {
                 state: Some(BlockState { facing, brightness }),
             };
             let [r, g, b] = def.color;
+            let [r, g, b] = game
+                .crop
+                .as_ref()
+                .filter(|c| c.plant == key.id)
+                .and_then(|c| {
+                    let n = c
+                        .stages
+                        .iter()
+                        .position(|a| Some(a) == key.properties.get("age"))?;
+                    c.colors.get(n).copied()
+                })
+                .unwrap_or([r, g, b]);
             entries.push(Entry {
                 state: key,
                 voxel,

@@ -96,6 +96,7 @@ mod tests {
             "manifest":source!("manifest.json"),"game":source!("game.json"),"digest":"fixture",
             "files":{
                 "data/blocks/brine.json":source!("data/blocks/brine.json"),
+        "data/blocks/carrots.json":source!("data/blocks/carrots.json"),
                 "data/blocks/crust.json":source!("data/blocks/crust.json"),
                 "data/blocks/salt_brick.json":source!("data/blocks/salt_brick.json"),
                 "data/workshop.json":book.to_string(),

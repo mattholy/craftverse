@@ -205,6 +205,24 @@ impl Play {
             let revision = self.world.chunk(target.into()).unwrap().revision();
             let voxel = self.world.get(target).unwrap().unwrap();
             let id = &self.materials.entries[voxel.id.index() as usize].state.id;
+            if let Some(c) = &self.game.crop
+                && id == &c.plant
+            {
+                let mature = Some(voxel) == c.state(&self.materials, c.stages.len() - 1);
+                for product in std::iter::once(&c.seed).chain(mature.then_some(&c.produce)) {
+                    let mut drop = Some(product.clone());
+                    let limit = self.rules.catalog.limit(&drop);
+                    deposit(&mut drop, &mut bag, limit);
+                    if drop.is_some() {
+                        return "full";
+                    }
+                }
+                if !self.edit(yaw, pitch, false, 0) {
+                    return "rejected";
+                }
+                self.items.backpack = bag;
+                return "ok";
+            }
             let natural = !self
                 .window
                 .journal

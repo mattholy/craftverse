@@ -20,6 +20,7 @@ impl Game {
         [&l.top, &l.base, &l.fill, &l.liquid]
             .into_iter()
             .chain(&self.gate)
+            .chain(self.crop.iter().flat_map(|f| [&f.plant, &f.soil, &f.water]))
             .chain(self.fire.iter().flat_map(|f| f.ids()))
             .chain(l.surfaces.iter().map(|(_, id)| id))
             .chain(

@@ -32,6 +32,20 @@
         "id": "shoal:brine",
         "properties": {}
       }
+    },
+    {
+      "id": "shoal:carrots_seeds",
+      "limit": 64,
+      "places": {
+        "id": "shoal:carrots",
+        "properties": {
+          "age": "0"
+        }
+      }
+    },
+    {
+      "id": "shoal:carrots",
+      "limit": 64
     }
   ],
   "tags": [

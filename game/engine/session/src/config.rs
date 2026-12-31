@@ -41,6 +41,7 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub crop: Option<crop::Crop>,
     pub fire: Option<fire::Fire>,
     pub fluid: Option<flow::Fluid>,
     pub climate: Option<climate::Climate>,
@@ -123,6 +124,11 @@ impl Selection {
         };
         if !game
             .references()
+            .chain(
+                game.crop
+                    .iter()
+                    .flat_map(|c| [&c.seed.item, &c.produce.item]),
+            )
             .chain(&game.build)
             .chain(&game.travel)
             .all(valid)

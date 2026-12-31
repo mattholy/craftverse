@@ -1,0 +1,37 @@
+{
+  "id": "shoal:carrots",
+  "name": "胡萝卜",
+  "definition": {
+    "model": "cube",
+    "color": [
+      151,
+      180,
+      47
+    ],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {
+      "age": "0"
+    },
+    "states": [
+      {
+        "properties": {
+          "age": "0"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "age": "1"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "age": "2"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

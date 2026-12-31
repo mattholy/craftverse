@@ -16,6 +16,7 @@ mod atlas;
 mod checkpoint;
 mod climate;
 mod config;
+mod crop;
 mod ecology;
 mod fire;
 mod flow;
@@ -209,6 +210,11 @@ impl Play {
         }
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
+        if let Some(c) = &game.crop
+            && (game.climate.is_none() || !c.valid(&materials, &rules))
+        {
+            return None;
+        }
         let mut journey = travel::Journey::default();
         if !game.travel.is_empty() {
             use craftverse_engine::terrain::dimensions::Algorithm;
@@ -363,6 +369,9 @@ impl Play {
             {
                 return false;
             }
+            if !self.can_sow(next, v) {
+                return false;
+            }
             Action::Place(next, v)
         } else {
             if y <= self.bounds.heights().start
@@ -383,6 +392,7 @@ impl Play {
         for (&at, change) in &commit.changes {
             self.track_water(at, change.after);
             self.ignite(at.0);
+            self.plant(at, change.after);
         }
         self.record_commit(commit);
         true

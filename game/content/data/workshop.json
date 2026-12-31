@@ -146,6 +146,20 @@
         "id": "craftverse:lava",
         "properties": {}
       }
+    },
+    {
+      "id": "craftverse:wheat_seeds",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:wheat",
+        "properties": {
+          "age": "0"
+        }
+      }
+    },
+    {
+      "id": "craftverse:wheat",
+      "limit": 64
     }
   ],
   "tags": [
@@ -282,6 +296,44 @@
         "item": "craftverse:spade",
         "count": 1,
         "durability": 24
+      }
+    },
+    {
+      "id": "craftverse:seeds",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:grass",
+            "count": 1
+          },
+          {
+            "item": "craftverse:soil",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:wheat_seeds",
+        "count": 3
+      }
+    },
+    {
+      "id": "craftverse:water_supply",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:rock",
+            "count": 1
+          },
+          {
+            "item": "craftverse:sand",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:bucket",
+        "count": 1
       }
     }
   ],

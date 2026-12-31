@@ -9,5 +9,7 @@
   "instructions": "Load two salt crystals, then resume play to press a salt brick.",
   "item_chisel": "Tide chisel",
   "effect_diver": "Dive",
-  "item_bucket": "Brine bucket"
+  "item_bucket": "Brine bucket",
+  "item_carrots_seeds": "Carrot seeds",
+  "item_carrots": "Carrot"
 }

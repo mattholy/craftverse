@@ -46,5 +46,41 @@
     "quench": "shoal:brine",
     "rain": false,
     "interval": 60
+  },
+  "crop": {
+    "plant": "shoal:carrots",
+    "stages": [
+      "0",
+      "1",
+      "2"
+    ],
+    "soil": "shoal:crust",
+    "water": "shoal:brine",
+    "interval": 180,
+    "seed": {
+      "item": "shoal:carrots_seeds",
+      "count": 1
+    },
+    "yield": {
+      "item": "shoal:carrots",
+      "count": 2
+    },
+    "colors": [
+      [
+        42,
+        123,
+        79
+      ],
+      [
+        120,
+        178,
+        87
+      ],
+      [
+        232,
+        136,
+        69
+      ]
+    ]
   }
 }

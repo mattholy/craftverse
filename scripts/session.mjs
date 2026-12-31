@@ -167,7 +167,7 @@ for (const [name, selection] of Object.entries(profiles)) {
     assert.deepEqual(Object.keys(view.items.workshop.life.values), ['shoal:breath', 'shoal:heart'])
     assert.equal(JSON.parse(play.items()).backpack[0].durability, 7)
     assert.equal(JSON.parse(play.items()).backpack[1].item, 'shoal:salt_brick')
-    assert.equal(regions.length, 1)
+    assert.equal(regions.length, 2)
   } else if (actions === bay) {
     assert.deepEqual(outcomes, ['ok', 'rejected', 'ok', 'ok', 'ok'])
     assert.deepEqual(JSON.parse(play.items()).backpack[7], { item: 'bay:brick', count: 1 })

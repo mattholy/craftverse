@@ -98,5 +98,26 @@
     "quench": "craftverse:water",
     "rain": true,
     "interval": 90
+  },
+  "crop": {
+    "plant": "craftverse:wheat",
+    "stages": ["0", "1", "2", "3"],
+    "soil": "craftverse:soil",
+    "water": "craftverse:water",
+    "interval": 180,
+    "seed": {
+      "item": "craftverse:wheat_seeds",
+      "count": 1
+    },
+    "yield": {
+      "item": "craftverse:wheat",
+      "count": 2
+    },
+    "colors": [
+      [99, 157, 75],
+      [120, 179, 54],
+      [182, 191, 54],
+      [225, 179, 55]
+    ]
   }
 }
