@@ -52,7 +52,8 @@ export function parseSave(raw: string, world: World) {
     !save.recipe ||
     !save.records ||
     Array.isArray(save.records) ||
-    !Object.keys(save.records).length ||
+    Object.keys(save).some((k) => !['revision', 'recipe', 'records'].includes(k)) ||
+    typeof save.records !== 'object' ||
     Object.entries(save.records).some(
       ([key, hash]) =>
         !/^(realm|surface\/-?\d+\/-?\d+|player\/(local|[a-zA-Z0-9_-]{43}))$/.test(key) ||
@@ -121,10 +122,55 @@ export async function publishRevision(
   const head = fileName(world.id)
   const pending = head + '.pending'
   const previous = manifest(world, current.revision ? current : undefined)
-  await write(dir, head + '.previous', previous)
+  const backup = point(world, current.revision)
+  await write(dir, backup, previous)
+  if ((await read(dir, backup)) !== previous) throw new Error('cv:worldWrite')
   await write(dir, pending, header)
   if ((await read(dir, pending)) !== header || (await read(dir, head)) !== previous)
     throw new Error('cv:worldWrite')
   await write(dir, head, header)
   await dir.removeEntry(pending).catch(() => {})
+  // Only garbage-collect after publication. A failed cleanup cannot undo a save.
+  await prune(dir, world, parseSave(header, world)).catch(() => {})
+}
+export const retention = 3
+const point = (world: World, n: number) => fileName(world.id) + '.rev-' + n
+export async function history(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
+  const result: Revision[] = []
+  for (let n = current.revision - 1; n >= Math.max(0, current.revision - retention); n--) {
+    try {
+      const old = parseSave(await read(dir, point(world, n)), world)
+      if (old.revision === n) result.push(old)
+    } catch {
+      /* A missing point must not hide other backups. */
+    }
+  }
+  return result
+}
+async function prune(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
+  const expired = current.revision - retention - 1
+  if (expired < 0) return
+  const old = parseSave(await read(dir, point(world, expired)), world)
+  const keep = await history(dir, world, current)
+  if (keep.length !== retention) return
+  const live = new Set([current, ...keep].flatMap((s) => Object.values(s.records)))
+  await dir.removeEntry(point(world, expired))
+  for (const hash of Object.values(old.records))
+    if (!live.has(hash)) await dir.removeEntry(recordName(world.id, hash))
+}
+export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: number) {
+  return navigator.locks.request(fileName(world.id), async () => {
+    const current = await openSave(dir, world)
+    const old = (await history(dir, world, current)).find((r) => r.revision === n)
+    if (!old || (n && old.recipe !== current.recipe)) throw new Error('cv:worldRead')
+    for (const [key, hash] of Object.entries(old.records))
+      await readRecord(dir, world.id, key, hash)
+    const header = manifest(world, {
+      revision: current.revision + 1,
+      recipe: current.recipe,
+      records: old.records,
+    })
+    parseSave(header, world)
+    await publishRevision(dir, world, current, header)
+  })
 }

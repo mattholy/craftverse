@@ -224,7 +224,10 @@
     "resources": "1 / 3 · 加载渲染资源",
     "world": "2 / 3 · 检查世界文件",
     "spawn": "3 / 3 · 生成出生区域",
-    "playing": "第一人称视角"
+    "playing": "第一人称视角",
+    "revision": "当前存档版本 {n} · 保留最近三个恢复点",
+    "restore": "恢复到版本 {n}",
+    "manage": "管理"
   },
   "settings": {
     "title": "设置",

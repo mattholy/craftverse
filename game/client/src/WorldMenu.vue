@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { t } from './i18n'
+import WorldTools from './WorldTools.vue'
+const selected = shallowRef<World>()
 import CreateWorld from './CreateWorld.vue'
 import { listWorlds, type World } from './worlds'
 
@@ -10,6 +12,7 @@ const worlds = shallowRef<World[]>([])
 const skipped = ref(0)
 const creating = ref(false)
 function close(created: boolean) {
+  selected.value = undefined
   creating.value = false
   if (created) void list()
 }
@@ -57,6 +60,7 @@ onUnmounted(() => {
 </script>
 <template>
   <CreateWorld v-if="creating" @close="close" />
+  <WorldTools v-else-if="selected" :world="selected" @close="close(true)" />
   <div v-else class="shelf" aria-live="polite">
     <h2>{{ t('menu.worlds') }}</h2>
     <template v-if="listing === 'failed'">
@@ -74,6 +78,7 @@ onUnmounted(() => {
         >
           {{ t('menu.enter') }}
         </button>
+        <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
         <strong>{{ world.name }}</strong
         ><small>{{ t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed }) }}</small>
       </li>
