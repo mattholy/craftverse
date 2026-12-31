@@ -130,6 +130,11 @@ impl Generator {
             .next_u64()
     }
 
+    /// A continuous density mask for package-defined groups of landmarks.
+    pub fn patch_density(&self, domain: u64, x: i64, z: i64, scale: u16) -> f64 {
+        ((self.field(domain, x, z, i64::from(scale.max(1))) - 0.31) * 2.1).clamp(0., 1.)
+    }
+
     /// Smooth value noise. Only bounded offsets enter floating-point arithmetic.
     fn field(&self, domain: u64, x: i64, z: i64, span: i64) -> f64 {
         let axis = |v: i64| {

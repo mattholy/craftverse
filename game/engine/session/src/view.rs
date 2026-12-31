@@ -114,36 +114,30 @@ fn shaded(q: &Quad, light: Light, rgb: u32) -> Patch {
     }
     p
 }
-fn cuboid(out: &mut Vec<Patch>, min: [i64; 3], size: [i64; 3], material: u32, terrain: bool) {
-    for face in Face::ALL {
-        if terrain && face == Face::NegY {
-            continue;
-        }
-        let start = std::array::from_fn(|i| {
-            if face.normal()[i] > 0 {
-                min[i] + size[i] - 1
-            } else {
-                min[i]
-            }
-        });
-        out.push(patch(
-            start,
-            face,
-            face.plane().map(|i| size[i] as u32),
-            material,
-        ));
-    }
+// A distant box occupies one instance, including its hidden faces. Negative
+// codes distinguish boxes from exact quads. The shader expands only the three
+// camera-facing sides. Store the top block Y for height and silhouette checks.
+fn cuboid(out: &mut Vec<Patch>, [x, y, z]: [i64; 3], [w, h, d]: [i64; 3], material: u32) {
+    debug_assert!((1..=65536).contains(&d) && material >> 24 < 128);
+    let mut q = patch(
+        [x, y + h - 1, z],
+        Face::PosY,
+        [w as u32, h as u32],
+        material,
+    );
+    q[3] = -1. - ((d - 1) * 128 + i64::from(material >> 24)) as f32;
+    out.push(q)
 }
 
+// Bound the projected width of each sample, with an overlap at each switch.
 fn stride(px: f32, last: Option<i64>) -> i64 {
-    // Keep the previous sampling density around a transition.
     match last {
-        Some(4) if px >= 125. => 4,
-        Some(8) if (62. ..155.).contains(&px) => 8,
-        Some(16) if px <= 76. => 16,
-        _ if px >= 140. => 4,
-        _ if px >= 69. => 8,
-        _ => 16,
+        Some(2) if px >= 73. => 2,
+        Some(4) if (38. ..95.).contains(&px) => 4,
+        Some(8) if px <= 52. => 8,
+        _ if px >= 86. => 2,
+        _ if px >= 45. => 4,
+        _ => 8,
     }
 }
 
@@ -257,37 +251,62 @@ impl Play {
                 if col[0] == i32::MIN {
                     continue;
                 }
-                let top = i64::from(col[1]) + i64::from(col[3] >= 0);
+                let top = i64::from(col[1]);
                 low = low.min(top);
                 high = high.max(top + 1);
-                let m = if col[3] >= 0 {
-                    col[3] as usize
-                } else if col[1] > col[0] {
-                    col[6] as usize
-                } else {
-                    col[2] as usize
-                };
+                let m = if col[1] > col[0] { col[6] } else { col[2] };
                 cuboid(
                     &mut out,
                     [x, top - 64, z],
                     [step, 65, step],
-                    self.materials.entries[m].render(),
-                    true,
+                    self.materials.entries[m as usize].render(),
                 );
+                // A sampled plant is one voxel, never an entire terrain footprint.
+                if col[3] >= 0 {
+                    high = high.max(top + 2);
+                    cuboid(
+                        &mut out,
+                        [x + step / 2, top + 1, z + step / 2],
+                        [1; 3],
+                        self.materials.entries[col[3] as usize].render(),
+                    );
+                }
             }
         }
         if out.is_empty() {
             low = 0;
             high = 0;
         }
-        for part in self.landmarks(pos) {
+        let parts = self.landmarks(pos);
+        // Coarse ambient occlusion for ground samples under an overhang.
+        // Use only the local silhouette; exact meshes use propagated light.
+        if !parts.is_empty() {
+            for q in &mut out {
+                let x = q[0] + q[7] * 0.5;
+                let z = q[2] + q[7] * 0.5;
+                let mut occlusion = 0.0_f32;
+                for part in &parts {
+                    let [u, h, v] = part.min.map(|n| n as f32);
+                    let [w, dy, d] = part.size.map(|n| n as f32);
+                    if h + dy <= q[1] + 1. {
+                        continue;
+                    }
+                    let dx = (x - (u + w * 0.5)).abs() / (w * 0.5 + q[7] * 0.5);
+                    let dz = (z - (v + d * 0.5)).abs() / (d * 0.5 + q[7] * 0.5);
+                    occlusion = occlusion.max((1. - dx.max(dz)) * 0.46);
+                }
+                for v in &mut q[4..7] {
+                    *v *= 1. - occlusion;
+                }
+            }
+        }
+        for part in parts {
             high = high.max(part.min[1] + part.size[1]);
             cuboid(
                 &mut out,
                 part.min,
                 part.size,
                 self.materials.entries[part.material].render(),
-                false,
             );
         }
         (
@@ -404,8 +423,8 @@ impl Play {
             }
             if let Some(tile) = self.landscape.far.get(&pos) {
                 output.levels[match tile.step {
-                    1 | 4 => 0,
-                    8 => 1,
+                    1 | 2 => 0,
+                    4 => 1,
                     _ => 2,
                 }] += 1;
                 if frustum.intersects_aabb([x, tile.min, z], [x + 16., tile.max, z + 16.]) {

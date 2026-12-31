@@ -24,6 +24,13 @@ pub fn workload() -> Vec<u32> {
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
+fn vertex_count(key: Key) -> u32 {
+    match key {
+        Key::Far(_) | Key::Horizon => 18,
+        Key::Near(_) | Key::Dynamic => 6,
+    }
+}
+
 const DEPTH: TextureFormat = TextureFormat::Depth24Plus;
 
 #[wasm_bindgen]
@@ -370,7 +377,8 @@ impl Scene {
         let &[x, y, z] = world.eye().as_slice() else {
             return Err("cv:scene".into());
         };
-        let sky = world.atmosphere();
+        let mut sky = world.atmosphere();
+        sky[3] = pitch;
         let (sunlight, _) = self.sunlight.as_ref().ok_or("cv:scene")?;
         self.queue
             .write_buffer(sunlight, 0, bytemuck::cast_slice(&sky));
@@ -445,7 +453,7 @@ impl Scene {
             let commands: Vec<[u32; 4]> = self
                 .visible
                 .iter()
-                .map(|k| [6, self.parts[k].1, 0, 0])
+                .map(|k| [vertex_count(*k), self.parts[k].1, 0, 0])
                 .collect();
             let size = commands.len() as u64 * 16;
             if self.indirect.as_ref().is_none_or(|b| b.size() < size) {
@@ -650,7 +658,7 @@ impl Scene {
                         if let Some(args) = &self.indirect {
                             pass.draw_indirect(args, i as u64 * 16)
                         } else {
-                            pass.draw(0..6, 0..*count);
+                            pass.draw(0..vertex_count(*k), 0..*count);
                         }
                     }
                 }

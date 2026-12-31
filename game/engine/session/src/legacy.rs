@@ -94,7 +94,7 @@ fn v12_browser_export_restores_and_finishes_once() {
 
 #[test]
 fn v12_seed_42_preserves_landmarks_and_open_space() {
-    let p = Play::new(42, true);
+    let p = p10(true);
     // Read actual generated cells, independent of how a template describes each shape.
     for (xyz, expected) in [
         ([-1994, 107, -1023], Some("cedar")),

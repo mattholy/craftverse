@@ -15,6 +15,12 @@
   "build": [
     "shoal:salt_brick"
   ],
+  "landmarks": [
+    {
+      "cluster": { "salt": 91, "scale": 64, "attempts": 2, "ground": "shoal:crust" },
+      "parts": [[[0, 0, 0], [2, 2, 1], "shoal:crust"]]
+    }
+  ],
   "layers": {
     "top": "shoal:crust",
     "liquid": "shoal:brine",

@@ -66,40 +66,144 @@ fn plan(center: ChunkPos, radius: i64, detail: i64, edits: &window::Journal) -> 
 }
 
 impl Play {
-    fn proxy(&self, c: Cell) -> Vec<Patch> {
+    fn proxy(&self, c: Cell, detail: i64) -> Vec<Patch> {
         if c.side == 1 {
             let p = ChunkPos(c.x, c.z);
             let step = if self.window.journal.contains_key(&p) {
                 1
+            } else if detail == 4 {
+                8
             } else {
                 16
             };
             return self.distant(p, step).1;
         }
+        let span = c.side * SIDE;
         let x = c.x * SIDE;
         let z = c.z * SIDE;
-        let span = c.side * SIDE;
-        let center = [x + span / 2, z + span / 2];
-        let [u, v] = if self.instance == self.start_id && span >= 128 {
-            self.generator.summit_in([x, z], span).unwrap_or(center)
-        } else {
-            center
+
+        let sampler = self.sampler();
+        let mut out = Vec::new();
+        // Share corner samples across the grid. Only the nearest grid point
+        // represents a peak, so a whole kilometre-wide cell cannot become a mesa.
+        let sample = |a: i64, b: i64, step: i64| {
+            let [u, v] = if self.instance == self.start_id && step >= 64 {
+                self.generator
+                    .summit_in([a - step / 2, b - step / 2], step)
+                    .unwrap_or([a, b])
+            } else {
+                [a, b]
+            };
+            self.column_data(sampler.as_ref(), u, v)
         };
-        let col = self.column_data(self.sampler().as_ref(), u, v);
-        if col[0] == i32::MIN {
-            return vec![];
+        // Spend the extra samples on silhouettes with steep elevation changes.
+        // Reuse the first pass at even vertices, including peak samples.
+        let mut grid = [[[0; 7]; 5]; 5];
+        let mut min = i32::MAX;
+        let mut max = i32::MIN;
+        for i in 0..=2 {
+            for j in 0..=2 {
+                let col = sample(x + i * span / 2, z + j * span / 2, span / 2);
+                if col[0] != i32::MIN {
+                    min = min.min(col[1]);
+                    max = max.max(col[1]);
+                }
+                grid[2 * i as usize][2 * j as usize] = col;
+            }
         }
-        let m = if col[1] > col[0] { col[6] } else { col[2] };
-        let top = i64::from(col[1]) + 1;
-        let skirt = (span * 2).clamp(128, 4096);
-        let mut out = Vec::with_capacity(5);
-        cuboid(
-            &mut out,
-            [x, top - skirt, z],
-            [span, skirt, span],
-            self.materials.entries[m as usize].render(),
-            true,
-        );
+        let refine = detail == 4
+            && (c.side <= 4 || (c.side <= 32 && max.saturating_sub(min) > span as i32 * 11 / 20));
+        let divisions = if refine { 4 } else { 2 };
+        let step = span / divisions;
+        if refine {
+            for i in 0..=4 {
+                for j in 0..=4 {
+                    if i % 2 != 0 || j % 2 != 0 {
+                        grid[i as usize][j as usize] =
+                            self.column_data(sampler.as_ref(), x + i * step, z + j * step);
+                    }
+                }
+            }
+        }
+        for i in 0..divisions {
+            for j in 0..divisions {
+                let (a, b) = (x + i * step, z + j * step);
+                let stride = if refine { 1 } else { 2 };
+                let (u, v) = (i as usize * stride, j as usize * stride);
+                let col = grid[u][v];
+                if col[0] == i32::MIN {
+                    continue;
+                }
+                let material = |s: [i32; 7]| {
+                    let s = if s[0] == i32::MIN { col } else { s };
+                    self.materials.entries[if s[1] > s[0] { s[6] } else { s[2] } as usize].render()
+                };
+                let corners = [
+                    col,
+                    grid[u + stride][v],
+                    grid[u][v + stride],
+                    grid[u + stride][v + stride],
+                ]
+                .map(material);
+                let [m0, m1, m2, m3] = corners.map(|m| m >> 24);
+                // Seven bits per texture index. Untiled packs retain their
+                // palette RGB instead. No render identifier enters a save.
+                let (code, payload) = if corners.iter().all(|m| m >> 24 > 0) {
+                    (m0 | m1 << 7 | m2 << 14, m3)
+                } else {
+                    (m0, corners[0] & 0xffffff)
+                };
+                let heights = [
+                    grid[u + stride][v],
+                    grid[u][v + stride],
+                    grid[u + stride][v + stride],
+                ]
+                .map(|s| {
+                    if s[0] == i32::MIN {
+                        col[1] as f32
+                    } else {
+                        s[1] as f32
+                    }
+                });
+                // Sloped tops with two view-facing skirts use the same nine
+                // floats as a quad. Packed RGB is exact in the f32 mantissa.
+                out.push([
+                    a as f32,
+                    col[1] as f32,
+                    b as f32,
+                    -8388608. - code as f32,
+                    heights[0],
+                    heights[1],
+                    heights[2],
+                    step as f32,
+                    payload as f32,
+                ]);
+            }
+        }
+        // Preserve the real silhouettes beyond the single-chunk ring. Select
+        // fewer source chunks per footprint as their screen coverage shrinks.
+        if detail >= 3 && c.side <= 8 {
+            for i in 0..c.side {
+                for j in 0..c.side {
+                    let pos = ChunkPos(c.x + i, c.z + j);
+                    if !self
+                        .generator
+                        .draw(947, pos.0, pos.1)
+                        .is_multiple_of(if c.side == 8 { 8 } else { (c.side / 2) as u64 })
+                    {
+                        continue;
+                    }
+                    for part in self.landmark_lod(pos, c.side >= 4) {
+                        cuboid(
+                            &mut out,
+                            part.min,
+                            part.size,
+                            self.materials.entries[part.material].render(),
+                        );
+                    }
+                }
+            }
+        }
         out
     }
 }
@@ -147,8 +251,7 @@ impl Horizon {
             if side > 0
                 && ((c.distances(center).0 < self.detail * c.side + side
                     && previous.contains_key(&Cell { side, ..c }))
-                    || (self.detail == 4
-                        && c.side > 16
+                    || (c.side > 16
                         && play.instance == play.start_id
                         && play
                             .generator
@@ -185,6 +288,11 @@ impl Horizon {
             self.requested = play.distance;
             self.radius = play.distance;
             self.budget = play.horizon_budget;
+            // Rebuild reduced tiles when the user restores the budget. The
+            // old complete GPU generation stays visible until the swap.
+            if self.detail != 4 {
+                self.cache.clear();
+            }
             self.detail = 4;
             self.target = None;
         }
@@ -199,7 +307,7 @@ impl Horizon {
         if self.pending {
             for _ in 0..72 {
                 let Some(c) = self.queue.pop() else { break };
-                let data = play.proxy(c);
+                let data = play.proxy(c, self.detail);
                 self.bytes += data.len() * size_of::<Patch>();
                 self.cache.insert(c, data);
                 if self.bytes > self.budget {
@@ -208,7 +316,11 @@ impl Horizon {
             }
             if self.bytes > self.budget {
                 if self.detail > 1 {
-                    self.detail /= 2;
+                    self.detail = match self.detail {
+                        4 => 3,
+                        3 => 2,
+                        _ => 1,
+                    };
                 } else {
                     self.radius /= 2;
                 }
@@ -277,6 +389,44 @@ impl Play {
 mod tests {
     use super::*;
     #[test]
+    fn adjacent_slopes_share_edge_heights_and_respect_budget() {
+        let mut p = Play::new(42, true);
+        let cell = Cell {
+            x: -100,
+            z: -64,
+            side: 4,
+        };
+        let a = p.proxy(cell, 4);
+        let b = p.proxy(
+            Cell {
+                x: cell.x + 4,
+                ..cell
+            },
+            4,
+        );
+        for i in 0..4 {
+            assert_eq!([a[12 + i][4], a[12 + i][6]], [b[i][1], b[i][5]]);
+        }
+        let mut h = Horizon::default();
+        for radius in [256, 4096] {
+            p.set_distance(radius);
+            for _ in 0..128 {
+                h.advance(&p, p.home, UPLOAD, &mut Frame::default());
+                if !h.pending {
+                    break;
+                }
+            }
+            assert_eq!((h.front, h.detail), (i64::from(radius), 4));
+            assert!(h.uploaded <= p.horizon_budget);
+            assert!(
+                h.cache
+                    .iter()
+                    .any(|(k, v)| k.side >= 4 && v.iter().any(|q| q[3] > -8388608. && q[3] < 0.))
+            );
+        }
+    }
+
+    #[test]
     fn cold_summit_matches_detailed_landing() {
         let mut p = Play::spawn(0, true, true);
         let Block([x, y, z]) = p.actor.body.origin().0;
@@ -317,12 +467,16 @@ mod tests {
                 }
             }
             assert_eq!(h.front, 2048);
+            if fraction == 0.0 {
+                assert_eq!(h.detail, 4);
+            }
             let (cell, mesh) = h.cache.iter().find(|(c, _)| c.contains(end)).unwrap();
             eprintln!(
                 "fraction={fraction} cell={cell:?} y={:?}",
                 mesh.iter().map(|q| q[1]).collect::<Vec<_>>()
             );
-            assert!(mesh.iter().any(|q| q[1] == target.height as f32));
+            assert!(mesh.iter().any(|q| q[1] == target.height as f32
+                || (q[3] <= -8388608. && q[4..=6].contains(&(target.height as f32)))));
             assert!(!p.loaded.contains(&end));
         }
         p.actor.body = p.game.actor.body(Block([u, target.height + 1, v])).unwrap();
@@ -425,7 +579,7 @@ mod tests {
                 .find(|c| c.contains(pos))
                 .unwrap();
             assert_eq!(cell.side, 1);
-            let mut mesh = p.proxy(cell);
+            let mut mesh = p.proxy(cell, 4);
             // Compare 2x2x2 occupied-voxel decimation with the full generated
             // silhouette. It widens one-block spans, so retain the box proxies.
             let sections = p.sections(pos, &p.columns(pos));
@@ -455,11 +609,10 @@ mod tests {
                     part.min,
                     part.size,
                     p.materials.entries[part.material].render(),
-                    false,
                 );
             }
-            assert_eq!(model.len(), 36);
-            assert_eq!(mesh.split_off(mesh.len() - 36), model);
+            assert_eq!(model.len(), 6);
+            assert_eq!(mesh.split_off(mesh.len() - 6), model);
         }
     }
 }

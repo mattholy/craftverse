@@ -14,6 +14,8 @@
 
 layers 指定 top、fill、base 和 liquid 的方块 ID，depth 为地表向下深度 1–64，fillDepth 为填充深度 0–depth。surfaces 是有序 [生成器材料名, 方块 ID] 列表，未匹配时使用 top。可选 landmarks 最多 128 条，出生区块留空。按顺序匹配相对区块 chunk [dx,dz] 或陆地散布 scatter [a,b,n,k]，后者选择绝对区块坐标满足 (ax+bz) mod n 小于 k 的区块。每条包含至多 64 个 parts，每项为 [相对区块中心地面上方的偏移, 正尺寸, 方块 ID]，不得越出区块，纵向限制为 [-64,64)。近景、远景和碰撞读取同一份定义。
 
+根包还可使用第三种地标选择器 `cluster`。它与 `chunk`、`scatter` 互斥，按声明顺序取第一个匹配区块的规则。示例见 [shoal](examples/shoal/game.json)。参数 `salt` 为无符号 32 位整数，`scale` 为 16–512 格的密度变化尺度，`attempts` 为每区块 1–8 个候选，`ground` 为允许的地表方块 ID。仅在起始维度的干燥地面生成。使用相同种子、盐值和坐标可复现密度及位置，区块加载次序不影响结果。候选之间的水平包围盒不重叠，超出区块的候选不生成。位置以候选地面为基准，可选 `variants` 提供至多 3 组与 `parts` 格式相同的备选形状。每种形状都须包含部件，最大部件数乘尝试次数不得超过 64。引用未注册方块、混用选择器、尺寸或参数越界都会拒绝开局。远处可简化几何，近区和碰撞按完整部件生成。
+
 ## UI 1 与语言
 
 宿主只把工坊绑定授予选定根包的 ui/panels.json（兼容 ui.json）。inventory 允许 backpack、chest、grid 槽组与 craft、recipes 按钮，container 允许 kiln 槽组、progress 进度与 collect 按钮。开局配置启用个人容器时四个槽组各出现一次。关闭时只允许 backpack 与 grid 各一次，不能绑定加工或领取操作。旧版替换字段指向宿主授予的背包角色，仍需独立替换授权。根包可提供 ui/theme.json，玩家选定主题最后覆盖。附加数据包请求面板或主题会被拒绝。
