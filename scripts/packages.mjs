@@ -19,9 +19,10 @@ run(
   'exec',
   'playwright',
   'test',
+  'tests/inventory.spec.js',
   'tests/opfs.spec.js',
   '-g',
-  'v12|missing package',
+  'fresh inventory|missing package',
   '--workers=1',
   '--forbid-only',
 )

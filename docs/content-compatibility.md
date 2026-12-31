@@ -29,7 +29,7 @@
 3. 迁移到空浏览器配置，刷新后核对选中格、视线目标、工具和加工进度。再走 155 步仍无产出，下一步扣一份泥土和燃料。只能领取一块红砖。再次导出到另一来源，重进仍有红砖，砖窑不能重复领取。
 4. 同种子检查桥面与桥下空间、拱门、灯塔和树冠。损坏文件、未知方块和非法进度须被拒绝，不能污染已有状态。
 
-在仓库根目录运行以下命令。浏览器测试使用模拟指针锁定录制的存档，不验证原生指针锁定。
+需要回看历史迁移实验时，可在仓库根目录单独运行以下命令。这些实验不再作为正式发布前的包回归条件。
 
 ```sh
 cargo test --locked -p craftverse-session legacy
@@ -40,7 +40,7 @@ pnpm exec playwright test tests/opfs.spec.js -g "v12|cvworld crosses"
 
 ## 两套受信玩法的回归
 
-在根目录安装固定工具链、依赖和 Playwright Chromium 后运行 `pnpm test:packages`。命令使用[受信测试配置](../tests/fixtures/games.json)构建一次，比较无窗口与 WASM 回放，在浏览器中执行[玩法测试](../tests/packages.spec.js)。包锁、构建版本、提交、离线清单 ID 与拒绝样例记录在 `dist/packages/replay.json`。默认发布构建不选择测试配置。
+在根目录安装固定工具链、依赖和 Playwright Chromium 后运行 `pnpm test:packages`。命令使用[受信测试配置](../tests/fixtures/games.json)构建一次，比较无窗口与 WASM 回放，在浏览器中执行[玩法测试](../tests/packages.spec.js)，再新建世界核对物品操作、退出重开和缺包时的写入保护。包锁、构建版本、提交、离线清单 ID 与拒绝样例记录在 `dist/packages/replay.json`。默认发布构建不选择测试配置。
 
 - [附加包](../mod_sdk/examples/bay/manifest.json)用官方岩石和泥土制作潮光砖。正反序配置产生相同包锁。测试验证放置、显示颜色、碰撞、背包和状态，缺依赖的包无法开局，已有世界仍能重开。
 - [独立根包](../mod_sdk/examples/salt-coast/game.json)只加载 coast。模板、出生坐标、地层、物品、压盐机、面板、语言与主题由根包提供。验证制造、加工、放置、退出重载和切回默认世界。移除模板、伪造权限或引用未声明的官方物品时拒绝。
