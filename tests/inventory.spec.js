@@ -79,6 +79,49 @@ test('fresh inventory halves, distributes, gathers, swaps, drops and returns hel
     await expect(bag.nth(5)).toHaveAccessibleName(label)
   }
 })
+test('creative drag fills stacks, previews overflow and leaves survival transfers separate', async ({
+  page,
+}) => {
+  await start(page)
+  await page.keyboard.press('e')
+  const bag = page.locator('.backpack .cell')
+  const hand = page.locator('.carried')
+  await bag.first().hover()
+  await page.mouse.down({ button: 'middle' })
+  for (const i of [10, 11]) await bag.nth(i).hover()
+  await page.mouse.up({ button: 'middle' })
+  const limit = Number(await hand.textContent())
+  expect(limit).toBeGreaterThan(12)
+  for (const i of [10, 11]) await expect(bag.nth(i).locator('b')).toHaveText(String(limit))
+  await page.mouse.click(8, 8, { button: 'right' })
+  await expect(hand).toContainText(String(limit - 1))
+  await page.mouse.click(8, 8)
+  await expect(hand).toHaveCount(0)
+  await bag.nth(10).hover()
+  await page.keyboard.press('q')
+  await expect(bag.nth(10).locator('b')).toHaveText(String(limit - 1))
+  await bag.first().click()
+  await bag.nth(10).hover()
+  await page.mouse.down()
+  await bag.nth(12).hover()
+  await expect(bag.nth(10).locator('.capped')).toHaveText(String(limit))
+  await expect(bag.nth(12).locator('b')).toHaveText('6')
+  await expect(hand).toContainText('5')
+  await page.mouse.up()
+  await expect(hand).toContainText('5')
+  await bag.nth(12).dblclick({ modifiers: ['Shift'] })
+  await expect(bag.nth(9).locator('b')).toHaveText(String(limit))
+  await expect(bag.nth(10).locator('b')).toHaveText(String(limit))
+  await expect(bag.nth(11).locator('b')).toHaveText('6')
+  await expect(hand).toContainText('5')
+  await page.mouse.click(8, 8)
+  await page
+    .locator('.choices button')
+    .first()
+    .click({ modifiers: ['Shift'] })
+  await expect(hand).toBeVisible()
+})
+
 test('standard controller alone opens, transfers, splits, crafts and resumes', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', {

@@ -137,10 +137,14 @@ enum Action {
     },
     Spread {
         slots: Vec<Address>,
+        #[serde(default)]
+        fill: bool,
         right: bool,
     },
     Gather,
     Clone(Address),
+    Palette(StableId),
+    Consolidate,
     Hotbar {
         from: Address,
         index: usize,
@@ -285,7 +289,48 @@ impl Items {
                 stack.as_mut()?.count = max.try_into().ok()?;
                 self.workshop.cursor = stack;
             }
-            Action::Spread { slots, right } => {
+            Action::Palette(id) => {
+                rules.creative.then_some(())?;
+                let def = book.item(id.as_str())?;
+                def.places.as_ref()?;
+                self.workshop.cursor = Some(Stack {
+                    item: id,
+                    count: def.limit,
+                    durability: def.durability.map(|d| d.get()),
+                });
+            }
+            Action::Consolidate => {
+                let stack = self.workshop.cursor.as_ref()?;
+                let limit = book.limit(&self.workshop.cursor);
+                if rules.portable {
+                    for source in self
+                        .backpack
+                        .iter_mut()
+                        .filter(|s| s.as_ref().is_some_and(|v| v.matches(stack)))
+                    {
+                        deposit(source, &mut self.workshop.chest, limit);
+                    }
+                } else {
+                    let n = self.backpack.len().min(9);
+                    let (bar, main) = self.backpack.split_at_mut(n);
+                    for i in 1..main.len() {
+                        let (prev, rest) = main.split_at_mut(i);
+                        if rest[0].as_ref().is_some_and(|v| v.matches(stack)) {
+                            deposit(&mut rest[0], prev, limit);
+                        }
+                    }
+                    for source in bar
+                        .iter_mut()
+                        .filter(|s| s.as_ref().is_some_and(|v| v.matches(stack)))
+                    {
+                        deposit(source, main, limit);
+                    }
+                }
+            }
+            Action::Spread { slots, right, fill } => {
+                if fill && !rules.creative {
+                    return None;
+                }
                 let mut hand = self.workshop.cursor.take();
                 let stack = hand.as_ref()?;
                 let count = usize::from(stack.count.get());
@@ -302,13 +347,19 @@ impl Items {
                             .is_none_or(|t| t.matches(stack) && t.count.get() < limit)
                     {
                         valid.push(addr);
-                        if valid.len() == count {
+                        if !fill && valid.len() == count {
                             break;
                         }
                     }
                 }
                 let each = count.checked_div(valid.len())? as u16;
                 for addr in valid {
+                    if fill {
+                        let mut copy = hand.clone()?;
+                        copy.count = limit.try_into().ok()?;
+                        *self.slot(rules, addr)? = Some(copy);
+                        continue;
+                    }
                     transfer(
                         &mut hand,
                         self.slot(rules, addr)?,
@@ -624,6 +675,18 @@ mod tests {
         assert!(!q.inventory_action(r#"{"clone":["backpack",0]}"#));
         assert!(click(&mut q, 0, true));
         assert_eq!(q.items.workshop.cursor, stack("rock", 3));
+        let fill =
+            r#"{"spread":{"slots":[["backpack",9],["backpack",10]],"right":false,"fill":true}}"#;
+        let palette = r#"{"palette":"craftverse:rock"}"#;
+        let state = q.items();
+        assert!(!q.inventory_action(fill));
+        assert!(!q.inventory_action(palette));
+        assert_eq!(state, q.items());
+        assert!(p.inventory_action(palette));
+        assert!(p.inventory_action(fill));
+        assert_eq!(p.items.backpack[9], stack("cedar", 1));
+        assert_eq!(p.items.backpack[10], p.items.workshop.cursor);
+        assert!(!p.inventory_action(r#"{"palette":"missing:item"}"#));
     }
     #[test]
     fn inventory_without_personal_storage_rejects_hidden_transfers() {

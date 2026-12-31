@@ -39,7 +39,7 @@ const groups = computed(() => ({
 const source = ref<Address>()
 const held = computed(() => view.value.items.workshop.cursor)
 const pointer = ref<{ x: number; y: number }>()
-const drag = ref<{ slots: Address[]; right: boolean; start: Address }>()
+const drag = ref<{ slots: Address[]; right: boolean; fill: boolean; start: Address }>()
 const listen = new AbortController()
 const signal = listen.signal
 onBeforeUnmount(() => listen.abort())
@@ -96,7 +96,13 @@ function activate(slot: Address, right = false, quick = false) {
 function include(addr: Address) {
   const d = drag.value
   const item = held.value
-  if (!d || !item || d.slots.length >= item.count || d.slots.some((a) => same(a, addr))) return
+  if (
+    !d ||
+    !item ||
+    (!d.fill && d.slots.length >= item.count) ||
+    d.slots.some((a) => same(a, addr))
+  )
+    return
   const other = groups.value[addr[0]][addr[1]]
   if (
     !other ||
@@ -106,12 +112,51 @@ function include(addr: Address) {
   )
     d.slots.push(addr)
 }
+const preview = computed(() => {
+  const d = drag.value
+  const item = held.value
+  const cells = new Map<string, Stack>()
+  const capped = new Set<string>()
+  let left = item?.count ?? 0
+  if (d && item && (d.slots.length > 1 || (d.slots.length === 1 && !same(d.slots[0], d.start)))) {
+    const limit = view.value.cursorLimit
+    const share = d.right ? 1 : Math.floor(item.count / d.slots.length)
+    for (const [group, i] of d.slots) {
+      const old = groups.value[group][i]?.count ?? 0
+      const count = d.fill ? limit : Math.min(old + share, limit)
+      const key = group + i
+      cells.set(key, { ...item, count })
+      if (!d.fill) {
+        left -= count - old
+        if (count - old < share) capped.add(key)
+      }
+    }
+  }
+  return { cells, capped, left }
+})
+function displayed(group: Group) {
+  if (!preview.value.cells.size) return groups.value[group]
+  return groups.value[group].map((s, i) => preview.value.cells.get(group + i) ?? s)
+}
+let lastQuick: Address | undefined
 function down(e: MouseEvent, addr: Address) {
   if (e.button === 1) {
-    if (props.creative) run({ clone: addr })
+    e.preventDefault()
+    if (props.creative && run({ clone: addr }))
+      drag.value = { start: addr, right: false, fill: true, slots: [] }
     return
   }
   if (e.shiftKey) {
+    if (e.detail === 2 && same(lastQuick, addr) && held.value && addr[0] === 'backpack') {
+      run('consolidate')
+      lastQuick = undefined
+      return
+    }
+    const stack = groups.value[addr[0]][addr[1]]
+    lastQuick =
+      stack && stack.item === held.value?.item && stack.durability === held.value?.durability
+        ? addr
+        : undefined
     activate(addr, false, true)
     return
   }
@@ -123,7 +168,7 @@ function down(e: MouseEvent, addr: Address) {
     activate(addr, e.button === 2)
     return
   }
-  drag.value = { start: addr, right: e.button === 2, slots: [] }
+  drag.value = { start: addr, right: e.button === 2, fill: false, slots: [] }
   include(addr)
 }
 function release(e: MouseEvent) {
@@ -131,8 +176,8 @@ function release(e: MouseEvent) {
   if (!d) return
   drag.value = undefined
   if (d.slots.length > 1 || (d.slots.length === 1 && !same(d.slots[0], d.start))) {
-    run({ spread: { slots: d.slots, right: d.right } })
-  } else activate(d.start, d.right)
+    run({ spread: { slots: d.slots, right: d.right, fill: d.fill } })
+  } else if (!d.fill) activate(d.start, d.right)
   if (e.target instanceof HTMLElement && e.target.closest('[data-slot]')) e.preventDefault()
 }
 function key(e: KeyboardEvent) {
@@ -192,6 +237,15 @@ onMounted(() => {
     },
     { signal },
   )
+  // A click outside the inventory drops the stack and clears button focus.
+  // The next hovered slot still accepts keyboard actions.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.target === document.body && !e.defaultPrevented && !e.repeat) key(e)
+    },
+    { signal },
+  )
   window.addEventListener('mouseup', release, { signal })
   window.addEventListener(
     'blur',
@@ -228,7 +282,7 @@ onMounted(() => {
       >
         <i v-if="icons[palette.indexOf(held.item)]" :style="itemStyle(held)"></i>
         <abbr v-else>{{ name(held.item).slice(0, 2) }}</abbr>
-        <b>{{ held.count }}</b>
+        <b>{{ preview.left }}</b>
       </div>
     </Teleport>
     <div class="top">
@@ -241,7 +295,7 @@ onMounted(() => {
       <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
         <div class="cells" :style="{ '--columns': columns }">
           <button
-            v-for="(stack, i) in groups[group]"
+            v-for="(stack, i) in displayed(group)"
             :key="i"
             class="quiet cell"
             :class="{
@@ -272,7 +326,7 @@ onMounted(() => {
                 >{{ name(stack.item).slice(0, 2) }}</abbr
               >
               <span class="item-name">{{ name(stack.item) }}</span>
-              <b>{{ stack.count }}</b>
+              <b :class="{ capped: preview.capped.has(group + i) }">{{ stack.count }}</b>
               <em v-if="stack.durability !== undefined">{{ stack.durability }}</em>
             </template>
           </button>
@@ -354,7 +408,8 @@ onMounted(() => {
             :data-choice="id"
             :title="label"
             class="quiet cell"
-            @click="emit('choose', id)"
+            @mousedown.middle.prevent="run({ palette: palette[id] })"
+            @click="$event.shiftKey ? run({ palette: palette[id] }) : emit('choose', id)"
           >
             <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i
             ><span class="item-name">{{ label }}</span>
@@ -645,6 +700,9 @@ input {
 }
 .inventory .guide {
   margin: 4px 0;
+}
+.cell b.capped {
+  color: #ffed59;
 }
 .inventory .marked {
   background: #d5d5e0 !important;
