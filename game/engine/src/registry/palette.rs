@@ -77,9 +77,15 @@ impl Registry {
     /// A mesh material slot identifies one complete authored state in this world.
     pub fn state_slots(
         &self,
+        order: &BTreeMap<String, usize>,
     ) -> impl Iterator<Item = (RuntimeId, &Block, &super::Properties, super::Brightness)> {
-        self.blocks
-            .values()
+        let mut blocks: Vec<_> = self.blocks.values().collect();
+        blocks.sort_by_key(|(block, _)| {
+            let (owner, _) = block.id.as_str().split_once(':').unwrap();
+            order.get(owner).copied().unwrap_or(usize::MAX)
+        });
+        blocks
+            .into_iter()
             .flat_map(|(block, _)| {
                 block.definition.iter().flat_map(move |definition| {
                     definition

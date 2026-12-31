@@ -379,7 +379,6 @@
     "select": "选择一组物品，再选择目标格。",
     "recipes": "查看配方",
     "input": "原料",
-    "fuel": "燃料",
     "output": "暂无成品",
     "full": "成品已满，加工暂停",
     "collect": "取出 {item}",

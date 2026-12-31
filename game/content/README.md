@@ -1,8 +1,8 @@
 # Craftverse 官方基础 Mod
 
-[清单](manifest.json) 的包 ID 为 `craftverse`。目标是让官方内容与第三方 Mod 使用同一套公开接口。[工坊](data/workshop.json) 与方块、世界配方共用包加载器。原 [初始物资](starter.json)、[合成](recipes.json) 和[砖窑](kiln.json) 只供旧档比对。[界面](ui.json) 仍由原型宿主绑定。
+[清单](manifest.json) 的包 ID 为 `craftverse`。目标是让官方内容与第三方 Mod 使用同一套公开接口。[工坊](data/workshop.json) 与方块、世界配方共用包加载器。原 [初始物资](starter.json)、[合成](recipes.json) 和[砖窑](kiln.json) 只供旧档比对。[开局配置](game.json)、[界面](ui.json)与包内翻译按[根包契约](../../mod_sdk/game.md)挂载。
 
-[工坊草案](../../mod_sdk/workshop.md) 按世界登记物品、放置状态、标签、合成、加工、工作站与开局配置。运行 `cargo test --locked -p craftverse-content --test blocks` 和 `pnpm test:replay` 对照官方、海岸单独运行、依赖双方的附加包与失败回滚。当前浏览器默认选择 `craftverse:starter`，安装和选择外部包尚未开放。
+[工坊草案](../../mod_sdk/workshop.md) 按世界登记物品、放置状态、标签、合成、加工、工作站与开局配置。运行 `cargo test --locked -p craftverse-content --test blocks` 和 `pnpm test:replay` 对照官方、海岸单独运行、依赖双方的附加包与失败回滚。默认根包声明 `craftverse:starter`，安装和选择外部包尚未开放。
 
 ## 方块目录
 

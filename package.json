@@ -25,6 +25,7 @@
     "test:js": "pnpm --filter @craftverse/client exec vitest run",
     "test:native": "node scripts/native-test.mjs",
     "test:replay": "node scripts/replay.mjs",
+    "test:packages": "node scripts/packages.mjs",
     "test:browser": "node scripts/build.mjs test:browser",
     "smoke": "node scripts/build.mjs smoke",
     "check:docs": "node scripts/docs.mjs",

@@ -104,6 +104,7 @@ export function createUi(trail: boolean, pack: ReturnType<typeof presentation> |
     registry,
     problem,
     name: pack?.name ?? ((id: string) => t('bag.unknown', { id })),
+    slotLabel: (index: number) => pack?.labels[`slot_${index + 1}`]?.() ?? t('bag.input'),
     extraHints: () => (recipes.value ? Object.values(pack?.hints ?? {}).map((read) => read()) : []),
     updateCapacity(bag: Backpack) {
       capacity.value = bag.length ? Math.round((100 * bag.filter(Boolean).length) / bag.length) : 0

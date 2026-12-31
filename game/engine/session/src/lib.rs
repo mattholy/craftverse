@@ -43,6 +43,7 @@ pub struct Play {
     landscape: view::Landscape,
     home: ChunkPos,
     window: window::Window,
+    bounds: craftverse_engine::WorldBounds,
     world: World,
     generator: Generator,
     loaded: BTreeSet<ChunkPos>,
@@ -122,6 +123,8 @@ impl Play {
         if dimension.algorithm != craftverse_engine::terrain::dimensions::Algorithm::Terrain {
             return None;
         }
+        let [min, end] = dimension.bounds;
+        let bounds = craftverse_engine::WorldBounds::new(min, end)?;
         let generator = Generator::new(seed ^ spec.salt);
         let (x, z) = (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
@@ -169,7 +172,8 @@ impl Play {
             landscape: Default::default(),
             window: Default::default(),
             generator,
-            world: World::new(Default::default()),
+            bounds,
+            world: World::new(bounds),
             loaded: Default::default(),
             dirty: Default::default(),
             materials,
@@ -186,7 +190,11 @@ impl Play {
             vertical: 0,
         };
         host.stream();
-        Some(host)
+        host.space()
+            .overlaps(host.actor.body)
+            .ok()?
+            .is_empty()
+            .then_some(host)
     }
 }
 

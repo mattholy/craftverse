@@ -125,7 +125,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             :aria-pressed="selected([group, i])"
             :aria-label="
               t('bag.slot', {
-                group: group === 'kiln' ? t(i === 0 ? 'bag.input' : 'bag.fuel') : t(`bag.${group}`),
+                group: group === 'kiln' ? ui.slotLabel(i) : t(`bag.${group}`),
                 index: i + 1,
                 item: description(stack),
               })
@@ -134,9 +134,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             @click="activate([group, i], false, $event.shiftKey)"
             @contextmenu.prevent="activate([group, i], true)"
           >
-            <span v-if="group === 'kiln' && !stack">{{
-              t(i === 0 ? 'bag.input' : 'bag.fuel')
-            }}</span>
+            <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
             <template v-if="stack">
               <i :style="{ color: color(stack) }"></i>
               <span>{{ name(stack.item) }}</span>

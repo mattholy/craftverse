@@ -2,7 +2,7 @@
 
 `craftverse-engine` 通过 `SceneStore` 加载场景，通过 `Renderer` 传递只读快照，由 `Host` 管理运行期间的回调与任务。浏览器 ABI 位于 `src/browser.rs`。独立的 `craftverse-simulation` 使用 `no_std`，当前只实现用于回放测试的环形轨道场景。
 
-目标是用同一构建运行不同的体素游戏。当前 `renderer/src/play.rs` 还承担可玩会话和官方内容绑定。迁移时将通用权威逻辑提取到无 GPU 依赖的共享层，具体规则由世界锁定的包提供。见[架构分工](../../docs/architecture.md)和[临时实现](../../TODO.md)。
+[共享会话](session/src/lib.rs)由浏览器 WASM 与[无窗口探针](headless/examples/session.rs)复用。它读取宿主提供的受信包，在会话内管理方块状态映射、物理、工坊和日志。渲染器读取网格和光照。复现步骤见[内容回归](../../docs/content-compatibility.md)，边界见[架构分工](../../docs/architecture.md)。
 
 - **模拟核心**管理区块、实体、碰撞和固定时间步。支持无窗口、无 GPU 的服务器与测试环境。
 - **渲染器**使用 wgpu，消费世界变化记录，管理网格、材质和光影。渲染设置不影响模拟结果。
@@ -241,7 +241,7 @@ pnpm test:browser
 
 ## 扩展加载
 
-以下描述引擎 API。可玩原型仍有独立的启动路径。官方世界配方和[工坊](../../mod_sdk/workshop.md)已作为包输入。通过 `Active::workshop()` 查询本世界的物品、设备和开局配置。按类型创建加工实例，宿主在修改槽位后先用 `Processor::changed` 对比新旧配方，再验证候选状态，最后才提交。当前 UI 和浏览器启动配置尚未迁移。
+以下描述引擎 API。可玩会话通过同一包加载器启动。官方世界配方和[工坊](../../mod_sdk/workshop.md)已作为包输入。通过 `Active::workshop()` 查询本世界的物品、设备和开局配置。按类型创建加工实例，宿主在修改槽位后先用 `Processor::changed` 对比新旧配方，再验证候选状态，最后才提交。界面按宿主授予的角色展示当前世界的数据。
 
 `packs::resolve` 接收宿主提供的候选包、来源、已核验摘要和请求版本表。使用[清单格式 1](../../mod_sdk/README.md)，engine 对应引擎版本。包库中同 ID 同版本的重复记录视为歧义。按 ID 依次尝试数值版本从高到低的候选，遇到依赖不满足、互斥或循环时回溯。单次解析最多选择 128 个包，尝试 16384 个候选。返回的 `Lock` 可序列化为 JSON，依赖在前，同级按 ID 排序。`extensions()` 给出存档需要的 Mod 版本和摘要，客户端资源和光影不写入玩法依赖。
 

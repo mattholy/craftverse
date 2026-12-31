@@ -41,6 +41,9 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    // Packaging order only affects ephemeral mesh slots, never gameplay or the lock.
+    #[serde(skip)]
+    pub material_order: BTreeMap<String, usize>,
     pub build: Vec<StableId>,
     pub layers: materials::Layers,
     #[serde(default)]
@@ -96,7 +99,17 @@ impl Selection {
                 && serde_json::from_str::<serde_json::Value>(&p.manifest)
                     .is_ok_and(|v| v["id"] == self.root)
         })?;
-        let game: Game = serde_json::from_str(root.game.as_ref()?).ok()?;
+        let mut game: Game = serde_json::from_str(root.game.as_ref()?).ok()?;
+        for (i, p) in self.packages.iter().enumerate() {
+            if let Some(pin) = active
+                .lock()
+                .packages
+                .iter()
+                .find(|pin| pin.digest == p.digest)
+            {
+                game.material_order.insert(pin.id.clone(), i);
+            }
+        }
         let valid = |id: &StableId| {
             let ns = id.as_str().split_once(':').unwrap().0;
             ns == self.root || manifest.dependencies.contains_key(ns)

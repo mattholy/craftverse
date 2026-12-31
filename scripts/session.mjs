@@ -106,3 +106,23 @@ for (const [name, selection] of Object.entries(profiles)) {
 }
 
 if (results.has('bay')) assert.deepEqual(results.get('bay'), results.get('reverse'))
+
+if (process.argv.includes('--record')) {
+  const { id, version, sha, base, files } = JSON.parse(
+    readFileSync('game/client/dist/offline.json', 'utf8'),
+  )
+  assert.ok(id && version && sha)
+  const locks = {}
+  for (const name of ['default', 'bay', 'reverse', 'coast']) {
+    const lock = JSON.parse(results.get(name).lock)
+    for (const pkg of lock.packages)
+      assert.ok(Object.keys(files).some((path) => path.includes(pkg.digest)))
+    locks[name] = lock
+  }
+  const { mkdirSync, writeFileSync } = await import('node:fs')
+  mkdirSync('dist/packages', { recursive: true })
+  writeFileSync(
+    'dist/packages/replay.json',
+    JSON.stringify({ id, version, sha, base, locks, rejected: [...rejected] }, null, 2) + '\n',
+  )
+}

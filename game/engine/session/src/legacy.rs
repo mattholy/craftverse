@@ -107,3 +107,50 @@ fn v12_seed_42_preserves_landmarks_and_open_space() {
         );
     }
 }
+
+#[test]
+fn package_order_changes_runtime_slots_but_not_the_journal() {
+    let pack = craftverse_content::official_package("content");
+    let base = json!({
+        "manifest":pack.manifest,"digest":pack.digest,
+        "game":include_str!("../../../content/game.json"),
+        "files":pack.files.iter().map(|s|(s.path,s.json)).collect::<BTreeMap<_,_>>()
+    });
+    let addon = json!({
+        "manifest":include_str!("../../../../mod_sdk/examples/bay/manifest.json"),
+        "digest":"extension","files":{
+            "data/workshop.json":include_str!("../../../../mod_sdk/examples/bay/data/workshop.json"),
+            "data/blocks/brick.json":include_str!("../../../../mod_sdk/examples/bay/data/blocks/brick.json")
+        }
+    });
+    let open = |a: &Value, b: &Value| {
+        let selection =
+            json!({"root":"craftverse","roots":{"bay":"*","craftverse":"*"},"packages":[a,b]});
+        Play::open(42, true, false, &selection.to_string()).unwrap()
+    };
+    let mut a = open(&base, &addon);
+    let mut b = open(&addon, &base);
+    assert_eq!(a.package_lock(), b.package_lock());
+    assert_eq!(a.directory(), b.directory());
+    assert_eq!(a.colors(), b.colors());
+    assert!(a.bind_world("local:test"));
+    let e = a.request_edit(0., -0.48, true, "bay:brick").unwrap();
+    assert_eq!(a.commit_edit(&e), "ok");
+    let key = a.take_regions().pop().unwrap();
+    let record = a.region(&key).unwrap();
+    assert!(!b.restore_region(&key, &record.replace("polished", "missing")));
+    assert!(b.restore_region(&key, &record));
+    assert!(b.restore_player(&a.player()));
+    assert_eq!(record, b.region(&key).unwrap());
+    let read = |p: &Play| {
+        p.world
+            .get(p.pick(0., -0.48).unwrap().block)
+            .unwrap()
+            .unwrap()
+    };
+    let (x, y) = (read(&a), read(&b));
+    assert_ne!(x.id.index(), y.id.index());
+    assert_eq!(x.state, y.state);
+    assert_eq!(y.state.unwrap().brightness.level(), 6);
+    assert_eq!(a.target(0., -0.48), b.target(0., -0.48));
+}

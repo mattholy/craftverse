@@ -33,7 +33,7 @@ type Node =
 interface Definition {
   id: string
   target: Target
-  replace?: 'craftverse:backpack'
+  replace?: string
   title: string
   children: Node[]
 }

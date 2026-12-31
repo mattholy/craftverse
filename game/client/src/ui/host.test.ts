@@ -8,6 +8,8 @@ import UiPanel from './UiPanel.vue'
 
 it('detaches the previous workshop before a queued button can send another command', async () => {
   const ui = createUi(false, packageView(await loadProfile(profiles.default!)))
+  expect(ui.slotLabel(2)).toEqual(ui.slotLabel(0))
+  expect(ui.slotLabel(1)).not.toEqual(ui.slotLabel(0))
   const [kiln] = ui.registry.list('container')
   const send = vi.fn()
   const detach = ui.attach({

@@ -23,7 +23,14 @@ fn valid(pos: [i64; 3]) -> bool {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn recipe(&self) -> String {
-        serde_json::json!({"format":2,"start":self.game.start,"template":self.game.template,"instance":self.instance,"generator":self.generator.manifest().unwrap()}).to_string()
+        serde_json::json!({
+            "format":2,
+            "start":self.game.start,
+            "template":self.game.template,
+            "instance":self.instance,
+            "generator":self.generator.manifest().unwrap()
+        })
+        .to_string()
     }
 
     pub fn check_realm(&self, world: &str, lock: &str, bytes: &[u8]) -> bool {
@@ -137,6 +144,13 @@ impl Play {
         {
             return false;
         }
+        let head =
+            player.base[1] + i64::from((player.offset[1] + self.game.actor.height - 1) / UNIT);
+        if !self.bounds.heights().contains(&player.base[1])
+            || !self.bounds.heights().contains(&head)
+        {
+            return false;
+        }
         let Ok(body) = Aabb::new(
             Block(player.base),
             player.offset,
@@ -183,7 +197,7 @@ impl Play {
         let mut edits = BTreeMap::new();
         for (xyz, value) in cells {
             let b = Block(xyz);
-            if !valid(xyz) || ChunkPos::from(b) != pos {
+            if !self.bounds.contains(b) || !valid(xyz) || ChunkPos::from(b) != pos {
                 return None;
             }
             let cell = match value {
@@ -215,6 +229,9 @@ fn replay_keeps_exact_position_facing_light_and_excavation() {
     assert!(host.take_regions().is_empty());
     assert!(copy.take_regions().is_empty());
     assert!(!copy.restore_player("{}"));
+    let mut bad: serde_json::Value = serde_json::from_str(&host.player()).unwrap();
+    bad["base"][1] = serde_json::json!(copy.bounds.heights().end - 1);
+    assert!(!copy.restore_player(&bad.to_string()));
     assert!(copy.restore_player(&host.player()));
     assert_eq!(copy.player(), host.player());
     assert_eq!(copy.window.journal, host.window.journal);

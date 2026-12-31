@@ -35,7 +35,7 @@ impl Materials {
         let mut entries = vec![];
         let mut initial = BTreeMap::new();
         let mut slots = BTreeMap::new();
-        for (id, block, props, brightness) in registry.state_slots() {
+        for (id, block, props, brightness) in registry.state_slots(&game.material_order) {
             let def = block.definition.as_ref()?;
             let key = StateRef {
                 id: block.id.clone(),

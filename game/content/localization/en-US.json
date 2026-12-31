@@ -18,5 +18,6 @@
   "recipe": "Place cedar in any slot to make 4 planks per log.",
   "stone": "Stone pick · Place 2 rocks at top left and 1 cedar or plank at bottom left.",
   "grass": "Grass × 2 · Place 2 soil and 1 leaves in separate slots in any order.",
-  "lamp": "Lamp · Combine a resin jar with 1 cedar or plank in any order. Keep the empty jar."
+  "lamp": "Lamp · Combine a resin jar with 1 cedar or plank in any order. Keep the empty jar.",
+  "slot_2": "Fuel"
 }

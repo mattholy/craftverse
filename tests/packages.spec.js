@@ -4,7 +4,7 @@ import { simulateLock } from './play-helpers.js'
 test.skip(!process.env.CV_GAME_CONFIG, 'Requires the host profiles from tests/fixtures/games.json')
 test.use({
   launchOptions: {
-    channel: process.env.CV_EDGE ? 'msedge' : 'chromium',
+    channel: process.env.CV_EDGE ? 'msedge' : undefined,
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })

@@ -97,6 +97,9 @@ impl Play {
     pub(super) fn sections(&self, pos: ChunkPos, columns: &[i32]) -> BTreeMap<i64, SectionData> {
         let mut sections = BTreeMap::<i64, SectionData>::new();
         let mut set = |b: Block, value: Cell| {
+            if !self.bounds.contains(b) {
+                return;
+            }
             let (Section([_, sy, _]), local) = b.split();
             sections.entry(sy).or_default().set(local, value);
         };
