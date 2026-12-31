@@ -3,12 +3,8 @@ import { existsSync, globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 // Only the build operator chooses directories. Never traverse the local resource cache.
-export function pack(directory: string, archive?: string) {
-  const read = (path: string) =>
-    readFileSync(
-      resolve(archive && existsSync(resolve(archive, path)) ? archive : directory, path),
-      'utf8',
-    )
+export function pack(directory: string) {
+  const read = (path: string) => readFileSync(resolve(directory, path), 'utf8')
   const optional = (path: string) => (existsSync(resolve(directory, path)) ? read(path) : undefined)
   const files: Record<string, string> = {}
   for (const path of globSync(['data/blocks/*.json', 'data/workshop.json', 'data/worldgen.json'], {
@@ -34,7 +30,7 @@ export function library(root: string, path?: string) {
   > = path ? JSON.parse(readFileSync(resolve(root, path), 'utf8')) : {}
   profiles.default = { root: 'craftverse', roots: { craftverse: '*' }, packages: ['game/content'] }
   // P08 saves retain their actual bytes and lock, including the original start.
-  const previous = pack(resolve(root, 'game/content'), resolve(root, 'game/content/history/p08'))
+  const previous = pack(resolve(root, 'game/content/history/p08'))
   if (previous.digest !== '593c26c860ab64c0d7eb887199799d4cd4ca15865eda281c243adc661be68252')
     throw new Error('Invalid P08 archive')
   return Object.fromEntries(

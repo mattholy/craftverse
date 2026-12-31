@@ -268,7 +268,7 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
     let tick = |p: &mut Play| {
         p.step(0., 0., 0., false, false, false);
     };
-    let tool = p.items.backpack[4].clone().unwrap();
+    let tool = Play::new(42, true).items.backpack[4].clone().unwrap();
     p.items
         .backpack
         .resize(p.rules.capacity, Some(tool.clone()));
@@ -306,4 +306,114 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
     }
     assert_eq!(p.items.backpack[4].as_ref().unwrap().durability, Some(41));
     assert_eq!(p.take_regions().len(), 1);
+}
+
+#[test]
+fn lantern_burrow_can_be_built_lit_reopened_and_exited_by_player_inputs() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:burrow"));
+    let Block([x, y, z]) = p.actor.body.origin().0;
+    let tick = |p: &mut Play, jump| {
+        p.step(0., 0., 0., jump, false, false);
+    };
+    let dig = |p: &mut Play, pitch| {
+        for _ in 0..60 {
+            tick(p, false);
+            let event = p.request_edit(0., pitch, false, "0").unwrap();
+            match p.commit_edit(&event).as_str() {
+                "ok" => return,
+                "working" => continue,
+                error => panic!("{error}"),
+            }
+        }
+        panic!("not harvested")
+    };
+    let find = |p: &Play, id: &str| {
+        p.items
+            .backpack
+            .iter()
+            .position(|s| s.as_ref().is_some_and(|v| v.item.as_str() == id))
+            .unwrap()
+            .to_string()
+    };
+    let place = |p: &mut Play, pitch, id| {
+        let event = p.request_edit(0., pitch, true, &find(p, id)).unwrap();
+        assert_eq!(p.commit_edit(&event), "ok");
+    };
+    assert!(p.items.backpack.iter().all(Option::is_none));
+    dig(&mut p, -0.48);
+    for i in 0..2 {
+        assert!(
+            p.inventory_action(
+                &serde_json::json!({"move":{"from":["backpack",i],"to":["grid",i],"one":true}})
+                    .to_string()
+            )
+        );
+    }
+    assert!(p.inventory_action(r#""craft""#));
+    assert_eq!(find(&p, "craftverse:spade"), "0");
+    for i in 1..=3 {
+        dig(&mut p, -1.56);
+        for _ in 0..30 {
+            tick(&mut p, false)
+        }
+        assert_eq!(p.actor.body.origin().0, Block([x, y - i, z]));
+    }
+    let eat = format!(r#"{{"eat":{}}}"#, find(&p, "craftverse:bulb"));
+    assert!(p.inventory_action(&eat));
+    let before = p.items();
+    let invalid = p
+        .request_edit(0., 0., true, &find(&p, "craftverse:lamp"))
+        .unwrap();
+    assert_eq!(p.commit_edit(&invalid), "rejected");
+    assert_eq!(p.items(), before);
+    tick(&mut p, false);
+    place(&mut p, 1.0, "craftverse:lamp");
+    assert_eq!(
+        p.world
+            .get(Block([x, y - 1, z]))
+            .unwrap()
+            .unwrap()
+            .state
+            .unwrap()
+            .brightness
+            .level(),
+        15
+    );
+    for h in [y - 3, y - 2] {
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            assert!(p.world.get(Block([x + dx, h, z + dz])).unwrap().is_some());
+        }
+    }
+    dig(&mut p, 0.);
+    dig(&mut p, -0.98);
+    let mut q = Play::new(42, false);
+    for key in p.take_regions() {
+        assert!(q.restore_region(&key, &p.region(&key).unwrap()))
+    }
+    assert!(q.restore_items(&p.items()));
+    assert!(q.restore_player(&p.player()));
+    assert!(q.bind_world("local:burrow"));
+    assert_eq!(p.items(), q.items());
+    dig(&mut q, 1.4);
+    assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 6);
+    assert_eq!(
+        q.items.backpack[find(&q, "craftverse:lamp").parse::<usize>().unwrap()]
+            .as_ref()
+            .unwrap()
+            .count
+            .get(),
+        1
+    );
+    for id in ["craftverse:soil", "craftverse:soil", "craftverse:sand"] {
+        tick(&mut q, true);
+        for _ in 0..18 {
+            tick(&mut q, false)
+        }
+        place(&mut q, -1.56, id);
+        for _ in 0..36 {
+            tick(&mut q, false)
+        }
+    }
+    assert_eq!(q.actor.body.origin().0, Block([x, y, z]));
 }

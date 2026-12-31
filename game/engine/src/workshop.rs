@@ -36,6 +36,8 @@ pub struct Start {
     pub items: Vec<Stack>,
     pub station: StableId,
     pub life: Option<vitals::Life>,
+    #[serde(rename = "survivalItems")]
+    pub survival_items: Option<Vec<Stack>>,
 }
 
 #[derive(Deserialize)]
@@ -328,12 +330,20 @@ impl Workshop {
                 !self.starts.contains_key(&start.id)
                     && start.capacity.get() <= 256
                     && start.items.len() <= usize::from(start.capacity.get())
+                    && start
+                        .survival_items
+                        .as_ref()
+                        .is_none_or(|s| s.len() <= usize::from(start.capacity.get()))
                     && visible(pack, &start.station)
                     && self.stations.contains_key(&start.station),
                 "invalid start",
                 &start.id,
             )?;
-            for stack in &start.items {
+            for stack in start
+                .items
+                .iter()
+                .chain(start.survival_items.iter().flatten())
+            {
                 self.product(pack, stack)?;
             }
             self.starts.insert(start.id.clone(), start);

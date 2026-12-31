@@ -1,0 +1,12 @@
+{
+  "id": "craftverse:water",
+  "name": "水",
+  "definition": {
+    "model": "cube",
+    "color": [57, 127, 174],
+    "queue": "translucent",
+    "collision": "empty",
+    "initial": {},
+    "states": [{ "properties": {}, "brightness": 0 }]
+  }
+}

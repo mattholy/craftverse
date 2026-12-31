@@ -23,5 +23,12 @@
   "item_bulb": "Cloudroot bulb",
   "item_sash": "Rootweave sash",
   "effect_wind": "Tailwind",
-  "hint_sash": "Stack two bulbs for a sash. Equip it for more stamina or eat bulbs for Tailwind."
+  "hint_sash": "Stack two bulbs for a sash. Equip it for more stamina or eat bulbs for Tailwind.",
+  "item_spade": "Cloudroot spade",
+  "route_title": "The Lantern Burrow",
+  "route_1": "Find level, dry ground. Gather one surface block ahead to get a block and a cloudroot bulb.",
+  "route_2": "Open your bag. Put the block and bulb in separate crafting slots to make a spade.",
+  "route_3": "Select the spade and dig three blocks straight down. Release after each block. Select a fresh bulb in your bag and eat it.",
+  "route_4": "Four natural blocks earn a lamp. Look slightly up at the inside of the top row and place the lamp as a roof.",
+  "route_5": "Dig a two-block-high alcove. To leave, dig out the lamp, look down, jump and place blocks underfoot."
 }

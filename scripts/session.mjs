@@ -32,13 +32,22 @@ const shoal = [
 ]
 const mist = [
   ...Array(24).fill({ dig: '0' }),
-  move(7, 0),
+  move(0, 0),
   'craft',
-  { eat: 7 },
-  { eat: 7 },
+  move(0, 0),
+  'craft',
+  move(0, 0),
+  move(1, 1),
+  'craft',
+  { ticks: 1 },
+  { place: '1' },
+  { dig: '0' },
+  ...Array(3).fill({ dig: '2' }),
+  { eat: 0 },
+  { eat: 0 },
   { dispel: 'mist:foam' },
   { dispel: 'mist:foam' },
-  { eat: 7 },
+  { eat: 0 },
   { ticks: 179 },
 ]
 const cases = { bay, reverse: bay, coast, shoal, mist, mistReverse: mist }
@@ -118,8 +127,10 @@ for (const [name, selection] of Object.entries(profiles)) {
   const regions = play.take_regions().map((k) => play.region(k))
   if (actions === mist) {
     assert.deepEqual(outcomes.slice(23), [
-      'ok',
-      'ok',
+      ...Array(10).fill('ok'),
+      'denied',
+      'working',
+      'working',
       'ok',
       'ok',
       'ok',
@@ -129,6 +140,8 @@ for (const [name, selection] of Object.entries(profiles)) {
       'ok',
     ])
     const view = JSON.parse(play.inventory_view())
+    assert.equal(view.items.backpack[2].durability, 11)
+    assert.equal(view.items.workshop.life.xp, 1)
     assert.equal(view.items.workshop.life.effects['mist:foam'].remaining, 1)
     assert.equal(view.vitals.air[1], 14)
   } else if (actions === shoal) {

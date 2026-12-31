@@ -280,6 +280,7 @@ fn hunger_food_air_landing_and_checkpoint_boundaries() {
         0
     );
     assert!(hp(&p) < 16);
+    p.items.backpack.resize(1, None);
     p.items.backpack[0] = serde_json::from_str(r#"{"item":"craftverse:bulb","count":16}"#).unwrap();
     assert!(p.inventory_action(r#"{"eat":0}"#));
     assert_eq!(

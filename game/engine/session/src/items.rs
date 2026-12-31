@@ -18,8 +18,13 @@ impl Rules {
         let start = catalog.start(id)?;
         let station = start.station.clone();
         let capacity = usize::from(start.capacity.get());
+        let initial = if creative {
+            &start.items
+        } else {
+            start.survival_items.as_ref().unwrap_or(&start.items)
+        };
         let mut items = Items {
-            backpack: start.items.iter().cloned().map(Some).collect(),
+            backpack: initial.iter().cloned().map(Some).collect(),
             workshop: Workshop {
                 kiln: catalog.station(station.as_str())?.create(),
                 ..Default::default()

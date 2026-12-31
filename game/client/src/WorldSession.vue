@@ -215,7 +215,9 @@ function tick(now: number) {
     pitch = Math.max(-1.56, Math.min(1.56, pitch - look[1] * factor))
   }
   if (now > until) notice.value = undefined
-  if (!creative && !dig) {
+  // A release and a new press can both arrive between rendered frames.
+  const presses = controls.takeEdits()
+  if (!creative && (!dig || presses.includes(false))) {
     released = true
     if (notice.value?.key === 'survival.mining') {
       host?.command(host.epoch(), '"cancel"')
@@ -242,7 +244,7 @@ function tick(now: number) {
   }
   progress.value = host?.kiln_progress() ?? 0
   host?.stream()
-  for (const place of controls.takeEdits()) {
+  for (const place of presses) {
     if (creative || place) interact(place)
   }
   draw()
@@ -622,6 +624,12 @@ onBeforeUnmount(() => {
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="!creative">{{ t('survival.guide') }}</p>
+        <div v-if="!creative && ui.route" class="route">
+          <strong>{{ ui.route.title() }}</strong>
+          <ol>
+            <li v-for="(step, i) in ui.route.steps" :key="i">{{ step() }}</li>
+          </ol>
+        </div>
         <p v-if="!creative">{{ t(usingPad ? 'bag.openPad' : 'bag.open') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
         <button class="quiet" :disabled="exiting" @click="toggle">
@@ -643,6 +651,22 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.route {
+  border-left: 3px solid #ffcd75;
+  padding: 6px 10px;
+  background: #091a2aaa;
+  font-size: 14px;
+}
+.route strong {
+  color: #ffda87;
+}
+.route ol {
+  padding-left: 1.5em;
+  margin: 4px 0;
+}
+.route li + li {
+  margin-top: 4px;
+}
 .vitals {
   position: fixed;
   bottom: 5vh;

@@ -108,6 +108,14 @@ export function createUi(trail: boolean, pack: ReturnType<typeof presentation> |
   return {
     registry,
     problem,
+    route: pack?.labels.route_title
+      ? {
+          title: pack.labels.route_title,
+          steps: Array.from({ length: 6 }, (_, i) => pack.labels[`route_${i + 1}`]).filter(
+            (step): step is () => string => !!step,
+          ),
+        }
+      : undefined,
     effect: pack?.effect ?? ((id: string) => id),
     name: pack?.name ?? ((id: string) => t('bag.unknown', { id })),
     slotLabel: (index: number) => pack?.labels[`slot_${index + 1}`]?.() ?? t('bag.input'),

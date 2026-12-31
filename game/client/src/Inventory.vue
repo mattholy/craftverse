@@ -192,6 +192,12 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
         <button class="quiet" :disabled="!source" @click="run({ drop: source })">
           {{ t('bag.drop') }}
         </button>
+        <details v-if="!creative && ui.route">
+          <summary>{{ ui.route.title() }}</summary>
+          <ol>
+            <li v-for="(step, i) in ui.route.steps" :key="i">{{ step() }}</li>
+          </ol>
+        </details>
         <small v-for="(hint, index) in ui.extraHints()" :key="index">{{ hint }}</small>
         <h3>{{ t('bag.ground') }}</h3>
         <small v-if="!view.nearby.length">{{ t('bag.clear') }}</small>

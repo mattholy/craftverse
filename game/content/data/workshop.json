@@ -125,6 +125,11 @@
     {
       "id": "craftverse:sash",
       "limit": 1
+    },
+    {
+      "id": "craftverse:spade",
+      "limit": 1,
+      "durability": 24
     }
   ],
   "tags": [
@@ -135,6 +140,17 @@
     {
       "id": "craftverse:kiln_fuel",
       "items": ["craftverse:cedar", "craftverse:plank"]
+    },
+    {
+      "id": "craftverse:earth",
+      "items": [
+        "craftverse:grass",
+        "craftverse:rock",
+        "craftverse:soil",
+        "craftverse:sand",
+        "craftverse:snow",
+        "craftverse:brick"
+      ]
     }
   ],
   "recipes": [
@@ -230,6 +246,26 @@
       "output": {
         "item": "craftverse:sash",
         "count": 1
+      }
+    },
+    {
+      "id": "craftverse:spade",
+      "pattern": {
+        "any": [
+          {
+            "tag": "craftverse:earth",
+            "count": 1
+          },
+          {
+            "item": "craftverse:bulb",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:spade",
+        "count": 1,
+        "durability": 24
       }
     }
   ],
@@ -332,7 +368,8 @@
             "count": 1
           }
         }
-      }
+      },
+      "survivalItems": []
     }
   ],
   "gathering": {
@@ -342,6 +379,11 @@
         "item": "craftverse:pick",
         "kind": "craftverse:mining",
         "level": 2
+      },
+      {
+        "item": "craftverse:spade",
+        "kind": "craftverse:mining",
+        "level": 1
       }
     ],
     "tables": [

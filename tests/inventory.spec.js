@@ -171,10 +171,10 @@ test('kiln pauses with inventory, resumes saved work and persists output until c
   await expect(bag.nth(2)).toHaveAccessibleName(/红砖 × 1/)
 })
 
-test('survival has its own workshop without the creative catalog and localizes kiln controls', async ({
+test('archived P08 survival has its own workshop without the creative catalog and localizes kiln controls', async ({
   page,
 }) => {
-  await page.goto('./')
+  await page.goto('./?profile=p08')
   await page.getByText('新建世界').click()
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
@@ -188,6 +188,8 @@ test('survival has its own workshop without the creative catalog and localizes k
   await expect(page.locator('.hotbar')).toHaveCount(0)
   await page.locator('.backpack .cell').nth(2).press('Space')
   await page.locator('.kiln .cell').first().press('Enter')
+  await reenter(page)
+  await expect(page.locator('.vitals')).toHaveCount(0)
   for (const [tag, label, input, button] of [
     ['en-US', 'Brick kiln', /Input slot 1, Soil × 1/, 'No output'],
     ['es-ES', '砖窑', /原料第 1 格，泥土 × 1/, '暂无成品'],
