@@ -253,7 +253,7 @@
       "items": ["craftverse:cedar", "craftverse:plank"]
     },
     {
-      "id": "craftverse:kiln_fuel",
+      "id": "craftverse:furnace_fuel",
       "items": ["craftverse:cedar", "craftverse:plank"]
     },
     {
@@ -610,7 +610,7 @@
   ],
   "stations": [
     {
-      "id": "craftverse:kiln",
+      "id": "craftverse:furnace",
       "slots": [64, 64],
       "output": 64
     }
@@ -618,14 +618,14 @@
   "processes": [
     {
       "id": "craftverse:fire_brick",
-      "station": "craftverse:kiln",
+      "station": "craftverse:furnace",
       "inputs": [
         {
           "item": "craftverse:soil",
           "count": 1
         },
         {
-          "tag": "craftverse:kiln_fuel",
+          "tag": "craftverse:furnace_fuel",
           "count": 1
         }
       ],
@@ -639,7 +639,7 @@
   "starts": [
     {
       "id": "craftverse:starter",
-      "capacity": 18,
+      "capacity": 36,
       "items": [
         {
           "item": "craftverse:cedar",
@@ -672,7 +672,7 @@
           "count": 3
         }
       ],
-      "station": "craftverse:kiln",
+      "station": "craftverse:furnace",
       "life": {
         "health": "craftverse:heart",
         "air": {
@@ -691,10 +691,6 @@
           "damage": 1,
           "period": 180
         },
-        "stamina": {
-          "id": "craftverse:energy",
-          "interval": 30
-        },
         "respawn": {
           "offset": [0, 0],
           "keepItems": false,
@@ -708,7 +704,8 @@
           }
         }
       },
-      "survivalItems": []
+      "survivalItems": [],
+      "portableStorage": false
     }
   ],
   "gathering": {
@@ -1309,8 +1306,7 @@
       "restore": {
         "craftverse:satiety": 4,
         "craftverse:heart": 2
-      },
-      "effect": "craftverse:wind"
+      }
     }
   ],
   "attributes": [
@@ -1328,27 +1324,12 @@
       "id": "craftverse:satiety",
       "max": 12,
       "initial": 12
-    },
-    {
-      "id": "craftverse:energy",
-      "max": 20,
-      "initial": 20
     }
   ],
   "equipment": [
     {
       "item": "craftverse:sash",
-      "attribute": "craftverse:energy",
-      "bonus": 6
-    }
-  ],
-  "effects": [
-    {
-      "id": "craftverse:wind",
-      "attribute": "craftverse:energy",
-      "bonus": 3,
-      "ticks": 1800,
-      "layers": 2
+      "attribute": "craftverse:heart"
     }
   ]
 }

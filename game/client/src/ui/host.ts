@@ -7,6 +7,9 @@ import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
 export interface View {
+  cursorLimit: number
+  canEat: boolean
+  canEquip: boolean
   growth: number | null
   vitals: Partial<Record<'health' | 'stamina' | 'hunger' | 'air', [number, number]>> | null
   wearable: boolean[]
@@ -19,7 +22,11 @@ export interface View {
   output: Stack | null
 }
 
-export function createUi(trail: boolean, pack: ReturnType<typeof presentation> | null) {
+export function createUi(
+  trail: boolean,
+  pack: ReturnType<typeof presentation> | null,
+  portable = false,
+) {
   const registry = new UiRegistry()
   // Only the mounted workshop owns these values. No Play, storage handle
   // or raw command dispatcher is made available to a panel.
@@ -65,36 +72,41 @@ export function createUi(trail: boolean, pack: ReturnType<typeof presentation> |
             },
           },
         },
-        container: {
-          labels: {
-            ...pack.labels,
-            firing: () => {
-              const view = active.value?.read()
-              return view?.full ? t('bag.full') : t('bag.firing', { percent: view?.progress ?? 0 })
-            },
-            output: () => {
-              const item = active.value?.read().items.workshop.kiln.output
-              return item && active.value
-                ? t('bag.collect', { item: active.value.describe(item) })
-                : t('bag.output')
-            },
-          },
-          slots: { kiln: 'kiln' },
-          progress: { progress: () => active.value?.read().progress ?? 0 },
-          actions: {
-            collect: {
-              run: () => active.value?.send('collect'),
-              enabled: () => !!active.value?.read().items.workshop.kiln.output,
-            },
-          },
-        },
+        container: portable
+          ? {
+              labels: {
+                ...pack.labels,
+                firing: () => {
+                  const view = active.value?.read()
+                  return view?.full
+                    ? t('bag.full')
+                    : t('bag.firing', { percent: view?.progress ?? 0 })
+                },
+                output: () => {
+                  const item = active.value?.read().items.workshop.kiln.output
+                  return item && active.value
+                    ? t('bag.collect', { item: active.value.describe(item) })
+                    : t('bag.output')
+                },
+              },
+              slots: { kiln: 'kiln' },
+              progress: { progress: () => active.value?.read().progress ?? 0 },
+              actions: {
+                collect: {
+                  run: () => active.value?.send('collect'),
+                  enabled: () => !!active.value?.read().items.workshop.kiln.output,
+                },
+              },
+            }
+          : { labels: {} },
       },
     })
   if (pack) {
     const groups = [...registry.list('inventory'), ...registry.list('container')].flatMap((panel) =>
       panel.children.flatMap((w) => (w.type === 'slots' ? [w.group] : [])),
     )
-    if (groups.sort().join(',') !== 'backpack,chest,grid,kiln') throw new Error('cv:uiDenied')
+    if (groups.sort().join(',') !== (portable ? 'backpack,chest,grid,kiln' : 'backpack,grid'))
+      throw new Error('cv:uiDenied')
   }
   const capacity = ref(0)
   let problem
@@ -107,6 +119,7 @@ export function createUi(trail: boolean, pack: ReturnType<typeof presentation> |
   }
   return {
     registry,
+    portable,
     problem,
     dimension: pack?.dimension ?? ((id: string) => id),
     effect: pack?.effect ?? ((id: string) => id),

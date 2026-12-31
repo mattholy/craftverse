@@ -87,7 +87,7 @@ impl Workshop {
 pub struct Equipment {
     pub item: StableId,
     pub attribute: StableId,
-    pub bonus: NonZeroU16,
+    pub bonus: Option<NonZeroU16>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

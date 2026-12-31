@@ -35,6 +35,8 @@ pub struct Start {
     pub capacity: NonZeroU16,
     pub items: Vec<Stack>,
     pub station: StableId,
+    #[serde(rename = "portableStorage")]
+    pub portable_storage: Option<bool>,
     pub life: Option<vitals::Life>,
     #[serde(rename = "survivalItems")]
     pub survival_items: Option<Vec<Stack>>,

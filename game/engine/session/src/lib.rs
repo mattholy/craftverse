@@ -580,7 +580,7 @@ impl Play {
             self.explore();
         }
         let changed = self.metabolism(actual);
-        self.rules.processor().step(&mut self.items.workshop.kiln)
+        (self.rules.portable && self.rules.processor().step(&mut self.items.workshop.kiln))
             || simulated
             || changed
             || previous != (self.actor.body, self.vertical, self.grounded, self.flying)

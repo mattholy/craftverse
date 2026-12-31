@@ -19,46 +19,66 @@ async function reenter(page) {
   await page.keyboard.press('e')
 }
 
-test('mouse and keyboard share transfers, drops, selection cancellation and OPFS state', async ({
+test('fresh inventory halves, distributes, gathers, swaps, drops and returns held stacks', async ({
   page,
 }) => {
   await start(page)
   await page.keyboard.press('e')
   const bag = page.locator('.backpack .cell')
-  const chest = page.locator('.chest .cell')
-  await bag.nth(0).click({ button: 'right' })
-  await chest.nth(0).click()
-  await expect(chest.first()).toHaveAccessibleName(/雪松木 × 1$/)
-  await bag.nth(0).press('Space')
-  await chest.nth(0).press('Enter')
-  await expect(chest.first()).toHaveAccessibleName(/雪松木 × 2$/)
+  const hand = page.locator('.carried')
+  const right = { button: 'right' }
+  await expect(bag).toHaveCount(36)
+  await expect(page.locator('.chest,.kiln,.firing')).toHaveCount(0)
+  await expect(page.locator('.inventory')).not.toContainText(/随身工坊|个人箱|砖窑|体力/)
+  await page.screenshot({ path: 'dist/ui/creative.png' })
+  await bag.first().click(right)
+  await expect(bag.first()).toHaveAccessibleName(/雪松木 × 6$/)
+  await expect(hand).toContainText('6')
+  await bag.nth(9).click(right)
+  await expect(hand).toContainText('5')
+  const drag = async (button, slots) => {
+    await bag.nth(slots[0]).hover()
+    await page.mouse.down({ button })
+    for (const i of slots.slice(1)) await bag.nth(i).hover()
+    await page.mouse.up({ button })
+  }
+  await drag('left', [10, 11, 10])
+  await expect(hand).toContainText('1')
+  for (const i of [10, 11]) await expect(bag.nth(i)).toHaveAccessibleName(/雪松木 × 2$/)
+  await bag.first().click()
+  await bag.nth(10).dblclick()
+  await expect(hand).toContainText('12')
+  await drag('right', [10, 11, 12])
+  await expect(hand).toContainText('9')
+  await bag.first().click()
   await bag.nth(4).click({ modifiers: ['Shift'] })
-  await bag.nth(5).press('Shift+Enter')
-  await expect(chest.nth(1)).toHaveAccessibleName(/耐久 42/)
-  await expect(chest.nth(2)).toHaveAccessibleName(/耐久 16/)
-  await bag.nth(1).press('q')
-  await bag.nth(0).click()
-  await expect(bag.first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(bag.nth(9)).toHaveAccessibleName(/耐久 42/)
+  await bag.nth(9).hover()
+  await page.keyboard.press('6')
+  await expect(bag.nth(9)).toHaveAccessibleName(/耐久 16/)
+  await expect(bag.nth(5)).toHaveAccessibleName(/耐久 42/)
+  await bag.nth(1).hover()
+  await page.keyboard.press('q')
+  await expect(bag.nth(1)).toHaveAccessibleName(/岩石 × 7/)
+  await page.keyboard.press('Control+q')
+  await expect(bag.nth(1)).toHaveAccessibleName(/空格/)
+  await bag.first().click()
   await reenter(page)
-  await expect(bag.first()).toHaveAttribute('aria-pressed', 'false')
-  await expect(bag.first()).toHaveAccessibleName(/雪松木 × 10$/)
-  await expect(chest.first()).toHaveAccessibleName(/雪松木 × 2$/)
-  await expect(chest.nth(2)).toHaveAccessibleName(/耐久 16/)
-  await page.getByRole('button', { name: /拾取 岩石/ }).click()
+  await expect(hand).toHaveCount(0)
+  await expect(bag.first()).toHaveAccessibleName(/雪松木 × 9$/)
+  for (const n of [1, 7]) await page.getByRole('button', { name: '拾取 岩石 × ' + n }).click()
   await expect(bag.nth(1)).toHaveAccessibleName(/岩石 × 8$/)
   for (const [tag, label] of [
-    ['en-GB', /Personal chest slot 2, Stone pick × 1, durability 42/],
-    ['fr-FR', /个人箱第 2 格，石镐 × 1，耐久 42/],
+    ['en-GB', /Stone pick × 1, durability 42/],
+    ['fr-FR', /石镐 × 1，耐久 42/],
   ]) {
     await page.evaluate((tag) => {
       Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
       globalThis.dispatchEvent(new Event('languagechange'))
     }, tag)
-    await expect(chest.nth(1)).toHaveAccessibleName(label)
+    await expect(bag.nth(5)).toHaveAccessibleName(label)
   }
-  await page.screenshot({ path: 'dist/inventory/workshop.png' })
 })
-
 test('standard controller alone opens, transfers, splits, crafts and resumes', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', {
@@ -91,13 +111,13 @@ test('standard controller alone opens, transfers, splits, crafts and resumes', a
   const first = page.locator('.backpack .cell').first()
   await expect(first).toBeFocused()
   await press(15, 3)
-  await expect(page.locator('.chest .cell').first()).toHaveAccessibleName(/岩石 × 8/)
-  await press(14, 2, 13, 13, 13, 13, 13)
+  await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/岩石 × 8/)
+  await press(14, 2, 13, 13, 13, 13)
   await expect(page.locator('.grid .cell').first()).toBeFocused()
-  await press(0, 13, 13)
+  await press(2, 13, 13)
   await expect(page.locator('.craft')).toBeFocused()
   await press(0)
-  await expect(first).toHaveAccessibleName(/雪松木 × 11/)
+  await expect(first).toHaveAccessibleName(/雪松木 × 6/)
   await expect(page.locator('.backpack .cell').nth(1)).toHaveAccessibleName(/木板 × 4/)
   await press(1)
   await expect(page.locator('.session')).toHaveAttribute('data-paused', 'false')
@@ -111,11 +131,13 @@ test('crafting preview rejects missing inputs and returns the empty jar once', a
   const bag = page.locator('.backpack .cell')
   const grid = page.locator('.grid .cell')
   const craft = page.locator('.craft')
-  await bag.nth(6).click({ button: 'right' })
-  await grid.nth(2).click()
+  await bag.nth(6).click()
+  await grid.nth(2).click({ button: 'right' })
+  await bag.nth(6).click()
   await expect(craft).toBeDisabled()
-  await bag.first().click({ button: 'right' })
-  await grid.nth(1).click()
+  await bag.first().click()
+  await grid.nth(1).click({ button: 'right' })
+  await bag.first().click()
   await expect(craft).toHaveText('合成 灯 × 1')
   await reenter(page)
   await craft.click()
@@ -126,11 +148,17 @@ test('crafting preview rejects missing inputs and returns the empty jar once', a
   await expect(grid.nth(1)).toHaveAccessibleName(/空格/)
 })
 
-test('kiln pauses with inventory, resumes saved work and persists output until collected', async ({
+test('optional processor pauses with inventory, resumes saved work and persists output until collected', async ({
   page,
 }) => {
   test.setTimeout(60000)
-  await start(page)
+  await page.goto('./?profile=p10')
+  await page.getByText('新建世界').click()
+  await page.getByText('创建', { exact: true }).click()
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
   await page.keyboard.press('e')
   const bag = page.locator('.backpack .cell')
   const kiln = page.locator('.kiln .cell')
@@ -140,11 +168,13 @@ test('kiln pauses with inventory, resumes saved work and persists output until c
   await bag.nth(1).click()
   await kiln.first().click()
   await expect(page.locator('.notice')).toContainText('物品已保留')
+  await bag.nth(1).click()
   await expect(bag.nth(1)).toHaveAccessibleName(/岩石 × 8/)
   await bag.nth(2).click()
   await kiln.first().click()
-  await bag.first().click({ button: 'right' })
-  await kiln.nth(1).click()
+  await bag.first().click()
+  await kiln.nth(1).click({ button: 'right' })
+  await bag.first().click()
   await expect(meter).toHaveAttribute('value', '0')
   await page.screenshot({ path: 'dist/inventory/kiln.png' })
   await page.keyboard.press('Escape')
@@ -187,7 +217,7 @@ test('archived P08 survival has its own workshop without the creative catalog an
   await expect(page.locator('.catalog')).toHaveCount(0)
   await expect(page.locator('.hotbar')).toHaveCount(0)
   await page.locator('.backpack .cell').nth(2).press('Space')
-  await page.locator('.kiln .cell').first().press('Enter')
+  await page.locator('.kiln .cell').first().press('Space')
   await reenter(page)
   await expect(page.locator('.vitals')).toHaveCount(0)
   for (const [tag, label, input, button] of [

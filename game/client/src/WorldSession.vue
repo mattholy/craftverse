@@ -187,7 +187,7 @@ let pack: ReturnType<typeof presentation>
 const caption = ref<'wind' | 'place' | 'step'>()
 let hideCaption = 0
 function configure(settings: Settings) {
-  const next = createUi(settings.trail, pack)
+  const next = createUi(settings.trail, pack, host?.portable_storage())
   ui?.registry.clear()
   ui = next
   hud = ui.registry.list('hud')
@@ -364,7 +364,7 @@ function tick(now: number) {
     draw()
     return
   }
-  progress.value = host?.kiln_progress() ?? 0
+  progress.value = ui.portable ? (host?.kiln_progress() ?? 0) : 0
   if (host) sound?.move(host.eye(), yaw, host.walking_surface())
   host?.stream()
   for (const place of presses) {
@@ -380,8 +380,10 @@ function pause() {
   paused.value = true
   stop()
 }
+const bag = ref<InstanceType<typeof Inventory>>()
 function resume() {
   if (signal.aborted || error.value || exiting.value) return
+  if (inventory.value && bag.value && !bag.value.settle()) return
   refresh()
   if (dead.value) {
     paused.value = true
@@ -784,6 +786,7 @@ onBeforeUnmount(() => {
     />
     <Inventory
       v-else-if="inventory && host"
+      ref="bag"
       :host="host"
       :ui="ui"
       :creative="creative"
@@ -862,7 +865,7 @@ onBeforeUnmount(() => {
             }}
           </p>
         </details>
-        <button class="quiet" :disabled="exiting" @click="toggle">
+        <button class="quiet resume" :disabled="exiting" @click="toggle">
           {{ t(paused ? 'settings.resume' : 'settings.pause') }}
         </button>
       </template>
@@ -1095,18 +1098,33 @@ onBeforeUnmount(() => {
 .overlay details {
   line-height: 1.7;
 }
-.overlay .settings {
-  order: 1;
+.overlay > button:has(+ button.settings) {
+  order: 2;
 }
-.overlay.configuring {
-  width: 836px;
-  padding: 4px;
-  text-align: left;
-  display: block;
+.session.expanded:has(.compact:not(.creative)) {
+  width: min(510px, calc(96dvw / var(--scale)));
+}
+.session.overlay:not(.expanded, .configuring) {
+  background: #09091699;
+  box-shadow: 0 0 0 100vmax #09091699;
+  text-shadow: 2px 2px #17151a;
+}
+.overlay:not(.expanded, .configuring) > :is(small, [data-save]) {
+  order: 3;
+  font-size: 12px;
+}
+.overlay:not(.expanded, .configuring) > strong {
+  order: -3;
+}
+.overlay:not(.expanded, .configuring) > span {
+  order: -2;
+}
+.overlay .resume {
+  order: -1;
 }
 .session.expanded {
   display: block;
-  width: 916px;
+  width: min(934px, calc(96dvw / var(--scale)));
   padding: 20px;
   text-align: left;
   background: var(--cv-surface, #c7c7c7);

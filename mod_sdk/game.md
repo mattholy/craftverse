@@ -16,7 +16,7 @@ layers 指定 top、fill、base 和 liquid 的方块 ID，depth 为地表向下�
 
 ## UI 1 与语言
 
-宿主只把工坊绑定授予选定根包的 ui/panels.json（兼容 ui.json）。inventory 允许 backpack、chest、grid 槽组与 craft、recipes 按钮，container 允许 kiln 槽组、progress 进度与 collect 按钮。四个槽组各出现一次。旧版替换字段指向宿主授予的背包角色，仍需独立替换授权。根包可提供 ui/theme.json，玩家选定主题最后覆盖。附加数据包请求面板或主题会被拒绝。
+宿主只把工坊绑定授予选定根包的 ui/panels.json（兼容 ui.json）。inventory 允许 backpack、chest、grid 槽组与 craft、recipes 按钮，container 允许 kiln 槽组、progress 进度与 collect 按钮。开局配置启用个人容器时四个槽组各出现一次。关闭时只允许 backpack 与 grid 各一次，不能绑定加工或领取操作。旧版替换字段指向宿主授予的背包角色，仍需独立替换授权。根包可提供 ui/theme.json，玩家选定主题最后覆盖。附加数据包请求面板或主题会被拒绝。
 
 每包可提供 localization/zh-CN.json 与 en-US.json，值为纯文本，缺译回退中文。item_ 加本包物品短名定义名称，hint_ 开头的提示在展开配方时显示。根包可在库存面板引用更多提示，在加工面板定义标题与说明。slot_1、slot_2 等键可按显示顺序指定加工输入格的名称，缺省使用通用原料标签。未授予的绑定拒绝挂载。切换世界时销毁面板和回调。
 

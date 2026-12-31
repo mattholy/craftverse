@@ -35,6 +35,7 @@ export interface PersonalItems {
       gear: Backpack[number]
       effects: Record<string, { remaining: number; layers: number }>
     }
+    cursor?: Backpack[number]
     chest: Backpack
     grid: Backpack
     kiln: { slots: Backpack; output: Backpack[number]; elapsed: number }

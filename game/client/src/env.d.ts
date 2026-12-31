@@ -47,6 +47,7 @@ declare module '*/generated/gpu.js' {
     check_realm(world: string, lock: string, bytes: Uint8Array): boolean
     items(): string
     restore_items(data: string): boolean
+    portable_storage(): boolean
     kiln_progress(): number
     inventory_view(): string
     inventory_action(data: string): boolean

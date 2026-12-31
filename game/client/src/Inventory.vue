@@ -37,7 +37,12 @@ const groups = computed(() => ({
   kiln: kiln.value.slots,
 }))
 const source = ref<Address>()
-const one = ref(false)
+const held = computed(() => view.value.items.workshop.cursor)
+const pointer = ref<{ x: number; y: number }>()
+const drag = ref<{ slots: Address[]; right: boolean; start: Address }>()
+const listen = new AbortController()
+const signal = listen.signal
+onBeforeUnmount(() => listen.abort())
 const blocked = ref(false)
 const root = ref<HTMLElement>()
 const query = ref('')
@@ -69,39 +74,87 @@ function mapChanged() {
 }
 function run(action: unknown) {
   blocked.value = props.host.command(epoch, JSON.stringify(action)) !== 'ok'
-  source.value = undefined
-  if (!blocked.value) {
-    view.value = read()
-    props.ui.updateCapacity(view.value.items.backpack)
-    emit('change')
-  }
+  if (blocked.value) return false
+  view.value = read()
+  if (!held.value) source.value = undefined
+  props.ui.updateCapacity(view.value.items.backpack)
+  emit('change')
+  return true
 }
-function selected([group, i]: Address) {
-  return source.value?.[0] === group && source.value[1] === i
+function settle() {
+  return !held.value || run({ settle: source.value ?? null })
 }
-function activate(to: Address, split = false, quick = false) {
-  blocked.value = false
-  if (quick) return run({ quick: to })
-  if (selected(to)) {
-    source.value = undefined
+defineExpose({ settle })
+function same(a: Address | undefined, b: Address) {
+  return a?.[0] === b[0] && a[1] === b[1]
+}
+function activate(slot: Address, right = false, quick = false) {
+  if (quick) return run({ quick: slot })
+  const picking = !held.value
+  if (run({ click: { slot, right } }) && picking && held.value) source.value = slot
+}
+function include(addr: Address) {
+  const d = drag.value
+  const item = held.value
+  if (!d || !item || d.slots.length >= item.count || d.slots.some((a) => same(a, addr))) return
+  const other = groups.value[addr[0]][addr[1]]
+  if (
+    !other ||
+    (item.item === other.item &&
+      item.durability === other.durability &&
+      other.count < view.value.cursorLimit)
+  )
+    d.slots.push(addr)
+}
+function down(e: MouseEvent, addr: Address) {
+  if (e.button === 1) {
+    if (props.creative) run({ clone: addr })
     return
   }
-  if (source.value) return run({ move: { from: source.value, to, one: one.value || split } })
-  if (groups.value[to[0]][to[1]]) {
-    source.value = to
-    one.value = split
+  if (e.shiftKey) {
+    activate(addr, false, true)
+    return
   }
+  if (e.detail === 2 && e.button === 0 && held.value) {
+    run('gather')
+    return
+  }
+  if (!held.value) {
+    activate(addr, e.button === 2)
+    return
+  }
+  drag.value = { start: addr, right: e.button === 2, slots: [] }
+  include(addr)
+}
+function release(e: MouseEvent) {
+  const d = drag.value
+  if (!d) return
+  drag.value = undefined
+  if (d.slots.length > 1 || (d.slots.length === 1 && !same(d.slots[0], d.start))) {
+    run({ spread: { slots: d.slots, right: d.right } })
+  } else activate(d.start, d.right)
+  if (e.target instanceof HTMLElement && e.target.closest('[data-slot]')) e.preventDefault()
 }
 function key(e: KeyboardEvent) {
-  if (props.creative && /^Digit[1-9]$/.test(e.code) && !(e.target instanceof HTMLInputElement)) {
-    const slot = Number(e.code.slice(-1)) - 1
-    const choice = root.value?.querySelector<HTMLElement>(
-      '.choices button:hover,.choices button:focus',
-    )
-    if (choice) emit('choose', Number(choice.dataset.choice), slot)
-    else emit('select', slot)
-    e.preventDefault()
-    return
+  if (!(e.target instanceof HTMLInputElement)) {
+    const cell =
+      root.value?.querySelector<HTMLElement>('[data-slot]:hover,[data-choice]:hover') ??
+      (e.target as HTMLElement)
+    const addr = cell.dataset.slot ? (JSON.parse(cell.dataset.slot) as Address) : undefined
+    if (/^Digit[1-9]$/.test(e.code)) {
+      const index = Number(e.code.slice(-1)) - 1
+      if (addr) run({ hotbar: { from: addr, index } })
+      else if (cell.dataset.choice !== undefined) emit('choose', Number(cell.dataset.choice), index)
+      else if (props.creative) emit('select', index)
+      e.preventDefault()
+      return
+    }
+    if (e.code === 'KeyQ' && (addr || held.value)) {
+      e.stopPropagation()
+      run({ throw: { from: held.value ? null : addr, one: !e.ctrlKey } })
+      e.preventDefault()
+      return
+    }
   }
   if (e.code.startsWith('Arrow') && !(e.target instanceof HTMLInputElement && e.isTrusted)) {
     e.stopPropagation()
@@ -125,16 +178,59 @@ function key(e: KeyboardEvent) {
   const slot = (e.target as HTMLElement).dataset.slot
   if (!slot) return
   const address = JSON.parse(slot) as Address
-  if (e.code === 'KeyQ') run({ drop: address })
-  else if (e.code === 'Space') activate(address, true)
+  if (e.code === 'Space') activate(address, true)
   else if (e.code === 'Enter' && e.shiftKey) activate(address, false, true)
   else return
   e.preventDefault()
 }
-onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slot]')?.focus()))
+onMounted(() => {
+  nextTick(() => root.value?.querySelector<HTMLElement>('[data-slot]')?.focus())
+  window.addEventListener(
+    'mousemove',
+    (e) => {
+      pointer.value = { x: e.clientX + 10, y: e.clientY + 10 }
+    },
+    { signal },
+  )
+  window.addEventListener('mouseup', release, { signal })
+  window.addEventListener(
+    'blur',
+    () => {
+      drag.value = undefined
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (held.value && e.button !== 1 && !e.composedPath().includes(root.value!.parentElement!))
+        run({ throw: { from: null, one: e.button === 2 } })
+    },
+    { signal, capture: true },
+  )
+  window.addEventListener('contextmenu', (e) => e.preventDefault(), { signal })
+})
 </script>
 <template>
-  <div class="inventory" ref="root" @keydown="key">
+  <div
+    class="inventory"
+    ref="root"
+    :class="{ compact: !ui.portable, creative }"
+    @keydown="key"
+    @dragstart.prevent
+  >
+    <Teleport to="body">
+      <div
+        v-if="held && pointer && !usingPad"
+        aria-hidden="true"
+        class="carried"
+        :style="{ left: pointer.x + 'px', top: pointer.y + 'px' }"
+      >
+        <i v-if="icons[palette.indexOf(held.item)]" :style="itemStyle(held)"></i>
+        <abbr v-else>{{ name(held.item).slice(0, 2) }}</abbr>
+        <b>{{ held.count }}</b>
+      </div>
+    </Teleport>
     <div class="top">
       <strong>{{ t('bag.title') }}</strong>
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
@@ -143,18 +239,17 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
     <FieldMap :host="host" :label="ui.dimension" @change="mapChanged" />
     <div class="layout">
       <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
-        <div
-          class="cells"
-          :class="{ split: !creative && group === 'backpack' }"
-          :style="{ '--columns': columns }"
-        >
+        <div class="cells" :style="{ '--columns': columns }">
           <button
             v-for="(stack, i) in groups[group]"
             :key="i"
             class="quiet cell"
-            :class="{ hand: group === 'backpack' && !creative && i < 9 }"
+            :class="{
+              hand: group === 'backpack' && !creative && i < 9 && columns === 9,
+              marked: drag?.slots.some((a) => same(a, [group, i])),
+            }"
             :data-slot="JSON.stringify([group, i])"
-            :aria-pressed="selected([group, i])"
+            :aria-pressed="same(source, [group, i])"
             :aria-label="
               t('bag.slot', {
                 group: group === 'kiln' ? ui.slotLabel(i) : t(`bag.${group}`),
@@ -163,8 +258,10 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
               })
             "
             :title="description(stack)"
-            @click="activate([group, i], false, $event.shiftKey)"
-            @contextmenu.prevent="activate([group, i], true)"
+            @mousedown="down($event, [group, i])"
+            @mouseenter="include([group, i])"
+            @click="!$event.detail && activate([group, i], false, $event.shiftKey)"
+            @contextmenu.prevent="!$event.isTrusted && activate([group, i], true)"
           >
             <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
             <template v-if="stack">
@@ -182,27 +279,42 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
         </div>
       </UiPanel>
       <section class="tools">
-        <div aria-live="polite" class="notice">
-          <template v-if="source">{{
-            t(one ? 'bag.single' : 'bag.moving', {
-              item: description(groups[source[0]][source[1]]!),
-            })
-          }}</template>
-          <template v-else-if="blocked">{{ t('bag.blocked') }}</template>
-          <template v-else>{{ t('bag.select') }}</template>
-        </div>
-        <button
-          v-if="view.vitals && source?.[0] === 'backpack' && view.edible[source[1]]"
-          class="quiet eat"
-          @click="run({ eat: source[1] })"
+        <svg
+          v-if="
+            !ui.portable &&
+            !held &&
+            !blocked &&
+            !view.nearby.length &&
+            !life?.gear &&
+            !ui.extraHints().length
+          "
+          class="avatar"
+          viewBox="0 0 40 40"
+          shape-rendering="crispEdges"
+          aria-hidden="true"
         >
+          <path fill="#171620" d="M8 35h23v3H8z" />
+          <path fill="#303d5c" d="M14 24h12v12H14z" />
+          <path fill="#485880" d="M14 24h6v9h-6zM21 24h4v9h-4z" />
+          <path fill="#98633d" d="M13 33h6v3h-6zM21 33h6v3h-6z" />
+          <path fill="#489692" d="M10 14h20v10h-4v2H14v-2h-4z" />
+          <path fill="#286066" d="M13 16h2v10h-2zM23 15h3v11h-3zM28 14h3v8h-3z" />
+          <path fill="#d29569" d="M10 22h4v4h-4zM26 22h5v4h-5z" />
+          <path fill="#ffb347" d="M13 13h13v3h-9v5h-2v-5h-2z" />
+          <path fill="#e4a878" d="M14 4h12v10H14z" />
+          <path fill="#936047" d="M23 6h3v8h-3zM18 12h2v1h-2z" />
+          <path fill="#603532" d="M13 3h13v8h-2V8h-4V6h-5v2h-2zM15 2h9v2h-9z" />
+          <path fill="#2a2735" d="M15 9h2v2h-2zM20 9h2v2h-2z" />
+          <path fill="#8ccebd" d="M10 20h3v2h-3zM26 20h2v2h-2z" />
+        </svg>
+        <div aria-live="polite" class="notice">
+          <template v-if="blocked">{{ t('bag.blocked') }}</template>
+          <template v-else-if="held">{{ description(held) }}</template>
+        </div>
+        <button v-if="life && view.canEat" class="quiet eat" @click="run('eatheld')">
           {{ t('survival.eat') }}
         </button>
-        <button
-          v-if="life && source?.[0] === 'backpack' && view.wearable[source[1]]"
-          class="quiet equip"
-          @click="run({ equip: source[1] })"
-        >
+        <button v-if="life && view.canEquip" class="quiet equip" @click="run('equipheld')">
           {{ t('survival.equip') }}
         </button>
         <button v-if="life?.gear" class="quiet unequip" @click="run('unequip')">
@@ -222,15 +334,12 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             })
           }}
         </button>
-        <button class="quiet" :disabled="!source" @click="run({ quick: source })">
-          {{ t('bag.quick') }}
-        </button>
-        <button class="quiet" :disabled="!source" @click="run({ drop: source })">
+        <button v-if="held" class="quiet" @click="run({ throw: { from: null, one: false } })">
           {{ t('bag.drop') }}
         </button>
         <small v-for="(hint, index) in ui.extraHints()" :key="index">{{ hint }}</small>
-        <h3>{{ t('bag.ground') }}</h3>
-        <small v-if="!view.nearby.length">{{ t('bag.clear') }}</small>
+        <h3 v-if="view.nearby.length">{{ t('bag.ground') }}</h3>
+
         <button v-for="i in view.nearby" :key="i" class="quiet" @click="run({ pickup: i })">
           {{ t('bag.pickup', { item: description(view.items.workshop.ground[i]!.stack) }) }}
         </button>
@@ -272,14 +381,14 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
 </template>
 <style scoped>
 .top {
-  position: sticky;
-  top: -20px;
+  position: relative;
   background: var(--cv-surface, #102336);
   z-index: 1;
   padding: 6px 0;
   margin: -6px 0 0;
   display: flex;
   justify-content: space-between;
+  padding-right: 115px;
   align-items: center;
   font-size: 22px;
 }
@@ -432,9 +541,7 @@ input {
 .cells {
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
-.cells.split {
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-}
+
 .cells .hand {
   order: 1;
   margin-top: 8px;
@@ -531,36 +638,130 @@ input {
 .inventory .cell:not(:disabled):hover {
   background: #c6cad6;
 }
-@media (min-width: 861px) {
-  .inventory {
-    position: relative;
+
+.inventory {
+  position: relative;
+  user-select: none;
+}
+.inventory .guide {
+  margin: 4px 0;
+}
+.inventory .marked {
+  background: #d5d5e0 !important;
+}
+.carried {
+  position: fixed;
+  z-index: 1000;
+  width: 39px;
+  height: 40px;
+  color: white;
+  text-shadow: 2px 2px #111;
+  pointer-events: none;
+}
+.carried b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font: bold 18px monospace;
+}
+.carried abbr {
+  display: inline-block;
+  padding: 5px;
+  background: #45414e;
+}
+.notice:empty {
+  display: none;
+}
+.inventory .atlas > :deep(button:first-child) {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  z-index: 2;
+  font-size: 14px;
+  padding: 8px 10px;
+}
+.compact .layout {
+  grid-template-columns: minmax(0, 1fr) minmax(218px, 1fr);
+  grid-template-rows: auto auto;
+  gap: 4px 10px;
+}
+.compact .layout .tools {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.compact .layout .grid {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  gap: 4px 10px;
+}
+.compact .grid :deep(h3),
+.compact .grid :deep(small) {
+  grid-column: 1/-1;
+}
+.compact .grid .cells {
+  grid-row: 2/4;
+}
+.compact .grid :deep(button.craft),
+.compact .grid :deep(button.recipes) {
+  margin: 0;
+}
+.compact .layout .backpack {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.compact.creative .layout {
+  grid-template-columns: 1fr 226px 1.65fr;
+  column-gap: 18px;
+}
+.compact .choices {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  max-height: 284px;
+}
+.compact .cell {
+  height: 44px;
+}
+.compact .quickbar {
+  margin-top: 12px;
+}
+.compact .tools {
+  max-height: 128px;
+  overflow: auto;
+}
+.avatar {
+  display: block;
+  background: #282832;
+  border: 2px solid #5d5b67;
+  box-shadow: 2px 2px #fff;
+  width: 116px;
+  height: 116px;
+  margin: 0 auto 6px;
+}
+.inventory .cell > * {
+  pointer-events: none;
+}
+.inventory .cell b {
+  color: #fff;
+  text-shadow: 2px 2px #14131a;
+}
+.inventory .cell[aria-pressed='true'] {
+  background: #77767f;
+}
+@media (max-width: 860px) {
+  .compact.creative .layout {
+    grid-template-columns: 1fr 1fr;
   }
-  .guide {
-    padding-right: 128px;
-    min-height: 28px;
-  }
-  .atlas > :deep(button:first-child) {
-    position: absolute;
-    right: 0;
-    top: 46px;
-    font-size: 14px;
-    padding: 6px 10px;
-  }
-  .layout:not(:has(.catalog)) .grid {
-    display: grid;
-    grid-template-columns: minmax(90px, 1fr) minmax(90px, 1.3fr);
-    gap: 4px 12px;
-  }
-  .layout:not(:has(.catalog)) .grid :deep(h3),
-  .layout:not(:has(.catalog)) .grid :deep(small) {
+  .compact .layout .catalog {
     grid-column: 1/-1;
+    grid-row: 3;
   }
-  .layout:not(:has(.catalog)) .grid .cells {
-    grid-row: 2/4;
+}
+@media (max-width: 500px) {
+  .compact .layout {
+    display: flex;
+    flex-direction: column;
   }
-  .layout:not(:has(.catalog)) .grid :deep(button.craft),
-  .layout:not(:has(.catalog)) .grid :deep(button.recipes) {
-    margin: 0;
+  .compact .layout .tools {
+    align-self: stretch;
   }
 }
 </style>

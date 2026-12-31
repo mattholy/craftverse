@@ -38,7 +38,7 @@ test('theme persists, stays out of host prompts and can be removed', async ({ pa
   await expect(session).toHaveAttribute('data-theme', 'pine')
   await expect(session).toHaveCSS('background-color', 'rgb(16, 44, 42)')
   await expect(page.locator('.backpack .cell').nth(1)).toHaveCSS('border-radius', '6px')
-  await expect(page.locator('.kiln h3')).toHaveCSS('color', 'rgb(182, 251, 194)')
+  await expect(page.locator('.grid h3')).toHaveCSS('color', 'rgb(182, 251, 194)')
   await page.screenshot({ path: 'dist/ui/pine.png' })
   await page.keyboard.press('Escape')
   await expect(session).not.toHaveAttribute('data-theme', 'pine')
@@ -70,7 +70,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await expect(welcome).toHaveCount(0)
   await start(page)
   const meter = page.locator('[data-panel="trail:meter"] progress')
-  await expect(meter).toHaveAttribute('value', '39')
+  await expect(meter).toHaveAttribute('value', '19')
   await expect(meter).toHaveAccessibleName('背包占用')
   await page.screenshot({ path: 'dist/ui/hud.png' })
   await page.keyboard.press('F1')
@@ -88,11 +88,11 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await pack.locator('.cell').first().press('Shift+Enter')
   const help = page.locator('[data-panel="trail:help"]')
   await help.getByRole('button').click()
-  await expect(help).toContainText('记得为红砖')
+  await expect(help).toContainText('快捷移动')
   await page.screenshot({ path: 'dist/ui/trail.png' })
   for (const [tag, packName, tip] of [
-    ['en-US', 'Trail pack', 'Load soil'],
-    ['ja-JP', '旅行背包', '记得为红砖'],
+    ['en-US', 'Trail pack', 'Quick move'],
+    ['ja-JP', '旅行背包', '快捷移动'],
   ]) {
     await page.evaluate((tag) => {
       Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
@@ -102,7 +102,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
     await expect(help).toContainText(tip)
   }
   await page.keyboard.press('Escape')
-  await expect(meter).toHaveAttribute('value', '33')
+  await expect(meter).toHaveAttribute('value', '19')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await settings(page)
   await trail.uncheck()
@@ -112,8 +112,8 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await expect(meter).toHaveCount(0)
   await page.keyboard.press('e')
   await expect(pack).toHaveAttribute('data-panel', 'craftverse:backpack')
-  expect(await columns()).toBe(6)
-  await expect(page.locator('.chest .cell').first()).toHaveAccessibleName(/雪松木 × 12/)
+  expect(await columns()).toBe(9)
+  await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/雪松木 × 12/)
   await expect(help).toHaveCount(0)
   await exit(page)
 })

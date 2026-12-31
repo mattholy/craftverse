@@ -13,7 +13,7 @@ const shapes = {
 <template>
   <aside class="vitals" :aria-label="t('survival.status')">
     <template v-for="(value, k) in values" :key="k">
-      <label v-if="value" :class="k">
+      <label v-if="value" :class="[k, { full: value[0] === value[1] }]">
         <span class="sr"
           >{{ t(`survival.${k}`) }} <meter :value="value[0]" :max="value[1]"></meter
           >{{ value[0] }} / {{ value[1] }}</span
@@ -81,6 +81,9 @@ svg {
   grid-row: 2;
   color: #ee9843;
   flex-direction: row-reverse;
+}
+.air.full {
+  display: none;
 }
 .air {
   grid-column: 2;

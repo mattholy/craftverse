@@ -68,7 +68,8 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(bag.first()).toHaveAccessibleName(/云根铲.*21/)
   await page.locator('.backpack .cell').filter({ hasText: '云根球' }).click()
   await page.locator('.eat').click()
-  await expect(page.locator('.dispel')).toContainText('顺风')
+  await expect(page.locator('.notice')).toContainText('物品已保留')
+  await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
   const lamp = bag.filter({ hasText: '灯' })
   await expect(lamp).toHaveAccessibleName(/灯 × 1/)
   const slot = JSON.parse(await lamp.getAttribute('data-slot'))[1]
@@ -94,5 +95,5 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await page.keyboard.press('e')
   await expect(lamp).toHaveCount(0)
   await expect(bag.first()).toHaveAccessibleName(/云根铲.*21/)
-  await expect(page.locator('.dispel')).toContainText('顺风')
+  await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
 })

@@ -1,7 +1,7 @@
 //! Personal inventory is checkpointed with the player. UI selection never owns a stack.
 use super::*;
 use craftverse_engine::{
-    inventory::{Slot, Stack, deposit, transfer},
+    inventory::{Slot, Stack, deposit, take, transfer},
     processing::{Machine, Processor},
     workshop::Workshop as Catalog,
 };
@@ -11,12 +11,15 @@ pub(super) struct Rules {
     pub life: Option<craftverse_engine::workshop::vitals::Life>,
     pub(super) catalog: Catalog,
     station: StableId,
+    pub(super) portable: bool,
+    creative: bool,
     pub(super) capacity: usize,
 }
 impl Rules {
     pub(super) fn open(catalog: Catalog, id: &str, creative: bool) -> Option<(Self, Items)> {
         let start = catalog.start(id)?;
         let station = start.station.clone();
+        let portable = start.portable_storage.unwrap_or(true);
         let capacity = usize::from(start.capacity.get());
         let initial = if creative {
             &start.items
@@ -34,6 +37,8 @@ impl Rules {
         let rules = Self {
             catalog,
             station,
+            portable,
+            creative,
             capacity,
             life,
         };
@@ -84,6 +89,8 @@ impl Drop {
 pub(super) struct Workshop {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub life: Option<life::State>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cursor: Slot,
     chest: [Slot; 12],
     grid: [Slot; 4],
     ground: Vec<Drop>,
@@ -102,6 +109,7 @@ impl Default for Workshop {
     fn default() -> Self {
         Self {
             life: None,
+            cursor: None,
             chest: Default::default(),
             grid: Default::default(),
             ground: vec![],
@@ -123,6 +131,27 @@ type Address = (Group, usize);
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Action {
+    Click {
+        slot: Address,
+        right: bool,
+    },
+    Spread {
+        slots: Vec<Address>,
+        right: bool,
+    },
+    Gather,
+    Clone(Address),
+    Hotbar {
+        from: Address,
+        index: usize,
+    },
+    Throw {
+        from: Option<Address>,
+        one: bool,
+    },
+    Settle(Option<Address>),
+    Eatheld,
+    Equipheld,
     Move {
         from: Address,
         to: Address,
@@ -182,7 +211,11 @@ impl Items {
             (None, None) => (),
             _ => return false,
         }
-        rules.processor().valid(&self.workshop.kiln)
+        (rules.portable
+            || (self.workshop.chest.iter().all(Option::is_none)
+                && self.workshop.kiln.slots.iter().all(Option::is_none)
+                && self.workshop.kiln.output.is_none()))
+            && rules.processor().valid(&self.workshop.kiln)
             && self.backpack.len() <= rules.capacity
             && self.workshop.ground.len() <= 256
             && self.workshop.ground.iter().all(|d| {
@@ -192,12 +225,16 @@ impl Items {
             && self
                 .backpack
                 .iter()
+                .chain([&self.workshop.cursor])
                 .chain(&self.workshop.chest)
                 .chain(&self.workshop.grid)
                 .flatten()
                 .all(|s| rules.catalog.valid(s))
     }
-    fn slot(&mut self, (group, i): Address) -> Option<&mut Slot> {
+    fn slot(&mut self, rules: &Rules, (group, i): Address) -> Option<&mut Slot> {
+        if !rules.portable && matches!(group, Group::Chest | Group::Kiln) {
+            return None;
+        }
         match group {
             Group::Backpack => self.backpack.get_mut(i),
             Group::Chest => self.workshop.chest.get_mut(i),
@@ -218,6 +255,122 @@ impl Items {
         let old = self.workshop.kiln.clone();
         let book = &rules.catalog;
         match action {
+            Action::Click { slot, right } => {
+                let mut hand = self.workshop.cursor.take();
+                let target = self.slot(rules, slot)?;
+                if let Some(held) = &hand {
+                    let limit = book.limit(&hand);
+                    if target.as_ref().is_some_and(|t| !t.matches(held)) {
+                        std::mem::swap(target, &mut hand);
+                    } else {
+                        transfer(
+                            &mut hand,
+                            target,
+                            if right { 1 } else { limit },
+                            limit,
+                            false,
+                        )
+                        .then_some(())?;
+                    }
+                } else if let Some(s) = target {
+                    let n = s.count.get();
+                    hand = take(target, if right { n.div_ceil(2) } else { n });
+                }
+                self.workshop.cursor = hand;
+            }
+            Action::Clone(addr) => {
+                rules.creative.then_some(())?;
+                let mut stack = self.slot(rules, addr)?.clone();
+                let max = book.limit(&stack);
+                stack.as_mut()?.count = max.try_into().ok()?;
+                self.workshop.cursor = stack;
+            }
+            Action::Spread { slots, right } => {
+                let mut hand = self.workshop.cursor.take();
+                let stack = hand.as_ref()?;
+                let count = usize::from(stack.count.get());
+                let limit = book.limit(&hand);
+                if slots.is_empty() || slots.len() > 276 {
+                    return None;
+                }
+                let mut valid = Vec::new();
+                for addr in slots {
+                    let slot = self.slot(rules, addr)?;
+                    if !valid.contains(&addr)
+                        && slot
+                            .as_ref()
+                            .is_none_or(|t| t.matches(stack) && t.count.get() < limit)
+                    {
+                        valid.push(addr);
+                        if valid.len() == count {
+                            break;
+                        }
+                    }
+                }
+                let each = count.checked_div(valid.len())? as u16;
+                for addr in valid {
+                    transfer(
+                        &mut hand,
+                        self.slot(rules, addr)?,
+                        if right { 1 } else { each },
+                        limit,
+                        false,
+                    );
+                }
+                self.workshop.cursor = hand;
+            }
+            Action::Gather => {
+                let mut hand = self.workshop.cursor.take();
+                let limit = book.limit(&hand);
+                let bar_size = self.backpack.len().min(9);
+                let (bar, main) = self.backpack.split_at_mut(bar_size);
+                for slot in main
+                    .iter_mut()
+                    .chain(bar)
+                    .chain(&mut self.workshop.grid)
+                    .chain(&mut self.workshop.chest)
+                {
+                    transfer(slot, &mut hand, limit, limit, false);
+                    if hand.as_ref()?.count.get() == limit {
+                        break;
+                    }
+                }
+                self.workshop.cursor = hand;
+            }
+            Action::Hotbar { from, index } => {
+                (index < 9).then_some(())?;
+                let mut held = self.slot(rules, from)?.take();
+                std::mem::swap(&mut held, self.backpack.get_mut(index)?);
+                *self.slot(rules, from)? = held;
+            }
+            Action::Settle(origin) => {
+                let mut hand = self.workshop.cursor.take();
+                let limit = book.limit(&hand);
+                if let Some(addr) = origin {
+                    transfer(&mut hand, self.slot(rules, addr)?, limit, limit, false);
+                }
+                deposit(&mut hand, &mut self.backpack, limit);
+                if let Some(stack) = hand {
+                    if self.workshop.ground.len() >= 256 {
+                        return None;
+                    }
+                    self.workshop.ground.push(Drop {
+                        instance: instance.cloned(),
+                        position: feet,
+                        stack,
+                    });
+                }
+            }
+            Action::Eatheld => self
+                .workshop
+                .life
+                .as_mut()?
+                .eat(rules, &mut self.workshop.cursor)?,
+            Action::Equipheld => self
+                .workshop
+                .life
+                .as_mut()?
+                .equip(rules, &mut self.workshop.cursor)?,
             Action::Equip(i) => self
                 .workshop
                 .life
@@ -235,6 +388,7 @@ impl Items {
                 .as_mut()?
                 .eat(rules, self.backpack.get_mut(i)?)?,
             Action::Collect => {
+                rules.portable.then_some(())?;
                 let limit = book.limit(&self.workshop.kiln.output);
                 deposit(&mut self.workshop.kiln.output, &mut self.backpack, limit).then_some(())?;
             }
@@ -246,8 +400,8 @@ impl Items {
                 if from == to {
                     return None;
                 }
-                let mut source = self.slot(from)?.take();
-                let dest = self.slot(to)?;
+                let mut source = self.slot(rules, from)?.take();
+                let dest = self.slot(rules, to)?;
                 let limit = book.limit(&source);
                 // Swaps can involve two different stack limits. Both are revalidated below.
                 let limit = if matches!((&source,&*dest),(Some(a),Some(b)) if !a.matches(b)) {
@@ -263,24 +417,45 @@ impl Items {
                     !one,
                 )
                 .then_some(())?;
-                *self.slot(from)? = source;
+                *self.slot(rules, from)? = source;
             }
             Action::Quick(from) => {
-                let mut source = self.slot(from)?.take();
-                let target: &mut [Slot] = if from.0 == Group::Backpack {
-                    &mut self.workshop.chest
-                } else {
-                    &mut self.backpack
+                let mut source = self.slot(rules, from)?.take();
+                let target: &mut [Slot] = match from {
+                    (Group::Backpack, _) if rules.portable => &mut self.workshop.chest,
+                    (Group::Backpack, 0..9) => self.backpack.get_mut(9..)?,
+                    (Group::Backpack, _) => &mut self.backpack[..9],
+                    _ => &mut self.backpack,
                 };
                 let limit = book.limit(&source);
                 deposit(&mut source, target, limit).then_some(())?;
-                *self.slot(from)? = source;
+                *self.slot(rules, from)? = source;
             }
             Action::Drop(from) => {
+                return self.apply(
+                    Action::Throw {
+                        from: Some(from),
+                        one: false,
+                    },
+                    feet,
+                    instance,
+                    rules,
+                );
+            }
+            Action::Throw { from, one } => {
                 if self.workshop.ground.len() >= 256 {
                     return None;
                 }
-                let stack = self.slot(from)?.take()?;
+                let source = if let Some(addr) = from {
+                    self.slot(rules, addr)?
+                } else {
+                    &mut self.workshop.cursor
+                };
+                let stack = if one {
+                    take(source, 1)?
+                } else {
+                    source.take()?
+                };
                 self.workshop.ground.push(Drop {
                     instance: instance.cloned(),
                     position: feet,
@@ -329,6 +504,9 @@ impl Play {
     pub fn items(&self) -> String {
         serde_json::to_string(&self.items).unwrap()
     }
+    pub fn portable_storage(&self) -> bool {
+        self.rules.portable
+    }
     pub fn kiln_progress(&self) -> u32 {
         self.rules.processor().progress(&self.items.workshop.kiln)
     }
@@ -350,8 +528,12 @@ impl Play {
                 .then_some(i)
             })
             .collect::<Vec<_>>();
+        let held = &view.workshop.cursor;
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
+            "cursorLimit":self.rules.catalog.limit(held),
+            "canEat":held.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some()),
+            "canEquip":held.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some()),
             "growth":self.rules.life.as_ref().and_then(|l|l.growth.as_ref()).map(|g|g.threshold),
             "vitals":view.workshop.life.as_ref().map(|s|s.view(&self.rules)),
             "wearable":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some())).collect::<Vec<_>>(),
@@ -407,6 +589,61 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cursor_halves_swaps_distributes_and_conserves() {
+        let mut p = Play::new(42, true);
+        let click = |p: &mut Play, i, right| {
+            p.inventory_action(
+                &serde_json::json!({"click":{"slot":["backpack",i],"right":right}}).to_string(),
+            )
+        };
+        assert!(click(&mut p, 0, true));
+        assert!(click(&mut p, 9, true));
+        assert_eq!(p.items.workshop.cursor, stack("cedar", 5));
+        let saved = p.items();
+        assert!(!p.inventory_action(
+            r#"{"spread":{"slots":[["backpack",9],["chest",0]],"right":false}}"#
+        ));
+        assert_eq!(p.items(), saved);
+        assert!(p.inventory_action(
+            r#"{"spread":{"slots":[["backpack",9],["backpack",10],["backpack",9]],"right":false}}"#
+        ));
+        assert_eq!(p.items.workshop.cursor, stack("cedar", 1));
+        assert!(click(&mut p, 1, true));
+        assert_eq!(p.items.workshop.cursor, stack("rock", 8));
+        assert!(click(&mut p, 1, false));
+        assert!(p.inventory_action(r#""gather""#));
+        assert_eq!(p.items.workshop.cursor, stack("cedar", 12));
+        assert!(p.inventory_action(r#"{"settle":["backpack",0]}"#));
+        assert_eq!(p.items.backpack[0], stack("cedar", 12));
+        assert!(click(&mut p, 10, false));
+        assert!(p.restore_items(&saved));
+        assert_eq!(p.items(), saved);
+        let mut q = Play::new(42, false);
+        q.items.backpack = vec![stack("rock", 5)];
+        assert!(!q.inventory_action(r#"{"clone":["backpack",0]}"#));
+        assert!(click(&mut q, 0, true));
+        assert_eq!(q.items.workshop.cursor, stack("rock", 3));
+    }
+    #[test]
+    fn inventory_without_personal_storage_rejects_hidden_transfers() {
+        let mut p = Play::new(42, true);
+        assert!(!p.portable_storage());
+        let original = p.items();
+        for group in ["chest", "kiln"] {
+            let action =
+                serde_json::json!({"move":{"from":["backpack",2],"to":[group,0],"one":true}});
+            assert!(!p.inventory_action(&action.to_string()));
+        }
+        assert_eq!(original, p.items());
+        let mut corrupt: serde_json::Value = serde_json::from_str(&original).unwrap();
+        corrupt["workshop"]["chest"][0] = corrupt["backpack"][0].clone();
+        assert!(!p.restore_items(&corrupt.to_string()));
+        assert!(p.inventory_action(r#"{"quick":["backpack",0]}"#));
+        assert_eq!(p.items.backpack[9], stack("cedar", 12));
+        assert!(p.inventory_action(r#"{"quick":["backpack",9]}"#));
+        assert_eq!(p.items.backpack[0], stack("cedar", 12));
+    }
     #[test]
     fn inventory_transactions_are_atomic_and_personal() {
         let mut p = Play::new(42, true);
@@ -497,7 +734,7 @@ mod tests {
     }
     #[test]
     fn kiln_reload_continues_on_the_exact_step_and_full_output_spends_nothing() {
-        let mut p = Play::new(42, true);
+        let mut p = legacy::p10(true);
         let before = p.items();
         assert!(
             !p.inventory_action(r#"{"move":{"from":["backpack",0],"to":["kiln",0],"one":true}}"#)
@@ -512,7 +749,7 @@ mod tests {
             assert!(p.step(0., 0., 0., false, false, false));
         }
         let saved = p.items();
-        let mut next = Play::new(42, true);
+        let mut next = legacy::p10(true);
         assert!(next.restore_items(&saved));
         assert_eq!(next.items(), saved);
         assert!(next.step(0., 0., 0., false, false, false));

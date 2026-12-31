@@ -343,7 +343,7 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
     assert_eq!(p.items.backpack, before);
     assert_eq!(p.take_regions(), ["simulation"]);
     for i in 0..2 {
-        assert!(p.inventory_action(&serde_json::json!({"quick":["backpack",i]}).to_string()));
+        assert!(p.inventory_action(&serde_json::json!({"drop":["backpack",i]}).to_string()));
     }
     for _ in 0..60 {
         tick(&mut p);
@@ -413,7 +413,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         assert_eq!(p.actor.body.origin().0, Block([x, y - i, z]));
     }
     let eat = format!(r#"{{"eat":{}}}"#, find(&p, "craftverse:bulb"));
-    assert!(p.inventory_action(&eat));
+    assert!(!p.inventory_action(&eat));
     let before = p.items();
     let invalid = p
         .request_edit(0., 0., true, &find(&p, "craftverse:lamp"))

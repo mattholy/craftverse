@@ -411,7 +411,7 @@
     "rescue": "Export last complete save with player data"
   },
   "bag": {
-    "title": "Field workshop",
+    "title": "Inventory",
     "backpack": "Backpack",
     "chest": "Personal chest",
     "grid": "Crafting",
@@ -419,8 +419,8 @@
     "clear": "No drops nearby",
     "open": "{inventory} or Tab to open backpack",
     "openPad": "X / □ to open backpack",
-    "keys": "Click or Enter to select and place · Right click or Space to move one · Shift + click or Enter to quick move · Q to drop stack",
-    "pad": "D-pad to move · Confirm to select and place · X / □ to move one · Y / △ to quick move · Back to close",
+    "keys": "Click to move · Right-click for half or one · Shift to transfer · Q to drop one · Ctrl+Q for all",
+    "pad": "D-pad to move · Confirm to pick up or place · X / □ for half or one · Y / △ to transfer · Back to close",
     "unknown": "Item {id}",
     "empty": "Empty",
     "stack": "{name} × {count}",

@@ -2,6 +2,24 @@
 use super::*;
 use serde_json::{Value, json};
 
+pub(super) fn p10(creative: bool) -> Play {
+    let pack = craftverse_content::official_package("fixture");
+    let mut files = pack
+        .files
+        .iter()
+        .map(|s| (s.path, s.json))
+        .collect::<BTreeMap<_, _>>();
+    files.insert(
+        "data/workshop.json",
+        include_str!("../../../content/history/p10/data/workshop.json"),
+    );
+    let selection = json!({"root":"craftverse","roots":{"craftverse":"*"},"packages":[{
+        "manifest":pack.manifest, "digest":pack.digest,
+        "game":include_str!("../../../content/history/p10/game.json"), "files":files
+    }]});
+    Play::open(42, creative, false, &selection.to_string()).unwrap()
+}
+
 const EXPORT: &[u8] = include_bytes!("../../../../tests/fixtures/workshop-v12.cvworld");
 
 fn frame<'a>(bytes: &mut &'a [u8]) -> &'a str {
@@ -30,7 +48,7 @@ fn v12_browser_export_restores_and_finishes_once() {
     assert!(save["records"][key].is_string());
     assert_eq!(player["slots"], json!([0, 1, 2, 3, 4, 5, 6, 9, 8]));
     assert_eq!(player["selected"], 7);
-    let mut p = Play::new(42, true);
+    let mut p = p10(true);
     assert_eq!(save["recipe"], p.legacy_recipe().unwrap());
     assert_eq!(parse(&p.legacy_recipe().unwrap())["version"], 12);
     assert!(

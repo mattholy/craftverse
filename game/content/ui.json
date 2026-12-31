@@ -5,37 +5,50 @@
       "id": "craftverse:backpack",
       "target": "inventory",
       "title": "backpack",
-      "children": [{ "type": "slots", "bind": "backpack", "columns": 6 }]
-    },
-    {
-      "id": "craftverse:chest",
-      "target": "inventory",
-      "title": "chest",
-      "children": [{ "type": "slots", "bind": "chest", "columns": 6 }]
+      "children": [
+        {
+          "type": "slots",
+          "bind": "backpack",
+          "columns": 9
+        }
+      ]
     },
     {
       "id": "craftverse:grid",
       "target": "inventory",
       "title": "grid",
       "children": [
-        { "type": "slots", "bind": "grid", "columns": 2 },
-        { "type": "button", "action": "craft", "label": "product" },
-        { "type": "button", "action": "recipes", "label": "recipes" },
-        { "type": "text", "label": "recipe" },
-        { "type": "text", "label": "stone" },
-        { "type": "text", "label": "grass" },
-        { "type": "text", "label": "lamp" }
-      ]
-    },
-    {
-      "id": "craftverse:kiln",
-      "target": "container",
-      "title": "kiln",
-      "children": [
-        { "type": "text", "label": "instructions" },
-        { "type": "slots", "bind": "kiln", "columns": 2 },
-        { "type": "progress", "bind": "progress", "label": "firing" },
-        { "type": "button", "action": "collect", "label": "output" }
+        {
+          "type": "slots",
+          "bind": "grid",
+          "columns": 2
+        },
+        {
+          "type": "button",
+          "action": "craft",
+          "label": "product"
+        },
+        {
+          "type": "button",
+          "action": "recipes",
+          "label": "recipes"
+        },
+        {
+          "type": "text",
+          "label": "recipe"
+        },
+        {
+          "type": "text",
+          "label": "stone"
+        },
+        {
+          "type": "text",
+          "label": "grass"
+        },
+        {
+          "type": "text",
+          "label": "lamp"
+        }
       ]
     }
   ]

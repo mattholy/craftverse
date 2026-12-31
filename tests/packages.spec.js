@@ -62,11 +62,13 @@ async function saved(page, name) {
   }, name)
 }
 async function moveOne(page, from, to, group = 'grid') {
-  await page.locator('.backpack .cell').nth(from).click({ button: 'right' })
+  const slot = page.locator('.backpack .cell').nth(from)
+  await slot.click()
   await page
     .locator('.' + group + ' .cell')
     .nth(to)
-    .click()
+    .click({ button: 'right' })
+  if (await page.locator('.carried').count()) await slot.click()
 }
 async function place(page, id, label, rgb) {
   await page.getByRole('textbox').fill(id)
@@ -184,7 +186,7 @@ test('standalone coast builds, presses and reopens without the default game', as
   await leave(page)
   await create(page, 'default')
   await page.keyboard.press('e')
-  await expect(page.locator('.kiln')).toHaveAccessibleName('砖窑')
+  await expect(page.locator('.kiln,.chest')).toHaveCount(0)
   await expect(page.locator('.choices')).not.toContainText('海盐砖')
   await expect(page.locator('[data-panel^="coast:"]')).toHaveCount(0)
 })

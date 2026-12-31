@@ -76,7 +76,7 @@ impl State {
             .and_then(|s| r.catalog.equipment(&s.item))
             && &e.attribute == id
         {
-            max = max.saturating_add(e.bonus.get());
+            max = max.saturating_add(e.bonus.map_or(0, |n| n.get()));
         }
         for (key, a) in &self.effects {
             let e = r.catalog.effect(key).unwrap();
@@ -317,7 +317,9 @@ fn hunger_food_air_landing_and_checkpoint_boundaries() {
             .unwrap()
             .advance(&p.rules, false, false, true, 0, true)
     }
-    assert!(p.exhausted());
+    assert!(!p.exhausted());
+    assert!(!p.inventory_view().contains("stamina"));
+    assert!(!p.items().contains("craftverse:energy"));
     for _ in 0..30 {
         step(&mut p, false, 0, true)
     }
@@ -390,7 +392,7 @@ impl State {
 
 #[test]
 fn equipment_and_effect_sources_are_not_baked_into_saves() {
-    let mut p = Play::new(42, false);
+    let mut p = legacy::p10(false);
     let cap = |p: &Play| {
         serde_json::from_str::<serde_json::Value>(&p.inventory_view()).unwrap()["vitals"]["stamina"]
             [1]
@@ -410,7 +412,7 @@ fn equipment_and_effect_sources_are_not_baked_into_saves() {
     }
     assert!(!p.inventory_action(r#"{"eat":1}"#));
     let save = p.items();
-    let mut q = Play::new(42, false);
+    let mut q = legacy::p10(false);
     assert!(!q.restore_items(&save.replace("craftverse:wind", "craftverse:missing")));
     assert!(!q.restore_items(&save.replace("\"layers\":2", "\"layers\":3")));
     assert!(!q.restore_items(&save.replace("\"remaining\":1800", "\"remaining\":0")));

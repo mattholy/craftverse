@@ -221,20 +221,21 @@ test('a lamp tower crosses sections with live GPU uploads and returns to the ori
       await frame()
       uploads.push(Number(el.dataset.render.split(',')[1]))
     }
-    key('Space', true)
-    for (let i = 0; i < 400 && surface() < ground + 18; i++) {
-      await frame()
-      if (y() - base > surface() - ground + 1.15) await edit(2)
+    // Pause vertical input while editing so slow software frames cannot carry the
+    // player beyond reach between two clicks.
+    for (let i = 0; i < 18; i++) {
+      key('Space', true)
+      for (let n = 0; n < 40 && y() - base <= i + 1.15; n++) await frame()
+      key('Space', false)
+      await edit(2)
     }
-    key('Space', false)
     const top = surface()
-    await edit(0)
-    key('ShiftLeft', true)
-    for (let i = 0; i < 400 && surface() > ground; i++) {
-      await frame()
-      if (y() - base < surface() - ground + 1.65) await edit(0)
+    for (let i = 18; i > 0; i--) {
+      key('ShiftLeft', true)
+      for (let n = 0; n < 40 && y() - base >= i + 1.65; n++) await frame()
+      key('ShiftLeft', false)
+      await edit(0)
     }
-    key('ShiftLeft', false)
     return {
       height: top - ground,
       delta: surface() - ground,
