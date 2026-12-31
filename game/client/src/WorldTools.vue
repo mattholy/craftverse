@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, shallowRef, onMounted } from 'vue'
+import { computed, ref, shallowRef, onMounted } from 'vue'
 import { t, failure, type Message } from './i18n'
-import { rescue } from './transfer'
+import { rescue, contents, dependencies, type Dependency } from './transfer'
 import { spaceError } from './quota'
-import { history, rollback, type Revision } from './storage'
+import { readRecord, history, rollback, type Revision } from './storage'
 import { relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
@@ -11,6 +11,14 @@ const points = shallowRef<Revision[]>([])
 const head = shallowRef<Revision>()
 const error = ref<Message>()
 let source: FileSystemDirectoryHandle
+const migration = ref(false)
+const packages = shallowRef<Dependency[]>([])
+const mode = computed(() => (migration.value ? 'migration' : 'share'))
+const keys = computed(() =>
+  head.value ? Object.keys(contents(head.value, mode.value).records) : [],
+)
+const regions = computed(() => keys.value.filter((k) => k.startsWith('surface/')).length)
+const players = computed(() => keys.value.filter((k) => k.startsWith('player/')).length)
 const progress = ref(0)
 const controller = shallowRef<AbortController>()
 async function download() {
@@ -18,7 +26,14 @@ async function download() {
   controller.value = job
   progress.value = 0
   try {
-    await rescue(source, props.world, head.value!, job.signal, (n) => (progress.value = n))
+    await rescue(
+      source,
+      props.world,
+      head.value!,
+      job.signal,
+      (n) => (progress.value = n),
+      mode.value,
+    )
   } finally {
     controller.value = undefined
   }
@@ -40,6 +55,9 @@ async function run(operation: () => Promise<void>) {
 async function refresh() {
   const { dir, save } = await readWorld(props.world)
   source = dir
+  packages.value = save.records.realm
+    ? dependencies(await readRecord(dir, props.world.id, 'realm', save.records.realm))
+    : []
   head.value = save
   points.value = await history(dir, props.world, save)
 }
@@ -86,6 +104,14 @@ onMounted(() => run(refresh))
       <button v-if="world.folder && pick" class="quiet" @click="run(authorize)">
         {{ t('menu.reselect') }}
       </button>
+      <template v-if="head">
+        <label>{{ t('menu.migrate') }}<input type="checkbox" v-model="migration" /></label>
+        <small>{{ t(migration ? 'menu.private' : 'menu.public') }}</small>
+        <p>{{ t('menu.preview', { regions, players, count: packages.length }) }}</p>
+        <small v-for="pack of packages" :key="pack.namespace"
+          >{{ pack.namespace }} · {{ pack.version }} · {{ pack.source }}</small
+        >
+      </template>
       <button class="quiet" v-if="head" @click="run(download)">{{ t('menu.export') }}</button>
       <p role="alert" v-if="error">{{ t(error) }}</p>
       <div class="actions">
@@ -93,11 +119,7 @@ onMounted(() => run(refresh))
       </div>
     </fieldset>
     <div class="actions" v-if="controller && head">
-      <progress
-        :aria-label="t('menu.export')"
-        :value="progress"
-        :max="1 + Object.keys(head.records).length"
-      ></progress>
+      <progress :aria-label="t('menu.export')" :value="progress" :max="1 + keys.length"></progress>
       <button @click="controller.abort()">{{ t('menu.cancel') }}</button>
     </div>
   </div>

@@ -245,7 +245,10 @@
     "archive": "Choose .cvworld",
     "migrate": "Migrate original world with ID and player data",
     "original": "Migrate original",
-    "copy": "Create independent copy"
+    "copy": "Create independent copy",
+    "private": "Includes progress and public keys for all players. Keep this migration file private.",
+    "public": "Public copies omit players and private state. Only package references are included.",
+    "preview": "Export includes {regions} surface regions, {players} players and {count} package references."
   },
   "settings": {
     "title": "Settings",

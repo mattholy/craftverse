@@ -50,10 +50,23 @@ export async function envelope(world: World, save: Revision, mode: Mode, package
   const body = { format: 'CVWORLD/1', mode, head, preview, packages }
   return JSON.stringify({ ...body, checksum: await digest(JSON.stringify(body)) })
 }
-export async function* frames(dir: FileSystemDirectoryHandle, world: World, save: Revision) {
+export function contents(save: Revision, mode: Mode) {
+  const entries = Object.entries(save.records).filter(
+    ([key]) => mode === 'migration' || !key.startsWith('player/'),
+  )
+  return { ...save, records: Object.fromEntries(entries) }
+}
+export async function* frames(
+  dir: FileSystemDirectoryHandle,
+  world: World,
+  save: Revision,
+  mode: Mode = 'migration',
+) {
+  save = contents(save, mode)
   const realm = save.records.realm
   const packages = realm ? dependencies(await readRecord(dir, world.id, 'realm', realm)) : []
-  yield frame(await envelope(world, save, 'migration', packages))
+  if (mode === 'share' && realm) throw new Error('cv:dependency')
+  yield frame(await envelope(world, save, mode, packages))
   for (const [key, hash] of Object.entries(save.records))
     yield frame(await readRecord(dir, world.id, key, hash))
 }
@@ -84,6 +97,7 @@ export async function rescue(
   save: Revision,
   signal = new AbortController().signal,
   progress: (n: number) => void = () => {},
+  mode: Mode = 'migration',
 ) {
   const picker = (
     window as Window & {
@@ -94,7 +108,7 @@ export async function rescue(
   const handle = picker ? await picker.call(window, { suggestedName }) : undefined
   await navigator.locks.request(fileName(world.id), async () => {
     signal.throwIfAborted()
-    const source = frames(dir, world, save)
+    const source = frames(dir, world, save, mode)
     if (handle) return pipeFrames(source, await handle.createWritable(), signal, progress)
     // Bounded fallback for browsers without a streaming destination.
     const parts: Uint8Array<ArrayBuffer>[] = []
