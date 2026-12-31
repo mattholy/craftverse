@@ -127,6 +127,7 @@ function choose(id: number) {
   slots.value[selected.value] = id
   resume()
 }
+const actions: Record<string, string> = { KeyH: 'tame', KeyG: 'breed', KeyT: 'trade' }
 function shortcut(e: KeyboardEvent) {
   if (e.repeat || stage.value !== 'playing' || error.value) return
   if (inventory.value) {
@@ -137,6 +138,18 @@ function shortcut(e: KeyboardEvent) {
     return
   }
   if (paused.value) return
+  const verb = actions[e.code]
+  if (host && verb && !directions.some((k) => props.settings[k] === e.code)) {
+    e.preventDefault()
+    const ok =
+      host.command(host.epoch(), JSON.stringify({ verb, yaw, pitch, slot: selected.value })) ===
+      'ok'
+    if (ok) saves?.mark()
+    refresh()
+    notice.value = { key: ok ? 'fieldMap.used' : 'survival.rejected' }
+    until = performance.now() + 1200
+    return
+  }
   if (e.code === 'F1') {
     e.preventDefault()
     hidden.value = !hidden.value
@@ -406,7 +419,10 @@ async function load() {
       signal,
     )
     signal.throwIfAborted()
-    if (!host.bind_world('local:w' + props.world.id.replaceAll('-', '')))
+    if (
+      !host.bind_actor(player) ||
+      !host.bind_world('local:w' + props.world.id.replaceAll('-', ''))
+    )
       throw new Error('cv:worldRead')
     if (saved) {
       yaw = saved.yaw
@@ -638,6 +654,9 @@ onBeforeUnmount(() => {
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="!creative">{{ t('survival.guide') }}</p>
+        <small v-if="!usingPad && host?.command(host.epoch(), '&quot;fauna&quot;') === 'yes'">{{
+          t('fieldMap.creatures')
+        }}</small>
         <p v-if="!creative">{{ t(usingPad ? 'bag.openPad' : 'bag.open') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
         <button class="quiet" :disabled="exiting" @click="toggle">

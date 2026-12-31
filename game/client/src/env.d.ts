@@ -64,6 +64,7 @@ declare module '*/generated/gpu.js' {
     item_tiles(): Uint8Array
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
+    bind_actor(id: string): boolean
     bind_world(id: string): boolean
     request_edit(yaw: number, pitch: number, place: boolean, item: string): string | undefined
     commit_edit(event: string): string

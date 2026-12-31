@@ -100,7 +100,23 @@
       },
       "mind": "flee",
       "sense": 2,
-      "stride": 60
+      "stride": 60,
+      "care": {
+        "food": {
+          "item": "shoal:carrots",
+          "count": 1
+        },
+        "price": {
+          "item": "shoal:salt",
+          "count": 2
+        },
+        "goods": {
+          "item": "shoal:salt_brick",
+          "count": 1
+        },
+        "stock": 4,
+        "wait": 180
+      }
     }
   ]
 }

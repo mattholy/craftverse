@@ -12,6 +12,7 @@ enum Mind {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Kind {
+    pub care: Option<Care>,
     mind: Mind,
     sense: u64,
     stride: u64,
@@ -27,6 +28,9 @@ pub(super) struct Kind {
 #[serde(deny_unknown_fields)]
 pub(super) struct Mob {
     pub kind: StableId,
+    owner: Option<String>,
+    ready: u64,
+    stock: u8,
     serial: u64,
     pub at: [i64; 3],
     hp: u16,
@@ -47,6 +51,13 @@ pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
                     && k.hp > 0
                     && k.color <= 0xffffff
                     && r.catalog.valid(&k.drop)
+                    && k.care.as_ref().is_none_or(|c| {
+                        c.wait > 0
+                            && c.stock > 0
+                            && [&c.food, &c.price, &c.goods]
+                                .into_iter()
+                                .all(|s| r.catalog.valid(s))
+                    })
             })
     })
 }
@@ -68,6 +79,10 @@ impl Play {
                     && (1..=t.serial).contains(&m.serial)
                     && self.game.fauna.iter().flatten().any(|k| {
                         k.id == m.kind
+                            && m.owner
+                                .as_ref()
+                                .is_none_or(|s| valid_actor(s) && k.care.is_some())
+                            && m.stock <= k.care.as_ref().map_or(0, |c| c.stock)
                             && (1..=k.hp).contains(&m.hp)
                             && t.mobs.iter().filter(|v| v.kind == k.id).count() <= k.cap
                     })
@@ -81,7 +96,10 @@ impl Play {
         let mut moves = vec![];
         for (index, m) in t.mobs.iter().enumerate() {
             let k = self.kind(&m.kind);
-            if !t.tick.is_multiple_of(k.stride) || !self.loaded.contains(&Block(m.at).into()) {
+            if m.owner.is_some()
+                || !t.tick.is_multiple_of(k.stride)
+                || !self.loaded.contains(&Block(m.at).into())
+            {
                 continue;
             }
             let diff: [i64; 3] = std::array::from_fn(|i| m.at[i] - player[i]);
@@ -155,6 +173,9 @@ impl Play {
                     t.mobs.push(Mob {
                         kind: k.id.clone(),
                         serial: t.serial,
+                        owner: None,
+                        ready: 0,
+                        stock: k.care.as_ref().map_or(0, |c| c.stock),
                         at: a,
                         hp: k.hp,
                     });
@@ -187,6 +208,9 @@ mod tests {
         t.mobs.push(Mob {
             at: [x + 2, y, z],
             serial: 1,
+            owner: None,
+            ready: 0,
+            stock: 0,
             kind: k.id.clone(),
             hp: k.hp,
         });
@@ -233,5 +257,212 @@ mod tests {
             assert_eq!(t.mobs[0].kind, name);
             assert_eq!(t.mobs[0].serial, 1);
         }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Care {
+    pub food: Stack,
+    pub price: Stack,
+    pub goods: Stack,
+    stock: u8,
+    wait: u16,
+}
+pub(super) fn valid_actor(s: &str) -> bool {
+    s.starts_with("player/") && (8..=256).contains(&s.len()) && s.is_ascii()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Verb {
+    Tame,
+    Breed,
+    Trade,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Aim {
+    verb: Verb,
+    yaw: f32,
+    pitch: f32,
+    slot: usize,
+}
+impl Play {
+    fn aimed(&self, a: &Aim) -> Option<usize> {
+        let d = direction(a.yaw, a.pitch);
+        let eye = self.eye();
+        let reach = self
+            .pick(a.yaw, a.pitch)
+            .map_or(self.game.actor.reach, |h| h.distance);
+        self.sim
+            .cycles
+            .get(&self.instance)?
+            .mobs
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| {
+                if !self.loaded.contains(&Block(m.at).into()) {
+                    return None;
+                }
+                let delta: [f64; 3] =
+                    std::array::from_fn(|j| m.at[j] as f64 + 0.5 - f64::from(eye[j]));
+                let along = delta.iter().zip(d).map(|(x, v)| x * v).sum::<f64>();
+                let off = delta.iter().map(|x| x * x).sum::<f64>() - along * along;
+                (along > 0. && along < reach && off < 0.32).then_some((i, along))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|v| v.0)
+    }
+    fn perform_cost(
+        &self,
+        slot: usize,
+        cost: &Stack,
+        give: Option<&Stack>,
+    ) -> Option<Vec<craftverse_engine::inventory::Slot>> {
+        use craftverse_engine::inventory::{deposit, take};
+        let mut bag = self.items.backpack.clone();
+        if take(bag.get_mut(slot)?, cost.count.get())? != *cost {
+            return None;
+        }
+        if let Some(result) = give {
+            bag.resize(self.rules.capacity, None);
+            let mut reward = Some(result.clone());
+            let limit = self.rules.catalog.limit(&reward);
+            deposit(&mut reward, &mut bag, limit);
+            if reward.is_some() {
+                return None;
+            }
+        }
+        Some(bag)
+    }
+    pub(super) fn perform(&mut self, a: Aim) -> Option<()> {
+        if a.slot >= 9 || !a.yaw.is_finite() || !a.pitch.is_finite() {
+            return None;
+        }
+        let owner = self.participant.as_ref()?;
+        let i = self.aimed(&a)?;
+        let t = &self.sim.cycles[&self.instance];
+        let m = &t.mobs[i];
+        let k = self.kind(&m.kind);
+        let c = k.care.as_ref()?;
+        if t.tick < m.ready {
+            return None;
+        }
+        let ready = t.tick.checked_add(u64::from(c.wait))?;
+        let mut child = None;
+        let (cost, goods) = match a.verb {
+            Verb::Tame if m.owner.is_none() => (&c.food, None),
+            Verb::Trade if m.owner.as_ref() == Some(owner) && m.stock > 0 => {
+                (&c.price, Some(&c.goods))
+            }
+            Verb::Breed
+                if m.owner.as_ref() == Some(owner)
+                    && t.mobs.iter().filter(|v| v.kind == k.id).count() < k.cap =>
+            {
+                let at = flow::around(m.at)[1..5].iter().copied().find(|&b| {
+                    self.world.get(Block(b)) == Ok(None)
+                        && self.block_name(flow::around(b)[0]) == Some(&k.ground)
+                        && b != self.actor.body.origin().0.0
+                        && !t.mobs.iter().any(|v| v.at == b)
+                })?;
+                child = Some(Mob {
+                    at,
+                    owner: Some(owner.clone()),
+                    serial: t.serial.checked_add(1)?,
+                    kind: m.kind.clone(),
+                    hp: k.hp,
+                    ready,
+                    stock: c.stock,
+                });
+                (&c.food, None)
+            }
+            _ => return None,
+        };
+        let bag = self.perform_cost(a.slot, cost, goods)?;
+        let t = self.sim.cycles.get_mut(&self.instance)?;
+        let m = &mut t.mobs[i];
+        m.owner = Some(owner.clone());
+        m.ready = ready;
+        if matches!(a.verb, Verb::Trade) {
+            m.stock -= 1;
+        }
+        if let Some(v) = child {
+            t.serial = v.serial;
+            t.mobs.push(v);
+        }
+        self.items.backpack = bag;
+        Some(())
+    }
+}
+#[cfg(test)]
+mod care_tests {
+    use super::*;
+    use flow::tests::*;
+    pub(super) fn arrange(p: &mut Play) {
+        while p.stream() {}
+        assert!(p.bind_actor("player/local"));
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let g = p.materials.initial[&p.game.layers.top];
+        for i in 1..=4 {
+            put(p, [x + i, y - 1, z], Some(g));
+            for h in 0..2 {
+                put(p, [x + i, y + h, z], None);
+            }
+        }
+        let k = &p.game.fauna.as_ref().unwrap()[0];
+        let c = k.care.as_ref().unwrap();
+        p.items.backpack = vec![
+            Some(c.food.clone()),
+            Some(c.food.clone()),
+            Some(c.price.clone()),
+        ];
+        let t = p.sim.cycles.entry(p.instance.clone()).or_default();
+        t.serial = 1;
+        t.mobs.push(Mob {
+            at: [x + 2, y, z],
+            serial: 1,
+            kind: k.id.clone(),
+            hp: k.hp,
+            owner: None,
+            stock: c.stock,
+            ready: 0,
+        });
+    }
+    pub(super) fn act(p: &mut Play, verb: &str, slot: usize) -> String {
+        p.command(
+            p.epoch(),
+            &serde_json::json!({"verb":verb,"slot":slot,"yaw":0,"pitch":-0.5}).to_string(),
+        )
+    }
+    #[test]
+    fn owner_stock_wait_and_cost() {
+        let mut p = other();
+        arrange(&mut p);
+        assert_eq!(act(&mut p, "tame", 0), "ok");
+        assert_eq!(act(&mut p, "breed", 1), "rejected");
+        let mut p = reload(&mut p, other());
+        assert!(p.bind_actor("player/local"));
+        assert_eq!(act(&mut p, "trade", 2), "rejected");
+        p.sim.cycles.get_mut(&p.instance).unwrap().mobs[0].ready = 0;
+        assert_eq!(act(&mut p, "breed", 1), "ok");
+        assert!(p.items.backpack[1].is_none());
+        p.sim.cycles.get_mut(&p.instance).unwrap().mobs[0].ready = 0;
+        assert_eq!(act(&mut p, "trade", 2), "ok");
+        assert_eq!(act(&mut p, "trade", 2), "rejected");
+        let mut q = reload(&mut p, other());
+        assert_eq!(q.sim.cycles[&q.instance].mobs[0].stock, 3);
+        assert_eq!(q.sim.cycles[&q.instance].mobs.len(), 2);
+        assert!(q.bind_actor("player/other"));
+        q.sim.cycles.get_mut(&q.instance).unwrap().mobs[0].ready = 0;
+        q.items.backpack[2] = Some(
+            q.game.fauna.as_ref().unwrap()[0]
+                .care
+                .as_ref()
+                .unwrap()
+                .price
+                .clone(),
+        );
+        assert_eq!(act(&mut q, "trade", 2), "rejected");
     }
 }

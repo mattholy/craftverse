@@ -134,7 +134,23 @@
       },
       "mind": "flee",
       "sense": 2,
-      "stride": 36
+      "stride": 36,
+      "care": {
+        "food": {
+          "item": "craftverse:wheat",
+          "count": 1
+        },
+        "price": {
+          "item": "craftverse:rock",
+          "count": 2
+        },
+        "goods": {
+          "item": "craftverse:bulb",
+          "count": 1
+        },
+        "stock": 4,
+        "wait": 180
+      }
     },
     {
       "id": "craftverse:prowler",

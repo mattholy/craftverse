@@ -42,6 +42,7 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    participant: Option<String>,
     seed: u64,
     start_id: StableId,
     start_spawn: Block,
@@ -88,6 +89,13 @@ impl Play {
             .load()?;
         Self::start(seed, creative, peak, active, game)
     }
+    pub fn bind_actor(&mut self, id: &str) -> bool {
+        if self.epoch == 0 || self.participant.is_some() || !mob::valid_actor(id) {
+            return false;
+        }
+        self.participant = Some(id.into());
+        true
+    }
     pub fn epoch(&self) -> u32 {
         self.epoch
     }
@@ -120,6 +128,14 @@ impl Play {
             }
             .into();
         }
+        if action == r#""fauna""# {
+            return if self.game.fauna.is_some() {
+                "yes"
+            } else {
+                "no"
+            }
+            .into();
+        }
         if action == r#""atlas""# {
             return self.map_view();
         }
@@ -137,6 +153,14 @@ impl Play {
                 "rejected"
             }
             .into();
+        }
+        if let Ok(aim) = serde_json::from_str::<mob::Aim>(action) {
+            if !self.dead() && self.perform(aim).is_some() {
+                self.input.cancel();
+                self.sim.dirty = true;
+                return "ok".into();
+            }
+            return "rejected".into();
         }
         if self.inventory_action(action) {
             "ok"
@@ -242,6 +266,7 @@ impl Play {
             journey.active = Some(instance.clone());
         }
         let mut host = Self {
+            participant: None,
             seed,
             start_id: instance.clone(),
             start_generator: generator,

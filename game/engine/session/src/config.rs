@@ -136,6 +136,13 @@ impl Selection {
                     .flatten()
                     .flat_map(|k| [&k.id, &k.drop.item]),
             )
+            .chain(
+                game.fauna
+                    .iter()
+                    .flatten()
+                    .filter_map(|k| k.care.as_ref())
+                    .flat_map(|c| [&c.food.item, &c.price.item, &c.goods.item]),
+            )
             .chain(&game.build)
             .chain(&game.travel)
             .all(valid)

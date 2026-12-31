@@ -16,7 +16,9 @@
     "day": "Day",
     "rain": "Rain",
     "clear": "Clear",
-    "rest": "Rest until dawn"
+    "rest": "Rest until dawn",
+    "used": "Done",
+    "creatures": "H Tame · G Breed · T Trade"
   },
   "app": {
     "name": "Craftverse",
