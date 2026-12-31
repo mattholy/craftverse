@@ -263,7 +263,7 @@ function shortcut(e: KeyboardEvent) {
     e.preventDefault()
     hidden.value = !hidden.value
   }
-  if (e.code === 'Tab' || e.code === props.settings.inventory) {
+  if (e.code === props.settings.inventory) {
     e.preventDefault()
     openInventory()
   } else if (
@@ -863,7 +863,10 @@ onBeforeUnmount(() => {
           <p>
             {{
               t(usingPad ? 'settings.padGame' : 'settings.keysGame', {
-                flight: settings.flight.replace('Key', ''),
+                jump:
+                  settings.jump === 'Space'
+                    ? t('settings.space')
+                    : settings.jump.replace('Key', ''),
               })
             }}
           </p>

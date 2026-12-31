@@ -61,7 +61,9 @@ function save() {
       <label v-for="k in controls" :key="k"
         >{{ t(`settings.${k}`)
         }}<select v-model="draft[k]">
-          <option v-for="key in keys" :key="key" :value="key">{{ key.replace('Key', '') }}</option>
+          <option v-for="key in k === 'jump' ? ['Space', ...keys] : keys" :key="key" :value="key">
+            {{ key === 'Space' ? t('settings.space') : key.replace('Key', '') }}
+          </option>
         </select></label
       >
       <label>{{ t('settings.mouse') }}<input v-model="draft.mouse" type="checkbox" /></label>

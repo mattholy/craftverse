@@ -573,6 +573,9 @@ impl Play {
             actual = next.moved;
             self.actor.body = next.body;
             self.grounded = next.grounded;
+            if !observing && self.flying && self.vertical < 0 && next.grounded {
+                self.flying = false;
+            }
             if next.moved[1] != self.vertical {
                 self.vertical = 0;
             }

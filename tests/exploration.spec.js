@@ -18,7 +18,8 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   await pin.click()
   const point = await page.locator('.atlas li').textContent()
   await page.keyboard.press('Escape')
-  await page.keyboard.press('f')
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Space')
   // Climb while crossing the hillside and its tree canopy.
   await page.keyboard.down('Space')
   await page.keyboard.down('w')

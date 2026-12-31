@@ -11,7 +11,7 @@ export const defaults = {
   cues: false,
   mouse: false,
   inventory: 'KeyE',
-  flight: 'KeyF',
+  jump: 'Space',
   bindings: {} as Record<string, { key: string; pad: string }>,
   trail: false,
   theme: 'default' as 'default' | 'pine',
@@ -30,7 +30,7 @@ export const defaults = {
 export type Settings = typeof defaults
 export const directions = ['forward', 'left', 'back', 'right'] as const
 export const settingsKey = 'craftverse.settings.1'
-export const controls = [...directions, 'inventory', 'flight'] as const
+export const controls = [...directions, 'inventory', 'jump'] as const
 export const shortcuts: Record<string, string> = {
   KeyJ: 'trial',
   KeyU: 'insert',
@@ -74,7 +74,11 @@ export function valid(s: Settings, active: string[] = []) {
     keys.every((k) => !Object.hasOwn(shortcuts, k)) &&
     typeof s.trail === 'boolean' &&
     (s.theme === 'default' || s.theme === 'pine') &&
-    keys.every((k) => /^Key[A-Z]$|^Arrow(Up|Left|Down|Right)$/.test(k)) &&
+    controls.every(
+      (key) =>
+        (key === 'jump' && s[key] === 'Space') ||
+        /^Key[A-Z]$|^Arrow(Up|Left|Down|Right)$/.test(s[key]),
+    ) &&
     new Set(keys).size === keys.length &&
     [s.sensitivity, s.volume, s.deadzone].every(Number.isInteger) &&
     s.sensitivity >= 25 &&

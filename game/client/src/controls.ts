@@ -39,6 +39,7 @@ export class Controls {
   }
   rise = false
   descend = false
+  private lastJump = -Infinity
   private toggle = false
   private pressed = false
   takeFlight() {
@@ -56,6 +57,7 @@ export class Controls {
 
   private releaseDesktop() {
     this.rise = this.descend = false
+    this.lastJump = -Infinity
     this.held.clear()
     this.dx = this.dy = 0
   }
@@ -78,21 +80,21 @@ export class Controls {
     this.source = 'desktop'
   }
 
-  key(code: string, down: boolean) {
+  key(code: string, down: boolean, now = performance.now()) {
     if (this.settings.mouse && (code === 'Mouse0' || code === 'Mouse2'))
       code = code === 'Mouse0' ? 'Mouse2' : 'Mouse0'
-    if (code === this.settings.flight) code = 'Home'
-
-    if (
-      ['Space', 'ShiftLeft', 'ShiftRight', 'Home'].includes(code) &&
-      !directions.some((k) => this.settings[k] === code)
-    ) {
+    if ([this.settings.jump, 'ShiftLeft', 'ShiftRight'].includes(code)) {
       this.desktop()
+      if (down && code === this.settings.jump && !this.held.has(code)) {
+        if (now - this.lastJump <= 300) {
+          this.toggle = true
+          this.lastJump = -Infinity
+        } else this.lastJump = now
+      }
       if (down) this.held.add(code)
       else this.held.delete(code)
-      this.rise = this.held.has('Space')
+      this.rise = this.held.has(this.settings.jump)
       this.descend = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
-      if (down && code === 'Home') this.toggle = true
       return
     }
     if (![...directions.map((k) => this.settings[k]), 'Mouse0', 'Mouse2'].includes(code)) return

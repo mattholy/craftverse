@@ -47,8 +47,10 @@ for (const [index, path] of ['direct', 'pool', 'indirect', 'fixed', 'depth'].ent
       const key = (code, down) =>
         globalThis.dispatchEvent(new globalThis.KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
       for (let i = 0; i < 55; i++) await frame()
-      key('KeyF', true)
-      key('KeyF', false)
+      for (let n = 0; n < 2; n++) {
+        key('Space', true)
+        key('Space', false)
+      }
       key('Space', true)
       let last = await frame()
       for (let i = 0; i < 180; i++) {

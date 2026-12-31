@@ -16,5 +16,5 @@ it('rejects foreign actions, hidden commands and colliding grants', () => {
   }
   expect(valid(options, ['coast:bag', 'bay:bag'])).toBe(false)
   expect(valid(options, ['bay:bag'])).toBe(true)
-  expect(valid({ ...options, flight: 'KeyE' })).toBe(false)
+  expect(valid({ ...options, jump: 'KeyE' })).toBe(false)
 })

@@ -103,3 +103,27 @@ it('cycles only on fresh bumper presses, including after pause', () => {
   c.sample(pad([], 5))
   expect(c.cycle).toBe(1)
 })
+
+it('requires two separate jump presses within 300ms and forgets taps on pause', () => {
+  const c = new Controls({ ...defaults, jump: 'KeyI' })
+  for (const code of ['KeyF', 'Home', 'Space']) {
+    c.key(code, true, 0)
+    c.key(code, false, 1)
+    c.key(code, true, 100)
+    expect(c.takeFlight()).toBe(false)
+  }
+  c.key('KeyI', true, 100)
+  c.key('KeyI', true, 110)
+  expect(c.rise).toBe(true)
+  expect(c.takeFlight()).toBe(false)
+  c.key('KeyI', false, 120)
+  c.key('KeyI', true, 420)
+  expect(c.takeFlight()).toBe(false)
+  c.reset()
+  c.key('KeyI', true, 450)
+  expect(c.takeFlight()).toBe(false)
+  c.key('KeyI', false, 460)
+  c.key('KeyI', true, 550)
+  expect(c.takeFlight()).toBe(true)
+  expect(c.takeFlight()).toBe(false)
+})
