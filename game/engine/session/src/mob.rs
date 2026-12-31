@@ -4,7 +4,17 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "lowercase")]
+enum Mind {
+    Flee,
+    Chase,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Kind {
+    mind: Mind,
+    sense: u64,
+    stride: u64,
     pub id: StableId,
     pub ground: StableId,
     light: [u8; 2],
@@ -29,6 +39,8 @@ pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
             && kinds.len() <= 8
             && kinds.iter().all(|k| {
                 ids.insert(&k.id)
+                    && (1..=16).contains(&k.sense)
+                    && (12..=240).contains(&k.stride)
                     && k.light[0] <= k.light[1]
                     && k.light[1] <= 100
                     && (1..=8).contains(&k.cap)
@@ -60,6 +72,49 @@ impl Play {
                             && t.mobs.iter().filter(|v| v.kind == k.id).count() <= k.cap
                     })
             })
+    }
+    pub(super) fn think(&mut self) {
+        use craftverse_engine::navigation::{Navigator, Step};
+        let t = &self.sim.cycles[&self.instance];
+        let player = self.actor.body.origin().0.0;
+        let mut occupied: BTreeSet<_> = t.mobs.iter().map(|m| m.at).collect();
+        let mut moves = vec![];
+        for (index, m) in t.mobs.iter().enumerate() {
+            let k = self.kind(&m.kind);
+            if !t.tick.is_multiple_of(k.stride) || !self.loaded.contains(&Block(m.at).into()) {
+                continue;
+            }
+            let diff: [i64; 3] = std::array::from_fn(|i| m.at[i] - player[i]);
+            let distance = diff.map(i64::unsigned_abs).into_iter().sum::<u64>();
+            if distance > k.sense || distance == 0 {
+                continue;
+            }
+            let goal = match k.mind {
+                Mind::Chase if distance > 1 => player,
+                Mind::Chase => continue,
+                Mind::Flee => {
+                    let mut goal = m.at;
+                    let axis = if diff[0].abs() >= diff[2].abs() { 0 } else { 2 };
+                    goal[axis] += if diff[axis] >= 0 { 1 } else { -1 };
+                    goal
+                }
+            };
+            let Ok(body) = Aabb::new(Block(m.at), [160, 0, 160], [704, 960, 704]) else {
+                continue;
+            };
+            if let Ok(plan) = Navigator::new(Block(goal), UNIT).next(&self.space(), body, 48)
+                && let Step::Move(next) = plan.step
+            {
+                let dest = next.origin().0.0;
+                if dest != player && occupied.insert(dest) {
+                    moves.push((index, dest));
+                }
+            }
+        }
+        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        for (i, dest) in moves {
+            t.mobs[i].at = dest;
+        }
     }
     pub(super) fn populate(&mut self) {
         let Some(kinds) = &self.game.fauna else {
@@ -113,6 +168,38 @@ impl Play {
 mod tests {
     use super::*;
     use flow::tests::*;
+    #[test]
+    fn sensing_and_bounded_path() {
+        let mut s = ecology::tests::selection();
+        let game = &mut s["packages"][0]["game"];
+        *game = game.as_str().unwrap().replace("flee", "bogus").into();
+        assert!(Play::open(42, true, false, &s.to_string()).is_none());
+        let mut p = other();
+        while p.stream() {}
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let g = p.materials.initial[&p.game.layers.top];
+        for i in 0..=6 {
+            put(&mut p, [x + i, y - 1, z], Some(g));
+            put(&mut p, [x + i, y, z], None);
+        }
+        let k = &mut p.game.fauna.as_mut().unwrap()[0];
+        let t = p.sim.cycles.entry(p.instance.clone()).or_default();
+        t.mobs.push(Mob {
+            at: [x + 2, y, z],
+            serial: 1,
+            kind: k.id.clone(),
+            hp: k.hp,
+        });
+        p.think();
+        assert_eq!(p.sim.cycles[&p.instance].mobs[0].at[0], x + 3);
+        p.think();
+        assert_eq!(p.sim.cycles[&p.instance].mobs[0].at[0], x + 3);
+        let k = &mut p.game.fauna.as_mut().unwrap()[0];
+        k.mind = Mind::Chase;
+        k.sense = 6;
+        p.think();
+        assert_eq!(p.sim.cycles[&p.instance].mobs[0].at[0], x + 2);
+    }
     #[test]
     fn registration_light_sleep_and_identity() {
         for make in [other as fn() -> Play, || Play::new(42, true)] {

@@ -66,6 +66,7 @@ impl Play {
         time.tick = time.tick.saturating_add(1);
         time.dawn = time.dawn.saturating_add(1);
         self.sim.dirty = true;
+        self.think();
         self.populate();
         self.grow();
         self.burn();

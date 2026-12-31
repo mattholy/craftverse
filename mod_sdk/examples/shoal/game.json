@@ -97,7 +97,10 @@
       "drop": {
         "item": "shoal:salt",
         "count": 1
-      }
+      },
+      "mind": "flee",
+      "sense": 2,
+      "stride": 60
     }
   ]
 }

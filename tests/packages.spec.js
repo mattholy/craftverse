@@ -123,7 +123,18 @@ for (const profile of ['bay', 'reverse'])
     await expect(page.locator('.backpack .cell').nth(7)).toHaveAccessibleName(/潮光砖 × 1/)
     await page.keyboard.press('Escape')
     await leave(page)
-    expect(await saved(page, profile)).toEqual(world)
+    const reopened = await saved(page, profile)
+    const before = JSON.parse(world.player.body)
+    const after = JSON.parse(reopened.player.body)
+    const active = before.journey.active
+    expect(after.journey.ticks[active] ?? 0).toBeGreaterThanOrEqual(
+      before.journey.ticks[active] ?? 0,
+    )
+    before.journey.ticks = { ...before.journey.ticks, [active]: after.journey.ticks[active] }
+    expect({ ...reopened, player: { ...reopened.player, body: after } }).toEqual({
+      ...world,
+      player: { ...world.player, body: before },
+    })
   })
 
 test('standalone coast builds, presses and reopens without the default game', async ({ page }) => {

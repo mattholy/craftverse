@@ -131,7 +131,10 @@
       "drop": {
         "item": "craftverse:bulb",
         "count": 1
-      }
+      },
+      "mind": "flee",
+      "sense": 2,
+      "stride": 36
     },
     {
       "id": "craftverse:prowler",
@@ -143,7 +146,10 @@
       "drop": {
         "item": "craftverse:resin",
         "count": 1
-      }
+      },
+      "mind": "chase",
+      "sense": 10,
+      "stride": 36
     }
   ]
 }
