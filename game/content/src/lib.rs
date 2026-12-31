@@ -35,6 +35,7 @@ pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
                 json: include_str!("../data/workshop.json"),
             },
             block!("grass"),
+            block!("barrel"),
             block!("rock"),
             block!("soil"),
             block!("sand"),

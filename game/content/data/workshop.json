@@ -598,6 +598,23 @@
             }
           }
         ]
+      },
+      {
+        "id": "craftverse:cache",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 3
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:cedar",
+              "count": 2
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -676,6 +693,11 @@
         "ticks": 60,
         "table": "craftverse:slate",
         "level": 1
+      },
+      {
+        "block": "craftverse:barrel",
+        "ticks": 12,
+        "table": "craftverse:cache"
       }
     ]
   },

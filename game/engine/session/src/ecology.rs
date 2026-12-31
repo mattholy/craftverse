@@ -152,3 +152,81 @@ fn fixed_biomes_generate_registered_layers() {
         assert_eq!(seen, [true; 3], "{name}");
     }
 }
+
+impl Play {
+    pub(super) fn fragments(&self, pos: ChunkPos) -> BTreeMap<Block, Option<Voxel>> {
+        let mut cells = BTreeMap::new();
+        let Some(d) = self.sampler() else {
+            return cells;
+        };
+        for plan in self.generator.ruins(pos) {
+            let Block([x, y, z]) = plan.center();
+            // Reject the entire plan if any fragment would cover the protected spawn.
+            if [x, z]
+                .into_iter()
+                .zip([self.home.0, self.home.1])
+                .all(|(a, k)| (a - k * SIDE >= -3) && (a - k * SIDE < SIDE + 3))
+            {
+                continue;
+            }
+            let Some(s) = d
+                .surface(x, z)
+                .and_then(|s| s.biome)
+                .and_then(|b| b.paint.as_ref())
+                .and_then(|p| p.structure.as_ref())
+                .and_then(|id| self.catalog.structure(id))
+            else {
+                continue;
+            };
+            if s.parts.iter().any(|([_, dy, _], [_, h, _], _)| {
+                !self.bounds.heights().contains(&(y + dy))
+                    || !self.bounds.heights().contains(&(y + dy + h - 1))
+            }) {
+                continue;
+            }
+            for (b, id) in plan.fragment(pos, s) {
+                cells.insert(b, id.map(|v| self.voxel(self.materials.initial[v])));
+            }
+        }
+        cells
+    }
+}
+
+#[test]
+fn vault_has_a_walkable_stair_and_one_persistent_cache() {
+    let mut p = Play::new(42, false);
+    let center = Block([-12096, 61, -8290]);
+    assert!(p.fragments(center.into()).contains_key(&center));
+    assert!(
+        p.fragments(ChunkPos(-757, -519))
+            .contains_key(&Block([-12099, 61, -8290]))
+    );
+    let [x, y, z] = center.0;
+    let entry = Block([x - 4, y + 1, z]);
+    p.actor.body = p.game.actor.body(entry).unwrap();
+    while p.stream() {}
+    assert!(p.bind_world("local:explore"));
+    for _ in 0..140 {
+        let moving = p.actor.body.origin().0.0[0] < x;
+        p.step(0., 0., if moving { 100. } else { 0. }, false, false, false);
+    }
+    assert_eq!(p.actor.body.origin().0, Block([x, y - 3, z]));
+    let at = Block([x + 2, y - 3, z]);
+    assert_eq!(p.pick(0., -0.48).unwrap().block, at);
+    for i in 0..12 {
+        p.step(0., 0., 0., false, false, false);
+        let req = p.request_edit(0., -0.48, false, "0").unwrap();
+        assert_eq!(p.commit_edit(&req), if i == 11 { "ok" } else { "working" });
+        assert_eq!(p.commit_edit(&req), "stale");
+    }
+    assert_eq!(p.items.backpack[0].as_ref().unwrap().count.get(), 3);
+    let mut q = Play::new(42, false);
+    for key in p.take_regions() {
+        assert!(q.restore_region(&key, &p.region(&key).unwrap()));
+    }
+    assert!(q.restore_items(&p.items()));
+    assert!(q.restore_player(&p.player()));
+    while q.stream() {}
+    assert_eq!(q.world.get(at).unwrap(), None);
+    assert_eq!(q.items(), p.items());
+}

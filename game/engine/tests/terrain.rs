@@ -125,6 +125,7 @@ fn four_chunk_structure_has_one_owner_and_order_independent_fragments() {
         ChunkPos(x, z - 1),
         ChunkPos(x - 1, z - 1),
     ];
+    let layout=serde_json::from_str(r#"{"id":"test:ruin","parts":[[[-3,0,-3],[7,1,7],"test:stone"],[[-3,1,-3],[1,4,1],"test:stone"],[[3,1,-3],[1,4,1],"test:stone"],[[-3,1,3],[1,4,1],"test:stone"],[[3,1,3],[1,4,1],"test:stone"]]}"#).unwrap();
     let assemble = |order: [ChunkPos; 4]| {
         let mut cells = std::collections::BTreeMap::new();
         let mut owners = 0;
@@ -135,7 +136,7 @@ fn four_chunk_structure_has_one_owner_and_order_independent_fragments() {
                 if plan == owner && plan.owner() == pos {
                     owners += 1;
                 }
-                for (at, m) in plan.fragment(pos) {
+                for (at, m) in plan.fragment(pos, &layout) {
                     assert!(cells.insert(at, (plan, m)).is_none());
                 }
             }
@@ -441,7 +442,7 @@ fn restored_recipe_populates_a_world_with_the_same_voxels() {
                 world
                     .terrain()
                     .unwrap()
-                    .populated_section(Section([-1, y, 0]), map)
+                    .section(Section([-1, y, 0]), map)
                     .unwrap(),
             )
         })
@@ -449,7 +450,7 @@ fn restored_recipe_populates_a_world_with_the_same_voxels() {
     world.load_sections(&generation, 0, sections).unwrap();
     for y in 4..9 {
         let section = Section([-1, y, 0]);
-        let reference = seed.populated_section(section, map).unwrap();
+        let reference = seed.section(section, map).unwrap();
         for x in -16..0 {
             for z in 0..16 {
                 for h in y * 16..y * 16 + 16 {

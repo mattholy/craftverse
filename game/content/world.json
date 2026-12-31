@@ -36,7 +36,8 @@
       "paint": {
         "top": "craftverse:grass",
         "plant": ["craftverse:leaves", 61],
-        "ore": ["craftverse:rock", 11]
+        "ore": ["craftverse:rock", 11],
+        "structure": "craftverse:vault"
       },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
@@ -113,7 +114,8 @@
       "paint": {
         "top": "craftverse:soil",
         "plant": ["craftverse:cedar", 61],
-        "ore": ["craftverse:slate", 11]
+        "ore": ["craftverse:slate", 11],
+        "structure": "craftverse:vault"
       },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
@@ -166,7 +168,8 @@
       "paint": {
         "top": "craftverse:snow",
         "plant": ["craftverse:leaves", 61],
-        "ore": ["craftverse:brick", 11]
+        "ore": ["craftverse:brick", 11],
+        "structure": "craftverse:vault"
       },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
@@ -326,7 +329,8 @@
       "paint": {
         "top": "craftverse:sand",
         "plant": ["craftverse:cedar", 61],
-        "ore": ["craftverse:rock", 11]
+        "ore": ["craftverse:rock", 11],
+        "structure": "craftverse:vault"
       },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
@@ -794,6 +798,26 @@
           "dimension": "craftverse:empty",
           "salt": 0
         }
+      ]
+    }
+  ],
+  "structures": [
+    {
+      "id": "craftverse:vault",
+      "parts": [
+        [[-3, -4, -3], [7, 5, 7], "craftverse:rock"],
+        [[-2, -3, -2], [5, 3, 5], null],
+        [[-3, 0, -1], [1, 4, 3], null],
+        [[-2, -1, -1], [1, 5, 3], null],
+        [[-1, -2, -1], [1, 6, 3], null],
+        [[-3, -1, -1], [1, 1, 3], "craftverse:slate"],
+        [[-2, -2, -1], [1, 1, 3], "craftverse:slate"],
+        [[-1, -3, -1], [1, 1, 3], "craftverse:slate"],
+        [[2, -3, 0], [1, 1, 1], "craftverse:barrel"],
+        [[2, -1, 0], [1, 1, 1], "craftverse:lamp"],
+        [[-3, 1, -2], [1, 3, 1], "craftverse:brick"],
+        [[-3, 1, 2], [1, 3, 1], "craftverse:brick"],
+        [[-3, 4, -2], [1, 1, 5], "craftverse:brick"]
       ]
     }
   ]

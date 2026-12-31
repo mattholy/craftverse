@@ -23,7 +23,7 @@ pub struct Structure {
     pub parts: Vec<([i64; 3], [i64; 3], Option<StableId>)>,
 }
 impl Structure {
-    pub(super) fn bounded(&self) -> bool {
+    pub(crate) fn bounded(&self) -> bool {
         (1..=32).contains(&self.parts.len())
             && self.parts.iter().all(|(o, s, _)| {
                 [3, 32, 3].into_iter().enumerate().all(|(i, r)| {

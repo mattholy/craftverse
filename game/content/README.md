@@ -6,7 +6,7 @@
 
 ## 方块目录
 
-`official_package` 将 `data/blocks/` 下的 11 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。当前可玩原型仍使用旧地表映射，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
+`official_package` 将 `data/blocks/` 下的 12 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。新世界通过群系绑定生成方块，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
 
 ## 世界模板与群系
 
@@ -62,3 +62,5 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 ## 可玩群系
 
 种子 42 的地表样本包括沙丘 (-12000, -8440)、草原 (-12000, -1053)、林地 (-12000, 8381) 和雪原 (-8150, 549)。运行 `cargo test -p craftverse-session ecology` 在样本周边两区块内核对实际生成的地表、植被和地下资源。独立组合 [dune](../../mod_sdk/examples/dune/data/worldgen.json) 向 shoal 注入风纹滩，正反加载顺序由 `pnpm test:packages` 回放。P08 和 P09 原始包按摘要保存在 history 中。
+
+种子 42 的阶洞入口位于 (-12100, 62, -8290)，朝正 X 走下台阶。挖开木桶取得云根球和雪松木。木桶在这里是一次性物资，尚未实现可存取物品的容器。记录按格保存，重开不会重新发放。独立玩法 dune 在风纹砂塔旁生成可用潮凿开采的盐壳。

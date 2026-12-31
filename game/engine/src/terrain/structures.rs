@@ -1,12 +1,12 @@
-use super::{Generator, Material};
+use super::{Generator, dimensions::Structure};
+use crate::registry::StableId;
 use crate::{
     coords::{Block, SIDE},
     world::ChunkPos,
 };
 use std::collections::BTreeMap;
 
-// TODO(CV-08): Keep placement and ownership generic, move the ruin layout into pack data.
-/// A stone foundation and four pillars. The center uniquely identifies the ruin.
+/// One deterministic anchor per winning candidate, independent of package layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ruin {
     center: Block,
@@ -29,25 +29,25 @@ impl Ruin {
     }
 
     /// Clip a shared plan to the requesting chunk. No neighbor writes.
-    pub fn fragment(self, pos: ChunkPos) -> BTreeMap<Block, Material> {
+    pub fn fragment(self, pos: ChunkPos, layout: &Structure) -> BTreeMap<Block, Option<&StableId>> {
         let [x, y, z] = self.center.0;
-        let mut blocks = BTreeMap::new();
-        for dx in -RADIUS..=RADIUS {
-            for dz in -RADIUS..=RADIUS {
-                let top = if dx.abs() == RADIUS && dz.abs() == RADIUS {
-                    4
-                } else {
-                    0
-                };
-                for dy in 0..=top {
-                    let block = Block([x + dx, y + dy, z + dz]);
-                    if ChunkPos::from(block) == pos {
-                        blocks.insert(block, Material::Masonry);
+        let mut cells = BTreeMap::new();
+        if !layout.bounded() {
+            return cells;
+        }
+        for ([a, b, c], [w, h, d], material) in &layout.parts {
+            for i in x + a..x + a + w {
+                for k in z + c..z + c + d {
+                    if ChunkPos::from(Block([i, y, k])) != pos {
+                        continue;
+                    }
+                    for j in y + b..y + b + h {
+                        cells.insert(Block([i, j, k]), material.as_ref());
                     }
                 }
             }
         }
-        blocks
+        cells
     }
 }
 
@@ -110,27 +110,6 @@ impl Generator {
             }
         }
         plans
-    }
-}
-
-impl Generator {
-    pub fn populated_section(
-        &self,
-        section: crate::coords::Section,
-        map: impl Fn(Material) -> crate::world::Voxel,
-    ) -> Option<crate::world::SectionData> {
-        let mut data = self.section(section, &map)?;
-        let [x, _, z] = section.0;
-        let pos = ChunkPos(x, z);
-        for ruin in self.ruins(pos) {
-            for (block, material) in ruin.fragment(pos) {
-                let (s, local) = block.split();
-                if s == section {
-                    data.set(local, Some(map(material)));
-                }
-            }
-        }
-        Some(data)
     }
 }
 

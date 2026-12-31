@@ -130,6 +130,9 @@ impl Play {
                 }
             }
         }
+        for (at, cell) in self.fragments(pos) {
+            set(at, cell);
+        }
         if let Some(edits) = self.window.journal.get(&pos) {
             for (&b, &value) in edits {
                 set(b, value);

@@ -193,7 +193,7 @@ impl Play {
         let mut out = Vec::new();
         let mut low = i64::MAX;
         let mut high = i64::MIN;
-        if step == 1 {
+        if step == 1 || !self.fragments(pos).is_empty() {
             // Rebuild edited footprints from the same recipe and journal, including
             // removed cells and unsupported spans that a height field would fill.
             let sections = self.sections(pos, &self.columns(pos));
@@ -477,4 +477,12 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
     check(&p);
     let removed = move_away(&mut p);
     assert!(!removed.iter().any(|q| q[1] >= (y + 19) as f32));
+}
+
+#[test]
+fn distant_ruin_cells_match_the_detailed_mesh() {
+    let p = Play::new(42, true);
+    let pos = ChunkPos(-756, -519);
+    assert!(!p.fragments(pos).is_empty());
+    assert_eq!(p.distant(pos, 4).1, p.distant(pos, 1).1);
 }
