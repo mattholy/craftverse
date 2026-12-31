@@ -168,3 +168,50 @@ test('failed update keeps the old offline shell, then save before activation', a
     server.close()
   }
 })
+
+test('persistent browser restarts offline with localized world transfers', async ({ baseURL }) => {
+  test.setTimeout(60000)
+  const { chromium } = await import('@playwright/test')
+  const { mkdtempDisposableSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const profile = mkdtempDisposableSync(tmpdir() + '/cv-cold-')
+  try {
+    for (const offline of [false, true]) {
+      const context = await chromium.launchPersistentContext(profile.path, {
+        offline,
+        locale: 'en-GB',
+        ...(process.env.CV_EDGE ? { channel: 'msedge' } : {}),
+      })
+      try {
+        const page = context.pages()[0]
+        const response = await page.goto(baseURL)
+        if (offline) expect(response.fromServiceWorker()).toBe(true)
+        await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
+        if (!offline) {
+          await page.evaluate(async () => {
+            await navigator.serviceWorker.ready
+          })
+          continue
+        }
+        await page.getByRole('button', { name: 'Import world' }).click()
+        await page.locator('input[type=file]').setInputFiles({
+          name: 'truncated.cvworld',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.from('bad'),
+        })
+        await expect(page.getByRole('alert')).toContainText('Damaged')
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'languages', { value: ['fr-FR'] })
+          globalThis.dispatchEvent(new Event('languagechange'))
+        })
+        await expect(page.getByRole('alert')).toContainText('世界文件损坏')
+        await page.getByText('取消').click()
+        await expect(page.locator('.storage-warning')).toContainText('清除站点数据')
+      } finally {
+        await context.close()
+      }
+    }
+  } finally {
+    profile.remove()
+  }
+})
