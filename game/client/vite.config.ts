@@ -24,10 +24,13 @@ export default defineConfig({
         const files = Object.fromEntries(
           paths.map((name) => [name, digest(readFileSync(resolve(dir, name)))]),
         )
-        const release = { version, sha, base, files }
+        const worker = readFileSync(resolve(import.meta.dirname, 'service-worker.js'), 'utf8')
+        const release = { version, sha, base, files, worker: digest(worker) }
+        const data = JSON.stringify({ ...release, id: digest(JSON.stringify(release)) })
+        writeFileSync(resolve(dir, 'offline.json'), data)
         writeFileSync(
-          resolve(dir, 'offline.json'),
-          JSON.stringify({ ...release, id: digest(JSON.stringify(release)) }),
+          resolve(dir, 'sw.js'),
+          'globalThis.craftverseRelease=' + data + ';\n' + worker,
         )
       },
     },

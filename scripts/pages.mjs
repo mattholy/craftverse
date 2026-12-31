@@ -60,7 +60,7 @@ export async function deploy(event, artifact, env, pages) {
     throw new Error('Incomplete site')
   for (const [path, bytes] of files) {
     if (
-      !/^(index\.html|offline\.json|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(path) ||
+      !/^(index\.html|offline\.json|sw\.js|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(path) ||
       digest(bytes) !== manifest.files[path]
     )
       throw new Error('Unsafe or corrupt site')
@@ -73,7 +73,7 @@ export async function deploy(event, artifact, env, pages) {
   site.set(
     '_headers',
     Buffer.from(
-      '/\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-cache\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n',
+      '/\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/offline.json\n  Cache-Control: no-cache\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n',
     ),
   )
   for (const bytes of site.values()) {
