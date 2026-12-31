@@ -22,6 +22,7 @@ const coast = [
   { place: 'coast:salt_brick' },
 ]
 const shoal = [
+  { ticks: 600 },
   { dig: '1' },
   ...Array(4).fill({ dig: '0' }),
   move(1, 0),
@@ -106,6 +107,7 @@ for (const [name, selection] of Object.entries(profiles)) {
   const regions = play.take_regions().map((k) => play.region(k))
   if (actions === shoal) {
     assert.deepEqual(outcomes, [
+      'ok',
       'denied',
       'working',
       'working',
@@ -116,6 +118,9 @@ for (const [name, selection] of Object.entries(profiles)) {
       'ok',
       'ok',
     ])
+    const view = JSON.parse(play.inventory_view())
+    assert.deepEqual(view.vitals, { health: [20, 20], air: [10, 10] })
+    assert.deepEqual(Object.keys(view.items.workshop.life.values), ['shoal:breath', 'shoal:heart'])
     assert.equal(JSON.parse(play.items()).backpack[0].durability, 7)
     assert.equal(JSON.parse(play.items()).backpack[1].item, 'shoal:salt_brick')
     assert.equal(regions.length, 1)

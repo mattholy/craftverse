@@ -390,6 +390,12 @@
     "denied": "检查工具等级或手中物品",
     "full": "背包空间不足",
     "rejected": "这里不能挖放",
-    "mining": "采集中 {percent}%"
+    "mining": "采集中 {percent}%",
+    "health": "生命",
+    "stamina": "体力",
+    "hunger": "饱食",
+    "air": "氧气",
+    "eat": "进食",
+    "status": "生存状态"
   }
 }

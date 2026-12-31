@@ -17,6 +17,7 @@ mod items;
 mod landmarks;
 #[cfg(test)]
 mod legacy;
+mod life;
 mod materials;
 mod v12;
 pub mod view;
@@ -121,7 +122,7 @@ impl Play {
         let (lock, registry, catalog, book) = active.into_parts();
         let template = catalog.template(game.template.as_str())?;
         let instance = template.start.clone();
-        let (rules, items) = items::Rules::open(book, game.start.as_str())?;
+        let (rules, items) = items::Rules::open(book, game.start.as_str(), creative)?;
         let spec = template.instances.iter().find(|i| i.id == instance)?;
         let dimension = catalog.dimension(spec.dimension.as_str())?;
         if dimension.algorithm != craftverse_engine::terrain::dimensions::Algorithm::Terrain {
@@ -330,13 +331,7 @@ impl Play {
             self.flying = !self.flying;
             self.vertical = 0;
         }
-        let (base, _) = self.actor.body.origin();
-        let wet = self
-            .world
-            .get(base)
-            .ok()
-            .flatten()
-            .is_some_and(|v| v.id.index() as usize == self.materials.liquid);
+        let wet = self.submerged(0);
         self.vertical = if self.flying {
             (rise as i32 - descend as i32) * 160
         } else if wet {
@@ -353,6 +348,7 @@ impl Play {
         } else {
             78.
         };
+        let speed = if self.exhausted() { speed * 0.5 } else { speed };
         let scale = speed / right.hypot(forward).max(100.);
         let (s, c) = yaw.sin_cos();
         let delta = [
@@ -360,14 +356,18 @@ impl Play {
             self.vertical,
             ((forward * s + right * c) * scale).round() as i32,
         ];
+        let mut actual = [0; 3];
         if let Ok(next) = self.space().move_body(self.actor.body, delta, 0) {
+            actual = next.moved;
             self.actor.body = next.body;
             self.grounded = next.grounded;
             if next.moved[1] != self.vertical {
                 self.vertical = 0;
             }
         }
+        let changed = self.metabolism(actual);
         self.rules.processor().step(&mut self.items.workshop.kiln)
+            || changed
             || previous != (self.actor.body, self.vertical, self.grounded, self.flying)
     }
 }

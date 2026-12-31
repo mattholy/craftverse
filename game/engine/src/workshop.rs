@@ -1,5 +1,6 @@
 //! World-local data. Only Active publishes a fully checked set of definitions.
 mod gather;
+pub mod vitals;
 use crate::{
     crafting::{Ingredient, Pattern, Recipe},
     inventory::{Slot, Stack},
@@ -34,6 +35,7 @@ pub struct Start {
     pub capacity: NonZeroU16,
     pub items: Vec<Stack>,
     pub station: StableId,
+    pub life: Option<vitals::Life>,
 }
 
 #[derive(Deserialize)]
@@ -54,11 +56,17 @@ struct Data {
     starts: Vec<Start>,
     #[serde(default)]
     gathering: gather::Gathering,
+    #[serde(default)]
+    attributes: Vec<vitals::Attribute>,
+    #[serde(default)]
+    foods: Vec<vitals::Food>,
 }
 
 #[derive(Default)]
 pub struct Workshop {
     gather: gather::GatheringBook,
+    attributes: BTreeMap<StableId, vitals::Attribute>,
+    foods: BTreeMap<StableId, vitals::Food>,
     items: BTreeMap<StableId, Item>,
     pub(crate) tags: BTreeMap<StableId, Vec<StableId>>,
     pub(crate) recipes: Vec<Recipe>,
@@ -187,6 +195,29 @@ impl Workshop {
             self.tags.insert(tag.id, tag.items);
         }
         self.add_gathering(pack, registry, data.gathering)?;
+        for a in data.attributes {
+            own(&a.id)?;
+            require(
+                a.initial <= a.max && !self.attributes.contains_key(&a.id),
+                "invalid attribute",
+                &a.id,
+            )?;
+            self.attributes.insert(a.id.clone(), a);
+        }
+        for f in data.foods {
+            own(&f.item)?;
+            require(
+                self.items.contains_key(&f.item)
+                    && !self.foods.contains_key(&f.item)
+                    && !f.restore.is_empty()
+                    && f.restore
+                        .keys()
+                        .all(|id| visible(pack, id) && self.attributes.contains_key(id)),
+                "invalid food",
+                &f.item,
+            )?;
+            self.foods.insert(f.item.clone(), f);
+        }
         for recipe in data.recipes {
             own(&recipe.id)?;
             let needs: Vec<_> = match &recipe.pattern {
@@ -258,6 +289,9 @@ impl Workshop {
         }
         for start in data.starts {
             own(&start.id)?;
+            if let Some(life) = &start.life {
+                self.check_life(pack, life)?;
+            }
             require(
                 !self.starts.contains_key(&start.id)
                     && start.capacity.get() <= 256

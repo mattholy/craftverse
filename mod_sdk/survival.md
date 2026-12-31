@@ -12,3 +12,12 @@
 - 创造仍用物品 ID 即时编辑。生存 request_edit 传背包前九格的零基十进制格号。宿主把持有栈和格号绑定到一次请求。每步至多推进一次，返回 working 或 ok。换目标、换格、停挖、暂停或背包交易中断进度。背包无法完整容纳时拒绝整笔交易。放置只消耗实际持有的可放置物品，碰撞失败不扣料。数据包不能调用宿主命令。
 
 独立根包 [shoal](examples/shoal/data/workshop.json) 复制自 salt-coast，种子 42 选生存。空格无法开采盐壳，等级 2 的潮凿连续 4 步采得 3 份盐晶，耐久从 8 降至 7，放入同一合成格得到砖和包纸。脚本 scripts/session.mjs 对照原生和 WASM，并故意删除掉落引用验证拒绝。
+
+## 生命与环境
+
+在 workshop 的 attributes 数组声明 {id,max,initial}，上限和初值为 1–65535，初值不超过上限，最低为 0。starts 的可选 life 选择 health，可选 stamina、hunger、air，各绑定不同的属性 ID。创造模式和省略 life 的角色不运行结算。
+
+- stamina 选择 {id,interval}。每 interval 步持续移动消耗一点，静止恢复一点，耗尽减速。
+- hunger 和 air 选择 {id,interval,damage,period}。分别按全程、眼睛浸入根包液体的连续步数消耗。离水立即回满氧气。耗尽后每 period 步扣 damage 点生命。
+- fall 可选 {safe,damage}。落地时每超过 safe 格一整格扣 damage 点生命。进入液体清除累计落距。safe 是非负整数，interval、period 和 damage 是 1–65535 的整数，60 步为一秒。
+- foods 每项指定本包 item 和 restore（属性 ID 到正整数）。选中背包格后请求 eat，属性未启用或全满时不扣食物。存档按角色保存各属性、连续计数和落距，暂停或离线不推进。

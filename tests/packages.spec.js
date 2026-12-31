@@ -187,6 +187,8 @@ test('shoal gathers with a tiered chisel, crafts and restores wear', async ({ pa
   await page.getByText('创建', { exact: true }).click()
   await enter(page, 'shoal')
   const canvas = page.locator('canvas')
+  await expect(page.locator('.vitals .health')).toContainText('生命')
+  await expect(page.locator('.vitals .hunger')).toHaveCount(0)
   await canvas.click()
   await page.mouse.down()
   await expect(canvas).toHaveAttribute('data-edits', '1')

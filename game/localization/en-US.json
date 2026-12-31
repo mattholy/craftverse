@@ -390,6 +390,12 @@
     "denied": "Check your tool tier or held item",
     "full": "Not enough bag space",
     "rejected": "Cannot edit here",
-    "mining": "Gathering {percent}%"
+    "mining": "Gathering {percent}%",
+    "health": "Health",
+    "stamina": "Stamina",
+    "hunger": "Food",
+    "air": "Air",
+    "eat": "Eat",
+    "status": "Survival status"
   }
 }

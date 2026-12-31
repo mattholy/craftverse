@@ -154,6 +154,13 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
           <template v-else-if="blocked">{{ t('bag.blocked') }}</template>
           <template v-else>{{ t('bag.select') }}</template>
         </div>
+        <button
+          v-if="view.vitals && source?.[0] === 'backpack' && view.edible[source[1]]"
+          class="quiet eat"
+          @click="run({ eat: source[1] })"
+        >
+          {{ t('survival.eat') }}
+        </button>
         <button class="quiet" :disabled="!source" @click="run({ quick: source })">
           {{ t('bag.quick') }}
         </button>

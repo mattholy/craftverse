@@ -7,6 +7,8 @@ import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
 export interface View {
+  vitals: Partial<Record<'health' | 'stamina' | 'hunger' | 'air', [number, number]>> | null
+  edible: boolean[]
   mining: number
   items: PersonalItems
   nearby: number[]

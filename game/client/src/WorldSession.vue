@@ -69,6 +69,7 @@ const held = computed(() => hands.value[selected.value])
 const notice = ref<Message>()
 let released = true
 let until = 0
+let observed = 0
 function refresh() {
   if (!host || (creative && !hud.length)) return
   const view: View = JSON.parse(host.inventory_view())
@@ -216,6 +217,10 @@ function tick(now: number) {
     if (!creative && dig && released) interact(false)
     flight = false
     remainder--
+  }
+  if (!creative && now - observed >= 100) {
+    refresh()
+    observed = now
   }
   progress.value = host?.kiln_progress() ?? 0
   host?.stream()
@@ -529,6 +534,18 @@ onBeforeUnmount(() => {
       {{ i + 1 }}
     </span>
   </div>
+  <aside
+    class="vitals"
+    :aria-label="t('survival.status')"
+    v-if="survival?.vitals && !hidden && !paused && !error && stage === 'playing'"
+  >
+    <template v-for="(value, key) in survival.vitals" :key="key">
+      <label v-if="value" :class="key"
+        >{{ t(`survival.${key}`) }} <meter :value="value[0]" :max="value[1]"></meter>
+        {{ value[0] }} / {{ value[1] }}</label
+      >
+    </template>
+  </aside>
   <div
     v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
     class="session"
@@ -590,6 +607,42 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.vitals {
+  position: fixed;
+  bottom: 5vh;
+  left: 3vw;
+  padding: 10px 14px;
+  background: #0b192be0;
+  pointer-events: none;
+  font: 600 13px/1.65 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.vitals label {
+  display: grid;
+  grid-template-columns: 5em minmax(36px, 6vw) 4em;
+  gap: 8px;
+  align-items: center;
+}
+.vitals meter {
+  width: 100%;
+}
+.vitals meter::-webkit-meter-optimum-value {
+  background: #80d7bb;
+}
+.health meter::-webkit-meter-optimum-value {
+  background: #ff8378;
+}
+.hunger meter::-webkit-meter-optimum-value {
+  background: #ffcd75;
+}
+.air meter::-webkit-meter-optimum-value {
+  background: #82cfff;
+}
+@media (max-width: 1050px) {
+  .vitals {
+    bottom: calc(5vh + 110px);
+  }
+}
 .extra-hud {
   position: fixed;
   right: 4vw;

@@ -263,7 +263,7 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
         .backpack
         .resize(p.rules.capacity, Some(tool.clone()));
     p.items.backpack.fill(Some(tool));
-    let before = p.items();
+    let before = p.items.backpack.clone();
     assert_eq!(mine(&mut p, "4"), "working");
     assert_eq!(mine(&mut p, "4"), "stale");
     tick(&mut p);
@@ -283,9 +283,11 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
             break;
         }
     }
-    assert_eq!(p.items(), before);
+    assert_eq!(p.items.backpack, before);
     assert!(p.take_regions().is_empty());
-    assert!(p.inventory_action(r#"{"quick":["backpack",0]}"#));
+    for i in 0..2 {
+        assert!(p.inventory_action(&serde_json::json!({"quick":["backpack",i]}).to_string()));
+    }
     for _ in 0..60 {
         tick(&mut p);
         if mine(&mut p, "4") == "ok" {

@@ -8,30 +8,32 @@ use craftverse_engine::{
 use serde::{Deserialize, Serialize};
 
 pub(super) struct Rules {
+    pub life: Option<craftverse_engine::workshop::vitals::Life>,
     pub(super) catalog: Catalog,
     station: StableId,
     pub(super) capacity: usize,
 }
 impl Rules {
-    pub(super) fn open(catalog: Catalog, id: &str) -> Option<(Self, Items)> {
+    pub(super) fn open(catalog: Catalog, id: &str, creative: bool) -> Option<(Self, Items)> {
         let start = catalog.start(id)?;
         let station = start.station.clone();
         let capacity = usize::from(start.capacity.get());
-        let items = Items {
+        let mut items = Items {
             backpack: start.items.iter().cloned().map(Some).collect(),
             workshop: Workshop {
                 kiln: catalog.station(station.as_str())?.create(),
                 ..Default::default()
             },
         };
-        Some((
-            Self {
-                catalog,
-                station,
-                capacity,
-            },
-            items,
-        ))
+        let life = if creative { None } else { start.life.clone() };
+        let rules = Self {
+            catalog,
+            station,
+            capacity,
+            life,
+        };
+        items.workshop.life = life::State::new(&rules);
+        Some((rules, items))
     }
     pub(super) fn processor(&self) -> Processor<'_> {
         self.catalog.processor(self.station.as_str()).unwrap()
@@ -65,6 +67,8 @@ impl Drop {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Workshop {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub life: Option<life::State>,
     chest: [Slot; 12],
     grid: [Slot; 4],
     ground: Vec<Drop>,
@@ -82,6 +86,7 @@ pub(super) struct Items {
 impl Default for Workshop {
     fn default() -> Self {
         Self {
+            life: None,
             chest: Default::default(),
             grid: Default::default(),
             ground: vec![],
@@ -108,6 +113,7 @@ enum Action {
         to: Address,
         one: bool,
     },
+    Eat(usize),
     Quick(Address),
     Drop(Address),
     Pickup(usize),
@@ -117,6 +123,11 @@ enum Action {
 
 impl Items {
     fn valid(&self, rules: &Rules) -> bool {
+        match (&self.workshop.life, &rules.life) {
+            (Some(state), Some(spec)) if state.valid(rules, spec) => (),
+            (None, None) => (),
+            _ => return false,
+        }
         rules.processor().valid(&self.workshop.kiln)
             && self.backpack.len() <= rules.capacity
             && self.workshop.ground.len() <= 256
@@ -147,6 +158,11 @@ impl Items {
         let old = self.workshop.kiln.clone();
         let book = &rules.catalog;
         match action {
+            Action::Eat(i) => self
+                .workshop
+                .life
+                .as_mut()?
+                .eat(rules, self.backpack.get_mut(i)?)?,
             Action::Collect => {
                 let limit = book.limit(&self.workshop.kiln.output);
                 deposit(&mut self.workshop.kiln.output, &mut self.backpack, limit).then_some(())?;
@@ -252,6 +268,8 @@ impl Play {
             .collect::<Vec<_>>();
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
+            "vitals":view.workshop.life.as_ref().map(|s|s.view(&self.rules)),
+            "edible":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some())).collect::<Vec<_>>(),
             "mining":self.input.percent(),"items":view,"nearby":nearby,"output":output,
             "full":self.rules.processor().full(&view.workshop.kiln),
             "progress":self.kiln_progress()

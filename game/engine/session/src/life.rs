@@ -1,0 +1,270 @@
+use super::*;
+use craftverse_engine::{
+    inventory::{Slot, take},
+    workshop::vitals::{Life, Need},
+};
+use items::Rules;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Meter {
+    value: u16,
+    elapsed: u16,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct State {
+    values: BTreeMap<StableId, Meter>,
+    falling: u32,
+    resting: bool,
+}
+impl State {
+    pub fn new(r: &Rules) -> Option<Self> {
+        let mut s = Self::default();
+        for (_, id) in r.life.as_ref()?.roles() {
+            s.values.insert(
+                id.clone(),
+                Meter {
+                    value: r.catalog.attribute(id).initial.get(),
+                    elapsed: 0,
+                },
+            );
+        }
+        Some(s)
+    }
+    pub fn valid(&self, r: &Rules, life: &Life) -> bool {
+        self.values.len() == life.roles().count()
+            && life.roles().all(|(_, id)| {
+                self.values.get(id).is_some_and(|m| {
+                    m.value <= self.max(r, id) && m.elapsed < self.interval(life, id, m.value)
+                })
+            })
+    }
+    fn interval(&self, life: &Life, id: &StableId, value: u16) -> u16 {
+        if let Some(s) = &life.stamina
+            && &s.id == id
+        {
+            return s.interval.get();
+        }
+        for n in life.hunger.iter().chain(&life.air) {
+            if &n.id == id {
+                return if value == 0 {
+                    n.period.get()
+                } else {
+                    n.interval.get()
+                };
+            }
+        }
+        1
+    }
+    fn max(&self, r: &Rules, id: &StableId) -> u16 {
+        r.catalog.attribute(id).max.get()
+    }
+    pub fn view(&self, r: &Rules) -> serde_json::Value {
+        let mut view = serde_json::json!({});
+        for (name, id) in r.life.as_ref().unwrap().roles() {
+            view[name] = serde_json::json!([self.values[id].value, self.max(r, id)]);
+        }
+        view
+    }
+    pub fn eat(&mut self, r: &Rules, slot: &mut Slot) -> Option<()> {
+        let food = r.catalog.food(&slot.as_ref()?.item)?;
+        let mut changed = false;
+        for (id, n) in &food.restore {
+            let max = self.max(r, id);
+            if let Some(m) = self.values.get_mut(id)
+                && m.value < max
+            {
+                m.value = m.value.saturating_add(n.get()).min(max);
+                m.elapsed = 0;
+                changed = true;
+            }
+        }
+        changed.then_some(())?;
+        take(slot, 1)?;
+        Some(())
+    }
+    fn drain(&mut self, n: &Need) -> u16 {
+        let m = self.values.get_mut(&n.id).unwrap();
+        m.elapsed += 1;
+        if m.value == 0 && m.elapsed == n.period.get() {
+            m.elapsed = 0;
+            return n.damage.get();
+        }
+        if m.value > 0 && m.elapsed == n.interval.get() {
+            m.elapsed = 0;
+            m.value -= 1;
+        }
+        0
+    }
+    fn advance(
+        &mut self,
+        r: &Rules,
+        airless: bool,
+        wet: bool,
+        moved: bool,
+        down: u32,
+        landed: bool,
+    ) {
+        let spec = r.life.as_ref().unwrap();
+        let mut damage = 0u16;
+        if let Some(n) = &spec.hunger {
+            damage = self.drain(n)
+        }
+        if let Some(n) = &spec.air {
+            if airless {
+                damage = damage.saturating_add(self.drain(n))
+            } else {
+                let max = self.max(r, &n.id);
+                let m = self.values.get_mut(&n.id).unwrap();
+                m.value = max;
+                m.elapsed = 0;
+            }
+        }
+        if let Some(s) = &spec.stamina {
+            let max = self.max(r, &s.id);
+            let m = self.values.get_mut(&s.id).unwrap();
+            if self.resting == moved {
+                self.resting = !moved;
+                m.elapsed = 0
+            }
+            m.elapsed += 1;
+            if m.elapsed == s.interval.get() {
+                m.elapsed = 0;
+                m.value = if moved {
+                    m.value.saturating_sub(1)
+                } else {
+                    m.value.saturating_add(1).min(max)
+                };
+            }
+        }
+        if let Some(f) = &spec.fall {
+            if wet || airless {
+                self.falling = 0
+            } else {
+                self.falling = self.falling.saturating_add(down);
+                if landed {
+                    let blocks = (self.falling / UNIT as u32).min(u32::from(u16::MAX)) as u16;
+                    damage = damage.saturating_add(
+                        blocks.saturating_sub(f.safe).saturating_mul(f.damage.get()),
+                    );
+                    self.falling = 0;
+                }
+            }
+        }
+        let hp = self.values.get_mut(&spec.health).unwrap();
+        hp.value = hp.value.saturating_sub(damage);
+    }
+}
+
+impl Play {
+    pub(super) fn exhausted(&self) -> bool {
+        self.rules
+            .life
+            .as_ref()
+            .and_then(|s| s.stamina.as_ref())
+            .is_some_and(|s| self.items.workshop.life.as_ref().unwrap().values[&s.id].value == 0)
+    }
+    pub(super) fn submerged(&self, height: i32) -> bool {
+        let (block, off) = self.actor.body.origin();
+        let point = Block(std::array::from_fn(|i| {
+            block.0[i]
+                + i64::from((off[i] + if i == 1 { height } else { self.game.actor.half }) / UNIT)
+        }));
+        self.world
+            .get(point)
+            .ok()
+            .flatten()
+            .is_some_and(|v| v.id.index() as usize == self.materials.liquid)
+    }
+    pub(super) fn metabolism(&mut self, delta: [i32; 3]) -> bool {
+        if self.rules.life.is_none() {
+            return false;
+        }
+        let wet = self.submerged(0);
+        let submerged = self.submerged(self.actor.eye_height);
+        let state = self.items.workshop.life.as_mut().unwrap();
+        state.advance(
+            &self.rules,
+            submerged,
+            wet,
+            delta[0] != 0 || delta[2] != 0,
+            delta[1].min(0).unsigned_abs(),
+            self.grounded,
+        );
+        true
+    }
+}
+
+#[test]
+fn hunger_food_air_landing_and_checkpoint_boundaries() {
+    let mut p = Play::new(42, false);
+    let hp = |p: &Play| p.items.workshop.life.as_ref().unwrap().values["craftverse:heart"].value;
+    let step = |p: &mut Play, air, down, landed| {
+        p.items
+            .workshop
+            .life
+            .as_mut()
+            .unwrap()
+            .advance(&p.rules, air, false, false, down, landed);
+    };
+    step(&mut p, false, 3072, true);
+    assert_eq!(hp(&p), 20);
+    step(&mut p, false, 4096, true);
+    assert_eq!(hp(&p), 18);
+    step(&mut p, false, 5000, false);
+    step(&mut p, true, 5000, true);
+    assert_eq!(hp(&p), 18);
+    for _ in 1..659 {
+        step(&mut p, true, 0, false)
+    }
+    let checkpoint = p.items();
+    for _ in 0..12 {
+        let _ = p.inventory_view();
+    }
+    assert_eq!(p.items(), checkpoint);
+    assert_eq!(hp(&p), 18);
+    step(&mut p, true, 0, false);
+    assert_eq!(hp(&p), 16);
+    step(&mut p, false, 0, false);
+    assert_eq!(
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:breath"].value,
+        10
+    );
+    assert!(p.restore_items(&checkpoint));
+    step(&mut p, true, 0, false);
+    assert_eq!(hp(&p), 16);
+    for _ in 0..22000 {
+        step(&mut p, false, 0, false)
+    }
+    assert_eq!(
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:satiety"].value,
+        0
+    );
+    assert!(hp(&p) < 16);
+    p.items.backpack[0] = serde_json::from_str(r#"{"item":"craftverse:bulb","count":16}"#).unwrap();
+    assert!(p.inventory_action(r#"{"eat":0}"#));
+    assert_eq!(
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:satiety"].value,
+        4
+    );
+    while p.inventory_action(r#"{"eat":0}"#) {}
+    let full = p.items();
+    assert!(!p.inventory_action(r#"{"eat":0}"#));
+    assert_eq!(p.items(), full);
+    assert_eq!(hp(&p), 20);
+    for _ in 0..600 {
+        p.items
+            .workshop
+            .life
+            .as_mut()
+            .unwrap()
+            .advance(&p.rules, false, false, true, 0, true)
+    }
+    assert!(p.exhausted());
+    for _ in 0..30 {
+        step(&mut p, false, 0, true)
+    }
+    assert!(!p.exhausted());
+}

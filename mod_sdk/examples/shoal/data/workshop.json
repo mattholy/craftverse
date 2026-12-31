@@ -92,7 +92,20 @@
           "durability": 8
         }
       ],
-      "station": "shoal:press"
+      "station": "shoal:press",
+      "life": {
+        "health": "shoal:heart",
+        "air": {
+          "id": "shoal:breath",
+          "interval": 60,
+          "damage": 2,
+          "period": 60
+        },
+        "fall": {
+          "safe": 3,
+          "damage": 2
+        }
+      }
     }
   ],
   "gathering": {
@@ -146,5 +159,17 @@
         "level": 1
       }
     ]
-  }
+  },
+  "attributes": [
+    {
+      "id": "shoal:heart",
+      "max": 20,
+      "initial": 20
+    },
+    {
+      "id": "shoal:breath",
+      "max": 10,
+      "initial": 10
+    }
+  ]
 }
