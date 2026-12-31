@@ -277,6 +277,62 @@ impl Play {
 mod tests {
     use super::*;
     #[test]
+    fn cold_summit_matches_detailed_landing() {
+        let mut p = Play::spawn(0, true, true);
+        let Block([x, y, z]) = p.actor.body.origin().0;
+        assert_eq!([x, y, z], [-14856, 1896, -5032]);
+        let [u, v] = p.generator.range_plan(1, 0).unwrap().summit;
+        assert_eq!([u, v], [15715, 5389]);
+        let target = p.generator.column(u, v);
+        assert_eq!(target.height, 1881);
+        assert_eq!(target.surface, Material::Snow);
+        let (dx, dz) = ((u - x) as f64, (v - z) as f64);
+        let length = dx.hypot(dz);
+        assert!((32000.0..32768.).contains(&length));
+        let mut low = y;
+        for m in 1..length as i64 {
+            let f = m as f64 / length;
+            let h = p
+                .generator
+                .column(x + (f * dx).round() as i64, z + (f * dz).round() as i64)
+                .height;
+            if m < 4000 {
+                low = low.min(h);
+            }
+            assert!((h as f64) < y as f64 + 0.62 + (target.height as f64 - y as f64 - 0.62) * f);
+        }
+        assert!(y - low > 1000);
+        p.set_distance(2048);
+        let end = ChunkPos(u.div_euclid(SIDE), v.div_euclid(SIDE));
+        let mut h = Horizon::default();
+        for fraction in [0., 0.5, 0.9, 0.97] {
+            let center = ChunkPos(
+                (x + (fraction * dx) as i64).div_euclid(SIDE),
+                (z + (fraction * dz) as i64).div_euclid(SIDE),
+            );
+            for _ in 0..100 {
+                h.advance(&p, center, UPLOAD, &mut Frame::default());
+                if !h.pending {
+                    break;
+                }
+            }
+            assert_eq!(h.front, 2048);
+            let (cell, mesh) = h.cache.iter().find(|(c, _)| c.contains(end)).unwrap();
+            eprintln!(
+                "fraction={fraction} cell={cell:?} y={:?}",
+                mesh.iter().map(|q| q[1]).collect::<Vec<_>>()
+            );
+            assert!(mesh.iter().any(|q| q[1] == target.height as f32));
+            assert!(!p.loaded.contains(&end));
+        }
+        p.actor.body = p.game.actor.body(Block([u, target.height + 1, v])).unwrap();
+        while p.stream() {}
+        assert_eq!(
+            p.pick(0., -1.56).unwrap().block,
+            Block([u, target.height, v])
+        );
+    }
+    #[test]
     fn partition_covers_negative_seams_and_splits_edited_ancestors() {
         let center = ChunkPos(-123, 41);
         let edit = ChunkPos(-221, 117);
