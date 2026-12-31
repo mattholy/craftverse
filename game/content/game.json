@@ -119,5 +119,31 @@
       [182, 191, 54],
       [225, 179, 55]
     ]
-  }
+  },
+  "fauna": [
+    {
+      "id": "craftverse:grazer",
+      "ground": "craftverse:grass",
+      "light": [30, 100],
+      "cap": 3,
+      "hp": 6,
+      "color": 14003579,
+      "drop": {
+        "item": "craftverse:bulb",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:prowler",
+      "ground": "craftverse:grass",
+      "light": [0, 29],
+      "cap": 2,
+      "hp": 9,
+      "color": 7885186,
+      "drop": {
+        "item": "craftverse:resin",
+        "count": 1
+      }
+    }
+  ]
 }

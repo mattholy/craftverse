@@ -385,6 +385,47 @@ impl Play {
         }
         if let Some(c) = self.sim.cycles.get(&self.instance) {
             let mut parts = Vec::new();
+            for m in &c.mobs {
+                if !self.loaded.contains(&ChunkPos::from(Block(m.at))) {
+                    continue;
+                }
+                let [x, y, z] = m.at.map(|i| i as f32);
+                let tint = self.kind(&m.kind).color;
+                prism(
+                    &mut parts,
+                    [x + 0.1, y + 0.24, z + 0.14],
+                    [0.8, 0.46, 0.67],
+                    tint,
+                );
+                prism(
+                    &mut parts,
+                    [x + 0.24, y + 0.48, z + 0.52],
+                    [0.52, 0.5, 0.46],
+                    tint,
+                );
+                for dx in [0.2, 0.65] {
+                    for dz in [0.2, 0.61] {
+                        prism(
+                            &mut parts,
+                            [x + dx, y, z + dz],
+                            [0.15, 0.25, 0.15],
+                            0x47362b,
+                        );
+                    }
+                    prism(
+                        &mut parts,
+                        [x + dx, y + 0.88, z + 0.68],
+                        [0.15, 0.23, 0.12],
+                        tint,
+                    );
+                    prism(
+                        &mut parts,
+                        [x + dx * 0.7 + 0.15, y + 0.73, z + 0.97],
+                        [0.09, 0.1, 0.03],
+                        0x162135,
+                    );
+                }
+            }
             for &at in &c.burning {
                 if self.loaded.contains(&Block(at).into()) {
                     let [x, y, z] = at.map(|a| a as f32);

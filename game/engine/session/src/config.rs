@@ -41,6 +41,7 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub fauna: Option<Vec<mob::Kind>>,
     pub crop: Option<crop::Crop>,
     pub fire: Option<fire::Fire>,
     pub fluid: Option<flow::Fluid>,
@@ -128,6 +129,12 @@ impl Selection {
                 game.crop
                     .iter()
                     .flat_map(|c| [&c.seed.item, &c.produce.item]),
+            )
+            .chain(
+                game.fauna
+                    .iter()
+                    .flatten()
+                    .flat_map(|k| [&k.id, &k.drop.item]),
             )
             .chain(&game.build)
             .chain(&game.travel)

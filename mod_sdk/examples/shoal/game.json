@@ -82,5 +82,22 @@
         69
       ]
     ]
-  }
+  },
+  "fauna": [
+    {
+      "id": "shoal:limpet",
+      "ground": "shoal:crust",
+      "light": [
+        30,
+        100
+      ],
+      "cap": 3,
+      "hp": 6,
+      "color": 14003579,
+      "drop": {
+        "item": "shoal:salt",
+        "count": 1
+      }
+    }
+  ]
 }

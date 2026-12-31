@@ -27,6 +27,7 @@ mod landmarks;
 mod legacy;
 mod life;
 mod materials;
+mod mob;
 mod respawn;
 mod travel;
 mod v12;
@@ -210,6 +211,9 @@ impl Play {
         }
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
+        if !mob::register(&game, &rules) {
+            return None;
+        }
         if let Some(c) = &game.crop
             && (game.climate.is_none() || !c.valid(&materials, &rules))
         {
