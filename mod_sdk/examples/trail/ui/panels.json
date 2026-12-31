@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "panels": [
+    {
+      "id": "trail:welcome",
+      "target": "menu",
+      "title": "title",
+      "children": [{ "type": "text", "label": "intro" }]
+    },
+    {
+      "id": "trail:meter",
+      "target": "hud",
+      "title": "title",
+      "children": [
+        { "type": "icon", "pixels": "0011110001100110011111100111111001000010011111100111111000000000" },
+        { "type": "progress", "label": "usage", "bind": "capacity" }
+      ]
+    },
+    {
+      "id": "trail:pack",
+      "target": "inventory",
+      "replace": "craftverse:backpack",
+      "title": "pack",
+      "children": [{ "type": "slots", "bind": "backpack", "columns": 5 }]
+    },
+    {
+      "id": "trail:help",
+      "target": "container",
+      "title": "help",
+      "children": [
+        { "type": "button", "label": "toggle", "action": "toggle" },
+        { "type": "text", "label": "details" }
+      ]
+    }
+  ]
+}

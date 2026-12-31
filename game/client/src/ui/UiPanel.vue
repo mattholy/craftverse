@@ -27,7 +27,11 @@ const title = computed(() => props.panel.title())
       <slot v-else-if="child.type === 'slots'" :group="child.group" :columns="child.columns" />
       <div v-else-if="child.type === 'progress'" class="meter">
         <small>{{ child.label() }}</small>
-        <progress :value="child.value()" max="100" :aria-label="title"></progress>
+        <progress
+          :value="child.value()"
+          max="100"
+          :aria-label="panel.target === 'hud' ? child.label() : title"
+        ></progress>
       </div>
       <button
         v-else-if="child.type === 'button'"

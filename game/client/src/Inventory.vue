@@ -75,6 +75,7 @@ function run(action: unknown) {
   source.value = undefined
   if (!blocked.value) {
     view.value = read()
+    props.ui.updateCapacity(view.value.items.backpack)
     emit('change')
   }
 }
@@ -206,6 +207,12 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
 </template>
 <style scoped>
 .top {
+  position: sticky;
+  top: -20px;
+  background: var(--cv-surface, #102336);
+  z-index: 1;
+  padding: 6px 0;
+  margin: -6px 0 0;
   display: flex;
   justify-content: space-between;
   align-items: center;

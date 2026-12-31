@@ -30,7 +30,7 @@ it('resolves per-token priority, rejects unsafe layers atomically and restores d
 it('retains custom controls when reading preferences saved before UI themes', () => {
   localStorage.setItem(
     settingsKey,
-    JSON.stringify({ ...defaults, forward: 'KeyI', theme: undefined }),
+    JSON.stringify({ ...defaults, forward: 'KeyI', theme: undefined, trail: undefined }),
   )
   expect(preferences()).toEqual({ ...defaults, forward: 'KeyI' })
   localStorage.removeItem(settingsKey)

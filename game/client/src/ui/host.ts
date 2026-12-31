@@ -1,7 +1,8 @@
 import { ref, shallowRef } from 'vue'
 import type { Backpack, PersonalItems } from '../checkpoint'
-import { t } from '../i18n'
+import { failure, t } from '../i18n'
 import official from '../../../content/ui.json?raw'
+import { installTrail } from './trail'
 import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
@@ -13,7 +14,7 @@ export interface View {
   output: Stack | null
 }
 
-export function createUi() {
+export function createUi(trail = false) {
   const registry = new UiRegistry()
   // Only the mounted workshop owns these values. No Play, storage handle
   // or raw command dispatcher is made available to a panel.
@@ -85,8 +86,21 @@ export function createUi() {
       },
     },
   })
+  const capacity = ref(0)
+  let problem
+  if (trail) {
+    try {
+      installTrail(registry, () => capacity.value)
+    } catch (error) {
+      problem = failure(error)
+    }
+  }
   return {
     registry,
+    problem,
+    updateCapacity(bag: Backpack) {
+      capacity.value = bag.length ? Math.round((100 * bag.filter(Boolean).length) / bag.length) : 0
+    },
     attach(workshop: NonNullable<typeof active.value>) {
       active.value = workshop
       recipes.value = false

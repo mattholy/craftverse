@@ -42,7 +42,7 @@ function port<T>(map: Record<string, T> | undefined, key: string): T {
   return map[key]!
 }
 
-function bind(node: Node, ports: Ports, target: Target) {
+function bind(node: Node, ports: Ports, target: Target, current: () => boolean) {
   const type = node.type
   switch (type) {
     case 'icon':
@@ -63,7 +63,7 @@ function bind(node: Node, ports: Ports, target: Target) {
     case 'button': {
       if (target === 'hud') throw new Error('cv:uiDenied')
       const action = port(ports.actions, node.action)
-      const enabled = action.enabled ?? (() => true)
+      const enabled = () => current() && (action.enabled?.() ?? true)
       return {
         type,
         label: port(ports.labels, node.label),
@@ -119,7 +119,10 @@ export class UiRegistry {
       if (id.split(':')[0] !== grant.owner) throw new Error('cv:uiDenied')
       if (this.panels.has(id) || pending.has(id)) throw new Error('cv:uiConflict')
       const ports = port(grant.targets, target)
-      const widgets = children.map((node) => bind(node, ports, target))
+      const panel: Panel = { id, target, replace, title: port(ports.labels, title), children: [] }
+      // A queued click from a removed panel cannot target a new instance with the same ID.
+      const current = () => this.panels.get(id) === panel && !this.overrides.has(id)
+      const widgets = children.map((node) => bind(node, ports, target, current))
       const groups = widgets.flatMap((w) => (w.type === 'slots' ? [w.group] : []))
       if (new Set(groups).size !== groups.length) throw new Error('cv:uiConflict')
       if (replace) {
@@ -135,7 +138,8 @@ export class UiRegistry {
           throw new Error('cv:uiConflict')
         replacements.add(replace)
       }
-      pending.set(id, { id, target, replace, title: port(ports.labels, title), children: widgets })
+      panel.children = widgets
+      pending.set(id, panel)
     }
     for (const [id, panel] of pending) {
       this.panels.set(id, panel)

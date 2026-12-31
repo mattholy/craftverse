@@ -289,7 +289,8 @@
     "lockError": "Mouse capture failed. Click the world again or use a controller.",
     "theme": "Game interface theme",
     "standard": "Default · Craftverse",
-    "pine": "Pine · pine"
+    "pine": "Pine · pine",
+    "trail": "Trail example (add HUD and use a five-column backpack)"
   },
   "identity": {
     "title": "Local identities",

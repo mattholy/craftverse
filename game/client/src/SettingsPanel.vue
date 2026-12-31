@@ -66,6 +66,7 @@ function save() {
         <option value="pine">{{ t('settings.pine') }}</option>
       </select>
     </label>
+    <label>{{ t('settings.trail') }}<input v-model="draft.trail" type="checkbox" /></label>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">
       <button>{{ t('settings.save') }}</button

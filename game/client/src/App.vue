@@ -23,7 +23,7 @@ const { waiting, switching, apply, blocked } = useOffline(async () =>
   session.value ? session.value.leave() : true,
 )
 const settings = ref(preferences())
-const ui = createUi()
+const ui = computed(() => createUi(settings.value.trail))
 const editing = ref(false)
 const managing = ref(false)
 const active = shallowRef<Identity>()
@@ -132,7 +132,6 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     ref="session"
     v-if="world"
     :settings="settings"
-    :ui="ui"
     :using-pad="usingPad"
     :world="world"
     @leave="world = undefined"
@@ -170,6 +169,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         @close="editing = false"
       />
       <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive">
+        <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
         <UiPanel v-for="item in ui.registry.list('menu')" :key="item.id" :panel="item" />
       </WorldMenu>
     </section>

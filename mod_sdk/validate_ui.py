@@ -1,0 +1,82 @@
+"""Standalone static UI 1 checks. Output is a single machine-readable record."""
+import json
+import re
+import sys
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+SCHEMAS = Path(__file__).resolve().parent / "schemas"
+
+
+def check(condition, code):
+    if not condition:
+        raise ValueError(code)
+
+
+def read(path, limit=65536):
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    check(len(data) <= limit, "size")
+    return json.loads(data.decode("utf-8"))
+
+
+def checked(path, name, limit):
+    value = read(path, limit)
+    schema = read(SCHEMAS / (name + ".schema.json"))
+    error = next(Draft202012Validator(schema).iter_errors(value), None)
+    if error:
+        raise ValueError(f"{name}:{error.json_path}")
+    return value
+
+
+def validate(root):
+    manifest = checked(root / "manifest.json", "manifest", 65536)
+    owner = manifest["id"]
+    check(owner != "craftverse", "reserved")
+    if manifest["type"] == "resource":
+        checked(root / "ui/theme.json", "theme", 4096)
+        return owner
+    check(manifest["type"] == "mod", "type")
+    panels = checked(root / "ui/panels.json", "ui", 32768)["panels"]
+    locales = [read(root / "localization" / (tag + ".json")) for tag in ("zh-CN", "en-US")]
+    for labels in locales:
+        check(isinstance(labels, dict) and len(labels) <= 128, "labels")
+        for key, text in labels.items():
+            check(re.fullmatch("[a-z][a-z0-9_]{0,47}", key), "key")
+            check(isinstance(text, str) and text.strip() and len(text.encode("utf-16-le")) <= 512, "text")
+    check(locales[0].keys() == locales[1].keys(), "languages")
+    seen = set()
+    replaced = set()
+    for panel in panels:
+        name = panel["id"]
+        check(name.split(":")[0] == owner and name not in seen, "namespace")
+        seen.add(name)
+        check(panel["title"] in locales[0], "title")
+        target = panel["target"]
+        slots = []
+        for node in panel["children"]:
+            if "label" in node:
+                check(node["label"] in locales[0], "label")
+            if node["type"] == "button":
+                check(target != "hud", "hud")
+            if node["type"] == "slots":
+                check(target in ("inventory", "container") and node["bind"] not in slots, "slots")
+                slots.append(node["bind"])
+        if "replace" in panel:
+            check(panel["replace"] not in replaced and target == "inventory" and slots == ["backpack"], "replace")
+            replaced.add(panel["replace"])
+    return owner
+
+
+if __name__ == "__main__":
+    try:
+        check(len(sys.argv) == 2, "path")
+        package = validate(Path(sys.argv[1]))
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError):
+        print(json.dumps({"ok": False, "code": "read"}))
+        sys.exit(1)
+    except ValueError as error:
+        print(json.dumps({"ok": False, "code": str(error)}))
+        sys.exit(1)
+    print(json.dumps({"ok": True, "id": package}))

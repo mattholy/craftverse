@@ -27,3 +27,36 @@ it('detaches the previous workshop before a queued button can send another comma
   expect(panel.get('.collect').attributes('disabled')).toBeDefined()
   panel.unmount()
 })
+
+it('renders package labels as text, including fallback, and never as HTML', async () => {
+  const { localizedLabels } = await import('./labels')
+  const { i18n } = await import('../i18n')
+  const raw = '<img src="x"> {payload}'
+  const labels = localizedLabels({ welcome: raw }, {})
+  const ui = createUi()
+  ui.registry.register(
+    JSON.stringify({
+      format: 1,
+      panels: [
+        {
+          id: 'test:demo',
+          target: 'menu',
+          title: 'welcome',
+          children: [{ type: 'text', label: 'welcome' }],
+        },
+      ],
+    }),
+    { owner: 'test', targets: { menu: { labels } } },
+  )
+  const panel = mount(UiPanel, { props: { panel: ui.registry.list('menu')[0]! } })
+  try {
+    i18n.global.locale.value = 'en-US'
+    await panel.vm.$nextTick()
+    expect(panel.find('img').exists()).toBe(false)
+    expect(panel.get('small').text()).toBe(raw)
+    expect(() => localizedLabels({ bad: 'x'.repeat(257) }, {})).toThrow('cv:uiInvalid')
+  } finally {
+    i18n.global.locale.value = 'zh-CN'
+    panel.unmount()
+  }
+})

@@ -289,7 +289,8 @@
     "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。",
     "theme": "游戏界面主题",
     "standard": "默认 · Craftverse",
-    "pine": "松林 · pine"
+    "pine": "松林 · pine",
+    "trail": "行囊助手示例（增加 HUD、改为五列背包）"
   },
   "identity": {
     "title": "本地身份",

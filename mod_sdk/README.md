@@ -89,3 +89,53 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 声明并获准使用 `state` 后，可导入 `cv1.state_get(i32) -> i64` 和 `cv1.state_set(i32, i64) -> ()`。每个世界为每个锁定包提供 16 个初值为零的槽，索引为 0 到 15。回调可以读到自己刚写的值。越界访问、解释器异常或调度器无法容纳整批命令时，本次回调的状态改动和命令一并作废。
 
 状态随世界保存。授权和代码不写入存档，重载须重新提供授权。包来源、版本或摘要发生变化时，旧状态不会自动移交给新包。
+
+## 声明式游戏界面 UI 1
+
+这里有两套独立示例。游戏在构建时内置它们。打开「设置」可启用「行囊助手示例」或选择「松林」主题。改动 SDK 副本后只能做静态检查，客户端还没有任意第三方包的安装入口。
+
+| 用途 | 示例文件 | 格式 |
+| --- | --- | --- |
+| Mod 增加面板、绑定数据和操作 | [trail/ui/panels.json](examples/trail/ui/panels.json) | [UI 1](schemas/ui.schema.json) |
+| 资源包覆盖视觉样式 | [pine/ui/theme.json](examples/pine/ui/theme.json) | [主题 1](schemas/theme.schema.json) |
+
+### 制作和检查
+
+在 SDK 根目录沿用上文的 Python 环境。复制到尚未使用的新目录，保留原始示例。
+
+```sh
+python3 validate_ui.py examples/trail
+python3 validate_ui.py examples/pine
+cp -R examples/trail my-ui
+```
+
+修改 `my-ui/manifest.json` 的 id、name、version，将 `my-ui/ui/panels.json` 中每个面板 ID 的前缀改为新包 ID，保留 `replace` 的目标 ID。把背包的 `columns` 改成 4，在 [中文](examples/trail/localization/zh-CN.json)和[英文](examples/trail/localization/en-US.json)的对应副本里同步更新说明。运行 `python3 validate_ui.py my-ui`。成功时输出包含 `ok` 和 `id` 的 JSON，失败时退出码为 1 并返回 `code`。
+
+校验器检查清单、文件结构、命名空间、重复面板、语言键和基础布局约束。静态通过不能取得宿主授权，也不能证明游戏中已有对应数据、动作或可用版本。
+
+### 面板与组件
+
+每份 `ui/panels.json` 使用 `format: 1`，上限 32 KiB、8 个面板，每个面板最多 12 个组件。宿主总计最多注册 32 个面板。面板 ID 为 `包名:面板名`。标题和标签使用包内语言键，键名以小写字母开头，仅含小写字母、数字、下划线，最多 48 个字符。两个语言文件用相同的键，最多 128 项，每项为不超过 256 个 UTF-16 码元的纯文本。界面随浏览器语言变化，缺省回退中文。文本中的 HTML、表达式和插值语法均不执行。
+
+| target | 展示位置 | 行囊助手获准使用的能力 |
+| --- | --- | --- |
+| `menu` | 主菜单世界列表就绪后 | 说明文字，离开列表时移除 |
+| `hud` | 游玩时右上角，随暂停或 F1 隐藏 | `capacity` 读取背包已用格数百分比，禁止按钮和物品格 |
+| `inventory` | 随身工坊 | `backpack` 显示原背包的物品格 |
+| `container` | 工坊设备区域 | `toggle` 展开或收起示例的 `details` 提示 |
+
+| type | 字段 | 行为 |
+| --- | --- | --- |
+| `text` | `label` | 显示语言键对应的文字 |
+| `icon` | `pixels` | 64 位 0/1 字符串按行绘制 8 × 8 装饰图案，1 使用主题强调色 |
+| `progress` | `label`、`bind` | 宿主读取实时数值，显示范围 0 至 100 |
+| `slots` | `bind`、`columns` | 按原顺序排列获准访问的物品格，每行 1 至 9 格，交易仍由游戏处理 |
+| `button` | `label`、`action` | 请求宿主执行本包在该区域获准的操作，点击时再次检查可用性 |
+
+同一面板不能重复绑定同组格子。默认追加面板。只有宿主另行允许时，`inventory` 面板可以用 `"replace": "craftverse:backpack"` 替换背包布局，且必须保留一组背包格。一个目标同时只接受一个替换，冲突时拒绝后来的整份定义。停用后恢复原布局，物品仍归当前角色。
+
+宿主逐包、逐区域提供数据和操作。文件里写入绑定名不会创建能力。其他包不能自动继承示例权限。这里没有 DOM、脚本、任意 CSS、任意 URL、身份管理、授权对话框或存档操作接口。界面授权独立于 WASM ABI 1。
+
+### 资源包主题
+
+`resource` 包可提供 `ui/theme.json`。只允许 `format` 和非空的 `tokens`，文件上限 4 KiB。颜色用六位十六进制 RGB。背景 `surface` 和格子 `slot` 每个通道取 00 至 4F，强调色 `accent` 每通道取 A0 至 FF，圆角 `radius` 为 0 至 8 的整数像素。按从低到高的优先级逐项覆盖，未声明的值继承前一层。非法主题整层跳过。样式只影响工坊及游玩 HUD，身份和宿主提示使用原样式。

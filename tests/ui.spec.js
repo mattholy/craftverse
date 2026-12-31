@@ -53,3 +53,67 @@ test('theme persists, stays out of host prompts and can be removed', async ({ pa
   await expect(page.locator('.backpack .cell').nth(1)).toHaveCSS('border-radius', '0px')
   await exit(page)
 })
+
+test('bundled SDK panels bind live slots, isolate protected screens and restore the official layout', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  const welcome = page.locator('[data-panel="trail:welcome"]')
+  const trail = page.getByLabel(/行囊助手示例/)
+  await expect(welcome).toHaveCount(0)
+  await settings(page)
+  await trail.check()
+  await save(page)
+  await expect(welcome).toContainText('每行显示五格')
+  await page.getByRole('button', { name: '本地身份' }).click()
+  await expect(welcome).toHaveCount(0)
+  await start(page)
+  const meter = page.locator('[data-panel="trail:meter"] progress')
+  await expect(meter).toHaveAttribute('value', '39')
+  await expect(meter).toHaveAccessibleName('背包占用')
+  await page.screenshot({ path: 'dist/ui/hud.png' })
+  await page.keyboard.press('F1')
+  await expect(meter).toHaveCount(0)
+  await page.keyboard.press('F1')
+  await page.keyboard.press('e')
+  await expect(meter).toHaveCount(0)
+  const pack = page.locator('.backpack')
+  const columns = () =>
+    pack
+      .locator('.cells')
+      .evaluate((el) => globalThis.getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  await expect(pack).toHaveAttribute('data-panel', 'trail:pack')
+  expect(await columns()).toBe(5)
+  await pack.locator('.cell').first().press('Shift+Enter')
+  const help = page.locator('[data-panel="trail:help"]')
+  await help.getByRole('button').click()
+  await expect(help).toContainText('记得为红砖')
+  await page.screenshot({ path: 'dist/ui/trail.png' })
+  for (const [tag, packName, tip] of [
+    ['en-US', 'Trail pack', 'Load soil'],
+    ['ja-JP', '旅行背包', '记得为红砖'],
+  ]) {
+    await page.evaluate((tag) => {
+      Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, tag)
+    await expect(pack).toHaveAccessibleName(packName)
+    await expect(help).toContainText(tip)
+  }
+  await page.keyboard.press('Escape')
+  await expect(meter).toHaveAttribute('value', '33')
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await settings(page)
+  await trail.uncheck()
+  await save(page)
+  await expect(welcome).toHaveCount(0)
+  await enter(page)
+  await expect(meter).toHaveCount(0)
+  await page.keyboard.press('e')
+  await expect(pack).toHaveAttribute('data-panel', 'craftverse:backpack')
+  expect(await columns()).toBe(6)
+  await expect(page.locator('.chest .cell').first()).toHaveAccessibleName(/雪松木 × 12/)
+  await expect(help).toHaveCount(0)
+  await exit(page)
+})

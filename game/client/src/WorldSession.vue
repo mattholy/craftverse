@@ -5,7 +5,7 @@ import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
-import type { UiHost } from './ui/host'
+import { createUi, type View } from './ui/host'
 import Inventory from './Inventory.vue'
 import { type PersonalItems, restore } from './checkpoint'
 import { persist } from './quota'
@@ -15,10 +15,11 @@ import { assertLocation, occupy, readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
-const props = defineProps<{ world: World; settings: Settings; ui: UiHost; usingPad: boolean }>()
+const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
 const emit = defineEmits<{ leave: [] }>()
 const theme = selectedTheme(props.settings.theme)
-const hud = props.ui.registry.list('hud')
+const ui = createUi(props.settings.trail)
+const hud = ui.registry.list('hud')
 const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
 const error = shallowRef<Message>()
 const canvas = ref<HTMLCanvasElement>()
@@ -322,6 +323,7 @@ async function load() {
       slots.value = saved.slots
       selected.value = saved.selected
     }
+    if (hud.length) ui.updateCapacity((JSON.parse(host.inventory_view()) as View).items.backpack)
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     clearTimeout(timer)
     saves = new Saves(

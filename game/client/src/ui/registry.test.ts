@@ -84,6 +84,11 @@ it('reads live data and checks action availability again at dispatch', () => {
   button.press()
   expect(run).toHaveBeenCalledTimes(1)
   expect(button.label()).toBe('0')
+  value = 1
+  r.remove('coast')
+  r.register(doc(panel), { owner: 'coast', targets: { container: ports } })
+  button.press()
+  expect(run).toHaveBeenCalledTimes(1)
   expect(() =>
     r.register(doc({ ...panel, id: 'coast:bad', target: 'hud' }), {
       owner: 'coast',
