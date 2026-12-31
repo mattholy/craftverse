@@ -263,11 +263,17 @@ test('manual save restores both sides of a chunk seam, camera and custom hotbar'
       )
     const x = () => Number(el.dataset.eye.split(',')[0])
     const seam = (Math.floor(x() / 16) + 1) * 16
+    // Clear the rising ground between this spawn and the next chunk.
+    const y = () => Number(el.dataset.eye.split(',')[1])
+    const clearance = y() + 3.5
+    key('Space', true)
+    for (let i = 0; i < 90 && y() < clearance; i++) await frame()
+    key('Space', false)
     globalThis.dispatchEvent(
       new globalThis.MouseEvent('mousemove', { movementY: 600, movementX: 10 }),
     )
     const edits = []
-    for (const goal of [seam - 0.95, seam + 0.05]) {
+    for (const goal of [seam - 0.75, seam + 0.25]) {
       key('KeyW', true)
       for (let i = 0; i < 180 && x() < goal; i++) await frame()
       key('KeyW', false)
@@ -712,7 +718,7 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   const world = await header(page, 'Carry')
   const realm = probe('write', world.id, 0)
   const backpack = [
-    { item: 'craftverse:brick', count: 33 },
+    { item: 'craftverse:bricks', count: 33 },
     null,
     { item: 'craftverse:pick', count: 1, durability: 42 },
   ]

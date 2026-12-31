@@ -1,6 +1,8 @@
 import { openWorldList, selectWorld } from './play-helpers.js'
 import { expect, test } from '@playwright/test'
 
+test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
+
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function create(page, name, external = false) {
   await button(page, '新建世界').click()
@@ -117,7 +119,6 @@ test('disconnecting a read-only folder preserves its files and allows reattachme
 })
 
 test.describe('saved world revisions', () => {
-  test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
   test('a stale confirmation cannot delete progress saved in another tab', async ({
     page,
     context,

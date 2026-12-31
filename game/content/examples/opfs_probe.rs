@@ -25,7 +25,17 @@ fn main() {
     let slot: usize = args.next().unwrap().parse().unwrap();
     let catalog = craftverse_content::catalog();
     let registry = Registry::default();
-    let seed = Generator::new(42);
+    // The archive must carry the same terrain settings as the live start dimension.
+    let template = catalog.template("craftverse:standard").unwrap();
+    let start = template
+        .instances
+        .iter()
+        .find(|i| i.id == template.start)
+        .unwrap();
+    let surface = catalog.dimension(start.dimension.as_str()).unwrap();
+    let seed = Generator::new(42 ^ start.salt)
+        .with_foothills(surface.foothills)
+        .unwrap();
     let code = |i: usize| (slot * INSTANCES.len() + i + 1) as i32;
     let marker = |i| id(&format!("fixture:tile{}", code(i)));
     let body = |i| Aabb::new(Block([-2, 8, 36]), [code(i), 0, 0], [128; 3]).unwrap();
