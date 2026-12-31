@@ -3,7 +3,32 @@ import type { Play } from './generated/gpu.js'
 import { readRecord, type Revision } from './storage'
 import type { World } from './worlds'
 
+// Portable player payload. Absent on older saves. Slot interaction and
+// item-specific limits belong to the inventory host.
+export type Backpack = ({ item: string; count: number; durability?: number } | null)[]
+function validPack(pack: Backpack) {
+  return (
+    Array.isArray(pack) &&
+    pack.length <= 256 &&
+    pack.every(
+      (stack) =>
+        stack === null ||
+        (typeof stack === 'object' &&
+          Object.keys(stack).every((k) => ['item', 'count', 'durability'].includes(k)) &&
+          typeof stack.item === 'string' &&
+          /^[a-z][a-z0-9_]{0,63}:[a-z][a-z0-9_]{0,63}$/.test(stack.item) &&
+          Number.isSafeInteger(stack.count) &&
+          stack.count > 0 &&
+          stack.count <= 65535 &&
+          (stack.durability === undefined ||
+            (Number.isSafeInteger(stack.durability) &&
+              stack.durability >= 0 &&
+              stack.durability <= 65535))),
+    )
+  )
+}
 export interface Camera {
+  backpack?: Backpack
   yaw: number
   pitch: number
   slots: number[]
@@ -45,7 +70,10 @@ export async function restore(
 
 export function validatePlayer(host: Play, state: Camera & { body: string }) {
   if (
-    Object.keys(state).some((k) => !['yaw', 'pitch', 'slots', 'selected', 'body'].includes(k)) ||
+    Object.keys(state).some(
+      (k) => !['yaw', 'pitch', 'slots', 'selected', 'backpack', 'body'].includes(k),
+    ) ||
+    (state.backpack !== undefined && !validPack(state.backpack)) ||
     typeof state.body !== 'string'
   )
     throw new Error('cv:worldRead')

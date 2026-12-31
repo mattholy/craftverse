@@ -3,7 +3,7 @@ import { computed, watch, nextTick, onMounted, onBeforeUnmount, ref, shallowRef 
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
-import { restore } from './checkpoint'
+import { type Backpack, restore } from './checkpoint'
 import { persist } from './quota'
 import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
@@ -59,6 +59,7 @@ const items = [
   'slate',
 ] as const
 const colors = ref<string[]>([])
+let backpack: Backpack | undefined
 const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
@@ -321,6 +322,7 @@ async function load() {
     if (saved) {
       yaw = saved.yaw
       pitch = saved.pitch
+      backpack = saved.backpack
       slots.value = saved.slots
       selected.value = saved.selected
     }
@@ -329,7 +331,7 @@ async function load() {
     saves = new Saves(
       host,
       player,
-      () => ({ yaw, pitch, slots: slots.value, selected: selected.value }),
+      () => ({ yaw, pitch, backpack, slots: slots.value, selected: selected.value }),
       {
         dir: storage.dir,
         world: props.world,

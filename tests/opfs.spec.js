@@ -331,9 +331,18 @@ function probe(mode, id, slot, input) {
     { input },
   )
 }
-async function publishRealm(page, workerUrl, world, realm) {
+async function localPlayer(page, world) {
+  return page.evaluate(async ({ id, save }) => {
+    const dir = await navigator.storage.getDirectory()
+    const handle = await dir.getFileHandle(
+      'craftverse-' + id + '-' + save.records['player/local'] + '.dat',
+    )
+    return JSON.parse(await (await handle.getFile()).text())
+  }, world)
+}
+async function publishRealm(page, workerUrl, world, realm, player) {
   const next = await page.evaluate(
-    async ({ workerUrl, world, realm }) => {
+    async ({ workerUrl, world, realm, player }) => {
       const worker = new globalThis.Worker(workerUrl, { type: 'module' })
       const dir = await navigator.storage.getDirectory()
       try {
@@ -345,14 +354,14 @@ async function publishRealm(page, workerUrl, world, realm) {
             dir,
             base: world.save,
             recipe: world.save.recipe,
-            changes: { realm },
+            changes: player ? { realm, 'player/local': JSON.stringify(player) } : { realm },
           })
         })
       } finally {
         worker.terminate()
       }
     },
-    { workerUrl, world, realm },
+    { workerUrl, world, realm, player },
   )
   expect(next.revision).toBe(world.save.revision + 1)
 }
@@ -550,9 +559,18 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   await leave(page)
   const world = await header(page, 'Carry')
   const realm = probe('write', world.id, 0)
-  await publishRealm(page, url, world, realm.toString('base64'))
+  const backpack = [
+    { item: 'craftverse:brick', count: 33 },
+    null,
+    { item: 'craftverse:pick', count: 1, durability: 42 },
+  ]
+  await publishRealm(page, url, world, realm.toString('base64'), {
+    ...(await localPlayer(page, world)),
+    backpack,
+  })
   const migration = await exportFile(page, 'Carry', true)
   const share = await exportFile(page, 'Carry', false)
+  expect(share.toString()).not.toContain('backpack')
   await loadFile(page, share, false)
   await expect(page.locator('li')).toHaveCount(2)
   const copy = await header(page, 'Carry (2)')
@@ -573,13 +591,16 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
     await expect(other.locator('li')).toContainText('Carry')
     const restored = await header(other, 'Carry')
     expect(restored.id).toBe(world.id)
+    expect((await localPlayer(other, restored)).backpack).toEqual(backpack)
     const bytes = Buffer.from(await realmBytes(other, restored), 'base64')
     expect(bytes).toEqual(realm)
     probe('read', world.id, 0, bytes)
     const scene = await enter(other, 'Carry')
     await expect.poll(() => state(scene)).toEqual(before)
     await expect(other.locator('.hotbar strong')).toHaveText('灯')
+    await other.keyboard.press('3')
     await leave(other)
+    expect((await localPlayer(other, await header(other, 'Carry'))).backpack).toEqual(backpack)
     await loadFile(other, migration, true)
     await expect(other.getByRole('alert')).toContainText('目标已有')
     await other.getByText('取消').click()
