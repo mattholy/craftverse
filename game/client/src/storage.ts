@@ -9,13 +9,13 @@ export interface Revision {
 export const empty = (): Revision => ({ revision: 0, recipe: '', records: {} })
 export const fileName = (id: string) => 'craftverse-' + id + '.json'
 export const recordName = (id: string, hash: string) => 'craftverse-' + id + '-' + hash + '.dat'
-const maxBytes = 16 * 1024 * 1024
+export const maxBytes = 16 * 1024 * 1024
 
 export function manifest({ id, name, seed, mode, night, peak }: World, save?: Revision) {
   return JSON.stringify({ version: save ? 2 : 1, id, name, seed, mode, night, peak, save })
 }
 
-async function digest(value: string) {
+export async function digest(value: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
 }

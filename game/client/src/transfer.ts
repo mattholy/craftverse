@@ -1,4 +1,4 @@
-import { manifest, readRecord, type Revision } from './storage'
+import { digest, parseSave, manifest, readRecord, type Revision } from './storage'
 import type { World } from './worlds'
 
 function frame(value: string) {
@@ -8,14 +8,52 @@ function frame(value: string) {
   bytes.set(body, 4)
   return bytes
 }
+export type Mode = 'migration' | 'share'
+export interface Dependency {
+  namespace: string
+  version: string
+  digest: string
+  source?: string
+}
+export function dependencies(value: string): Dependency[] {
+  const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
+  const doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(24)))
+  const sources = new Map<string, string>()
+  for (const { owner } of doc.mods ?? []) {
+    if (typeof owner.source !== 'string' || !/^[a-zA-Z0-9_.:-]+$/.test(owner.source))
+      throw new Error('cv:worldRead')
+    sources.set(owner.id, owner.source)
+  }
+  return doc.manifest.extensions.map(({ namespace, version, digest }: Dependency) => {
+    if (
+      ![namespace, version, digest].every(
+        (s) => typeof s === 'string' && /^[a-zA-Z0-9_.:+-]+$/.test(s),
+      )
+    )
+      throw new Error('cv:worldRead')
+    return { namespace, version, digest, source: sources.get(namespace) }
+  })
+}
+
+// Only the manifest schema crosses the boundary, never handles, profiles,
+// credentials or other site databases. Keep the engine archive byte-for-byte.
+export async function envelope(world: World, save: Revision, mode: Mode, packages: Dependency[]) {
+  const head = manifest(world, save.revision ? save : undefined)
+  parseSave(head, world)
+  const keys = Object.keys(save.records)
+  const preview = {
+    name: world.name,
+    seed: world.seed,
+    regions: keys.filter((k) => k.startsWith('surface/')).length,
+    players: keys.filter((k) => k.startsWith('player/')).length,
+  }
+  const body = { format: 'CVWORLD/1', mode, head, preview, packages }
+  return JSON.stringify({ ...body, checksum: await digest(JSON.stringify(body)) })
+}
 export async function* frames(dir: FileSystemDirectoryHandle, world: World, save: Revision) {
-  yield frame(
-    JSON.stringify({
-      format: 'CVWORLD/1',
-      mode: 'migration',
-      head: manifest(world, save.revision ? save : undefined),
-    }),
-  )
+  const realm = save.records.realm
+  const packages = realm ? dependencies(await readRecord(dir, world.id, 'realm', realm)) : []
+  yield frame(await envelope(world, save, 'migration', packages))
   for (const [key, hash] of Object.entries(save.records))
     yield frame(await readRecord(dir, world.id, key, hash))
 }
