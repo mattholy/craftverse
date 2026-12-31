@@ -65,6 +65,7 @@ const docs = globSync('**/*.md', {
     '**/node_modules',
     'target',
     'design',
+    'game/content/resources/mc',
     '**/dist',
     '.git',
     'test-results',

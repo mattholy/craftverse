@@ -11,6 +11,7 @@ export default [
       '**/coverage/**',
       'target/**',
       'design/**',
+      'game/content/resources/mc/**',
       'mod_sdk/**',
       'playwright-report/**',
       'test-results/**',

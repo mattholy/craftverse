@@ -12,6 +12,7 @@
 | CV-06 | [UI 宿主](game/client/src/ui/host.ts) 手工绑定官方提示与砖窑。[面板](game/client/src/ui/UiPanel.vue) 按 ID 布局，[注册表](game/client/src/ui/registry.ts) 按包名保护官方面板。                                                | S3.P08.T14。角色、替换和移除由宿主按授权与世界依赖决定。另一包可提供同类界面，冒用官方前缀不能获权。保留 UI 1 旧样例及安全提示隔离。                      |
 | CV-07 | [地表日志](game/engine/renderer/src/play/checkpoint.rs) 保存短名称，[玩家记录](game/client/src/checkpoint.ts) 按数字范围校验物品。[导入](game/client/src/importer.ts)和[分享](game/client/src/transfer.ts) 使用固定官方目录。 | S3.P08.T09 已冻结旧档。T15 将旧映射限定在版本化迁移。新档按世界锁定包、模板、维度、完整 ID 与状态。重排后重开和迁移正确，缺包禁止覆盖，分享移除私人状态。 |
 | CV-08 | [地形采样](game/engine/src/terrain/dimensions/sample.rs) 将部分材料当作环境条件，[遗迹](game/engine/src/terrain/structures.rs) 固定形状和材料。                                                                               | S3.P10.T11、T01–T02。分开算法内部分类与包定义的材料、植被、资源和结构。换包能实际生成另一套地表和跨区结构。旧版生成器样本须可辨识，禁止静默换地形。       |
+| CV-09 | 开发机上的临时材质目录 `game/content/resources/mc/` 仅作本地参考，Git 和 Cargo 包均排除。                                                                                                                                     | S3.P15.T01 用自制资源替换，复查客户端、离线缓存与发布归档不含临时素材，清理临时引用后关闭。                                                               |
 
 ## 如何复核
 
