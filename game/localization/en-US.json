@@ -396,6 +396,9 @@
     "hunger": "Food",
     "air": "Air",
     "eat": "Eat",
-    "status": "Survival status"
+    "status": "Survival status",
+    "equip": "Equip",
+    "unequip": "Remove {name}",
+    "dispel": "Dispel {name} × {layers} ({time}s left)"
   }
 }

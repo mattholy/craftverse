@@ -35,5 +35,21 @@
       "shoal": "*"
     },
     "packages": ["mod_sdk/examples/shoal"]
+  },
+  "mist": {
+    "root": "craftverse",
+    "roots": {
+      "mist": "*",
+      "craftverse": "*"
+    },
+    "packages": ["game/content", "mod_sdk/examples/mist"]
+  },
+  "mistReverse": {
+    "root": "craftverse",
+    "roots": {
+      "mist": "*",
+      "craftverse": "*"
+    },
+    "packages": ["mod_sdk/examples/mist", "game/content"]
   }
 }

@@ -10,6 +10,7 @@ pub struct Attribute {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Food {
+    pub effect: Option<StableId>,
     pub item: StableId,
     pub restore: BTreeMap<StableId, NonZeroU16>,
 }
@@ -67,5 +68,30 @@ impl Workshop {
             )?;
         }
         Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Equipment {
+    pub item: StableId,
+    pub attribute: StableId,
+    pub bonus: NonZeroU16,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Effect {
+    pub id: StableId,
+    pub attribute: StableId,
+    pub bonus: NonZeroU16,
+    pub ticks: NonZeroU16,
+    pub layers: u8,
+}
+impl Workshop {
+    pub fn equipment(&self, id: &StableId) -> Option<&Equipment> {
+        self.equipment.get(id)
+    }
+    pub fn effect(&self, id: &StableId) -> Option<&Effect> {
+        self.effects.get(id)
     }
 }

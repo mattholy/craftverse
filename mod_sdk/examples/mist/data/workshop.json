@@ -1,0 +1,134 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "mist:brick",
+      "limit": 16,
+      "places": {
+        "id": "mist:brick",
+        "properties": {
+          "facing": "east",
+          "finish": "polished"
+        }
+      }
+    },
+    {
+      "id": "mist:crisp",
+      "limit": 8
+    },
+    {
+      "id": "mist:fork",
+      "limit": 1,
+      "durability": 12
+    }
+  ],
+  "recipes": [
+    {
+      "id": "mist:polish",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:sand",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "mist:crisp",
+        "count": 3
+      }
+    },
+    {
+      "id": "mist:fork",
+      "pattern": {
+        "any": [
+          {
+            "item": "mist:crisp",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "mist:fork",
+        "count": 1,
+        "durability": 12
+      }
+    },
+    {
+      "id": "mist:brick",
+      "pattern": {
+        "any": [
+          {
+            "item": "mist:crisp",
+            "count": 1
+          },
+          {
+            "item": "craftverse:bulb",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "mist:brick",
+        "count": 1
+      }
+    }
+  ],
+  "gathering": {
+    "toolKinds": [
+      "mist:mining"
+    ],
+    "tools": [
+      {
+        "item": "mist:fork",
+        "kind": "mist:mining",
+        "level": 2
+      }
+    ],
+    "tables": [
+      {
+        "id": "mist:brick",
+        "drops": [
+          {
+            "stack": {
+              "item": "mist:crisp",
+              "count": 1
+            }
+          }
+        ]
+      }
+    ],
+    "harvest": [
+      {
+        "block": "mist:brick",
+        "kind": "mist:mining",
+        "ticks": 9,
+        "table": "mist:brick",
+        "level": 2
+      }
+    ]
+  },
+  "effects": [
+    {
+      "id": "mist:foam",
+      "attribute": "craftverse:breath",
+      "bonus": 4,
+      "ticks": 180,
+      "layers": 2
+    }
+  ],
+  "foods": [
+    {
+      "item": "mist:crisp",
+      "restore": {},
+      "effect": "mist:foam"
+    }
+  ],
+  "equipment": [
+    {
+      "item": "mist:fork",
+      "attribute": "craftverse:breath",
+      "bonus": 2
+    }
+  ]
+}

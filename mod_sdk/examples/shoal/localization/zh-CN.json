@@ -5,5 +5,6 @@
   "recipe": "将三份盐晶放入同一格可制成海盐砖，并回收包纸。",
   "press": "压盐机",
   "instructions": "放入两份盐晶，继续游戏后取出海盐砖。",
-  "item_chisel": "潮凿"
+  "item_chisel": "潮凿",
+  "effect_diver": "潜潮"
 }

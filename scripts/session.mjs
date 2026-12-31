@@ -30,7 +30,18 @@ const shoal = [
   move(1, 0),
   'craft',
 ]
-const cases = { bay, reverse: bay, coast, shoal }
+const mist = [
+  ...Array(24).fill({ dig: '0' }),
+  move(7, 0),
+  'craft',
+  { eat: 7 },
+  { eat: 7 },
+  { dispel: 'mist:foam' },
+  { dispel: 'mist:foam' },
+  { eat: 7 },
+  { ticks: 179 },
+]
+const cases = { bay, reverse: bay, coast, shoal, mist, mistReverse: mist }
 const rejected = new Set(['missing'])
 if (profiles.shoal) {
   const broken = structuredClone(profiles.shoal)
@@ -66,7 +77,7 @@ for (const [name, selection] of Object.entries(profiles)) {
     { quick: ['backpack', 9999] },
     'craft',
   ]
-  const input = { selection, seed: 42, creative: actions !== shoal, actions }
+  const input = { selection, seed: 42, creative: actions !== shoal && actions !== mist, actions }
   const expected = JSON.parse(
     execFileSync(
       'cargo',
@@ -105,7 +116,22 @@ for (const [name, selection] of Object.entries(profiles)) {
     return play.command(epoch, JSON.stringify(a))
   })
   const regions = play.take_regions().map((k) => play.region(k))
-  if (actions === shoal) {
+  if (actions === mist) {
+    assert.deepEqual(outcomes.slice(23), [
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+      'ok',
+      'rejected',
+      'ok',
+      'ok',
+    ])
+    const view = JSON.parse(play.inventory_view())
+    assert.equal(view.items.workshop.life.effects['mist:foam'].remaining, 1)
+    assert.equal(view.vitals.air[1], 14)
+  } else if (actions === shoal) {
     assert.deepEqual(outcomes, [
       'ok',
       'denied',
@@ -149,6 +175,7 @@ for (const [name, selection] of Object.entries(profiles)) {
   console.log(name, expected.lock, outcomes)
 }
 
+if (results.has('mist')) assert.deepEqual(results.get('mist'), results.get('mistReverse'))
 if (results.has('bay')) assert.deepEqual(results.get('bay'), results.get('reverse'))
 
 if (process.argv.includes('--record')) {
@@ -157,7 +184,16 @@ if (process.argv.includes('--record')) {
   )
   assert.ok(id && version && sha)
   const locks = {}
-  for (const name of ['default', 'bay', 'reverse', 'coast', 'shoal', 'p08']) {
+  for (const name of [
+    'default',
+    'bay',
+    'reverse',
+    'coast',
+    'shoal',
+    'p08',
+    'mist',
+    'mistReverse',
+  ]) {
     const lock = JSON.parse(results.get(name).lock)
     for (const pkg of lock.packages)
       assert.ok(Object.keys(files).some((path) => path.includes(pkg.digest)))

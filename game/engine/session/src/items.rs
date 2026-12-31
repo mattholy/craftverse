@@ -113,6 +113,9 @@ enum Action {
         to: Address,
         one: bool,
     },
+    Equip(usize),
+    Unequip,
+    Dispel(StableId),
     Eat(usize),
     Quick(Address),
     Drop(Address),
@@ -158,6 +161,17 @@ impl Items {
         let old = self.workshop.kiln.clone();
         let book = &rules.catalog;
         match action {
+            Action::Equip(i) => self
+                .workshop
+                .life
+                .as_mut()?
+                .equip(rules, self.backpack.get_mut(i)?)?,
+            Action::Unequip => self
+                .workshop
+                .life
+                .as_mut()?
+                .unequip(rules, &mut self.backpack)?,
+            Action::Dispel(id) => self.workshop.life.as_mut()?.dispel(rules, &id)?,
             Action::Eat(i) => self
                 .workshop
                 .life
@@ -269,6 +283,7 @@ impl Play {
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
             "vitals":view.workshop.life.as_ref().map(|s|s.view(&self.rules)),
+            "wearable":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some())).collect::<Vec<_>>(),
             "edible":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some())).collect::<Vec<_>>(),
             "mining":self.input.percent(),"items":view,"nearby":nearby,"output":output,
             "full":self.rules.processor().full(&view.workshop.kiln),

@@ -8,6 +8,7 @@ import { UiRegistry } from './registry'
 export type Stack = NonNullable<Backpack[number]>
 export interface View {
   vitals: Partial<Record<'health' | 'stamina' | 'hunger' | 'air', [number, number]>> | null
+  wearable: boolean[]
   edible: boolean[]
   mining: number
   items: PersonalItems
@@ -106,6 +107,7 @@ export function createUi(trail: boolean, pack: ReturnType<typeof presentation> |
   return {
     registry,
     problem,
+    effect: pack?.effect ?? ((id: string) => id),
     name: pack?.name ?? ((id: string) => t('bag.unknown', { id })),
     slotLabel: (index: number) => pack?.labels[`slot_${index + 1}`]?.() ?? t('bag.input'),
     extraHints: () => (recipes.value ? Object.values(pack?.hints ?? {}).map((read) => read()) : []),

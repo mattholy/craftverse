@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "type": "mod",
+  "id": "mist",
+  "name": "雾滩工坊",
+  "version": "0.1.0",
+  "dependencies": { "craftverse": "*" }
+}

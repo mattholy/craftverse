@@ -121,6 +121,10 @@
     {
       "id": "craftverse:bulb",
       "limit": 32
+    },
+    {
+      "id": "craftverse:sash",
+      "limit": 1
     }
   ],
   "tags": [
@@ -210,6 +214,21 @@
       },
       "remainder": {
         "item": "craftverse:jar",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:sash",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:bulb",
+            "count": 2
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:sash",
         "count": 1
       }
     }
@@ -612,7 +631,8 @@
       "restore": {
         "craftverse:satiety": 4,
         "craftverse:heart": 2
-      }
+      },
+      "effect": "craftverse:wind"
     }
   ],
   "attributes": [
@@ -635,6 +655,22 @@
       "id": "craftverse:energy",
       "max": 20,
       "initial": 20
+    }
+  ],
+  "equipment": [
+    {
+      "item": "craftverse:sash",
+      "attribute": "craftverse:energy",
+      "bonus": 6
+    }
+  ],
+  "effects": [
+    {
+      "id": "craftverse:wind",
+      "attribute": "craftverse:energy",
+      "bonus": 3,
+      "ticks": 1800,
+      "layers": 2
     }
   ]
 }

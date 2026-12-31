@@ -29,6 +29,10 @@ function validPack(pack: Backpack) {
 export interface PersonalItems {
   backpack: Backpack
   workshop: {
+    life?: {
+      gear: Backpack[number]
+      effects: Record<string, { remaining: number; layers: number }>
+    }
     chest: Backpack
     grid: Backpack
     kiln: { slots: Backpack; output: Backpack[number]; elapsed: number }

@@ -19,6 +19,7 @@ const emit = defineEmits<{ change: []; close: []; choose: [id: number] }>()
 const epoch = props.host.epoch()
 const read = (): View => JSON.parse(props.host.inventory_view())
 const view = shallowRef(read())
+const life = computed(() => view.value.items.workshop.life)
 const kiln = computed(() => view.value.items.workshop.kiln)
 const groups = computed(() => ({
   backpack: view.value.items.backpack,
@@ -160,6 +161,30 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
           @click="run({ eat: source[1] })"
         >
           {{ t('survival.eat') }}
+        </button>
+        <button
+          v-if="life && source?.[0] === 'backpack' && view.wearable[source[1]]"
+          class="quiet equip"
+          @click="run({ equip: source[1] })"
+        >
+          {{ t('survival.equip') }}
+        </button>
+        <button v-if="life?.gear" class="quiet unequip" @click="run('unequip')">
+          {{ t('survival.unequip', { name: name(life.gear.item) }) }}
+        </button>
+        <button
+          v-for="(a, id) in life?.effects"
+          :key="id"
+          class="quiet dispel"
+          @click="run({ dispel: id })"
+        >
+          {{
+            t('survival.dispel', {
+              name: ui.effect(id),
+              layers: a.layers,
+              time: Math.ceil(a.remaining / 60),
+            })
+          }}
         </button>
         <button class="quiet" :disabled="!source" @click="run({ quick: source })">
           {{ t('bag.quick') }}

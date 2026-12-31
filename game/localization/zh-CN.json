@@ -396,6 +396,9 @@
     "hunger": "饱食",
     "air": "氧气",
     "eat": "进食",
-    "status": "生存状态"
+    "status": "生存状态",
+    "equip": "穿戴",
+    "unequip": "卸下 {name}",
+    "dispel": "驱散 {name} × {layers}（剩余 {time} 秒）"
   }
 }

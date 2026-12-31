@@ -20,5 +20,8 @@
   "grass": "Grass × 2 · Place 2 soil and 1 leaves in separate slots in any order.",
   "lamp": "Lamp · Combine a resin jar with 1 cedar or plank in any order. Keep the empty jar.",
   "slot_2": "Fuel",
-  "item_bulb": "Cloudroot bulb"
+  "item_bulb": "Cloudroot bulb",
+  "item_sash": "Rootweave sash",
+  "effect_wind": "Tailwind",
+  "hint_sash": "Stack two bulbs for a sash. Equip it for more stamina or eat bulbs for Tailwind."
 }

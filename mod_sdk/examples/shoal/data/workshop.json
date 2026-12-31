@@ -171,5 +171,28 @@
       "max": 10,
       "initial": 10
     }
+  ],
+  "effects": [
+    {
+      "id": "shoal:diver",
+      "attribute": "shoal:breath",
+      "bonus": 5,
+      "ticks": 300,
+      "layers": 2
+    }
+  ],
+  "foods": [
+    {
+      "item": "shoal:salt",
+      "restore": {},
+      "effect": "shoal:diver"
+    }
+  ],
+  "equipment": [
+    {
+      "item": "shoal:chisel",
+      "attribute": "shoal:breath",
+      "bonus": 2
+    }
   ]
 }

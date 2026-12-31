@@ -18,6 +18,8 @@ pub(super) struct State {
     values: BTreeMap<StableId, Meter>,
     falling: u32,
     resting: bool,
+    gear: Slot,
+    effects: BTreeMap<StableId, ActiveEffect>,
 }
 impl State {
     pub fn new(r: &Rules) -> Option<Self> {
@@ -34,7 +36,8 @@ impl State {
         Some(s)
     }
     pub fn valid(&self, r: &Rules, life: &Life) -> bool {
-        self.values.len() == life.roles().count()
+        self.sources_valid(r)
+            && self.values.len() == life.roles().count()
             && life.roles().all(|(_, id)| {
                 self.values.get(id).is_some_and(|m| {
                     m.value <= self.max(r, id) && m.elapsed < self.interval(life, id, m.value)
@@ -59,7 +62,22 @@ impl State {
         1
     }
     fn max(&self, r: &Rules, id: &StableId) -> u16 {
-        r.catalog.attribute(id).max.get()
+        let mut max = r.catalog.attribute(id).max.get();
+        if let Some(e) = self
+            .gear
+            .as_ref()
+            .and_then(|s| r.catalog.equipment(&s.item))
+            && &e.attribute == id
+        {
+            max = max.saturating_add(e.bonus.get());
+        }
+        for (key, a) in &self.effects {
+            let e = r.catalog.effect(key).unwrap();
+            if &e.attribute == id {
+                max = max.saturating_add(e.bonus.get().saturating_mul(u16::from(a.layers)))
+            }
+        }
+        max
     }
     pub fn view(&self, r: &Rules) -> serde_json::Value {
         let mut view = serde_json::json!({});
@@ -70,7 +88,11 @@ impl State {
     }
     pub fn eat(&mut self, r: &Rules, slot: &mut Slot) -> Option<()> {
         let food = r.catalog.food(&slot.as_ref()?.item)?;
-        let mut changed = false;
+        let mut changed = if let Some(id) = &food.effect {
+            self.apply_effect(r, id)?
+        } else {
+            false
+        };
         for (id, n) in &food.restore {
             let max = self.max(r, id);
             if let Some(m) = self.values.get_mut(id)
@@ -108,6 +130,14 @@ impl State {
         landed: bool,
     ) {
         let spec = r.life.as_ref().unwrap();
+        let count = self.effects.len();
+        self.effects.retain(|_, a| {
+            a.remaining -= 1;
+            a.remaining > 0
+        });
+        if count != self.effects.len() {
+            self.clamp(r)
+        }
         let mut damage = 0u16;
         if let Some(n) = &spec.hunger {
             damage = self.drain(n)
@@ -267,4 +297,115 @@ fn hunger_food_air_landing_and_checkpoint_boundaries() {
         step(&mut p, false, 0, true)
     }
     assert!(!p.exhausted());
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActiveEffect {
+    layers: u8,
+    remaining: u16,
+}
+impl State {
+    fn sources_valid(&self, r: &Rules) -> bool {
+        self.gear.as_ref().is_none_or(|g| {
+            r.catalog.valid(g)
+                && r.catalog
+                    .equipment(&g.item)
+                    .is_some_and(|e| self.values.contains_key(&e.attribute))
+        }) && self.effects.len() <= 16
+            && self.effects.iter().all(|(id, a)| {
+                r.catalog.effect(id).is_some_and(|e| {
+                    self.values.contains_key(&e.attribute)
+                        && (1..=e.layers).contains(&a.layers)
+                        && (1..=e.ticks.get()).contains(&a.remaining)
+                })
+            })
+    }
+    fn clamp(&mut self, r: &Rules) {
+        for (_, id) in r.life.as_ref().unwrap().roles() {
+            let cap = self.max(r, id);
+            let m = self.values.get_mut(id).unwrap();
+            m.value = m.value.min(cap);
+        }
+    }
+    pub fn equip(&mut self, r: &Rules, slot: &mut Slot) -> Option<()> {
+        let e = r.catalog.equipment(&slot.as_ref()?.item)?;
+        self.values.get(&e.attribute)?;
+        std::mem::swap(&mut self.gear, slot);
+        self.clamp(r);
+        Some(())
+    }
+    pub fn unequip(&mut self, r: &Rules, bag: &mut [Slot]) -> Option<()> {
+        let empty = bag.iter_mut().find(|s| s.is_none())?;
+        *empty = Some(self.gear.take()?);
+        self.clamp(r);
+        Some(())
+    }
+    pub fn dispel(&mut self, r: &Rules, id: &StableId) -> Option<()> {
+        self.effects.remove(id)?;
+        self.clamp(r);
+        Some(())
+    }
+    fn apply_effect(&mut self, r: &Rules, id: &StableId) -> Option<bool> {
+        let spec = r.catalog.effect(id)?;
+        self.values.get(&spec.attribute)?;
+        if self.effects.len() == 16 && !self.effects.contains_key(id) {
+            return None;
+        }
+        let active = self.effects.entry(id.clone()).or_insert(ActiveEffect {
+            layers: 0,
+            remaining: 0,
+        });
+        let changed = active.layers < spec.layers || active.remaining < spec.ticks.get();
+        active.layers = (active.layers + 1).min(spec.layers);
+        active.remaining = spec.ticks.get();
+        Some(changed)
+    }
+}
+
+#[test]
+fn equipment_and_effect_sources_are_not_baked_into_saves() {
+    let mut p = Play::new(42, false);
+    let cap = |p: &Play| {
+        serde_json::from_str::<serde_json::Value>(&p.inventory_view()).unwrap()["vitals"]["stamina"]
+            [1]
+        .as_u64()
+        .unwrap()
+    };
+    p.items.backpack = serde_json::from_str(
+        r#"[{"item":"craftverse:sash","count":1},{"item":"craftverse:bulb","count":4}]"#,
+    )
+    .unwrap();
+    assert!(!p.inventory_action(r#"{"equip":1}"#));
+    assert!(p.inventory_action(r#"{"equip":0}"#));
+    assert_eq!(cap(&p), 26);
+    for expected in [29, 32] {
+        assert!(p.inventory_action(r#"{"eat":1}"#));
+        assert_eq!(cap(&p), expected);
+    }
+    assert!(!p.inventory_action(r#"{"eat":1}"#));
+    let save = p.items();
+    let mut q = Play::new(42, false);
+    assert!(!q.restore_items(&save.replace("craftverse:wind", "craftverse:missing")));
+    assert!(!q.restore_items(&save.replace("\"layers\":2", "\"layers\":3")));
+    assert!(!q.restore_items(&save.replace("\"remaining\":1800", "\"remaining\":0")));
+    for _ in 0..2 {
+        assert!(q.restore_items(&save));
+        assert_eq!(cap(&q), 32)
+    }
+    assert!(q.inventory_action(r#"{"dispel":"craftverse:wind"}"#));
+    assert!(!q.inventory_action(r#"{"dispel":"craftverse:wind"}"#));
+    assert_eq!(cap(&q), 26);
+    assert!(q.inventory_action(r#""unequip""#));
+    assert_eq!(cap(&q), 20);
+    assert!(q.restore_items(&save));
+    for _ in 0..1799 {
+        q.step(0., 0., 0., false, false, false);
+    }
+    assert_eq!(cap(&q), 32);
+    assert!(p.restore_items(&q.items()));
+    p.step(0., 0., 0., false, false, false);
+    assert_eq!(cap(&p), 26);
+    assert!(p.inventory_action(r#""unequip""#));
+    assert_eq!(cap(&p), 20);
 }

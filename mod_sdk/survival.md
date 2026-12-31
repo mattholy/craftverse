@@ -21,3 +21,11 @@
 - hunger 和 air 选择 {id,interval,damage,period}。分别按全程、眼睛浸入根包液体的连续步数消耗。离水立即回满氧气。耗尽后每 period 步扣 damage 点生命。
 - fall 可选 {safe,damage}。落地时每超过 safe 格一整格扣 damage 点生命。进入液体清除累计落距。safe 是非负整数，interval、period 和 damage 是 1–65535 的整数，60 步为一秒。
 - foods 每项指定本包 item 和 restore（属性 ID 到正整数）。选中背包格后请求 eat，属性未启用或全满时不扣食物。存档按角色保存各属性、连续计数和落距，暂停或离线不推进。
+
+## 装备与效果
+
+- equipment 数组指定本包不可堆叠的 item、attribute 和 bonus（正整数）。角色有一个装备位，equip 传背包格号，与现有装备交换，unequip 需要空格。无对应属性时拒绝。
+- effects 数组的每条定义含 id、attribute、bonus、ticks（1–65535）、layers（1–16）。foods 可以附带 effect，此时 restore 允许空表。再次进食增加一层并刷新整组倒计时，满层只刷新，完全相同时不消耗。dispel 传完整效果 ID 移除整组。包不能伪造持续时间或叠层。
+- 加成只影响属性上限。每次从基础值、装备和各层计算，按 65535 截顶，卸下、到期或驱散时当前值同步限幅。单角色最多 16 种效果。保存装备原栈、效果 ID、层数和剩余步数。载入核验来源和上限，拒绝失效的状态。
+
+附加包 [mist](examples/mist/data/workshop.json) 用沙子制作雾盐片，进食获得浮沫。mistReverse 反转目录顺序，回放比对两次叠加、驱散、重复驱散和仅剩一步时的状态。shoal 可穿戴潮凿增加氧气上限，食用盐晶获得潜潮。包内 effect_ 加效果短名提供显示名称。

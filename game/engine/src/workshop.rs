@@ -60,6 +60,10 @@ struct Data {
     attributes: Vec<vitals::Attribute>,
     #[serde(default)]
     foods: Vec<vitals::Food>,
+    #[serde(default)]
+    equipment: Vec<vitals::Equipment>,
+    #[serde(default)]
+    effects: Vec<vitals::Effect>,
 }
 
 #[derive(Default)]
@@ -67,6 +71,8 @@ pub struct Workshop {
     gather: gather::GatheringBook,
     attributes: BTreeMap<StableId, vitals::Attribute>,
     foods: BTreeMap<StableId, vitals::Food>,
+    equipment: BTreeMap<StableId, vitals::Equipment>,
+    effects: BTreeMap<StableId, vitals::Effect>,
     items: BTreeMap<StableId, Item>,
     pub(crate) tags: BTreeMap<StableId, Vec<StableId>>,
     pub(crate) recipes: Vec<Recipe>,
@@ -204,12 +210,38 @@ impl Workshop {
             )?;
             self.attributes.insert(a.id.clone(), a);
         }
+        let attribute = |id: &StableId| visible(pack, id) && self.attributes.contains_key(id);
+        for e in data.equipment {
+            own(&e.item)?;
+            require(
+                attribute(&e.attribute)
+                    && !self.equipment.contains_key(&e.item)
+                    && self.items.get(&e.item).is_some_and(|i| i.limit.get() == 1),
+                "invalid equipment",
+                &e.item,
+            )?;
+            self.equipment.insert(e.item.clone(), e);
+        }
+        for e in data.effects {
+            own(&e.id)?;
+            require(
+                attribute(&e.attribute)
+                    && !self.effects.contains_key(&e.id)
+                    && (1..=16).contains(&e.layers),
+                "invalid effect",
+                &e.id,
+            )?;
+            self.effects.insert(e.id.clone(), e);
+        }
         for f in data.foods {
             own(&f.item)?;
             require(
                 self.items.contains_key(&f.item)
                     && !self.foods.contains_key(&f.item)
-                    && !f.restore.is_empty()
+                    && (!f.restore.is_empty() || f.effect.is_some())
+                    && f.effect
+                        .as_ref()
+                        .is_none_or(|id| visible(pack, id) && self.effects.contains_key(id))
                     && f.restore
                         .keys()
                         .all(|id| visible(pack, id) && self.attributes.contains_key(id)),
