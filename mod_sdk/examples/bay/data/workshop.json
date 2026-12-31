@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "bay:brick",
+      "limit": 16,
+      "places": { "id": "bay:brick", "properties": { "facing": "east", "finish": "polished" } }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "bay:polish",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:rock", "count": 1 },
+          { "item": "craftverse:soil", "count": 1 }
+        ]
+      },
+      "output": { "item": "bay:brick", "count": 1 }
+    }
+  ]
+}

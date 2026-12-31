@@ -32,3 +32,18 @@ layers 指定 top、fill、base 和 liquid 的方块 ID，depth 为地表向下�
 | P13 信号 | 端口、方向、强度范围、事件版本、延迟、允许的状态迁移 | 宿主为已授权订阅者签发目标事件，按实例持久化队列与计时器，提交前复查目标版本、写权限和预算 | 跨维、失效目标、强度溢出、回调异常或循环不得留下部分命令 |
 
 实验性 Mod ABI 1 的钟示例仍走原有受限接口。新版信号回调须单独协商版本和能力。回归用 cargo test --locked -p craftverse-engine --test mods 和 cargo test --locked -p craftverse-session intents_are。
+
+## 附加包回归
+
+仓库样例 examples/bay 在独立目录声明 bay:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:brick 分别存储。
+
+在仓库根目录运行以下命令。配置只用于受信样例，正式构建不带测试配置。
+
+```sh
+export CV_GAME_CONFIG=tests/fixtures/games.json
+pnpm build
+node scripts/session.mjs
+pnpm exec playwright test tests/packages.spec.js --workers=1
+```
+
+bay 与 reverse 配置的包输入顺序相反。missing 故意缺少依赖。浏览器验证材料扣除、显示颜色、移动受阻、存档状态、坏包隔离与重开。无窗口回放与同一 WASM 逐项对照背包、编辑、包锁、玩家和拒绝结果。

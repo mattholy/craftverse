@@ -1,0 +1,13 @@
+{
+  "bay": {
+    "root": "craftverse",
+    "roots": { "bay": "*", "craftverse": "*" },
+    "packages": ["game/content", "mod_sdk/examples/bay"]
+  },
+  "reverse": {
+    "root": "craftverse",
+    "roots": { "craftverse": "*", "bay": "*" },
+    "packages": ["mod_sdk/examples/bay", "game/content"]
+  },
+  "missing": { "root": "bay", "roots": { "bay": "*" }, "packages": ["mod_sdk/examples/bay"] }
+}

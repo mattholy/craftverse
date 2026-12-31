@@ -1,0 +1,16 @@
+{
+  "id": "bay:brick",
+  "name": "潮光砖",
+  "definition": {
+    "model": "cube",
+    "color": [65, 222, 209],
+    "queue": "translucent",
+    "collision": "full",
+    "initial": { "facing": "north", "finish": "raw" },
+    "states": [
+      { "properties": { "facing": "north", "finish": "raw" }, "brightness": 0 },
+      { "properties": { "facing": "east", "finish": "raw" }, "brightness": 0 },
+      { "properties": { "facing": "east", "finish": "polished" }, "brightness": 6 }
+    ]
+  }
+}

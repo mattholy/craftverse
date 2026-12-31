@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
         (stage / "examples/bell").mkdir()
         for entry in ["manifest.json", "main.wat"]:
             shutil.copy(root / "mod_sdk/examples/bell" / entry, stage / "examples/bell")
-        for entry in ["schemas", "examples/wind-brick", "examples/salt-brick", "examples/coast-addon", "examples/trail", "examples/pine"]:
+        for entry in ["schemas", "examples/wind-brick", "examples/salt-brick", "examples/coast-addon", "examples/bay", "examples/trail", "examples/pine"]:
             for path in (root / "mod_sdk" / entry).rglob("*.json"):
                 output = stage / path.relative_to(root / "mod_sdk")
                 output.parent.mkdir(parents=True, exist_ok=True)

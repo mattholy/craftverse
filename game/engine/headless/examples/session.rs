@@ -13,13 +13,33 @@ fn main() {
         return;
     };
     let epoch = play.epoch();
+    assert!(play.bind_world("local:probe"));
     let outcomes: Vec<_> = input["actions"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|a| play.command(epoch, &a.to_string()))
+        .map(|a| {
+            if let Some(item) = a["place"].as_str() {
+                let event = play.request_edit(0., -0.48, true, item).unwrap();
+                let outcome = play.commit_edit(&event);
+                assert_eq!(play.commit_edit(&event), "stale");
+                outcome
+            } else if let Some(ticks) = a["ticks"].as_u64() {
+                for _ in 0..ticks.min(600) {
+                    play.step(0., 0., 0., false, false, false);
+                }
+                "ok".into()
+            } else {
+                play.command(epoch, &a.to_string())
+            }
+        })
         .collect();
-    let result = json!({"items":play.items(),"player":play.player(),"lock":play.package_lock(),"outcomes":outcomes});
+    let regions: Vec<_> = play
+        .take_regions()
+        .iter()
+        .map(|k| play.region(k).unwrap())
+        .collect();
+    let result = json!({"regions":regions,"items":play.items(),"player":play.player(),"lock":play.package_lock(),"outcomes":outcomes});
     play.close();
     assert_eq!(play.command(epoch, "null"), "stale");
     println!("{result}");
