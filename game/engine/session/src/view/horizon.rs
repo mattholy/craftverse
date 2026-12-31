@@ -85,8 +85,9 @@ impl Play {
         // Sample one real column per footprint. Every cap is horizontal and
         // the walls have integer coordinates even across different LODs.
         let divisions = match detail {
-            4 if c.side <= 32 => 8,
-            4 | 3 => 4,
+            4 if c.side <= 2 => 16,
+            4 => 8,
+            3 => 4,
             _ => 2,
         };
         let step = span / divisions;
