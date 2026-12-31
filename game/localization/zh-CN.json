@@ -252,7 +252,8 @@
     "copy": "创建独立副本",
     "private": "包含全部玩家的进度和公钥归属，仅用于私人迁移。",
     "public": "公开副本会移除玩家和私人状态，只附扩展来源清单。",
-    "preview": "将导出 {regions} 个地表区块、{players} 名玩家、{count} 项扩展依赖。"
+    "preview": "将导出 {regions} 个地表区块、{players} 名玩家、{count} 项扩展依赖。",
+    "backupWarning": "清除站点数据可能丢失世界、恢复点和身份。请在「管理」和「本地身份」中分别导出到站点外。"
   },
   "settings": {
     "title": "设置",

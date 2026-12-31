@@ -62,3 +62,20 @@ globalThis.addEventListener('message', (event) => {
     })(),
   )
 })
+
+// Only retire generations owned by this exact scope. OPFS, identity stores,
+// package caches and sibling deployments have independent lifetimes.
+globalThis.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const name of await globalThis.caches.keys()) {
+        if (
+          name !== current &&
+          name.startsWith(prefix) &&
+          /^[0-9a-f]{64}$/.test(name.slice(prefix.length))
+        )
+          await globalThis.caches.delete(name).catch(() => false)
+      }
+    })(),
+  )
+})

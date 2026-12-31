@@ -115,6 +115,7 @@ onUnmounted(() => {
     <button class="quiet" v-if="pick && listing === 'loaded'" @click="connect">
       {{ t('menu.attach') }}
     </button>
+    <small class="storage-warning">{{ t('menu.backupWarning') }}</small>
     <p role="alert" v-if="problem">{{ t(problem) }}</p>
     <template v-if="ready && gpu === 'missing'">
       <p>{{ t('gpu.help') }}</p>
@@ -127,6 +128,10 @@ onUnmounted(() => {
   </div>
 </template>
 <style>
+.shelf .storage-warning {
+  margin-top: 18px;
+  line-height: 1.5;
+}
 .shelf li button {
   float: right;
   margin-left: 10px;

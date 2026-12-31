@@ -119,6 +119,19 @@ test('failed update keeps the old offline shell, then save before activation', a
         await reg.update()
         return ready
       })
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    await button('本地身份').click()
+    await button('创建身份').click()
+    await page.getByLabel('昵称').fill('Keeper')
+    await page.getByLabel('本地口令').fill('cache-test-only')
+    await page.getByLabel('确认口令').fill('cache-test-only')
+    await button('保存').click()
+    await expect(page.locator('.card')).toContainText('Keeper')
+    await button('返回').click()
+    await page.evaluate(async () => {
+      await globalThis.caches.open('other-app')
+      await globalThis.caches.open('craftverse-pack-library')
+    })
     generation = 'broken'
     expect(await update()).toBe('redundant')
     await context.setOffline(true)
@@ -142,6 +155,12 @@ test('failed update keeps the old offline shell, then save before activation', a
     })
     await page.getByText('有新版本 · 保存并更新').click({ timeout: 12000 })
     await expect(page.locator('body')).toHaveAttribute('data-release', 'two', { timeout: 15000 })
+    await expect(page.getByRole('button', { name: /身份 · Keeper/ })).toBeVisible()
+    const keys = await page.evaluate(() => globalThis.caches.keys())
+    expect(keys).toContain('other-app')
+    expect(keys).toContain('craftverse-pack-library')
+    expect(keys.filter((k) => k.startsWith('craftverse-app:'))).toHaveLength(1)
+    expect(keys.some((k) => k.endsWith(hash('two')))).toBe(true)
     await page.getByText('进入', { exact: true }).click()
     await expect(page.locator('.hotbar strong')).toHaveText('灯', { timeout: 15000 })
   } finally {
