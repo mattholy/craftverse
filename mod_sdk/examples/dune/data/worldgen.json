@@ -14,6 +14,7 @@
       "priority": 5,
       "paint": {
         "top": "dune:ripple",
+        "steep": ["shoal:crust", 75],
         "plant": [
           "shoal:salt_brick",
           29

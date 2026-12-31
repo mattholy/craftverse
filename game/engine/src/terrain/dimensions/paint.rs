@@ -7,13 +7,29 @@ use std::num::NonZeroU16;
 #[serde(deny_unknown_fields)]
 pub struct Paint {
     pub top: StableId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steep: Option<(StableId, NonZeroU16)>,
     pub plant: Option<(StableId, NonZeroU16)>,
     pub ore: Option<(StableId, NonZeroU16)>,
     pub structure: Option<StableId>,
 }
 impl Paint {
+    /// Test natural gradients in world space, independent of chunk residency.
+    pub fn steep_top(&self, g: &crate::terrain::Generator, x: i64, z: i64) -> Option<&StableId> {
+        let (block, percent) = self.steep.as_ref()?;
+        let dx = g.ground_height(x.saturating_add(4), z) - g.ground_height(x.saturating_sub(4), z);
+        let dz = g.ground_height(x, z.saturating_add(4)) - g.ground_height(x, z.saturating_sub(4));
+        ((dx * dx + dz * dz) * 10000. >= (8. * f64::from(percent.get())).powi(2)).then_some(block)
+    }
+
     fn blocks(&self) -> impl Iterator<Item = &StableId> {
-        std::iter::once(&self.top).chain(self.plant.iter().chain(&self.ore).map(|(id, _)| id))
+        std::iter::once(&self.top).chain(
+            self.plant
+                .iter()
+                .chain(&self.ore)
+                .chain(&self.steep)
+                .map(|(id, _)| id),
+        )
     }
 }
 #[derive(Debug, Deserialize, Serialize)]

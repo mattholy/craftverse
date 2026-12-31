@@ -175,6 +175,30 @@ impl Generator {
             .unwrap_or((8, 8))
     }
 
+    // Slope probes need the same river and coast shaping as full columns,
+    // but never evaluate climate, a biome rule or another slope probe.
+    fn land_height(&self, x: i64, z: i64, coast: &ocean::Coast) -> (f64, Option<drainage::Bank>) {
+        let bank = coast
+            .estuary()
+            .or_else(|| self.region(x, z).map(|plan| plan.bank(x, z)));
+        let raw = self.relief(x, z, self.hills(x, z));
+        let height = match bank {
+            Some(b) if b.distance <= 0.0 => b.bed as f64,
+            Some(b) if b.distance < 600.0 => b.shape(coast.grade(raw), self.field(303, x, z, 72)),
+            _ => coast.grade(raw),
+        };
+        (height, bank)
+    }
+
+    fn ground_height(&self, x: i64, z: i64) -> f64 {
+        let coast = self.coast(x, z);
+        if coast.inland < 0. {
+            SEA_LEVEL as f64
+        } else {
+            self.land_height(x, z, &coast).0
+        }
+    }
+
     pub fn column(&self, x: i64, z: i64) -> Column {
         let coast = self.coast(x, z);
         if coast.inland < 0.0 {
@@ -192,18 +216,10 @@ impl Generator {
                 surface: Material::Gravel,
             };
         }
-        let bank = coast
-            .estuary()
-            .or_else(|| self.region(x, z).map(|plan| plan.bank(x, z)));
+        let (raw, bank) = self.land_height(x, z, &coast);
+        // Quantize only after the slope sampler has access to continuous heights.
+        let height = raw.round() as i64;
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
-        let raw = self.relief(x, z, self.hills(x, z));
-        let height = match bank {
-            Some(b) if b.distance <= 0.0 => b.bed,
-            Some(b) if b.distance < 600.0 => {
-                b.shape(coast.grade(raw), self.field(303, x, z, 72)).round() as i64
-            }
-            _ => coast.grade(raw).round() as i64,
-        };
         let climate = self.climate(
             x,
             z,

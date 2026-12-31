@@ -68,7 +68,16 @@ impl Play {
             fluid as i32,
             cover as i32,
         ];
-        if let Some(Paint { plant, ore, .. }) = paint {
+        if let Some(paint) = paint {
+            let steep = if wet.is_none() && self.instance == self.start_id {
+                paint.steep_top(&self.generator, x, z)
+            } else {
+                None
+            };
+            if let Some(id) = steep {
+                data[2] = self.materials.initial[id] as i32;
+            }
+            let Paint { plant, ore, .. } = paint;
             for (slot, rule) in [(3, plant), (4, ore)] {
                 if let Some((id, n)) = rule
                     && self
@@ -76,7 +85,9 @@ impl Play {
                         .draw(930 + slot as u64, x, z)
                         .is_multiple_of(u64::from(n.get()))
                     && (slot != 3
-                        || (wet.is_none() && ChunkPos::from(Block([x, h, z])) != self.home))
+                        || (steep.is_none()
+                            && wet.is_none()
+                            && ChunkPos::from(Block([x, h, z])) != self.home))
                 {
                     data[slot] = self.materials.initial[id] as i32;
                 }
@@ -150,6 +161,58 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn slopes_change_the_generated_cover_without_raising_the_floor() {
+        let mut s = selection();
+        let file = &mut s["packages"][1]["files"]["data/worldgen.json"];
+        let mut pack: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+        pack["biomes"][0]["paint"]["plant"][1] = json!(1);
+        *file = json!(pack.to_string());
+        let p = Play::open(42, true, false, &s.to_string()).unwrap();
+        let sampler = p.sampler();
+        let [x, z] = (0..8)
+            .find_map(|i| p.generator.range_plan(i, 0))
+            .unwrap()
+            .summit;
+        let mut seen = [false; 2];
+        for u in (x..x + 2900).filter(|v| v.rem_euclid(SIDE) == 0) {
+            let pos = ChunkPos(u.div_euclid(SIDE), z.div_euclid(SIDE));
+            if !p.fragments(pos).is_empty() {
+                continue;
+            }
+            let h = |a, b| p.generator.column(a, b).height;
+            let slope =
+                ((h(u + 4, z) - h(u - 4, z)) as f64).hypot((h(u, z + 4) - h(u, z - 4)) as f64) / 8.;
+            // The reference uses rounded voxel heights. Stay clear of the
+            // transition band when comparing against the continuous field.
+            if (slope - 0.75).abs() < 0.18 {
+                continue;
+            }
+            let steep = slope >= 0.75;
+            if seen[steep as usize] {
+                continue;
+            }
+            let col = p.column_data(sampler.as_ref(), u, z);
+            assert_eq!(i64::from(col[0]), h(u, z));
+            assert_eq!(col[3] < 0, steep);
+            let (section, local) = Block([u, h(u, z), z]).split();
+            let sections = p.sections(pos, &p.columns(pos));
+            let cell = sections[&section.0[1]].get(local).unwrap();
+            assert_eq!(
+                p.materials.entries[cell.id.index() as usize]
+                    .state
+                    .id
+                    .as_str(),
+                if steep { "shoal:crust" } else { "dune:ripple" }
+            );
+            seen[steep as usize] = true;
+            if seen == [true; 2] {
+                break;
+            }
+        }
+        assert_eq!(seen, [true; 2]);
+    }
+
+    #[test]
     fn alternate_root_can_travel_without_official_instances() {
         let mut s = selection();
         let mut p = Play::open(42, true, false, &s.to_string()).unwrap();
@@ -195,6 +258,8 @@ pub(super) mod tests {
         for (pointer, value) in [
             ("/biomes/0/paint/top", json!("dune:missing")),
             ("/biomes/0/paint/ore/1", json!(0)),
+            ("/biomes/0/paint/steep/0", json!("dune:missing")),
+            ("/biomes/0/paint/steep/1", json!(0)),
             ("/biomes/0/paint/structure", json!("dune:no")),
             ("/structures/0/parts/0/1/1", json!(70)),
             ("/structures/0/parts/0/2", json!("dune:missing")),
@@ -352,7 +417,7 @@ fn atlas_witnesses_reach_live_sections() {
         let paint = biome.paint.as_ref().unwrap();
         let pos = Block([x, y, z]).into();
         let mut h = y;
-        let expected = &paint.top;
+        let expected = paint.steep_top(&p.generator, x, z).unwrap_or(&paint.top);
         let deep = if biome.habitat == Habitat::Cave {
             while d.sample(Block([x, h, z])).unwrap().material.is_none() {
                 h -= 1;

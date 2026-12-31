@@ -202,6 +202,7 @@
       "surface": "PaleSoil",
       "vegetation": "craftverse:pale_oak",
       "paint": {
+        "steep": ["craftverse:rock", 74],
         "top": "craftverse:calcite",
         "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:rock", 19]
@@ -210,6 +211,7 @@
     {
       "id": "craftverse:snowplain",
       "paint": {
+        "steep": ["craftverse:rock", 76],
         "top": "craftverse:snow",
         "plant": ["craftverse:leaves", 61],
         "ore": ["craftverse:brick", 11],
@@ -235,6 +237,7 @@
       "variation": [500, 1000],
       "surface": "Ice",
       "paint": {
+        "steep": ["craftverse:rock", 86],
         "top": "craftverse:ice",
         "ore": ["craftverse:calcite", 19]
       }
@@ -251,6 +254,7 @@
       "surface": "Snow",
       "vegetation": "craftverse:pine",
       "paint": {
+        "steep": ["craftverse:rock", 76],
         "top": "craftverse:snow",
         "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
@@ -268,6 +272,7 @@
       "surface": "Humus",
       "vegetation": "craftverse:pine",
       "paint": {
+        "steep": ["craftverse:rock", 74],
         "top": "craftverse:soil",
         "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
@@ -346,6 +351,7 @@
       "surface": "Humus",
       "vegetation": "craftverse:pine",
       "paint": {
+        "steep": ["craftverse:rock", 74],
         "top": "craftverse:soil",
         "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
@@ -362,6 +368,7 @@
       "surface": "Grass",
       "vegetation": "craftverse:heather",
       "paint": {
+        "steep": ["craftverse:rock", 74],
         "top": "craftverse:grass",
         "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
@@ -378,6 +385,7 @@
       "surface": "Snow",
       "vegetation": "craftverse:fir",
       "paint": {
+        "steep": ["craftverse:rock", 90],
         "top": "craftverse:snow",
         "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
@@ -403,6 +411,7 @@
       "variation": [500, 1000],
       "surface": "Snow",
       "paint": {
+        "steep": ["craftverse:rock", 90],
         "top": "craftverse:snow",
         "ore": ["craftverse:slate", 19]
       }
@@ -415,6 +424,7 @@
       "variation": [0, 499],
       "surface": "Ice",
       "paint": {
+        "steep": ["craftverse:rock", 100],
         "top": "craftverse:ice",
         "ore": ["craftverse:calcite", 19]
       }
@@ -427,6 +437,7 @@
       "variation": [500, 1000],
       "surface": "Snow",
       "paint": {
+        "steep": ["craftverse:rock", 90],
         "top": "craftverse:snow",
         "ore": ["craftverse:slate", 19]
       }
