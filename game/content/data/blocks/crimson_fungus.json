@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:crimson_fungus",
+  "name": "绯红菌",
+  "definition": {
+    "model": "cross",
+    "color": [130, 57, 96],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

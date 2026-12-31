@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dark_oak_sapling",
+  "name": "深色橡树树苗",
+  "definition": {
+    "model": "cross",
+    "color": [86, 57, 35],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

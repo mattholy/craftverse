@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:birch_sapling",
+  "name": "白桦树苗",
+  "definition": {
+    "model": "cross",
+    "color": [214, 197, 138],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

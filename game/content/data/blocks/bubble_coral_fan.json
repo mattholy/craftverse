@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:bubble_coral_fan",
+  "name": "气泡珊瑚扇",
+  "definition": {
+    "model": "cross",
+    "color": [177, 89, 118],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

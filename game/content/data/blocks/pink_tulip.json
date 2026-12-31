@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pink_tulip",
+  "name": "粉红色郁金香",
+  "definition": {
+    "model": "cross",
+    "color": [234, 138, 168],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

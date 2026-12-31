@@ -39,7 +39,7 @@ layers 指定 top、fill、base 和 liquid 的方块 ID，depth 为地表向下�
 
 ## 附加包回归
 
-仓库样例 examples/bay 在独立目录声明 bay:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:brick 分别存储。
+仓库样例 examples/bay 在独立目录声明 bay:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:bricks 分别存储。
 
 在仓库根目录运行以下命令。配置只用于受信样例，正式构建不带测试配置。
 

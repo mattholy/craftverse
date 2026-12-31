@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:nether_brick_slab",
+  "name": "下界砖台阶",
+  "definition": {
+    "model": "slab",
+    "color": [86, 47, 55],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

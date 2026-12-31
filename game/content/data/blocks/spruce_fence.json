@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:spruce_fence",
+  "name": "云杉木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [118, 80, 43],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

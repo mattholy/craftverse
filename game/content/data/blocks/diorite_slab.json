@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:diorite_slab",
+  "name": "闪长岩台阶",
+  "definition": {
+    "model": "slab",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

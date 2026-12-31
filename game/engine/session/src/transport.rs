@@ -177,8 +177,8 @@ mod tests {
                 (vec!["shoal:salt", "shoal:salt"], "shoal:salt_brick")
             } else {
                 (
-                    vec!["craftverse:soil", "craftverse:cedar"],
-                    "craftverse:brick",
+                    vec!["craftverse:dirt", "craftverse:spruce_log"],
+                    "craftverse:bricks",
                 )
             };
             let t = p.sim.cycles.get_mut(&p.instance).unwrap();

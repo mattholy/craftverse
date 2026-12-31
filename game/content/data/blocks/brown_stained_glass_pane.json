@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:brown_stained_glass_pane",
+  "name": "棕色染色玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [120, 85, 52],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

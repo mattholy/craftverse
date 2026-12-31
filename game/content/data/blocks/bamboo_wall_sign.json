@@ -1,0 +1,40 @@
+{
+  "id": "craftverse:bamboo_wall_sign",
+  "name": "墙上的竹告示牌",
+  "definition": {
+    "model": "elements",
+    "color": [195, 183, 89],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 3, 0, 16, 14, 2]]
+  }
+}

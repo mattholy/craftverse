@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:light_gray_candle_cake",
+  "name": "插上淡灰色蜡烛的蛋糕",
+  "definition": {
+    "model": "elements",
+    "color": [157, 157, 151],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 8, 15]]
+  }
+}

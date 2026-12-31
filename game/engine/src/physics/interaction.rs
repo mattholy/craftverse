@@ -79,20 +79,20 @@ impl Actor {
             Action::Dig(b) if b == hit.block => (b, None),
             Action::Dig(_) => return Err(Rejection::WrongTarget),
             Action::Place(b, v) => {
-                if hit.normal == [0; 3]
-                    || (0..3).any(|i| hit.block.0[i].checked_add(hit.normal[i]) != Some(b.0[i]))
+                let merge = b == hit.block
+                    && world
+                        .get(b)
+                        .map_err(read_error)?
+                        .is_some_and(|old| shapes.merges(old, v, hit.normal[1]));
+                if !merge
+                    && (hit.normal == [0; 3]
+                        || (0..3)
+                            .any(|i| hit.block.0[i].checked_add(hit.normal[i]) != Some(b.0[i])))
                 {
                     return Err(Rejection::WrongTarget);
                 }
-                if world.get(b).map_err(read_error)?.is_some() {
+                if !merge && world.get(b).map_err(read_error)?.is_some() {
                     return Err(Rejection::Occupied);
-                }
-                if shapes
-                    .shape(v)
-                    .bounds(b)
-                    .is_some_and(|bounds| self.body.intersects(bounds))
-                {
-                    return Err(Rejection::Overlap);
                 }
                 (b, Some(v))
             }
@@ -111,13 +111,32 @@ impl Actor {
             if world.get(b).map_err(read_error)?.is_some() == v.is_some() {
                 return Err(Rejection::Occupied);
             }
-            if let Some(v) = v
-                && shapes
-                    .shape(v)
-                    .bounds(b)
-                    .is_some_and(|a| self.body.intersects(a))
-            {
-                return Err(Rejection::Overlap);
+        }
+        // A changed neighbour can extend a fence rail or turn a stair under the actor.
+        let after = |p| {
+            if p == edit.0 {
+                edit.1
+            } else if let Some((_, cell)) = link.filter(|(at, _)| *at == p) {
+                cell
+            } else {
+                world.get(p).ok().flatten()
+            }
+        };
+        for (b, _) in std::iter::once(edit).chain(link) {
+            let [x, y, z] = b.0;
+            for [dx, _, dz] in std::iter::once([0; 3]).chain(super::model::SIDES) {
+                let (Some(x), Some(z)) = (x.checked_add(dx), z.checked_add(dz)) else {
+                    continue;
+                };
+                let at = Block([x, y, z]);
+                if let Some(v) = after(at)
+                    && shapes
+                        .resolve(at, v, true, after)
+                        .bounds(at)
+                        .any(|a| self.body.intersects(a))
+                {
+                    return Err(Rejection::Overlap);
+                }
             }
         }
         world

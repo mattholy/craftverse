@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cave_vines_plant",
+  "name": "洞穴藤蔓植株",
+  "definition": {
+    "model": "cross",
+    "color": [119, 148, 73],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "craftverse:lantern",
+  "name": "灯笼",
+  "definition": {
+    "model": "elements",
+    "color": [238, 198, 117],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ],
+    "elements": [
+      [5, 0, 5, 11, 7, 11],
+      [6, 7, 6, 10, 9, 10]
+    ]
+  }
+}

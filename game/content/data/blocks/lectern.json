@@ -1,0 +1,22 @@
+{
+  "id": "craftverse:lectern",
+  "name": "讲台",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [0, 0, 0, 16, 2, 16],
+      [4, 2, 4, 12, 12, 12],
+      [0, 12, 0, 16, 15, 16]
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:mossy_cobblestone_wall",
+  "name": "苔石墙",
+  "definition": {
+    "model": "wall",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

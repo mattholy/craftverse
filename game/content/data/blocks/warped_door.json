@@ -1,0 +1,40 @@
+{
+  "id": "craftverse:warped_door",
+  "name": "诡异木门",
+  "definition": {
+    "model": "elements",
+    "color": [38, 118, 115],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 16, 3]]
+  }
+}

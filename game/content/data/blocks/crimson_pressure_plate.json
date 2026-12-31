@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:crimson_pressure_plate",
+  "name": "绯红木压力板",
+  "definition": {
+    "model": "elements",
+    "color": [130, 57, 96],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 1, 15]]
+  }
+}

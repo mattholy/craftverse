@@ -117,7 +117,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await page.locator('.personal-tab').click()
   await expect(pack).toHaveAttribute('data-panel', 'craftverse:backpack')
   expect(await columns()).toBe(9)
-  await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/雪松木 × 12/)
+  await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/云杉原木 × 12/)
   await expect(help).toHaveCount(0)
   await exit(page)
 })

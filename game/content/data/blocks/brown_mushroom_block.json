@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:brown_mushroom_block",
+  "name": "棕色蘑菇方块",
+  "definition": {
+    "model": "cube",
+    "color": [120, 85, 52],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

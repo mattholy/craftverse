@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:brown_candle_cake",
+  "name": "插上棕色蜡烛的蛋糕",
+  "definition": {
+    "model": "elements",
+    "color": [120, 85, 52],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 8, 15]]
+  }
+}

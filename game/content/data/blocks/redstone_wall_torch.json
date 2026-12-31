@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:redstone_wall_torch",
+  "name": "墙上的红石火把",
+  "definition": {
+    "model": "elements",
+    "color": [189, 48, 33],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 10, 9]]
+  }
+}

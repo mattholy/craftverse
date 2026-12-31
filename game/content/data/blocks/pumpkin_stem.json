@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pumpkin_stem",
+  "name": "南瓜茎",
+  "definition": {
+    "model": "cross",
+    "color": [119, 148, 73],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

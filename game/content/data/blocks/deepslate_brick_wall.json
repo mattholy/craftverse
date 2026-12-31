@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:deepslate_brick_wall",
+  "name": "深板岩砖墙",
+  "definition": {
+    "model": "wall",
+    "color": [75, 75, 83],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

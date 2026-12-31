@@ -1,6 +1,6 @@
 //! Finite authored states. Saved values use named properties, never row numbers.
 use super::{Brightness, Facing, Palette, RuntimeId, Slot, StableId, valid_name};
-use crate::physics::Shape;
+use crate::physics::{Part, Parts, Shape};
 use serde::{Deserialize, Deserializer, Serialize, de};
 use std::collections::BTreeMap;
 
@@ -8,6 +8,14 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "lowercase")]
 pub enum Model {
     Cube,
+    Slab,
+    Stairs,
+    Fence,
+    Wall,
+    Pane,
+    Gate,
+    Elements,
+    Cross,
 }
 
 /// Queues draw in declaration order, independent of collision.
@@ -113,6 +121,8 @@ enum Collision {
 struct Definition {
     #[serde(deserialize_with = "token")]
     model: Model,
+    #[serde(default, deserialize_with = "elements")]
+    elements: Option<Parts>,
     color: [u8; 3],
     #[serde(deserialize_with = "token")]
     queue: MaterialQueue,
@@ -151,11 +161,18 @@ fn rows<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<Properties, Brightne
 #[serde(try_from = "Definition")]
 pub struct BlockDefinition {
     pub model: Model,
+    elements: Parts,
     pub color: [u8; 3],
     pub queue: MaterialQueue,
     pub collision: Shape,
     pub initial: Properties,
     states: BTreeMap<Properties, Brightness>,
+}
+
+fn elements<'de, D: Deserializer<'de>>(de: D) -> Result<Option<Parts>, D::Error> {
+    Parts::checked(&Vec::<Part>::deserialize(de)?)
+        .map(Some)
+        .ok_or_else(|| de::Error::custom("invalid elements"))
 }
 
 impl TryFrom<Definition> for BlockDefinition {
@@ -172,7 +189,34 @@ impl TryFrom<Definition> for BlockDefinition {
         if !states.contains_key(&raw.initial) {
             return Err("initial state is not declared");
         }
+        let elements = match (raw.model, raw.elements) {
+            (Model::Elements, Some(parts)) => parts,
+            (Model::Elements, None) => return Err("missing elements"),
+            (_, None) => Parts::default(),
+            _ => return Err("unexpected elements"),
+        };
+        for props in states.keys() {
+            let require = |key: &str, allowed: &[&str]| {
+                props
+                    .get(key)
+                    .is_some_and(|s| allowed.contains(&s.as_str()))
+                    && allowed.iter().all(|&s| {
+                        let mut other = props.clone();
+                        other.insert(key.into(), s.into());
+                        states.contains_key(&other)
+                    })
+            };
+            if (raw.model == Model::Slab && !require("type", &["bottom", "top", "double"]))
+                || (raw.model == Model::Stairs && !require("half", &["bottom", "top"]))
+                || ((matches!(raw.model, Model::Gate | Model::Stairs)
+                    || (raw.model == Model::Elements && props.contains_key("facing")))
+                    && !require("facing", &["north", "east", "south", "west"]))
+            {
+                return Err("incomplete model states");
+            }
+        }
         Ok(Self {
+            elements,
             model: raw.model,
             color: raw.color,
             queue: raw.queue,
@@ -187,6 +231,30 @@ impl TryFrom<Definition> for BlockDefinition {
 }
 
 impl BlockDefinition {
+    /// Called with a state validated by this definition.
+    pub fn geometry(&self, props: &Properties) -> Shape {
+        let facing = || match props.get("facing").map(String::as_str) {
+            Some("east") => 1,
+            Some("south") => 2,
+            Some("west") => 3,
+            _ => 0,
+        };
+        match self.model {
+            Model::Cube => Shape::Full,
+            Model::Slab => match props["type"].as_str() {
+                "bottom" => Shape::LowerSlab,
+                "top" => Shape::UpperSlab,
+                _ => Shape::Full,
+            },
+            Model::Stairs => Shape::Stairs(facing(), props["half"] == "top"),
+            Model::Fence => Shape::Fence,
+            Model::Wall => Shape::Wall,
+            Model::Pane => Shape::Pane,
+            Model::Gate => Shape::Gate(facing()),
+            Model::Cross => Shape::Cross,
+            Model::Elements => Shape::Boxes(self.elements.rotated(facing())),
+        }
+    }
     pub fn states(&self) -> &BTreeMap<Properties, Brightness> {
         &self.states
     }

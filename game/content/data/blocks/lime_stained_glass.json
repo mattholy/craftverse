@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:lime_stained_glass",
+  "name": "黄绿色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [134, 187, 47],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

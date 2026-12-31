@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:nether_wart",
+  "name": "下界疣",
+  "definition": {
+    "model": "cross",
+    "color": [86, 47, 55],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

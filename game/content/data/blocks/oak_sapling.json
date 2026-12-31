@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oak_sapling",
+  "name": "橡树树苗",
+  "definition": {
+    "model": "cross",
+    "color": [174, 136, 80],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

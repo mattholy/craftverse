@@ -1,0 +1,39 @@
+{
+  "id": "craftverse:oak_fence_gate",
+  "name": "橡木栅栏门",
+  "definition": {
+    "model": "gate",
+    "color": [174, 136, 80],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

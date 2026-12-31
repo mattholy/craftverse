@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:copper_trapdoor",
+  "name": "铜活板门",
+  "definition": {
+    "model": "elements",
+    "color": [183, 107, 78],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

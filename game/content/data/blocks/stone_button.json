@@ -2,16 +2,17 @@
   "id": "craftverse:stone_button",
   "name": "石头按钮",
   "definition": {
-    "model": "cube",
+    "model": "elements",
     "color": [140, 140, 140],
     "queue": "cutout",
-    "collision": "full",
+    "collision": "empty",
     "initial": {},
     "states": [
       {
         "properties": {},
         "brightness": 0
       }
-    ]
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
   }
 }

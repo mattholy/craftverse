@@ -43,7 +43,7 @@ pub fn replay(output: &mut String) {
     let combined = both.workshop();
     assert!(solo.station("craftverse:kiln").is_none());
     let mut cross = [
-        stack("craftverse:soil", 1),
+        stack("craftverse:dirt", 1),
         None,
         None,
         stack("craftverse:sand", 1),

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:magenta_stained_glass_pane",
+  "name": "品红色染色玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [180, 84, 173],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

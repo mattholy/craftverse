@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:waxed_copper_golem_statue",
+  "name": "涂蜡的铜傀儡像",
+  "definition": {
+    "model": "cube",
+    "color": [183, 107, 78],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

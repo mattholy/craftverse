@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pale_oak_fence",
+  "name": "苍白橡木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [221, 216, 198],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:tall_grass",
+  "name": "高草丛",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:end_portal_frame",
+  "name": "末地传送门框架",
+  "definition": {
+    "model": "cube",
+    "color": [98, 62, 72],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

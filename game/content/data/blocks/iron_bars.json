@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:iron_bars",
+  "name": "铁栏杆",
+  "definition": {
+    "model": "pane",
+    "color": [200, 196, 192],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

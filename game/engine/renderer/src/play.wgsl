@@ -26,7 +26,21 @@ struct View {
     var origin = block.xyz;
     var extent = span;
     var color = tint;
-    if block.w < 0. {
+    let model = u32(max(block.w,0.)) >> 14u;
+    if model > 0u {
+        group_id &= 2047;
+        if model==17u {
+            if id>=12u {return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1);}
+            face=5u;
+        } else {
+            let size=vec3f(span,f32(model)/16.);
+            let axis=id/6u;
+            let positive=view.eye.xyz[axis]>=origin[axis]+size[axis]*0.5;
+            face=axis*2u+select(1u,0u,positive);
+            if positive {origin[axis]+=size[axis]-1.;}
+            extent=array(size.yz,size.xz,size.xy)[axis];
+        }
+    } else if block.w < 0. {
         let code = u32(-1.-block.w);
         group_id = i32(code & 2047u);
         let depthCode = code >> 11u;
@@ -43,11 +57,16 @@ struct View {
     }
     var layer = (group_id - 1) * 3 + select(0, i32(face) - 1, face / 2u == 1u);
     let corner = array(0u,1u,3u,0u,3u,2u)[id%6u];
-    let uv = extent * vec2f(f32(corner & 1u),f32(corner >> 1u));
+    var uv = extent * vec2f(f32(corner & 1u),f32(corner >> 1u));
     let side = 1.-f32(face & 1u);
     let axis = face/2u;
     let n = array(vec3f(1,0,0),vec3f(0,1,0),vec3f(0,0,1))[axis]*(side*2.-1.);
-    let offset = array(vec3f(side,uv),vec3f(uv.x,side,uv.y),vec3f(uv,side))[axis];
+    var offset = array(vec3f(side,uv),vec3f(uv.x,side,uv.y),vec3f(uv,side))[axis];
+    if model==17u {
+        offset.z=select(uv.x,1.-uv.x,id>=6u);
+    } else if model>0u {
+        uv+=fract(array(origin.yz,origin.xz,origin.xy)[axis]);
+    }
     var d = (origin - view.eye.xyz) + offset;
     let r = view.rotation;
     let forward = dot(d.xz, r.xy);
@@ -75,6 +94,7 @@ struct View {
         // Wrap within the tile, retaining the continuous derivatives at voxel seams.
         let cellUV = vec2f(f32(in.layer & 3), f32((in.layer >> 2u) & 3));
         let texel = textureSampleGrad(tiles, tile_sampler, (cellUV+fract(in.uv))*.25, in.layer >> 4u, gx*.25, gy*.25);
+        if texel.a<0.1 {discard;}
         base *= mix(vec3f(0.15,0.25,0.12),texel.rgb,texel.a);
     }
     let range = length(in.point);

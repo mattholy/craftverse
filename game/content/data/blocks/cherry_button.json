@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:cherry_button",
+  "name": "樱花木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [227, 173, 172],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

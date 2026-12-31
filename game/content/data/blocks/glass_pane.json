@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:glass_pane",
+  "name": "玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:green_stained_glass_pane",
+  "name": "绿色染色玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [83, 132, 47],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

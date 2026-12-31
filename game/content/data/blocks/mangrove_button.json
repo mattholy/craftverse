@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:mangrove_button",
+  "name": "红树木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [122, 64, 55],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

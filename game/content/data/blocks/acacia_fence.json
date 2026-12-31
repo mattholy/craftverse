@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:acacia_fence",
+  "name": "金合欢木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [172, 93, 62],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:structure_void",
+  "name": "结构空位",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

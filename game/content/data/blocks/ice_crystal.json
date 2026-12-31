@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:ice_crystal",
+  "name": "冰晶",
+  "definition": {
+    "model": "cross",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

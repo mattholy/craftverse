@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:lily_pad",
+  "name": "睡莲",
+  "definition": {
+    "model": "elements",
+    "color": [177, 89, 118],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}

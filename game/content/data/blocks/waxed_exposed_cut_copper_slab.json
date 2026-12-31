@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:waxed_exposed_cut_copper_slab",
+  "name": "涂蜡的斑驳切制铜台阶",
+  "definition": {
+    "model": "slab",
+    "color": [151, 114, 92],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

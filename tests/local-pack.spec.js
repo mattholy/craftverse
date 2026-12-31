@@ -25,7 +25,7 @@ test('local menu and inventory use the pack including non-placeable items', asyn
   await textured(page.getByRole('button', { name: '保存', exact: true }), 'borderImageSource')
   await simulateLock(page)
   const canvas = await start(page)
-  await expect(canvas).toHaveAttribute('data-tiles', '365')
+  await expect(canvas).toHaveAttribute('data-tiles', '1308')
   await textured(page.locator('.hotbar'))
   await textured(page.locator('.hotbar .cube').first())
   await textured(page.locator('.reticle'))
@@ -36,6 +36,14 @@ test('local menu and inventory use the pack including non-placeable items', asyn
   await textured(page.locator('.choices i').first())
   await expect(page.locator('.choices button')).toHaveCount(45)
   await expect(page.locator('.choices button').first()).toHaveAccessibleName('橡木原木')
+  // Four shapes use the very same planks texture. Compare in the page without recording images.
+  const distinct = await page.locator('.choices i').evaluateAll((icons) => {
+    const previews = icons
+      .slice(4, 8)
+      .map((icon) => globalThis.getComputedStyle(icon).backgroundImage)
+    return new Set(previews.filter((image) => image.includes('data:image/png'))).size
+  })
+  expect(distinct).toBe(4)
   await page.locator('.choices button').first().click()
   await page.locator('.quickbar button').nth(4).click()
   await expect(page.locator('.quickbar button').nth(4)).toHaveAccessibleName('橡木原木')
@@ -43,7 +51,7 @@ test('local menu and inventory use the pack including non-placeable items', asyn
   await page.locator('.search-tab').click()
   await textured(page.locator('.finder'))
   await page.getByRole('textbox').fill('craftverse:yellow_wool')
-  const wool = page.locator('.choices button')
+  const wool = page.locator('.choices').getByRole('button', { name: '黄色羊毛', exact: true })
   await expect(wool).toHaveAccessibleName('黄色羊毛')
   await textured(wool.locator('i'))
   await wool.press('2')

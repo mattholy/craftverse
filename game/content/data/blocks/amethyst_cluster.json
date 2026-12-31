@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:amethyst_cluster",
+  "name": "紫水晶簇",
+  "definition": {
+    "model": "cross",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

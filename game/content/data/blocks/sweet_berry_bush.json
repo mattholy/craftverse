@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:sweet_berry_bush",
+  "name": "甜浆果丛",
+  "definition": {
+    "model": "cross",
+    "color": [119, 148, 73],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

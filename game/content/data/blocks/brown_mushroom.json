@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:brown_mushroom",
+  "name": "棕色蘑菇",
+  "definition": {
+    "model": "cross",
+    "color": [120, 85, 52],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

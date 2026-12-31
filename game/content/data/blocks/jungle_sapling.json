@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:jungle_sapling",
+  "name": "丛林树苗",
+  "definition": {
+    "model": "cross",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:twisting_vines",
+  "name": "缠怨藤",
+  "definition": {
+    "model": "cross",
+    "color": [98, 62, 72],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

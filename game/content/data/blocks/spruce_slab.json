@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:spruce_slab",
+  "name": "云杉木台阶",
+  "definition": {
+    "model": "slab",
+    "color": [118, 80, 43],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

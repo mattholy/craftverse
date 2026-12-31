@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:beacon",
+  "name": "信标",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ]
+  }
+}

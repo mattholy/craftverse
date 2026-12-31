@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:cherry_trapdoor",
+  "name": "樱花木活板门",
+  "definition": {
+    "model": "elements",
+    "color": [227, 173, 172],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

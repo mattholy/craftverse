@@ -1,0 +1,21 @@
+{
+  "id": "craftverse:weathered_copper_lantern",
+  "name": "锈蚀的铜灯笼",
+  "definition": {
+    "model": "elements",
+    "color": [112, 147, 118],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ],
+    "elements": [
+      [5, 0, 5, 11, 7, 11],
+      [6, 7, 6, 10, 9, 10]
+    ]
+  }
+}

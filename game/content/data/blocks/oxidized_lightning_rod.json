@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oxidized_lightning_rod",
+  "name": "氧化的避雷针",
+  "definition": {
+    "model": "cube",
+    "color": [72, 157, 135],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

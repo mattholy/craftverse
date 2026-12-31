@@ -102,7 +102,7 @@ mod tests {
     fn per_root_restrictions_do_not_elevate_host_grants() {
         for (mut p, item, allow) in [
             (other(), "shoal:key", true),
-            (Play::new(42, true), "craftverse:rock", false),
+            (Play::new(42, true), "craftverse:stone", false),
         ] {
             assert!(p.bind_world("local:rules"));
             assert_eq!(mode(&mut p, "hardcore"), "rejected");

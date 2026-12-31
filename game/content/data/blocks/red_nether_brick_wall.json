@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:red_nether_brick_wall",
+  "name": "红色下界砖墙",
+  "definition": {
+    "model": "wall",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

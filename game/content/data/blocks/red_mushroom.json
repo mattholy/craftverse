@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:red_mushroom",
+  "name": "红色蘑菇",
+  "definition": {
+    "model": "cross",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:moss_carpet",
+  "name": "覆地苔藓",
+  "definition": {
+    "model": "elements",
+    "color": [134, 104, 71],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}

@@ -32,5 +32,48 @@
     "invalid",
     "/definition/initial",
     { "a": "a", "b": "a", "c": "a", "d": "a", "e": "a", "f": "a", "g": "a", "h": "a", "i": "a" }
+  ],
+  ["invalid", "/definition/model", "slab"],
+  ["invalid", "/definition/model", "stairs"],
+  ["invalid", "/definition/model", "gate"],
+  ["invalid", "/definition/model", "elements"],
+  [
+    "invalid",
+    "/definition",
+    {
+      "model": "elements",
+      "elements": [[1, 0, 0, 1, 4, 3]],
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "invalid",
+    "/definition",
+    {
+      "model": "elements",
+      "elements": [[0, 0, 0, 17, 8, 4]],
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "valid",
+    "/definition",
+    {
+      "model": "elements",
+      "elements": [[0, 0, 0, 16, 8, 16]],
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
   ]
 ]

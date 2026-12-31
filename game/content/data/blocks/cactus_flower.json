@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cactus_flower",
+  "name": "仙人掌花",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

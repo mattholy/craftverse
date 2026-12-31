@@ -171,7 +171,7 @@ mod tests {
         let mut p = Play::new(42, false);
         p.bind_world("local:land");
         p.items.backpack =
-            serde_json::from_str(r#"[{"item":"craftverse:soil","count":2}]"#).unwrap();
+            serde_json::from_str(r#"[{"item":"craftverse:dirt","count":2}]"#).unwrap();
         lethal_fall(&mut p);
         let [x, y, z] = p.spawn_point.0;
         let liquid = Some(p.voxel(p.materials.liquid));
@@ -210,7 +210,7 @@ mod tests {
 #[test]
 fn island_void_death_reloads_and_recovers_stacks_only_once() {
     let mut p = Play::new(42, false);
-    p.items.backpack = serde_json::from_str(r#"[{"item":"craftverse:rock","count":3}]"#).unwrap();
+    p.items.backpack = serde_json::from_str(r#"[{"item":"craftverse:stone","count":3}]"#).unwrap();
     let sky = r#"{"travel":"craftverse:beyond"}"#;
     assert_eq!(p.command(p.epoch(), sky), "ok");
     let bottom = p.bounds.heights().start;

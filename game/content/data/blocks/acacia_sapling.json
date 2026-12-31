@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:acacia_sapling",
+  "name": "金合欢树苗",
+  "definition": {
+    "model": "cross",
+    "color": [172, 93, 62],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

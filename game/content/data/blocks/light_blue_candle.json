@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:light_blue_candle",
+  "name": "淡蓝色蜡烛",
+  "definition": {
+    "model": "elements",
+    "color": [83, 169, 208],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 6, 9]]
+  }
+}

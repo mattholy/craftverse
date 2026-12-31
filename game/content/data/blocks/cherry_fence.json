@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cherry_fence",
+  "name": "樱花木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [227, 173, 172],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

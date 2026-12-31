@@ -27,7 +27,9 @@
 2. 在仓库根目录运行 `pnpm resources`，按映射生成 `blockstates/`、`models/block/`、`items/`、`models/item/`、`textures/block/`、`textures/item/` 和 `textures/gui/sprites/`。脚本只复制引用到的 PNG 及其同名 `.mcmeta`，逐文件核对 SHA-256。源包只读。
 3. `pnpm dev` 和 `pnpm preview` 首次启动时可自动生成缺失的基础包，以后直接读取 `default/`。使用 localhost 或 127.0.0.1 访问。修改映射后执行 `pnpm resources` 再重启服务，这会覆盖映射指定的目标文件。设置 `CV_LOCAL_PACK=0` 可验证无本地材质的行为。运行 `pnpm build` 后可用 `CV_TEST_LOCAL_PACK=1 pnpm exec playwright test --workers=1` 单独测试本地资源，关闭截图与追踪。
 
-方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:rock` 使用 `stone.png`，在包内命名为 `block/rock.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。渲染器仍按三面立方体和每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 1024 组。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
+当前方块目录对应 Java 版主表的 1,311 个 ID，未合并基岩版附表。创造目录按放置物品列出，空气、流体状态和部分依附方块没有独立物品。楼梯转角、台阶拼合和栅栏连接见[组合方块模型](../../mod_sdk/README.md#组合方块模型)。部分装饰和机关使用简化形状。注册条目不代表已实现全部状态、开关逻辑和生存掉落。
+
+方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:stone` 使用 `stone.png`，在包内命名为 `block/stone.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。模型由包内方块定义决定，侧、顶、底三面按每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 1365 组。空气类条目使用空映射。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
 
 物品优先使用独立图标，其余引用放置方块的模型。[创造分类](ui/creative.json) 按可放置物品 ID 排列，全部和搜索页直接读取当前宿主的目录。草顶、树叶和水的固定颜色由映射中的 `tints` 在预览时应用，PNG 字节不变。GUI 映射包括创造面板、分类标签、滚动条、菜单按钮、物品槽、快捷栏、选中框、准星与状态图标。映射不改玩法 ID、物品目录和存档。
 

@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:end_rod",
+  "name": "末地烛",
+  "definition": {
+    "model": "elements",
+    "color": [238, 198, 117],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 16, 9]]
+  }
+}

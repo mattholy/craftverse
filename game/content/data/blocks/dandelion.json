@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dandelion",
+  "name": "蒲公英",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

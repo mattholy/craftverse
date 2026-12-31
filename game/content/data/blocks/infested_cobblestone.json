@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:infested_cobblestone",
+  "name": "虫蚀圆石",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

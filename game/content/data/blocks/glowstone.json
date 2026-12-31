@@ -3,13 +3,47 @@
   "name": "荧石",
   "definition": {
     "model": "cube",
-    "color": [238, 198, 117],
+    "color": [255, 220, 101],
     "queue": "opaque",
     "collision": "full",
-    "initial": {},
+    "initial": {
+      "facing": "up"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "facing": "up"
+        },
+        "brightness": 15
+      },
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 15
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 15
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 15
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 15
+      },
+      {
+        "properties": {
+          "facing": "down"
+        },
         "brightness": 15
       }
     ]

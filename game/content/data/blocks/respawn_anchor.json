@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:respawn_anchor",
+  "name": "重生锚",
+  "definition": {
+    "model": "cube",
+    "color": [98, 62, 72],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:waxed_oxidized_cut_copper_slab",
+  "name": "涂蜡的氧化切制铜台阶",
+  "definition": {
+    "model": "slab",
+    "color": [72, 157, 135],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

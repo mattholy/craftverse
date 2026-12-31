@@ -1,11 +1,11 @@
 {
   "id": "craftverse:wheat",
-  "name": "小麦",
+  "name": "小麦植株",
   "definition": {
-    "model": "cube",
+    "model": "cross",
     "color": [151, 180, 47],
-    "queue": "opaque",
-    "collision": "full",
+    "queue": "cutout",
+    "collision": "empty",
     "initial": {
       "age": "0"
     },

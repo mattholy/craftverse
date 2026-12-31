@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:tuff_brick_wall",
+  "name": "凝灰岩砖墙",
+  "definition": {
+    "model": "wall",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

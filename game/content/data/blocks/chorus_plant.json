@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:chorus_plant",
+  "name": "紫颂植株",
+  "definition": {
+    "model": "cube",
+    "color": [98, 62, 72],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

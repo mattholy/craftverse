@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:powered_rail",
+  "name": "动力铁轨",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}

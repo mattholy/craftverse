@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:mangrove_propagule",
+  "name": "红树胎生苗",
+  "definition": {
+    "model": "cube",
+    "color": [122, 64, 55],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

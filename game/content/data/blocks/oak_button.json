@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:oak_button",
+  "name": "橡木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [174, 136, 80],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

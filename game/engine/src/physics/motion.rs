@@ -1,4 +1,4 @@
-use super::{Aabb, Error, Shape, Space, UNIT};
+use super::{Aabb, Error, Space, UNIT};
 use crate::world::WorldError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,17 +99,19 @@ impl Space<'_> {
             }
             let mut first = None;
             body.sweep_bounds(delta).visit(|b| {
-                let obstacle = match self.obstacle(b) {
-                    Ok(shape) => shape,
+                let mut consider = |_, wall| {
+                    if let Some(hit) = impact(body, wall, delta)
+                        && first.is_none_or(|old| hit.precedes(old))
+                    {
+                        first = Some(hit)
+                    }
+                };
+                match self.obstacles(b, &mut consider) {
+                    Ok(()) => (),
                     Err(WorldError::OutOfBounds(_) | WorldError::WrongPhase(..)) => {
-                        Shape::Full.bounds(b)
+                        consider(b, Aabb::new(b, [0; 3], [super::UNIT; 3])?)
                     }
                     Err(e) => return Err(Error::World(e)),
-                };
-                if let Some(hit) = obstacle.and_then(|wall| impact(body, wall, delta))
-                    && first.is_none_or(|old| hit.precedes(old))
-                {
-                    first = Some(hit);
                 }
                 Ok(())
             })?;

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:exposed_copper_bars",
+  "name": "斑驳的铜栏杆",
+  "definition": {
+    "model": "pane",
+    "color": [151, 114, 92],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

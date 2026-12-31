@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:black_carpet",
+  "name": "黑色地毯",
+  "definition": {
+    "model": "elements",
+    "color": [34, 37, 43],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}

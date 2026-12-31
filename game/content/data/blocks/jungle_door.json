@@ -1,0 +1,40 @@
+{
+  "id": "craftverse:jungle_door",
+  "name": "丛林木门",
+  "definition": {
+    "model": "elements",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 16, 3]]
+  }
+}

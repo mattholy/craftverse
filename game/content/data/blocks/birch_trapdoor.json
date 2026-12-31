@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:birch_trapdoor",
+  "name": "白桦木活板门",
+  "definition": {
+    "model": "elements",
+    "color": [214, 197, 138],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

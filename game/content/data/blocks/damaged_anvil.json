@@ -1,0 +1,22 @@
+{
+  "id": "craftverse:damaged_anvil",
+  "name": "损坏的铁砧",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [2, 0, 2, 14, 4, 14],
+      [4, 4, 6, 12, 10, 10],
+      [0, 10, 2, 16, 16, 14]
+    ]
+  }
+}

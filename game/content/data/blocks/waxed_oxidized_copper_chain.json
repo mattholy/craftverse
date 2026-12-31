@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:waxed_oxidized_copper_chain",
+  "name": "涂蜡的氧化铜链",
+  "definition": {
+    "model": "elements",
+    "color": [72, 157, 135],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 16, 9]]
+  }
+}

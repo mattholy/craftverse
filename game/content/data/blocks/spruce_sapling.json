@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:spruce_sapling",
+  "name": "云杉树苗",
+  "definition": {
+    "model": "cross",
+    "color": [118, 80, 43],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

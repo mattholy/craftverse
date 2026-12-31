@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:sticky_piston",
+  "name": "黏性活塞",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

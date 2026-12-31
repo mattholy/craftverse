@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:poplar_trapdoor",
+  "name": "杨木活板门",
+  "definition": {
+    "model": "elements",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

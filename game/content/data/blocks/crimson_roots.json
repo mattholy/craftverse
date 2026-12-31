@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:crimson_roots",
+  "name": "绯红菌索",
+  "definition": {
+    "model": "cross",
+    "color": [130, 57, 96],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

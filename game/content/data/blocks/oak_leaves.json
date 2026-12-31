@@ -3,13 +3,47 @@
   "name": "橡树树叶",
   "definition": {
     "model": "cube",
-    "color": [91, 144, 67],
+    "color": [50, 130, 87],
     "queue": "cutout",
     "collision": "full",
-    "initial": {},
+    "initial": {
+      "facing": "up"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "facing": "up"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "down"
+        },
         "brightness": 0
       }
     ]

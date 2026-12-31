@@ -24,9 +24,10 @@ pub fn workload() -> Vec<u32> {
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
-fn vertex_count(key: Key) -> u32 {
+fn vertex_count(key: Key, patches: &[Patch]) -> u32 {
     match key {
         Key::Far(_) | Key::Horizon(..) => 18,
+        Key::Near(_) if patches.iter().any(|p| p[3] >= 16384.) => 18,
         Key::Near(_) | Key::Dynamic => 6,
     }
 }
@@ -49,7 +50,7 @@ pub struct Scene {
     bindings: BindGroup,
     play_tiles: Option<BindGroup>,
     blocks: Option<Buffer>,
-    parts: BTreeMap<Key, (Buffer, u32)>,
+    parts: BTreeMap<Key, (Buffer, u32, u32)>,
     visible: Vec<Key>,
     path: u32,
     pool: Vec<Buffer>,
@@ -247,7 +248,7 @@ impl Scene {
         let Ok(names) = serde_json::from_str::<Vec<String>>(ids) else {
             return 0;
         };
-        if !(1..=1024).contains(&names.len()) || pixels.len() != names.len() * 3072 {
+        if !(1..=1365).contains(&names.len()) || pixels.len() != names.len() * 3072 {
             return 0;
         }
         let matched = world.bind_tiles(&names);
@@ -408,7 +409,7 @@ impl Scene {
         };
         world.probe(self.path);
         let frame = world.frame(pose, height);
-        self.parts.retain(|&k, (buffer, _)| {
+        self.parts.retain(|&k, (buffer, ..)| {
             if world.keep(k) {
                 true
             } else {
@@ -444,7 +445,10 @@ impl Scene {
                 })
             };
             bytes += buffer.size() as u32;
-            if let Some((old, _)) = self.parts.insert(key, (buffer, patches.len() as u32)) {
+            if let Some((old, ..)) = self.parts.insert(
+                key,
+                (buffer, patches.len() as u32, vertex_count(key, &patches)),
+            ) {
                 old.destroy();
             }
         }
@@ -453,7 +457,7 @@ impl Scene {
             let commands: Vec<[u32; 4]> = self
                 .visible
                 .iter()
-                .map(|k| [vertex_count(*k), self.parts[k].1, 0, 0])
+                .map(|k| [self.parts[k].2, self.parts[k].1, 0, 0])
                 .collect();
             let size = commands.len() as u64 * 16;
             if self.indirect.as_ref().is_none_or(|b| b.size() < size) {
@@ -478,7 +482,7 @@ impl Scene {
             frame.missing as u32,
             self.parts
                 .values()
-                .map(|(b, _)| b.size() as u32)
+                .map(|(b, ..)| b.size() as u32)
                 .sum::<u32>()
                 + self.pool.iter().map(|b| b.size() as u32).sum::<u32>()
                 + self.indirect.as_ref().map_or(0, |b| b.size() as u32),
@@ -488,7 +492,7 @@ impl Scene {
         stats.push(
             self.parts
                 .get(&Key::Dynamic)
-                .map_or(0, |(b, _)| b.size() as u32),
+                .map_or(0, |(b, ..)| b.size() as u32),
         );
         Ok(stats)
     }
@@ -653,12 +657,12 @@ impl Scene {
                     );
                 } else {
                     for (i, k) in self.visible.iter().enumerate() {
-                        let (buffer, count) = self.parts.get(k).ok_or("cv:mesh")?;
+                        let (buffer, count, vertices) = self.parts.get(k).ok_or("cv:mesh")?;
                         pass.set_vertex_buffer(0, buffer.slice(..));
                         if let Some(args) = &self.indirect {
                             pass.draw_indirect(args, i as u64 * 16)
                         } else {
-                            pass.draw(0..vertex_count(*k), 0..*count);
+                            pass.draw(0..*vertices, 0..*count);
                         }
                     }
                 }
@@ -683,7 +687,7 @@ impl Drop for Scene {
         if let Some((buffer, _)) = self.terrain.take() {
             buffer.destroy();
         }
-        for (buffer, _) in self.parts.values() {
+        for (buffer, ..) in self.parts.values() {
             buffer.destroy();
         }
         self.camera.destroy();

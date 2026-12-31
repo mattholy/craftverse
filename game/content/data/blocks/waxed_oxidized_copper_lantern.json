@@ -1,0 +1,21 @@
+{
+  "id": "craftverse:waxed_oxidized_copper_lantern",
+  "name": "涂蜡的氧化铜灯笼",
+  "definition": {
+    "model": "elements",
+    "color": [72, 157, 135],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ],
+    "elements": [
+      [5, 0, 5, 11, 7, 11],
+      [6, 7, 6, 10, 9, 10]
+    ]
+  }
+}

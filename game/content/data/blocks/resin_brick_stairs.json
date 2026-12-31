@@ -1,0 +1,72 @@
+{
+  "id": "craftverse:resin_brick_stairs",
+  "name": "树脂砖楼梯",
+  "definition": {
+    "model": "stairs",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north",
+      "half": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "north",
+          "half": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "half": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "half": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "half": "top"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

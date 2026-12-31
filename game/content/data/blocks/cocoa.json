@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cocoa",
+  "name": "可可果",
+  "definition": {
+    "model": "cube",
+    "color": [119, 148, 73],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

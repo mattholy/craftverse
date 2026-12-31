@@ -315,7 +315,9 @@ fn missing_return_gate_requires_explicit_entry_and_invalidates_old_intent() {
         .insert(gate, Some(voxel));
     p.rebuild();
     assert!(p.on_gate());
-    let intent = p.request_edit(0., -0.6, false, "craftverse:grass").unwrap();
+    let intent = p
+        .request_edit(0., -0.6, false, "craftverse:grass_block")
+        .unwrap();
     let sky = r#"{"travel":"craftverse:beyond"}"#;
     assert_eq!(p.command(p.epoch(), sky), "ok");
     assert_eq!(p.commit_edit(&intent), "stale");

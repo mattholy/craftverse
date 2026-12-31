@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:open_eyeblossom",
+  "name": "张开的眼眸花",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

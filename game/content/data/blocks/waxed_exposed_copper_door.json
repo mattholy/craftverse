@@ -1,0 +1,40 @@
+{
+  "id": "craftverse:waxed_exposed_copper_door",
+  "name": "涂蜡的斑驳铜门",
+  "definition": {
+    "model": "elements",
+    "color": [151, 114, 92],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 16, 3]]
+  }
+}

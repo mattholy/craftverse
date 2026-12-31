@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:daylight_detector",
+  "name": "阳光探测器",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 6, 16]]
+  }
+}

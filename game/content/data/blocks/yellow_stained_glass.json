@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:yellow_stained_glass",
+  "name": "黄色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [236, 189, 50],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

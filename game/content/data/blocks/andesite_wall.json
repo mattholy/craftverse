@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:andesite_wall",
+  "name": "安山岩墙",
+  "definition": {
+    "model": "wall",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

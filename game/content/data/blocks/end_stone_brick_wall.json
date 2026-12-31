@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:end_stone_brick_wall",
+  "name": "末地石砖墙",
+  "definition": {
+    "model": "wall",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

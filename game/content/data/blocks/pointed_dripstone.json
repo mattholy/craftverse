@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pointed_dripstone",
+  "name": "滴水石锥",
+  "definition": {
+    "model": "cross",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

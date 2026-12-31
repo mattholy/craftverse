@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:skeleton_skull",
+  "name": "骷髅头颅",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[4, 0, 4, 12, 8, 12]]
+  }
+}

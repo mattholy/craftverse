@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:medium_amethyst_bud",
+  "name": "中型紫晶芽",
+  "definition": {
+    "model": "cross",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:poplar_button",
+  "name": "杨木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

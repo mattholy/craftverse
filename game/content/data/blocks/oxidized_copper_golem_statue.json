@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oxidized_copper_golem_statue",
+  "name": "氧化的铜傀儡像",
+  "definition": {
+    "model": "cube",
+    "color": [72, 157, 135],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cherry_sapling",
+  "name": "樱花树苗",
+  "definition": {
+    "model": "cross",
+    "color": [227, 173, 172],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

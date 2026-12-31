@@ -1,0 +1,43 @@
+{
+  "id": "craftverse:white_banner",
+  "name": "白色旗帜",
+  "definition": {
+    "model": "elements",
+    "color": [229, 228, 223],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [7, 0, 7, 9, 8, 9],
+      [0, 8, 7, 16, 16, 9]
+    ]
+  }
+}

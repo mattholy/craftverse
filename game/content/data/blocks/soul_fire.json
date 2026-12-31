@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:soul_fire",
+  "name": "灵魂火",
+  "definition": {
+    "model": "cross",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 10
+      }
+    ]
+  }
+}

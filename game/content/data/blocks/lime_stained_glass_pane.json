@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:lime_stained_glass_pane",
+  "name": "黄绿色染色玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [134, 187, 47],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

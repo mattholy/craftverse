@@ -6,7 +6,7 @@ import type { Connect, Plugin } from 'vite'
 const resources = resolve(import.meta.dirname, '../content/resources')
 type Rect = [number, number, number, number]
 type Sources = {
-  blocks: Record<string, string | string[] | { texture: string; uv: Rect[] }>
+  blocks: Record<string, null | string | string[] | { texture: string; uv: Rect[] }>
   items: Record<string, string>
   gui: Record<string, string>
   tints?: Record<string, string>
@@ -42,7 +42,7 @@ export function preparePack(root = resources, missingOnly = false) {
   const blocks = readdirSync(resolve(root, '../data/blocks')).filter((f) => f.endsWith('.json'))
   if (
     blocks.length !== Object.keys(spec.blocks).length ||
-    blocks.some((f) => !spec.blocks['craftverse:' + f.slice(0, -5)])
+    blocks.some((f) => !Object.hasOwn(spec.blocks, 'craftverse:' + f.slice(0, -5)))
   )
     throw new Error('Block mapping mismatch')
   let images = 0,
@@ -69,7 +69,25 @@ export function preparePack(root = resources, missingOnly = false) {
     const name = local(id)
     const base = 'block/' + name
     const ref = 'craftverse:' + base
-    model('blockstates/' + name, { variants: { '': { model: ref } } })
+    if (value === null) {
+      model('blockstates/' + name, { variants: {} })
+      continue
+    }
+    const def = json(resolve(root, '../data/blocks', name + '.json')).definition
+    const shape = def?.model ?? 'cube'
+    const variants = Object.fromEntries(
+      (def?.states ?? [{ properties: {} }]).map(
+        ({ properties }: { properties: Record<string, string> }) => [
+          Object.entries(properties)
+            .map(([k, v]) => k + '=' + v)
+            .join(','),
+          { model: ref },
+        ],
+      ),
+    )
+    model('blockstates/' + name, { variants })
+    const parent = shape === 'cube' ? undefined : 'craftverse:block/' + shape
+    const elements = def?.elements?.map((p: number[]) => ({ from: p.slice(0, 3), to: p.slice(3) }))
     if (Array.isArray(value)) {
       if (value.length !== 3) throw new Error('Invalid faces: ' + id)
       const textures = Object.fromEntries(
@@ -78,12 +96,17 @@ export function preparePack(root = resources, missingOnly = false) {
           texture('block/' + value[i], base + '_' + face),
         ]),
       )
-      model('models/' + base, { parent: 'minecraft:block/cube_bottom_top', textures })
+      model('models/' + base, {
+        parent: parent ?? 'minecraft:block/cube_bottom_top',
+        textures,
+        elements,
+      })
     } else {
       const atlas = typeof value !== 'string'
       const all = texture(atlas ? value.texture : 'block/' + value, base)
       model('models/' + base, {
-        parent: 'minecraft:block/cube_all',
+        parent: parent ?? 'minecraft:block/cube_all',
+        elements,
         textures: { all },
         craftverse_uv: atlas ? value.uv : undefined,
       })
@@ -133,27 +156,31 @@ export function readPack(root = resources) {
   const png = (path: string) =>
     readFileSync(resolve(assets, 'textures', pathName(path) + '.png')).toString('base64')
   const blocks = Object.fromEntries(
-    Object.keys(spec.blocks).map((id) => {
-      const state = json(resolve(assets, 'blockstates', local(id) + '.json'))
-      const { textures: t, craftverse_uv: uv } = model(state.variants[''].model)
-      const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom]
-      const source = spec.blocks[id]
-      return [
-        id,
-        faces.map((ref, i) => {
-          const name = Array.isArray(source) ? source[i] : source
-          const tint = typeof name === 'string' ? spec.tints?.[name] : undefined
-          return { png: png(local(ref)), uv: uv?.[i], tint }
-        }),
-      ]
-    }),
+    Object.keys(spec.blocks)
+      .filter((id) => spec.blocks[id] !== null)
+      .map((id) => {
+        const state = json(resolve(assets, 'blockstates', local(id) + '.json'))
+        const { textures: t, craftverse_uv: uv } = model(
+          state.variants[Object.keys(state.variants)[0]!].model,
+        )
+        const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom]
+        const source = spec.blocks[id]
+        return [
+          id,
+          faces.map((ref, i) => {
+            const name = Array.isArray(source) ? source[i] : source
+            const tint = typeof name === 'string' ? spec.tints?.[name] : undefined
+            return { png: png(local(ref)), uv: uv?.[i], tint }
+          }),
+        ]
+      }),
   )
   const items: Record<string, string> = {}
-  for (const file of readdirSync(resolve(assets, 'items'))) {
-    if (!file.endsWith('.json')) continue
+  const catalog: { id: string }[] = json(resolve(root, '../data/workshop.json')).items
+  for (const { id } of catalog) {
+    const file = local(id) + '.json'
     const ref = json(resolve(assets, 'items', file)).model.model
     const item = model(ref)
-    const id = 'craftverse:' + pathName(file.slice(0, -5))
     items[id] = item.textures ? png(local(item.textures.layer0)) : item.parent
   }
   const gui = Object.fromEntries(
@@ -166,16 +193,17 @@ export function defaultTiles(): Plugin {
   function serve(server: { middlewares: Connect.Server; config: { base: string } }) {
     if (process.env.CV_LOCAL_PACK === '0') return
     // Bootstrap once. Restarting the server must not overwrite local edits to the base pack.
-    if (
-      !existsSync(
-        resolve(
-          resources,
-          'default/assets/craftverse/textures/gui/container/creative_inventory/tab_items.png',
-        ),
-      ) &&
-      existsSync(resolve(resources, '.mc/assets/minecraft/textures'))
-    )
-      preparePack(resources, true)
+    if (existsSync(resolve(resources, '.mc/assets/minecraft/textures'))) {
+      const spec: Sources = json(resolve(resources, 'default/sources.json'))
+      const target = resolve(resources, 'default/assets/craftverse')
+      const missingBlock = Object.keys(spec.blocks).some(
+        (id) => !existsSync(resolve(target, 'blockstates', local(id) + '.json')),
+      )
+      const missingGui = Object.values(spec.gui).some(
+        (sprite) => !existsSync(resolve(target, 'textures', guiPath(sprite) + '.png')),
+      )
+      if (missingBlock || missingGui) preparePack(resources, true)
+    }
     const data = JSON.stringify(readPack() ?? null)
     server.middlewares.use(server.config.base + '__cv_local_pack.json', (req, res) => {
       res.setHeader('Cache-Control', 'no-store')

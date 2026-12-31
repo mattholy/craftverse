@@ -43,7 +43,7 @@ pub fn replay(output: &mut String) {
         .palette(std::slice::from_ref(&missing))
         .unwrap();
     let (reversed, _) = other.registry().palette(&[]).unwrap();
-    assert_eq!(reversed.names().len(), 366);
+    assert_eq!(reversed.names().len(), 1312);
     let mut checked = 0;
     for id in reversed.names() {
         let def = both
@@ -79,7 +79,7 @@ pub fn replay(output: &mut String) {
             checked += 1;
         }
     }
-    assert_eq!(checked, 430);
+    assert_eq!(checked, 2749);
     assert_eq!(palette.id("coast:absent"), Some(remap[0]));
     assert!(
         palette
@@ -111,7 +111,7 @@ pub fn replay(output: &mut String) {
     assert_eq!(water.collision, Shape::Empty);
     let lamp = both
         .registry()
-        .block("craftverse:lamp")
+        .block("craftverse:glowstone")
         .unwrap()
         .definition
         .as_ref()
@@ -122,9 +122,9 @@ pub fn replay(output: &mut String) {
     other
         .activate(&[pack], &BTreeMap::from([("coast".into(), "*".into())]))
         .unwrap();
-    assert!(other.registry().block("craftverse:lamp").is_none());
+    assert!(other.registry().block("craftverse:glowstone").is_none());
     let saved_lamp = StateRef {
-        id: "craftverse:lamp".to_string().try_into().unwrap(),
+        id: "craftverse:glowstone".to_string().try_into().unwrap(),
         properties: lamp.initial.clone(),
     };
     other

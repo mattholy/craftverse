@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:infested_cracked_stone_bricks",
+  "name": "虫蚀裂纹石砖",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

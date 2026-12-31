@@ -3,13 +3,47 @@
   "name": "云杉原木",
   "definition": {
     "model": "cube",
-    "color": [118, 80, 43],
+    "color": [132, 80, 58],
     "queue": "opaque",
     "collision": "full",
-    "initial": {},
+    "initial": {
+      "facing": "up"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "facing": "up"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "down"
+        },
         "brightness": 0
       }
     ]

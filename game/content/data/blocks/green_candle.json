@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:green_candle",
+  "name": "绿色蜡烛",
+  "definition": {
+    "model": "elements",
+    "color": [83, 132, 47],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 6, 9]]
+  }
+}

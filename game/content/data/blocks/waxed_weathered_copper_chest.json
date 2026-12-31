@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:waxed_weathered_copper_chest",
+  "name": "涂蜡的锈蚀铜箱子",
+  "definition": {
+    "model": "elements",
+    "color": [112, 147, 118],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 14, 15]]
+  }
+}

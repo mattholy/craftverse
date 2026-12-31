@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:pink_concrete_slab",
+  "name": "粉红色混凝土台阶",
+  "definition": {
+    "model": "slab",
+    "color": [234, 138, 168],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

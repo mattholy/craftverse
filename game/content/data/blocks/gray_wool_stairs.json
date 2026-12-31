@@ -1,0 +1,72 @@
+{
+  "id": "craftverse:gray_wool_stairs",
+  "name": "灰色羊毛楼梯",
+  "definition": {
+    "model": "stairs",
+    "color": [69, 76, 83],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north",
+      "half": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "north",
+          "half": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "half": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "half": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "half": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "half": "top"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

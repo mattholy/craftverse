@@ -546,7 +546,7 @@ mod tests {
         use serde_json::{Value, json};
         let selection = ecology::tests::selection();
         for (mut p, id) in [
-            (Play::new(42, true), "craftverse:rock"),
+            (Play::new(42, true), "craftverse:stone"),
             (
                 Play::open(42, true, false, &selection.to_string()).unwrap(),
                 "shoal:crust",

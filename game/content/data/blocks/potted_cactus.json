@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:potted_cactus",
+  "name": "仙人掌盆栽",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 5, 11, 6, 11]]
+  }
+}

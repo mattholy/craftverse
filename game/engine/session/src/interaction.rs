@@ -179,7 +179,7 @@ fn intents_are_scoped_and_single_use() {
     let mut p = Play::new(42, true);
     assert!(p.bind_world("local:one"));
     assert!(!p.bind_world("local:two"));
-    let item = "craftverse:lamp";
+    let item = "craftverse:glowstone";
     let e = p.request_edit(0., -0.48, true, item).unwrap();
     let before = p.target(0., -0.48);
     for field in [
@@ -419,12 +419,12 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     assert!(!p.inventory_action(&eat));
     let before = p.items();
     let invalid = p
-        .request_edit(0., 0., true, &find(&p, "craftverse:lamp"))
+        .request_edit(0., 0., true, &find(&p, "craftverse:glowstone"))
         .unwrap();
     assert_eq!(p.commit_edit(&invalid), "rejected");
     assert_eq!(p.items(), before);
     tick(&mut p, false);
-    place(&mut p, 1.0, "craftverse:lamp");
+    place(&mut p, 1.0, "craftverse:glowstone");
     assert_eq!(
         p.world
             .get(Block([x, y - 1, z]))
@@ -454,14 +454,18 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     dig(&mut q, 1.4);
     assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 6);
     assert_eq!(
-        q.items.backpack[find(&q, "craftverse:lamp").parse::<usize>().unwrap()]
+        q.items.backpack[find(&q, "craftverse:glowstone").parse::<usize>().unwrap()]
             .as_ref()
             .unwrap()
             .count
             .get(),
         1
     );
-    for id in ["craftverse:soil", "craftverse:soil", "craftverse:grass"] {
+    for id in [
+        "craftverse:dirt",
+        "craftverse:dirt",
+        "craftverse:grass_block",
+    ] {
         tick(&mut q, true);
         for _ in 0..18 {
             tick(&mut q, false)

@@ -4,18 +4,29 @@ use serde_json::{Value, json};
 
 pub(super) fn p10(creative: bool) -> Play {
     let pack = craftverse_content::official_package("fixture");
-    let mut files = pack
-        .files
-        .iter()
-        .map(|s| (s.path, s.json))
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../content/history/p10/data/blocks");
+    let mut files = std::fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .map(|path| {
+            (
+                format!(
+                    "data/blocks/{}",
+                    path.file_name().unwrap().to_str().unwrap()
+                ),
+                std::fs::read_to_string(path).unwrap(),
+            )
+        })
         .collect::<BTreeMap<_, _>>();
     files.insert(
-        "data/worldgen.json",
-        include_str!("../../../content/history/p10/world.json"),
+        "data/worldgen.json".to_string(),
+        include_str!("../../../content/history/p10/world.json").to_string(),
     );
     files.insert(
-        "data/workshop.json",
-        include_str!("../../../content/history/p10/data/workshop.json"),
+        "data/workshop.json".to_string(),
+        include_str!("../../../content/history/p10/data/workshop.json").to_string(),
     );
     let selection = json!({"root":"craftverse","roots":{"craftverse":"*"},"packages":[{
         "manifest":pack.manifest, "digest":pack.digest,

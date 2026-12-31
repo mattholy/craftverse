@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:polished_blackstone_button",
+  "name": "磨制黑石按钮",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

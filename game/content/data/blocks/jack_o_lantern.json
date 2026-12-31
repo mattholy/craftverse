@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:jack_o_lantern",
+  "name": "南瓜灯",
+  "definition": {
+    "model": "cube",
+    "color": [238, 198, 117],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ]
+  }
+}

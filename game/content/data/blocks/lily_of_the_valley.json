@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:lily_of_the_valley",
+  "name": "铃兰",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

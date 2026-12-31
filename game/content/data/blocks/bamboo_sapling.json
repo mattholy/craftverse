@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:bamboo_sapling",
+  "name": "竹笋",
+  "definition": {
+    "model": "cross",
+    "color": [195, 183, 89],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

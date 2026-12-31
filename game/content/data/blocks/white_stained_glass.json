@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:white_stained_glass",
+  "name": "白色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [229, 228, 223],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

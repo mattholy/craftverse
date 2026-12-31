@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:calibrated_sculk_sensor",
+  "name": "校频幽匿感测体",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 8, 16]]
+  }
+}

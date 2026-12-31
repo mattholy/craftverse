@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cave_air",
+  "name": "洞穴空气",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

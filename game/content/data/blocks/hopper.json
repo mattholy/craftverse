@@ -2,9 +2,9 @@
   "id": "craftverse:hopper",
   "name": "漏斗",
   "definition": {
-    "model": "cube",
+    "model": "elements",
     "color": [77, 80, 91],
-    "queue": "opaque",
+    "queue": "cutout",
     "collision": "full",
     "initial": {},
     "states": [
@@ -12,6 +12,11 @@
         "properties": {},
         "brightness": 0
       }
+    ],
+    "elements": [
+      [0, 10, 0, 16, 16, 16],
+      [4, 4, 4, 12, 10, 12],
+      [6, 0, 6, 10, 4, 10]
     ]
   }
 }

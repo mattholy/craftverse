@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:glass",
+  "name": "玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

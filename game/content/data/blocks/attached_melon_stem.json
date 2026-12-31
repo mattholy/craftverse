@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:attached_melon_stem",
+  "name": "结果的西瓜茎",
+  "definition": {
+    "model": "cross",
+    "color": [119, 148, 73],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

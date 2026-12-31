@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:warped_button",
+  "name": "诡异木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [38, 118, 115],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

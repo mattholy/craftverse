@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:poplar_fence",
+  "name": "杨木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

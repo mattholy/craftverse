@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:vine",
+  "name": "藤蔓",
+  "definition": {
+    "model": "elements",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 16, 2]]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dead_bush",
+  "name": "枯萎的灌木",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

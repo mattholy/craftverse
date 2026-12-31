@@ -418,3 +418,86 @@ fn diagonal_input_keeps_sliding_at_a_flush_wall_seam() {
         body = slide.body;
     }
 }
+
+#[test]
+fn fence_arms_cross_seams_and_collision_extends_above_the_visible_post() {
+    use craftverse_engine::Camera;
+    let (mut world, mut shapes, [solid, fence, _]) = scene();
+    shapes.bind(fence.id, Shape::Fence);
+    let post = Block([-1, 0, 0]);
+    let next = Block([0, 0, 0]);
+    world.set(post, Some(fence)).unwrap();
+    let ray = Camera::new(Block([-1, 0, -1]), [0.9, 0.45, 0.5]).unwrap();
+    for (value, arms) in [
+        (None, false),
+        (Some(fence), true),
+        (Some(solid), true),
+        (None, false),
+    ] {
+        world.set(next, value).unwrap();
+        let space = Space {
+            world: &world,
+            shapes: &shapes,
+        };
+        let target = space.raycast(ray, [0., 0., 1.], 2.).unwrap();
+        assert_eq!(target.map(|h| h.block), arms.then_some(post));
+        let high = Aabb::new(post, [900, U + 400, 490], [24; 3]).unwrap();
+        assert_eq!(!space.overlaps(high).unwrap().is_empty(), arms);
+        let above = Aabb::new(post, [490, U + 512, 490], [24; 3]).unwrap();
+        assert!(space.overlaps(above).unwrap().is_empty());
+    }
+}
+
+#[test]
+fn stairs_use_side_and_half_and_do_not_block_rays_through_the_cutout() {
+    use craftverse_engine::Camera;
+    let (mut world, mut shapes, [_, stair, _]) = scene();
+    let at = Block([0; 3]);
+    world.set(at, Some(stair)).unwrap();
+    for inverted in [false, true] {
+        shapes.bind(stair.id, Shape::Stairs(1, inverted));
+        let h = if inverted { 0.25 } else { 0.75 };
+        let space = Space {
+            world: &world,
+            shapes: &shapes,
+        };
+        let at_x = |x| {
+            space
+                .raycast(
+                    Camera::new(Block([0, 0, -1]), [x, h, 0.5]).unwrap(),
+                    [0., 0., 1.],
+                    2.,
+                )
+                .unwrap()
+        };
+        assert!(at_x(0.25).is_none());
+        assert_eq!(at_x(0.75).unwrap().block, at);
+        let hit = space
+            .raycast(Camera::new(at, [0.125, h, 0.5]).unwrap(), [1., 0., 0.], 1.)
+            .unwrap()
+            .unwrap();
+        assert_eq!((hit.distance, hit.normal), (0.375, [-1, 0, 0]));
+    }
+    for d in 0..4 {
+        let step = Shape::Stairs(d, false);
+        let volume = |side, upper| {
+            step.parts(
+                |f| {
+                    if f == side {
+                        Shape::Stairs((d + 1) % 4, upper)
+                    } else {
+                        Shape::Empty
+                    }
+                },
+                false,
+            )
+            .boxes()
+            .iter()
+            .map(|p| (0..3).map(|i| u32::from(p[i + 3] - p[i])).product::<u32>())
+            .sum::<u32>()
+        };
+        assert_eq!(volume(d, false), 2560);
+        assert_eq!(volume((d + 2) % 4, false), 3584);
+        assert_eq!(volume(d, true), 3072);
+    }
+}

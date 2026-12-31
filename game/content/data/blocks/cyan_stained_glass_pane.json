@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cyan_stained_glass_pane",
+  "name": "青色染色玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [40, 124, 131],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

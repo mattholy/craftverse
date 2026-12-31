@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:heavy_weighted_pressure_plate",
+  "name": "重质测重压力板",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 1, 15]]
+  }
+}

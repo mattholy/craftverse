@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:black_shulker_box",
+  "name": "黑色潜影盒",
+  "definition": {
+    "model": "cube",
+    "color": [34, 37, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

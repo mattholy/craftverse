@@ -118,6 +118,9 @@ impl Play {
         if epoch == 0 || epoch != self.epoch {
             return "stale".into();
         }
+        if action == r#""model_parts""# {
+            return self.previews();
+        }
         if action == r#""policies""# {
             return self.choices();
         }
@@ -433,8 +436,7 @@ impl Play {
                 [0, 0, 1] => Facing::South,
                 _ => Facing::North,
             };
-            let v = self.materials.placement(index, facing);
-            let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
+            let (next, v) = self.oriented(index, hit, yaw, pitch, facing);
             if v.id.index() as usize == self.materials.liquid
                 && self
                     .sim
@@ -569,7 +571,11 @@ impl Play {
             ((forward * s + right * c) * scale).round() as i32,
         ];
         let mut actual = [0; 3];
-        if let Ok(next) = self.space().move_body(self.actor.body, delta, 0) {
+        if let Ok(next) = self.space().move_body(
+            self.actor.body,
+            delta,
+            if self.flying || wet { 0 } else { UNIT / 2 },
+        ) {
             actual = next.moved;
             self.actor.body = next.body;
             self.grounded = next.grounded;

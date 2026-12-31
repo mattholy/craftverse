@@ -64,7 +64,7 @@ fn sdk_cases_and_failed_replacements_leave_the_entire_previous_selection_intact(
     let mut files = base.files.to_vec();
     let lamp = files
         .iter_mut()
-        .find(|s| s.path == "data/blocks/lamp.json")
+        .find(|s| s.path == "data/blocks/glowstone.json")
         .unwrap();
     let mut data: Value = serde_json::from_str(lamp.json).unwrap();
     data["definition"]["states"][0]["brightness"] = Value::from(16);
@@ -114,7 +114,7 @@ fn staged_errors_do_not_change_live_catalog() {
         ("/processes/0/ticks", json!(0)),
         ("/processes/0/station", json!("coast:absent")),
         ("/processes/0/output/count", json!(3)),
-        ("/starts/0/items/0/item", json!("craftverse:rock")),
+        ("/starts/0/items/0/item", json!("craftverse:stone")),
         ("/starts/0/items/0/count", json!(9)),
         ("/starts/0/capacity", json!(257)),
     ];

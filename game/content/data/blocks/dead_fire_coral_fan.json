@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dead_fire_coral_fan",
+  "name": "失活的火珊瑚扇",
+  "definition": {
+    "model": "cross",
+    "color": [177, 89, 118],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

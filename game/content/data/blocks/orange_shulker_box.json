@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_shulker_box",
+  "name": "橙色潜影盒",
+  "definition": {
+    "model": "cube",
+    "color": [228, 130, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

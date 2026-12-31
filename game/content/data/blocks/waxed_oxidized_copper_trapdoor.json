@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:waxed_oxidized_copper_trapdoor",
+  "name": "涂蜡的氧化铜活板门",
+  "definition": {
+    "model": "elements",
+    "color": [72, 157, 135],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

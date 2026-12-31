@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:light_blue_concrete_slab",
+  "name": "淡蓝色混凝土台阶",
+  "definition": {
+    "model": "slab",
+    "color": [83, 169, 208],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

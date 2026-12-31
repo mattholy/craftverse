@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_tulip",
+  "name": "橙色郁金香",
+  "definition": {
+    "model": "cross",
+    "color": [228, 130, 43],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

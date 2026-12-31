@@ -1,6 +1,6 @@
 {
   "id": "craftverse:gravel",
-  "name": "砂砾",
+  "name": "沙砾",
   "definition": {
     "model": "cube",
     "color": [151, 136, 130],

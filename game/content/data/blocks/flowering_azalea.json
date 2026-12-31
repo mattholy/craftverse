@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:flowering_azalea",
+  "name": "盛开的杜鹃花丛",
+  "definition": {
+    "model": "cross",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

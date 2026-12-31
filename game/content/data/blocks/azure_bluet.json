@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:azure_bluet",
+  "name": "蓝花美耳草",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

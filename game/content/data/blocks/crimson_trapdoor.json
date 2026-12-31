@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:crimson_trapdoor",
+  "name": "绯红木活板门",
+  "definition": {
+    "model": "elements",
+    "color": [130, 57, 96],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

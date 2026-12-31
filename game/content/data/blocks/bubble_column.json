@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:bubble_column",
+  "name": "气泡柱",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:iron_chain",
+  "name": "铁链",
+  "definition": {
+    "model": "elements",
+    "color": [200, 196, 192],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 16, 9]]
+  }
+}

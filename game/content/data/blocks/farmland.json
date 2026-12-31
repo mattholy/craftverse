@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:farmland",
+  "name": "耕地",
+  "definition": {
+    "model": "elements",
+    "color": [119, 148, 73],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 15, 16]]
+  }
+}

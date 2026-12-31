@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:pale_oak_slab",
+  "name": "苍白橡木台阶",
+  "definition": {
+    "model": "slab",
+    "color": [221, 216, 198],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

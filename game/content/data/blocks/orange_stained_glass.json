@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_stained_glass",
+  "name": "橙色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [228, 130, 43],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

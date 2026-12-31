@@ -650,7 +650,7 @@ mod tests {
         };
         assert!(click(&mut p, 0, true));
         assert!(click(&mut p, 9, true));
-        assert_eq!(p.items.workshop.cursor, stack("cedar", 5));
+        assert_eq!(p.items.workshop.cursor, stack("spruce_log", 5));
         let saved = p.items();
         assert!(!p.inventory_action(
             r#"{"spread":{"slots":[["backpack",9],["chest",0]],"right":false}}"#
@@ -659,32 +659,32 @@ mod tests {
         assert!(p.inventory_action(
             r#"{"spread":{"slots":[["backpack",9],["backpack",10],["backpack",9]],"right":false}}"#
         ));
-        assert_eq!(p.items.workshop.cursor, stack("cedar", 1));
+        assert_eq!(p.items.workshop.cursor, stack("spruce_log", 1));
         assert!(click(&mut p, 1, true));
-        assert_eq!(p.items.workshop.cursor, stack("rock", 8));
+        assert_eq!(p.items.workshop.cursor, stack("stone", 8));
         assert!(click(&mut p, 1, false));
         assert!(p.inventory_action(r#""gather""#));
-        assert_eq!(p.items.workshop.cursor, stack("cedar", 12));
+        assert_eq!(p.items.workshop.cursor, stack("spruce_log", 12));
         assert!(p.inventory_action(r#"{"settle":["backpack",0]}"#));
-        assert_eq!(p.items.backpack[0], stack("cedar", 12));
+        assert_eq!(p.items.backpack[0], stack("spruce_log", 12));
         assert!(click(&mut p, 10, false));
         assert!(p.restore_items(&saved));
         assert_eq!(p.items(), saved);
         let mut q = Play::new(42, false);
-        q.items.backpack = vec![stack("rock", 5)];
+        q.items.backpack = vec![stack("stone", 5)];
         assert!(!q.inventory_action(r#"{"clone":["backpack",0]}"#));
         assert!(click(&mut q, 0, true));
-        assert_eq!(q.items.workshop.cursor, stack("rock", 3));
+        assert_eq!(q.items.workshop.cursor, stack("stone", 3));
         let fill =
             r#"{"spread":{"slots":[["backpack",9],["backpack",10]],"right":false,"fill":true}}"#;
-        let palette = r#"{"palette":"craftverse:rock"}"#;
+        let palette = r#"{"palette":"craftverse:stone"}"#;
         let state = q.items();
         assert!(!q.inventory_action(fill));
         assert!(!q.inventory_action(palette));
         assert_eq!(state, q.items());
         assert!(p.inventory_action(palette));
         assert!(p.inventory_action(fill));
-        assert_eq!(p.items.backpack[9], stack("cedar", 1));
+        assert_eq!(p.items.backpack[9], stack("spruce_log", 1));
         assert_eq!(p.items.backpack[10], p.items.workshop.cursor);
         assert!(!p.inventory_action(r#"{"palette":"missing:item"}"#));
     }
@@ -703,9 +703,9 @@ mod tests {
         corrupt["workshop"]["chest"][0] = corrupt["backpack"][0].clone();
         assert!(!p.restore_items(&corrupt.to_string()));
         assert!(p.inventory_action(r#"{"quick":["backpack",0]}"#));
-        assert_eq!(p.items.backpack[9], stack("cedar", 12));
+        assert_eq!(p.items.backpack[9], stack("spruce_log", 12));
         assert!(p.inventory_action(r#"{"quick":["backpack",9]}"#));
-        assert_eq!(p.items.backpack[0], stack("cedar", 12));
+        assert_eq!(p.items.backpack[0], stack("spruce_log", 12));
     }
     #[test]
     fn inventory_transactions_are_atomic_and_personal() {
@@ -740,18 +740,23 @@ mod tests {
     #[test]
     fn fixed_shape_accepts_both_tag_members_and_rejects_wrong_layout_or_shortage() {
         let (book, _) = craftverse_content::default_workshop();
-        for wood in ["plank", "cedar"] {
-            let mut grid = [stack("rock", 3), None, stack(wood, 1), None];
+        for wood in ["plank", "spruce_log"] {
+            let mut grid = [stack("stone", 3), None, stack(wood, 1), None];
             let mut bag = [None];
             assert!(book.craft(&mut grid, &mut bag));
             assert_eq!(bag[0].as_ref().unwrap().durability, Some(64));
-            assert_eq!(grid, [stack("rock", 1), None, None, None]);
+            assert_eq!(grid, [stack("stone", 1), None, None, None]);
         }
         for mut grid in [
-            [stack("rock", 2), stack("cedar", 1), None, None],
-            [stack("rock", 2), None, stack("leaves", 1), None],
-            [stack("rock", 1), None, stack("cedar", 1), None],
-            [stack("rock", 2), None, stack("cedar", 1), stack("soil", 1)],
+            [stack("stone", 2), stack("spruce_log", 1), None, None],
+            [stack("stone", 2), None, stack("oak_leaves", 1), None],
+            [stack("stone", 1), None, stack("spruce_log", 1), None],
+            [
+                stack("stone", 2),
+                None,
+                stack("spruce_log", 1),
+                stack("dirt", 1),
+            ],
         ] {
             let before = grid.clone();
             assert!(!book.craft(&mut grid, &mut [None]));
@@ -763,15 +768,15 @@ mod tests {
         let (book, _) = craftverse_content::default_workshop();
         for (a, b) in [(0, 3), (3, 0)] {
             let mut grid = [None, None, None, None];
-            grid[a] = stack("soil", 1);
-            grid[b] = stack("leaves", 1);
+            grid[a] = stack("dirt", 1);
+            grid[b] = stack("oak_leaves", 1);
             let before = grid.clone();
             let mut bag = [None];
             assert!(!book.craft(&mut grid, &mut bag));
             assert_eq!(grid, before);
-            grid[a] = stack("soil", 2);
+            grid[a] = stack("dirt", 2);
             assert!(book.craft(&mut grid, &mut bag));
-            assert_eq!(bag, [stack("grass", 2)]);
+            assert_eq!(bag, [stack("grass_block", 2)]);
             assert!(grid.iter().all(Option::is_none));
         }
     }
@@ -780,20 +785,20 @@ mod tests {
         let (book, _) = craftverse_content::default_workshop();
         let mut grid = [None, stack("resin", 2), None, stack("plank", 1)];
         let before = grid.clone();
-        let mut bag = [stack("lamp", 63)];
+        let mut bag = [stack("glowstone", 63)];
         assert!(!book.craft(&mut grid, &mut bag));
-        assert_eq!(bag, [stack("lamp", 63)]);
+        assert_eq!(bag, [stack("glowstone", 63)]);
         assert_eq!(grid, before);
         let mut bag = [None, None];
         assert!(book.craft(&mut grid, &mut bag));
-        assert_eq!(bag, [stack("lamp", 1), stack("jar", 1)]);
+        assert_eq!(bag, [stack("glowstone", 1), stack("jar", 1)]);
         assert_eq!(grid, [None, stack("resin", 1), None, None]);
         assert!(!book.craft(&mut grid, &mut bag));
-        let mut grid = [None, None, None, stack("cedar", 1)];
+        let mut grid = [None, None, None, stack("spruce_log", 1)];
         let mut full = [stack("plank", 63)];
         assert!(!book.craft(&mut grid, &mut full));
         assert_eq!(full, [stack("plank", 63)]);
-        assert_eq!(grid[3], stack("cedar", 1));
+        assert_eq!(grid[3], stack("spruce_log", 1));
     }
     #[test]
     fn kiln_reload_continues_on_the_exact_step_and_full_output_spends_nothing() {

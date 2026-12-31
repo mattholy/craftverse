@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:copper_bars",
+  "name": "铜栏杆",
+  "definition": {
+    "model": "pane",
+    "color": [183, 107, 78],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

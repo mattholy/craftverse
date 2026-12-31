@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:ender_chest",
+  "name": "末影箱",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 14, 15]]
+  }
+}

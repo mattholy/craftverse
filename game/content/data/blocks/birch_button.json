@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:birch_button",
+  "name": "白桦木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [214, 197, 138],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

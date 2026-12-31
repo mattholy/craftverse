@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:dark_oak_button",
+  "name": "深色橡木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [86, 57, 35],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

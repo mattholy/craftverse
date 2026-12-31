@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:purple_candle",
+  "name": "紫色蜡烛",
+  "definition": {
+    "model": "elements",
+    "color": [126, 71, 157],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 6, 9]]
+  }
+}

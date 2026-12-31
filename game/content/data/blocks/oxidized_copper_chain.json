@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:oxidized_copper_chain",
+  "name": "氧化的铜链",
+  "definition": {
+    "model": "elements",
+    "color": [72, 157, 135],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 16, 9]]
+  }
+}

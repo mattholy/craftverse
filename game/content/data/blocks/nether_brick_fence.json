@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:nether_brick_fence",
+  "name": "下界砖栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [86, 47, 55],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

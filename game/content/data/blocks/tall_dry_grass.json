@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:tall_dry_grass",
+  "name": "高枯草丛",
+  "definition": {
+    "model": "cross",
+    "color": [92, 148, 57],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

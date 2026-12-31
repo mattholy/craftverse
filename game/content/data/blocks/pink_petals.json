@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:pink_petals",
+  "name": "粉红色花簇",
+  "definition": {
+    "model": "elements",
+    "color": [234, 138, 168],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}

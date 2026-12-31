@@ -1,0 +1,24 @@
+{
+  "id": "craftverse:lava_cauldron",
+  "name": "装有熔岩的炼药锅",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [0, 0, 0, 16, 4, 16],
+      [0, 4, 0, 2, 16, 16],
+      [14, 4, 0, 16, 16, 16],
+      [2, 4, 0, 14, 16, 2],
+      [2, 4, 14, 14, 16, 16]
+    ]
+  }
+}

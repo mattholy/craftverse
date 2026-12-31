@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:torch",
+  "name": "火把",
+  "definition": {
+    "model": "elements",
+    "color": [238, 198, 117],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 14
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 10, 9]]
+  }
+}

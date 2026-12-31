@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:polished_deepslate_wall",
+  "name": "磨制深板岩墙",
+  "definition": {
+    "model": "wall",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:jungle_pressure_plate",
+  "name": "丛林木压力板",
+  "definition": {
+    "model": "elements",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 1, 15]]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:sulfur_spike",
+  "name": "硫黄尖锥",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

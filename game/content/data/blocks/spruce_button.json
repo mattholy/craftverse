@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:spruce_button",
+  "name": "云杉木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [118, 80, 43],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

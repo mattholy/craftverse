@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pink_stained_glass",
+  "name": "粉红色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [234, 138, 168],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

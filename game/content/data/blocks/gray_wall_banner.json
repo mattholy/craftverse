@@ -1,0 +1,40 @@
+{
+  "id": "craftverse:gray_wall_banner",
+  "name": "墙上的灰色旗帜",
+  "definition": {
+    "model": "elements",
+    "color": [69, 76, 83],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 3, 0, 16, 14, 2]]
+  }
+}

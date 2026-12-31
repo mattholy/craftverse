@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:end_gateway",
+  "name": "末地折跃门",
+  "definition": {
+    "model": "cube",
+    "color": [98, 62, 72],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

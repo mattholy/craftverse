@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:red_sandstone_slab",
+  "name": "红砂岩台阶",
+  "definition": {
+    "model": "slab",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

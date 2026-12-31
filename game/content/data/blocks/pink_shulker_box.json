@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pink_shulker_box",
+  "name": "粉红色潜影盒",
+  "definition": {
+    "model": "cube",
+    "color": [234, 138, 168],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

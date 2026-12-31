@@ -85,26 +85,46 @@ impl Camera {
             match shape(cell)? {
                 Shape::Full => return Ok(Some(hit)),
                 Shape::Empty => {}
-                Shape::LowerSlab => {
-                    // Compute the horizontal plane in camera-relative coordinates.
-                    let top = (i128::from(cell.0[1]) - i128::from(self.cell.0[1])) as f64 + 0.5
-                        - self.fraction[1];
-                    if y == 0.0 {
-                        if top > 0.0 {
-                            return Ok(Some(hit));
-                        }
-                    } else {
-                        let crossing = if top == 0.0 { 0.0 } else { top / y * length };
-                        if (y > 0.0 && enter < crossing) || (y < 0.0 && enter >= crossing) {
-                            return Ok(Some(hit));
-                        }
-                        if y < 0.0 && crossing < exit && crossing <= reach {
-                            return Ok(Some(Hit {
-                                normal: [0, 1, 0],
-                                distance: crossing,
-                                ..hit
-                            }));
-                        }
+                shape => {
+                    let offset: [f64; 3] = std::array::from_fn(|i| {
+                        (i128::from(cell.0[i]) - i128::from(self.cell.0[i])) as f64
+                            - self.fraction[i]
+                    });
+                    let parts = shape.preview();
+                    let nearest = parts
+                        .boxes()
+                        .iter()
+                        .filter_map(|p| {
+                            let mut h = hit;
+                            let mut end = exit;
+                            for i in 0..3 {
+                                let lo = offset[i] + f64::from(p[i]) / 16.;
+                                let hi = offset[i] + f64::from(p[i + 3]) / 16.;
+                                if step[i] == 0 {
+                                    if lo > 0. || hi <= 0. {
+                                        return None;
+                                    }
+                                    continue;
+                                }
+                                let (start, stop) = if step[i] > 0 { (lo, hi) } else { (hi, lo) };
+                                let t = start / direction[i] * length;
+                                end = end.min(stop / direction[i] * length);
+                                if t > h.distance
+                                    || (t == h.distance
+                                        && h.normal == [0; 3]
+                                        && start == 0.
+                                        && step[i] < 0)
+                                {
+                                    h.distance = t;
+                                    h.normal = [0; 3];
+                                    h.normal[i] = -step[i];
+                                }
+                            }
+                            (h.distance < end && h.distance <= reach).then_some(h)
+                        })
+                        .min_by(|a, b| a.distance.total_cmp(&b.distance));
+                    if nearest.is_some() {
+                        return Ok(nearest);
                     }
                 }
             }

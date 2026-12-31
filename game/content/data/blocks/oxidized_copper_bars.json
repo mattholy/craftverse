@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oxidized_copper_bars",
+  "name": "氧化的铜栏杆",
+  "definition": {
+    "model": "pane",
+    "color": [72, 157, 135],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

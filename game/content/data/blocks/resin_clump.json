@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:resin_clump",
+  "name": "树脂团",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 16, 2]]
+  }
+}

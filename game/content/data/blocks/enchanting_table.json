@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:enchanting_table",
+  "name": "附魔台",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 12, 16]]
+  }
+}

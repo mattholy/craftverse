@@ -41,7 +41,7 @@ async function decode({ png, uv, tint }: Face) {
     ctx.imageSmoothingEnabled = false
     // Select a face from an entity atlas, or frame zero of a vertical strip.
     if (uv) ctx.drawImage(image, ...uv, 0, 0, 16, 16)
-    else ctx.drawImage(image, 0, 0)
+    else ctx.drawImage(image, 0, 0, image.width, Math.min(image.width, image.height), 0, 0, 16, 16)
     // Apply the pack's foliage, grass and water colors to the in-memory preview only.
     if (tint && /^#[0-9a-f]{6}$/i.test(tint)) {
       ctx.globalCompositeOperation = 'multiply'
@@ -60,32 +60,61 @@ async function decode({ png, uv, tint }: Face) {
   return { data: ctx.getImageData(0, 0, 16, 16).data, canvas }
 }
 
-// Project the same three visible faces onto the hotbar's hexagonal silhouette.
-function icon(side: HTMLCanvasElement, top: HTMLCanvasElement) {
+type Box = [number, number, number, number, number, number]
+type Preview = [cross: boolean, parts: Box[]]
+
+// Project the same boxes that the host uses for placement and ray casts.
+// Paint from the far corner towards the eye, cropping UVs in block space.
+function icon(side: HTMLCanvasElement, top: HTMLCanvasElement, preview?: Preview) {
+  if (preview?.[0]) return 'url(' + side.toDataURL() + ')'
   const canvas = document.createElement('canvas')
   canvas.width = 64
   canvas.height = 72
   const ctx = canvas.getContext('2d')!
   ctx.imageSmoothingEnabled = false
-  ctx.setTransform(2, 1.125, -2, 1.125, 32, 0)
-  ctx.drawImage(top, 0, 0)
-  ctx.filter = 'brightness(80%)'
-  ctx.setTransform(2, 1.125, 0, 2.25, 0, 18)
-  ctx.drawImage(side, 0, 0)
-  ctx.filter = 'brightness(62%)'
-  ctx.setTransform(2, -1.125, 0, 2.25, 32, 36)
-  ctx.drawImage(side, 0, 0)
+  const parts: Box[] = preview?.[1] ?? [[0, 0, 0, 16, 16, 16]]
+  const depth = ([x, y, z, r, t, s]: Box) => x + y + z + r + t + s
+  for (const [x, y, z, r, t, s] of parts.slice().sort((a, b) => depth(a) - depth(b))) {
+    ctx.filter = 'none'
+    ctx.setTransform(2, 1.125, -2, 1.125, 32, (16 - t) * 2.25)
+    ctx.drawImage(top, x, z, r - x, s - z, x, z, r - x, s - z)
+    ctx.filter = 'brightness(80%)'
+    ctx.setTransform(2, 1.125, 0, 2.25, 32 - s * 2, s * 1.125)
+    ctx.drawImage(side, x, 16 - t, r - x, t - y, x, 16 - t, r - x, t - y)
+    ctx.filter = 'brightness(62%)'
+    ctx.setTransform(2, -1.125, 0, 2.25, r * 2, 18 + r * 1.125)
+    ctx.drawImage(side, 16 - s, 16 - t, s - z, t - y, 16 - s, 16 - t, s - z, t - y)
+  }
   return 'url(' + canvas.toDataURL() + ')'
 }
 
 export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortSignal) {
   const pack = await loadDefaultPack()
   const icons: Record<string, string> = {}
+  const directory: string[] = JSON.parse(host.directory())
+  const previews: Record<string, Preview> = JSON.parse(host.command(host.epoch(), '"model_parts"'))
+  const colors = host.colors()
+  const swatch = document.createElement('canvas')
+  swatch.width = swatch.height = 16
+  const ctx = swatch.getContext('2d')!
+  const fallback = new Map<string, string>()
+  directory.forEach((id, i) => {
+    const shape = previews[id]
+    if (!shape || pack?.items[id]) return
+    const color = '#' + colors[i]!.toString(16).padStart(6, '0')
+    const key = color + JSON.stringify(shape)
+    if (!fallback.has(key)) {
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, 16, 16)
+      fallback.set(key, icon(swatch, swatch, shape))
+    }
+    icons[id] = fallback.get(key)!
+  })
   if (!pack) return { count: 0, icons }
   const cache = new Map<string, ReturnType<typeof decode>>()
   const ready = await Promise.all(
     Object.entries(pack.blocks)
-      .slice(0, 1024)
+      .slice(0, 1365)
       .map(async ([id, faces]) => {
         const pixels = await Promise.all(
           faces.map((face) => {
@@ -101,21 +130,15 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
   const rgba = new Uint8Array(ready.length * 3072)
   ready.forEach(({ pixels }, i) => pixels.forEach((p, f) => rgba.set(p.data, 1024 * (i * 3 + f))))
   const count = scene.play_tiles(host, JSON.stringify(ready.map((r) => r.id)), rgba)
-  const cubes = new Map(
-    ready.map(({ id, pixels }) => [
-      id.replace(':', ':block/'),
-      icon(pixels[0]!.canvas, pixels[1]!.canvas),
-    ]),
-  )
   for (const [id, ref] of Object.entries(pack.items)) {
-    const image = ref.includes(':') ? cubes.get(ref) : imageUrl(ref)
-    if (image) icons[id] = image
+    if (!ref.includes(':')) icons[id] = imageUrl(ref)
   }
-  // An add-on item can also place a block with an existing texture.
-  const directory: string[] = JSON.parse(host.directory())
   host.item_tiles().forEach((tile, i) => {
     const block = ready[tile - 1]
-    if (block) icons[directory[i]!] ??= cubes.get(block.id.replace(':', ':block/'))!
+    const id = directory[i]!
+    if (block && (!pack.items[id] || pack.items[id]!.includes(':'))) {
+      icons[id] = icon(block.pixels[0]!.canvas, block.pixels[1]!.canvas, previews[id])
+    }
   })
   return { count, icons }
 }

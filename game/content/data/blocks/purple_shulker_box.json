@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:purple_shulker_box",
+  "name": "紫色潜影盒",
+  "definition": {
+    "model": "cube",
+    "color": [126, 71, 157],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

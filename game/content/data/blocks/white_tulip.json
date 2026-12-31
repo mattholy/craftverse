@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:white_tulip",
+  "name": "白色郁金香",
+  "definition": {
+    "model": "cross",
+    "color": [229, 228, 223],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

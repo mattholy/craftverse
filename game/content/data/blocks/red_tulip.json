@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:red_tulip",
+  "name": "红色郁金香",
+  "definition": {
+    "model": "cross",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

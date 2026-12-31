@@ -18,26 +18,8 @@ pub enum Error {
     World(WorldError),
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
-pub enum Shape {
-    Empty,
-    LowerSlab,
-    Full,
-}
-
-#[derive(Default)]
-pub struct Shapes(BTreeMap<RuntimeId, Shape>);
-
-impl Shapes {
-    pub fn bind(&mut self, id: RuntimeId, shape: Shape) {
-        self.0.insert(id, shape);
-    }
-
-    /// Transparency and solidity are independent. Missing definitions block motion.
-    pub fn shape(&self, voxel: Voxel) -> Shape {
-        self.0.get(&voxel.id).copied().unwrap_or(Shape::Full)
-    }
-}
+mod model;
+pub use model::{Part, Parts, Shape, Shapes};
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Aabb {
@@ -99,41 +81,45 @@ impl Aabb {
     }
 }
 
-impl Shape {
-    fn bounds(self, block: Block) -> Option<Aabb> {
-        let height = match self {
-            Self::Empty => return None,
-            Self::LowerSlab => UNIT / 2,
-            Self::Full => UNIT,
-        };
-        Aabb::new(block, [0; 3], [UNIT, height, UNIT]).ok()
-    }
-}
-
 pub struct Space<'a> {
     pub world: &'a World,
     pub shapes: &'a Shapes,
 }
 
 impl Space<'_> {
-    fn obstacle(&self, b: Block) -> Result<Option<Aabb>, WorldError> {
-        Ok(self
-            .world
-            .get(b)?
-            .and_then(|v| self.shapes.shape(v).bounds(b)))
+    fn obstacles(&self, b: Block, mut visit: impl FnMut(Block, Aabb)) -> Result<(), WorldError> {
+        let get = |b| self.world.get(b).ok().flatten();
+        if let Some(v) = self.world.get(b)? {
+            for a in self.shapes.resolve(b, v, true, get).bounds(b) {
+                visit(b, a)
+            }
+        }
+        if let Some(y) = b.0[1].checked_sub(1) {
+            let below = Block([b.0[0], y, b.0[2]]);
+            if let Some(v) = get(below)
+                && matches!(
+                    self.shapes.shape(v),
+                    Shape::Fence | Shape::Wall | Shape::Gate(_)
+                )
+            {
+                for a in self.shapes.resolve(below, v, true, get).bounds(below) {
+                    visit(below, a)
+                }
+            }
+        }
+        Ok(())
     }
-
     /// Fail the entire query if any covered cell is unavailable.
     pub fn overlaps(&self, area: Aabb) -> Result<Vec<Block>, Error> {
         let mut hits = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
         area.visit(|b| {
-            if self
-                .obstacle(b)
-                .map_err(Error::World)?
-                .is_some_and(|s| area.intersects(s))
-            {
-                hits.push(b);
-            }
+            self.obstacles(b, |pos, a| {
+                if area.intersects(a) && seen.insert(pos) {
+                    hits.push(pos)
+                }
+            })
+            .map_err(Error::World)?;
             Ok(())
         })?;
         Ok(hits)
@@ -165,7 +151,15 @@ impl Space<'_> {
         camera.trace(direction, reach, |b| {
             self.world
                 .get(b)
-                .map(|cell| cell.map_or(Shape::Empty, |v| self.shapes.shape(v)))
+                .map(|cell| {
+                    cell.map_or(Shape::Empty, |v| match self.shapes.visual(v) {
+                        s @ (Shape::Full | Shape::Empty) => s,
+                        _ => Shape::Boxes(
+                            self.shapes
+                                .resolve(b, v, false, |at| self.world.get(at).ok().flatten()),
+                        ),
+                    })
+                })
                 .map_err(Error::World)
         })
     }

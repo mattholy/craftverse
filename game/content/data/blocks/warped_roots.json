@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:warped_roots",
+  "name": "诡异菌索",
+  "definition": {
+    "model": "cross",
+    "color": [38, 118, 115],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

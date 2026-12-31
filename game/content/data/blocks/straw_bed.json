@@ -1,0 +1,44 @@
+{
+  "id": "craftverse:straw_bed",
+  "name": "麦秆床",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [0, 3, 0, 16, 9, 16],
+      [0, 0, 0, 3, 3, 3],
+      [13, 0, 0, 16, 3, 3]
+    ]
+  }
+}

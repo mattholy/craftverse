@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:fire",
+  "name": "火",
+  "definition": {
+    "model": "cross",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ]
+  }
+}

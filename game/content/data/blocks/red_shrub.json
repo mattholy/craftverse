@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:red_shrub",
+  "name": "红灌木",
+  "definition": {
+    "model": "cross",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

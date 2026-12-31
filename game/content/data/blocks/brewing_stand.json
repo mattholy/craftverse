@@ -1,0 +1,21 @@
+{
+  "id": "craftverse:brewing_stand",
+  "name": "酿造台",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [1, 0, 1, 15, 2, 15],
+      [7, 2, 7, 9, 14, 9]
+    ]
+  }
+}

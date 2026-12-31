@@ -1,10 +1,10 @@
 {
   "id": "craftverse:repeater",
-  "name": "中继器",
+  "name": "红石中继器",
   "definition": {
-    "model": "cube",
+    "model": "elements",
     "color": [205, 186, 150],
-    "queue": "opaque",
+    "queue": "cutout",
     "collision": "full",
     "initial": {},
     "states": [
@@ -12,6 +12,7 @@
         "properties": {},
         "brightness": 0
       }
-    ]
+    ],
+    "elements": [[0, 0, 0, 16, 2, 16]]
   }
 }

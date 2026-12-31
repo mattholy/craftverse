@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:jungle_fence",
+  "name": "丛林木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [158, 113, 66],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

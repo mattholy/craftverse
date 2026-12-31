@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cactus",
+  "name": "仙人掌",
+  "definition": {
+    "model": "cube",
+    "color": [92, 148, 57],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

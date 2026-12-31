@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pale_oak_sapling",
+  "name": "苍白橡树树苗",
+  "definition": {
+    "model": "cross",
+    "color": [221, 216, 198],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

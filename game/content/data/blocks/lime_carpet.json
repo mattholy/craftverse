@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:lime_carpet",
+  "name": "黄绿色地毯",
+  "definition": {
+    "model": "elements",
+    "color": [134, 187, 47],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}

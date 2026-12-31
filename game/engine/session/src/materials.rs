@@ -1,4 +1,5 @@
 use super::*;
+use craftverse_engine::physics::Shape;
 use craftverse_engine::registry::{MaterialQueue, StateRef};
 use serde::Deserialize;
 
@@ -20,6 +21,7 @@ pub(super) struct Entry {
     pub voxel: Voxel,
     pub rgb: u32,
     tile: u16,
+    pub geometry: Shape,
 }
 impl Entry {
     pub fn render(&self) -> u64 {
@@ -42,7 +44,7 @@ impl Play {
     /// Optional renderer bindings are scoped to one frozen palette. No catalog,
     /// persistence, ordering or authorization data comes from the tile pack.
     pub fn bind_tiles(&mut self, ids: &[String]) -> u32 {
-        if ids.len() > 1024 {
+        if ids.len() > 1365 {
             return 0;
         }
         let index = ids
@@ -90,14 +92,28 @@ impl Materials {
                 initial.insert(block.id.clone(), entries.len());
             }
             slots.insert(key.clone(), entries.len());
-            shapes.bind(id, def.collision);
+            let geometry = def.geometry(props);
+            let physical = if def.collision == Shape::Empty {
+                Shape::Empty
+            } else {
+                geometry
+            };
+            shapes.bind_model(
+                id,
+                physical,
+                if geometry == Shape::Full {
+                    physical
+                } else {
+                    geometry
+                },
+            );
             let facing = match props.get("facing") {
                 Some(s) => serde_json::from_value(serde_json::Value::String(s.clone())).ok()?,
                 None => Facing::Up,
             };
             let voxel = Voxel {
                 id,
-                opaque: def.queue == MaterialQueue::Opaque,
+                opaque: def.queue == MaterialQueue::Opaque && geometry == Shape::Full,
                 state: Some(BlockState { facing, brightness }),
             };
             let [r, g, b] = def.color;
@@ -117,8 +133,16 @@ impl Materials {
                 state: key,
                 voxel,
                 tile: 0,
+                geometry,
                 rgb: u32::from_be_bytes([0, r, g, b]),
             });
+        }
+        for e in &entries {
+            if matches!(e.geometry, Shape::LowerSlab | Shape::UpperSlab) {
+                let mut double = e.state.clone();
+                double.properties.insert("type".into(), "double".into());
+                shapes.bind_double(e.voxel.id, entries[*slots.get(&double)?].voxel.id);
+            }
         }
         let mut build = Vec::new();
         let mut seen = BTreeSet::new();
@@ -169,6 +193,76 @@ impl Materials {
     }
 }
 impl Play {
+    pub(super) fn previews(&self) -> String {
+        let previews = self
+            .materials
+            .build
+            .iter()
+            .filter_map(|(id, i)| {
+                let shape = self.materials.entries[*i].geometry;
+                if shape == Shape::Full {
+                    return None;
+                }
+                Some((
+                    id.as_str(),
+                    (shape == Shape::Cross, shape.preview().boxes().to_vec()),
+                ))
+            })
+            .collect::<BTreeMap<_, _>>();
+        serde_json::to_string(&previews).unwrap()
+    }
+    pub(super) fn oriented(
+        &self,
+        index: usize,
+        hit: Hit,
+        yaw: f32,
+        pitch: f32,
+        face: Facing,
+    ) -> (Block, Voxel) {
+        let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
+        let entry = &self.materials.entries[self.materials.build[index].1];
+        let mut state = entry.state.clone();
+        let upper = || {
+            let eye = -f64::from(self.actor.camera().unwrap().relative(hit.block)[1]);
+            hit.normal[1] < 0
+                || (hit.normal[1] == 0 && eye + hit.distance * direction(yaw, pitch)[1] > 0.5)
+        };
+        match entry.geometry {
+            Shape::LowerSlab | Shape::UpperSlab => {
+                let kind = state.properties.get_mut("type").unwrap();
+                *kind = "double".into();
+                let double = self.materials.resolve(&state).unwrap();
+                if let Ok(Some(old)) = self.world.get(hit.block)
+                    && self.shapes.merges(old, double, hit.normal[1])
+                {
+                    return (hit.block, double);
+                }
+                state
+                    .properties
+                    .insert("type".into(), if upper() { "top" } else { "bottom" }.into());
+            }
+            Shape::Stairs(..) | Shape::Gate(_) | Shape::Boxes(_) => {
+                if let Some(value) = state.properties.get_mut("facing") {
+                    let (z, x) = yaw.sin_cos();
+                    *value = if x.abs() > z.abs() {
+                        if x > 0. { "east" } else { "west" }
+                    } else if z > 0. {
+                        "south"
+                    } else {
+                        "north"
+                    }
+                    .into();
+                }
+                if matches!(entry.geometry, Shape::Stairs(..)) {
+                    state
+                        .properties
+                        .insert("half".into(), if upper() { "top" } else { "bottom" }.into());
+                }
+            }
+            _ => return (next, self.materials.placement(index, face)),
+        }
+        (next, self.materials.resolve(&state).unwrap())
+    }
     pub(super) fn surface(&self, m: Material) -> usize {
         let layers = &self.game.layers;
         self.materials.initial[layers
@@ -187,7 +281,7 @@ fn remapped_state_drives_place_collision_and_emission() {
         .materials
         .build
         .iter()
-        .position(|(id, _)| id.as_str() == "craftverse:lamp")
+        .position(|(id, _)| id.as_str() == "craftverse:glowstone")
         .unwrap();
     assert_ne!(i, 8);
     assert!(!p.edit(0., -0.48, true, usize::MAX));
@@ -213,7 +307,7 @@ fn tiles_only_affect_the_render_palette() {
         let tile = if entry.state.id.as_str() == id { 2 } else { 0 };
         assert_eq!(entry.render(), u64::from(entry.rgb) | (tile << 24));
     }
-    assert_eq!(p.bind_tiles(&vec![id.clone(); 1025]), 0);
+    assert_eq!(p.bind_tiles(&vec![id.clone(); 1366]), 0);
     assert_eq!(p.materials.entries[0].tile, 2);
     let mut names = vec!["other:rock".to_owned(); 299];
     names.push(id);
@@ -227,4 +321,111 @@ fn tiles_only_affect_the_render_palette() {
             .iter()
             .all(|e| e.render() == u64::from(e.rgb))
     );
+}
+
+#[cfg(test)]
+mod model_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn platform(p: &mut Play) -> [i64; 3] {
+        while p.stream() {}
+        let Block([x, y, z]) = p.actor.body.origin().0;
+        let y = y + 30;
+        let floor = p.voxel(p.materials.initial[&p.game.layers.base]);
+        for dx in 0..=4 {
+            p.world.set(Block([x + dx, y - 1, z]), Some(floor)).unwrap();
+        }
+        p.actor.body = p.game.actor.body(Block([x, y, z])).unwrap();
+        p.grounded = true;
+        [x, y, z]
+    }
+
+    #[test]
+    fn placed_stair_is_walkable_and_underside_reverses_the_half() {
+        let mut p = Play::new(42, true);
+        let [x, y, z] = platform(&mut p);
+        let index = p
+            .materials
+            .build
+            .iter()
+            .position(|(id, _)| id.as_str() == "craftverse:oak_stairs")
+            .unwrap();
+        let pos = Block([x + 2, y, z]);
+        assert!(p.edit(0., -0.68, true, index));
+        let shape = |p: &Play| p.shapes.shape(p.world.get(pos).unwrap().unwrap());
+        assert_eq!(shape(&p), Shape::Stairs(1, false));
+        let (_, up) = p.oriented(
+            index,
+            Hit {
+                block: pos,
+                normal: [0, -1, 0],
+                distance: 1.,
+            },
+            std::f32::consts::FRAC_PI_2,
+            0.,
+            Facing::Down,
+        );
+        assert_eq!(p.shapes.shape(up), Shape::Stairs(2, true));
+        let mut elevations = BTreeSet::new();
+        for _ in 0..28 {
+            p.step(0., 0., 100., false, false, false);
+            let (b, off) = p.actor.body.origin();
+            elevations.insert((b.0[1] - y) * i64::from(UNIT) + i64::from(off[1]));
+        }
+        assert_eq!(elevations, BTreeSet::from([0, 512, 1024]));
+    }
+
+    #[test]
+    fn standalone_pack_declares_slabs_combines_matching_halves_and_restores() {
+        let mut pack = ecology::tests::selection();
+        let files = &mut pack["packages"][0]["files"];
+        let key = "data/blocks/salt_brick.json";
+        let id = "shoal:salt_brick";
+        let mut block: Value = serde_json::from_str(files[key].as_str().unwrap()).unwrap();
+        let def = &mut block["definition"];
+        def["model"] = json!("slab");
+        def["initial"] = json!({"type":"bottom"});
+        def["states"] = json!(
+            ["bottom", "top", "double"]
+                .map(|kind| json!({"properties":{"type":kind},"brightness":0}))
+        );
+        files[key] = json!(block.to_string());
+        let mut book: Value =
+            serde_json::from_str(files["data/workshop.json"].as_str().unwrap()).unwrap();
+        let item = book["items"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|v| v["id"] == id)
+            .unwrap();
+        item["places"]["properties"] = json!({"type":"bottom"});
+        files["data/workshop.json"] = json!(book.to_string());
+        let open = || Play::open(42, true, false, &pack.to_string()).unwrap();
+        let mut p = open();
+        assert!(p.bind_world("local:slabs"));
+        let [x, y, z] = platform(&mut p);
+        let pos = Block([x + 2, y, z]);
+        let place = |p: &mut Play, pitch| {
+            let request = p.request_edit(0., pitch, true, id).unwrap();
+            assert_eq!(p.commit_edit(&request), "ok");
+        };
+        place(&mut p, -0.68);
+        let shape = |p: &Play| p.shapes.shape(p.world.get(pos).unwrap().unwrap());
+        assert_eq!(shape(&p), Shape::LowerSlab);
+        assert_eq!(p.pick(0., -0.51).unwrap().normal, [0, 1, 0]);
+        place(&mut p, -0.51);
+        assert_eq!(shape(&p), Shape::Full);
+        assert!(p.world.get(Block([x + 2, y + 1, z])).unwrap().is_none());
+        let mut restored = open();
+        let mut saved_double = false;
+        for key in p.take_regions() {
+            let data = p.region(&key).unwrap();
+            saved_double |= key != "simulation" && data.contains("double");
+            assert!(restored.restore_region(&key, &data));
+        }
+        assert!(saved_double);
+        assert!(restored.restore_player(&p.player()));
+        assert_eq!(shape(&restored), Shape::Full);
+    }
 }

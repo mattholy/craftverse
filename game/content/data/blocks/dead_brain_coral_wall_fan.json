@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dead_brain_coral_wall_fan",
+  "name": "墙上的失活脑纹珊瑚扇",
+  "definition": {
+    "model": "cross",
+    "color": [177, 89, 118],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -46,6 +46,26 @@ def check_block(block, expected):
         if key in seen:
             raise ValueError("duplicateState")
         seen.add(key)
+    model = definition["model"]
+    if (model == "elements") != ("elements" in definition):
+        raise ValueError("modelElements")
+    for part in definition.get("elements", []):
+        if any(type(x) is not int for x in part) or any(part[i] >= part[i+3] for i in range(3)):
+            raise ValueError("modelBounds")
+    axes = {}
+    if model == "slab":
+        axes["type"] = ["bottom", "top", "double"]
+    if model == "stairs":
+        axes["half"] = ["bottom", "top"]
+    if model in ("stairs", "gate") or (model == "elements" and "facing" in initial):
+        axes["facing"] = ["north", "east", "south", "west"]
+    for state in seen:
+        props = dict(state)
+        for key, values in axes.items():
+            if props.get(key) not in values or any(
+                tuple(sorted({**props, key: v}.items())) not in seen for v in values
+            ):
+                raise ValueError("modelStates")
     if tuple(sorted(initial.items())) not in seen:
         raise ValueError("initialState")
 

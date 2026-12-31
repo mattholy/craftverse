@@ -276,10 +276,10 @@ fn fixed_biomes_generate_registered_layers() {
     let p = Play::new(42, true);
     let d = p.sampler().unwrap();
     for (name, x, z, expected) in [
-        ("dunes", -12000, -8440, ["sand", "rock"]),
-        ("grassland", -12000, -1053, ["grass", "rock"]),
-        ("woodland", -12000, 8381, ["soil", "slate"]),
-        ("snowplain", -8150, 553, ["snow", "brick"]),
+        ("dunes", -12000, -8440, ["sand", "stone"]),
+        ("grassland", -12000, -1053, ["grass_block", "stone"]),
+        ("woodland", -12000, 8381, ["dirt", "deepslate"]),
+        ("snowplain", -8150, 553, ["snow_block", "bricks"]),
     ] {
         let wanted = format!("craftverse:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);

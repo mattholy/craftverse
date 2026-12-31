@@ -1,0 +1,33 @@
+{
+  "id": "craftverse:cyan_wool_slab",
+  "name": "青色羊毛台阶",
+  "definition": {
+    "model": "slab",
+    "color": [40, 124, 131],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "type": "bottom"
+    },
+    "states": [
+      {
+        "properties": {
+          "type": "bottom"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "top"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "type": "double"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:pale_oak_button",
+  "name": "苍白橡木按钮",
+  "definition": {
+    "model": "elements",
+    "color": [221, 216, 198],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 6, 11, 2, 10]]
+  }
+}

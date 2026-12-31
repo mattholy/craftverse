@@ -1,19 +1,18 @@
 {
   "id": "craftverse:snow",
-  "name": "雪块",
+  "name": "雪",
   "definition": {
-    "model": "cube",
-    "color": [227, 237, 249],
-    "queue": "opaque",
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
     "collision": "full",
-    "initial": { "facing": "up" },
+    "initial": {},
     "states": [
-      { "properties": { "facing": "up" }, "brightness": 0 },
-      { "properties": { "facing": "north" }, "brightness": 0 },
-      { "properties": { "facing": "east" }, "brightness": 0 },
-      { "properties": { "facing": "south" }, "brightness": 0 },
-      { "properties": { "facing": "west" }, "brightness": 0 },
-      { "properties": { "facing": "down" }, "brightness": 0 }
-    ]
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 2, 16]]
   }
 }

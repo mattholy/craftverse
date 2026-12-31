@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:potted_flowering_azalea_bush",
+  "name": "盛开的杜鹃花丛盆栽",
+  "definition": {
+    "model": "elements",
+    "color": [138, 136, 132],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[5, 0, 5, 11, 6, 11]]
+  }
+}

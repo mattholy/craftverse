@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:light_gray_stained_glass",
+  "name": "淡灰色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [157, 157, 151],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

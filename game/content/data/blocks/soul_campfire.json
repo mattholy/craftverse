@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:soul_campfire",
+  "name": "灵魂营火",
+  "definition": {
+    "model": "elements",
+    "color": [238, 198, 117],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 10
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 7, 16]]
+  }
+}

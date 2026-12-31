@@ -4,6 +4,7 @@ use super::*;
 use craftverse_engine::mesh::{
     Face, FramePlan, Frustum, MeshCache, Pose, ViewPlanner, cull, screen_px,
 };
+use craftverse_engine::physics::Shape;
 use craftverse_engine::{
     lighting::Light,
     mesh::{Quad, section_mesh},
@@ -37,6 +38,7 @@ struct Tile {
 pub(super) struct Landscape {
     lighting: BTreeMap<Section, Vec<Light>>,
     cache: MeshCache,
+    models: BTreeMap<Section, Vec<Patch>>,
     sizes: BTreeMap<Section, usize>,
     planner: ViewPlanner,
     dirty: BTreeSet<ChunkPos>,
@@ -51,6 +53,7 @@ impl Default for Landscape {
         Self {
             lighting: Default::default(),
             cache: MeshCache::new(),
+            models: Default::default(),
             sizes: Default::default(),
             planner: ViewPlanner::new(UPLOAD),
             dirty: Default::default(),
@@ -67,8 +70,11 @@ impl Landscape {
         self.cache.edited(edit);
         for &pos in edit.revisions.keys() {
             self.changed(pos);
-            self.far.remove(&pos);
-            self.horizon.edited(pos);
+            for (dx, dz) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let neighbor = ChunkPos(pos.0 + dx, pos.1 + dz);
+                self.far.remove(&neighbor);
+                self.horizon.edited(neighbor);
+            }
         }
     }
     pub(super) fn changed(&mut self, p: ChunkPos) {
@@ -107,12 +113,42 @@ fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u64) -> Patch {
 }
 fn shaded(q: &Quad, light: Light, rgb: u64) -> Patch {
     let mut p = patch(q.block.0, q.face, q.span, rgb);
+    illuminate(&mut p, light);
+    p
+}
+fn illuminate(p: &mut Patch, light: Light) {
     let sky = 0.46 + 0.54 * f32::from(light.sky) / 15.;
     let local = f32::from(light.local) / 15.;
     for (v, warm) in p[4..7].iter_mut().zip([0.68, 0.43, 0.22]) {
         *v = *v * sky + warm * local;
     }
-    p
+}
+// Positive codes above the 11-bit tile range store the depth in sixteenths.
+// Each element costs one instance. Code 17 is a pair of crossed cutout planes.
+fn model_patches(
+    out: &mut Vec<Patch>,
+    b: Block,
+    entry: &materials::Entry,
+    parts: craftverse_engine::physics::Parts,
+    light: Light,
+) {
+    let mut base = patch(b.0, Face::PosX, [1, 1], entry.render());
+    illuminate(&mut base, light);
+    if entry.geometry == Shape::Cross {
+        base[3] += 17. * 16384.;
+        out.push(base);
+        return;
+    }
+    for &[x, y, z, r, t, s] in parts.boxes() {
+        let mut p = base;
+        for (i, n) in [x, y, z].into_iter().enumerate() {
+            p[i] += f32::from(n) / 16.
+        }
+        p[3] += f32::from(s - z) * 16384.;
+        p[7] = f32::from(r - x) / 16.;
+        p[8] = f32::from(t - y) / 16.;
+        out.push(p);
+    }
 }
 // A distant box occupies one instance, including its hidden faces. Negative
 // codes distinguish boxes from exact quads. The shader expands only the three
@@ -120,7 +156,7 @@ fn shaded(q: &Quad, light: Light, rgb: u64) -> Patch {
 fn cuboid(out: &mut Vec<Patch>, [x, y, z]: [i64; 3], [w, h, d]: [i64; 3], material: u64) {
     // Eleven bits for the texture ID and thirteen for depth fit exactly in f32.
     // Only chunk-aligned merged runs can exceed 4096 voxels.
-    debug_assert!((1..=65536).contains(&d) && (d <= 4096 || d % 16 == 0) && material >> 24 <= 1024);
+    debug_assert!((1..=65536).contains(&d) && (d <= 4096 || d % 16 == 0) && material >> 24 <= 1365);
     let depth = if d <= 4096 { d - 1 } else { 4095 + d / 16 };
     let mut q = patch(
         [x, y + h - 1, z],
@@ -172,12 +208,37 @@ impl Play {
                 l.cache.ensure(s, chunk.revision(), data, neighbors, |b| {
                     self.world.get(b).ok().flatten()
                 });
-                let bytes = l.cache.quads(s).unwrap().len() * size_of::<Patch>();
+                let mut models = Vec::new();
+                for (local, v) in data.cells() {
+                    let entry = &self.materials.entries[v.id.index() as usize];
+                    if entry.geometry == Shape::Full
+                        || self
+                            .game
+                            .circuit
+                            .as_ref()
+                            .is_some_and(|c| c.thin(&entry.state.id))
+                    {
+                        continue;
+                    }
+                    let b = s.block(local).unwrap();
+                    let parts = self
+                        .shapes
+                        .resolve(b, v, false, |at| self.world.get(at).ok().flatten());
+                    let light = self.light.get(b).unwrap_or(Light { sky: 15, local: 0 });
+                    model_patches(&mut models, b, entry, parts, light);
+                }
+                let bytes = (l.cache.quads(s).unwrap().len() + models.len()) * size_of::<Patch>();
+                if models.is_empty() {
+                    l.models.remove(&s);
+                } else {
+                    l.models.insert(s, models);
+                }
                 if bytes > 0 {
                     l.sizes.insert(s, bytes);
                 }
             }
         }
+        l.models.retain(|s, _| l.sizes.contains_key(s));
         l.cache.retain(|s| l.sizes.contains_key(&s));
         // Lighting can cross a section even when its geometry hasn't changed.
         l.lighting.retain(|s, _| l.sizes.contains_key(s));
@@ -226,7 +287,35 @@ impl Play {
                     }
                     sections.get(&other.0[1])?.get(local)
                 });
+                for (local, v) in section.cells() {
+                    let entry = &self.materials.entries[v.id.index() as usize];
+                    if entry.geometry == Shape::Full {
+                        continue;
+                    }
+                    let b = s.block(local).unwrap();
+                    let parts = self.shapes.resolve(b, v, false, |at| {
+                        if ChunkPos::from(at) != pos {
+                            return self
+                                .window
+                                .journal
+                                .get(&at.into())
+                                .and_then(|m| m.get(&at))
+                                .copied()
+                                .flatten();
+                        }
+                        let (other, local) = at.split();
+                        sections.get(&other.0[1])?.get(local)
+                    });
+                    low = low.min(b.0[1]);
+                    high = high.max(b.0[1] + 1);
+                    model_patches(&mut out, b, entry, parts, Light { sky: 15, local: 0 });
+                }
                 for q in quads {
+                    if self.materials.entries[q.surface.material.index() as usize].geometry
+                        != Shape::Full
+                    {
+                        continue;
+                    }
                     low = low.min(q.block.0[1]);
                     high = high.max((y + 1) * SIDE);
                     out.push(patch(
@@ -347,13 +436,15 @@ impl Play {
                 .iter()
                 .zip(&l.lighting[&s])
                 .filter(|(q, _)| {
-                    self.game.circuit.as_ref().is_none_or(|c| {
-                        !c.thin(
-                            &self.materials.entries[q.surface.material.index() as usize]
-                                .state
-                                .id,
-                        )
-                    })
+                    self.materials.entries[q.surface.material.index() as usize].geometry
+                        == Shape::Full
+                        && self.game.circuit.as_ref().is_none_or(|c| {
+                            !c.thin(
+                                &self.materials.entries[q.surface.material.index() as usize]
+                                    .state
+                                    .id,
+                            )
+                        })
                 })
                 .map(|(q, &light)| {
                     shaded(
@@ -362,6 +453,7 @@ impl Play {
                         self.materials.entries[q.surface.material.index() as usize].render(),
                     )
                 })
+                .chain(l.models.get(&s).into_iter().flatten().copied())
                 .collect();
             output.upload.push((Key::Near(s), data));
         }

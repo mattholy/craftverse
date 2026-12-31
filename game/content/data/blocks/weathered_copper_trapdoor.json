@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:weathered_copper_trapdoor",
+  "name": "锈蚀的铜活板门",
+  "definition": {
+    "model": "elements",
+    "color": [112, 147, 118],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

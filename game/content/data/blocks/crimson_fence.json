@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:crimson_fence",
+  "name": "绯红木栅栏",
+  "definition": {
+    "model": "fence",
+    "color": [130, 57, 96],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

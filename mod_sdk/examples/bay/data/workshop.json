@@ -12,8 +12,8 @@
       "id": "bay:polish",
       "pattern": {
         "any": [
-          { "item": "craftverse:rock", "count": 1 },
-          { "item": "craftverse:soil", "count": 1 }
+          { "item": "craftverse:stone", "count": 1 },
+          { "item": "craftverse:dirt", "count": 1 }
         ]
       },
       "output": { "item": "bay:brick", "count": 1 }

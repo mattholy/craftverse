@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:dark_oak_trapdoor",
+  "name": "深色橡木活板门",
+  "definition": {
+    "model": "elements",
+    "color": [86, 57, 35],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 3, 16]]
+  }
+}

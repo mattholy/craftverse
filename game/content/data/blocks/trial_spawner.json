@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:trial_spawner",
+  "name": "试炼刷怪笼",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

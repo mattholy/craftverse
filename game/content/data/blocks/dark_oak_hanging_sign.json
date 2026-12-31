@@ -1,0 +1,44 @@
+{
+  "id": "craftverse:dark_oak_hanging_sign",
+  "name": "悬挂式深色橡木告示牌",
+  "definition": {
+    "model": "elements",
+    "color": [86, 57, 35],
+    "queue": "cutout",
+    "collision": "empty",
+    "initial": {
+      "facing": "north"
+    },
+    "states": [
+      {
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
+        "brightness": 0
+      }
+    ],
+    "elements": [
+      [1, 1, 7, 15, 11, 9],
+      [2, 11, 7, 4, 16, 9],
+      [12, 11, 7, 14, 16, 9]
+    ]
+  }
+}

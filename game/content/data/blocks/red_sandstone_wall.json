@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:red_sandstone_wall",
+  "name": "红砂岩墙",
+  "definition": {
+    "model": "wall",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

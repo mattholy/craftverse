@@ -2,7 +2,7 @@
   "id": "craftverse:oak_door",
   "name": "橡木门",
   "definition": {
-    "model": "cube",
+    "model": "elements",
     "color": [180, 119, 58],
     "queue": "cutout",
     "collision": "full",
@@ -39,6 +39,7 @@
         },
         "brightness": 0
       }
-    ]
+    ],
+    "elements": [[0, 0, 0, 16, 16, 3]]
   }
 }

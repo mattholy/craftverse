@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:magenta_candle",
+  "name": "品红色蜡烛",
+  "definition": {
+    "model": "elements",
+    "color": [180, 84, 173],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[7, 0, 7, 9, 6, 9]]
+  }
+}

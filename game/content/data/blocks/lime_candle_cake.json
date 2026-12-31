@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:lime_candle_cake",
+  "name": "插上黄绿色蜡烛的蛋糕",
+  "definition": {
+    "model": "elements",
+    "color": [134, 187, 47],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[1, 0, 1, 15, 8, 15]]
+  }
+}

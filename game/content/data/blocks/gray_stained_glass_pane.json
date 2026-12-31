@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:gray_stained_glass_pane",
+  "name": "灰色染色玻璃板",
+  "definition": {
+    "model": "pane",
+    "color": [69, 76, 83],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:waxed_exposed_cut_copper",
+  "name": "涂蜡的斑驳切制铜块",
+  "definition": {
+    "model": "cube",
+    "color": [151, 114, 92],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

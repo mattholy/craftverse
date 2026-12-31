@@ -2,16 +2,17 @@
   "id": "craftverse:redstone_torch",
   "name": "红石火把",
   "definition": {
-    "model": "cube",
+    "model": "elements",
     "color": [203, 64, 42],
-    "queue": "opaque",
-    "collision": "full",
+    "queue": "cutout",
+    "collision": "empty",
     "initial": {},
     "states": [
       {
         "properties": {},
         "brightness": 0
       }
-    ]
+    ],
+    "elements": [[7, 0, 7, 9, 10, 9]]
   }
 }

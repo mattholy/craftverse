@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:red_stained_glass",
+  "name": "红色染色玻璃",
+  "definition": {
+    "model": "cube",
+    "color": [164, 43, 40],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

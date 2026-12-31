@@ -1,0 +1,18 @@
+{
+  "id": "craftverse:brown_carpet",
+  "name": "棕色地毯",
+  "definition": {
+    "model": "elements",
+    "color": [120, 85, 52],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ],
+    "elements": [[0, 0, 0, 16, 1, 16]]
+  }
+}
