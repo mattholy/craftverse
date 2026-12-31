@@ -1,3 +1,4 @@
+import { rescue } from './transfer'
 import { ref } from 'vue'
 import type { Batch, Revision } from './storage'
 import type { Play } from './generated/gpu.js'
@@ -19,6 +20,11 @@ async function publish(batch: Batch) {
 
 export class Saves {
   readonly status = ref<'dirty' | 'saving' | 'saved' | 'failed'>('dirty')
+  readonly full = ref(false)
+  rescue() {
+    const { dir, world, base } = this.target
+    return rescue(dir, world, base)
+  }
   private pending = new Set<string>()
   private version = 0
   private running?: Promise<boolean>
@@ -66,7 +72,8 @@ export class Saves {
       this.pending.clear()
       this.status.value = this.version === version ? 'saved' : 'dirty'
       return true
-    } catch {
+    } catch (e) {
+      this.full.value = e instanceof Error && e.message === 'cv:quota'
       this.status.value = 'failed'
       return false
     }

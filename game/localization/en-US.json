@@ -177,7 +177,8 @@
     "cycle": "Render dependency cycle",
     "worldWrite": "Cannot write world files.",
     "worldRead": "Cannot open the world. Check folder permissions and the world file.",
-    "occupied": "This world is open in another tab. Close it there and try again."
+    "occupied": "This world is open in another tab. Close it there and try again.",
+    "quota": "Not enough space to save. Free some space and retry."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",
@@ -321,6 +322,8 @@
     "dirty": "Unsaved progress. Autosave pending.",
     "saving": "Saving…",
     "saveFailed": "Save failed. Your progress is still in memory. Check free space and folder permissions, then retry.",
-    "back": "Back to game"
+    "back": "Back to game",
+    "temporary": "Browser storage may be evicted. Export backups regularly.",
+    "rescue": "Export last complete save with player data"
   }
 }

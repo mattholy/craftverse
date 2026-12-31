@@ -1,3 +1,4 @@
+import { capacity } from './quota'
 import type { World } from './worlds'
 
 export interface Revision {
@@ -90,6 +91,7 @@ export async function commit({ dir, world, base, recipe, changes }: Batch) {
     const current = await openSave(dir, world)
     if (current.revision !== base.revision || (current.revision && current.recipe !== recipe))
       throw new Error()
+    if (!world.folder) await capacity(new Blob(Object.values(changes)).size)
     const records = { ...current.records }
 
     for (const [key, value] of Object.entries(changes)) {

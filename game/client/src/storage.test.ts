@@ -62,3 +62,19 @@ it.each(['.dat', '.pending', '.json'])(
     expect((await save('after')).revision).toBe(2)
   },
 )
+
+it('leaves the committed generation intact when quota runs out', async () => {
+  const { dir, save } = disk()
+  const before = await save('before')
+  Object.assign(navigator, {
+    storage: {
+      estimate: async () => ({ quota: 100, usage: 100 }),
+      persisted: async () => false,
+      persist: async () => false,
+    },
+  })
+  const { persist } = await import('./quota')
+  expect(await persist()).toBe(false)
+  await expect(save('after')).rejects.toMatchObject({ name: 'QuotaExceededError' })
+  expect(await openSave(dir, world)).toEqual(before)
+})

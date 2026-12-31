@@ -4,6 +4,7 @@ import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { restore } from './checkpoint'
+import { persist } from './quota'
 import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
 import { occupy, readWorld, type World } from './worlds'
@@ -22,6 +23,16 @@ const { signal } = life
 let scene: Scene | undefined
 let saves: Saves | undefined
 const saveStatus = computed(() => (stage.value === 'playing' ? saves?.status.value : undefined))
+const protectedStorage = ref(true)
+const rescueFailed = ref(false)
+async function rescue() {
+  rescueFailed.value = false
+  try {
+    await saves?.rescue()
+  } catch {
+    rescueFailed.value = true
+  }
+}
 const exiting = ref(false)
 let autosave = 0
 let timer = 0
@@ -288,6 +299,7 @@ async function load() {
     memory = runtime.memory
     signal.throwIfAborted()
     stage.value = 'world'
+    if (!props.world.folder) void persist().then((ok) => (protectedStorage.value = ok))
     await occupy(props.world, signal)
     const storage = await readWorld(props.world)
     const player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
@@ -446,10 +458,17 @@ onBeforeUnmount(() => {
       <strong>{{ world.name }}</strong>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
-      <p v-if="saveStatus === 'failed'" role="alert">{{ t('play.saveFailed') }}</p>
+      <p v-if="saveStatus === 'failed'" role="alert">
+        {{ t(saves?.full.value ? 'errors.quota' : 'play.saveFailed') }}
+      </p>
       <p v-else-if="saveStatus" aria-live="polite" :data-save="saveStatus">
         {{ t(`play.${saveStatus}`) }}
       </p>
+      <small v-if="paused && !protectedStorage">{{ t('play.temporary') }}</small>
+      <button v-if="saveStatus === 'failed'" class="quiet" @click="rescue">
+        {{ t('play.rescue') }}
+      </button>
+      <p v-if="rescueFailed" role="alert">{{ t('menu.writeError') }}</p>
       <template v-if="!error && stage === 'playing'">
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
