@@ -91,5 +91,12 @@
   "fluid": {
     "volume": 8,
     "interval": 12
+  },
+  "fire": {
+    "source": "craftverse:lava",
+    "fuel": ["craftverse:cedar", "craftverse:leaves"],
+    "quench": "craftverse:water",
+    "rain": true,
+    "interval": 90
   }
 }

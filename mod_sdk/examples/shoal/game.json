@@ -37,5 +37,14 @@
   "fluid": {
     "volume": 8,
     "interval": 12
+  },
+  "fire": {
+    "source": "shoal:salt_brick",
+    "fuel": [
+      "shoal:crust"
+    ],
+    "quench": "shoal:brine",
+    "rain": false,
+    "interval": 60
   }
 }

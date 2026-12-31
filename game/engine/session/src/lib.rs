@@ -17,6 +17,7 @@ mod checkpoint;
 mod climate;
 mod config;
 mod ecology;
+mod fire;
 mod flow;
 mod interaction;
 mod items;
@@ -381,6 +382,7 @@ impl Play {
         };
         for (&at, change) in &commit.changes {
             self.track_water(at, change.after);
+            self.ignite(at.0);
         }
         self.record_commit(commit);
         true

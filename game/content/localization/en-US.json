@@ -28,5 +28,6 @@
   "effect_wind": "Tailwind",
   "hint_sash": "Stack two bulbs for a sash. Equip it for more stamina or eat bulbs for Tailwind.",
   "item_spade": "Cloudroot spade",
-  "item_bucket": "Water bucket"
+  "item_bucket": "Water bucket",
+  "item_lava_bucket": "Lava bucket"
 }

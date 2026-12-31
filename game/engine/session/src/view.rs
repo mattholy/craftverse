@@ -14,6 +14,7 @@ const RANGE: i64 = 10;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
+    Dynamic,
     Near(Section),
     Far(ChunkPos),
 }
@@ -67,6 +68,7 @@ impl Landscape {
     }
     pub fn retained(&self, k: Key) -> bool {
         match k {
+            Key::Dynamic => false,
             Key::Near(s) => self.planner.is_resident(s),
             Key::Far(p) => self.far.contains_key(&p),
         }
@@ -381,7 +383,41 @@ impl Play {
                 }
             }
         }
+        if let Some(c) = self.sim.cycles.get(&self.instance) {
+            let mut parts = Vec::new();
+            for &at in &c.burning {
+                if self.loaded.contains(&Block(at).into()) {
+                    let [x, y, z] = at.map(|a| a as f32);
+                    let h = 0.5 + 0.12 * ((c.tick % 30) as f32 * 0.21 + x).sin();
+                    for i in 0..3 {
+                        prism(
+                            &mut parts,
+                            [x + 0.1 + i as f32 * 0.26, y + 1., z + 0.28],
+                            [0.23, h * (1. + (i % 2) as f32 * 0.5), 0.42],
+                            0xff6815,
+                        );
+                    }
+                }
+            }
+            if !parts.is_empty() {
+                output.draw.push(Key::Dynamic);
+                output.upload.push((Key::Dynamic, parts));
+            }
+        }
         output
+    }
+}
+
+fn prism(out: &mut Vec<Patch>, min: [f32; 3], size: [f32; 3], color: u32) {
+    for f in Face::ALL {
+        let mut p = patch([0; 3], f, [1; 2], color);
+        for i in 0..3 {
+            p[i] = min[i] + if f.normal()[i] > 0 { size[i] - 1. } else { 0. }
+        }
+        let [u, v] = f.plane();
+        p[7] = size[u];
+        p[8] = size[v];
+        out.push(p)
     }
 }
 

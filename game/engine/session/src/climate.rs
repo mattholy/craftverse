@@ -19,6 +19,7 @@ impl Climate {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Cycle {
+    pub burning: Vec<[i64; 3]>,
     pub water: Vec<([i64; 3], u8)>,
     pub tick: u64,
     dawn: u64,
@@ -39,6 +40,9 @@ impl Play {
         if s.cycles.is_empty()
             || s.cycles.iter().any(|(id, time)| {
                 self.destination(id).is_none()
+                    || (time.burning.len() > 128
+                        || (!time.burning.is_empty() && self.game.fire.is_none())
+                        || time.burning.iter().any(|a| !self.valid_at(id, *a)))
                     || (!self.valid_water(id, time))
                     || time.dawn < time.tick
                     || time.dawn > u64::MAX - c.day
@@ -57,6 +61,7 @@ impl Play {
         time.tick = time.tick.saturating_add(1);
         time.dawn = time.dawn.saturating_add(1);
         self.sim.dirty = true;
+        self.burn();
         self.flow();
         true
     }
