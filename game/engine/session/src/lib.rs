@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+#[cfg(test)]
+mod ascent;
 mod atlas;
 mod checkpoint;
 mod config;
