@@ -48,10 +48,9 @@ impl Play {
         if self.window.center == Some(center) {
             return;
         }
-        // TODO(CV-04): Read the instance and layer bindings from the active world template.
         let scope = Scope {
             world: "local:session".to_string().try_into().unwrap(),
-            instance: "craftverse:surface".to_string().try_into().unwrap(),
+            instance: self.instance.clone(),
         };
         // Each job holds a compact 16x16 surface recipe, not a full stack of empty sections.
         let view = View {
@@ -89,7 +88,7 @@ impl Play {
                 data.extend([
                     c.height as i32,
                     c.water.unwrap_or(c.height) as i32,
-                    surface(c.surface) as i32,
+                    self.surface(c.surface) as i32,
                 ]);
             }
         }
@@ -105,12 +104,14 @@ impl Play {
             let x = pos.0 * SIDE + i as i64 / SIDE;
             let z = pos.1 * SIDE + i as i64 % SIDE;
             let height = i64::from(col[0]);
-            for y in height - 10..=i64::from(col[1]) {
+            for y in height - self.game.layers.depth..=i64::from(col[1]) {
                 let index = match height - y {
-                    ..0 => WATER,
+                    ..0 => self.materials.liquid,
                     0 => col[2] as usize,
-                    1..=3 => 2,
-                    _ => 1,
+                    d if d <= self.game.layers.fill_depth => {
+                        self.materials.initial[&self.game.layers.fill]
+                    }
+                    _ => self.materials.initial[&self.game.layers.base],
                 };
                 set(Block([x, y, z]), Some(self.voxel(index)));
             }
@@ -145,16 +146,6 @@ impl Play {
         }
         self.loaded.insert(pos);
         self.landscape.changed(pos);
-    }
-}
-
-pub(super) fn surface(m: Material) -> usize {
-    match m {
-        Material::Snow | Material::Ice => 4,
-        Material::Rock | Material::Gravel => 1,
-        Material::Sand => 3,
-        Material::RedStone => 7,
-        _ => 0,
     }
 }
 

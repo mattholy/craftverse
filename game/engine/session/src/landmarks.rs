@@ -1,64 +1,80 @@
-//! One recipe for both collidable voxels and distant silhouettes.
+//! The same bounded cuboids supply collision and distant silhouettes.
 use super::*;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Landmark {
+    chunk: Option<[i32; 2]>,
+    scatter: Option<[i32; 4]>,
+    parts: Vec<([i64; 3], [i64; 3], StableId)>,
+}
 pub(super) struct BoxPart {
     pub min: [i64; 3],
     pub size: [i64; 3],
     pub material: usize,
 }
-
+impl Game {
+    pub fn references(&self) -> impl Iterator<Item = &StableId> {
+        let l = &self.layers;
+        [&l.top, &l.base, &l.fill, &l.liquid]
+            .into_iter()
+            .chain(l.surfaces.iter().map(|(_, id)| id))
+            .chain(
+                self.landmarks
+                    .iter()
+                    .flat_map(|r| r.parts.iter().map(|(_, _, id)| id)),
+            )
+    }
+    pub fn validate_materials(&self, initial: &BTreeMap<StableId, usize>) -> bool {
+        let l = &self.layers;
+        (1..=64).contains(&l.depth)
+            && (0..=l.depth).contains(&l.fill_depth)
+            && self.references().all(|id| initial.contains_key(id))
+            && self.landmarks.len() <= 128
+            && self.landmarks.iter().all(|r| {
+                let selector = match (r.chunk, r.scatter) {
+                    (Some(_), None) => true,
+                    (None, Some([_, _, n, k])) => n > 0 && (0..=n).contains(&k),
+                    _ => false,
+                };
+                selector
+                    && r.parts.len() <= 64
+                    && r.parts.iter().all(|([x, y, z], [w, h, d], _)| {
+                        (-8..8).contains(x)
+                            && (-8..8).contains(z)
+                            && (-64..64).contains(y)
+                            && (1..=8 - x).contains(w)
+                            && (1..=8 - z).contains(d)
+                            && (1..=64 - y).contains(h)
+                    })
+            })
+    }
+}
 impl Play {
-    // TODO(CV-04): Supply these prototype shapes and materials through the template.
     pub(super) fn landmarks(&self, pos: ChunkPos) -> Vec<BoxPart> {
-        let (dx, dz) = (pos.0 - self.home.0, pos.1 - self.home.1);
-        let x = pos.0 * SIDE + 8;
-        let z = pos.1 * SIDE + 8;
-        if (dx, dz) == (0, 0) {
+        if pos == self.home || self.game.landmarks.is_empty() {
             return vec![];
         }
+        let x = pos.0 * SIDE + 8;
+        let z = pos.1 * SIDE + 8;
         let c = self.generator.column(x, z);
-        let y = c.height + 1;
-        let mut parts = vec![];
-        let mut add = |u, v, w, size, material| {
-            parts.push(BoxPart {
-                min: [x + u, y + v, z + w],
-                size,
-                material,
+        let rule = self.game.landmarks.iter().find(|r| match r.chunk {
+            Some([i, j]) => {
+                pos.0 - self.home.0 == i64::from(i) && pos.1 - self.home.1 == i64::from(j)
+            }
+            None => {
+                let [a, b, n, k] = r.scatter.unwrap().map(i64::from);
+                c.water.is_none() && (pos.0 * a + pos.1 * b).rem_euclid(n) < k
+            }
+        });
+        rule.into_iter()
+            .flat_map(|r| &r.parts)
+            .map(|([u, v, w], size, id)| BoxPart {
+                min: [x + u, c.height + 1 + v, z + w],
+                size: *size,
+                material: self.materials.initial[id],
             })
-        };
-        match (dx, dz) {
-            (3, 0) => {
-                // Suspended walkway with open space below its deck.
-                for w in [-7, 5] {
-                    add(-1, -6, w, [2, 14, 2], 9);
-                }
-                add(-2, 7, -7, [4, 1, 14], 5);
-                for u in [-2, 1] {
-                    add(u, 8, -7, [1, 1, 14], 7);
-                }
-            }
-            (3, 1) => {
-                for w in [-6, 3] {
-                    add(-4, -5, w, [9, 11, 3], 1);
-                }
-                add(-4, 6, -6, [9, 2, 12], 1);
-                add(-2, 8, -4, [6, 2, 8], 0);
-                add(4, -5, -3, [1, 11, 6], 9);
-            }
-            (4, -1) => {
-                add(-3, -5, -3, [6, 18, 6], 3);
-                add(-4, 13, -4, [8, 1, 8], 9);
-                add(-2, 14, -2, [4, 3, 4], 8);
-                for i in 0..4 {
-                    add(i - 4, 17 + i, i - 4, [8 - i * 2, 1, 8 - i * 2], 7);
-                }
-            }
-            _ if c.water.is_none() && (pos.0 * 7 + pos.1 * 13).rem_euclid(5) < 2 => {
-                add(0, -1, 0, [1, 7, 1], 5);
-                add(-2, 4, -2, [5, 2, 5], 6);
-                add(-1, 6, -1, [3, 2, 3], 6);
-            }
-            _ => {}
-        }
-        parts
+            .collect()
     }
 }

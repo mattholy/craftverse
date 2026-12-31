@@ -89,8 +89,14 @@ impl Play {
                 (
                     b.0,
                     cell.map(|v| {
-                        let i = self.ids.iter().position(|id| *id == v.id).unwrap();
-                        (PALETTE[i].0.to_owned(), v.state.unwrap())
+                        let id = &self.materials.entries[v.id.index() as usize].state.id;
+                        (
+                            id.as_str()
+                                .strip_prefix("craftverse:")
+                                .unwrap_or(id.as_str())
+                                .to_owned(),
+                            v.state.unwrap(),
+                        )
                     }),
                 )
             })
@@ -172,12 +178,20 @@ impl Play {
                 return None;
             }
             let cell = if let Some((name, state)) = value {
-                let index = PALETTE[..WATER].iter().position(|p| p.0 == name)?;
-                if state.brightness.level() != if index == 8 { 15 } else { 0 } {
+                let id = if name.contains(':') {
+                    name
+                } else {
+                    format!("craftverse:{name}")
+                };
+                let index = self
+                    .materials
+                    .build
+                    .iter()
+                    .position(|(_, i)| self.materials.entries[*i].state.id.as_str() == id)?;
+                let v = self.materials.placement(index, state.facing);
+                if v.state != Some(state) {
                     return None;
                 }
-                let mut v = self.voxel(index);
-                v.state = Some(state);
                 Some(v)
             } else {
                 None

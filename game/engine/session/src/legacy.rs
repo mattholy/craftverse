@@ -88,7 +88,13 @@ fn v12_seed_42_preserves_landmarks_and_open_space() {
         let sections = p.sections(pos, &p.columns(pos));
         let cell = sections.get(&section.0[1]).and_then(|s| s.get(local));
         assert_eq!(
-            cell.map(|v| PALETTE[v.id.index() as usize].0),
+            cell.map(|v| p.materials.entries[v.id.index() as usize]
+                .state
+                .id
+                .as_str()
+                .split_once(':')
+                .unwrap()
+                .1),
             expected,
             "{xyz:?}"
         );

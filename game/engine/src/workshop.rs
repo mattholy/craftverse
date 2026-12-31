@@ -77,6 +77,9 @@ fn require(ok: bool, reason: &str, id: &StableId) -> Result<(), String> {
 }
 
 impl Workshop {
+    pub fn items(&self) -> impl Iterator<Item = &Item> {
+        self.items.values()
+    }
     pub fn item(&self, id: &str) -> Option<&Item> {
         self.items.get(id)
     }

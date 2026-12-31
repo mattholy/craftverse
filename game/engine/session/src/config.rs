@@ -32,6 +32,10 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub build: Vec<StableId>,
+    pub layers: materials::Layers,
+    #[serde(default)]
+    pub landmarks: Vec<landmarks::Landmark>,
     pub start: StableId,
     pub template: StableId,
     pub spawn: String,
@@ -88,7 +92,10 @@ impl Selection {
             let ns = id.as_str().split_once(':').unwrap().0;
             ns == self.root || manifest.dependencies.contains_key(ns)
         };
-        if !valid(&game.start) || !valid(&game.template) {
+        if !game.references().chain(&game.build).all(valid)
+            || !valid(&game.start)
+            || !valid(&game.template)
+        {
             return None;
         }
         Some((active, game))

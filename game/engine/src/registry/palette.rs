@@ -72,3 +72,30 @@ impl Palette<'_> {
         })
     }
 }
+
+impl Registry {
+    /// A mesh material slot identifies one complete authored state in this world.
+    pub fn state_slots(
+        &self,
+    ) -> impl Iterator<Item = (RuntimeId, &Block, &super::Properties, super::Brightness)> {
+        self.blocks
+            .values()
+            .flat_map(|(block, _)| {
+                block.definition.iter().flat_map(move |definition| {
+                    definition
+                        .states()
+                        .iter()
+                        .map(move |(properties, brightness)| (block, properties, *brightness))
+                })
+            })
+            .enumerate()
+            .map(|(i, (block, properties, brightness))| {
+                (
+                    RuntimeId(i.try_into().unwrap()),
+                    block,
+                    properties,
+                    brightness,
+                )
+            })
+    }
+}

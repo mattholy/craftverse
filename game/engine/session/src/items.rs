@@ -8,7 +8,7 @@ use craftverse_engine::{
 use serde::{Deserialize, Serialize};
 
 pub(super) struct Rules {
-    catalog: Catalog,
+    pub(super) catalog: Catalog,
     station: StableId,
     capacity: usize,
 }

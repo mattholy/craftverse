@@ -73,8 +73,8 @@ impl Landscape {
     }
 }
 
-fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: usize) -> Patch {
-    let [_, r, g, b] = PALETTE[material].1.to_be_bytes().map(|n| n as f32 / 255.);
+fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u32) -> Patch {
+    let [_, r, g, b] = material.to_be_bytes().map(|n| n as f32 / 255.);
     let [x, y, z] = min.map(|a| a as f32);
     [
         x,
@@ -88,13 +88,8 @@ fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: usize) -> Patch {
         span[1] as f32,
     ]
 }
-fn shaded(q: &Quad, light: Light) -> Patch {
-    let mut p = patch(
-        q.block.0,
-        q.face,
-        q.span,
-        q.surface.material.index() as usize,
-    );
+fn shaded(q: &Quad, light: Light, rgb: u32) -> Patch {
+    let mut p = patch(q.block.0, q.face, q.span, rgb);
     let sky = 0.46 + 0.54 * f32::from(light.sky) / 15.;
     let local = f32::from(light.local) / 15.;
     for (v, warm) in p[4..7].iter_mut().zip([0.68, 0.43, 0.22]) {
@@ -102,7 +97,7 @@ fn shaded(q: &Quad, light: Light) -> Patch {
     }
     p
 }
-fn cuboid(out: &mut Vec<Patch>, min: [i64; 3], size: [i64; 3], material: usize, terrain: bool) {
+fn cuboid(out: &mut Vec<Patch>, min: [i64; 3], size: [i64; 3], material: u32, terrain: bool) {
     for face in Face::ALL {
         if terrain && face == Face::NegY {
             continue;
@@ -218,7 +213,7 @@ impl Play {
                         q.block.0,
                         q.face,
                         q.span,
-                        q.surface.material.index() as usize,
+                        self.materials.entries[q.surface.material.index() as usize].rgb,
                     ));
                 }
             }
@@ -239,16 +234,28 @@ impl Play {
                 low = low.min(top);
                 high = high.max(top + 1);
                 let m = if c.water.is_some() {
-                    WATER
+                    self.materials.liquid
                 } else {
-                    window::surface(c.surface)
+                    self.surface(c.surface)
                 };
-                cuboid(&mut out, [x, top - 64, z], [step, 65, step], m, true);
+                cuboid(
+                    &mut out,
+                    [x, top - 64, z],
+                    [step, 65, step],
+                    self.materials.entries[m].rgb,
+                    true,
+                );
             }
         }
         for part in self.landmarks(pos) {
             high = high.max(part.min[1] + part.size[1]);
-            cuboid(&mut out, part.min, part.size, part.material, false);
+            cuboid(
+                &mut out,
+                part.min,
+                part.size,
+                self.materials.entries[part.material].rgb,
+                false,
+            );
         }
         (
             Tile {
@@ -284,7 +291,13 @@ impl Play {
                 .unwrap()
                 .iter()
                 .zip(&l.lighting[&s])
-                .map(|(q, &light)| shaded(q, light))
+                .map(|(q, &light)| {
+                    shaded(
+                        q,
+                        light,
+                        self.materials.entries[q.surface.material.index() as usize].rgb,
+                    )
+                })
                 .collect();
             output.upload.push((Key::Near(s), data));
         }

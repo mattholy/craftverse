@@ -85,7 +85,7 @@ fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Properties, D::Error> {
     d.deserialize_map(Read)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StateRef {
     pub id: StableId,

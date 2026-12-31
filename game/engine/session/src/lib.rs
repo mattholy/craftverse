@@ -1,8 +1,8 @@
 //! Local session host. Collision and rendering read the same voxel snapshot.
 use craftverse_engine::{
     coords::{Block, SIDE, Section},
-    physics::{Aabb, Action, Actor, Hit, Shape, Shapes, Space, UNIT},
-    registry::{BlockState, Facing, Registry, RuntimeId, StableId},
+    physics::{Aabb, Action, Actor, Hit, Shapes, Space, UNIT},
+    registry::{BlockState, Facing, Registry, StableId},
     terrain::{Generator, Material},
     world::{ChunkPos, SectionData, Voxel, World},
 };
@@ -16,23 +16,9 @@ mod items;
 mod landmarks;
 #[cfg(test)]
 mod legacy;
+mod materials;
 pub mod view;
 mod window;
-// TODO(CV-01): Replace prototype slots (including lamp and water) with world block definitions.
-const PALETTE: [(&str, u32); 11] = [
-    ("grass", 0x86b956),
-    ("rock", 0x80788a),
-    ("soil", 0xa96847),
-    ("sand", 0xeac887),
-    ("snow", 0xe3edf9),
-    ("cedar", 0x84503a),
-    ("leaves", 0x328257),
-    ("brick", 0xc65840),
-    ("lamp", 0xffdc65),
-    ("slate", 0x42516a),
-    ("water", 0x397fae),
-];
-const WATER: usize = 10;
 use config::Game;
 use craftverse_engine::{
     packs::{Active, Lock},
@@ -58,7 +44,7 @@ pub struct Play {
     generator: Generator,
     loaded: BTreeSet<ChunkPos>,
     dirty: BTreeSet<ChunkPos>,
-    ids: Vec<RuntimeId>,
+    materials: materials::Materials,
     shapes: Shapes,
     actor: Actor,
     creative: bool,
@@ -134,7 +120,12 @@ impl Play {
         let template = catalog.template(game.template.as_str())?;
         let instance = template.start.clone();
         let (rules, items) = items::Rules::open(book, game.start.as_str())?;
-        let generator = Generator::new(seed);
+        let spec = template.instances.iter().find(|i| i.id == instance)?;
+        let dimension = catalog.dimension(spec.dimension.as_str())?;
+        if dimension.algorithm != craftverse_engine::terrain::dimensions::Algorithm::Terrain {
+            return None;
+        }
+        let generator = Generator::new(seed ^ spec.salt);
         let (x, z) = (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
             .find(|&(x, z)| generator.column(x, z).water.is_none())
@@ -154,14 +145,13 @@ impl Play {
         } else {
             Block([x, c.water.unwrap_or(c.height) + 1, z])
         };
-        if feet.0.iter().any(|n| n.unsigned_abs() >= 1 << 29) {
+        if !(dimension.bounds[0]..dimension.bounds[1]).contains(&feet.0[1])
+            || feet.0.iter().any(|n| n.unsigned_abs() >= 1 << 29)
+        {
             return None;
         }
-        let names =
-            PALETTE.map(|(name, _)| StableId::try_from(format!("craftverse:{name}")).unwrap());
-        let ids = Registry::default().palette(&names).unwrap().1;
         let mut shapes = Shapes::default();
-        shapes.bind(ids[WATER], Shape::Empty);
+        let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         let mut host = Self {
             lock,
             registry,
@@ -184,7 +174,7 @@ impl Play {
             world: World::new(Default::default()),
             loaded: Default::default(),
             dirty: Default::default(),
-            ids,
+            materials,
             shapes,
             actor: Actor {
                 body: game.actor.body(feet)?,
@@ -205,7 +195,11 @@ impl Play {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn colors(&self) -> Vec<u32> {
-        PALETTE[..WATER].iter().map(|(_, rgb)| *rgb).collect()
+        self.materials
+            .build
+            .iter()
+            .map(|(_, i)| self.materials.entries[*i].rgb)
+            .collect()
     }
     pub fn eye(&self) -> Vec<f32> {
         let (base, offset) = self.actor.body.origin();
@@ -235,7 +229,7 @@ impl Play {
             || !yaw.is_finite()
             || !pitch.is_finite()
             || !self.creative
-            || index >= WATER
+            || index >= self.materials.build.len()
         {
             return false;
         }
@@ -252,15 +246,11 @@ impl Play {
                 [0, 0, 1] => Facing::South,
                 _ => Facing::North,
             };
-            let mut v = self.voxel(index);
-            v.state = Some(BlockState {
-                facing,
-                brightness: (if index == 8 { 15 } else { 0 }).try_into().unwrap(),
-            });
+            let v = self.materials.placement(index, facing);
             let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
             Action::Place(next, v)
         } else {
-            if y <= self.generator.column(x, z).height - 10 {
+            if y <= self.generator.column(x, z).height - self.game.layers.depth {
                 return false;
             }
             Action::Dig(hit.block)
@@ -325,7 +315,7 @@ impl Play {
             .get(base)
             .ok()
             .flatten()
-            .is_some_and(|v| v.id == self.ids[WATER]);
+            .is_some_and(|v| v.id.index() as usize == self.materials.liquid);
         self.vertical = if self.flying {
             (rise as i32 - descend as i32) * 160
         } else if wet {
@@ -384,11 +374,7 @@ impl Play {
         }
     }
     fn voxel(&self, index: usize) -> Voxel {
-        Voxel {
-            id: self.ids[index],
-            opaque: true,
-            state: None,
-        }
+        self.materials.entries[index].voxel
     }
 }
 
@@ -421,11 +407,17 @@ mod tests {
         for dx in 0..=3 {
             for dz in 0..=3 {
                 p.world
-                    .set(Block([x + dx, y + 9, z + dz]), Some(p.voxel(1)))
+                    .set(
+                        Block([x + dx, y + 9, z + dz]),
+                        Some(p.voxel(p.materials.build[1].1)),
+                    )
                     .unwrap();
                 if dx == 3 || dz == 3 {
                     p.world
-                        .set(Block([x + dx, y + 10, z + dz]), Some(p.voxel(1)))
+                        .set(
+                            Block([x + dx, y + 10, z + dz]),
+                            Some(p.voxel(p.materials.build[1].1)),
+                        )
                         .unwrap();
                 }
             }
@@ -437,7 +429,10 @@ mod tests {
         let end = p.eye();
         assert!((end[0] - x as f32 - 2.7).abs() < 0.01 && (end[2] - z as f32 - 2.7).abs() < 0.01);
         p.world
-            .set(Block([x + 2, y + 10, z + 2]), Some(p.voxel(WATER)))
+            .set(
+                Block([x + 2, y + 10, z + 2]),
+                Some(p.voxel(p.materials.liquid)),
+            )
             .unwrap();
         p.step(0., 0., 0., true, false, false);
         assert_eq!(p.vertical, 68);
@@ -451,7 +446,9 @@ mod tests {
         let edge = x + 8;
         let y = y + 20;
         let wall = Block([edge, y, z]);
-        p.world.set(wall, Some(p.voxel(1))).unwrap();
+        p.world
+            .set(wall, Some(p.voxel(p.materials.build[1].1)))
+            .unwrap();
         p.actor.body = p.game.actor.body(Block([edge - 3, y - 1, z])).unwrap();
         assert_eq!(p.pick(0., 0.).unwrap().block, wall);
         for x in [edge - 1, edge - 2] {
