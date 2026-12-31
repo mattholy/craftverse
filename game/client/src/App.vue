@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiPanel from './ui/UiPanel.vue'
+import { createUi } from './ui/host'
 import { useOffline } from './offline'
 import { t, msg } from './i18n'
 import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
@@ -21,6 +23,7 @@ const { waiting, switching, apply, blocked } = useOffline(async () =>
   session.value ? session.value.leave() : true,
 )
 const settings = ref(preferences())
+const ui = createUi()
 const editing = ref(false)
 const managing = ref(false)
 const active = shallowRef<Identity>()
@@ -129,6 +132,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
     ref="session"
     v-if="world"
     :settings="settings"
+    :ui="ui"
     :using-pad="usingPad"
     :world="world"
     @leave="world = undefined"
@@ -165,7 +169,9 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         @save="settings = $event"
         @close="editing = false"
       />
-      <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive" />
+      <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive">
+        <UiPanel v-for="item in ui.registry.list('menu')" :key="item.id" :panel="item" />
+      </WorldMenu>
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
       <div class="hint">

@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
-import type { Backpack, PersonalItems } from './checkpoint'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import UiPanel from './ui/UiPanel.vue'
+import type { UiHost, Stack, View } from './ui/host'
+import type { Group } from './ui/registry'
 import type { Play } from './generated/gpu.js'
 import { t } from './i18n'
 
-type Stack = NonNullable<Backpack[number]>
-type Address = ['backpack' | 'chest' | 'grid' | 'kiln', number]
-interface View {
-  items: PersonalItems
-  nearby: number[]
-  full: boolean
-  progress: number
-  output: Stack | null
-}
+type Address = [Group, number]
 const props = defineProps<{
   host: Play
+  ui: UiHost
   creative: boolean
   colors: string[]
   palette: readonly string[]
@@ -35,7 +30,8 @@ const one = ref(false)
 const blocked = ref(false)
 const root = ref<HTMLElement>()
 const query = ref('')
-const showRecipes = ref(false)
+const panels = [...props.ui.registry.list('inventory'), ...props.ui.registry.list('container')]
+onBeforeUnmount(props.ui.attach({ read: () => view.value, describe: description, send: run }))
 const names = [
   'grass',
   'rock',
@@ -137,15 +133,10 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
     </div>
     <small>{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
     <div class="layout">
-      <section v-for="(slots, group) in groups" :key="group" :class="group">
-        <div v-if="group === 'kiln'">
-          <h3>{{ t('bag.kiln') }}</h3>
-          <small>{{ t('bag.instructions') }}</small>
-        </div>
-        <h3 v-else>{{ t(`bag.${group}`) }}</h3>
-        <div class="cells">
+      <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
+        <div class="cells" :style="{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }">
           <button
-            v-for="(stack, i) in slots"
+            v-for="(stack, i) in groups[group]"
             :key="i"
             class="quiet cell"
             :data-slot="JSON.stringify([group, i])"
@@ -172,39 +163,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             </template>
           </button>
         </div>
-        <template v-if="group === 'kiln'">
-          <div>
-            <small>{{
-              view.full ? t('bag.full') : t('bag.firing', { percent: view.progress })
-            }}</small>
-            <progress :value="view.progress" max="100" :aria-label="t('bag.kiln')"></progress>
-          </div>
-          <button class="collect" :disabled="!kiln.output" @click="run('collect')">
-            {{
-              kiln.output ? t('bag.collect', { item: description(kiln.output) }) : t('bag.output')
-            }}
-          </button>
-        </template>
-        <template v-if="group === 'grid'">
-          <button class="craft" :disabled="!view.output" @click="run('craft')">
-            {{
-              view.output ? t('bag.craft', { item: description(view.output) }) : t('bag.noRecipe')
-            }}
-          </button>
-          <button
-            class="quiet recipes"
-            :aria-expanded="showRecipes"
-            @click="showRecipes = !showRecipes"
-          >
-            {{ t('bag.recipes') }}
-          </button>
-          <div v-if="showRecipes">
-            <small v-for="key in ['recipe', 'stone', 'grass', 'lamp'] as const" :key="key">{{
-              t(`bag.${key}`)
-            }}</small>
-          </div>
-        </template>
-      </section>
+      </UiPanel>
       <section class="tools">
         <div aria-live="polite" class="notice">
           <template v-if="source">{{
@@ -285,10 +244,8 @@ small {
 .cells,
 .choices {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
 }
-.grid .cells,
 .choices {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -361,17 +318,6 @@ input {
   color: inherit;
   padding: 8px;
 }
-.inventory .recipes {
-  width: 100%;
-  margin-bottom: 8px;
-}
-.grid small {
-  margin-bottom: 6px;
-}
-.inventory .craft {
-  width: 100%;
-  margin: 10px 0;
-}
 .notice {
   margin: 10px 0;
   color: #ffda87;
@@ -379,25 +325,16 @@ input {
 .tools button {
   margin: 0 8px 6px 0;
 }
-.kiln {
+.kiln,
+.extension {
   grid-column: 1/-1;
-  grid-row: 3;
-  display: grid;
-  grid-template-columns: 2fr 158px 1fr 1fr;
-  align-items: center;
-  gap: 18px;
-  border-top: 1px solid #39526b;
-  padding: 12px 0 2px;
 }
 .kiln .cells {
-  grid-template-columns: 1fr 1fr;
+  grid-row: 1/3;
+  grid-column: 2;
 }
-.kiln h3 {
-  margin-top: 0;
-}
-progress {
-  width: 100%;
-  accent-color: #ffda87;
+.kiln {
+  grid-row: 3;
 }
 @media (max-width: 860px) {
   .layout {
@@ -408,7 +345,6 @@ progress {
   }
   .kiln {
     grid-row: 4;
-    grid-template-columns: 1fr 1fr;
   }
   .catalog {
     grid-column: 1/-1;

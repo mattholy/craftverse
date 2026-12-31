@@ -3,6 +3,8 @@ import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vu
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
+import UiPanel from './ui/UiPanel.vue'
+import type { UiHost } from './ui/host'
 import Inventory from './Inventory.vue'
 import { type PersonalItems, restore } from './checkpoint'
 import { persist } from './quota'
@@ -12,8 +14,9 @@ import { assertLocation, occupy, readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
-const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
+const props = defineProps<{ world: World; settings: Settings; ui: UiHost; usingPad: boolean }>()
 const emit = defineEmits<{ leave: [] }>()
+const hud = props.ui.registry.list('hud')
 const stage = ref<'resources' | 'world' | 'spawn' | 'playing'>('resources')
 const error = shallowRef<Message>()
 const canvas = ref<HTMLCanvasElement>()
@@ -417,6 +420,9 @@ onBeforeUnmount(() => {
     :class="{ night: world.night }"
     :aria-label="world.name"
   ></canvas>
+  <div class="extra-hud" v-if="hud.length && !hidden && !paused && !error && stage === 'playing'">
+    <UiPanel v-for="panel in hud" :key="panel.id" :panel="panel" />
+  </div>
   <div
     class="firing"
     v-if="progress && !hidden && !paused && !error && stage === 'playing'"
@@ -450,6 +456,7 @@ onBeforeUnmount(() => {
     <Inventory
       v-if="inventory && host"
       :host="host"
+      :ui="ui"
       :creative="creative"
       :colors="colors"
       :palette="items"
@@ -497,6 +504,15 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.extra-hud {
+  position: fixed;
+  right: 4vw;
+  top: 12vh;
+  width: min(25vw, 240px);
+  max-height: 50vh;
+  overflow: hidden;
+  pointer-events: none;
+}
 .firing {
   position: fixed;
   right: 4vw;

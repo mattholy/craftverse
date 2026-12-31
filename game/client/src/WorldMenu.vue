@@ -125,6 +125,7 @@ onUnmounted(() => {
       </div>
     </template>
     <p v-else-if="gpu === 'checking'">{{ t('diagnostics.checking') }}</p>
+    <slot v-if="ready && listing === 'loaded' && gpu === 'available' && !problem" />
   </div>
 </template>
 <style>
