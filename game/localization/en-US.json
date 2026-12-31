@@ -355,7 +355,9 @@
     "temporary": "Browser storage may be evicted. Export backups regularly.",
     "rescue": "Export last complete save with player data",
     "pick": "Stone pick",
-    "plank": "Plank"
+    "plank": "Plank",
+    "resin": "Resin jar",
+    "jar": "Empty jar"
   },
   "bag": {
     "title": "Field workshop",
@@ -382,6 +384,10 @@
     "moving": "Choose a destination for {item}",
     "single": "Choose where to move one from {item}",
     "blocked": "No room or invalid move. Items kept.",
-    "select": "Select a stack, then a destination."
+    "select": "Select a stack, then a destination.",
+    "recipes": "Recipes",
+    "stone": "Stone pick · Place 2 rocks at top left and 1 cedar or plank at bottom left.",
+    "grass": "Grass × 2 · Place 2 soil and 1 leaves in separate slots in any order.",
+    "lamp": "Lamp · Combine a resin jar with 1 cedar or plank in any order. Keep the empty jar."
   }
 }

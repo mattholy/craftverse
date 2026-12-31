@@ -4,5 +4,6 @@
   { "item": "craftverse:soil", "count": 8 },
   { "item": "craftverse:leaves", "count": 6 },
   { "item": "craftverse:pick", "count": 1, "durability": 42 },
-  { "item": "craftverse:pick", "count": 1, "durability": 16 }
+  { "item": "craftverse:pick", "count": 1, "durability": 16 },
+  { "item": "craftverse:resin", "count": 3 }
 ]

@@ -31,6 +31,7 @@ const one = ref(false)
 const blocked = ref(false)
 const root = ref<HTMLElement>()
 const query = ref('')
+const showRecipes = ref(false)
 const names = [
   'grass',
   'rock',
@@ -44,6 +45,8 @@ const names = [
   'slate',
   'pick',
   'plank',
+  'resin',
+  'jar',
 ] as const
 function name(item: string) {
   const key = names.find((n) => item === 'craftverse:' + n)
@@ -160,7 +163,18 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
               view.output ? t('bag.craft', { item: description(view.output) }) : t('bag.noRecipe')
             }}
           </button>
-          <small>{{ t('bag.recipe') }}</small>
+          <button
+            class="quiet recipes"
+            :aria-expanded="showRecipes"
+            @click="showRecipes = !showRecipes"
+          >
+            {{ t('bag.recipes') }}
+          </button>
+          <div v-if="showRecipes">
+            <small v-for="key in ['recipe', 'stone', 'grass', 'lamp'] as const" :key="key">{{
+              t(`bag.${key}`)
+            }}</small>
+          </div>
         </template>
       </section>
       <section class="tools">
@@ -318,6 +332,13 @@ input {
   border: 1px solid #647d90;
   color: inherit;
   padding: 8px;
+}
+.inventory .recipes {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.grid small {
+  margin-bottom: 6px;
 }
 .inventory .craft {
   width: 100%;

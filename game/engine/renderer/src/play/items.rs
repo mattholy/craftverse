@@ -1,6 +1,12 @@
 //! Personal inventory is checkpointed with the player. UI selection never owns a stack.
 use super::*;
-use craftverse_engine::inventory::{Slot, Stack, deposit, take, transfer};
+use craftverse_engine::crafting::Book;
+use craftverse_engine::inventory::{Slot, Stack, deposit, transfer};
+use std::sync::LazyLock;
+
+static RECIPES: LazyLock<Book> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../content/recipes.json")).unwrap()
+});
 use serde::{Deserialize, Serialize};
 
 const LIMIT: u16 = 64;
@@ -94,39 +100,14 @@ impl Items {
         }
     }
 
-    fn recipe(&self) -> Option<(usize, Stack)> {
-        let mut slots = self
-            .workshop
-            .grid
-            .iter()
-            .enumerate()
-            .filter_map(|(i, s)| Some((i, s.as_ref()?)));
-        let (i, stack) = slots.next()?;
-        if slots.next().is_some() || stack.item.as_str() != "craftverse:cedar" {
-            return None;
-        }
-        Some((
-            i,
-            Stack {
-                item: "craftverse:plank".to_owned().try_into().unwrap(),
-                count: 4.try_into().unwrap(),
-                durability: None,
-            },
-        ))
-    }
-
     // Mutate only the candidate. Invalid addresses, a failed exchange or a
     // partial craft output discard the entire candidate before publication.
     fn apply(&mut self, action: Action, feet: [i64; 3]) -> Option<()> {
         match action {
             Action::Craft => {
-                let (i, output) = self.recipe()?;
-                let mut result = Some(output);
-                deposit(&mut result, &mut self.backpack, LIMIT);
-                if result.is_some() {
-                    return None;
-                }
-                take(&mut self.workshop.grid[i], 1)?;
+                RECIPES
+                    .craft(&mut self.workshop.grid, &mut self.backpack, LIMIT)
+                    .then_some(())?;
             }
             Action::Move { from, to, one } => {
                 if from == to {
@@ -207,7 +188,7 @@ impl Play {
             .enumerate()
             .filter_map(|(i, d)| d.nearby(feet).then_some(i))
             .collect::<Vec<_>>();
-        let output = view.recipe().map(|(_, s)| s);
+        let output = RECIPES.preview(&view.workshop.grid);
         serde_json::json!({"items":view,"nearby":nearby,"output":output}).to_string()
     }
     pub fn inventory_action(&mut self, json: &str) -> bool {
@@ -249,5 +230,67 @@ mod tests {
         corrupt["workshop"]["ground"][0]["stack"]["count"] = 0.into();
         assert!(!p.restore_items(&corrupt.to_string()));
         assert!(p.items.workshop.ground.is_empty());
+    }
+    fn stack(name: &str, n: u16) -> Slot {
+        Some(Stack {
+            item: format!("craftverse:{name}").try_into().unwrap(),
+            count: n.try_into().unwrap(),
+            durability: None,
+        })
+    }
+    #[test]
+    fn fixed_shape_accepts_both_tag_members_and_rejects_wrong_layout_or_shortage() {
+        for wood in ["plank", "cedar"] {
+            let mut grid = [stack("rock", 3), None, stack(wood, 1), None];
+            let mut bag = [None];
+            assert!(RECIPES.craft(&mut grid, &mut bag, LIMIT));
+            assert_eq!(bag[0].as_ref().unwrap().durability, Some(64));
+            assert_eq!(grid, [stack("rock", 1), None, None, None]);
+        }
+        for mut grid in [
+            [stack("rock", 2), stack("cedar", 1), None, None],
+            [stack("rock", 2), None, stack("leaves", 1), None],
+            [stack("rock", 1), None, stack("cedar", 1), None],
+            [stack("rock", 2), None, stack("cedar", 1), stack("soil", 1)],
+        ] {
+            let before = grid.clone();
+            assert!(!RECIPES.craft(&mut grid, &mut [None], LIMIT));
+            assert_eq!(grid, before);
+        }
+    }
+    #[test]
+    fn shapeless_matches_both_orders_but_rejects_insufficient_material() {
+        for (a, b) in [(0, 3), (3, 0)] {
+            let mut grid = [None, None, None, None];
+            grid[a] = stack("soil", 1);
+            grid[b] = stack("leaves", 1);
+            let before = grid.clone();
+            let mut bag = [None];
+            assert!(!RECIPES.craft(&mut grid, &mut bag, LIMIT));
+            assert_eq!(grid, before);
+            grid[a] = stack("soil", 2);
+            assert!(RECIPES.craft(&mut grid, &mut bag, LIMIT));
+            assert_eq!(bag, [stack("grass", 2)]);
+            assert!(grid.iter().all(Option::is_none));
+        }
+    }
+    #[test]
+    fn output_and_returned_jar_must_both_fit() {
+        let mut grid = [None, stack("resin", 2), None, stack("plank", 1)];
+        let before = grid.clone();
+        let mut bag = [stack("lamp", 63)];
+        assert!(!RECIPES.craft(&mut grid, &mut bag, LIMIT));
+        assert_eq!(bag, [stack("lamp", 63)]);
+        assert_eq!(grid, before);
+        let mut bag = [None, None];
+        assert!(RECIPES.craft(&mut grid, &mut bag, LIMIT));
+        assert_eq!(bag, [stack("lamp", 1), stack("jar", 1)]);
+        assert_eq!(grid, [None, stack("resin", 1), None, None]);
+        assert!(!RECIPES.craft(&mut grid, &mut bag, LIMIT));
+        let mut grid = [None, None, None, stack("cedar", 1)];
+        let mut full = [stack("plank", 63)];
+        assert!(!RECIPES.craft(&mut grid, &mut full, LIMIT));
+        assert_eq!(full, [stack("plank", 63)]);
+        assert_eq!(grid[3], stack("cedar", 1));
     }
 }
