@@ -1,0 +1,176 @@
+//! Check candidate positions against the generated terrain plus the latest journal,
+//! even if the actor died far outside the spawn window.
+use super::*;
+use craftverse_engine::physics::Shape;
+
+impl Play {
+    fn safe_spawn(&self, offset: [i64; 2]) -> Option<Block> {
+        let [x, y, z] = self.spawn_point.0;
+        let mut cache = BTreeMap::new();
+        let mut cell = |block: Block| {
+            let pos = ChunkPos::from(block);
+            let sections = cache
+                .entry(pos)
+                .or_insert_with(|| self.sections(pos, &self.columns(pos)));
+            let (section, local) = block.split();
+            sections.get(&section.0[1]).and_then(|s| s.get(local))
+        };
+        let height = i64::from((self.game.actor.height + UNIT - 1) / UNIT);
+        for radius in 0i64..=4 {
+            for dx in -radius..=radius {
+                for dz in -radius..=radius {
+                    if dx.abs().max(dz.abs()) != radius {
+                        continue;
+                    }
+                    for dy in [0, 1, -1, 2, -2, 3, -3, 4, -4] {
+                        let at = |h| Block([x + offset[0] + dx, y + dy + h, z + offset[1] + dz]);
+                        if !self.bounds.contains(at(-1)) || !self.bounds.contains(at(height - 1)) {
+                            continue;
+                        }
+                        if cell(at(-1)).is_some_and(|v| {
+                            self.shapes.shape(v) == Shape::Full
+                                && v.id.index() as usize != self.materials.liquid
+                        }) && (0..height).all(|h| cell(at(h)).is_none())
+                        {
+                            return Some(at(0));
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    pub(super) fn respawn(&mut self) -> Option<()> {
+        self.dead().then_some(())?;
+        let rule = &self.rules.life.as_ref()?.respawn;
+        let spawn = self.safe_spawn(rule.offset)?;
+        let body = self.game.actor.body(spawn)?;
+        let feet = self.actor.body.origin().0.0;
+        self.items.revive(&self.rules, feet)?;
+        self.input.cancel();
+        self.actor.body = body;
+        self.vertical = 0;
+        self.grounded = true;
+        let journal = std::mem::take(&mut self.window.journal);
+        self.clear_window();
+        self.window.journal = journal;
+        self.stream();
+        Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+    fn shoal(offset: i32) -> Option<Play> {
+        macro_rules! source {
+            ($path:literal) => {
+                include_str!(concat!("../../../../mod_sdk/examples/shoal/", $path))
+            };
+        }
+        let mut book: Value = serde_json::from_str(source!("data/workshop.json")).unwrap();
+        book["starts"][0]["life"]["respawn"]["offset"] = json!([offset, 0]);
+        let selection = json!({"root":"shoal","roots":{"shoal":"*"},"packages":[{
+            "manifest":source!("manifest.json"),"game":source!("game.json"),"digest":"fixture",
+            "files":{
+                "data/blocks/brine.json":source!("data/blocks/brine.json"),
+                "data/blocks/crust.json":source!("data/blocks/crust.json"),
+                "data/blocks/salt_brick.json":source!("data/blocks/salt_brick.json"),
+                "data/workshop.json":book.to_string(),
+                "data/worldgen.json":source!("data/worldgen.json")
+            }
+        }]});
+        Play::open(42, false, false, &selection.to_string())
+    }
+    fn lethal_fall(p: &mut Play) {
+        let [x, y, z] = p.spawn_point.0;
+        p.actor.body = p.game.actor.body(Block([x, y + 18, z])).unwrap();
+        for _ in 0..120 {
+            p.step(0., 0., 0., false, false, false);
+        }
+        assert!(p.dead());
+        let before = p.items();
+        assert!(!p.step(0., 100., 100., true, false, false));
+        assert!(!p.inventory_action(r#"{"quick":["backpack",0]}"#));
+        assert!(p.request_edit(0., -0.48, false, "0").is_none());
+        assert_eq!(p.items(), before);
+    }
+    #[test]
+    fn retained_shoal_gear_and_milestone_survive_death_once() {
+        assert!(shoal(5).is_none());
+        let mut p = shoal(2).unwrap();
+        p.bind_world("local:sea");
+        let mine = |p: &mut Play, yaw| {
+            for i in 1..=4 {
+                p.step(0., 0., 0., false, false, false);
+                let event = p.request_edit(yaw, -0.48, false, "0").unwrap();
+                assert_eq!(p.commit_edit(&event), if i == 4 { "ok" } else { "working" });
+                assert_eq!(p.commit_edit(&event), "stale");
+            }
+        };
+        mine(&mut p, 0.);
+        mine(&mut p, 1.57);
+        let items = p.items();
+        assert!(items.contains("shoal:wrap"));
+        assert!(p.restore_items(&items));
+        assert!(p.items.workshop.life.as_ref().unwrap().claimed);
+        assert_eq!(p.items.workshop.life.as_ref().unwrap().xp, 2);
+        let expected = p.safe_spawn([2, 0]).unwrap();
+        assert_ne!(expected, p.spawn_point);
+        lethal_fall(&mut p);
+        let save = p.items();
+        assert!(p.restore_items(&save));
+        assert_eq!(p.command(p.epoch(), r#""respawn""#), "ok");
+        assert_eq!(p.actor.body.origin().0, expected);
+        assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(6));
+        assert!(!p.dead());
+        assert_eq!(p.command(p.epoch(), r#""respawn""#), "rejected");
+        let state = p.items.workshop.life.as_mut().unwrap();
+        assert_eq!(state.xp, 0);
+        for _ in 0..2 {
+            assert!(state.gain(&p.rules, &mut p.items.backpack))
+        }
+        assert_eq!(p.items.backpack[2].as_ref().unwrap().count.get(), 1);
+    }
+    #[test]
+    fn unsafe_spawn_falls_back_or_refuses_without_losing_items() {
+        let mut p = Play::new(42, false);
+        p.bind_world("local:land");
+        p.items.backpack =
+            serde_json::from_str(r#"[{"item":"craftverse:soil","count":2}]"#).unwrap();
+        lethal_fall(&mut p);
+        let [x, y, z] = p.spawn_point.0;
+        let liquid = Some(p.voxel(p.materials.liquid));
+        let before = p.items();
+        for dx in -4..=4 {
+            for dz in -4..=4 {
+                for dy in -4..=4 {
+                    let b = Block([x + dx, y + dy, z + dz]);
+                    p.window
+                        .journal
+                        .entry(b.into())
+                        .or_default()
+                        .insert(b, liquid);
+                }
+            }
+        }
+        assert!(p.respawn().is_none());
+        assert_eq!(p.items(), before);
+        p.window.journal.clear();
+        p.window
+            .journal
+            .entry(p.home)
+            .or_default()
+            .insert(p.spawn_point, liquid);
+        p.respawn().unwrap();
+        assert_ne!(p.actor.body.origin().0, p.spawn_point);
+        assert!(!p.dead());
+        assert!(p.items.backpack.iter().all(Option::is_none));
+        let view: Value = serde_json::from_str(&p.inventory_view()).unwrap();
+        assert_eq!(view["items"]["workshop"]["ground"][0]["stack"]["count"], 2);
+        assert!(!p.submerged(0));
+        assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
+    }
+}

@@ -30,6 +30,8 @@ export interface PersonalItems {
   backpack: Backpack
   workshop: {
     life?: {
+      xp: number
+      claimed: boolean
       gear: Backpack[number]
       effects: Record<string, { remaining: number; layers: number }>
     }

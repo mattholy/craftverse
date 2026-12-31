@@ -18,7 +18,9 @@ pub(super) struct State {
     values: BTreeMap<StableId, Meter>,
     falling: u32,
     resting: bool,
-    gear: Slot,
+    pub(super) gear: Slot,
+    pub(super) xp: u16,
+    pub(super) claimed: bool,
     effects: BTreeMap<StableId, ActiveEffect>,
 }
 impl State {
@@ -36,7 +38,12 @@ impl State {
         Some(s)
     }
     pub fn valid(&self, r: &Rules, life: &Life) -> bool {
-        self.sources_valid(r)
+        life.growth
+            .as_ref()
+            .map_or(self.xp == 0 && !self.claimed, |g| {
+                self.claimed || self.xp < g.threshold.get()
+            })
+            && self.sources_valid(r)
             && self.values.len() == life.roles().count()
             && life.roles().all(|(_, id)| {
                 self.values.get(id).is_some_and(|m| {
@@ -408,4 +415,30 @@ fn equipment_and_effect_sources_are_not_baked_into_saves() {
     assert_eq!(cap(&p), 26);
     assert!(p.inventory_action(r#""unequip""#));
     assert_eq!(cap(&p), 20);
+}
+
+impl State {
+    pub(super) fn gain(&mut self, r: &Rules, bag: &mut [Slot]) -> bool {
+        let Some(growth) = r.life.as_ref().and_then(|l| l.growth.as_ref()) else {
+            return true;
+        };
+        self.xp = self.xp.saturating_add(1);
+        if !self.claimed && self.xp >= growth.threshold.get() {
+            let mut reward = Some(growth.reward.clone());
+            let limit = r.catalog.limit(&reward);
+            craftverse_engine::inventory::deposit(&mut reward, bag, limit);
+            if reward.is_some() {
+                return false;
+            }
+            self.claimed = true;
+        }
+        true
+    }
+}
+impl Play {
+    pub(super) fn dead(&self) -> bool {
+        self.rules.life.as_ref().is_some_and(|l| {
+            self.items.workshop.life.as_ref().unwrap().values[&l.health].value == 0
+        })
+    }
 }

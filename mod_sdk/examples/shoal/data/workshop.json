@@ -104,6 +104,21 @@
         "fall": {
           "safe": 3,
           "damage": 2
+        },
+        "respawn": {
+          "offset": [
+            2,
+            0
+          ],
+          "keepItems": true,
+          "keepXp": false
+        },
+        "growth": {
+          "threshold": 2,
+          "reward": {
+            "item": "shoal:wrap",
+            "count": 1
+          }
         }
       }
     }

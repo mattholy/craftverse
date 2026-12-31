@@ -64,6 +64,17 @@ const hidden = ref(false)
 const progress = ref(0)
 const creative = props.world.mode === 'creative'
 const survival = shallowRef<View>()
+const dead = computed(() => survival.value?.vitals?.health?.[0] === 0)
+const lifeState = computed(() => survival.value?.items.workshop.life)
+const unsafe = ref(false)
+function revive() {
+  if (!host || exiting.value) return
+  unsafe.value = host.command(host.epoch(), '"respawn"') !== 'ok'
+  if (unsafe.value) return
+  saves?.mark()
+  refresh()
+  resume()
+}
 const hands = computed(() => survival.value?.items.backpack.slice(0, 9) ?? [])
 const held = computed(() => hands.value[selected.value])
 const notice = ref<Message>()
@@ -106,7 +117,8 @@ function cycle(delta: number) {
 function openInventory() {
   if (paused.value) return
   pause()
-  inventory.value = true
+  refresh()
+  if (!dead.value) inventory.value = true
 }
 function choose(id: number) {
   saves?.mark()
@@ -146,6 +158,7 @@ function ownsMouse() {
 }
 async function capture() {
   if (
+    dead.value ||
     exiting.value ||
     error.value ||
     inventory.value ||
@@ -222,6 +235,11 @@ function tick(now: number) {
     refresh()
     observed = now
   }
+  if (dead.value) {
+    pause()
+    draw()
+    return
+  }
   progress.value = host?.kiln_progress() ?? 0
   host?.stream()
   for (const place of controls.takeEdits()) {
@@ -240,6 +258,10 @@ function pause() {
 function resume() {
   if (signal.aborted || error.value || exiting.value) return
   refresh()
+  if (dead.value) {
+    paused.value = true
+    return
+  }
   inventory.value = false
   paused.value = false
   controls.suspend()
@@ -251,6 +273,7 @@ function resume() {
 }
 function toggle() {
   if (stage.value !== 'playing' || error.value) leave()
+  else if (dead.value) return
   else if (paused.value) resume()
   else pause()
 }
@@ -545,6 +568,12 @@ onBeforeUnmount(() => {
         {{ value[0] }} / {{ value[1] }}</label
       >
     </template>
+    <small v-if="survival.growth && lifeState">{{
+      t(lifeState.claimed ? 'survival.claimed' : 'survival.xp', {
+        xp: lifeState.xp,
+        target: survival.growth,
+      })
+    }}</small>
   </aside>
   <div
     v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
@@ -582,7 +611,14 @@ onBeforeUnmount(() => {
         {{ t('play.rescue') }}
       </button>
       <p v-if="rescueFailed" role="alert">{{ t('menu.writeError') }}</p>
-      <template v-if="!error && stage === 'playing'">
+      <template v-if="!error && dead">
+        <p>{{ t('survival.death') }}</p>
+        <button class="revive" :disabled="exiting" @click="revive">
+          {{ t('survival.revive') }}
+        </button>
+        <p v-if="unsafe" role="alert">{{ t('survival.unsafe') }}</p>
+      </template>
+      <template v-else-if="!error && stage === 'playing'">
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="!creative">{{ t('survival.guide') }}</p>

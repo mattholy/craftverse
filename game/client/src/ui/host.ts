@@ -7,6 +7,7 @@ import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
 export interface View {
+  growth: number | null
   vitals: Partial<Record<'health' | 'stamina' | 'hunger' | 'air', [number, number]>> | null
   wearable: boolean[]
   edible: boolean[]

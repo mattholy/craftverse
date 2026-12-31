@@ -45,7 +45,7 @@ struct Intent {
 
 impl Play {
     fn event(&self, yaw: f32, pitch: f32, place: bool, index: usize) -> Option<String> {
-        if self.epoch == 0 || !yaw.is_finite() || !pitch.is_finite() {
+        if self.dead() || self.epoch == 0 || !yaw.is_finite() || !pitch.is_finite() {
             return None;
         }
         let hit = self.pick(yaw, pitch)?;
@@ -186,6 +186,7 @@ impl Play {
         let mut bag = self.items.backpack.clone();
         bag.resize(self.rules.capacity, None);
         let mut index = 0;
+        let mut growth = None;
         if place {
             let Some(stack) = take(&mut bag[slot], 1) else {
                 return "denied";
@@ -236,9 +237,18 @@ impl Play {
                     return "full";
                 }
             }
+            if natural && let Some(mut state) = self.items.workshop.life.clone() {
+                if !state.gain(&self.rules, &mut bag) {
+                    return "full";
+                }
+                growth = Some(state);
+            }
         }
         if !self.edit(yaw, pitch, place, index) {
             return "rejected";
+        }
+        if growth.is_some() {
+            self.items.workshop.life = growth;
         }
         self.items.backpack = bag;
         "ok"

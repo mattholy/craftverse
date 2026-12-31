@@ -399,6 +399,11 @@
     "status": "生存状态",
     "equip": "穿戴",
     "unequip": "卸下 {name}",
-    "dispel": "驱散 {name} × {layers}（剩余 {time} 秒）"
+    "dispel": "驱散 {name} × {layers}（剩余 {time} 秒）",
+    "death": "你已倒下",
+    "revive": "重生",
+    "unsafe": "出生点附近没有安全落脚处。可以保存退出。",
+    "xp": "经验 {xp} / {target}",
+    "claimed": "经验 {xp} · 已领取成长奖励"
   }
 }

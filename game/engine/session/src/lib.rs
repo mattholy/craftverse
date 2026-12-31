@@ -19,6 +19,7 @@ mod landmarks;
 mod legacy;
 mod life;
 mod materials;
+mod respawn;
 mod v12;
 pub mod view;
 mod window;
@@ -43,6 +44,7 @@ pub struct Play {
     light: craftverse_engine::lighting::Lighting,
     landscape: view::Landscape,
     home: ChunkPos,
+    spawn_point: Block,
     window: window::Window,
     bounds: craftverse_engine::WorldBounds,
     world: World,
@@ -82,6 +84,14 @@ impl Play {
         if action == r#""cancel""# {
             self.input.cancel();
             return "ok".into();
+        }
+        if action == r#""respawn""# {
+            return if self.respawn().is_some() {
+                "ok"
+            } else {
+                "rejected"
+            }
+            .into();
         }
         if self.inventory_action(action) {
             "ok"
@@ -173,6 +183,7 @@ impl Play {
             rules,
             items,
             home: feet.into(),
+            spawn_point: feet,
             light: Default::default(),
             landscape: Default::default(),
             window: Default::default(),
@@ -322,7 +333,8 @@ impl Play {
         descend: bool,
         toggle: bool,
     ) -> bool {
-        if self.epoch == 0 || ![yaw, right, forward].into_iter().all(f32::is_finite) {
+        if self.dead() || self.epoch == 0 || ![yaw, right, forward].into_iter().all(f32::is_finite)
+        {
             return false;
         }
         self.input.advance();

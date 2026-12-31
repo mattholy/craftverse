@@ -125,6 +125,33 @@ enum Action {
 }
 
 impl Items {
+    pub(super) fn revive(&mut self, r: &Rules, position: [i64; 3]) -> Option<()> {
+        let rule = &r.life.as_ref()?.respawn;
+        let mut next = life::State::new(r)?;
+        let old = self.workshop.life.as_mut()?;
+        next.claimed = old.claimed;
+        if rule.keep_xp {
+            next.xp = old.xp
+        }
+        if !rule.keep_items {
+            for slot in self
+                .backpack
+                .iter_mut()
+                .chain(std::iter::once(&mut old.gear))
+            {
+                if self.workshop.ground.len() == 256 {
+                    break;
+                }
+                if let Some(stack) = slot.take() {
+                    self.workshop.ground.push(Drop { position, stack });
+                }
+            }
+        }
+        next.gear = old.gear.take();
+        self.workshop.life = Some(next);
+        Some(())
+    }
+
     fn valid(&self, rules: &Rules) -> bool {
         match (&self.workshop.life, &rules.life) {
             (Some(state), Some(spec)) if state.valid(rules, spec) => (),
@@ -282,6 +309,7 @@ impl Play {
             .collect::<Vec<_>>();
         let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
+            "growth":self.rules.life.as_ref().and_then(|l|l.growth.as_ref()).map(|g|g.threshold),
             "vitals":view.workshop.life.as_ref().map(|s|s.view(&self.rules)),
             "wearable":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some())).collect::<Vec<_>>(),
             "edible":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some())).collect::<Vec<_>>(),
@@ -292,7 +320,7 @@ impl Play {
         .to_string()
     }
     pub fn inventory_action(&mut self, json: &str) -> bool {
-        if self.epoch == 0 {
+        if self.epoch == 0 || self.dead() {
             return false;
         }
         let Ok(action) = serde_json::from_str(json) else {

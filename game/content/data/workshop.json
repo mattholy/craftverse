@@ -319,6 +319,18 @@
         "stamina": {
           "id": "craftverse:energy",
           "interval": 30
+        },
+        "respawn": {
+          "offset": [0, 0],
+          "keepItems": false,
+          "keepXp": true
+        },
+        "growth": {
+          "threshold": 4,
+          "reward": {
+            "item": "craftverse:lamp",
+            "count": 1
+          }
         }
       }
     }

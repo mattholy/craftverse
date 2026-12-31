@@ -399,6 +399,11 @@
     "status": "Survival status",
     "equip": "Equip",
     "unequip": "Remove {name}",
-    "dispel": "Dispel {name} × {layers} ({time}s left)"
+    "dispel": "Dispel {name} × {layers} ({time}s left)",
+    "death": "You fell",
+    "revive": "Respawn",
+    "unsafe": "No safe spot near spawn. You can save and exit.",
+    "xp": "XP {xp} / {target}",
+    "claimed": "XP {xp} · milestone reward collected"
   }
 }

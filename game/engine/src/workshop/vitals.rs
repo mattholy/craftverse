@@ -37,6 +37,9 @@ pub struct Fall {
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Life {
+    #[serde(default)]
+    pub respawn: Respawn,
+    pub growth: Option<Growth>,
     pub health: StableId,
     pub stamina: Option<Stamina>,
     pub hunger: Option<Need>,
@@ -59,6 +62,14 @@ impl Workshop {
         self.foods.get(id)
     }
     pub(super) fn check_life(&self, pack: &Manifest, life: &Life) -> Result<(), String> {
+        require(
+            life.respawn.offset.iter().all(|d| d.unsigned_abs() <= 4),
+            "invalid respawn",
+            &life.health,
+        )?;
+        if let Some(g) = &life.growth {
+            self.product(pack, &g.reward)?;
+        }
         let mut seen = BTreeSet::new();
         for (_, id) in life.roles() {
             require(
@@ -94,4 +105,27 @@ impl Workshop {
     pub fn effect(&self, id: &StableId) -> Option<&Effect> {
         self.effects.get(id)
     }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Respawn {
+    pub offset: [i64; 2],
+    pub keep_items: bool,
+    pub keep_xp: bool,
+}
+impl Default for Respawn {
+    fn default() -> Self {
+        Self {
+            offset: [0, 0],
+            keep_items: true,
+            keep_xp: true,
+        }
+    }
+}
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Growth {
+    pub threshold: NonZeroU16,
+    pub reward: Stack,
 }
