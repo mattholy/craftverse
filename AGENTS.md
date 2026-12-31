@@ -3,21 +3,74 @@
 Craftverse想要在浏览器里实现一个类似Minecraft的游戏，包含单人和多人游戏（加入房间或者独立服务器）。
 我们采用Rust来完成比原版Java更高效的游戏引擎，从而原生实现Mod、光影等功能的支持。
 
-# Craftverse 仓库导航
+# Craftverse 开发指南
 
-- 客户端和官方玩法放在 `game/`，可复用引擎放在 `game/engine/`，独立多人服务端放在根目录 `server/`。公开指南从 `docs/README.md` 进入。
-- 制作 Mod 时先读 `mod_sdk/AGENTS.md` 和 `mod_sdk/README.md`。默认在独立目录创建作品，保留原示例。
-- 公开文档和 SDK 应能在干净的仓库副本中使用，避免依赖本地未跟踪的设计资料。
-- 报告结果时区分静态格式校验、游戏内加载和实机测试。
+本项目分为三个板块：
 
-# 数字资产
+- 游戏客户端，位于`game`
+- 独立服务器，位于`server`
+- Mod SDK，位于`mod_sdk`
 
-- 我们不二次分发Mojang的资源，该项目所有资源为AI生成。
+另有 `scripts/`（构建与校验脚本）、`tests/`（Playwright 浏览器用例）、`docs/`（公开文档）、`design/`（设计笔记，不参与 lint 与发布）。
 
-# 国际化
+## 环境与工具链
+
+版本是钉死的，换版本会破坏构建与 CI：
+
+- Node.js **24.24.0**（`.node-version`）、pnpm **10.34.10**（`corepack enable`）、Rust **1.101.0** + `wasm32-unknown-unknown`（`rust-toolchain.toml` 自动安装）。
+- JS 只有一个包：pnpm workspace 仅含 `game/client`（`@craftverse/client`）。Rust workspace 见根 `Cargo.toml`：`craftverse-engine`、`craftverse-simulation`、`craftverse-headless`、`craftverse-renderer`、`craftverse-content`、`craftverse-wasm-bindings`、`craftverse-server`。
+- 依赖安装用 `pnpm install --frozen-lockfile`。要提交 `Cargo.lock` 与 `pnpm-lock.yaml`，不提交构建输出、生成绑定与本地凭据（`.cv-builds/`、`game/client/src/generated/`、`dist/` 均已忽略）。
+
+## 常用命令
+
+| 命令          | 用途                                                                 |
+| ------------- | -------------------------------------------------------------------- |
+| `pnpm dev`    | 生成 WASM 绑定并启动客户端开发服务器                                 |
+| `pnpm build`  | `cargo build --workspace` + WASM + 客户端构建                        |
+| `pnpm check`  | `check:js` + `check:rust` + `check:wasm` + `check:docs`              |
+| `pnpm test`   | `test:js` + `test:native` + `smoke`                                  |
+| `pnpm format` | Prettier + `cargo fmt`                                               |
+| `pnpm wasm`   | 重新生成 `game/client/src/generated`（`engine.wasm`/`engine.js` 等） |
+
+拆分与单点验证：
+
+- JS 单测：`pnpm test:js`（Vitest，用例在 `game/client/src/**/*.test.ts`）；跑单个文件 `pnpm --filter @craftverse/client exec vitest run src/i18n.test.ts`。
+- 原生探针：`pnpm test:native`（`scripts/native-test.mjs`）。无窗口回放：`cargo run --locked -q -p craftverse-headless -- --ticks 100`。
+- 浏览器：`pnpm smoke`（依次在 `/` 与 `/craftverse/` 两个 base 构建并跑 Chromium）、`pnpm test:browser`（build + Playwright，用例在 `tests/*.spec.js`）。已构建后跑单个用例：`pnpm exec playwright test tests/ui.spec.js`（`test:browser:inner` 会先重新 build，较慢）。首次先 `pnpm exec playwright install chromium --only-shell`（Linux 再加 `--with-deps`）。失败证据落在 `test-results/`。
+- `pnpm check:docs` 校验公开文档链接、Mod Schema 与错误命名空间；`pnpm check:i18n` 校验语言包键与 Vue 模板。提交前按 `check:js` → `check:rust` → 其余的顺序复验。
+
+## 容易踩的坑
+
+- `game/client/src/generated/` 是 `pnpm wasm`/`pnpm dev` 产物，不要手改或提交；改了 Rust 导出后必须重跑 `pnpm dev`，否则浏览器加载的是旧绑定。
+- WASM ABI 固定为 `cv_abi() == 1`（见 `game/engine/src/browser.rs` 与 `scripts/wasm.mjs`）。改动导出签名或内存约定时，**同步升级两端 ABI 号**并一起发布。
+- 子路径部署用 `CV_BASE=/craftverse/ pnpm build` 再 `CV_BASE=/craftverse/ pnpm preview`；冒烟已覆盖两个 base，不要只测 `/`。诊断深链接 `/#/diagnostics`。
+- CI（`.github/workflows/ci.yml`）分 js / rust / wasm / docs 四个只读作业，与本地 `pnpm check:<x>` 对齐；`docs/development.md` 记录开发产物归档（`CV_ARCHIVE=1`、`CV_VERSION`、`GITHUB_SHA`）与 Pages 演练（`pnpm test:pages`）的约定。
+- 示例 Mod 通过 `pnpm check:docs` 只是静态校验通过，**不代表游戏内可加载**（游戏内加载尚未实现）。
+
+## 游戏客户端
+
+- 架构设计必须优先考虑扩展性，尤其是第三方 Mod：接口与数据格式要为 Mod 留出正式扩展点，不要把玩法逻辑写死在客户端内部，避免日后无法被 Mod 覆盖或挂接。
+- `game/client` 为 Vue 3 + Vite 8 + vue-i18n，`game/engine`、`game/content` 为 Rust 引擎与内容（wgpu / WASM）。依赖方向：`game` → `engine`，第三方 Mod 只依赖公开契约。
+- 坐标系、固定步长、动作回放、失败恢复等约定见 `game/engine/README.md`；世界模板与群系采样见 `game/content/README.md`（固定样本 `tests/fixtures/atlas.json`，回放 `pnpm test:replay`）。
+
+### 国际化
 
 - 所有面向玩家、服主和命令行使用者的文案都要国际化，包括状态、报错、重试提示、无障碍标签和动态消息。新增功能同步更新所有语言，保持键和命名占位符一致。不要在业务逻辑里拼接句子或用译文判断状态。
 - 客户端和无窗口游戏宿主使用 `game/localization/<语言标签>.json`，独立服务端使用 `server/localization/<语言标签>.json`。目前提供 `zh-CN.json`、`en-US.json`，缺省和缺键回退到 `zh-CN`。
 - Vue 通过 `game/client/src/i18n.ts` 调用 vue-i18n。按浏览器偏好逐项匹配完整标签和主语言，响应 `languagechange`。异步状态保留消息键和参数，显示时再翻译。Worker 和 Rust/WASM 返回稳定的 `cv:<错误码>[:<参数>]`，浏览器端统一翻译。
 - 原生 Rust 在宿主输出边界用 `craftverse_engine::localization::Messages` 读取编译时嵌入的 JSON，语言优先级为 `CV_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG`。协议字段、存档、注册 ID、机器输出和内部调试信息保持稳定，不能把底层原始报错直接当作用户提示。
 - 提交前运行 `pnpm check`（含语言包与 Vue 模板校验）、`pnpm test:js`。涉及界面或 Rust 输出时复验对应的浏览器或原生测试，覆盖中英文和不支持的语言。
+
+## 独立服务器
+
+- 架构设计必须优先考虑扩展性，尤其是第三方 Mod：服务端规则与校验同样要为 Mod 留出正式扩展点，不要把玩法规则写死在服务端内部，避免日后无法被 Mod 扩展或替换。
+- `server/` 为独立 Rust 服务端（`craftverse-server`），须在无浏览器、无 GPU 环境运行；目前 `cargo run -p craftverse-server` 仅打印版本。网络与部署规划见 `server/README.md`。
+
+## Mod开发
+
+无论是您想要开发此游戏的Mod，还是想完善此游戏的mod_sdk，请先阅读`mod_sdk/AGENTS.md`和`mod_sdk/README.md`，了解Mod开发的基本流程和注意事项。
+此处不再赘述。
+
+# 数字资产
+
+- 我们不二次分发Mojang的资源，该项目所有资源为AI生成。
