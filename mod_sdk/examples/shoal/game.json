@@ -157,5 +157,12 @@
       "count": 1
     },
     "guard": 2
+  },
+  "circuit": {
+    "button": "shoal:key",
+    "wire": "shoal:strand",
+    "door": "shoal:sluice",
+    "lamp": "shoal:beacon",
+    "pulse": 90
   }
 }

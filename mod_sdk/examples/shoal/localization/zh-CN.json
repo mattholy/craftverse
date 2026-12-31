@@ -11,5 +11,9 @@
   "effect_diver": "潜潮",
   "item_bucket": "盐水桶",
   "item_carrots_seeds": "胡萝卜种子",
-  "item_carrots": "胡萝卜"
+  "item_carrots": "胡萝卜",
+  "item_key": "潮键",
+  "item_strand": "导丝",
+  "item_sluice": "水闸",
+  "item_beacon": "航灯"
 }

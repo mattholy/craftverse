@@ -44,6 +44,8 @@ impl std::fmt::Display for Fault {
 impl wasmi::errors::HostError for Fault {}
 
 struct Frame {
+    at: [i64; 3],
+    brightness: Option<bool>,
     limits: StoreLimits,
     timers: Vec<(u64, u8)>,
     slots: Slots,
@@ -99,6 +101,7 @@ pub(crate) struct Program {
     module: Module,
     linker: Linker<Frame>,
     state: bool,
+    port: bool,
 }
 
 impl Program {
@@ -147,8 +150,10 @@ impl Program {
         let module = Module::new(&engine, bytes).map_err(|_| Fault::InvalidModule)?;
         let state = capabilities.contains(&"state");
         let timers = capabilities.contains(&"schedule");
+        let port = capabilities.contains(&"brightness");
         for import in module.imports() {
             let allowed = match (import.module(), import.name()) {
+                ("cv2", "coord" | "brightness") => port,
                 ("cv1", "schedule") => timers,
                 ("cv1", "state_get" | "state_set") => state,
                 _ => false,
@@ -158,6 +163,31 @@ impl Program {
             }
         }
         let mut linker = Linker::new(&engine);
+        if port {
+            linker
+                .func_wrap("cv2", "coord", |caller: Caller<'_, Frame>, axis: i32| {
+                    caller
+                        .data()
+                        .at
+                        .get(axis as usize)
+                        .copied()
+                        .ok_or_else(|| Error::host(Fault::InvalidCommand))
+                })
+                .map_err(|_| Fault::Abi)?;
+            linker
+                .func_wrap(
+                    "cv2",
+                    "brightness",
+                    |mut caller: Caller<'_, Frame>, value: i32| -> Result<(), Error> {
+                        if !matches!(value, 0 | 15) || caller.data().brightness.is_some() {
+                            return Err(Error::host(Fault::InvalidCommand));
+                        }
+                        caller.data_mut().brightness = Some(value == 15);
+                        Ok(())
+                    },
+                )
+                .map_err(|_| Fault::Abi)?;
+        }
         if timers {
             linker
                 .func_wrap("cv1", "schedule", schedule)
@@ -174,6 +204,7 @@ impl Program {
         let program = Self {
             module,
             linker,
+            port,
             state,
         };
         program.instantiate()?;
@@ -192,6 +223,8 @@ impl Program {
             self.module.engine(),
             Frame {
                 limits,
+                at: [0; 3],
+                brightness: None,
                 timers: Vec::new(),
                 slots: Slots::default(),
             },
@@ -203,7 +236,9 @@ impl Program {
             .instantiate_and_start(&mut store, &self.module)
             .map_err(|_| Fault::InvalidModule)?;
         let version = instance.get_global(&store, "cv_abi").ok_or(Fault::Abi)?;
-        if version.ty(&store).mutability().is_mut() || version.get(&store).i32() != Some(ABI) {
+        if version.ty(&store).mutability().is_mut()
+            || version.get(&store).i32() != Some(if self.port { 2 } else { ABI })
+        {
             return Err(Fault::Abi);
         }
         let handler = instance
@@ -259,6 +294,30 @@ impl Program {
         let frame = store.into_data();
         *slots = frame.slots;
         Ok(frame.timers)
+    }
+}
+
+/// Capability-scoped v2 callback. No guest-provided coordinates or direct world writes.
+pub struct PortScript(Program);
+impl PortScript {
+    pub fn authorize(package: &Locked, grant: &Approval<'_>) -> Result<Self, Fault> {
+        if package != grant.package
+            || grant.capabilities.len() != 2
+            || !["brightness", "events"]
+                .iter()
+                .all(|key| grant.capabilities.contains(key))
+        {
+            return Err(Fault::Denied);
+        }
+        Program::compile(grant.wasm, grant.capabilities).map(Self)
+    }
+    pub fn invoke(&self, at: [i64; 3], tick: u64, level: u8) -> Result<bool, Fault> {
+        let (mut store, handler) = self.0.instantiate()?;
+        store.data_mut().at = at;
+        handler
+            .call(&mut store, (tick as i64, i32::from(level)))
+            .map_err(|_| Fault::Trap)?;
+        store.data().brightness.ok_or(Fault::InvalidCommand)
     }
 }
 

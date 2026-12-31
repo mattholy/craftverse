@@ -31,5 +31,9 @@
   "item_bucket": "Water bucket",
   "item_lava_bucket": "Lava bucket",
   "item_wheat_seeds": "Wheat seeds",
-  "item_wheat": "Wheat"
+  "item_wheat": "Wheat",
+  "item_stone_button": "Stone button",
+  "item_redstone_wire": "Redstone wire",
+  "item_oak_door": "Oak door",
+  "item_redstone_lamp": "Redstone lamp"
 }

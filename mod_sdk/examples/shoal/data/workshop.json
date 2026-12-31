@@ -46,6 +46,43 @@
     {
       "id": "shoal:carrots",
       "limit": 64
+    },
+    {
+      "id": "shoal:key",
+      "limit": 64,
+      "places": {
+        "id": "shoal:key",
+        "properties": {}
+      }
+    },
+    {
+      "id": "shoal:strand",
+      "limit": 64,
+      "places": {
+        "id": "shoal:strand",
+        "properties": {}
+      }
+    },
+    {
+      "id": "shoal:sluice",
+      "limit": 64,
+      "places": {
+        "id": "shoal:sluice",
+        "properties": {
+          "half": "lower",
+          "open": "false"
+        }
+      }
+    },
+    {
+      "id": "shoal:beacon",
+      "limit": 64,
+      "places": {
+        "id": "shoal:beacon",
+        "properties": {
+          "lit": "false"
+        }
+      }
     }
   ],
   "tags": [
@@ -178,6 +215,50 @@
             }
           }
         ]
+      },
+      {
+        "id": "shoal:key",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:key",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:strand",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:strand",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:sluice",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:sluice",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:beacon",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:beacon",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -194,6 +275,26 @@
         "ticks": 15,
         "table": "shoal:salt_brick",
         "level": 1
+      },
+      {
+        "block": "shoal:key",
+        "ticks": 12,
+        "table": "shoal:key"
+      },
+      {
+        "block": "shoal:strand",
+        "ticks": 12,
+        "table": "shoal:strand"
+      },
+      {
+        "block": "shoal:sluice",
+        "ticks": 12,
+        "table": "shoal:sluice"
+      },
+      {
+        "block": "shoal:beacon",
+        "ticks": 12,
+        "table": "shoal:beacon"
       }
     ]
   },

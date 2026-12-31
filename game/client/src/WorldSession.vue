@@ -92,6 +92,17 @@ function refresh() {
 }
 function interact(place: boolean) {
   if (!host) return
+  if (
+    place &&
+    host.command(
+      host.epoch(),
+      JSON.stringify({ verb: 'use', yaw, pitch, slot: selected.value }),
+    ) === 'ok'
+  ) {
+    saves?.mark()
+    refresh()
+    return
+  }
   const item = creative ? items[slots.value[selected.value]!]! : String(selected.value)
   const event = host.request_edit(yaw, pitch, place, item)
   const result = event ? host.commit_edit(event) : 'rejected'
@@ -130,6 +141,7 @@ function choose(id: number) {
 }
 const actions: Record<string, string> = {
   KeyJ: 'trial',
+  KeyR: 'use',
   KeyV: 'strike',
   KeyB: 'shoot',
   KeyH: 'tame',
@@ -664,6 +676,9 @@ onBeforeUnmount(() => {
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
         <p v-if="!creative">{{ t('survival.guide') }}</p>
+        <small v-if="!usingPad && host?.command(host.epoch(), '&quot;ports&quot;') === 'yes'">{{
+          t('fieldMap.use')
+        }}</small>
         <small v-if="!usingPad && host?.command(host.epoch(), '&quot;fauna&quot;') === 'yes'">{{
           t('fieldMap.creatures')
         }}</small>

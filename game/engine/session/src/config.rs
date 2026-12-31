@@ -41,6 +41,7 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub circuit: Option<signal::Circuit>,
     pub combat: Option<mob::Combat>,
     pub fauna: Option<Vec<mob::Kind>>,
     pub crop: Option<crop::Crop>,

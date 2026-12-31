@@ -204,5 +204,12 @@
       "count": 1
     },
     "guard": 2
+  },
+  "circuit": {
+    "button": "craftverse:stone_button",
+    "wire": "craftverse:redstone_wire",
+    "door": "craftverse:oak_door",
+    "lamp": "craftverse:redstone_lamp",
+    "pulse": 90
   }
 }

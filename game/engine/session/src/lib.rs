@@ -29,6 +29,7 @@ mod life;
 mod materials;
 mod mob;
 mod respawn;
+mod signal;
 mod travel;
 mod v12;
 pub mod view;
@@ -42,6 +43,7 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    port_script: Option<craftverse_engine::mod_host::PortScript>,
     participant: Option<String>,
     seed: u64,
     start_id: StableId,
@@ -125,6 +127,14 @@ impl Play {
                 "ok"
             } else {
                 "rejected"
+            }
+            .into();
+        }
+        if action == r#""ports""# {
+            return if self.game.circuit.is_some() {
+                "yes"
+            } else {
+                "no"
             }
             .into();
         }
@@ -235,6 +245,11 @@ impl Play {
         }
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
+        if let Some(c) = &game.circuit
+            && (game.climate.is_none() || !c.bind(&materials, &mut shapes))
+        {
+            return None;
+        }
         if !mob::register(&game, &rules) {
             return None;
         }
@@ -266,6 +281,7 @@ impl Play {
             journey.active = Some(instance.clone());
         }
         let mut host = Self {
+            port_script: None,
             participant: None,
             seed,
             start_id: instance.clone(),
@@ -412,13 +428,20 @@ impl Play {
             }
             Action::Dig(hit.block)
         };
-        let Ok(commit) =
-            self.actor
-                .interact(&mut self.world, &self.shapes, direction(yaw, pitch), action)
-        else {
+        let Some(link) = self.companion(&action) else {
+            return false;
+        };
+        let Ok(commit) = self.actor.interact_linked(
+            &mut self.world,
+            &self.shapes,
+            direction(yaw, pitch),
+            action,
+            link,
+        ) else {
             return false;
         };
         for (&at, change) in &commit.changes {
+            self.track_port(at, change.after);
             self.track_water(at, change.after);
             self.ignite(at.0);
             self.plant(at, change.after);

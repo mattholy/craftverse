@@ -1,0 +1,44 @@
+{
+  "id": "craftverse:oak_door",
+  "name": "橡木门",
+  "definition": {
+    "model": "cube",
+    "color": [180, 119, 58],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {
+      "half": "lower",
+      "open": "false"
+    },
+    "states": [
+      {
+        "properties": {
+          "half": "lower",
+          "open": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "half": "lower",
+          "open": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "half": "upper",
+          "open": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "half": "upper",
+          "open": "true"
+        },
+        "brightness": 0
+      }
+    ]
+  }
+}

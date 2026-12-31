@@ -18,7 +18,8 @@
     "clear": "Clear",
     "rest": "Rest until dawn",
     "used": "Done",
-    "creatures": "H Tame · G Breed · T Trade · V Strike · B Throw · J Challenge"
+    "creatures": "H Tame · G Breed · T Trade · V Strike · B Throw · J Challenge",
+    "use": "Right-click or R to use devices"
   },
   "app": {
     "name": "Craftverse",

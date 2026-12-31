@@ -30,3 +30,9 @@ fauna 的可选 care 组件给出 food（驯养或繁殖消耗）、price、good
 combat 需要 fauna 并声明 melee、shot（伤害）、cooldown（步）、ammo（投射物消耗）、guard（装备减伤）。每类生物配置 attack。V 近战沿准星最多三格，B 发射后每步检查路径中的实心体和生物，未加载区停止。掉落队列满时拒绝致死结算。冷却、飞行位置、剩余射程和受击生命与世界一起恢复。
 
 每个根包可给一个 chase 类型添加 trial，要求 cap 为 1、无 care、启用 combat。cost 是发起挑战的消耗，threshold 是进入第二阶段的剩余生命，rage 替代普通攻击伤害，tint 为第二阶段 RGB。J 在准星命中的地面上召唤，不能自然生成。死亡后重生会清除未完成挑战，胜利后本维度永久结算该类型的 drop。
+
+## 信号端口 v2（实验）
+
+根包 circuit 声明 button、wire、door、lamp 和 pulse（1–600 步）。R 或右键按下按钮。六面邻接输出 15，导线每段减 1，接收器不回传。按钮→两段线→门收到 13，切断后为 0。门的 half 是 lower/upper，open 是 false/true，灯 lit 是 false/true。仅已加载、玩家放置的设备参与，每维度最多 256 格。门两格原子更新，玩家在门内时推迟关闭。
+
+原生可玩宿主可用 Play::authorize_port 绑定灯所属锁定包及 events、brightness 授权。独立于浏览器 cv_abi 和旧脚本 v1，端口脚本导出不可变 i32 cv_abi=2 与 on_signal(i64 tick,i32 level)，cv2.coord(i32 axis) 返回 i64，cv2.brightness(i32) 只允许提交一次 0 或 15。目标由宿主绑定，脚本不能提交坐标。未授权时只运行数据规则。位置、维度、版本或接收器不匹配时拒绝写入。示例见 shoal/port.wat，外部安装仍未开放。

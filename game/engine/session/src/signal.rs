@@ -1,0 +1,380 @@
+//! Only the host turns a ray into a switch operation. Circuits are local to a dimension.
+use super::*;
+use craftverse_engine::{
+    mod_host::{Approval, PortScript},
+    physics::Shape,
+    registry::StateRef,
+    world::Cell,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+type Pos = [i64; 3];
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Circuit {
+    pub button: StableId,
+    pub wire: StableId,
+    pub door: StableId,
+    pub lamp: StableId,
+    pulse: u16,
+}
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Port {
+    pub at: Pos,
+    pub id: StableId,
+    pub level: u8,
+    until: u64,
+}
+impl Circuit {
+    pub fn ids(&self) -> impl Iterator<Item = &StableId> {
+        [&self.button, &self.wire, &self.door, &self.lamp].into_iter()
+    }
+    pub fn thin(&self, id: &StableId) -> bool {
+        *id == self.door || *id == self.button || *id == self.wire
+    }
+    fn panel(&self, m: &materials::Materials, top: bool, open: bool) -> Cell {
+        m.resolve(&StateRef {
+            id: self.door.clone(),
+            properties: BTreeMap::from([
+                ("half".into(), if top { "upper" } else { "lower" }.into()),
+                ("open".into(), open.to_string()),
+            ]),
+        })
+    }
+    fn light(&self, m: &materials::Materials, on: bool) -> Cell {
+        m.resolve(&StateRef {
+            id: self.lamp.clone(),
+            properties: BTreeMap::from([("lit".into(), on.to_string())]),
+        })
+    }
+    pub fn bind(&self, m: &materials::Materials, shapes: &mut Shapes) -> bool {
+        if self.ids().collect::<BTreeSet<_>>().len() != self.ids().count()
+            || !(1..=600).contains(&self.pulse)
+        {
+            return false;
+        }
+        for id in [&self.wire, &self.button] {
+            shapes.bind(m.entries[m.initial[id]].voxel.id, Shape::LowerSlab);
+        }
+        for on in [false, true] {
+            for top in [false, true] {
+                let Some(v) = self.panel(m, top, on) else {
+                    return false;
+                };
+                shapes.bind(v.id, if on { Shape::Empty } else { Shape::Full });
+            }
+            if self
+                .light(m, on)
+                .and_then(|v| v.state)
+                .is_none_or(|s| s.brightness.level() != if on { 15 } else { 0 })
+            {
+                return false;
+            }
+        }
+        self.panel(m, false, false) == Some(m.entries[m.initial[&self.door]].voxel)
+    }
+}
+impl Play {
+    pub fn authorize_port(&mut self, grant: &Approval<'_>) -> bool {
+        let Some(c) = &self.game.circuit else {
+            return false;
+        };
+        let Some(package) = self
+            .lock
+            .packages
+            .iter()
+            .find(|p| Some(p.id.as_str()) == c.lamp.as_str().split_once(':').map(|x| x.0))
+        else {
+            return false;
+        };
+        let Ok(script) = PortScript::authorize(package, grant) else {
+            return false;
+        };
+        self.port_script = Some(script);
+        true
+    }
+    pub(super) fn valid_ports(&self, id: &StableId, t: &climate::Cycle) -> bool {
+        let mut seen = BTreeSet::new();
+        t.ports.len() <= 256
+            && t.ports.iter().all(|p| {
+                seen.insert(p.at)
+                    && self.valid_at(id, p.at)
+                    && p.level <= 15
+                    && self.game.circuit.as_ref().is_some_and(|c| {
+                        c.ids().any(|v| v == &p.id)
+                            && p.until <= t.tick.saturating_add(u64::from(c.pulse))
+                    })
+            })
+    }
+    pub(super) fn companion(&self, action: &Action) -> Option<Option<(Block, Cell)>> {
+        let Some(c) = &self.game.circuit else {
+            return Some(None);
+        };
+        let (at, v, place) = match *action {
+            Action::Place(b, v) => (b, v, true),
+            Action::Dig(b) => (b, self.world.get(b).ok()??, false),
+        };
+        let state = &self.materials.entries[v.id.index() as usize].state;
+        if place
+            && c.ids().any(|id| *id == state.id)
+            && self
+                .sim
+                .cycles
+                .get(&self.instance)
+                .is_some_and(|t| t.ports.len() + 1 + usize::from(state.id == c.door) > 256)
+        {
+            return None;
+        }
+        if state.id != c.door {
+            return Some(None);
+        }
+        let top = state.properties.get("half")? == "upper";
+        let b = Block(flow::around(at.0)[if top { 0 } else { 5 }]);
+        if place {
+            if Some(v) != c.panel(&self.materials, false, false) {
+                return None;
+            }
+            return Some(Some((b, c.panel(&self.materials, true, false))));
+        }
+        if self.world.get(b).ok()? != c.panel(&self.materials, !top, false) {
+            return None;
+        }
+        Some(Some((b, None)))
+    }
+    pub(super) fn track_port(&mut self, at: Block, v: Cell) {
+        let Some(c) = &self.game.circuit else { return };
+        let id = v
+            .map(|v| &self.materials.entries[v.id.index() as usize].state.id)
+            .filter(|id| c.ids().any(|v| v == *id));
+        if id.is_none() && !self.sim.cycles.contains_key(&self.instance) {
+            return;
+        }
+        let t = self.sim.cycles.entry(self.instance.clone()).or_default();
+        let n = t.ports.len();
+        t.ports.retain(|p| p.at != at.0);
+        if let Some(id) = id {
+            t.ports.push(Port {
+                at: at.0,
+                id: id.clone(),
+                level: 0,
+                until: 0,
+            });
+        }
+        self.sim.dirty |= n != t.ports.len() || id.is_some();
+    }
+    pub(super) fn press(&mut self, yaw: f32, pitch: f32) -> Option<()> {
+        let at = self.pick(yaw, pitch)?.block.0;
+        let c = self.game.circuit.as_ref()?;
+        if self.block_name(at) != Some(&c.button) {
+            return None;
+        }
+        let t = self.sim.cycles.get_mut(&self.instance)?;
+        let port = t
+            .ports
+            .iter_mut()
+            .find(|p| p.at == at && p.id == c.button && p.until <= t.tick)?;
+        port.until = t.tick.checked_add(u64::from(c.pulse))?;
+        Some(())
+    }
+    pub(super) fn propagate(&mut self) {
+        let Some(c) = &self.game.circuit else { return };
+        let t = &self.sim.cycles[&self.instance];
+        if t.ports.is_empty() {
+            return;
+        }
+        let mut ports = t.ports.clone();
+        let mut index = BTreeMap::new();
+        let mut queue = VecDeque::new();
+        for (i, p) in ports.iter_mut().enumerate() {
+            if self.block_name(p.at) != Some(&p.id) {
+                continue;
+            }
+            index.insert(p.at, i);
+            p.level = 0;
+            if p.id == c.button && p.until > t.tick {
+                p.level = 15;
+                queue.push_back(i);
+            }
+        }
+        while let Some(i) = queue.pop_front() {
+            let strength = ports[i].level;
+            for a in flow::around(ports[i].at) {
+                let Some(&j) = index.get(&a) else { continue };
+                let p = &mut ports[j];
+                if p.id == c.button {
+                    continue;
+                }
+                let value = strength.saturating_sub(u8::from(p.id == c.wire));
+                if value > p.level {
+                    p.level = value;
+                    if p.id == c.wire {
+                        queue.push_back(j);
+                    }
+                }
+            }
+        }
+        let mut edits = vec![];
+        for (&a, &i) in &index {
+            let p = &ports[i];
+            if p.id == c.door {
+                let b = flow::around(a)[5];
+                let Some(&j) = index.get(&b) else { continue };
+                if ports[j].id != c.door {
+                    continue;
+                }
+                let open = ports[i].level.max(ports[j].level) > 0;
+                if self.world.get(Block(a)) != Ok(c.panel(&self.materials, false, !open))
+                    || self.world.get(Block(b)) != Ok(c.panel(&self.materials, true, !open))
+                {
+                    continue;
+                }
+                if !open
+                    && [a, b].into_iter().any(|v| {
+                        self.actor
+                            .body
+                            .intersects(Aabb::new(Block(v), [0; 3], [UNIT; 3]).unwrap())
+                            || t.mobs.iter().any(|m| m.at == v)
+                    })
+                {
+                    continue;
+                }
+                edits.push((Block(a), c.panel(&self.materials, false, open)));
+                edits.push((Block(b), c.panel(&self.materials, true, open)));
+            } else if p.id == c.lamp && p.level != t.ports[i].level {
+                let on = if let Some(s) = &self.port_script {
+                    let Ok(value) = s.invoke(a, t.tick, p.level) else {
+                        return;
+                    };
+                    value
+                } else {
+                    p.level > 0
+                };
+                edits.push((Block(a), c.light(&self.materials, on)));
+            }
+        }
+        if !edits.is_empty() {
+            let Ok(commit) = self.world.edit(edits) else {
+                return;
+            };
+            self.record_commit(commit);
+        }
+        self.sim.cycles.get_mut(&self.instance).unwrap().ports = ports;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flow::tests::*;
+    fn angles(x: f32, z: f32, dy: f32) -> (f32, f32) {
+        (z.atan2(x), (-dy).atan2(x.hypot(z)))
+    }
+    fn place(p: &mut Play, id: &StableId, x: i64, z: i64) {
+        let (yaw, pitch) = angles(x as f32, z as f32, p.game.actor.eye as f32 / 1024.);
+        let event = p.request_edit(yaw, pitch, true, id.as_str()).unwrap();
+        assert_eq!(p.commit_edit(&event), "ok", "{x} {z} {event}");
+    }
+    #[test]
+    fn button_two_wires_and_door() {
+        for make in [other as fn() -> Play, || Play::new(42, true)] {
+            let mut p = make();
+            while p.stream() {}
+            assert!(p.bind_world("local:signal"));
+            let [x, y, z] = p.actor.body.origin().0.0;
+            let g = p.materials.initial[&p.game.layers.top];
+            for dx in 1..=4 {
+                for dz in -2..=3 {
+                    put(&mut p, [x + dx, y - 1, z + dz], Some(g));
+                    for h in 0..2 {
+                        put(&mut p, [x + dx, y + h, z + dz], None);
+                    }
+                }
+            }
+            let c = p.game.circuit.as_ref().unwrap();
+            let (button, wire, door, lamp) = (
+                c.button.clone(),
+                c.wire.clone(),
+                c.door.clone(),
+                c.lamp.clone(),
+            );
+            let mut grant = p
+                .lock
+                .packages
+                .iter()
+                .find(|v| lamp.as_str().starts_with(&format!("{}:", v.id)))
+                .unwrap()
+                .clone();
+            let wasm = wat::parse_str(include_str!("../../../../mod_sdk/examples/shoal/port.wat"))
+                .unwrap();
+            let capabilities = &["events", "brightness"];
+            assert!(!p.authorize_port(&Approval {
+                package: &grant,
+                capabilities: &["events"],
+                wasm: &wasm
+            }));
+            if grant.id == "shoal" {
+                assert!(p.authorize_port(&Approval {
+                    package: &grant,
+                    capabilities,
+                    wasm: &wasm
+                }));
+            }
+            grant.digest.push('x');
+            assert!(!p.authorize_port(&Approval {
+                package: &grant,
+                capabilities,
+                wasm: &wasm
+            }));
+            place(&mut p, &lamp, 3, 1);
+            place(&mut p, &door, 2, 2);
+            place(&mut p, &wire, 2, 1);
+            place(&mut p, &wire, 2, 0);
+            place(&mut p, &button, 2, -1);
+            let press = |p: &mut Play| {
+                let (yaw, pitch) = angles(2., -1., p.game.actor.eye as f32 / 1024. - 0.1);
+                let cmd =
+                    serde_json::json!({"verb":"use","slot":0,"yaw":yaw,"pitch":pitch}).to_string();
+                assert_eq!(p.command(p.epoch(), &cmd), "ok");
+                assert_eq!(p.command(p.epoch(), &cmd), "rejected");
+            };
+            let check = |p: &Play, open: bool| {
+                let c = p.game.circuit.as_ref().unwrap();
+                for h in 0..2 {
+                    let v = p.world.get(Block([x + 2, y + h, z + 2])).unwrap().unwrap();
+                    assert_eq!(Some(v), c.panel(&p.materials, h == 1, open));
+                    assert_eq!(p.shapes.shape(v) == Shape::Empty, open);
+                }
+                assert_eq!(
+                    p.world.get(Block([x + 3, y, z + 1])).unwrap(),
+                    c.light(&p.materials, open)
+                );
+            };
+            check(&p, false);
+            press(&mut p);
+            tick(&mut p, 1);
+            check(&p, true);
+            assert_eq!(
+                p.sim.cycles[&p.instance]
+                    .ports
+                    .iter()
+                    .find(|v| v.id == lamp)
+                    .unwrap()
+                    .level,
+                13
+            );
+            let mut p = reload(&mut p, make());
+            assert!(p.bind_world("local:signal"));
+            tick(&mut p, 90);
+            check(&p, false);
+            press(&mut p);
+            tick(&mut p, 1);
+            check(&p, true);
+            let (yaw, pitch) = angles(2., 0., p.game.actor.eye as f32 / 1024. - 0.1);
+            let e = p.request_edit(yaw, pitch, false, wire.as_str()).unwrap();
+            assert_eq!(p.commit_edit(&e), "ok");
+            tick(&mut p, 1);
+            check(&p, false);
+        }
+    }
+}

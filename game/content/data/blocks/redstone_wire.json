@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:redstone_wire",
+  "name": "红石线",
+  "definition": {
+    "model": "cube",
+    "color": [143, 25, 18],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

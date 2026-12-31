@@ -51,6 +51,17 @@ impl Actor {
         direction: [f64; 3],
         action: Action,
     ) -> Result<Commit, Rejection> {
+        self.interact_linked(world, shapes, direction, action, None)
+    }
+    /// The host may pair one adjacent cell with a checked interaction.
+    pub fn interact_linked(
+        &self,
+        world: &mut World,
+        shapes: &Shapes,
+        direction: [f64; 3],
+        action: Action,
+        link: Option<(Block, Option<Voxel>)>,
+    ) -> Result<Commit, Rejection> {
         let space = Space { world, shapes };
         if !space
             .overlaps(self.body)
@@ -86,6 +97,31 @@ impl Actor {
                 (b, Some(v))
             }
         };
-        world.edit([edit]).map_err(read_error)
+        if let Some((b, v)) = link {
+            if b.0
+                .into_iter()
+                .zip(edit.0.0)
+                .map(|(a, b)| a.abs_diff(b) as u128)
+                .sum::<u128>()
+                != 1
+                || v.is_some() != edit.1.is_some()
+            {
+                return Err(Rejection::WrongTarget);
+            }
+            if world.get(b).map_err(read_error)?.is_some() == v.is_some() {
+                return Err(Rejection::Occupied);
+            }
+            if let Some(v) = v
+                && shapes
+                    .shape(v)
+                    .bounds(b)
+                    .is_some_and(|a| self.body.intersects(a))
+            {
+                return Err(Rejection::Overlap);
+            }
+        }
+        world
+            .edit(std::iter::once(edit).chain(link))
+            .map_err(read_error)
     }
 }

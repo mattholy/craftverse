@@ -327,6 +327,7 @@ enum Verb {
     Breed,
     Trade,
     Trial,
+    Use,
     Strike,
     Shoot,
 }
@@ -393,6 +394,9 @@ impl Play {
     pub(super) fn perform(&mut self, a: Aim) -> Option<()> {
         if a.slot >= 9 || !a.yaw.is_finite() || !a.pitch.is_finite() {
             return None;
+        }
+        if matches!(a.verb, Verb::Use) {
+            return self.press(a.yaw, a.pitch);
         }
         if matches!(a.verb, Verb::Trial) {
             return self.start_trial(&a);

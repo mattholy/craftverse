@@ -31,5 +31,9 @@
   "item_bucket": "水桶",
   "item_lava_bucket": "熔岩桶",
   "item_wheat_seeds": "小麦种子",
-  "item_wheat": "小麦"
+  "item_wheat": "小麦",
+  "item_stone_button": "石头按钮",
+  "item_redstone_wire": "红石线",
+  "item_oak_door": "橡木门",
+  "item_redstone_lamp": "红石灯"
 }

@@ -11,5 +11,9 @@
   "effect_diver": "Dive",
   "item_bucket": "Brine bucket",
   "item_carrots_seeds": "Carrot seeds",
-  "item_carrots": "Carrot"
+  "item_carrots": "Carrot",
+  "item_key": "Key",
+  "item_strand": "Strand",
+  "item_sluice": "Sluice",
+  "item_beacon": "Beacon"
 }

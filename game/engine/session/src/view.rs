@@ -307,6 +307,15 @@ impl Play {
                 .unwrap()
                 .iter()
                 .zip(&l.lighting[&s])
+                .filter(|(q, _)| {
+                    self.game.circuit.as_ref().is_none_or(|c| {
+                        !c.thin(
+                            &self.materials.entries[q.surface.material.index() as usize]
+                                .state
+                                .id,
+                        )
+                    })
+                })
                 .map(|(q, &light)| {
                     shaded(
                         q,
@@ -385,6 +394,66 @@ impl Play {
         }
         if let Some(c) = self.sim.cycles.get(&self.instance) {
             let mut parts = Vec::new();
+            if let Some(net) = &self.game.circuit {
+                for p in &c.ports {
+                    let Ok(Some(v)) = self.world.get(Block(p.at)) else {
+                        continue;
+                    };
+                    let entry = &self.materials.entries[v.id.index() as usize];
+                    if entry.state.id != p.id {
+                        continue;
+                    }
+                    let [x, y, z] = p.at.map(|v| v as f32);
+                    if p.id == net.wire {
+                        let tint = if p.level == 0 { entry.rgb } else { 0xff3322 };
+                        for (i, a) in flow::around(p.at).iter().enumerate().take(5).skip(1) {
+                            if c.ports.iter().any(|v| v.at == *a) {
+                                let horizontal = i < 3;
+                                let offset = if i == 2 || i == 4 { 0. } else { 0.4 };
+                                let (dx, dz, w, d) = if horizontal {
+                                    (offset, 0.4, 0.6, 0.2)
+                                } else {
+                                    (0.4, offset, 0.2, 0.6)
+                                };
+                                prism(&mut parts, [x + dx, y + 0.008, z + dz], [w, 0.04, d], tint);
+                            }
+                        }
+                        prism(
+                            &mut parts,
+                            [x + 0.34, y + 0.01, z + 0.34],
+                            [0.32, 0.05, 0.32],
+                            tint,
+                        );
+                    } else if p.id == net.button {
+                        prism(
+                            &mut parts,
+                            [x + 0.22, y, z + 0.25],
+                            [0.56, if p.level > 0 { 0.08 } else { 0.18 }, 0.5],
+                            entry.rgb,
+                        );
+                    } else if p.id == net.door {
+                        let open = entry.state.properties["open"] == "true";
+                        let (w, d) = if open { (0.13, 1.) } else { (1., 0.13) };
+                        prism(&mut parts, [x, y, z], [w, 1., d], entry.rgb);
+                        for j in [0.07, 0.82] {
+                            prism(
+                                &mut parts,
+                                [x - 0.01, y + j, z - 0.01],
+                                [w + 0.02, 0.08, d + 0.02],
+                                0x744c2a,
+                            );
+                        }
+                        if entry.state.properties["half"] == "lower" {
+                            prism(
+                                &mut parts,
+                                [x + w - 0.17, y + 0.76, z + d - 0.17],
+                                [0.22, 0.11, 0.22],
+                                0xf3c154,
+                            );
+                        }
+                    }
+                }
+            }
             if let Some(s) = &c.shot {
                 prism(
                     &mut parts,

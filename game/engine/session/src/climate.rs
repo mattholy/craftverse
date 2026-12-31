@@ -19,6 +19,7 @@ impl Climate {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Cycle {
+    pub ports: Vec<signal::Port>,
     pub won: bool,
     pub shot: Option<mob::Shot>,
     pub swing: u64,
@@ -46,6 +47,7 @@ impl Play {
         if s.cycles.is_empty()
             || s.cycles.iter().any(|(id, time)| {
                 self.destination(id).is_none()
+                    || (!self.valid_ports(id, time))
                     || (!self.valid_mobs(id, time))
                     || (!self.valid_plots(id, time))
                     || (time.burning.len() > 128
@@ -69,6 +71,7 @@ impl Play {
         time.tick = time.tick.saturating_add(1);
         time.dawn = time.dawn.saturating_add(1);
         self.sim.dirty = true;
+        self.propagate();
         self.projectile();
         self.think();
         self.populate();

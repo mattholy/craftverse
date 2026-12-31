@@ -160,6 +160,43 @@
     {
       "id": "craftverse:wheat",
       "limit": 64
+    },
+    {
+      "id": "craftverse:stone_button",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stone_button",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:redstone_wire",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:redstone_wire",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oak_door",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oak_door",
+        "properties": {
+          "half": "lower",
+          "open": "false"
+        }
+      }
+    },
+    {
+      "id": "craftverse:redstone_lamp",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:redstone_lamp",
+        "properties": {
+          "lit": "false"
+        }
+      }
     }
   ],
   "tags": [
@@ -333,6 +370,74 @@
       },
       "output": {
         "item": "craftverse:bucket",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:stone_button",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:rock",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:stone_button",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:redstone_wire",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:rock",
+            "count": 1
+          },
+          {
+            "item": "craftverse:resin",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:redstone_wire",
+        "count": 6
+      }
+    },
+    {
+      "id": "craftverse:oak_door",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:plank",
+            "count": 3
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:oak_door",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:redstone_lamp",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:redstone_wire",
+            "count": 1
+          },
+          {
+            "item": "craftverse:rock",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:redstone_lamp",
         "count": 1
       }
     }
@@ -683,6 +788,50 @@
             }
           }
         ]
+      },
+      {
+        "id": "craftverse:stone_button",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:stone_button",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:redstone_wire",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:redstone_wire",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:oak_door",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:oak_door",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:redstone_lamp",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:redstone_lamp",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -869,6 +1018,26 @@
         "table": "craftverse:brick",
         "level": 0,
         "natural": "craftverse:brick_wild"
+      },
+      {
+        "block": "craftverse:stone_button",
+        "ticks": 12,
+        "table": "craftverse:stone_button"
+      },
+      {
+        "block": "craftverse:redstone_wire",
+        "ticks": 12,
+        "table": "craftverse:redstone_wire"
+      },
+      {
+        "block": "craftverse:oak_door",
+        "ticks": 12,
+        "table": "craftverse:oak_door"
+      },
+      {
+        "block": "craftverse:redstone_lamp",
+        "ticks": 12,
+        "table": "craftverse:redstone_lamp"
       }
     ]
   },
