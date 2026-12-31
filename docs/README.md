@@ -8,7 +8,7 @@
 
 - [仓库结构与依赖方向](architecture.md)
 - [官方玩法与存档开发记录](content-compatibility.md)
-- [单人入口、身份备份、手柄与 B 站 Toy 计划](web-client.md)
+- [单人入口、角色备份、手柄与 B 站 Toy 计划](web-client.md)
 - [制作第一个纯数据 Mod](../mod_sdk/README.md)
 - [给 Codex 等编程助手的工作指引](../mod_sdk/AGENTS.md)
 

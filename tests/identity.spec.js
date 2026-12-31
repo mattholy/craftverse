@@ -10,14 +10,15 @@ test.use({ trace: 'off' })
 const password = 'offline test fixture'
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click()
 const card = (page) => page.locator('.card')
-const code = (page) => card(page).locator('small').first()
+const active = (page) => page.locator('.card[data-current=true]')
+const code = (page) => active(page).locator('small').first()
 async function create(page, name = 'Alex') {
-  await click(page, '创建身份')
+  await click(page, '创建角色')
   await page.getByLabel('昵称').fill(name)
   await page.getByLabel('本地口令').fill(password)
   await page.getByLabel('确认口令').fill(password)
   await click(page, '保存')
-  await expect(card(page)).toContainText(name)
+  await expect(active(page)).toContainText(name)
 }
 test('offline Ed25519 identities survive profile changes, switching and restart', async ({
   page,
@@ -32,11 +33,17 @@ test('offline Ed25519 identities survive profile changes, switching and restart'
   expect(pub.buffer.toString()).toContain('BEGIN PGP PUBLIC KEY BLOCK')
   expect(first).toMatch(/^[0-9a-f]{16}$/)
   const art = () =>
-    card(page)
-      .locator('canvas')
-      .evaluateAll((nodes) => nodes.map((el) => el.toDataURL()))
+    active(page)
+      .locator('canvas, .skin-preview')
+      .evaluateAll((nodes) =>
+        nodes.map((el) =>
+          el.tagName === 'CANVAS'
+            ? el.toDataURL()
+            : el.style.getPropertyValue('--pack-player_skin'),
+        ),
+      )
   const old = await art()
-  await click(page, '修改资料')
+  await click(page, '编辑')
   await page.getByLabel('昵称').fill('River')
   for (const b of await page.getByText('换色').all()) await b.click()
   await page.getByLabel('本地口令').fill(password)
@@ -49,7 +56,7 @@ test('offline Ed25519 identities survive profile changes, switching and restart'
   await expect(code(page)).not.toHaveText(first)
   const second = await download(page, '导出 GPG 公钥')
   expect(second.name).not.toBe(pub.name)
-  await click(page, '切换')
+  await page.locator('.card[data-current=false] .summary').click()
   await expect(code(page)).toHaveText(first)
   await page.context().setOffline(false)
   await page.reload()
@@ -61,7 +68,10 @@ test('offline Ed25519 identities survive profile changes, switching and restart'
 
 const passphrase = 'portable fixture only'
 async function download(page, button) {
+  const fromList = button === '导出 GPG 公钥' || button === '仅分享外观'
+  if (fromList) await click(active(page), '导出')
   const [file] = await Promise.all([page.waitForEvent('download'), click(page, button)])
+  if (fromList) await click(page, '返回')
   const stream = await file.createReadStream()
   const chunks = []
   for await (const part of stream) chunks.push(part)
@@ -72,11 +82,11 @@ async function download(page, button) {
   }
 }
 async function backup(page, local = password, remote = passphrase) {
-  await click(page, '导出身份')
+  await click(active(page), '导出')
   await page.getByLabel('本地口令').fill(local)
   await page.getByLabel('导出口令').fill(remote)
   await page.getByLabel('确认口令').fill(remote)
-  return download(page, '确认并下载身份包')
+  return download(page, '确认并下载角色包')
 }
 test('requires local proof, separates public appearance and encrypted identity', async ({
   page,
@@ -95,13 +105,13 @@ test('requires local proof, separates public appearance and encrypted identity',
     'version',
   ])
   expect(look.name).toBe('测试昵称')
-  await click(page, '导出身份')
+  await click(active(page), '导出')
   await page.getByLabel('本地口令').fill('incorrect password')
   await page.getByLabel('导出口令').fill(passphrase)
-  await click(page, '确认并下载身份包')
+  await click(page, '确认并下载角色包')
   await expect(page.getByRole('alert')).toContainText('一致')
   await page.getByLabel('确认口令').fill(passphrase)
-  await click(page, '确认并下载身份包')
+  await click(page, '确认并下载角色包')
   await expect(page.getByRole('alert')).toContainText('无法解锁')
   await click(page, '返回')
   await expect(code(page)).toHaveText(original)
@@ -115,7 +125,7 @@ test('requires local proof, separates public appearance and encrypted identity',
 
 const newPassword = 'different local fixture'
 async function inspect(page, file, remote = passphrase, local = newPassword) {
-  await click(page, '导入身份')
+  await click(page, '导入角色')
   await page.locator('input[type=file]').setInputFiles(file)
   await page.getByLabel('导出口令').fill(remote)
   await page.getByLabel('新本地口令').fill(local)
@@ -128,7 +138,7 @@ test('compares matching keys and allows both conflict choices', async ({ page })
   await create(page)
   const original = await code(page).textContent()
   const file = await backup(page)
-  await click(page, '修改资料')
+  await click(page, '编辑')
   await page.getByLabel('昵称').fill('River')
   await page.getByLabel('本地口令').fill(password)
   await click(page, '保存')
@@ -306,7 +316,7 @@ test('Pages to offline self-host, browser restart, fresh profile and Rust proof'
       ctx.fillRect(0, 0, 64, 64)
       return el.toDataURL().split(',')[1]
     })
-    await click(a, '修改资料')
+    await click(a, '编辑')
     await a
       .locator('input[type=file]')
       .first()
@@ -334,7 +344,7 @@ test('Pages to offline self-host, browser restart, fresh profile and Rust proof'
       await inspect(b, first)
       await click(b, '确认导入')
       await expect(code(b)).toHaveText(source.fingerprint)
-      await expect(b.getByText('修改资料')).toBeVisible()
+      await expect(b.getByText('编辑')).toBeVisible()
     })
     const second = await persistent(dir.path, baseURL, async (b) => {
       await b.getByRole('button', { name: '角色管理 · （1）' }).click()
@@ -354,7 +364,7 @@ test('Pages to offline self-host, browser restart, fresh profile and Rust proof'
       await inspect(c, second, nextSecret)
       await click(c, '确认导入')
       await expect(code(c)).toHaveText(source.fingerprint)
-      await expect(c.locator('.shelf li')).toContainText(other)
+      await expect(c.locator('.card[data-current=false]')).toContainText(other)
       const restored = await decode(await backup(c, newPassword))
       expect(restored.publicKey).toBe(source.publicKey)
       expect(restored.profile).toEqual(source.profile)
@@ -369,7 +379,7 @@ test('translates the offline import form and an existing error without exposing 
 }) => {
   await page.goto('./')
   await click(page, '登录')
-  await click(page, '导入身份')
+  await click(page, '导入角色')
   await page.locator('input[type=file]').setInputFiles({
     name: 'bad.cvidentity',
     mimeType: 'application/octet-stream',
@@ -386,4 +396,114 @@ test('translates the offline import form and an existing error without exposing 
   await expect(page.locator('main')).not.toContainText(/\p{Script=Han}/u)
   await language('fr-FR')
   await expect(page.getByRole('alert')).toContainText('两次输入')
+})
+
+test('character deletion checks the selected revision and updates the active character and count', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./')
+  await click(page, '登录')
+  await create(page, 'River')
+  const first = await code(page).innerText()
+  await create(page, 'River')
+  const second = await code(page).innerText()
+  expect(second).not.toBe(first)
+  const other = page.locator('.card[data-current=false]')
+  await expect(other.locator('.character-actions button')).toHaveText(['导出', '编辑', '删除'])
+  await click(other, '删除')
+  await expect(card(page)).toContainText(first)
+  await click(page, '返回')
+  await expect(code(page)).toHaveText(second)
+  await click(active(page), '删除')
+  const tab = await context.newPage()
+  await tab.goto('./')
+  await click(tab, '角色管理 · （2）')
+  await click(active(tab), '编辑')
+  await tab.getByLabel('昵称').fill('Meadow')
+  await tab.getByLabel('本地口令').fill(password)
+  await click(tab, '保存')
+  await expect(active(tab)).toContainText('Meadow')
+  await tab.close()
+  await click(page, '确认删除')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.reload()
+  await click(page, '角色管理 · （2）')
+  await expect(active(page)).toContainText('Meadow')
+  await click(active(page), '删除')
+  await click(page, '确认删除')
+  await expect(code(page)).toHaveText(first)
+  await click(page, '返回')
+  await click(page, '角色管理 · （1）')
+  await click(active(page), '删除')
+  await click(page, '确认删除')
+  await expect(page.getByText(/还没有角色/)).toBeVisible()
+  await click(page, '返回')
+  await page.reload()
+  await click(page, '登录')
+  await expect(page.getByText(/还没有角色/)).toBeVisible()
+})
+
+test('skin upload validates base faces and changes the live model without replacing the avatar', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await click(page, '登录')
+  await click(page, '创建角色')
+  const slider = page.getByRole('slider')
+  await expect(slider.locator('.skin-face')).toHaveCount(36)
+  const texture = () => slider.evaluate((el) => el.style.getPropertyValue('--pack-player_skin'))
+  const old = await texture()
+  const avatar = () => page.locator('.characters canvas').evaluate((el) => el.toDataURL())
+  const originalAvatar = await avatar()
+  const save = await page.getByRole('button', { name: '保存' }).boundingBox()
+  const back = await page.getByRole('button', { name: '返回' }).boundingBox()
+  expect(save.y).toBe(back.y)
+  expect(save.x).toBeLessThan(back.x)
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveAttribute('aria-valuenow', '349')
+  async function upload(mode) {
+    const data = await page.evaluate((mode) => {
+      const canvas = globalThis.document.createElement('canvas')
+      canvas.width = mode === 'size' ? 32 : 64
+      canvas.height = 64
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#358867'
+      ctx.fillRect(0, 0, 64, 64)
+      ctx.clearRect(32, 0, 32, 16)
+      ctx.clearRect(0, 32, 64, 16)
+      if (mode === 'slim') ctx.clearRect(54, 20, 2, 12)
+      if (mode === 'invalid') ctx.clearRect(12, 12, 1, 1)
+      if (mode === 'blank') ctx.clearRect(0, 0, 64, 64)
+      return canvas.toDataURL().split(',')[1]
+    }, mode)
+    await page.getByRole('button', { name: '皮肤', exact: true }).setInputFiles({
+      name: 'test.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(data, 'base64'),
+    })
+  }
+  await upload('size')
+  await expect(page.getByRole('alert')).toContainText('尺寸')
+  for (const mode of ['invalid', 'blank']) {
+    await upload(mode)
+    await expect(page.getByRole('alert')).toContainText('底层')
+    expect(await texture()).toBe(old)
+  }
+  await upload('slim')
+  await expect(page.getByLabel('模型')).toHaveValue('slim')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(await texture()).not.toBe(old)
+  await page.getByLabel('模型').selectOption('classic')
+  await expect(page.getByRole('button', { name: '保存' })).toBeDisabled()
+  await upload('wide')
+  await expect(page.getByRole('button', { name: '保存' })).toBeEnabled()
+  const next = await texture()
+  await page.getByLabel('昵称').fill('Birch')
+  await page.getByLabel('本地口令').fill(password)
+  await page.getByLabel('确认口令').fill(password)
+  await click(page, '保存')
+  await expect(active(page)).toContainText('Birch')
+  expect(await texture()).toBe(next)
+  expect(await avatar()).toBe(originalAvatar)
 })

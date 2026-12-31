@@ -175,27 +175,60 @@ export async function editIdentity(current: Identity, info: Profile, password: s
 export async function loadIdentities() {
   const records = await catalog<(Identity | string)[]>('identities', 'readonly', (s) => s.getAll())
   // A broken entry must not hide usable characters or block the login screen.
-  const list = records.filter((v): v is Identity => {
-    if (!v || typeof v === 'string' || typeof v.sealed !== 'string' || v.sealed.length > maxSize)
-      return false
-    try {
-      if (
-        decodeProtectedHeader(v.sealed).typ !== typ ||
-        !/^[a-f0-9]{16}$/.test(v.fingerprint) ||
-        !/^[a-zA-Z0-9_-]{43}$/.test(v.publicKey)
-      )
-        return false
-      profile(v.profile)
-      return true
-    } catch {
-      return false
-    }
-  })
+  const list = records.filter(usable)
   const active = list.find((v) => records.includes(v.publicKey))
   return { list, active }
 }
+function usable(v: Identity | string): v is Identity {
+  if (!v || typeof v === 'string' || typeof v.sealed !== 'string' || v.sealed.length > maxSize)
+    return false
+  try {
+    if (
+      decodeProtectedHeader(v.sealed).typ !== typ ||
+      !/^[a-f0-9]{16}$/.test(v.fingerprint) ||
+      !/^[a-zA-Z0-9_-]{43}$/.test(v.publicKey)
+    )
+      return false
+    profile(v.profile)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Check the record again in the same transaction so a stale tab cannot
+// remove an edited character or reactivate one that was deleted elsewhere.
 export async function selectIdentity(id: Identity) {
-  await catalog('identities', 'readwrite', (s) => s.put(id.publicKey, 'active'))
+  await catalog('identities', 'readwrite', (s) => {
+    const request = s.get(id.publicKey)
+    request.onsuccess = () => {
+      if (request.result?.sealed !== id.sealed) s.transaction.abort()
+      else s.put(id.publicKey, 'active')
+    }
+    return request
+  })
+}
+
+export async function deleteIdentity(id: Identity) {
+  await catalog('identities', 'readwrite', (store) => {
+    const record = store.get(id.publicKey)
+    const active = store.get('active')
+    active.onsuccess = () => {
+      if (record.result?.sealed !== id.sealed || record.result.publicKey !== id.publicKey) {
+        store.transaction.abort()
+        return
+      }
+      store.delete(id.publicKey)
+      if (active.result !== id.publicKey) return
+      const remaining = store.getAll()
+      remaining.onsuccess = () => {
+        const next = remaining.result.find(usable)
+        if (next) store.put(next.publicKey, 'active')
+        else store.delete('active')
+      }
+    }
+    return record
+  })
 }
 export async function storeIdentity(id: Identity, previous?: Identity) {
   await catalog('identities', 'readwrite', (store) => {

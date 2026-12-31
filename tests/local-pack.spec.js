@@ -218,3 +218,23 @@ test('only the active creative tab covers the panel edge, even while hovering an
     await expect(tabs.nth(i)).toHaveCSS('box-shadow', 'none')
   }
 })
+
+test('character screens use the same menu, button and input textures as world selection', async ({
+  page,
+}) => {
+  await page.goto('./')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await button('登录').click()
+  await textured(page.locator('.characters .entries'))
+  await button('创建角色').click()
+  await textured(page.getByLabel('昵称'), 'borderImageSource')
+  await textured(button('保存'), 'borderImageSource')
+  await textured(page.locator('.skin-face').first())
+  await page.getByLabel('昵称').fill('Cedar')
+  await page.getByLabel('本地口令').fill('local pack test')
+  await page.getByLabel('确认口令').fill('local pack test')
+  await button('保存').click()
+  await textured(button('删除'), 'borderImageSource')
+  await button('导出').click()
+  await textured(button('确认并下载角色包'), 'borderImageSource')
+})

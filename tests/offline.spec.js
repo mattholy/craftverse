@@ -125,12 +125,12 @@ test('failed update keeps the old offline shell, then save before activation', a
       })
     const button = (name) => page.getByRole('button', { name, exact: true })
     await button('登录').click()
-    await button('创建身份').click()
+    await button('创建角色').click()
     await page.getByLabel('昵称').fill('Keeper')
     await page.getByLabel('本地口令').fill('cache-test-only')
     await page.getByLabel('确认口令').fill('cache-test-only')
     await button('保存').click()
-    await expect(page.locator('.card')).toContainText('Keeper')
+    await expect(page.locator('.card[data-current=true]')).toContainText('Keeper')
     await button('返回').click()
     await page.evaluate(async () => {
       await globalThis.caches.open('other-app')
@@ -168,7 +168,7 @@ test('failed update keeps the old offline shell, then save before activation', a
     expect(keys.some((k) => k.endsWith(hash('two')))).toBe(true)
     await selectWorld(page)
     await page.getByText('进入', { exact: true }).click()
-    await expect(page.locator('.hotbar strong')).toHaveText('灯', { timeout: 15000 })
+    await expect(page.locator('.hotbar strong')).toHaveText('荧石', { timeout: 15000 })
   } finally {
     server.closeAllConnections()
     server.close()

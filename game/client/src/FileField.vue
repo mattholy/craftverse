@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { t } from './i18n'
-defineProps<{ accept: string }>()
+defineProps<{ accept: string; showName?: boolean }>()
 const emit = defineEmits<{ change: [event: Event] }>()
 const name = ref('')
 function choose(event: Event) {
@@ -10,8 +10,8 @@ function choose(event: Event) {
 }
 </script>
 <template>
-  <span class="file-field" :title="name">
-    <span aria-hidden="true">{{ name || t('app.chooseFile') }}</span>
+  <span class="file-field" :title="showName === false ? undefined : name">
+    <span aria-hidden="true">{{ (showName !== false && name) || t('app.chooseFile') }}</span>
     <input type="file" :accept="accept" @change="choose" />
   </span>
 </template>

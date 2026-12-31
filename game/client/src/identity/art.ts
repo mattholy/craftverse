@@ -37,7 +37,7 @@ export async function image(file: File) {
     bitmap.close()
   }
 }
-export function preset(kind: 'avatar' | 'skin', blue: boolean) {
+export function preset(kind: 'avatar' | 'skin', blue: boolean, legacy = false) {
   const coat = blue ? '#388ba6' : '#bc5154'
   const shade = blue ? '#256079' : '#783950'
   return render((ctx) => {
@@ -45,7 +45,11 @@ export function preset(kind: 'avatar' | 'skin', blue: boolean) {
       ctx.fillStyle = color
       ctx.fillRect(x, y, w, h)
     }
-    box('#172c43', 0, 0, 64, 64)
+    if (legacy || kind === 'avatar') box('#172c43', 0, 0, 64, 64)
+    else {
+      box('#172c43', 0, 16, 16, 16)
+      box('#172c43', 16, 48, 16, 16)
+    }
     if (kind === 'avatar') ctx.scale(8, 8)
     else {
       box('#ffbe83', 0, 0, 32, 16)
