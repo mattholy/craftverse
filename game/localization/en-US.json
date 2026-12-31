@@ -288,6 +288,14 @@
     "backupWarning": "Clearing site data can erase worlds, restore points and identities. Back them up separately using Manage and Local identity."
   },
   "settings": {
+    "quality": "Render preset",
+    "economy": "Fast · 75%",
+    "balanced": "Standard · 100%",
+    "fine": "Fine · 125%",
+    "fps": "Performance (F3)",
+    "rates": "Rendered {render} FPS · Display callbacks {display} FPS",
+    "intervals": "Frame intervals p95 {a} ms · p99 {b} ms",
+    "cost": "{draws} draws · {upload} KiB uploaded · {buffer} KiB terrain buffers",
     "controller": "Controller",
     "control": "Keyboard / mouse",
     "mouseMid": "Middle mouse",

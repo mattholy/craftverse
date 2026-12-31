@@ -288,6 +288,14 @@
     "backupWarning": "清除站点数据可能丢失世界、恢复点和身份。请在「管理」和「本地身份」中分别导出到站点外。"
   },
   "settings": {
+    "quality": "渲染预设",
+    "economy": "性能 · 75%",
+    "balanced": "标准 · 100%",
+    "fine": "精细 · 125%",
+    "fps": "性能面板 (F3)",
+    "rates": "渲染 {render} FPS · 显示回调 {display} FPS",
+    "intervals": "帧间隔 p95 {a} ms · p99 {b} ms",
+    "cost": "绘制 {draws} 次 · 上传 {upload} KiB · 地形缓冲 {buffer} KiB",
     "controller": "手柄",
     "control": "键鼠",
     "mouseMid": "鼠标中键",

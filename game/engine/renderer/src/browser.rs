@@ -408,6 +408,12 @@ impl Scene {
             self.parts.values().map(|(b, _)| b.size() as u32).sum(),
         ];
         stats.extend(frame.levels.map(|n| n as u32));
+        // Dynamic geometry is rebuilt every frame, even when the terrain queue is empty.
+        stats.push(
+            self.parts
+                .get(&Key::Dynamic)
+                .map_or(0, |(b, _)| b.size() as u32),
+        );
         Ok(stats)
     }
 

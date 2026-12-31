@@ -7,6 +7,7 @@ test.use({
   viewport: { width: 1920, height: 1080 },
   deviceScaleFactor: 1,
   trace: 'off',
+  serviceWorkers: 'block',
   launchOptions: { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] },
 })
 test.skip(process.env.CV_DYNAMIC !== '1', 'Edge hardware baseline')
@@ -102,6 +103,7 @@ for (const isolated of [false, true]) {
           submits: count - submits,
           draws,
           uploaded,
+          dynamic: Number(el.dataset.dynamicBytes),
           missing,
           buffers,
           ready,
@@ -198,7 +200,9 @@ for (const isolated of [false, true]) {
     expect(
       run.rows
         .slice(-30)
-        .every((r) => r.uploaded === 0 && r.missing === 0 && r.queued === 0 && r.ready === 25),
+        .every(
+          (r) => r.uploaded === r.dynamic && r.missing === 0 && r.queued === 0 && r.ready === 25,
+        ),
     ).toBe(true)
   })
 }

@@ -45,3 +45,35 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await page.getByRole('button', { name: /返回主菜单/ }).press('Enter')
   await expect(page.locator('.home')).toBeVisible()
 })
+
+test('presets only resize render buffers and F3 separates frames and callbacks', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByText('新建世界').click()
+  await page.getByText('创建', { exact: true }).click()
+  await page.getByRole('button', { name: '进入' }).click()
+  const el = page.locator('canvas')
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  const target = await el.getAttribute('data-target')
+  for (const [quality, width] of [
+    ['economy', 1025],
+    ['fine', 1708],
+    ['balanced', 1366],
+  ]) {
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '设置' }).click()
+    await page.getByLabel('渲染预设').selectOption(quality)
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await expect(el).toHaveAttribute('width', String(width))
+    expect(await el.getAttribute('data-target')).toBe(target)
+  }
+  await page.keyboard.press('F3')
+  await expect(page.locator('.stats')).toContainText('显示回调')
+  await expect(page.locator('.stats')).toContainText('p99')
+  await page.keyboard.press('F3')
+  await expect(page.locator('.stats')).toHaveCount(0)
+})

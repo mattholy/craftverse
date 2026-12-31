@@ -1,4 +1,7 @@
+export const scales = { economy: 0.75, balanced: 1, fine: 1.25 }
 export const defaults = {
+  quality: 'balanced' as keyof typeof scales,
+  fps: false,
   scale: 100,
   reduce: false,
   cues: false,
@@ -58,6 +61,8 @@ export function valid(s: Settings, active: string[] = []) {
   }
 
   return (
+    Object.hasOwn(scales, s.quality) &&
+    typeof s.fps === 'boolean' &&
     [75, 100, 125, 150].includes(s.scale) &&
     [s.reduce, s.cues, s.mouse].every((v) => typeof v === 'boolean') &&
     keys.every((k) => !Object.hasOwn(shortcuts, k)) &&

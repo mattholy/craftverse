@@ -81,6 +81,15 @@ function save() {
     <h3>{{ t('settings.interface') }}</h3>
     <div class="bindings">
       <label
+        >{{ t('settings.quality') }}
+        <select v-model="draft.quality">
+          <option v-for="k in ['economy', 'balanced', 'fine'] as const" :key="k" :value="k">
+            {{ t(`settings.${k}`) }}
+          </option>
+        </select>
+      </label>
+      <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
+      <label
         >{{ t('settings.scale', { value: draft.scale })
         }}<input type="range" min="75" max="150" step="25" v-model.number="draft.scale"
       /></label>

@@ -8,7 +8,8 @@ import { Controls, bindControls } from './controls'
 import SettingsPanel from './SettingsPanel.vue'
 import StatusStrip from './StatusStrip.vue'
 import type { PackAction } from './packActions'
-import { shortcuts, valid, type Settings } from './settings'
+import { FrameStats } from './frameStats'
+import { scales, shortcuts, valid, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
@@ -69,6 +70,17 @@ const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
 const hidden = ref(false)
+const frames = new FrameStats()
+const metrics = shallowRef<{
+  render: number
+  display: number
+  a: string
+  b: string
+  draws: number
+  upload: number
+  buffer: number
+}>()
+const showStats = ref(props.settings.fps)
 const progress = ref(0)
 type Policy = 'base' | 'adventure' | 'spectator' | 'hardcore'
 const mode = ref<Policy>('base')
@@ -191,6 +203,7 @@ function configure(settings: Settings) {
   extra = pack.actions
 }
 function applySettings(value: Settings) {
+  showStats.value = value.fps
   configure(value)
   emit('settings', value)
 }
@@ -238,6 +251,10 @@ function shortcut(e: KeyboardEvent) {
     notice.value = { key: ok ? 'fieldMap.used' : 'survival.rejected' }
     until = performance.now() + 1200
     return
+  }
+  if (e.code === 'F3') {
+    e.preventDefault()
+    showStats.value = !showStats.value
   }
   if (e.code === 'F1') {
     e.preventDefault()
@@ -300,6 +317,7 @@ function stop() {
 }
 function tick(now: number) {
   if (signal.aborted || paused.value) return
+  frames.display()
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
   const { look, movement, dig } = controls.poll(navigator)
@@ -376,6 +394,8 @@ function resume() {
   flight = false
   remainder = 0
   previous = performance.now()
+  frames.reset(previous)
+  metrics.value = undefined
   dispose = bindControls(window, controls, ownsMouse)
   frame = requestAnimationFrame(tick)
 }
@@ -417,8 +437,9 @@ function fail(e: unknown) {
 function draw() {
   const el = canvas.value
   if (!scene || !el || !host) return
-  const w = Math.round(el.clientWidth * devicePixelRatio)
-  const h = Math.round(el.clientHeight * devicePixelRatio)
+  const ratio = devicePixelRatio * scales[props.settings.quality]
+  const w = Math.round(el.clientWidth * ratio)
+  const h = Math.round(el.clientHeight * ratio)
   if (!w || !h) return
   if (el.width !== w) el.width = w
   if (el.height !== h) el.height = h
@@ -430,7 +451,22 @@ function draw() {
     const target = host.target(yaw, pitch)
     el.dataset.target = target.join(',')
     el.dataset.edits = String(edits)
-    el.dataset.render = scene.first_person(w, h, host, target, yaw, pitch).join(',')
+    const result = scene.first_person(w, h, host, target, yaw, pitch)
+    el.dataset.render = result.subarray(0, 7).join(',')
+    el.dataset.dynamicBytes = String(result[7])
+    if (!paused.value) {
+      const stats = frames.submit(performance.now())
+      if (stats)
+        metrics.value = {
+          render: stats.render,
+          display: stats.display,
+          a: stats.p95?.toFixed(2) ?? '–',
+          b: stats.p99?.toFixed(2) ?? '–',
+          draws: result[0]!,
+          upload: Math.ceil(result[1]! / 1024),
+          buffer: Math.ceil(result[3]! / 1024),
+        }
+    }
     el.dataset.wasm = String(memory?.buffer.byteLength)
     el.dataset.view = [yaw, pitch].join(',')
   } catch (e) {
@@ -711,6 +747,11 @@ onBeforeUnmount(() => {
       {{ i + 1 }}
     </span>
   </div>
+  <aside class="stats" v-if="showStats && metrics && !hidden && !paused && !error">
+    <div>{{ t('settings.rates', metrics) }}</div>
+    <div>{{ t('settings.intervals', metrics) }}</div>
+    <div>{{ t('settings.cost', metrics) }}</div>
+  </aside>
   <div class="caption" role="status" v-if="caption && !hidden && !paused && !error">
     {{ t(`settings.${caption}`) }}
   </div>
@@ -848,6 +889,16 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.stats {
+  position: fixed;
+  top: 82px;
+  left: 12px;
+  pointer-events: none;
+  padding: 6px 10px;
+  color: white;
+  background: #090911b8;
+  font: 14px/1.5 monospace;
+}
 .caption {
   position: fixed;
   bottom: 22%;

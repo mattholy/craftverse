@@ -33,3 +33,18 @@ test('resolution resists jitter and only retries an overloaded size on a new wor
   for (let i = 0; i < 600; i++) control.observe(45)
   expect(control.scale).toBe(0.5)
 })
+
+import { FrameStats } from './frameStats'
+test('display callbacks and real frames have independent counters across pauses', () => {
+  const meter = new FrameStats()
+  meter.reset(100)
+  meter.display()
+  meter.submit(200)
+  meter.display()
+  meter.submit(300)
+  meter.display()
+  meter.display()
+  expect(meter.submit(1100)).toEqual({ display: 4, render: 3, p95: 800, p99: 800 })
+  meter.reset(9000)
+  expect(meter.submit(10000)?.p99).toBeNull()
+})
