@@ -1,3 +1,4 @@
+mod horizon;
 use super::*;
 use craftverse_engine::mesh::{
     Face, FramePlan, Frustum, MeshCache, Pose, ViewPlanner, cull, screen_px,
@@ -15,6 +16,7 @@ const RANGE: i64 = 10;
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Dynamic,
+    Horizon,
     Near(Section),
     Far(ChunkPos),
 }
@@ -38,6 +40,7 @@ pub(super) struct Landscape {
     planner: ViewPlanner,
     dirty: BTreeSet<ChunkPos>,
     far: BTreeMap<ChunkPos, Tile>,
+    horizon: horizon::Horizon,
 }
 
 impl Default for Landscape {
@@ -49,6 +52,7 @@ impl Default for Landscape {
             planner: ViewPlanner::new(UPLOAD),
             dirty: Default::default(),
             far: Default::default(),
+            horizon: Default::default(),
         }
     }
 }
@@ -59,6 +63,7 @@ impl Landscape {
         for &pos in edit.revisions.keys() {
             self.changed(pos);
             self.far.remove(&pos);
+            self.horizon.edited(pos);
         }
     }
     pub(super) fn changed(&mut self, p: ChunkPos) {
@@ -69,6 +74,7 @@ impl Landscape {
     pub fn retained(&self, k: Key) -> bool {
         match k {
             Key::Dynamic => false,
+            Key::Horizon => self.horizon.keep(),
             Key::Near(s) => self.planner.is_resident(s),
             Key::Far(p) => self.far.contains_key(&p),
         }
@@ -538,6 +544,14 @@ impl Play {
                 output.upload.push((Key::Dynamic, parts));
             }
         }
+        let mut horizon = std::mem::take(&mut self.landscape.horizon);
+        let used = output
+            .upload
+            .iter()
+            .map(|(_, v)| v.len() * size_of::<Patch>())
+            .sum();
+        horizon.advance(self, center, UPLOAD.saturating_sub(used), &mut output);
+        self.landscape.horizon = horizon;
         output
     }
 }

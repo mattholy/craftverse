@@ -11,6 +11,27 @@ pub struct RangePlan {
 }
 
 impl Generator {
+    /// Prefer a deterministic range summit over a cell center when a coarse
+    /// footprint would otherwise swallow a narrow peak.
+    pub fn summit_in(&self, min: [i64; 2], span: i64) -> Option<[i64; 2]> {
+        let width = REGION * i64::from(self.scales.landform_percent) / 100;
+        if !(1..=width * 4).contains(&span) {
+            return None;
+        }
+        let [x, z] = min;
+        let (ex, ez) = (x.checked_add(span)?, z.checked_add(span)?);
+        for i in x.div_euclid(width)..=(ex - 1).div_euclid(width) {
+            for j in z.div_euclid(width)..=(ez - 1).div_euclid(width) {
+                if let Some(p) = self.range_plan(i, j)
+                    && (x..ex).contains(&p.summit[0])
+                    && (z..ez).contains(&p.summit[1])
+                {
+                    return Some(p.summit);
+                }
+            }
+        }
+        None
+    }
     pub fn range_plan(&self, i: i64, j: i64) -> Option<RangePlan> {
         let percent = i64::from(self.scales.landform_percent);
         let bits = self.draw(301, i, j);
