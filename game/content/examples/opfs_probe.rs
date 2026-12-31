@@ -4,7 +4,7 @@ use craftverse_engine::{
     coords::{Block, Section},
     physics::Aabb,
     registry::{Registry, StableId},
-    save::{Archive, MemoryStore, Session, Store, Travel},
+    save::{Archive, Destination, MemoryStore, Reference, Session, Store, Travel},
     terrain::Generator,
     world::{ChunkPos, Voxel},
 };
@@ -31,6 +31,24 @@ fn main() {
     let body = |i| Aabb::new(Block([-2, 8, 36]), [code(i), 0, 0], [128; 3]).unwrap();
     let names = [id("fixture:rock"), marker(0), marker(1), marker(2)];
 
+    let references = |instance: &str| {
+        let dest = Destination {
+            world: key.clone(),
+            instance: id(instance),
+            block: AT.0,
+        };
+        vec![
+            Reference::Portal {
+                instance: id(INSTANCES[0]),
+                block: AT.0,
+                to: dest.clone(),
+            },
+            Reference::Map {
+                id: id("fixture:map"),
+                center: dest,
+            },
+        ]
+    };
     if mode == "write" {
         let mut session = Session::new(
             key.clone(),
@@ -71,6 +89,10 @@ fn main() {
             }
         }
         let mut store = MemoryStore::default();
+        session.references = references("fixture:missing");
+        assert!(session.commit(&mut store, |_, _, _| Ok(None)).is_err());
+        assert_eq!(session.revision(), 0);
+        session.references = references(INSTANCES[1]);
         session.commit(&mut store, |_, _, _| Ok(None)).unwrap();
         std::io::stdout()
             .write_all(&store.read(&key, 1).unwrap().unwrap())
@@ -86,6 +108,7 @@ fn main() {
     let loaded = archive
         .restore(&catalog, &registry, |_, _, _| unreachable!())
         .unwrap();
+    assert_eq!(loaded.references, references(INSTANCES[1]));
     assert_eq!(loaded.travel.len(), 1);
     for (i, name) in INSTANCES.iter().enumerate() {
         let (dim, state) = loaded.get(name).unwrap();

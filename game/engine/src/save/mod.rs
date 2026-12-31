@@ -187,4 +187,4 @@ mod store;
 pub use store::{Fault, MemoryStore, Store, StoreError};
 
 mod archive;
-pub use archive::{Archive, InstanceState, Session, Travel};
+pub use archive::{Archive, Destination, InstanceState, Reference, Session, Travel};

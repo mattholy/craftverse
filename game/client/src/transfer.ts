@@ -1,4 +1,6 @@
 import { fileName, digest, parseSave, manifest, readRecord, type Revision } from './storage'
+import official from '../../content/world.json?raw'
+import type { Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 import { validatePlayer } from './checkpoint'
 import type { World } from './worlds'
@@ -58,6 +60,16 @@ export function contents(save: Revision, mode: Mode) {
   )
   return { ...save, records: Object.fromEntries(entries) }
 }
+export function remap(host: Play, source: string, target: string, text: string) {
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+  const result = host.transfer_realm(source, target, official, bytes)
+  if (!result) throw new Error('cv:reference')
+  if (source === target) return text
+  let raw = ''
+  for (let i = 0; i < result.length; i += 8192)
+    raw += String.fromCharCode(...result.subarray(i, i + 8192))
+  return btoa(raw)
+}
 export async function* frames(
   dir: FileSystemDirectoryHandle,
   world: World,
@@ -69,7 +81,7 @@ export async function* frames(
   save = contents(save, mode)
   const realm = save.records.realm
   const packages = realm ? dependencies(await readRecord(dir, world.id, 'realm', realm)) : []
-  if (mode === 'share' && realm) throw new Error('cv:dependency')
+  let transferred: string | undefined
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
   const host = gpu.Play.spawn(BigInt(world.seed), world.mode === 'creative', !!world.peak)
@@ -78,7 +90,8 @@ export async function* frames(
     if (save.revision && host.recipe() !== save.recipe) throw new Error('cv:dependency')
     for (const [key, hash] of Object.entries(save.records)) {
       signal.throwIfAborted()
-      const text = await readRecord(dir, world.id, key, hash)
+      let text = await readRecord(dir, world.id, key, hash)
+      if (key === 'realm') text = transferred = remap(host, world.id, targetId, text)
       if (key.startsWith('player/')) validatePlayer(host, JSON.parse(text))
       else if (key !== 'realm' && !host.inspect_region(key, text)) throw new Error('cv:worldRead')
       records[key] =
@@ -90,7 +103,7 @@ export async function* frames(
   yield frame(await envelope({ ...world, id: targetId }, { ...save, records }, mode, packages))
   for (const [key, hash] of Object.entries(save.records)) {
     signal.throwIfAborted()
-    yield frame(await readRecord(dir, world.id, key, hash))
+    yield frame(key === 'realm' ? transferred! : await readRecord(dir, world.id, key, hash))
   }
 }
 

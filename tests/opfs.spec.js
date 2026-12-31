@@ -552,6 +552,13 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   const realm = probe('write', world.id, 0)
   await publishRealm(page, url, world, realm.toString('base64'))
   const migration = await exportFile(page, 'Carry', true)
+  const share = await exportFile(page, 'Carry', false)
+  await loadFile(page, share, false)
+  await expect(page.locator('li')).toHaveCount(2)
+  const copy = await header(page, 'Carry (2)')
+  expect(copy.id).not.toBe(world.id)
+  expect(Object.keys(copy.save.records).some((k) => k.startsWith('player/'))).toBe(false)
+  probe('read', copy.id, 0, Buffer.from(await realmBytes(page, copy), 'base64'))
   const other = await browser.newPage({ locale: 'zh-CN' })
   try {
     await other.route('**/*', (route) =>

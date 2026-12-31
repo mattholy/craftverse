@@ -3,7 +3,7 @@ import official from '../../content/world.json?raw'
 import { validatePlayer } from './checkpoint'
 import { capacity } from './quota'
 import { digest, maxBytes, parseSave } from './storage'
-import { dependencies, envelope } from './transfer'
+import { remap, dependencies, envelope } from './transfer'
 import { install, valid } from './worlds'
 
 function reader(file: Blob) {
@@ -45,13 +45,14 @@ export async function importWorld(file: File, migrate: boolean) {
     const input = reader(file)
     await input.next()
     for (const [key, hash] of Object.entries(save.records)) {
-      const value = await input.next()
+      let value = await input.next()
       if ((await digest(JSON.stringify([world.id, key, value]))) !== hash)
         throw new Error('cv:archive')
       if (key === 'realm') {
         if (dependencies(value).length) throw new Error('cv:dependency')
         const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
-        if (!host.check_realm(world.id, official, bytes) || !migrate) throw new Error('cv:archive')
+        if (!host.check_realm(world.id, official, bytes)) throw new Error('cv:reference')
+        if (!migrate) value = remap(host, world.id, target.id, value)
       } else if (key.startsWith('player/')) {
         if (mode === 'share') throw new Error('cv:archive')
         if (check) validatePlayer(host, JSON.parse(value))

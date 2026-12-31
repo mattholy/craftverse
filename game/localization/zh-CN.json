@@ -184,7 +184,8 @@
     "conflict": "目标已有不同版本，请选择空目录或导入新副本。",
     "large": "超过 32 MiB，请使用支持流式保存的桌面浏览器。",
     "archive": "世界文件损坏、格式不兼容或无法读取。原存档未更改。",
-    "dependency": "生成器或必需扩展不可用，未导入。"
+    "dependency": "生成器或必需扩展不可用，未导入。",
+    "reference": "无法解析维度引用，已停止操作并保留原档。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",

@@ -184,7 +184,8 @@
     "conflict": "Another version exists. Choose an empty folder or import a new copy.",
     "large": "Over 32 MiB. Use a desktop browser that supports streaming file saves.",
     "archive": "Damaged, unreadable or incompatible world. Existing saves are unchanged.",
-    "dependency": "Generator or required extensions unavailable. Import stopped."
+    "dependency": "Generator or required extensions unavailable. Import stopped.",
+    "reference": "Unresolved dimension reference. Operation stopped and original preserved."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",

@@ -48,6 +48,19 @@ impl Play {
                 .is_ok()
     }
 
+    pub fn transfer_realm(
+        &self,
+        source: &str,
+        target: &str,
+        catalog: &str,
+        bytes: &[u8],
+    ) -> Option<Vec<u8>> {
+        use craftverse_engine::{registry::StableId, save::Archive, terrain::dimensions::Catalog};
+        let catalog = Catalog::freeze([("craftverse", catalog)]).ok()?;
+        let id = |s: &str| StableId::try_from(format!("local:w{}", s.replace('-', ""))).ok();
+        Archive::portable(bytes, &catalog, &id(source)?, id(target)?).ok()
+    }
+
     pub fn player(&self) -> String {
         let (base, offset) = self.actor.body.origin();
         serde_json::to_string(&Body {

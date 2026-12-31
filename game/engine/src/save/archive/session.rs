@@ -1,4 +1,4 @@
-use super::{Archive, Document, State};
+use super::{Archive, Document, Reference, State};
 use crate::{
     entities::{Entities, EntityId},
     mod_host::PrivateState,
@@ -58,6 +58,7 @@ pub struct Session<'a> {
     realm: Realm<'a>,
     instances: BTreeMap<StableId, InstanceState<'a>>,
     pub travel: Vec<Travel>,
+    pub references: Vec<Reference>,
     pub mods: PrivateState,
 }
 
@@ -98,6 +99,7 @@ impl<'a> Session<'a> {
             realm,
             instances,
             travel: vec![],
+            references: vec![],
             mods: PrivateState::default(),
         })
     }
@@ -115,6 +117,37 @@ impl<'a> Session<'a> {
     }
 
     fn validate_travel(&self) -> Result<(), Error> {
+        let valid = |id: &StableId, block: [i64; 3]| {
+            self.get(id.as_str()).is_some_and(|(dim, _)| {
+                let [min, end] = dim.definition().bounds;
+                (min..end).contains(&block[1])
+            })
+        };
+        let mut maps = BTreeSet::new();
+        let mut portals = BTreeSet::new();
+        for reference in &self.references {
+            let dest = match reference {
+                Reference::Portal {
+                    instance,
+                    block,
+                    to,
+                } => {
+                    if !valid(instance, *block) || !portals.insert((instance, block)) {
+                        return Err(Error::Invalid);
+                    }
+                    to
+                }
+                Reference::Map { id, center } => {
+                    if !maps.insert(id) {
+                        return Err(Error::Invalid);
+                    }
+                    center
+                }
+            };
+            if dest.world != self.world || !valid(&dest.instance, dest.block) {
+                return Err(Error::Invalid);
+            }
+        }
         let mut actors = BTreeSet::new();
         for t in &self.travel {
             let (_, state) = self.get(t.instance.as_str()).ok_or(Error::Invalid)?;
@@ -193,6 +226,7 @@ impl<'a> Session<'a> {
             catalog: checksum(self.catalog.manifest().as_bytes()),
             states,
             travel: self.travel.clone(),
+            references: self.references.clone(),
             mods: self.mods.clone(),
         });
         archive.check(self.catalog, &self.extensions)?;
@@ -258,6 +292,7 @@ impl Archive {
             manifest,
             states,
             travel,
+            references,
             mods,
             ..
         } = self.0;
@@ -318,6 +353,7 @@ impl Archive {
             realm,
             instances,
             travel,
+            references,
             mods,
         };
         session.validate_travel()?;

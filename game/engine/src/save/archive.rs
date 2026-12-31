@@ -30,6 +30,38 @@ struct State {
     chunks: Vec<ChunkImage>,
 }
 
+/// Instance IDs are local to the template. The world component must follow a
+/// copied snapshot even when the destination instance has the same stable ID.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Destination {
+    pub world: StableId,
+    pub instance: StableId,
+    pub block: [i64; 3],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum Reference {
+    Portal {
+        instance: StableId,
+        block: [i64; 3],
+        to: Destination,
+    },
+    Map {
+        id: StableId,
+        center: Destination,
+    },
+}
+impl Reference {
+    fn target(&mut self) -> &mut Destination {
+        match self {
+            Self::Portal { to, .. } => to,
+            Self::Map { center, .. } => center,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Document {
@@ -38,6 +70,8 @@ struct Document {
     states: Vec<State>,
     #[serde(default)]
     travel: Vec<Travel>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    references: Vec<Reference>,
     #[serde(default, skip_serializing_if = "PrivateState::is_empty")]
     mods: PrivateState,
 }
@@ -156,6 +190,7 @@ impl Archive {
             catalog: checksum(catalog.manifest().as_bytes()),
             states,
             travel: vec![],
+            references: vec![],
             mods: PrivateState::default(),
         });
         archive.check(catalog, installed)?;
@@ -176,6 +211,47 @@ impl Archive {
     }
 
     pub fn read(bytes: &[u8], catalog: &Catalog, installed: &[Extension]) -> Result<Self, Error> {
+        let archive = Self::decode(bytes)?;
+        archive.check(catalog, installed)?;
+        Ok(archive)
+    }
+
+    /// Validate pinned metadata for transport without claiming dependencies
+    /// are installed. Normal loading still requires an exact installed set.
+    pub fn portable(
+        bytes: &[u8],
+        catalog: &Catalog,
+        source: &StableId,
+        target: StableId,
+    ) -> Result<Vec<u8>, Error> {
+        let mut archive = Self::decode(bytes)?;
+        if archive.manifest().world != *source {
+            return Err(Error::Invalid);
+        }
+        archive.check(catalog, &archive.manifest().extensions)?;
+        if source != &target {
+            for link in &mut archive.0.references {
+                let dest = link.target();
+                if dest.world != *source {
+                    return Err(Error::Invalid);
+                }
+                dest.world = target.clone();
+            }
+            archive.0.manifest.world = target;
+            archive.0.mods = PrivateState::default();
+        }
+        let out = if source == &archive.manifest().world {
+            bytes.to_vec()
+        } else {
+            archive.encode()?
+        };
+        archive.restore(catalog, &crate::registry::Registry::default(), |_, _, _| {
+            Err(Error::Invalid)
+        })?;
+        Ok(out)
+    }
+
+    fn decode(bytes: &[u8]) -> Result<Self, Error> {
         let body = bytes.get(HEADER..).ok_or(Error::Truncated)?;
         if &bytes[..4] != MAGIC {
             return Err(Error::Corrupt);
@@ -191,9 +267,7 @@ impl Archive {
         if size != body.len() as u64 || checksum(body).to_le_bytes() != bytes[16..HEADER] {
             return Err(Error::Corrupt);
         }
-        let archive = Self(parse(body)?);
-        archive.check(catalog, installed)?;
-        Ok(archive)
+        Ok(Self(parse(body)?))
     }
 }
 

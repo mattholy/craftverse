@@ -19,9 +19,11 @@ async function run(operation: () => Promise<void>) {
       ? 'errors.quota'
       : e instanceof Error && e.message === 'cv:dependency'
         ? 'errors.dependency'
-        : e instanceof Error && e.message === 'cv:conflict'
-          ? 'errors.conflict'
-          : 'errors.archive'
+        : e instanceof Error && e.message === 'cv:reference'
+          ? 'errors.reference'
+          : e instanceof Error && e.message === 'cv:conflict'
+            ? 'errors.conflict'
+            : 'errors.archive'
   } finally {
     busy.value = false
   }
