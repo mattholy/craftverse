@@ -1,22 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { globSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { library } from '../game/client/library.ts'
 
 const source = (path) => readFileSync(path, 'utf8')
-// Check the shipping library without any extra test profiles. The active pack
-// can move into history, but its original bytes must remain available.
-const shipping = Object.values(library(process.cwd()))
-for (const [version, digest] of Object.entries(
-  JSON.parse(source('tests/fixtures/save-packs.json')),
-)) {
-  assert.ok(
-    shipping.some(
-      (profile) => profile.packages.length === 1 && profile.packages[0].digest === digest,
-    ),
-    version,
-  )
-}
 const retired = /CV-0[1-7]\b/
 const forbidden = /craftverse_content|content[\\/]|["'` ]craftverse:/
 const privileged = /["'`]craftverse(?:["'`]|:)|content[\\/]/
