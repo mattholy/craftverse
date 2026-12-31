@@ -1,7 +1,7 @@
 import type { Play, Scene } from './generated/gpu.js'
 import type { readPack } from '../default-tiles'
 type Pack = NonNullable<ReturnType<typeof readPack>>
-type Face = { png: string; uv?: [number, number, number, number] }
+type Face = { png: string; tint?: string; uv?: [number, number, number, number] }
 
 const imageUrl = (png: string) => 'url(data:image/png;base64,' + png + ')'
 let request: Promise<Pack | undefined> | undefined
@@ -29,7 +29,7 @@ async function load(): Promise<Pack | undefined> {
   }
 }
 
-async function decode({ png, uv }: Face) {
+async function decode({ png, uv, tint }: Face) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 16
   const ctx = canvas.getContext('2d')!
@@ -42,6 +42,14 @@ async function decode({ png, uv }: Face) {
     // Select a face from an entity atlas, or frame zero of a vertical strip.
     if (uv) ctx.drawImage(image, ...uv, 0, 0, 16, 16)
     else ctx.drawImage(image, 0, 0)
+    // Apply the pack's foliage, grass and water colors to the in-memory preview only.
+    if (tint && /^#[0-9a-f]{6}$/i.test(tint)) {
+      ctx.globalCompositeOperation = 'multiply'
+      ctx.fillStyle = tint
+      ctx.fillRect(0, 0, 16, 16)
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.drawImage(image, 0, 0)
+    }
   } catch {
     ctx.fillStyle = '#231536'
     ctx.fillRect(0, 0, 16, 16)
@@ -61,8 +69,10 @@ function icon(side: HTMLCanvasElement, top: HTMLCanvasElement) {
   ctx.imageSmoothingEnabled = false
   ctx.setTransform(2, 1.125, -2, 1.125, 32, 0)
   ctx.drawImage(top, 0, 0)
+  ctx.filter = 'brightness(80%)'
   ctx.setTransform(2, 1.125, 0, 2.25, 0, 18)
   ctx.drawImage(side, 0, 0)
+  ctx.filter = 'brightness(62%)'
   ctx.setTransform(2, -1.125, 0, 2.25, 32, 36)
   ctx.drawImage(side, 0, 0)
   return 'url(' + canvas.toDataURL() + ')'

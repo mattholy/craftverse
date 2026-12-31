@@ -9,6 +9,7 @@ type Sources = {
   blocks: Record<string, string | string[] | { texture: string; uv: Rect[] }>
   items: Record<string, string>
   gui: Record<string, string>
+  tints?: Record<string, string>
 }
 function json(file: string) {
   return JSON.parse(readFileSync(file, 'utf8'))
@@ -26,10 +27,11 @@ function write(file: string, data: string | Buffer) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, data)
 }
+const guiPath = (name: string) => (/^(gui|item)\//.test(name) ? name : 'gui/sprites/' + name)
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 // Only this local preparation step knows about the source pack. Never decode or encode PNGs here.
-export function preparePack(root = resources) {
+export function preparePack(root = resources, missingOnly = false) {
   const pack = resolve(root, 'default')
   const source = resolve(root, '.mc/assets/minecraft/textures')
   const target = resolve(pack, 'assets/craftverse')
@@ -102,9 +104,9 @@ export function preparePack(root = resources) {
       model('models/' + base, { parent: 'craftverse:block/' + local(places.id) })
     }
   }
-  for (const sprite of Object.values(spec.gui))
-    texture('gui/sprites/' + sprite, 'gui/sprites/' + sprite)
+  for (const sprite of Object.values(spec.gui)) texture(guiPath(sprite), guiPath(sprite))
   for (const [path, bytes] of files) {
+    if (missingOnly && existsSync(path)) continue
     write(path, bytes)
     if (sha(readFileSync(path)) !== sha(bytes))
       throw new Error('Resource verification failed: ' + path)
@@ -135,7 +137,15 @@ export function readPack(root = resources) {
       const state = json(resolve(assets, 'blockstates', local(id) + '.json'))
       const { textures: t, craftverse_uv: uv } = model(state.variants[''].model)
       const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom]
-      return [id, faces.map((ref, i) => ({ png: png(local(ref)), uv: uv?.[i] }))]
+      const source = spec.blocks[id]
+      return [
+        id,
+        faces.map((ref, i) => {
+          const name = Array.isArray(source) ? source[i] : source
+          const tint = typeof name === 'string' ? spec.tints?.[name] : undefined
+          return { png: png(local(ref)), uv: uv?.[i], tint }
+        }),
+      ]
     }),
   )
   const items: Record<string, string> = {}
@@ -147,7 +157,7 @@ export function readPack(root = resources) {
     items[id] = item.textures ? png(local(item.textures.layer0)) : item.parent
   }
   const gui = Object.fromEntries(
-    Object.entries(spec.gui).map(([key, path]) => [key, png('gui/sprites/' + path)]),
+    Object.entries(spec.gui).map(([key, path]) => [key, png(guiPath(path))]),
   )
   return { blocks, items, gui }
 }
@@ -157,10 +167,15 @@ export function defaultTiles(): Plugin {
     if (process.env.CV_LOCAL_PACK === '0') return
     // Bootstrap once. Restarting the server must not overwrite local edits to the base pack.
     if (
-      !existsSync(resolve(resources, 'default/assets/craftverse')) &&
+      !existsSync(
+        resolve(
+          resources,
+          'default/assets/craftverse/textures/gui/container/creative_inventory/tab_items.png',
+        ),
+      ) &&
       existsSync(resolve(resources, '.mc/assets/minecraft/textures'))
     )
-      preparePack()
+      preparePack(resources, true)
     const data = JSON.stringify(readPack() ?? null)
     server.middlewares.use(server.config.base + '__cv_local_pack.json', (req, res) => {
       res.setHeader('Cache-Control', 'no-store')

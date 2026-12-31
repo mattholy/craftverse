@@ -7,7 +7,7 @@ test.use({
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
-async function reenter(page) {
+async function reenter(page, catalog = false) {
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
@@ -17,6 +17,7 @@ async function reenter(page) {
     timeout: 15000,
   })
   await page.keyboard.press('e')
+  if (catalog) await page.locator('.personal-tab').click()
 }
 
 test('fresh inventory halves, distributes, gathers, swaps, drops and returns held stacks', async ({
@@ -24,6 +25,7 @@ test('fresh inventory halves, distributes, gathers, swaps, drops and returns hel
 }) => {
   await start(page)
   await page.keyboard.press('e')
+  await page.locator('.personal-tab').click()
   const bag = page.locator('.backpack .cell')
   const hand = page.locator('.carried')
   const right = { button: 'right' }
@@ -63,7 +65,7 @@ test('fresh inventory halves, distributes, gathers, swaps, drops and returns hel
   await page.keyboard.press('Control+q')
   await expect(bag.nth(1)).toHaveAccessibleName(/空格/)
   await bag.first().click()
-  await reenter(page)
+  await reenter(page, true)
   await expect(hand).toHaveCount(0)
   await expect(bag.first()).toHaveAccessibleName(/雪松木 × 9$/)
   for (const n of [1, 7]) await page.getByRole('button', { name: '拾取 岩石 × ' + n }).click()
@@ -84,13 +86,14 @@ test('creative drag fills stacks, previews overflow and leaves survival transfer
 }) => {
   await start(page)
   await page.keyboard.press('e')
+  await page.locator('.personal-tab').click()
   const bag = page.locator('.backpack .cell')
   const hand = page.locator('.carried')
   await bag.first().hover()
   await page.mouse.down({ button: 'middle' })
   for (const i of [10, 11]) await bag.nth(i).hover()
   await page.mouse.up({ button: 'middle' })
-  const limit = Number(await hand.textContent())
+  const limit = Number(await hand.locator('b').textContent())
   expect(limit).toBeGreaterThan(12)
   for (const i of [10, 11]) await expect(bag.nth(i).locator('b')).toHaveText(String(limit))
   await page.mouse.click(8, 8, { button: 'right' })
@@ -115,6 +118,7 @@ test('creative drag fills stacks, previews overflow and leaves survival transfer
   await expect(bag.nth(11).locator('b')).toHaveText('6')
   await expect(hand).toContainText('5')
   await page.mouse.click(8, 8)
+  await page.locator('.to-catalog').click()
   await page
     .locator('.choices button')
     .first()
@@ -151,6 +155,8 @@ test('standard controller alone opens, transfers, splits, crafts and resumes', a
     }, keys)
   await start(page)
   await press(-1, 2)
+  await expect(page.locator('.personal-tab')).toBeFocused()
+  await press(0)
   const first = page.locator('.backpack .cell').first()
   await expect(first).toBeFocused()
   await press(15, 3)
@@ -169,8 +175,8 @@ test('standard controller alone opens, transfers, splits, crafts and resumes', a
 test('crafting preview rejects missing inputs and returns the empty jar once', async ({ page }) => {
   await start(page)
   await page.keyboard.press('e')
-  await page.locator('.recipes').click()
-  await expect(page.locator('.grid')).toContainText('返还空罐')
+  await page.locator('.personal-tab').click()
+  await expect(page.locator('.recipes')).toHaveCount(0)
   const bag = page.locator('.backpack .cell')
   const grid = page.locator('.grid .cell')
   const craft = page.locator('.craft')
@@ -182,7 +188,7 @@ test('crafting preview rejects missing inputs and returns the empty jar once', a
   await grid.nth(1).click({ button: 'right' })
   await bag.first().click()
   await expect(craft).toHaveText('合成 灯 × 1')
-  await reenter(page)
+  await reenter(page, true)
   await craft.click()
   await expect(craft).toBeDisabled()
   await expect(bag.nth(7)).toHaveAccessibleName(/灯 × 1/)
@@ -255,7 +261,7 @@ test('archived P08 survival has its own workshop without the creative catalog an
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('e')
   await expect(page.locator('.inventory')).toBeVisible()
   await expect(page.locator('.catalog')).toHaveCount(0)
   await expect(page.locator('.hotbar')).toHaveCount(0)

@@ -16,6 +16,7 @@ export function pack(directory: string) {
     manifest: read('manifest.json'),
     game: optional('game.json'),
     files,
+    creative: optional('ui/creative.json'),
     ui: optional('ui/panels.json') ?? optional('ui.json'),
     actions: optional('ui/actions.json'),
     sounds: optional('ui/sounds.json'),

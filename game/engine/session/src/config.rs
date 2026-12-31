@@ -16,6 +16,8 @@ pub(super) struct PackageData {
     // Bound into the package digest by the host. Only the UI validates and mounts these.
     #[serde(rename = "ui")]
     _ui: Option<String>,
+    #[serde(rename = "creative")]
+    _creative: Option<String>,
     #[serde(rename = "theme")]
     _theme: Option<String>,
     #[serde(rename = "sounds")]

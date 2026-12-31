@@ -11,6 +11,7 @@ export interface Profile {
   packages: {
     manifest: string
     digest: string
+    creative?: string
     ui?: string
     zh?: string
     en?: string
@@ -86,6 +87,8 @@ export function packageView(
   const dimensions = new Map<string, () => string>()
   const effects = new Map<string, () => string>()
   const hints: Record<string, () => string> = Object.create(null)
+  const tabs: { label: () => string; icon: string; items: string[] }[] = []
+  let catalogIcons: Partial<Record<'all' | 'personal' | 'search', string>> = {}
   let raw = ''
   let labels: Record<string, () => string> = {}
   const actions: PackAction[] = []
@@ -106,10 +109,54 @@ export function packageView(
     if (id === profile.root) {
       raw = p.ui ?? ''
       labels = local
+      if (p.creative !== undefined) {
+        let config
+        try {
+          config = JSON.parse(p.creative)
+        } catch {
+          throw new Error('cv:uiInvalid')
+        }
+        const groups = config?.tabs
+        if (!Array.isArray(groups) || !groups.length || groups.length > 10)
+          throw new Error('cv:uiInvalid')
+        const validId = (key: unknown) =>
+          typeof key === 'string' && /^[a-z][a-z0-9_]{0,63}:[a-z][a-z0-9_]{0,63}$/.test(key)
+        if (config.icons !== undefined) {
+          if (
+            !config.icons ||
+            typeof config.icons !== 'object' ||
+            Array.isArray(config.icons) ||
+            Object.entries(config.icons).some(
+              ([key, id]) => !['all', 'personal', 'search'].includes(key) || !validId(id),
+            )
+          )
+            throw new Error('cv:uiInvalid')
+          catalogIcons = config.icons
+        }
+        for (const group of groups) {
+          if (
+            !group ||
+            typeof group.label !== 'string' ||
+            !Object.hasOwn(local, group.label) ||
+            !validId(group.icon) ||
+            !Array.isArray(group.items) ||
+            group.items.length > 1024 ||
+            !group.items.every(validId)
+          )
+            throw new Error('cv:uiInvalid')
+          tabs.push({
+            label: local[group.label]!,
+            icon: group.icon,
+            items: Array.from(new Set<string>(group.items)),
+          })
+        }
+      }
       if (p.theme) theme = { owner: id, raw: p.theme }
-    } else if (p.ui || p.theme) throw new Error('cv:uiDenied')
+    } else if (p.ui || p.theme || p.creative !== undefined) throw new Error('cv:uiDenied')
   }
   return {
+    tabs,
+    catalogIcons,
     actions,
     audio,
     owner: profile.root,

@@ -81,8 +81,8 @@ impl Play {
         let voxel = self.world.get(hit.block).ok()??;
         let state = &self.materials.entries[voxel.id.index() as usize].state;
         let command = if self.creative {
-            let item = &self.materials.build.get(index)?.0;
             if place {
+                let item = &self.materials.build.get(index)?.0;
                 serde_json::json!({"place":item})
             } else {
                 serde_json::json!("dig")
@@ -122,7 +122,10 @@ impl Play {
     ) -> Option<String> {
         self.input.pending = None;
         self.input.serial = self.input.serial.checked_add(1)?;
-        let index = if self.creative {
+        let index = if self.creative && !place && item.is_empty() {
+            // Empty creative slots can dig. No build entry is resolved for this operation.
+            usize::MAX
+        } else if self.creative {
             self.materials
                 .build
                 .iter()
@@ -525,4 +528,16 @@ fn independently_declared_triggers_never_grant_host_permissions() {
     let e = p.request_edit(0., -0.48, false, lever).unwrap();
     assert_eq!(p.commit_edit(&e), "ok");
     assert_eq!(p.command(p.epoch(), use_port), "rejected");
+}
+
+#[test]
+fn empty_hand_only_digs_in_creative() {
+    let mut p = Play::new(42, true);
+    assert!(p.bind_world("local:empty"));
+    assert!(p.request_edit(0., -0.48, true, "").is_none());
+    let dig = p.request_edit(0., -0.48, false, "").unwrap();
+    assert_eq!(p.commit_edit(&dig), "ok");
+    let mut survival = Play::new(42, false);
+    assert!(survival.bind_world("local:survival"));
+    assert!(survival.request_edit(0., -0.48, false, "").is_none());
 }

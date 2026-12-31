@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import FieldMap from './FieldMap.vue'
+import CreativeCatalog from './CreativeCatalog.vue'
 import UiPanel from './ui/UiPanel.vue'
 import type { UiHost, Stack, View } from './ui/host'
 import type { Group } from './ui/registry'
@@ -67,10 +67,11 @@ function description(stack: Stack | null) {
     ? t('bag.stack', params)
     : t('bag.tool', { ...params, value: stack.durability })
 }
-function mapChanged() {
-  source.value = undefined
-  view.value = read()
-  emit('change')
+const personal = ref(false)
+function openBag(item?: string) {
+  if (item && !run({ palette: item })) return
+  personal.value = true
+  nextTick(() => root.value?.querySelector<HTMLElement>('[data-slot]')?.focus())
 }
 function run(action: unknown) {
   blocked.value = props.host.command(epoch, JSON.stringify(action)) !== 'ok'
@@ -181,6 +182,7 @@ function release(e: MouseEvent) {
   if (e.target instanceof HTMLElement && e.target.closest('[data-slot]')) e.preventDefault()
 }
 function key(e: KeyboardEvent) {
+  if (!root.value) return
   if (!(e.target instanceof HTMLInputElement)) {
     const cell =
       root.value?.querySelector<HTMLElement>('[data-slot]:hover,[data-choice]:hover') ??
@@ -257,7 +259,12 @@ onMounted(() => {
   window.addEventListener(
     'mousedown',
     (e) => {
-      if (held.value && e.button !== 1 && !e.composedPath().includes(root.value!.parentElement!))
+      if (
+        root.value &&
+        held.value &&
+        e.button !== 1 &&
+        !e.composedPath().includes(root.value!.parentElement!)
+      )
         run({ throw: { from: null, one: e.button === 2 } })
     },
     { signal, capture: true },
@@ -266,10 +273,23 @@ onMounted(() => {
 })
 </script>
 <template>
+  <CreativeCatalog
+    v-if="creative && ui.tabs.length && !personal"
+    :ui="ui"
+    :palette="palette"
+    :icons="icons"
+    :colors="colors"
+    :hotbar="hotbar"
+    :active="active"
+    :using-pad="usingPad"
+    @choose="(id, slot) => emit('choose', id, slot)"
+    @bag="openBag"
+  />
   <div
+    v-else
     class="inventory"
     ref="root"
-    :class="{ compact: !ui.portable, creative }"
+    :class="{ compact: !ui.portable, creative: creative && !ui.tabs.length }"
     @keydown="key"
     @dragstart.prevent
   >
@@ -287,10 +307,13 @@ onMounted(() => {
     </Teleport>
     <div class="top">
       <strong>{{ t('bag.title') }}</strong>
+      <button v-if="personal" class="quiet to-catalog" @click="settle() && (personal = false)">
+        {{ t('play.inventory') }}
+      </button>
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
     </div>
     <small class="guide">{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
-    <FieldMap :host="host" :label="ui.dimension" @change="mapChanged" />
+
     <div class="layout">
       <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
         <div class="cells" :style="{ '--columns': columns }">
@@ -398,7 +421,7 @@ onMounted(() => {
           {{ t('bag.pickup', { item: description(view.items.workshop.ground[i]!.stack) }) }}
         </button>
       </section>
-      <section v-if="creative" class="catalog">
+      <section v-if="creative && !ui.tabs.length" class="catalog">
         <h3>{{ t('play.inventory') }}</h3>
         <input v-model="query" :aria-label="t('play.search')" :placeholder="t('play.search')" />
         <div class="choices">
@@ -418,7 +441,12 @@ onMounted(() => {
         <small v-if="!choices.length">{{ t('play.empty') }}</small>
       </section>
     </div>
-    <div v-if="creative" class="quickbar" role="group" :aria-label="t('play.bar')">
+    <div
+      v-if="creative && !ui.tabs.length"
+      class="quickbar"
+      role="group"
+      :aria-label="t('play.bar')"
+    >
       <button
         v-for="(id, i) in hotbar"
         :key="i"
@@ -444,7 +472,7 @@ onMounted(() => {
   margin: -6px 0 0;
   display: flex;
   justify-content: space-between;
-  padding-right: 115px;
+
   align-items: center;
   font-size: 22px;
 }
@@ -637,10 +665,6 @@ input {
 .session:not([data-theme]) .inventory :deep(small) {
   color: #363642;
 }
-.session:not([data-theme]) .inventory :deep(.sheet),
-.session:not([data-theme]) .inventory :deep(.sheet small) {
-  color: #fff;
-}
 .session:not([data-theme]) .inventory :deep(.extension) {
   background: #a7a7ac;
 }
@@ -730,14 +754,6 @@ input {
 }
 .notice:empty {
   display: none;
-}
-.inventory .atlas > :deep(button:first-child) {
-  position: absolute;
-  top: 6px;
-  right: 0;
-  z-index: 2;
-  font-size: 14px;
-  padding: 8px 10px;
 }
 .compact .layout {
   grid-template-columns: minmax(0, 1fr) minmax(218px, 1fr);

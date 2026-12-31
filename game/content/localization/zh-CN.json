@@ -379,5 +379,15 @@
   "item_barrel": "木桶",
   "item_bookshelf": "书架",
   "item_chiseled_soulshale": "雕纹灵魂页岩",
-  "item_sculk": "幽匿块"
+  "item_sculk": "幽匿块",
+  "tab_building": "建筑方块",
+  "tab_colored": "染色方块",
+  "tab_natural": "自然方块",
+  "tab_utility": "功能方块",
+  "tab_signal": "红石方块",
+  "tab_wood": "木材",
+  "tab_stone": "石材",
+  "tab_light": "光源",
+  "tab_copper": "铜制方块",
+  "tab_ore": "矿石与矿物"
 }

@@ -3,15 +3,7 @@
     "gate": "Standing on a return gate",
     "entry": "Use the entrance to {name}",
     "travel": "Travel to {name}",
-    "elapsed": "Active time here · {seconds} s",
     "refused": "No safe landing. You stayed in place.",
-    "title": "Field map",
-    "coords": "Position X · Y · Z　{point}",
-    "visited": "Chunks explored · {count}",
-    "legend": "North is up. Each tile spans 16 m. White shows your position, gold outlines mark pins.",
-    "add": "Pin my position",
-    "remove": "Remove this pin",
-    "full": "All 64 pins are in use.",
     "night": "Night",
     "day": "Day",
     "rain": "Rain",
@@ -26,7 +18,8 @@
     "hardcore": "Hardcore",
     "permanent": "This character cannot respawn",
     "confirmHard": "Hardcore permanently locks this character to one life. Enable it?",
-    "policy": "Character mode"
+    "policy": "Character mode",
+    "world": "World"
   },
   "app": {
     "name": "Craftverse",
@@ -403,13 +396,13 @@
     "add": "Confirm import"
   },
   "play": {
-    "swapped": "{inventory} or Tab for backpack and blocks · Right click to dig · Left click to place · F1 to hide HUD",
+    "swapped": "{inventory} for backpack and blocks · Right click to dig · Left click to place · F1 to hide HUD",
     "peak": "Prefer a mountain spawn",
     "inventory": "Creative inventory",
     "search": "Search blocks",
     "empty": "No matching blocks",
     "bar": "Hotbar",
-    "keys": "{inventory} or Tab for backpack and blocks · Left click to dig · Right click to place · F1 to hide HUD",
+    "keys": "{inventory} for backpack and blocks · Left click to dig · Right click to place · F1 to hide HUD",
     "pad": "X / □ for backpack and blocks · Bumpers to select · Triggers to build",
     "save": "Save now",
     "retry": "Retry save",
@@ -429,7 +422,7 @@
     "grid": "Crafting",
     "ground": "Nearby drops",
     "clear": "No drops nearby",
-    "open": "{inventory} or Tab to open backpack",
+    "open": "{inventory} to open backpack",
     "openPad": "X / □ to open backpack",
     "keys": "Click to move · Right-click for half or one · Shift to transfer · Q to drop one · Ctrl+Q for all",
     "pad": "D-pad to move · Confirm to pick up or place · X / □ for half or one · Y / △ to transfer · Back to close",
@@ -452,7 +445,9 @@
     "output": "No output",
     "full": "Output full. Processing paused.",
     "collect": "Collect {item}",
-    "firing": "Processing {percent}%"
+    "firing": "Processing {percent}%",
+    "all": "All Blocks",
+    "scroll": "Scroll catalog"
   },
   "survival": {
     "hand": "Empty hand",

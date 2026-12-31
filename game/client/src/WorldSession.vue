@@ -15,6 +15,7 @@ import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
 import { createUi, type View } from './ui/host'
 import Inventory from './Inventory.vue'
+import WorldActions from './WorldActions.vue'
 import { type PersonalItems, restore } from './checkpoint'
 import { digest } from './storage'
 import { persist } from './quota'
@@ -140,7 +141,8 @@ function interact(place: boolean) {
     refresh()
     return
   }
-  const item = creative ? items[slots.value[selected.value]!]! : String(selected.value)
+  if (place && creative && slots.value[selected.value] === -1) return
+  const item = creative ? (items[slots.value[selected.value]!] ?? '') : String(selected.value)
   const hit = place ? host.target(yaw, pitch) : undefined
   const event = host.request_edit(yaw, pitch, place, item)
   const result = event ? host.commit_edit(event) : 'rejected'
@@ -161,7 +163,7 @@ function interact(place: boolean) {
   }
   until = performance.now() + 1200
 }
-const label = (id: number) => ui.name(items[id]!)
+const label = (id: number) => (id < 0 ? t('bag.empty') : ui.name(items[id]!))
 function cycle(delta: number) {
   saves?.mark()
   const count = creative ? 9 : hands.value.length
@@ -180,7 +182,7 @@ function select(slot: number) {
 function choose(id: number, slot = selected.value) {
   select(slot)
   slots.value[selected.value] = id
-  resume()
+  if (!ui.tabs.length) resume()
 }
 const configuring = ref(false)
 let extra: PackAction[] = []
@@ -384,6 +386,10 @@ function pause() {
   stop()
 }
 const bag = ref<InstanceType<typeof Inventory>>()
+function worldChanged() {
+  saves?.mark()
+  refresh()
+}
 function resume() {
   if (signal.aborted || error.value || exiting.value) return
   if (inventory.value && bag.value && !bag.value.settle()) return
@@ -731,17 +737,21 @@ onBeforeUnmount(() => {
     aria-hidden="true"
   ></i>
   <div
-    v-if="creative && !hidden && !paused && !error && stage === 'playing'"
+    v-if="creative && !hidden && (!paused || inventory) && !error && stage === 'playing'"
     class="hotbar"
     :style="theme.style"
     :data-theme="theme.sources.surface"
     role="group"
     :aria-label="t('play.bar')"
   >
-    <strong>{{ label(slots[selected]!) }}</strong>
+    <strong v-if="!inventory && slots[selected] !== -1">{{ label(slots[selected]!) }}</strong>
     <span v-for="(id, i) in slots" :key="i" :aria-current="selected === i" :title="label(id)"
-      ><i class="cube" :style="{ color: colors[id], backgroundImage: icons[items[id]!] }"></i
-      >{{ i + 1 }}</span
+      ><i
+        v-if="id >= 0"
+        class="cube"
+        :style="{ color: colors[id], backgroundImage: icons[items[id]!] }"
+      ></i
+      ><b class="key-index">{{ i + 1 }}</b></span
     >
   </div>
   <div
@@ -848,6 +858,12 @@ onBeforeUnmount(() => {
         <p v-if="unsafe" role="alert">{{ t('survival.unsafe') }}</p>
       </template>
       <template v-else-if="!error && stage === 'playing'">
+        <WorldActions
+          v-if="paused && host"
+          :host="host"
+          :label="ui.dimension"
+          @change="worldChanged"
+        />
         <label v-if="paused && modes.length > 1"
           >{{ t('fieldMap.policy') }}
           <select :value="mode" :disabled="exiting || mode === 'hardcore'" @change="changeMode">
@@ -1158,5 +1174,30 @@ onBeforeUnmount(() => {
     inset -4px -4px #58585e,
     0 0 0 100vmax #09091688;
   text-shadow: none;
+}
+
+.key-index {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.session.expanded:has(.creative-browser) {
+  width: 195px;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: 0 0 0 100vmax #0009;
+  zoom: min(calc(var(--scale) * 2), tan(atan2(94dvw, 195px)), tan(atan2(95dvh, 192px)));
+}
+@media (min-height: 850px) {
+  .session.expanded:has(.creative-browser) {
+    zoom: min(calc(var(--scale) * 3), tan(atan2(94dvw, 195px)), tan(atan2(95dvh, 192px)));
+  }
 }
 </style>

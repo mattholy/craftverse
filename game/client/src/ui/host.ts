@@ -119,6 +119,8 @@ export function createUi(
   }
   return {
     registry,
+    tabs: pack?.tabs ?? [],
+    catalogIcons: pack?.catalogIcons ?? {},
     portable,
     problem,
     dimension: pack?.dimension ?? ((id: string) => id),

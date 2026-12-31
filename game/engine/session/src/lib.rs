@@ -416,7 +416,7 @@ impl Play {
         if self.epoch == 0
             || !yaw.is_finite()
             || !pitch.is_finite()
-            || index >= self.materials.build.len()
+            || (place && index >= self.materials.build.len())
         {
             return false;
         }

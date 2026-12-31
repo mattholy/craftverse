@@ -27,27 +27,6 @@
           "type": "button",
           "action": "craft",
           "label": "product"
-        },
-        {
-          "type": "button",
-          "action": "recipes",
-          "label": "recipes"
-        },
-        {
-          "type": "text",
-          "label": "recipe"
-        },
-        {
-          "type": "text",
-          "label": "stone"
-        },
-        {
-          "type": "text",
-          "label": "grass"
-        },
-        {
-          "type": "text",
-          "label": "lamp"
         }
       ]
     }

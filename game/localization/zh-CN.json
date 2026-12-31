@@ -3,15 +3,7 @@
     "gate": "当前站在返回门上",
     "entry": "改用{name}初始入口",
     "travel": "前往{name}",
-    "elapsed": "本区活动时间 {seconds} 秒",
     "refused": "找不到安全落点，已留在原地。",
-    "title": "探索地图",
-    "coords": "位置 X · Y · Z　{point}",
-    "visited": "已探索 {count} 个区块",
-    "legend": "上方为北。每格 16 米，白点是当前位置，金框是标记。",
-    "add": "标记当前位置",
-    "remove": "移除当前位置标记",
-    "full": "已达到 64 个标记上限。",
     "night": "夜晚",
     "day": "白天",
     "rain": "降雨",
@@ -26,7 +18,8 @@
     "hardcore": "极限生存",
     "permanent": "角色死亡后无法复活",
     "confirmHard": "启用极限生存后，此角色将永久锁定该模式，死亡后不能复活。确认启用？",
-    "policy": "角色模式"
+    "policy": "角色模式",
+    "world": "世界"
   },
   "app": {
     "name": "Craftverse",
@@ -403,13 +396,13 @@
     "add": "确认导入"
   },
   "play": {
-    "swapped": "{inventory} 或 Tab 打开背包和目录 · 右键挖掘 · 左键放置 · F1 隐藏界面",
+    "swapped": "{inventory} 打开背包和目录 · 右键挖掘 · 左键放置 · F1 隐藏界面",
     "peak": "优先在山峰出生",
     "inventory": "创造目录",
     "search": "搜索方块",
     "empty": "没有匹配的方块",
     "bar": "快捷栏",
-    "keys": "{inventory} 或 Tab 打开背包和目录 · 左键挖掘 · 右键放置 · F1 隐藏界面",
+    "keys": "{inventory} 打开背包和目录 · 左键挖掘 · 右键放置 · F1 隐藏界面",
     "pad": "X / □ 打开背包和目录 · 肩键切换 · 扳机挖放",
     "save": "手动保存",
     "retry": "重试保存",
@@ -429,7 +422,7 @@
     "grid": "合成",
     "ground": "附近的掉落物",
     "clear": "附近没有掉落物",
-    "open": "{inventory} 或 Tab 打开背包",
+    "open": "{inventory} 打开背包",
     "openPad": "X / □ 打开背包",
     "keys": "左键取放 · 右键取半或放一个 · Shift 快移 · Q 丢一个 · Ctrl+Q 丢整组",
     "pad": "方向键选格 · 确认键取放 · X / □ 取半或放一个 · Y / △ 快捷移动 · 返回键关闭",
@@ -452,7 +445,9 @@
     "output": "暂无成品",
     "full": "成品已满，加工暂停",
     "collect": "取出 {item}",
-    "firing": "加工进度 {percent}%"
+    "firing": "加工进度 {percent}%",
+    "all": "全部方块",
+    "scroll": "滚动目录"
   },
   "survival": {
     "hand": "空手",

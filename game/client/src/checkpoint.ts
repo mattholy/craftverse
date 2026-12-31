@@ -111,6 +111,7 @@ const oldSlots = [
 export function snapshot(host: Play, camera: Camera) {
   const directory: string[] = JSON.parse(host.directory())
   const slots = camera.slots.map((i) => {
+    if (i === -1) return null
     if (!directory[i]) throw new Error('cv:worldWrite')
     return directory[i]
   })
@@ -150,6 +151,7 @@ export function validatePlayer(
     throw new Error()
   const directory: string[] = JSON.parse(host.directory())
   const indices = slots.map((v) => {
+    if (!legacy && v === null) return -1
     const id = legacy ? (typeof v === 'number' && Number.isInteger(v) ? oldSlots[v] : undefined) : v
     const i = typeof id === 'string' ? directory.indexOf(id) : -1
     if (i < 0) throw new Error('cv:worldRead')

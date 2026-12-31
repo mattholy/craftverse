@@ -5,31 +5,31 @@ test.use({
     ? { channel: 'msedge' }
     : { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
 })
-test('pins and explored chunks persist across reload', async ({ page }) => {
+test('creative tabs cover the palette and hotbar changes survive reload', async ({ page }) => {
   const canvas = await start(page)
   await expect(canvas).toHaveAttribute('data-tiles', '0')
-  const open = async () => {
-    await page.keyboard.press('e')
-    await page.getByRole('button', { name: '探索地图' }).click()
-    await expect(page.locator('.tiles span')).toHaveCount(121)
-  }
-  await open()
-  const pin = page.locator('.pin')
-  await pin.click()
-  const point = await page.locator('.atlas li').textContent()
+  await page.keyboard.press('e')
+  const browser = page.locator('.creative-browser')
+  await expect(browser.locator('h3')).toHaveText('建筑方块')
+  await expect(browser.locator('.tab')).toHaveCount(13)
+  await expect(browser.locator('.atlas,.grid,.recipes,.backpack')).toHaveCount(0)
+  await expect(browser).not.toContainText(/查看配方|探索地图/)
+  const choices = browser.locator('.choices button')
+  await expect(choices).toHaveCount(45)
+  await expect(choices.first()).toHaveAccessibleName('橡木原木')
+  await choices.first().hover()
+  await page.mouse.wheel(0, 100)
+  await expect(browser.getByRole('slider')).toHaveValue('1')
+  await browser.locator('.all-tab').click()
+  await expect(browser.getByRole('slider')).toHaveAttribute('max', '36')
+  await browser.locator('.search-tab').click()
+  await browser.getByRole('textbox').fill('黄色羊毛')
+  await choices.press('3')
+  const bar = browser.locator('.quickbar button')
+  await expect(bar).toHaveCount(9)
+  await expect(bar.nth(2)).toHaveAccessibleName('黄色羊毛')
+  await bar.first().click()
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Space')
-  await page.keyboard.press('Space')
-  // Climb while crossing the hillside and its tree canopy.
-  await page.keyboard.down('Space')
-  await page.keyboard.down('w')
-  await expect
-    .poll(async () => Number((await canvas.getAttribute('data-eye')).split(',')[0]), {
-      timeout: 12000,
-    })
-    .toBeGreaterThan(-2029)
-  await page.keyboard.up('w')
-  await page.keyboard.up('Space')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
@@ -38,25 +38,21 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  await expect(canvas).toHaveAttribute('data-tiles', '0')
-  await open()
-  await expect(page.locator('.atlas li')).toHaveText(point)
-  await expect(page.locator('.marked:not(.here)')).toHaveCount(1)
-  await expect(page.locator('.atlas')).not.toContainText('已探索 1 个区块')
+  await page.keyboard.press('e')
+  await expect(bar.nth(2)).toHaveAccessibleName('黄色羊毛')
+  await expect(bar.first()).toHaveAccessibleName('空格')
 })
 
-test('a reload in a second dimension keeps the world and return pin', async ({ page }) => {
+test('a reload in a second dimension keeps the world and return destination', async ({ page }) => {
   const canvas = await start(page)
   const open = async () => {
-    await page.keyboard.press('e')
-    await page.getByRole('button', { name: '探索地图' }).click()
+    await page.keyboard.press('Escape')
+    await page.locator('.world-actions summary').click()
   }
   await open()
-  await page.locator('.pin').click()
-  const home = await page.locator('.atlas strong').innerText()
+  const home = await page.locator('.world-actions strong').innerText()
   await page.getByRole('button', { name: '前往熔岩深界' }).click()
-  await expect(page.locator('.atlas li')).toHaveCount(0)
-  const below = await page.locator('.atlas strong').innerText()
+  const below = await page.locator('.world-actions strong').innerText()
   expect(below).not.toEqual(home)
   await page.keyboard.press('Escape')
   await expect
@@ -71,12 +67,11 @@ test('a reload in a second dimension keeps the world and return pin', async ({ p
     timeout: 15000,
   })
   await open()
-  await expect(page.locator('.atlas strong')).toHaveText(below)
+  await expect(page.locator('.world-actions strong')).toHaveText(below)
   await page.getByRole('button', { name: '前往浮空边境' }).click()
-  await expect(page.locator('.atlas strong')).not.toHaveText(below)
+  await expect(page.locator('.world-actions strong')).not.toHaveText(below)
   await page.getByRole('button', { name: '前往主世界' }).click()
-  await expect(page.locator('.atlas strong')).toHaveText(home)
-  await expect(page.locator('.here.marked')).toHaveCount(1)
+  await expect(page.locator('.world-actions strong')).toHaveText(home)
 })
 
 test('night start advances to dawn and reopening keeps the new clock', async ({ page }) => {
@@ -86,22 +81,21 @@ test('night start advances to dawn and reopening keeps the new clock', async ({ 
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('从夜晚开始').check()
   await page.getByText('创建', { exact: true }).click()
-  async function map() {
+  async function openWorld() {
     await page.getByRole('button', { name: '进入' }).click()
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
-    await page.keyboard.press('e')
-    await page.getByRole('button', { name: '探索地图' }).click()
+    await page.keyboard.press('Escape')
+    await page.locator('.world-actions summary').click()
   }
-  await map()
-  await expect(page.locator('.atlas')).toContainText('夜晚')
+  await openWorld()
+  await expect(page.locator('.world-actions')).toContainText('夜晚')
   await page.getByRole('button', { name: '休息到日出' }).click()
-  await expect(page.locator('.atlas')).toContainText('白天')
-  await page.keyboard.press('Escape')
+  await expect(page.locator('.world-actions')).toContainText('白天')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
-  await map()
-  await expect(page.locator('.atlas')).toContainText('白天')
+  await openWorld()
+  await expect(page.locator('.world-actions')).toContainText('白天')
 })

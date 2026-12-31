@@ -64,3 +64,29 @@ it('renders package labels as text, including fallback, and never as HTML', asyn
     panel.unmount()
   }
 })
+
+it('lets independent roots define localized tabs and refuses malformed or add-on overrides', () => {
+  const group = { label: 'stone', icon: 'coast:salt', items: ['coast:salt', 'coast:salt'] }
+  const root = {
+    manifest: '{"id":"coast"}',
+    zh: '{"stone":"海盐"}',
+    digest: 'coast',
+    creative: JSON.stringify({ tabs: [group] }),
+  }
+  const profile = { root: 'coast', roots: { coast: '*' }, packages: [root] }
+  const view = packageView(profile)
+  expect(view.tabs[0]!.label()).toBe('海盐')
+  expect(view.tabs[0]!.items).toEqual(['coast:salt'])
+  expect(() => packageView({ ...profile, root: 'another' })).toThrow('cv:uiDenied')
+  for (const bad of [
+    '{',
+    '{}',
+    JSON.stringify({ tabs: [{ ...group, label: 'absent' }] }),
+    JSON.stringify({ tabs: [{ ...group, items: ['../a'] }] }),
+    JSON.stringify({ tabs: Array(11).fill(group) }),
+  ]) {
+    expect(() => packageView({ ...profile, packages: [{ ...root, creative: bad }] })).toThrow(
+      'cv:uiInvalid',
+    )
+  }
+})
