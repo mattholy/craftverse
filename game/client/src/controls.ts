@@ -79,8 +79,12 @@ export class Controls {
   }
 
   key(code: string, down: boolean) {
+    if (this.settings.mouse && (code === 'Mouse0' || code === 'Mouse2'))
+      code = code === 'Mouse0' ? 'Mouse2' : 'Mouse0'
+    if (code === this.settings.flight) code = 'Home'
+
     if (
-      ['Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'Home'].includes(code) &&
+      ['Space', 'ShiftLeft', 'ShiftRight', 'Home'].includes(code) &&
       !directions.some((k) => this.settings[k] === code)
     ) {
       this.desktop()
@@ -88,7 +92,7 @@ export class Controls {
       else this.held.delete(code)
       this.rise = this.held.has('Space')
       this.descend = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
-      if (down && (code === 'KeyF' || code === 'Home')) this.toggle = true
+      if (down && code === 'Home') this.toggle = true
       return
     }
     if (![...directions.map((k) => this.settings[k]), 'Mouse0', 'Mouse2'].includes(code)) return

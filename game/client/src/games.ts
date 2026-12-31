@@ -1,3 +1,4 @@
+import { readActions, type PackAction } from './packActions'
 import type { Revision } from './storage'
 import { pinned } from './pins'
 import type { Play } from './generated/gpu.js'
@@ -13,6 +14,7 @@ export interface Profile {
     ui?: string
     zh?: string
     en?: string
+    actions?: string
     sounds?: string
     theme?: string
   }[]
@@ -86,6 +88,7 @@ export function packageView(
   const hints: Record<string, () => string> = Object.create(null)
   let raw = ''
   let labels: Record<string, () => string> = {}
+  const actions: PackAction[] = []
   const audio: { owner: string; raw?: string }[] = []
   let theme
   for (const { id, digest } of pins) {
@@ -93,6 +96,7 @@ export function packageView(
     if (!p) throw new Error('cv:dependency')
     audio.push({ owner: id, raw: p.sounds })
     const local = localizedLabels(JSON.parse(p.zh ?? '{}'), JSON.parse(p.en ?? '{}'))
+    actions.push(...readActions(id, p.actions, local))
     for (const [key, text] of Object.entries(local)) {
       if (key.startsWith('dimension_')) dimensions.set(id + ':' + key.slice(10), text)
       if (key.startsWith('effect_')) effects.set(id + ':' + key.slice(7), text)
@@ -106,6 +110,7 @@ export function packageView(
     } else if (p.ui || p.theme) throw new Error('cv:uiDenied')
   }
   return {
+    actions,
     audio,
     owner: profile.root,
     raw,

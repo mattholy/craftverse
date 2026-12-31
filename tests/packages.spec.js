@@ -257,3 +257,69 @@ test('world sound layers feed real placement and close on leave', async ({ page 
       .toBe(true)
   }
 })
+
+test('local action grants reject conflicts, rebind mouse, keyboard and pad and revoke', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => [
+        {
+          index: 0,
+          connected: true,
+          mapping: 'standard',
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === globalThis.button })),
+        },
+      ],
+    }),
+  )
+  await create(page, 'coast')
+  const open = async () => {
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '设置', exact: true }).click()
+  }
+  const key = page.getByLabel('海岸背包 · 键鼠')
+  const pad = page.getByLabel('海岸背包 · 手柄')
+  const save = page.getByRole('button', { name: '保存', exact: true })
+  const resume = async () => {
+    await save.click()
+    await page.keyboard.press('Escape')
+  }
+  const inventory = page.locator('.inventory')
+  await open()
+  await key.selectOption('KeyW')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('冲突')
+  await key.selectOption('KeyK')
+  await pad.selectOption('11')
+  await resume()
+  await page.keyboard.press('k')
+  await expect(inventory).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => (globalThis.button = 11))
+  await expect(inventory).toBeVisible()
+  await page.evaluate(() => (globalThis.button = -1))
+  await page.keyboard.press('Escape')
+  await open()
+  await key.selectOption('Mouse1')
+  await pad.selectOption('')
+  await resume()
+  await page.locator('canvas').click()
+  await page.mouse.click(720, 470, { button: 'middle' })
+  await expect(inventory).toBeVisible()
+  await page.keyboard.press('Escape')
+  await open()
+  await key.selectOption('')
+  await resume()
+  await page.keyboard.press('k')
+  await page.evaluate(() => (globalThis.button = 11))
+  await page.waitForTimeout(250)
+  await expect(inventory).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await leave(page)
+  await create(page, 'bay')
+  await open()
+  await expect(key).toHaveCount(0)
+  await expect(page.getByLabel('潮湾背包 · 键鼠')).toHaveValue('')
+})

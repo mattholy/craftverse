@@ -217,7 +217,7 @@ fieldset {
   align-items: center;
 }
 .home > *:not(h1) {
-  width: min(92vw, 420px);
+  width: min(92%, 420px);
   text-align: center;
 }
 .home h2 {
@@ -246,6 +246,7 @@ fieldset {
 }
 .home .storage-warning {
   margin-top: 22px;
+  text-wrap: balance;
   line-height: 1.6;
   font-weight: 600;
 }

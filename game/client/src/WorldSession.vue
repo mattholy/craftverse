@@ -5,7 +5,10 @@ import { openPlay, presentation } from './games'
 
 import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
-import { directions, type Settings } from './settings'
+import SettingsPanel from './SettingsPanel.vue'
+import StatusStrip from './StatusStrip.vue'
+import type { PackAction } from './packActions'
+import { shortcuts, valid, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
@@ -21,7 +24,7 @@ import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
 const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
-const emit = defineEmits<{ leave: [] }>()
+const emit = defineEmits<{ leave: []; settings: [value: Settings] }>()
 let theme = selectedTheme(props.settings.theme)
 let ui: ReturnType<typeof createUi>
 let hud: ReturnType<typeof ui.registry.list> = []
@@ -157,34 +160,75 @@ function openInventory() {
   refresh()
   if (!dead.value) inventory.value = true
 }
-function choose(id: number) {
+function select(slot: number) {
   saves?.mark()
+  selected.value = slot
+}
+function choose(id: number, slot = selected.value) {
+  select(slot)
   slots.value[selected.value] = id
   resume()
 }
-const actions: Record<string, string> = {
-  KeyJ: 'trial',
-  KeyU: 'insert',
-  KeyO: 'extract',
-  KeyR: 'use',
-  KeyV: 'strike',
-  KeyB: 'shoot',
-  KeyH: 'tame',
-  KeyG: 'breed',
-  KeyT: 'trade',
+const configuring = ref(false)
+let extra: PackAction[] = []
+let pack: ReturnType<typeof presentation>
+const caption = ref<'wind' | 'place' | 'step'>()
+let hideCaption = 0
+function configure(settings: Settings) {
+  const next = createUi(settings.trail, pack)
+  ui?.registry.clear()
+  ui = next
+  hud = ui.registry.list('hud')
+  theme = selectedTheme(settings.theme, pack.theme)
+  if (theme.rejected.length) throw new Error('cv:uiInvalid')
+  sound?.stop()
+  caption.value = undefined
+  sound = new Soundscape(sounds(pack.audio), settings.volume, (cue) => {
+    if (!settings.cues) return
+    caption.value = cue
+    hideCaption = performance.now() + 950
+  })
+  extra = pack.actions
+}
+function applySettings(value: Settings) {
+  configure(value)
+  emit('settings', value)
+}
+function bound(code: string, pad = false) {
+  if (paused.value || stage.value !== 'playing' || error.value || !extra.length) return false
+  const bindings = props.settings.bindings
+  if (
+    !valid(
+      props.settings,
+      extra.map((a) => a.id),
+    )
+  )
+    return false
+  const found = extra.find((a) => bindings[a.id]?.[pad ? 'pad' : 'key'] === code)
+  if (!found) return false
+  if (found.intent === 'inventory') openInventory()
+  else hidden.value = !hidden.value
+  return true
 }
 function shortcut(e: KeyboardEvent) {
   if (e.repeat || stage.value !== 'playing' || error.value) return
   if (inventory.value) {
-    if (e.code === 'Escape') {
+    if (
+      e.code === 'Escape' ||
+      (e.code === props.settings.inventory && !(e.target instanceof HTMLInputElement))
+    ) {
       e.preventDefault()
       resume()
     }
     return
   }
   if (paused.value) return
-  const verb = actions[e.code]
-  if (host && verb && !directions.some((k) => props.settings[k] === e.code)) {
+  if (bound(e.code)) {
+    e.preventDefault()
+    return
+  }
+  const verb = shortcuts[e.code]
+  if (host && verb) {
     e.preventDefault()
     const ok =
       host.command(host.epoch(), JSON.stringify({ verb, yaw, pitch, slot: selected.value })) ===
@@ -199,10 +243,7 @@ function shortcut(e: KeyboardEvent) {
     e.preventDefault()
     hidden.value = !hidden.value
   }
-  if (
-    e.code === 'Tab' ||
-    (e.code === 'KeyE' && !directions.some((k) => props.settings[k] === e.code))
-  ) {
+  if (e.code === 'Tab' || e.code === props.settings.inventory) {
     e.preventDefault()
     openInventory()
   } else if (
@@ -218,6 +259,7 @@ function ownsMouse() {
 }
 async function capture() {
   if (
+    configuring.value ||
     dead.value ||
     exiting.value ||
     error.value ||
@@ -275,6 +317,7 @@ function tick(now: number) {
     yaw = (yaw + look[0] * factor) % (2 * Math.PI)
     pitch = Math.max(-1.56, Math.min(1.56, pitch - look[1] * factor))
   }
+  if (now > hideCaption) caption.value = undefined
   if (now > until) notice.value = undefined
   // A release and a new press can both arrive between rendered frames.
   const presses = controls.takeEdits()
@@ -337,6 +380,10 @@ function resume() {
   frame = requestAnimationFrame(tick)
 }
 function toggle() {
+  if (configuring.value) {
+    configuring.value = false
+    return
+  }
   if (stage.value !== 'playing' || error.value) leave()
   else if (dead.value) return
   else if (paused.value) resume()
@@ -359,6 +406,7 @@ function fail(e: unknown) {
   if (signal.aborted) return
   if (stage.value === 'playing') {
     // A lost device must not take the unsaved CPU journal with it.
+    configuring.value = false
     inventory.value = false
     pause()
     scene?.free()
@@ -391,12 +439,14 @@ function draw() {
 }
 watch(saveStatus, (status) => {
   if (status === 'failed') {
+    configuring.value = false
     inventory.value = false
     pause()
   }
 })
 async function save(exit: boolean) {
   if (exiting.value) return false
+  configuring.value = false
   if (host && saves && stage.value === 'playing') {
     inventory.value = false
     pause()
@@ -451,12 +501,8 @@ async function load() {
     signal.throwIfAborted()
     icons.value = tiles.icons
     canvas.value!.dataset.tiles = String(tiles.count)
-    const pack = presentation(host)
-    sound = new Soundscape(sounds(pack.audio), props.settings.volume)
-    ui = createUi(props.settings.trail, pack)
-    hud = ui.registry.list('hud')
-    theme = selectedTheme(props.settings.theme, pack.theme)
-    if (theme.rejected.length) throw new Error('cv:uiInvalid')
+    pack = presentation(host)
+    configure(props.settings)
     items = JSON.parse(host.directory())
     slots.value = Array.from({ length: 9 }, (_, i) => i % items.length)
     const { state: saved, migration } = await restore(
@@ -548,6 +594,20 @@ onMounted(() => {
   window.addEventListener('pointerdown', () => sound?.unlock(), { signal })
   window.addEventListener('keydown', () => sound?.unlock(), { signal })
   window.addEventListener('pagehide', leave, { signal })
+  window.addEventListener(
+    'cv-pad',
+    (e) => {
+      if (bound((e as CustomEvent).detail, true)) e.preventDefault()
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (ownsMouse() && e.button === 1 && bound('Mouse1')) e.preventDefault()
+    },
+    { signal },
+  )
   window.addEventListener('cv-pause', toggle, { signal })
   window.addEventListener('blur', pause, { signal })
   window.addEventListener('gamepaddisconnected', pause, { signal })
@@ -651,38 +711,44 @@ onBeforeUnmount(() => {
       {{ i + 1 }}
     </span>
   </div>
-  <aside
-    class="vitals"
-    :aria-label="t('survival.status')"
+  <div class="caption" role="status" v-if="caption && !hidden && !paused && !error">
+    {{ t(`settings.${caption}`) }}
+  </div>
+  <StatusStrip
+    :values="survival.vitals"
     v-if="survival?.vitals && !hidden && !paused && !error && stage === 'playing'"
   >
-    <template v-for="(value, key) in survival.vitals" :key="key">
-      <label v-if="value" :class="key"
-        >{{ t(`survival.${key}`) }} <meter :value="value[0]" :max="value[1]"></meter>
-        {{ value[0] }} / {{ value[1] }}</label
-      >
-    </template>
     <small v-if="survival.growth && lifeState">{{
       t(lifeState.claimed ? 'survival.claimed' : 'survival.xp', {
         xp: lifeState.xp,
         target: survival.growth,
       })
     }}</small>
-  </aside>
+  </StatusStrip>
   <div
     v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
     class="session"
-    :class="{ expanded: inventory }"
+    :class="{ expanded: inventory, configuring, overlay: paused || error || stage !== 'playing' }"
     :style="inventory ? theme.style : undefined"
     :data-theme="inventory ? theme.sources.surface : undefined"
     :data-stage="error ? 'failed' : stage"
     :data-paused="paused"
   >
+    <SettingsPanel
+      v-if="configuring"
+      :settings="settings"
+      :actions="extra"
+      @save="applySettings"
+      @close="configuring = false"
+    />
     <Inventory
-      v-if="inventory && host"
+      v-else-if="inventory && host"
       :host="host"
       :ui="ui"
       :creative="creative"
+      :active="selected"
+      :hotbar="slots"
+      @select="select"
       :colors="colors"
       :icons="icons"
       :palette="items"
@@ -692,9 +758,12 @@ onBeforeUnmount(() => {
       @change="saves?.mark()"
     />
     <template v-else>
-      <strong>{{ world.name }}</strong>
+      <strong v-if="paused || error || stage !== 'playing'">{{
+        paused ? t('settings.pauseTitle') : world.name
+      }}</strong>
+      <span v-if="paused">{{ world.name }}</span>
       <p v-if="error" role="alert">{{ t(error) }}</p>
-      <p v-else role="status">{{ t(`menu.${stage}`) }}</p>
+      <p v-else-if="stage !== 'playing'" role="status">{{ t(`menu.${stage}`) }}</p>
       <p v-if="saveStatus === 'failed'" role="alert">
         {{ t(saves?.full.value ? 'errors.quota' : 'play.saveFailed') }}
       </p>
@@ -724,12 +793,34 @@ onBeforeUnmount(() => {
           </select></label
         >
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
-        <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
-        <p v-if="!creative">{{ t('survival.guide') }}</p>
-        <small v-if="!usingPad && hasPorts">{{ t('fieldMap.use') }}</small>
-        <small v-if="!usingPad && hasFauna">{{ t('fieldMap.creatures') }}</small>
-        <p v-if="!creative">{{ t(usingPad ? 'bag.openPad' : 'bag.open') }}</p>
-        <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
+        <p v-if="!paused">{{ t('settings.click') }}</p>
+        <details v-if="paused">
+          <summary>{{ t('settings.help') }}</summary>
+          <p>
+            {{
+              t(usingPad ? 'settings.padGame' : 'settings.keysGame', {
+                flight: settings.flight.replace('Key', ''),
+              })
+            }}
+          </p>
+          <p v-if="!creative">{{ t('survival.guide') }}</p>
+          <small v-if="!usingPad && hasPorts">{{ t('fieldMap.use') }}</small>
+          <small v-if="!usingPad && hasFauna">{{ t('fieldMap.creatures') }}</small>
+          <p v-if="!creative">
+            {{
+              t(usingPad ? 'bag.openPad' : 'bag.open', {
+                inventory: settings.inventory.replace('Key', ''),
+              })
+            }}
+          </p>
+          <p v-if="creative">
+            {{
+              t(usingPad ? 'play.pad' : settings.mouse ? 'play.swapped' : 'play.keys', {
+                inventory: settings.inventory.replace('Key', ''),
+              })
+            }}
+          </p>
+        </details>
         <button class="quiet" :disabled="exiting" @click="toggle">
           {{ t(paused ? 'settings.resume' : 'settings.pause') }}
         </button>
@@ -745,45 +836,26 @@ onBeforeUnmount(() => {
       <button :disabled="exiting" @click="leave">
         {{ t(stage === 'playing' ? 'play.exit' : error ? 'menu.exit' : 'menu.cancel') }}
       </button>
+      <button
+        class="settings"
+        v-if="paused && !error && !dead"
+        :disabled="exiting"
+        @click="configuring = true"
+      >
+        {{ t('settings.title') }}
+      </button>
     </template>
   </div>
 </template>
 <style scoped>
-.vitals {
+.caption {
   position: fixed;
-  bottom: 5vh;
-  left: 3vw;
-  padding: 10px 14px;
-  background: #0b192be0;
+  bottom: 22%;
+  right: 16px;
+  padding: 6px 12px;
+  background: #000b;
+  color: white;
   pointer-events: none;
-  font: 600 13px/1.65 system-ui;
-  font-variant-numeric: tabular-nums;
-}
-.vitals label {
-  display: grid;
-  grid-template-columns: 5em minmax(36px, 6vw) 4em;
-  gap: 8px;
-  align-items: center;
-}
-.vitals meter {
-  width: 100%;
-}
-.vitals meter::-webkit-meter-optimum-value {
-  background: #80d7bb;
-}
-.health meter::-webkit-meter-optimum-value {
-  background: #ff8378;
-}
-.hunger meter::-webkit-meter-optimum-value {
-  background: #ffcd75;
-}
-.air meter::-webkit-meter-optimum-value {
-  background: #82cfff;
-}
-@media (max-width: 1050px) {
-  .vitals {
-    bottom: calc(5vh + 110px);
-  }
 }
 .extra-hud {
   position: fixed;
@@ -822,12 +894,12 @@ onBeforeUnmount(() => {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 5vh;
-  gap: 3px;
-  background: var(--cv-surface, #0b192be0);
+  bottom: 4px;
+  gap: 0;
+  background: var(--cv-surface, #181822bb);
   border-radius: var(--cv-radius, 0);
-  padding: 5px;
-  box-shadow: 0 4px #081829;
+  padding: 2px;
+  box-shadow: 0 0 0 2px #15151c;
 }
 .hands b {
   position: absolute;
@@ -838,26 +910,44 @@ onBeforeUnmount(() => {
 }
 .hotbar strong {
   position: absolute;
-  bottom: 115%;
+  bottom: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
   text-shadow: 0 2px 4px #081829;
-  background: #112236c9;
+  background: #17132380;
   padding: 4px 12px;
 }
 .hotbar span {
-  width: min(8vw, 48px);
-  height: 48px;
-  background: var(--cv-slot, #324458);
+  box-sizing: border-box;
+  width: var(--slot);
+  height: var(--slot);
+  background: var(--cv-slot, #15162244);
+  box-shadow:
+    inset 2px 2px #c9c9cd99,
+    inset -2px -2px #848489cc;
+  text-shadow: 1px 1px #111;
   border-radius: var(--cv-radius, 0);
   position: relative;
   font: bold 11px system-ui;
   padding: 3px;
 }
 .hotbar [aria-current='true'] {
-  outline: 3px solid var(--cv-accent, #ffda87);
-  background: #56667b;
+  outline: 3px solid var(--cv-accent, #fff);
+  box-shadow:
+    inset 0 0 0 2px #98989f,
+    0 0 0 5px #171722;
+  z-index: 1;
+  background: #fff2;
+  animation: select 0.12s steps(2);
+}
+@keyframes select {
+  from {
+    transform: translateY(-4px);
+  }
+}
+.hands strong {
+  bottom: calc(100% + var(--slot) + 36px);
 }
 .cube {
   display: block;
@@ -885,39 +975,96 @@ onBeforeUnmount(() => {
 .hotbar .cube {
   position: absolute;
   inset: 0;
-  width: min(5vw, 32px);
+  width: 66%;
+  height: 74%;
 }
-.session.expanded {
-  width: min(940px, 95vw);
-  max-width: none;
-  box-sizing: border-box;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  max-height: 94vh;
-  background: var(--cv-surface, #102336fa);
-  border-radius: var(--cv-radius, 0);
-  box-shadow:
-    0 8px #09172b,
-    0 16px 64px #09172b80;
-}
-.session button {
-  margin: 0 12px 8px 0;
-}
+
 .night {
   filter: brightness(0.55) hue-rotate(18deg);
 }
 .session {
-  width: min(350px, 64vw);
-  max-height: 80vh;
-  overflow: auto;
-  line-height: 1.5;
   position: fixed;
-  top: 4vh;
-  left: 4vw;
-  background: #102336ed;
-  max-width: 80vw;
-  padding: 20px;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: calc(92vw / var(--scale));
+  line-height: 1.4;
+  font-size: 14px;
+  text-shadow: 1px 2px #111;
+  background: #0c0c14aa;
+  padding: 6px;
   overflow-wrap: anywhere;
+}
+.session p {
+  margin: 0 6px;
+}
+.session:not(.overlay) button {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.session.overlay {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 400px;
+  box-sizing: border-box;
+  max-height: calc(94dvh / var(--scale));
+  overflow: auto;
+  padding: 16px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+  text-align: center;
+  background: #14131be8;
+  box-shadow: 0 0 0 100vmax #09091677;
+}
+.overlay > strong {
+  font-weight: bold;
+  font-size: 24px;
+}
+.overlay > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.overlay select {
+  padding: 6px;
+  background: #111;
+  color: white;
+  font: inherit;
+}
+.overlay summary {
+  cursor: pointer;
+  color: #ffe49a;
+}
+.overlay details {
+  line-height: 1.7;
+}
+.overlay .settings {
+  order: 1;
+}
+.overlay.configuring {
+  width: 836px;
+  padding: 4px;
+  text-align: left;
+  display: block;
+}
+.session.expanded {
+  display: block;
+  width: 916px;
+  padding: 20px;
+  text-align: left;
+  background: var(--cv-surface, #c7c7c7);
+  border-radius: var(--cv-radius, 0);
+  border: 3px solid #13141a;
+  box-shadow:
+    inset 4px 4px white,
+    inset -4px -4px #58585e,
+    0 0 0 100vmax #09091688;
+  text-shadow: none;
 }
 </style>

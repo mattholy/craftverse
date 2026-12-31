@@ -36,9 +36,11 @@ export function useGamepad(settings: Ref<Settings>) {
   let frame = 0
   // A held stick must not swallow a new pause or confirm press.
   let held = 0
+  let packageButtons = 0
   let index: number | undefined
   function reset() {
     usingPad.value = false
+    packageButtons = 65535
     held = 63
     index = undefined
   }
@@ -66,6 +68,20 @@ export function useGamepad(settings: Ref<Settings>) {
     const buttons = (down(0) ? 1 : 0) | (down(1) ? 2 : 0) | (down(9) ? 4 : 0)
     const active =
       buttons | (vertical || horizontal ? 8 : 0) | (down(2) ? 16 : 0) | (down(3) ? 32 : 0)
+    const extra = [8, 11, 12, 13, 14, 15].reduce((mask, i) => mask | (down(i) ? 1 << i : 0), 0)
+    const edge = extra & ~packageButtons
+    packageButtons = extra
+    if (edge && !(buttons & 6) && document.querySelector('.session[data-paused="false"]')) {
+      const action = new CustomEvent('cv-pad', {
+        detail: String(31 - Math.clz32(edge)),
+        cancelable: true,
+      })
+      if (!window.dispatchEvent(action)) {
+        held = active
+        usingPad.value = true
+        return
+      }
+    }
     const pressed = active & ~held
     held = active
     if (!pressed) return

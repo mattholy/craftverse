@@ -47,7 +47,7 @@ const letters = [...'CRAFTVERSE'].map((c) => glyphs[c as keyof typeof glyphs])
 </template>
 <style scoped>
 h1 {
-  width: min(65vw, 81vh, 790px);
+  width: min(93%, 65vw, 81vh, 790px);
   margin: 0 auto clamp(18px, 5vh, 60px);
   filter: drop-shadow(0 7px 0 #15142244);
 }
@@ -57,7 +57,7 @@ svg {
 }
 @media (max-width: 700px) {
   h1 {
-    width: 94vw;
+    width: 94%;
   }
 }
 </style>

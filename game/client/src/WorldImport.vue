@@ -43,7 +43,7 @@ async function submit() {
 }
 </script>
 <template>
-  <div class="shelf">
+  <div class="shelf" @keydown.esc="!busy && emit('close', false)">
     <h2>{{ t('menu.import') }}</h2>
     <fieldset :disabled="busy">
       <label>{{ t('menu.archive') }}<input type="file" accept=".cvworld" @change="choose" /></label>

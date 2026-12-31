@@ -71,3 +71,7 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 ### 客户端合成音效（实验）
 
 受信包可在 `ui/sounds.json` 中声明 `{"format":1,"sounds":{"island:click":1450},"events":{"place":"island:click"}}`。声音 ID 只接受本包命名空间和小写本地名。值是噪声滤波截止频率（80 到 8000 整数 Hz），包不能执行脚本、请求 URL 或提高主音量。事件可选 step、place、wind。世界锁内包按低到高优先级应用，后者覆盖前者，缺失或非法引用跳过，无匹配时使用宿主合成音。切换世界重新解析，旧音源销毁。浏览器禁止自动播放时需先与页面交互。参照 bay 和 salt-coast，运行 `pnpm test:packages`。
+
+### 受限动作（实验）
+
+受信包可在 `ui/actions.json` 声明 `{"format":1,"actions":[{"id":"coast:pack","label":"action_pack","intent":"inventory"}]}`。每包最多 8 个，文件最多 4096 个字符。本地化标签按包内语言表查找。只允许请求 inventory（打开背包）或 hud（切换显示），无任意命令、读档或键盘监听权限。名称越界、重复 ID、标签缺失或未知意图将停用整组。仅限当前世界锁内的包，按键默认为空。玩家在暂停设置中分配字母、中键、手柄标准键并保存，清空绑定即可撤销，冲突时拒绝保存。绑定存在本机，退出世界后移除动作。参考 bay、salt-coast 的动作和双语标签。

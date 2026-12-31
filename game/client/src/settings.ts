@@ -1,4 +1,11 @@
 export const defaults = {
+  scale: 100,
+  reduce: false,
+  cues: false,
+  mouse: false,
+  inventory: 'KeyE',
+  flight: 'KeyF',
+  bindings: {} as Record<string, { key: string; pad: string }>,
   trail: false,
   theme: 'default' as 'default' | 'pine',
   forward: 'KeyW',
@@ -16,13 +23,48 @@ export const defaults = {
 export type Settings = typeof defaults
 export const directions = ['forward', 'left', 'back', 'right'] as const
 export const settingsKey = 'craftverse.settings.1'
-export function valid(s: Settings) {
-  const keys = directions.map((k) => s[k])
+export const controls = [...directions, 'inventory', 'flight'] as const
+export const shortcuts: Record<string, string> = {
+  KeyJ: 'trial',
+  KeyU: 'insert',
+  KeyO: 'extract',
+  KeyR: 'use',
+  KeyV: 'strike',
+  KeyB: 'shoot',
+  KeyH: 'tame',
+  KeyG: 'breed',
+  KeyT: 'trade',
+}
+export const padCodes = ['8', '11', '12', '13', '14', '15']
+export function valid(s: Settings, active: string[] = []) {
+  const keys = controls.map((k) => s[k])
+  if (!s.bindings || typeof s.bindings !== 'object' || Array.isArray(s.bindings)) return false
+  const used = new Set([...keys, ...Object.keys(shortcuts)])
+  for (const id of active) {
+    const binding = s.bindings[id]
+    if (!binding) continue
+    if (
+      typeof binding.key !== 'string' ||
+      typeof binding.pad !== 'string' ||
+      (binding.key && !/^(Key[A-Z]|Mouse1)$/.test(binding.key)) ||
+      (binding.pad && !padCodes.includes(binding.pad))
+    )
+      return false
+    for (const code of [binding.key, binding.pad]) {
+      if (!code) continue
+      if (used.has(code)) return false
+      used.add(code)
+    }
+  }
+
   return (
+    [75, 100, 125, 150].includes(s.scale) &&
+    [s.reduce, s.cues, s.mouse].every((v) => typeof v === 'boolean') &&
+    keys.every((k) => !Object.hasOwn(shortcuts, k)) &&
     typeof s.trail === 'boolean' &&
     (s.theme === 'default' || s.theme === 'pine') &&
     keys.every((k) => /^Key[A-Z]$|^Arrow(Up|Left|Down|Right)$/.test(k)) &&
-    new Set(keys).size === 4 &&
+    new Set(keys).size === keys.length &&
     [s.sensitivity, s.volume, s.deadzone].every(Number.isInteger) &&
     s.sensitivity >= 25 &&
     s.sensitivity <= 250 &&
@@ -40,7 +82,7 @@ export function preferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(settingsKey) ?? 'null')
     if (stored) {
-      const migrated = { trail: false, theme: 'default', ...stored }
+      const migrated = { ...defaults, ...stored }
       if (valid(migrated)) return migrated as Settings
     }
   } catch {

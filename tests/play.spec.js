@@ -22,6 +22,7 @@ test('first click captures, Escape releases, recapture keeps orientation', async
   await expect(page.locator('.session')).toHaveAttribute('data-paused', 'true')
   const stopped = await view()
   await page.mouse.move(100, 80)
+  await page.getByRole('button', { name: '继续', exact: true }).click()
   await canvas.click()
   await expect.poll(locked).toBe(true)
   expect(await view()).toBe(stopped)

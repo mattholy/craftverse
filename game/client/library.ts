@@ -17,6 +17,7 @@ export function pack(directory: string) {
     game: optional('game.json'),
     files,
     ui: optional('ui/panels.json') ?? optional('ui.json'),
+    actions: optional('ui/actions.json'),
     sounds: optional('ui/sounds.json'),
     theme: optional('ui/theme.json'),
     zh: optional('localization/zh-CN.json'),

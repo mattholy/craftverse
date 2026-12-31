@@ -12,12 +12,19 @@ const props = defineProps<{
   host: Play
   ui: UiHost
   creative: boolean
+  hotbar: number[]
+  active: number
   colors: string[]
   icons: (string | undefined)[]
   palette: readonly string[]
   usingPad: boolean
 }>()
-const emit = defineEmits<{ change: []; close: []; choose: [id: number] }>()
+const emit = defineEmits<{
+  change: []
+  close: []
+  choose: [id: number, slot?: number]
+  select: [slot: number]
+}>()
 const epoch = props.host.epoch()
 const read = (): View => JSON.parse(props.host.inventory_view())
 const view = shallowRef(read())
@@ -86,6 +93,16 @@ function activate(to: Address, split = false, quick = false) {
   }
 }
 function key(e: KeyboardEvent) {
+  if (props.creative && /^Digit[1-9]$/.test(e.code) && !(e.target instanceof HTMLInputElement)) {
+    const slot = Number(e.code.slice(-1)) - 1
+    const choice = root.value?.querySelector<HTMLElement>(
+      '.choices button:hover,.choices button:focus',
+    )
+    if (choice) emit('choose', Number(choice.dataset.choice), slot)
+    else emit('select', slot)
+    e.preventDefault()
+    return
+  }
   if (e.code.startsWith('Arrow') && !(e.target instanceof HTMLInputElement && e.isTrusted)) {
     e.stopPropagation()
     const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
@@ -122,15 +139,20 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
       <strong>{{ t('bag.title') }}</strong>
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
     </div>
-    <small>{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
+    <small class="guide">{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
     <FieldMap :host="host" :label="ui.dimension" @change="mapChanged" />
     <div class="layout">
       <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
-        <div class="cells" :style="{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }">
+        <div
+          class="cells"
+          :class="{ split: !creative && group === 'backpack' }"
+          :style="{ '--columns': columns }"
+        >
           <button
             v-for="(stack, i) in groups[group]"
             :key="i"
             class="quiet cell"
+            :class="{ hand: group === 'backpack' && !creative && i < 9 }"
             :data-slot="JSON.stringify([group, i])"
             :aria-pressed="selected([group, i])"
             :aria-label="
@@ -146,8 +168,13 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
           >
             <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
             <template v-if="stack">
-              <i :style="itemStyle(stack)"></i>
-              <span>{{ name(stack.item) }}</span>
+              <i v-if="icons[palette.indexOf(stack.item)]" :style="itemStyle(stack)"></i>
+              <abbr
+                v-else
+                :style="{ background: colors[palette.indexOf(stack.item)] ?? '#5e5260' }"
+                >{{ name(stack.item).slice(0, 2) }}</abbr
+              >
+              <span class="item-name">{{ name(stack.item) }}</span>
               <b>{{ stack.count }}</b>
               <em v-if="stack.durability !== undefined">{{ stack.durability }}</em>
             </template>
@@ -215,14 +242,31 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
           <button
             v-for="{ id, label } in choices"
             :key="id"
-            class="quiet"
+            :data-choice="id"
+            :title="label"
+            class="quiet cell"
             @click="emit('choose', id)"
           >
-            <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i>{{ label }}
+            <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i
+            ><span class="item-name">{{ label }}</span>
           </button>
         </div>
         <small v-if="!choices.length">{{ t('play.empty') }}</small>
       </section>
+    </div>
+    <div v-if="creative" class="quickbar" role="group" :aria-label="t('play.bar')">
+      <button
+        v-for="(id, i) in hotbar"
+        :key="i"
+        type="button"
+        class="cell quiet"
+        :title="name(palette[id]!)"
+        :aria-label="name(palette[id]!)"
+        :aria-pressed="active === i"
+        @click="emit('select', i)"
+      >
+        <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i><b>{{ i + 1 }}</b>
+      </button>
     </div>
   </div>
 </template>
@@ -241,8 +285,8 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
 }
 .layout {
   display: grid;
-  grid-template-columns: 6fr 2.4fr 3fr;
-  gap: 12px 20px;
+  grid-template-columns: 5fr 2fr 3fr;
+  gap: 8px 14px;
   align-items: start;
 }
 section {
@@ -253,10 +297,10 @@ section {
 }
 .tools {
   grid-row: 2;
-  grid-column: 2/-1;
+  grid-column: 2;
 }
 .catalog {
-  grid-row: 1;
+  grid-row: 1/3;
   grid-column: 3;
 }
 h3 {
@@ -272,10 +316,12 @@ small {
 .cells,
 .choices {
   display: grid;
-  gap: 5px;
+  gap: 2px;
 }
 .choices {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-height: 314px;
+  overflow: auto;
 }
 .inventory button {
   margin: 0;
@@ -284,20 +330,13 @@ small {
 }
 .inventory .cell {
   position: relative;
-  height: 64px;
+  height: 45px;
   border-radius: var(--cv-radius, 0);
-  padding: 3px;
+  padding: 2px;
   font-size: 11px;
-  box-shadow:
-    inset 0 2px #091827,
-    inset 0 -2px #445d71;
 }
 .inventory .cell:not(:hover, :focus-visible, [aria-pressed='true']) {
   background: var(--cv-slot, #23374d);
-}
-.cell[aria-pressed='true'] {
-  background: #466679;
-  box-shadow: inset 0 0 0 3px var(--cv-accent, #ffda87);
 }
 .cell span {
   display: block;
@@ -308,12 +347,14 @@ small {
 .cell b,
 .cell em {
   position: absolute;
-  top: 4px;
-  right: 6px;
-  font-size: 13px;
+  bottom: 2px;
+  right: 4px;
+  font: bold 15px monospace;
   text-shadow: 0 1px 3px black;
 }
 .cell em {
+  top: 2px;
+  bottom: auto;
   right: auto;
   left: 5px;
   color: #75e4cf;
@@ -321,8 +362,8 @@ small {
 }
 i {
   display: block;
-  width: 26px;
-  height: 29px;
+  width: min(80%, 32px);
+  aspect-ratio: 8/9;
   margin: 3px auto;
   background:
     linear-gradient(30deg, #0003 33%, transparent 33%),
@@ -333,14 +374,14 @@ i {
 }
 .choices i {
   display: inline-block;
-  width: 14px;
-  height: 16px;
+  width: min(30px, 90%);
+  height: auto;
   vertical-align: middle;
-  margin: 0 6px 0 0;
+  margin: 0;
 }
 .inventory .choices button {
-  padding: 7px 2px;
-  box-shadow: none;
+  padding: 2px;
+  height: 38px;
   font-size: 13px;
 }
 input {
@@ -349,7 +390,7 @@ input {
   margin-bottom: 6px;
   background: #09172b;
   border: 1px solid #647d90;
-  color: inherit;
+  color: white;
   padding: 8px;
 }
 .notice {
@@ -386,6 +427,140 @@ input {
   }
   .choices {
     grid-template-columns: repeat(5, 1fr);
+  }
+}
+.cells {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+.cells.split {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+.cells .hand {
+  order: 1;
+  margin-top: 8px;
+}
+.quickbar {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  width: min(100%, 480px);
+  margin: 16px auto 0;
+}
+.inventory .item-name {
+  position: absolute;
+  clip-path: inset(100%);
+  width: 1px;
+  height: 1px;
+}
+.inventory .cell {
+  border: 0;
+  box-shadow:
+    inset 3px 3px #34323c99,
+    inset -3px -3px #ffffffbb;
+}
+.inventory .cell[aria-pressed='true'] {
+  background: #514963;
+  box-shadow: inset 0 0 0 3px var(--cv-accent, #fff3a1);
+}
+.inventory .cell:focus-visible {
+  outline: 3px solid #ffe58a;
+  outline-offset: -3px;
+}
+.session:not([data-theme]) .inventory {
+  color: #34323c;
+  --cv-accent: #34323c;
+  --cv-slot: #85858b;
+  --cv-surface: #c7c7c7;
+}
+.session:not([data-theme]) .inventory :deep(small) {
+  color: #363642;
+}
+.session:not([data-theme]) .inventory :deep(.sheet),
+.session:not([data-theme]) .inventory :deep(.sheet small) {
+  color: #fff;
+}
+.session:not([data-theme]) .inventory :deep(.extension) {
+  background: #a7a7ac;
+}
+.inventory :deep(.ui-panel button:not(.quiet)) {
+  background-color: #6f7075;
+}
+.inventory .choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.layout {
+  align-content: start;
+}
+@media (max-width: 650px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .inventory .cell {
+    height: 40px;
+  }
+  .choices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.layout:not(:has(.catalog)) .tools {
+  grid-column: 2/-1;
+}
+.layout:not(:has(.catalog)) .grid {
+  grid-column: 2/-1;
+}
+.layout:not(:has(.catalog)) .grid .cells {
+  max-width: 112px;
+}
+.layout:not(:has(.catalog)) {
+  grid-template-columns: 6fr 3fr;
+}
+.inventory abbr {
+  display: inline-block;
+  padding: 3px;
+  max-width: 92%;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow:
+    inset -2px -3px #0005,
+    inset 2px 2px #fff5;
+}
+.inventory .cell:not(:disabled):hover {
+  background: #c6cad6;
+}
+@media (min-width: 861px) {
+  .inventory {
+    position: relative;
+  }
+  .guide {
+    padding-right: 128px;
+    min-height: 28px;
+  }
+  .atlas > :deep(button:first-child) {
+    position: absolute;
+    right: 0;
+    top: 46px;
+    font-size: 14px;
+    padding: 6px 10px;
+  }
+  .layout:not(:has(.catalog)) .grid {
+    display: grid;
+    grid-template-columns: minmax(90px, 1fr) minmax(90px, 1.3fr);
+    gap: 4px 12px;
+  }
+  .layout:not(:has(.catalog)) .grid :deep(h3),
+  .layout:not(:has(.catalog)) .grid :deep(small) {
+    grid-column: 1/-1;
+  }
+  .layout:not(:has(.catalog)) .grid .cells {
+    grid-row: 2/4;
+  }
+  .layout:not(:has(.catalog)) .grid :deep(button.craft),
+  .layout:not(:has(.catalog)) .grid :deep(button.recipes) {
+    margin: 0;
   }
 }
 </style>

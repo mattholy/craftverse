@@ -34,9 +34,13 @@ export class Soundscape {
   constructor(
     private cues: ReturnType<typeof sounds>,
     private volume: number,
+    private caption?: (cue: Cue) => void,
   ) {}
   start() {
-    if (!this.volume || this.context || !globalThis.AudioContext) return
+    if (!this.volume || this.context || !globalThis.AudioContext) {
+      this.caption?.('wind')
+      return
+    }
     try {
       const ctx = (this.context = new AudioContext())
       const noise = (this.noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate))
@@ -56,6 +60,7 @@ export class Soundscape {
     this.distance = 0
   }
   private play(cue: Cue, pan = 0, distance = 1) {
+    this.caption?.(cue)
     const ctx = this.context
     if (!ctx || !this.noise) return
     const source = ctx.createBufferSource(),

@@ -23,6 +23,9 @@ const { waiting, switching, apply, blocked } = useOffline(async () =>
   session.value ? session.value.leave() : true,
 )
 const settings = ref(preferences())
+function updateSettings(next: typeof settings.value) {
+  Object.assign(settings.value, next)
+}
 const ui = computed(() => createUi(settings.value.trail, null))
 const editing = ref(false)
 const managing = ref(false)
@@ -122,98 +125,105 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
 }
 </script>
 <template>
-  <aside v-if="waiting" class="update" aria-live="polite">
-    <small v-if="blocked">{{ t('app.busy') }}</small>
-    <button :disabled="switching" @click="apply">
-      {{ t(world ? 'app.saveUpdate' : 'app.update') }}
-    </button>
-  </aside>
-  <WorldSession
-    ref="session"
-    v-if="world"
-    :settings="settings"
-    :using-pad="usingPad"
-    :world="world"
-    @leave="world = undefined"
-  />
-  <SceneCanvas v-if="!world" />
-  <main v-if="!world" :inert="panelActive || switching">
-    <section>
-      <IdentityPanel v-if="managing" @selected="active = $event" @close="managing = false" />
-      <SettingsPanel
-        v-else-if="editing"
-        :settings="settings"
-        @save="settings = $event"
-        @close="editing = false"
-      />
-      <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive">
-        <template #options>
-          <button class="quiet" @click="managing = true">
-            {{
-              active
-                ? t('identity.current', {
-                    name: active.profile.name,
-                    code: active.fingerprint.slice(0, 6),
-                  })
-                : t('identity.title')
-            }}
-          </button>
-          <button class="quiet" @click="editing = true">
-            {{ t('settings.title') }}
-          </button>
-        </template>
-        <template #default>
-          <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
-          <UiPanel
-            v-for="item in ui.registry.list('menu')"
-            :key="item.id"
-            :panel="item"
-          /> </template
-      ></WorldMenu>
-    </section>
-    <footer :title="commit" aria-live="polite" :data-state="state">
-      <div class="hint">
-        {{
-          t(
-            usingPad
-              ? settings.confirm
-                ? 'settings.padEast'
-                : 'settings.pad'
-              : 'settings.desktop',
-          )
-        }}
-      </div>
-      {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}
-      <template v-if="state === 'failed'"
-        >{{ detail && t(detail) }}
-        <button @click="activate($event, 'retry')">{{ t('app.retry') }}</button></template
-      >
-      <button class="quiet check" @click="activate($event, 'inspect')">
-        {{ t('app.diagnostics') }}
-      </button>
-    </footer>
-  </main>
-  <dialog
-    :class="{ terrain: benchmark || terrain || gpu || materials || lighting }"
-    ref="panel"
-    @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
+  <div
+    class="client"
+    :class="{ reduced: settings.reduce }"
+    :style="{ '--scale': settings.scale / 100 }"
   >
-    <BenchmarkLab v-if="benchmark" />
-    <TerrainLab v-else-if="terrain" />
-    <LightingLab v-else-if="lighting" />
-    <GpuLab v-else-if="gpu" />
-    <MaterialLab v-else-if="materials" />
-    <h2 v-else>{{ t('app.diagnostics') }}</h2>
-    <Diagnostics v-if="inspecting" :build="detail ? t(detail) : ''" />
-    <nav v-if="inspecting">
-      <a href="#/benchmark">{{ t('benchmark.title') }} →</a>
-      <a href="#/terrain">{{ t('terrain.title') }} →</a>
-      <a href="#/gpu">{{ t('gpu.title') }} →</a>
-      <a href="#/materials">{{ t('material.title') }} →</a>
-      <a href="#/lighting">{{ t('lighting.title') }} →</a>
-    </nav>
-    <button @click="activate($event, 'back')">{{ t('app.back') }}</button>
-  </dialog>
+    <aside v-if="waiting" class="update" aria-live="polite">
+      <small v-if="blocked">{{ t('app.busy') }}</small>
+      <button :disabled="switching" @click="apply">
+        {{ t(world ? 'app.saveUpdate' : 'app.update') }}
+      </button>
+    </aside>
+    <WorldSession
+      ref="session"
+      v-if="world"
+      :settings="settings"
+      :using-pad="usingPad"
+      :world="world"
+      @settings="updateSettings"
+      @leave="world = undefined"
+    />
+    <SceneCanvas v-if="!world" />
+    <main v-if="!world" :inert="panelActive || switching">
+      <section>
+        <IdentityPanel v-if="managing" @selected="active = $event" @close="managing = false" />
+        <SettingsPanel
+          v-else-if="editing"
+          :settings="settings"
+          @save="settings = $event"
+          @close="editing = false"
+        />
+        <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive">
+          <template #options>
+            <button class="quiet" @click="managing = true">
+              {{
+                active
+                  ? t('identity.current', {
+                      name: active.profile.name,
+                      code: active.fingerprint.slice(0, 6),
+                    })
+                  : t('identity.title')
+              }}
+            </button>
+            <button class="quiet" @click="editing = true">
+              {{ t('settings.title') }}
+            </button>
+          </template>
+          <template #default>
+            <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
+            <UiPanel
+              v-for="item in ui.registry.list('menu')"
+              :key="item.id"
+              :panel="item"
+            /> </template
+        ></WorldMenu>
+      </section>
+      <footer :title="commit" aria-live="polite" :data-state="state">
+        <div class="hint">
+          {{
+            t(
+              usingPad
+                ? settings.confirm
+                  ? 'settings.padEast'
+                  : 'settings.pad'
+                : 'settings.desktop',
+            )
+          }}
+        </div>
+        {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}
+        <template v-if="state === 'failed'"
+          >{{ detail && t(detail) }}
+          <button @click="activate($event, 'retry')">{{ t('app.retry') }}</button></template
+        >
+        <button class="quiet check" @click="activate($event, 'inspect')">
+          {{ t('app.diagnostics') }}
+        </button>
+      </footer>
+    </main>
+    <dialog
+      :class="{ terrain: benchmark || terrain || gpu || materials || lighting }"
+      ref="panel"
+      @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
+    >
+      <BenchmarkLab v-if="benchmark" />
+      <TerrainLab v-else-if="terrain" />
+      <LightingLab v-else-if="lighting" />
+      <GpuLab v-else-if="gpu" />
+      <MaterialLab v-else-if="materials" />
+      <h2 v-else>{{ t('app.diagnostics') }}</h2>
+      <Diagnostics v-if="inspecting" :build="detail ? t(detail) : ''" />
+      <nav v-if="inspecting">
+        <a href="#/benchmark">{{ t('benchmark.title') }} →</a>
+        <a href="#/terrain">{{ t('terrain.title') }} →</a>
+        <a href="#/gpu">{{ t('gpu.title') }} →</a>
+        <a href="#/materials">{{ t('material.title') }} →</a>
+        <a href="#/lighting">{{ t('lighting.title') }} →</a>
+      </nav>
+      <button @click="activate($event, 'back')">{{ t('app.back') }}</button>
+    </dialog>
+  </div>
 </template>
 <style>
 .update {
@@ -240,6 +250,29 @@ canvas {
   width: 100%;
   height: 100%;
 }
+.client {
+  --slot: min(calc(44px * var(--scale)), 10vw);
+}
+.client.reduced * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+main > section,
+.session,
+.extra-hud,
+.firing {
+  zoom: var(--scale);
+}
+main > section:has(.config) {
+  width: min(calc(94vw / var(--scale)), 820px);
+}
+@media (max-width: 960px) {
+  main > section,
+  .session {
+    zoom: min(1, var(--scale));
+  }
+}
 main {
   position: relative;
   min-height: 100dvh;
@@ -255,7 +288,7 @@ main:not(:has(.home)) {
 }
 main > section {
   margin: auto;
-  width: min(94vw, 620px);
+  width: min(94%, 620px);
   padding: 4vh 0;
 }
 main > section:has(.home) {

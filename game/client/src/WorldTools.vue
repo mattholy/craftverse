@@ -81,7 +81,7 @@ async function authorize() {
 onMounted(() => run(refresh))
 </script>
 <template>
-  <div class="shelf">
+  <div class="shelf" @keydown.esc="!busy && emit('close')">
     <h2>{{ world.name }}</h2>
     <p v-if="world.folder">{{ t('menu.risk') }}</p>
     <fieldset :disabled="busy">
