@@ -134,6 +134,9 @@ test('stream settles, releases on exit and cancels a second world during admissi
 test('snow summit round trip converges after negative chunk seams and turns', async ({ page }) => {
   test.setTimeout(90000)
   await simulateLock(page)
+  await page.addInitScript(() =>
+    globalThis.localStorage.setItem('craftverse.settings.1', JSON.stringify({ distance: 4096 })),
+  )
   const canvas = await start(page, true)
   await canvas.click()
   const coords = async () => (await canvas.getAttribute('data-eye')).split(',').map(Number)
@@ -142,6 +145,9 @@ test('snow summit round trip converges after negative chunk seams and turns', as
   expect(z).toBeLessThan(0)
   expect(y).toBeGreaterThan(1200)
   const settle = async () => {
+    await expect(canvas).toHaveAttribute('data-horizon', /^4096,4096,\d+,\d+,0,\d,100,/, {
+      timeout: 25000,
+    })
     await expect(canvas).toHaveAttribute('data-stream', '25,0,0,409600,25', { timeout: 25000 })
     await expect
       .poll(async () => (await canvas.getAttribute('data-render')).split(',').slice(1, 3), {

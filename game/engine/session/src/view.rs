@@ -673,7 +673,39 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
         let frame = p.frame(look(&p), 1080);
         assert!(frame.upload.iter().any(|(k, _)| matches!(k, Key::Near(_))));
     }
+    let at_distance = |p: &mut Play, built: bool| {
+        assert!(p.set_distance(2048));
+        let mut horizon = std::mem::take(&mut p.landscape.horizon);
+        // Reverse while loading, without waiting for the interrupted plans.
+        for dx in [512, -1024, 1024] {
+            horizon.advance(
+                p,
+                ChunkPos(pos.0 + dx, pos.1),
+                UPLOAD,
+                &mut Frame::default(),
+            );
+        }
+        let mut settled = false;
+        for n in 1..=100 {
+            let mut frame = Frame::default();
+            horizon.advance(p, ChunkPos(pos.0 + 1024, pos.1), UPLOAD, &mut frame);
+            if let Some((_, mesh)) = frame.upload.iter().find(|(k, _)| *k == Key::Horizon) {
+                assert_eq!(
+                    mesh.iter()
+                        .any(|q| q[0] == x as f32 && q[1] == (y + 19) as f32 && q[2] == z as f32),
+                    built
+                );
+                eprintln!("tower built={built} update in {n} frames after reversal");
+                settled = true;
+                break;
+            }
+        }
+        assert!(settled);
+        p.landscape.horizon = horizon;
+        assert_eq!(p.distance_stats()[4], 0);
+    };
     let built = move_away(&mut p);
+    at_distance(&mut p, true);
     assert!(
         built
             .iter()
@@ -690,6 +722,9 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
     }
     check(&p);
     let removed = move_away(&mut p);
+    at_distance(&mut p, false);
+    p.close();
+    assert_eq!(p.distance_stats()[3..], [0; 5]);
     assert!(!removed.iter().any(|q| q[1] >= (y + 19) as f32));
 }
 
