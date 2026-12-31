@@ -9,11 +9,13 @@ export interface World {
   night: boolean
   folder?: FileSystemDirectoryHandle
 }
-export const pick = (
+const picker = (
   window as Window & {
     showDirectoryPicker?: (options: { mode: 'readwrite' }) => Promise<FileSystemDirectoryHandle>
   }
-).showDirectoryPicker?.bind(window)
+).showDirectoryPicker
+export const pick =
+  window.isSecureContext && typeof picker === 'function' ? picker.bind(window) : undefined
 export function validSeed(value: string) {
   return /^\d{1,20}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn
 }

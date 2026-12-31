@@ -33,6 +33,7 @@ async function submit() {
     await create(world)
     emit('close', true)
   } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return
     error.value =
       e instanceof DOMException && e.name === 'ConstraintError'
         ? 'menu.duplicate'
