@@ -87,7 +87,7 @@ export function packageView(
   const dimensions = new Map<string, () => string>()
   const effects = new Map<string, () => string>()
   const hints: Record<string, () => string> = Object.create(null)
-  const tabs: { label: () => string; icon: string; items: string[] }[] = []
+  const tabs: { label: () => string; icon: string; sprite: string; items: string[] }[] = []
   let catalogIcons: Partial<Record<'all' | 'personal' | 'search', string>> = {}
   let raw = ''
   let labels: Record<string, () => string> = {}
@@ -147,6 +147,7 @@ export function packageView(
           tabs.push({
             label: local[group.label]!,
             icon: group.icon,
+            sprite: `tab_icon_${id}-${group.label}`,
             items: Array.from(new Set<string>(group.items)),
           })
         }

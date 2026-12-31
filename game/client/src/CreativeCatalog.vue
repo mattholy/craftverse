@@ -30,6 +30,7 @@ const groups = props.ui.tabs
     index: index < 5 ? index : index + 2,
     title: group.label,
     icon: ids.get(group.icon),
+    sprite: group.sprite,
     items: group.items.flatMap((key) => (ids.has(key) ? [ids.get(key)!] : [])),
   }))
   .filter((group) => group.items.length)
@@ -38,7 +39,13 @@ const navIcon = (key: 'all' | 'search' | 'personal') =>
 const tabs = [
   ...groups,
   { index: 5, title: () => t('bag.all'), items: all, icon: navIcon('all') },
-  { index: 6, title: () => t('play.search'), items: all, icon: navIcon('search') },
+  {
+    index: 6,
+    title: () => t('play.search'),
+    items: all,
+    icon: navIcon('search'),
+    sprite: 'compass',
+  },
   { index: 13, title: () => t('bag.backpack'), items: [], icon: navIcon('personal') },
 ].sort((a, b) => a.index - b.index)
 tab.value = tabs[0]!.index
@@ -53,9 +60,13 @@ const results = computed(() => {
 })
 const limit = computed(() => Math.max(0, Math.ceil(results.value.length / 9) - 5))
 const visible = computed(() => results.value.slice(row.value * 9, row.value * 9 + 45))
-function icon(id?: number) {
+function icon(id?: number, sprite?: string) {
   if (id === undefined || id < 0) return
-  return { color: props.colors[id], backgroundImage: props.icons[props.palette[id]!] }
+  const image = props.icons[props.palette[id]!]
+  return {
+    color: props.colors[id],
+    backgroundImage: sprite && image ? `var(--pack-${sprite}, ${image})` : image,
+  }
 }
 function position(index: number) {
   const col = index % 7
@@ -63,7 +74,7 @@ function position(index: number) {
   const state = tab.value === index ? 'selected' : 'unselected'
   return {
     left: col * 27 + (col >= 5 ? 7 : 0) + 'px',
-    top: index < 7 ? '-28px' : '132px',
+    [side]: '-28px',
     backgroundImage: 'var(--pack-tab_' + side + '_' + state + '_' + (col + 1) + ')',
   }
 }
@@ -154,6 +165,8 @@ onBeforeUnmount(() => {
       :key="entry.index"
       class="cell tab"
       :class="{
+        'top-tab': entry.index < 7,
+        'bottom-tab': entry.index >= 7,
         'search-tab': entry.index === 6,
         'personal-tab': entry.index === 13,
         'all-tab': entry.index === 5,
@@ -164,7 +177,7 @@ onBeforeUnmount(() => {
       :data-tip="entry.title()"
       @click="open(entry.index)"
     >
-      <i :style="icon(entry.icon)" :class="{ compass: entry.index === 6 }"></i>
+      <i :style="icon(entry.icon, 'sprite' in entry ? entry.sprite : undefined)"></i>
     </button>
     <div class="sheet" :class="{ finder: tab === 6 }">
       <h3>{{ current.title() }}</h3>
@@ -265,12 +278,20 @@ onBeforeUnmount(() => {
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
+/* All sprites overlap the sheet by four pixels. Only the active tab paints
+   over its bevel. Hover raises the tooltip alone, leaving the seam intact. */
 .creative-browser .tab[aria-pressed='true'] {
   z-index: 2;
 }
-.creative-browser .tab:hover,
-.creative-browser .tab:focus-visible {
-  z-index: 3;
+.tab i {
+  position: absolute;
+  left: 5px;
+}
+.top-tab i {
+  top: 9px;
+}
+.bottom-tab i {
+  bottom: 9px;
 }
 .creative-browser button.cell:focus-visible {
   outline: 1px solid white;
@@ -282,7 +303,7 @@ h3 {
   left: 8px;
   margin: 0;
   font: inherit;
-  font-weight: 400;
+  font-weight: 300;
 }
 .sheet > input {
   all: unset;
@@ -345,9 +366,6 @@ h3 {
   z-index: 100;
   transform: translate(-50%, -50%) scale(2);
 }
-:global(html[data-local-pack] .creative-browser .compass) {
-  background-image: var(--pack-compass) !important;
-}
 button[data-tip]:is(:hover, :focus-visible):before {
   content: attr(data-tip);
   position: absolute;
@@ -402,6 +420,25 @@ button[data-tip]:is(:hover, :focus-visible):before {
 }
 :global(html:not([data-local-pack]) .creative-browser .tab[aria-pressed='false']) {
   background-color: #999;
+}
+:global(html:not([data-local-pack]) .creative-browser .tab[aria-pressed='true']) {
+  box-shadow:
+    inset 1px 0 white,
+    inset -1px 0 #555,
+    inset 0 var(--lip) var(--rim),
+    1px 0 black,
+    -1px 0 black,
+    0 var(--lip-offset) black;
+}
+.top-tab {
+  --lip: 1px;
+  --lip-offset: -1px;
+  --rim: white;
+}
+.bottom-tab {
+  --lip: -1px;
+  --lip-offset: 1px;
+  --rim: #555;
 }
 :global(html:not([data-local-pack]) .creative-browser .choices),
 :global(html:not([data-local-pack]) .creative-browser .quickbar) {

@@ -639,14 +639,17 @@ html[data-local-pack] .hotbar:not([data-theme]) span[aria-current='true']::befor
   height: 115%;
   background: var(--pack-selected) center / 100% 100% no-repeat;
 }
-html[data-local-pack] .session:not([data-theme]) .inventory .cell:not(.marked) {
+html[data-local-pack]
+  .session:not([data-theme])
+  .inventory:not(.creative-browser)
+  .cell:not(.marked) {
   background: var(--pack-slot) center / 100% 100% no-repeat;
   image-rendering: pixelated;
   box-shadow: none;
 }
 html[data-local-pack]
   .session:not([data-theme])
-  .inventory
+  .inventory:not(.creative-browser)
   .cell:is(:hover, [aria-pressed='true']) {
   box-shadow: inset 0 0 0 3px white;
 }

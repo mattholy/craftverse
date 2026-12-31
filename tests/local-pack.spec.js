@@ -99,3 +99,33 @@ test('survival uses the pack for vitals', async ({ page }) => {
     await textured(icon)
   }
 })
+
+test('only the active creative tab covers the panel edge, even while hovering another tab', async ({
+  page,
+}) => {
+  await start(page)
+  await page.keyboard.press('e')
+  const tabs = page.locator('.creative-browser .tab')
+  await expect(tabs).toHaveCount(13)
+  // Include both end caps, a middle tab, and both rows. Check the rendered
+  // stacking order without retaining screenshots or any pack image bytes.
+  for (const i of [0, 2, 6, 7, 11]) {
+    await tabs.nth(i).click()
+    await tabs.nth(i === 0 ? 1 : 0).hover()
+    await expect(tabs.nth(i)).toHaveAttribute('aria-pressed', 'true')
+    const joined = await tabs.evaluateAll((buttons) => {
+      const sheet = globalThis.document
+        .querySelector('.creative-browser .sheet')
+        .getBoundingClientRect()
+      const unit = sheet.width / 195
+      return buttons.flatMap((button, index) => {
+        const box = button.getBoundingClientRect()
+        const x = box.left + box.width / 2
+        const y = box.top < sheet.top ? sheet.top + unit : sheet.bottom - unit
+        return globalThis.document.elementFromPoint(x, y)?.closest('.tab') === button ? [index] : []
+      })
+    })
+    expect(joined).toEqual([i])
+    await expect(tabs.nth(i)).toHaveCSS('box-shadow', 'none')
+  }
+})
