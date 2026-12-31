@@ -496,3 +496,88 @@ test('a second tab cannot write until the first disappears', async ({ page, cont
   await enter(other, 'Lease')
   await leave(other)
 })
+
+async function exportFile(page, name, migration) {
+  await page.evaluate(() => (globalThis.showSaveFilePicker = undefined))
+  await page.locator('li').filter({ hasText: name }).getByText('管理').click()
+  const checkbox = page.getByRole('checkbox')
+  await expect(checkbox).not.toBeChecked()
+  if (migration) await checkbox.check()
+  const download = page.waitForEvent('download')
+  await page.getByText('导出世界', { exact: true }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/\.cvworld$/)
+  const { readFileSync } = await import('node:fs')
+  const buffer = readFileSync(await file.path())
+  await page.getByRole('button', { name: '返回', exact: true }).click()
+  return buffer
+}
+async function loadFile(page, buffer, migrate) {
+  await page.getByText('导入世界', { exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'test.cvworld', mimeType: 'application/octet-stream', buffer })
+  if (migrate) await page.getByRole('checkbox').check()
+  await page.getByText(migrate ? '迁移原世界' : '创建独立副本', { exact: true }).click()
+}
+async function realmBytes(page, world) {
+  return page.evaluate(async ({ id, save }) => {
+    const dir = await navigator.storage.getDirectory()
+    const handle = await dir.getFileHandle('craftverse-' + id + '-' + save.records.realm + '.dat')
+    return (await handle.getFile()).text()
+  }, world)
+}
+test('cvworld crosses origins and profiles with live edits, hotbar, entities and travel', async ({
+  page,
+  baseURL,
+  browser,
+}) => {
+  test.setTimeout(90000)
+  let url
+  page.on('worker', (worker) => {
+    if (worker.url().includes('save.worker')) url = worker.url()
+  })
+  await simulateLock(page)
+  await page.goto('./')
+  await create(page, 'Carry', '42')
+  const canvas = await enter(page, 'Carry')
+  await page.keyboard.press('9')
+  await canvas.click()
+  await page.mouse.click(640, 360, { button: 'right' })
+  await expect(canvas).toHaveAttribute('data-edits', '1')
+  await page.keyboard.press('Escape')
+  const before = await state(canvas)
+  await leave(page)
+  const world = await header(page, 'Carry')
+  const realm = probe('write', world.id, 0)
+  await publishRealm(page, url, world, realm.toString('base64'))
+  const migration = await exportFile(page, 'Carry', true)
+  const other = await browser.newPage({ locale: 'zh-CN' })
+  try {
+    await other.route('**/*', (route) =>
+      route.continue({ url: route.request().url().replace('localhost', '127.0.0.1') }),
+    )
+    await other.goto(baseURL.replace('127.0.0.1', 'localhost'))
+    await loadFile(other, migration.subarray(0, -1), true)
+    await expect(other.getByRole('alert')).toContainText('损坏')
+    await other.getByText('取消').click()
+    await expect(other.locator('li')).toHaveCount(0)
+    await loadFile(other, migration, true)
+    await expect(other.locator('li')).toContainText('Carry')
+    const restored = await header(other, 'Carry')
+    expect(restored.id).toBe(world.id)
+    const bytes = Buffer.from(await realmBytes(other, restored), 'base64')
+    expect(bytes).toEqual(realm)
+    probe('read', world.id, 0, bytes)
+    const scene = await enter(other, 'Carry')
+    await expect.poll(() => state(scene)).toEqual(before)
+    await expect(other.locator('.hotbar strong')).toHaveText('灯')
+    await leave(other)
+    await loadFile(other, migration, true)
+    await expect(other.getByRole('alert')).toContainText('目标已有')
+    await other.getByText('取消').click()
+    await expect(other.locator('li')).toHaveCount(1)
+  } finally {
+    await other.close()
+  }
+})
