@@ -100,6 +100,9 @@ pub(super) mod tests {
         {"manifest":src!("shoal/manifest.json"),"digest":"shoal","game":src!("shoal/game.json"),"files":{
         "data/workshop.json":src!("shoal/data/workshop.json"),"data/worldgen.json":src!("shoal/data/worldgen.json"),
         "data/blocks/crust.json":src!("shoal/data/blocks/crust.json"),"data/blocks/brine.json":src!("shoal/data/blocks/brine.json"),
+        "data/blocks/inverse.json":src!("shoal/data/blocks/inverse.json"),
+        "data/blocks/delay.json":src!("shoal/data/blocks/delay.json"),
+        "data/blocks/latch.json":src!("shoal/data/blocks/latch.json"),
         "data/blocks/beacon.json":src!("shoal/data/blocks/beacon.json"),
         "data/blocks/sluice.json":src!("shoal/data/blocks/sluice.json"),
         "data/blocks/strand.json":src!("shoal/data/blocks/strand.json"),

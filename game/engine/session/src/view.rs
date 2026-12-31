@@ -404,7 +404,17 @@ impl Play {
                         continue;
                     }
                     let [x, y, z] = p.at.map(|v| v as f32);
-                    if p.id == net.wire {
+                    if p.id == net.relay || p.id == net.inverter || p.id == net.lever {
+                        let [dx, _, dz] = p.end(false);
+                        let sx = (dx - p.at[0]) as f32;
+                        let sz = (dz - p.at[2]) as f32;
+                        prism(
+                            &mut parts,
+                            [x + 0.4 + 0.31 * sx, y + 1., z + 0.4 + 0.31 * sz],
+                            [0.2, 0.08, 0.2],
+                            if p.level > 0 { 0xff5522 } else { 0x66221c },
+                        );
+                    } else if p.id == net.wire {
                         let tint = if p.level == 0 { entry.rgb } else { 0xff3322 };
                         for (i, a) in flow::around(p.at).iter().enumerate().take(5).skip(1) {
                             if c.ports.iter().any(|v| v.at == *a) {

@@ -97,6 +97,9 @@ mod tests {
             "manifest":source!("manifest.json"),"game":source!("game.json"),"digest":"fixture",
             "files":{
                 "data/blocks/brine.json":source!("data/blocks/brine.json"),
+        "data/blocks/inverse.json":source!("data/blocks/inverse.json"),
+        "data/blocks/delay.json":source!("data/blocks/delay.json"),
+        "data/blocks/latch.json":source!("data/blocks/latch.json"),
         "data/blocks/beacon.json":source!("data/blocks/beacon.json"),
         "data/blocks/sluice.json":source!("data/blocks/sluice.json"),
         "data/blocks/strand.json":source!("data/blocks/strand.json"),

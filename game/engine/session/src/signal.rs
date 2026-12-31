@@ -17,6 +17,10 @@ pub(super) struct Circuit {
     pub door: StableId,
     pub lamp: StableId,
     pulse: u16,
+    pub lever: StableId,
+    pub relay: StableId,
+    pub inverter: StableId,
+    delay: u16,
 }
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
@@ -25,10 +29,30 @@ pub(super) struct Port {
     pub id: StableId,
     pub level: u8,
     until: u64,
+    pub facing: usize,
+    latched: bool,
+    pending: Option<(u16, bool)>,
+}
+impl Port {
+    pub fn end(&self, back: bool) -> Pos {
+        flow::around(self.at)[[1, 3, 2, 4][(self.facing + if back { 2 } else { 0 }) % 4]]
+    }
 }
 impl Circuit {
     pub fn ids(&self) -> impl Iterator<Item = &StableId> {
-        [&self.button, &self.wire, &self.door, &self.lamp].into_iter()
+        [
+            &self.button,
+            &self.wire,
+            &self.door,
+            &self.lamp,
+            &self.lever,
+            &self.relay,
+            &self.inverter,
+        ]
+        .into_iter()
+    }
+    fn logic(&self, id: &StableId) -> bool {
+        *id == self.relay || *id == self.inverter
     }
     pub fn thin(&self, id: &StableId) -> bool {
         *id == self.door || *id == self.button || *id == self.wire
@@ -49,7 +73,8 @@ impl Circuit {
         })
     }
     pub fn bind(&self, m: &materials::Materials, shapes: &mut Shapes) -> bool {
-        if self.ids().collect::<BTreeSet<_>>().len() != self.ids().count()
+        if !(1..=120).contains(&self.delay)
+            || self.ids().collect::<BTreeSet<_>>().len() != self.ids().count()
             || !(1..=600).contains(&self.pulse)
         {
             return false;
@@ -101,8 +126,11 @@ impl Play {
                 seen.insert(p.at)
                     && self.valid_at(id, p.at)
                     && p.level <= 15
+                    && p.facing < 4
                     && self.game.circuit.as_ref().is_some_and(|c| {
                         c.ids().any(|v| v == &p.id)
+                            && p.pending
+                                .is_none_or(|(n, _)| c.logic(&p.id) && (1..=c.delay).contains(&n))
                             && p.until <= t.tick.saturating_add(u64::from(c.pulse))
                     })
             })
@@ -159,6 +187,9 @@ impl Play {
                 id: id.clone(),
                 level: 0,
                 until: 0,
+                facing: 0,
+                latched: false,
+                pending: None,
             });
         }
         self.sim.dirty |= n != t.ports.len() || id.is_some();
@@ -166,15 +197,20 @@ impl Play {
     pub(super) fn press(&mut self, yaw: f32, pitch: f32) -> Option<()> {
         let at = self.pick(yaw, pitch)?.block.0;
         let c = self.game.circuit.as_ref()?;
-        if self.block_name(at) != Some(&c.button) {
+        let id = self.block_name(at)?.clone();
+        let t = self.sim.cycles.get_mut(&self.instance)?;
+        let p = t.ports.iter_mut().find(|p| p.at == at && p.id == id)?;
+        if id == c.button && p.until <= t.tick {
+            p.until = t.tick.checked_add(u64::from(c.pulse))?;
+        } else if id == c.lever {
+            p.latched = !p.latched;
+        } else if c.logic(&id) {
+            p.facing = (p.facing + 1) % 4;
+            p.pending = None;
+            p.latched = false;
+        } else {
             return None;
         }
-        let t = self.sim.cycles.get_mut(&self.instance)?;
-        let port = t
-            .ports
-            .iter_mut()
-            .find(|p| p.at == at && p.id == c.button && p.until <= t.tick)?;
-        port.until = t.tick.checked_add(u64::from(c.pulse))?;
         Some(())
     }
     pub(super) fn propagate(&mut self) {
@@ -192,7 +228,17 @@ impl Play {
             }
             index.insert(p.at, i);
             p.level = 0;
-            if p.id == c.button && p.until > t.tick {
+            if let Some((n, value)) = p.pending {
+                if n == 1 {
+                    p.latched = value;
+                    p.pending = None;
+                } else {
+                    p.pending = Some((n - 1, value));
+                }
+            }
+            if (p.id == c.button && p.until > t.tick)
+                || ((c.logic(&p.id) || p.id == c.lever) && p.latched)
+            {
                 p.level = 15;
                 queue.push_back(i);
             }
@@ -200,9 +246,12 @@ impl Play {
         while let Some(i) = queue.pop_front() {
             let strength = ports[i].level;
             for a in flow::around(ports[i].at) {
+                if c.logic(&ports[i].id) && a != ports[i].end(false) {
+                    continue;
+                }
                 let Some(&j) = index.get(&a) else { continue };
                 let p = &mut ports[j];
-                if p.id == c.button {
+                if p.id == c.button || p.id == c.lever || c.logic(&p.id) {
                     continue;
                 }
                 let value = strength.saturating_sub(u8::from(p.id == c.wire));
@@ -212,6 +261,25 @@ impl Play {
                         queue.push_back(j);
                     }
                 }
+            }
+        }
+        // Sample all inputs before scheduling any edge, including feedback loops.
+        for &i in index.values() {
+            let p = &ports[i];
+            if !c.logic(&p.id) || p.pending.is_some() {
+                continue;
+            }
+            let powered = index.get(&p.end(true)).is_some_and(|&j| {
+                let source = &ports[j];
+                source.level > 0
+                    && (source.id == c.wire
+                        || source.id == c.button
+                        || source.id == c.lever
+                        || (c.logic(&source.id) && source.end(false) == p.at))
+            });
+            let next = powered ^ (p.id == c.inverter);
+            if next != p.latched {
+                ports[i].pending = Some((c.delay, next));
             }
         }
         let mut edits = vec![];
@@ -376,5 +444,76 @@ mod tests {
             tick(&mut p, 1);
             check(&p, false);
         }
+    }
+}
+
+#[cfg(test)]
+mod logic_tests {
+    use super::*;
+    use flow::tests::*;
+    fn build(p: &mut Play, at: Pos, id: StableId) {
+        let i = p.materials.initial[&id];
+        put(p, at, Some(i));
+        p.track_port(Block(at), Some(p.voxel(i)));
+    }
+    #[test]
+    fn delayed_feedback_and_callback_rollback() {
+        let mut p = other();
+        while p.stream() {}
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let y = y + 8;
+        let c = p.game.circuit.as_ref().unwrap();
+        let (wire, lever, relay, lamp, inv) = (
+            c.wire.clone(),
+            c.lever.clone(),
+            c.relay.clone(),
+            c.lamp.clone(),
+            c.inverter.clone(),
+        );
+        build(&mut p, [x, y, z], lever);
+        build(&mut p, [x + 1, y, z], relay);
+        build(&mut p, [x + 2, y, z], lamp);
+        p.sim.cycles.get_mut(&p.instance).unwrap().ports[0].latched = true;
+        tick(&mut p, 4);
+        let mut p = reload(&mut p, other());
+        tick(&mut p, 2);
+        let level = |p: &Play, i: usize| p.sim.cycles[&p.instance].ports[i].level;
+        assert_eq!(level(&p, 2), 0);
+        let wasm = wat::parse_str(
+            include_str!("../../../../mod_sdk/examples/shoal/port.wat").replace(
+                "(call $brightness",
+                "(call $brightness (i32.const 15)) unreachable (call $brightness",
+            ),
+        )
+        .unwrap();
+        let package = p
+            .lock
+            .packages
+            .iter()
+            .find(|p| p.id == "shoal")
+            .unwrap()
+            .clone();
+        assert!(p.authorize_port(&Approval {
+            package: &package,
+            capabilities: &["events", "brightness"],
+            wasm: &wasm
+        }));
+        tick(&mut p, 1);
+        assert_eq!(level(&p, 2), 0);
+        assert_eq!(p.sim.cycles[&p.instance].ports[1].pending, Some((1, true)));
+        p.port_script = None;
+        tick(&mut p, 1);
+        assert_eq!(level(&p, 2), 15);
+        assert!(p.sim.cycles[&p.instance].ports[1].pending.is_none());
+        build(&mut p, [x, y, z + 5], inv);
+        for [dx, dz] in [[1, 5], [1, 6], [0, 6], [-1, 6], [-1, 5]] {
+            build(&mut p, [x + dx, y, z + dz], wire.clone());
+        }
+        tick(&mut p, 7);
+        assert_eq!(level(&p, 3), 15);
+        tick(&mut p, 6);
+        assert_eq!(level(&p, 3), 0);
+        tick(&mut p, 600);
+        assert_eq!(level(&p, 3), 0);
     }
 }

@@ -15,5 +15,8 @@
   "item_key": "Key",
   "item_strand": "Strand",
   "item_sluice": "Sluice",
-  "item_beacon": "Beacon"
+  "item_beacon": "Beacon",
+  "item_latch": "Lever",
+  "item_delay": "Repeater",
+  "item_inverse": "Inverter"
 }

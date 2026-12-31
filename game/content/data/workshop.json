@@ -197,6 +197,30 @@
           "lit": "false"
         }
       }
+    },
+    {
+      "id": "craftverse:lever",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lever",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:repeater",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:repeater",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:redstone_torch",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:redstone_torch",
+        "properties": {}
+      }
     }
   ],
   "tags": [
@@ -438,6 +462,63 @@
       },
       "output": {
         "item": "craftverse:redstone_lamp",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:lever",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:stone_button",
+            "count": 1
+          },
+          {
+            "item": "craftverse:plank",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:lever",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:repeater",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:redstone_wire",
+            "count": 2
+          },
+          {
+            "item": "craftverse:stone_button",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:repeater",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:redstone_torch",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:redstone_wire",
+            "count": 1
+          },
+          {
+            "item": "craftverse:plank",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:redstone_torch",
         "count": 1
       }
     }
@@ -832,6 +913,39 @@
             }
           }
         ]
+      },
+      {
+        "id": "craftverse:lever",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:lever",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:repeater",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:repeater",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:redstone_torch",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:redstone_torch",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -1038,6 +1152,21 @@
         "block": "craftverse:redstone_lamp",
         "ticks": 12,
         "table": "craftverse:redstone_lamp"
+      },
+      {
+        "block": "craftverse:lever",
+        "ticks": 12,
+        "table": "craftverse:lever"
+      },
+      {
+        "block": "craftverse:repeater",
+        "ticks": 12,
+        "table": "craftverse:repeater"
+      },
+      {
+        "block": "craftverse:redstone_torch",
+        "ticks": 12,
+        "table": "craftverse:redstone_torch"
       }
     ]
   },

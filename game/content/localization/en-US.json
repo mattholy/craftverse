@@ -35,5 +35,8 @@
   "item_stone_button": "Stone button",
   "item_redstone_wire": "Redstone wire",
   "item_oak_door": "Oak door",
-  "item_redstone_lamp": "Redstone lamp"
+  "item_redstone_lamp": "Redstone lamp",
+  "item_lever": "Lever",
+  "item_repeater": "Repeater",
+  "item_redstone_torch": "Inverter"
 }

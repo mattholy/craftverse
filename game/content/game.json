@@ -210,6 +210,10 @@
     "wire": "craftverse:redstone_wire",
     "door": "craftverse:oak_door",
     "lamp": "craftverse:redstone_lamp",
-    "pulse": 90
+    "pulse": 90,
+    "lever": "craftverse:lever",
+    "relay": "craftverse:repeater",
+    "inverter": "craftverse:redstone_torch",
+    "delay": 6
   }
 }

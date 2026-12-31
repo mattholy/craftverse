@@ -83,6 +83,30 @@
           "lit": "false"
         }
       }
+    },
+    {
+      "id": "shoal:latch",
+      "limit": 64,
+      "places": {
+        "id": "shoal:latch",
+        "properties": {}
+      }
+    },
+    {
+      "id": "shoal:delay",
+      "limit": 64,
+      "places": {
+        "id": "shoal:delay",
+        "properties": {}
+      }
+    },
+    {
+      "id": "shoal:inverse",
+      "limit": 64,
+      "places": {
+        "id": "shoal:inverse",
+        "properties": {}
+      }
     }
   ],
   "tags": [
@@ -259,6 +283,39 @@
             }
           }
         ]
+      },
+      {
+        "id": "shoal:latch",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:latch",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:delay",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:delay",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:inverse",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:inverse",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -295,6 +352,21 @@
         "block": "shoal:beacon",
         "ticks": 12,
         "table": "shoal:beacon"
+      },
+      {
+        "block": "shoal:latch",
+        "ticks": 12,
+        "table": "shoal:latch"
+      },
+      {
+        "block": "shoal:delay",
+        "ticks": 12,
+        "table": "shoal:delay"
+      },
+      {
+        "block": "shoal:inverse",
+        "ticks": 12,
+        "table": "shoal:inverse"
       }
     ]
   },

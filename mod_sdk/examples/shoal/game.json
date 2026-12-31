@@ -163,6 +163,10 @@
     "wire": "shoal:strand",
     "door": "shoal:sluice",
     "lamp": "shoal:beacon",
-    "pulse": 90
+    "pulse": 90,
+    "lever": "shoal:latch",
+    "relay": "shoal:delay",
+    "inverter": "shoal:inverse",
+    "delay": 6
   }
 }

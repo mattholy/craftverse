@@ -36,3 +36,5 @@ combat 需要 fauna 并声明 melee、shot（伤害）、cooldown（步）、amm
 根包 circuit 声明 button、wire、door、lamp 和 pulse（1–600 步）。R 或右键按下按钮。六面邻接输出 15，导线每段减 1，接收器不回传。按钮→两段线→门收到 13，切断后为 0。门的 half 是 lower/upper，open 是 false/true，灯 lit 是 false/true。仅已加载、玩家放置的设备参与，每维度最多 256 格。门两格原子更新，玩家在门内时推迟关闭。
 
 原生可玩宿主可用 Play::authorize_port 绑定灯所属锁定包及 events、brightness 授权。独立于浏览器 cv_abi 和旧脚本 v1，端口脚本导出不可变 i32 cv_abi=2 与 on_signal(i64 tick,i32 level)，cv2.coord(i32 axis) 返回 i64，cv2.brightness(i32) 只允许提交一次 0 或 15。目标由宿主绑定，脚本不能提交坐标。未授权时只运行数据规则。位置、维度、版本或接收器不匹配时拒绝写入。示例见 shoal/port.wat，外部安装仍未开放。
+
+circuit 的 lever 是保持开关，relay 和 inverter 分别实现延时缓冲和反相。R 切换开关或旋转端口，默认向 +X 输出，从背面输入，delay 为 1–120 步。电平变化产生一个待触发边沿，待处理时保留先到事件，反馈环每步只处理到期批次。每个端口最多 1 个事件，每维度最多 256 个，共用所在根包的信号预算。未加载时暂停。脚本回调异常丢弃整批输出，不接受脚本直接更改计时器。
