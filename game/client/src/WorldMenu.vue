@@ -25,7 +25,8 @@ async function connect() {
 }
 const skipped = ref(0)
 const creating = ref(false)
-function close(created: boolean) {
+function close(created: boolean, warning?: Message['key']) {
+  problem.value = warning ? { key: warning } : undefined
   importing.value = false
   selected.value = undefined
   creating.value = false
@@ -79,7 +80,7 @@ onUnmounted(() => {
   <WorldImport v-else-if="importing" @close="close" /><WorldTools
     v-else-if="selected"
     :world="selected"
-    @close="close(true)"
+    @close="close(true, $event)"
   />
   <div v-else class="shelf home" aria-live="polite">
     <TitleMark />

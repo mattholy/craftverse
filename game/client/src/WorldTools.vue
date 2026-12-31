@@ -4,9 +4,9 @@ import { t, failure, type Message } from './i18n'
 import { rescue, contents, references, type Dependency } from './transfer'
 import { spaceError } from './quota'
 import { history, rollback, type Revision } from './storage'
-import { relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
+import { removeWorld, relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [warning?: Message['key']] }>()
 const points = shallowRef<Revision[]>([])
 const head = shallowRef<Revision>()
 const error = ref<Message>()
@@ -78,6 +78,15 @@ async function authorize() {
   await reselect(props.world)
   emit('close')
 }
+const confirmation = ref<HTMLDialogElement>()
+async function remove() {
+  try {
+    const result = await removeWorld(props.world, head.value?.revision)
+    emit('close', result === 'incomplete' ? 'menu.cleanup' : undefined)
+  } finally {
+    confirmation.value?.close()
+  }
+}
 onMounted(() => run(refresh))
 </script>
 <template>
@@ -114,11 +123,51 @@ onMounted(() => run(refresh))
       <p role="alert" v-if="error">{{ t(error) }}</p>
       <div class="actions">
         <button data-back @click="emit('close')">{{ t('app.back') }}</button>
+        <button v-if="world.folder || head" class="quiet danger" @click="confirmation?.showModal()">
+          {{ t(world.folder ? 'menu.detach' : 'menu.delete') }}
+        </button>
       </div>
     </fieldset>
     <div class="actions" v-if="controller && head">
       <progress :aria-label="t('menu.export')" :value="progress" :max="1 + keys.length"></progress>
       <button @click="controller.abort()">{{ t('menu.cancel') }}</button>
     </div>
+    <dialog
+      ref="confirmation"
+      aria-labelledby="remove-title"
+      aria-describedby="remove-note"
+      @keydown.esc.stop
+      @cancel.prevent="!busy && confirmation?.close()"
+    >
+      <h2 id="remove-title">{{ t(world.folder ? 'menu.detach' : 'menu.delete') }}</h2>
+      <p id="remove-note">
+        {{ t(world.folder ? 'menu.detachNote' : 'menu.deleteNote', { name: world.name }) }}
+      </p>
+      <div class="actions">
+        <button autofocus data-back :disabled="busy" @click="confirmation?.close()">
+          {{ t('menu.cancel') }}
+        </button>
+        <button class="danger" :disabled="busy" @click="run(remove)">
+          {{ t(world.folder ? 'menu.confirmDetach' : 'menu.confirmDelete') }}
+        </button>
+      </div>
+    </dialog>
   </div>
 </template>
+<style scoped>
+h2,
+#remove-note {
+  overflow-wrap: anywhere;
+}
+.danger {
+  color: #ffd5ca;
+  background:
+    linear-gradient(#9b3d34d9, #6e2425e6),
+    var(--stone) 0 0 / 96px;
+}
+.danger:is(:hover, :focus-visible):enabled {
+  background:
+    linear-gradient(#c44e3ace, #902326ce),
+    var(--stone) 0 0 / 96px;
+}
+</style>

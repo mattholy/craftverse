@@ -10,7 +10,8 @@ export interface Revision {
 }
 export const empty = (): Revision => ({ revision: 0, recipe: '', records: {} })
 export const fileName = (id: string) => 'craftverse-' + id + '.json'
-export const recordName = (id: string, hash: string) => 'craftverse-' + id + '-' + hash + '.dat'
+const recordPrefix = (id: string) => 'craftverse-' + id + '-'
+export const recordName = (id: string, hash: string) => recordPrefix(id) + hash + '.dat'
 export const maxBytes = 16 * 1024 * 1024
 
 export function manifest({ id, name, seed, mode, night, peak }: World, save?: Revision) {
@@ -196,4 +197,37 @@ export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: 
     parseSave(header, world)
     await publishRevision(dir, world, current, header)
   })
+}
+
+// Called under the play, catalog and manifest locks. Include orphaned records
+// from interrupted saves, but never remove arbitrary files sharing a prefix.
+export async function deleteSave(dir: FileSystemDirectoryHandle, world: World) {
+  if (world.folder) throw new Error('cv:worldWrite')
+  const head = fileName(world.id)
+  const backup = head + '.rev-'
+  const record = recordPrefix(world.id)
+  const files = []
+  for await (const name of dir.keys()) {
+    if (
+      name === head + '.pending' ||
+      (name.startsWith(backup) && /^\d+$/.test(name.slice(backup.length))) ||
+      (name.startsWith(record) && /^[a-f0-9]{64}\.dat$/.test(name.slice(record.length)))
+    )
+      files.push(name)
+  }
+  // Remove the authoritative manifest first. If that fails, the save is intact.
+  try {
+    await dir.removeEntry(head)
+  } catch {
+    throw new Error('cv:worldWrite')
+  }
+  let incomplete = false
+  for (const name of files) {
+    try {
+      await dir.removeEntry(name)
+    } catch {
+      incomplete = true
+    }
+  }
+  return !incomplete
 }

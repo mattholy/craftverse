@@ -1,5 +1,6 @@
 import {
   digest,
+  deleteSave,
   readRecord,
   recordName,
   write,
@@ -181,35 +182,61 @@ export async function exists(dir: FileSystemDirectoryHandle, name: string) {
     throw e
   }
 }
-export async function relocate(world: World) {
-  const folder = world.folder ? undefined : await pick!({ mode: 'readwrite' })
-  const target = folder ?? (await navigator.storage.getDirectory())
+// Use the same lock order for operations that change the indexed location.
+async function exclusive<T>(world: World, operation: () => Promise<T>) {
   const lease = new AbortController()
   try {
     await occupy(world, lease.signal)
-    await navigator.locks.request(catalogLock, () =>
+    return await navigator.locks.request(catalogLock, () =>
       navigator.locks.request(fileName(world.id), async () => {
         await assertLocation(world)
-        const { dir, save } = await readWorld(world)
-        const name = fileName(world.id)
-        const expected = manifest(world, save.revision ? save : undefined)
-        const present = await exists(target, name)
-        if (present && (await read(target, name)) !== expected) throw new Error('cv:conflict')
-        for (const [key, hash] of Object.entries(save.records)) {
-          const text = await readRecord(dir, world.id, key, hash)
-          const record = recordName(world.id, hash)
-          if (!(await exists(target, record))) await write(target, record, text)
-          await readRecord(target, world.id, key, hash)
-        }
-        if ((await read(dir, name)) !== expected) throw new Error('cv:worldRead')
-        if (!present) await write(target, name, expected)
-        if ((await read(target, name)) !== expected) throw new Error('cv:worldWrite')
-        await catalog('worlds', 'readwrite', (s) => s.put({ ...world, folder }, key(world)))
+        return operation()
       }),
     )
   } finally {
     lease.abort()
   }
+}
+
+export async function removeWorld(world: World, revision?: number) {
+  if (!valid(world)) throw new Error('cv:worldRead')
+  return exclusive(world, async () => {
+    const forget = () => catalog('worlds', 'readwrite', (store) => store.delete(key(world)))
+    if (world.folder) {
+      await forget()
+      return 'removed'
+    }
+    const { dir, save } = await readWorld(world)
+    if (save.revision !== revision) throw new Error('cv:worldChanged')
+    let incomplete = !(await deleteSave(dir, world))
+    // A list refresh also rebuilds the index if IndexedDB becomes unavailable.
+    await forget().catch(() => {
+      incomplete = true
+    })
+    return incomplete ? 'incomplete' : 'removed'
+  })
+}
+
+export async function relocate(world: World) {
+  const folder = world.folder ? undefined : await pick!({ mode: 'readwrite' })
+  const target = folder ?? (await navigator.storage.getDirectory())
+  await exclusive(world, async () => {
+    const { dir, save } = await readWorld(world)
+    const name = fileName(world.id)
+    const expected = manifest(world, save.revision ? save : undefined)
+    const present = await exists(target, name)
+    if (present && (await read(target, name)) !== expected) throw new Error('cv:conflict')
+    for (const [key, hash] of Object.entries(save.records)) {
+      const text = await readRecord(dir, world.id, key, hash)
+      const record = recordName(world.id, hash)
+      if (!(await exists(target, record))) await write(target, record, text)
+      await readRecord(target, world.id, key, hash)
+    }
+    if ((await read(dir, name)) !== expected) throw new Error('cv:worldRead')
+    if (!present) await write(target, name, expected)
+    if ((await read(target, name)) !== expected) throw new Error('cv:worldWrite')
+    await catalog('worlds', 'readwrite', (s) => s.put({ ...world, folder }, key(world)))
+  })
 }
 
 // Directory handles are not a cross-origin mutex. Never edit an attached

@@ -87,7 +87,9 @@ export function useGamepad(settings: Ref<Settings>) {
     if (!pressed) return
     usingPad.value = true
     if (pressed & (4 | (1 << (1 - confirm)))) {
-      if (document.querySelector('dialog[open]')) location.hash = '/'
+      const cancel = document.querySelector<HTMLElement>('dialog[open] [data-back]')
+      if (cancel) cancel.click()
+      else if (document.querySelector('dialog[open]')) location.hash = '/'
       else if (document.querySelector('.session')) window.dispatchEvent(new Event('cv-pause'))
       else document.querySelector<HTMLElement>('[data-back]')?.click()
     } else if (!document.querySelector('.session[data-stage="playing"][data-paused="false"]')) {
