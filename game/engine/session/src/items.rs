@@ -415,36 +415,31 @@ mod tests {
 
     #[test]
     fn independent_press_runs_through_personal_actions_and_save_restore() {
-        use craftverse_engine::{
-            packs::{Active, Package},
-            registry::Source,
-        };
         let create = || {
-            let mut world = Active::default();
-            let pack = Package {
-                manifest: include_str!("../../../../mod_sdk/examples/salt-brick/manifest.json"),
-                source: "file:coast",
-                digest: "coast-v1",
-                files: &[
-                    Source {
-                        path: "data/blocks/salt_brick.json",
-                        json: include_str!(
-                            "../../../../mod_sdk/examples/salt-brick/data/blocks/salt_brick.json"
-                        ),
-                    },
-                    Source {
-                        path: "data/workshop.json",
-                        json: include_str!(
-                            "../../../../mod_sdk/examples/salt-brick/data/workshop.json"
-                        ),
-                    },
-                ],
-            };
-            world
-                .activate(&[pack], &BTreeMap::from([("coast".into(), "*".into())]))
-                .unwrap();
-            let mut p = Play::new(42, false);
-            (p.rules, p.items) = Rules::open(world.into_workshop(), "coast:starter").unwrap();
+            macro_rules! source {
+                ($path:literal) => {
+                    include_str!(concat!("../../../../mod_sdk/examples/salt-coast/", $path))
+                };
+            }
+            let selection = serde_json::json!({
+                "root":"coast",
+                "roots":{"coast":"*"},
+                "packages":[{
+                    "manifest":source!("manifest.json"),
+                    "game":source!("game.json"),
+                    "digest":"fixture",
+                    "files":{
+                        "data/blocks/brine.json":source!("data/blocks/brine.json"),
+                        "data/blocks/crust.json":source!("data/blocks/crust.json"),
+                        "data/blocks/salt_brick.json":source!("data/blocks/salt_brick.json"),
+                        "data/workshop.json":source!("data/workshop.json"),
+                        "data/worldgen.json":source!("data/worldgen.json")
+                    }
+                }]
+            });
+            let p = Play::open(42, false, false, &selection.to_string()).unwrap();
+            assert_eq!(p.instance(), "coast:inlet");
+            assert!(p.landmarks(ChunkPos(p.home.0 + 3, p.home.1)).is_empty());
             p
         };
         let mut p = create();

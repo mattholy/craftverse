@@ -9,5 +9,10 @@
     "roots": { "craftverse": "*", "bay": "*" },
     "packages": ["mod_sdk/examples/bay", "game/content"]
   },
-  "missing": { "root": "bay", "roots": { "bay": "*" }, "packages": ["mod_sdk/examples/bay"] }
+  "missing": { "root": "bay", "roots": { "bay": "*" }, "packages": ["mod_sdk/examples/bay"] },
+  "coast": {
+    "root": "coast",
+    "roots": { "coast": "*" },
+    "packages": ["mod_sdk/examples/salt-coast"]
+  }
 }

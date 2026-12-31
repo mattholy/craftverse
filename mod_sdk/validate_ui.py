@@ -33,7 +33,6 @@ def checked(path, name, limit):
 def validate(root):
     manifest = checked(root / "manifest.json", "manifest", 65536)
     owner = manifest["id"]
-    check(owner != "craftverse", "reserved")
     if manifest["type"] == "resource":
         checked(root / "ui/theme.json", "theme", 4096)
         return owner
@@ -45,19 +44,25 @@ def validate(root):
         for key, text in labels.items():
             check(re.fullmatch("[a-z][a-z0-9_]{0,47}", key), "key")
             check(isinstance(text, str) and text.strip() and len(text.encode("utf-16-le")) <= 512, "text")
-    check(locales[0].keys() == locales[1].keys(), "languages")
+    check(locales[1].keys() <= locales[0].keys(), "languages")
+    # Host-supplied UI 1 labels are not package strings or authority grants.
+    supplied = {"inventory": {"backpack", "chest", "grid", "product", "recipes"},
+                "container": {"firing", "output"}}
+    if (root / "ui/theme.json").exists():
+        checked(root / "ui/theme.json", "theme", 4096)
     seen = set()
     replaced = set()
     for panel in panels:
         name = panel["id"]
         check(name.split(":")[0] == owner and name not in seen, "namespace")
         seen.add(name)
-        check(panel["title"] in locales[0], "title")
+        available = locales[0].keys() | supplied.get(panel["target"], set())
+        check(panel["title"] in available, "title")
         target = panel["target"]
         slots = []
         for node in panel["children"]:
             if "label" in node:
-                check(node["label"] in locales[0], "label")
+                check(node["label"] in available, "label")
             if node["type"] == "button":
                 check(target != "hud", "hud")
             if node["type"] == "slots":

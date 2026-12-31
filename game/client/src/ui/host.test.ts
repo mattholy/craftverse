@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
+import { profiles } from 'virtual:cv-games'
+import { packageView, loadProfile } from '../games'
 import { createUi, type View } from './host'
 import UiPanel from './UiPanel.vue'
 
 it('detaches the previous workshop before a queued button can send another command', async () => {
-  const ui = createUi()
+  const ui = createUi(false, packageView(await loadProfile(profiles.default!)))
   const [kiln] = ui.registry.list('container')
   const send = vi.fn()
   const detach = ui.attach({
@@ -33,7 +35,7 @@ it('renders package labels as text, including fallback, and never as HTML', asyn
   const { i18n } = await import('../i18n')
   const raw = '<img src="x"> {payload}'
   const labels = localizedLabels({ welcome: raw }, {})
-  const ui = createUi()
+  const ui = createUi(false, packageView(await loadProfile(profiles.default!)))
   ui.registry.register(
     JSON.stringify({
       format: 1,

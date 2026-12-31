@@ -1,0 +1,16 @@
+{
+  "id": "coast:salt_brick",
+  "name": "海盐砖",
+  "definition": {
+    "model": "cube",
+    "color": [184, 223, 228],
+    "queue": "translucent",
+    "collision": "full",
+    "initial": { "facing": "north", "finish": "raw" },
+    "states": [
+      { "properties": { "facing": "north", "finish": "raw" }, "brightness": 0 },
+      { "properties": { "facing": "east", "finish": "raw" }, "brightness": 0 },
+      { "properties": { "facing": "east", "finish": "polished" }, "brightness": 6 }
+    ]
+  }
+}

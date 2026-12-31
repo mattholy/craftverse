@@ -381,8 +381,8 @@
     "input": "原料",
     "fuel": "燃料",
     "output": "暂无成品",
-    "full": "成品已满，烧制暂停",
+    "full": "成品已满，加工暂停",
     "collect": "取出 {item}",
-    "firing": "烧制进度 {percent}%"
+    "firing": "加工进度 {percent}%"
   }
 }

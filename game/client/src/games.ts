@@ -16,8 +16,19 @@ export interface Profile {
     theme?: string
   }[]
 }
+import { profiles, loaders } from 'virtual:cv-games'
+export async function loadProfile(entry: (typeof profiles)[string]): Promise<Profile> {
+  const packages = await Promise.all(
+    entry.packages.map(async (digest) => {
+      const pack = await loaders[digest]!()
+      if (pack.digest !== digest) throw new Error('cv:dependency')
+      return pack
+    }),
+  )
+  return { ...entry, packages }
+}
 const sessions = new WeakMap<Play, Profile>()
-export function openPlay(
+export async function openPlay(
   gpu: { Play: typeof Play },
   world: { seed: string | number; mode: string; peak?: boolean },
   save: Revision,
@@ -27,13 +38,14 @@ export function openPlay(
     : (new URLSearchParams(location.search).get('profile') ?? 'default')
   const pins = pinned(save.lock)
   const games = save.lock
-    ? Object.values(__GAMES__).filter((game) =>
-        pins.every((pin) => game.packages.some((p) => p.digest === pin.digest)),
+    ? Object.values(profiles).filter((game) =>
+        pins.every((pin) => game.packages.includes(pin.digest)),
       )
-    : Object.hasOwn(__GAMES__, name)
-      ? [__GAMES__[name]!]
+    : Object.hasOwn(profiles, name)
+      ? [profiles[name]!]
       : []
-  for (const game of games) {
+  for (const entry of games.sort((a, b) => a.packages.length - b.packages.length)) {
+    const game = await loadProfile(entry)
     const host = gpu.Play.open(
       BigInt(world.seed),
       world.mode === 'creative',
@@ -55,12 +67,16 @@ export function openPlay(
   }
   throw new Error('cv:dependency')
 }
-export function presentation(host?: Play) {
-  const profile = host ? sessions.get(host) : __GAMES__.default
+export function presentation(host: Play) {
+  return packageView(sessions.get(host), JSON.parse(host.package_lock()).packages)
+}
+export function packageView(
+  profile: Profile | undefined,
+  selected?: { id: string; digest: string }[],
+) {
   if (!profile) throw new Error('cv:dependency')
-  const pins: { id: string; digest: string }[] = host
-    ? JSON.parse(host.package_lock()).packages
-    : profile.packages.map((p) => ({ id: JSON.parse(p.manifest).id, digest: p.digest }))
+  const pins =
+    selected ?? profile.packages.map((p) => ({ id: JSON.parse(p.manifest).id, digest: p.digest }))
   const names = new Map<string, () => string>()
   const hints: Record<string, () => string> = Object.create(null)
   let raw = ''

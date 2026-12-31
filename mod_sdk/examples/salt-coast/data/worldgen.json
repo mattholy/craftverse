@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "dimensions": [
+    {
+      "id": "coast:shore",
+      "algorithm": "Terrain",
+      "bounds": [
+        -1024,
+        3072
+      ]
+    }
+  ],
+  "biomes": [
+    {
+      "id": "coast:flats",
+      "targets": [
+        "coast:shore"
+      ],
+      "habitat": "Any",
+      "weight": 1
+    }
+  ],
+  "templates": [
+    {
+      "id": "coast:lagoon",
+      "start": "coast:inlet",
+      "spawn": [
+        -2040,
+        100,
+        -1016
+      ],
+      "instances": [
+        {
+          "id": "coast:inlet",
+          "dimension": "coast:shore",
+          "salt": 0
+        }
+      ]
+    }
+  ]
+}

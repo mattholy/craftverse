@@ -29,7 +29,6 @@ export default [
     languageOptions: {
       globals: {
         ...globals.browser,
-        __GAMES__: 'readonly',
         __SHA__: 'readonly',
         __DIRTY__: 'readonly',
         __BUILD__: 'readonly',

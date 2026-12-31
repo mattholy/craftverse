@@ -1,4 +1,8 @@
-declare const __GAMES__: Record<string, import('./games').Profile>
+declare module 'virtual:cv-games' {
+  type Profile = import('./games').Profile
+  export const profiles: Record<string, Omit<Profile, 'packages'> & { packages: string[] }>
+  export const loaders: Record<string, () => Promise<Profile['packages'][number]>>
+}
 declare const __SHA__: string
 declare const __DIRTY__: boolean
 declare const __BUILD__: string

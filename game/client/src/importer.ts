@@ -42,7 +42,7 @@ export async function importWorld(file: File, migrate: boolean) {
   const target = { ...world, id: migrate ? world.id : crypto.randomUUID() }
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
-  const host = openPlay(gpu, world, save)
+  const host = await openPlay(gpu, world, save)
   async function* records(check: boolean): AsyncGenerator<[string, string]> {
     const input = reader(file)
     await input.next()

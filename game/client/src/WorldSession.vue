@@ -303,7 +303,12 @@ async function load() {
     if (signal.aborted) return next.free()
     scene = next
     scene.on_lost((detail) => fail('cv:lost:' + detail))
-    host = openPlay(gpu, props.world, storage.save)
+    host = await openPlay(gpu, props.world, storage.save)
+    if (signal.aborted) {
+      host.free()
+      host = undefined
+      return
+    }
     const pack = presentation(host)
     ui = createUi(props.settings.trail, pack)
     hud = ui.registry.list('hud')

@@ -96,7 +96,7 @@ export async function* frames(
   let transferred: string | undefined
   const gpu = await import('./generated/gpu.js')
   await gpu.default({ module_or_path: url })
-  const host = openPlay(gpu, world, save)
+  const host = await openPlay(gpu, world, save)
   const records: Record<string, string> = {}
   try {
     for (const [key, hash] of Object.entries(save.records)) {

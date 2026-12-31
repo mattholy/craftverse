@@ -1,0 +1,27 @@
+{
+  "start": "coast:starter",
+  "template": "coast:lagoon",
+  "spawn": "template",
+  "modes": [
+    "creative",
+    "survival"
+  ],
+  "actor": {
+    "half": 307,
+    "height": 1843,
+    "eye": 1659,
+    "reach": 5
+  },
+  "build": [
+    "coast:salt_brick"
+  ],
+  "layers": {
+    "top": "coast:crust",
+    "liquid": "coast:brine",
+    "fill": "coast:crust",
+    "base": "coast:crust",
+    "depth": 6,
+    "fillDepth": 1,
+    "surfaces": []
+  }
+}

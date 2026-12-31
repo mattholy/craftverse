@@ -10,8 +10,37 @@ const move = (i, j, group = 'grid') => ({
   move: { from: ['backpack', i], to: [group, j], one: true },
 })
 const bay = [move(1, 0), 'craft', move(2, 1), 'craft', { place: 'bay:brick' }]
-const cases = { bay, reverse: bay }
+const coast = [
+  { move: { from: ['backpack', 0], to: ['grid', 0], one: false } },
+  'craft',
+  { move: { from: ['grid', 0], to: ['backpack', 2], one: false } },
+  move(2, 0, 'kiln'),
+  move(2, 0, 'kiln'),
+  { ticks: 3 },
+  'collect',
+  'collect',
+  { place: 'coast:salt_brick' },
+]
+const cases = { bay, reverse: bay, coast }
 const rejected = new Set(['missing'])
+if (profiles.coast) {
+  for (const [key, overrides] of Object.entries({
+    missingTemplate: { template: 'coast:absent' },
+    undeclared: { start: 'craftverse:starter' },
+    forged: { admin: true },
+    invalidMode: { modes: ['survival'] },
+  })) {
+    const bad = structuredClone(profiles.coast)
+    const pack = bad.packages[0]
+    pack.game = JSON.stringify({ ...JSON.parse(pack.game), ...overrides })
+    if (key === 'undeclared') {
+      bad.packages.push(...profiles.default.packages)
+      bad.roots.craftverse = '*'
+    }
+    profiles[key] = bad
+    rejected.add(key)
+  }
+}
 const results = new Map()
 for (const [name, selection] of Object.entries(profiles)) {
   const actions = cases[name] ?? [
@@ -55,6 +84,12 @@ for (const [name, selection] of Object.entries(profiles)) {
     assert.deepEqual(outcomes, ['ok', 'rejected', 'ok', 'ok', 'ok'])
     assert.deepEqual(JSON.parse(play.items()).backpack[7], { item: 'bay:brick', count: 1 })
     assert.equal(JSON.parse(regions[0])[1][0][1].properties.finish, 'polished')
+  } else if (actions === coast) {
+    assert.deepEqual(outcomes, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'rejected', 'ok'])
+    assert.deepEqual(JSON.parse(play.items()).backpack[0], { item: 'coast:salt_brick', count: 2 })
+    assert.equal(play.instance(), 'coast:inlet')
+    assert.equal(JSON.parse(regions[0])[1][0][1].id, 'coast:salt_brick')
+    assert.doesNotMatch(play.package_lock() + play.items() + play.recipe(), /craftverse/)
   } else if (!cases[name]) assert.deepEqual(outcomes, ['ok', 'rejected', 'rejected'])
   results.set(name, expected)
   assert.deepEqual(

@@ -1,7 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import type { Backpack, PersonalItems } from '../checkpoint'
 import { failure, t } from '../i18n'
-import { presentation } from '../games'
+import type { presentation } from '../games'
 import { installTrail } from './trail'
 import { UiRegistry } from './registry'
 
@@ -14,10 +14,7 @@ export interface View {
   output: Stack | null
 }
 
-export function createUi(
-  trail = false,
-  pack: ReturnType<typeof presentation> | null = presentation(),
-) {
+export function createUi(trail: boolean, pack: ReturnType<typeof presentation> | null) {
   const registry = new UiRegistry()
   // Only the mounted workshop owns these values. No Play, storage handle
   // or raw command dispatcher is made available to a panel.

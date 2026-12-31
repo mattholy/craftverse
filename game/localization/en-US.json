@@ -381,8 +381,8 @@
     "input": "Input",
     "fuel": "Fuel",
     "output": "No output",
-    "full": "Output full. Firing paused.",
+    "full": "Output full. Processing paused.",
     "collect": "Collect {item}",
-    "firing": "Firing {percent}%"
+    "firing": "Processing {percent}%"
   }
 }

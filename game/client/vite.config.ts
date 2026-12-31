@@ -12,10 +12,38 @@ const version = process.env.CV_VERSION ?? 'local-dev'
 const sha = process.env.GITHUB_SHA ?? 'unknown'
 const digest = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')
 
+const games = library(resolve(import.meta.dirname, '../..'), process.env.CV_GAME_CONFIG)
+const packs = new Map(
+  Object.values(games).flatMap((game) => game.packages.map((pack) => [pack.digest, pack] as const)),
+)
+const profiles = Object.fromEntries(
+  Object.entries(games).map(([name, game]) => [
+    name,
+    { ...game, packages: game.packages.map((p) => p.digest) },
+  ]),
+)
 export default defineConfig({
   base,
   plugins: [
     vue(),
+    {
+      name: 'cv-games',
+      resolveId(id) {
+        if (id === 'virtual:cv-games' || id.startsWith('virtual:cv-pack-')) return '\0' + id
+      },
+      load(id) {
+        if (id === '\0virtual:cv-games') {
+          const loaders = Array.from(
+            packs.keys(),
+            (digest) => `"${digest}":()=>import("virtual:cv-pack-${digest}").then(m=>m.default)`,
+          )
+          return `export const profiles=${JSON.stringify(profiles)}; export const loaders={${loaders.join(',')}}`
+        }
+        const digest = /^\0virtual:cv-pack-([a-f0-9]{64})$/.exec(id)?.[1]
+        if (digest && packs.has(digest))
+          return 'export default ' + JSON.stringify(packs.get(digest))
+      },
+    },
     // Only bundled schemas are compiled, on the build host. The browser
     // receives plain validators without a compiler or dynamic code generation.
     {
@@ -56,9 +84,6 @@ export default defineConfig({
   ],
   build: { assetsInlineLimit: 0 },
   define: {
-    __GAMES__: JSON.stringify(
-      library(resolve(import.meta.dirname, '../..'), process.env.CV_GAME_CONFIG),
-    ),
     __SHA__: JSON.stringify(sha),
     __DIRTY__: process.env.CV_DIRTY === 'true',
     __BUILD__: JSON.stringify(version),
