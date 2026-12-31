@@ -1,0 +1,1 @@
+{"version":1,"requires":["shoal"],"biomes":[{"id":"dune:ridge","targets":["shoal:shore"],"habitat":"Any","weight":1,"priority":5,"paint":{"top":"dune:ripple","plant":["shoal:salt_brick",29],"ore":["shoal:salt_brick",3],"structure":"dune:spire"}}],"structures":[{"id":"dune:spire","parts":[[[0,1,0],[1,4,1],"dune:ripple"]]}]}

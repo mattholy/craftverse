@@ -36,6 +36,8 @@ pub enum Habitat {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BiomeRule {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paint: Option<Paint>,
     pub id: StableId,
     #[serde(default)]
     pub targets: BTreeSet<StableId>,
@@ -88,6 +90,8 @@ pub struct Template {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Package {
+    #[serde(default)]
+    structures: Vec<Structure>,
     version: u32,
     #[serde(default)]
     requires: BTreeSet<String>,
@@ -101,6 +105,8 @@ struct Package {
 
 #[derive(Debug, Serialize, Default)]
 pub struct Catalog {
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    structures: BTreeMap<StableId, Structure>,
     versions: BTreeMap<String, u32>,
     biomes: BTreeMap<StableId, BiomeRule>,
     dimensions: BTreeMap<StableId, DimensionType>,
@@ -166,6 +172,15 @@ impl Catalog {
             let pack = pending.remove(ns).unwrap();
             result.versions.insert(ns.to_owned(), pack.version);
             let owns = |id: &StableId| id.as_str().split_once(':').unwrap().0 == ns;
+            for s in pack.structures {
+                if !owns(&s.id)
+                    || !s.bounded()
+                    || result.structures.len() >= 128
+                    || result.structures.insert(s.id.clone(), s).is_some()
+                {
+                    return Err("invalid structure".into());
+                }
+            }
             for b in pack.biomes {
                 if !owns(&b.id)
                     || b.weight == 0
@@ -222,7 +237,8 @@ impl Catalog {
             }
         }
         for d in result.dimensions.values() {
-            if d.biomes.iter().any(|id| !result.biomes.contains_key(id))
+            if d.biomes.len() > 256
+                || d.biomes.iter().any(|id| !result.biomes.contains_key(id))
                 || (d.algorithm != Algorithm::Empty && d.biomes.is_empty())
             {
                 return Err(format!("missing biome in {}", d.id.as_str()));
@@ -263,6 +279,8 @@ impl Catalog {
     }
 }
 
+mod paint;
+pub use paint::{Paint, Structure};
 mod realm;
 pub use realm::{Dimension, Realm, Scope};
 

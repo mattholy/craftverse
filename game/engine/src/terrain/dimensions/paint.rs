@@ -1,0 +1,84 @@
+//! Stable block bindings are deliberately separate from generator classes.
+use super::*;
+use crate::registry::Registry;
+use std::num::NonZeroU16;
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Paint {
+    pub top: StableId,
+    pub plant: Option<(StableId, NonZeroU16)>,
+    pub ore: Option<(StableId, NonZeroU16)>,
+    pub structure: Option<StableId>,
+}
+impl Paint {
+    fn blocks(&self) -> impl Iterator<Item = &StableId> {
+        std::iter::once(&self.top).chain(self.plant.iter().chain(&self.ore).map(|(id, _)| id))
+    }
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Structure {
+    pub id: StableId,
+    pub parts: Vec<([i64; 3], [i64; 3], Option<StableId>)>,
+}
+impl Structure {
+    pub(super) fn bounded(&self) -> bool {
+        (1..=32).contains(&self.parts.len())
+            && self.parts.iter().all(|(o, s, _)| {
+                [3, 32, 3].into_iter().enumerate().all(|(i, r)| {
+                    (-r..=r).contains(&o[i]) && (1..=r - o[i] + i64::from(i != 1)).contains(&s[i])
+                })
+            })
+            && self
+                .parts
+                .iter()
+                .map(|(_, s, _)| s.iter().product::<i64>())
+                .sum::<i64>()
+                <= 2048
+    }
+}
+impl Catalog {
+    pub fn structure(&self, id: &StableId) -> Option<&Structure> {
+        self.structures.get(id)
+    }
+    pub fn versions(&self) -> &BTreeMap<String, u32> {
+        &self.versions
+    }
+    pub(crate) fn validate_bindings(&self, registry: &Registry) -> Result<(), String> {
+        let check = |owner: &StableId, id: &StableId| {
+            let ns = |s: &StableId| s.as_str().split_once(':').unwrap().0.to_owned();
+            let (a, b) = (ns(owner), ns(id));
+            a == b
+                || registry
+                    .manifest(&a)
+                    .is_some_and(|m| m.dependencies.contains_key(&b))
+        };
+        let block = |owner: &StableId, id: &StableId| {
+            check(owner, id)
+                && registry
+                    .block(id.as_str())
+                    .is_some_and(|b| b.definition.is_some())
+        };
+        for s in self.structures.values() {
+            if s.parts
+                .iter()
+                .filter_map(|p| p.2.as_ref())
+                .any(|id| !block(&s.id, id))
+            {
+                return Err(format!("invalid structure {}", s.id.as_str()));
+            }
+        }
+        for b in self.biomes() {
+            if let Some(p) = &b.paint
+                && (!p.blocks().all(|id| block(&b.id, id))
+                    || p.structure
+                        .as_ref()
+                        .is_some_and(|id| !check(&b.id, id) || !self.structures.contains_key(id)))
+            {
+                return Err(format!("invalid paint {}", b.id.as_str()));
+            }
+        }
+        Ok(())
+    }
+}

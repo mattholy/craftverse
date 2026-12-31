@@ -226,17 +226,20 @@ impl Play {
                 out,
             );
         }
+        let sampler = self.sampler();
         for dx in (0..SIDE).step_by(step as usize) {
             for dz in (0..SIDE).step_by(step as usize) {
                 let (x, z) = (pos.0 * SIDE + dx, pos.1 * SIDE + dz);
-                let c = self.generator.column(x + step / 2, z + step / 2);
-                let top = c.water.unwrap_or(c.height);
+                let col = self.column_data(sampler.as_ref(), x + step / 2, z + step / 2);
+                let top = i64::from(col[1]) + i64::from(col[3] >= 0);
                 low = low.min(top);
                 high = high.max(top + 1);
-                let m = if c.water.is_some() {
+                let m = if col[3] >= 0 {
+                    col[3] as usize
+                } else if col[1] > col[0] {
                     self.materials.liquid
                 } else {
-                    self.surface(c.surface)
+                    col[2] as usize
                 };
                 cuboid(
                     &mut out,

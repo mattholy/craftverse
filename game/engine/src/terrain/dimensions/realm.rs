@@ -129,3 +129,22 @@ impl Dimension<'_> {
         Ok(())
     }
 }
+
+impl Catalog {
+    /// Resolve a single, already salted view once per generation job.
+    pub fn sampler<'a>(&'a self, spec: &Instance, generator: Generator) -> Option<Dimension<'a>> {
+        let kind = self.dimension(spec.dimension.as_str())?;
+        let [min, end] = kind.bounds;
+        Some(Dimension {
+            catalog: self,
+            kind,
+            generator,
+            rules: kind.biomes.iter().map(|id| &self.biomes[id]).collect(),
+            scope: Scope {
+                world: "local:session".to_owned().try_into().ok()?,
+                instance: spec.id.clone(),
+            },
+            storage: World::new(WorldBounds::new(min, end)?),
+        })
+    }
+}

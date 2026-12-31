@@ -200,6 +200,9 @@ impl Active {
                 }
             }
         }
+        catalog
+            .validate_bindings(&registry)
+            .map_err(LoadError::World)?;
         *self = Self {
             lock,
             registry,

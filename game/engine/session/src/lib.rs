@@ -12,6 +12,7 @@ use wasm_bindgen::prelude::*;
 
 mod checkpoint;
 mod config;
+mod ecology;
 mod interaction;
 mod items;
 mod landmarks;
@@ -49,6 +50,8 @@ pub struct Play {
     bounds: craftverse_engine::WorldBounds,
     world: World,
     generator: Generator,
+    painted: bool,
+
     loaded: BTreeSet<ChunkPos>,
     dirty: BTreeSet<ChunkPos>,
     materials: materials::Materials,
@@ -140,6 +143,8 @@ impl Play {
         }
         let [min, end] = dimension.bounds;
         let bounds = craftverse_engine::WorldBounds::new(min, end)?;
+        let painted = catalog.biomes().any(|b| b.paint.is_some());
+
         let generator = Generator::new(seed ^ spec.salt);
         let (x, z) = (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
@@ -168,6 +173,7 @@ impl Play {
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         let mut host = Self {
+            painted,
             input: Default::default(),
             lock,
             registry,

@@ -72,12 +72,12 @@ impl<'a> Dimension<'a> {
         })
     }
 
-    fn ground(&self, at: Block, c: Column) -> Sample<'a> {
+    pub fn ground(&self, at: Block, c: Column) -> Sample<'a> {
         let [x, y, z] = at.0;
         let g = &self.generator;
         let mut material = g.layer(c, at);
         let cave = y <= c.height - 8 && material.is_none();
-        let water = material == Some(Material::Water);
+        let water = y > c.height && c.water.is_some_and(|top| y <= top);
         let habitat = if cave {
             Habitat::Cave
         } else if water {
@@ -98,7 +98,7 @@ impl<'a> Dimension<'a> {
             }
         } else if c.island {
             Habitat::Island
-        } else if c.surface == Material::Silt {
+        } else if c.floodplain {
             Habitat::Wetland
         } else {
             match c.climate.biome {

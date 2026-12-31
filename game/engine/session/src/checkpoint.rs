@@ -23,14 +23,18 @@ fn valid(pos: [i64; 3]) -> bool {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn recipe(&self) -> String {
-        serde_json::json!({
+        let mut recipe = serde_json::json!({
             "format":2,
             "start":self.game.start,
             "template":self.game.template,
             "instance":self.instance,
             "generator":self.generator.manifest().unwrap()
-        })
-        .to_string()
+        });
+        if self.painted {
+            recipe["worldgen"] =
+                serde_json::json!({"bindings":1,"versions":self.catalog.versions()})
+        }
+        recipe.to_string()
     }
 
     pub fn check_realm(&self, world: &str, lock: &str, bytes: &[u8]) -> bool {

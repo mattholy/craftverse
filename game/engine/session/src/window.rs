@@ -81,15 +81,11 @@ impl Play {
     }
 
     pub(super) fn columns(&self, pos: ChunkPos) -> Vec<i32> {
-        let mut data = Vec::with_capacity((SIDE * SIDE * 3) as usize);
+        let d = self.sampler();
+        let mut data = Vec::with_capacity((SIDE * SIDE * 5) as usize);
         for x in pos.0 * SIDE..(pos.0 + 1) * SIDE {
             for z in pos.1 * SIDE..(pos.1 + 1) * SIDE {
-                let c = self.generator.column(x, z);
-                data.extend([
-                    c.height as i32,
-                    c.water.unwrap_or(c.height) as i32,
-                    self.surface(c.surface) as i32,
-                ]);
+                data.extend(self.column_data(d.as_ref(), x, z));
             }
         }
         data
@@ -103,7 +99,7 @@ impl Play {
             let (Section([_, sy, _]), local) = b.split();
             sections.entry(sy).or_default().set(local, value);
         };
-        for (i, col) in columns.as_chunks::<3>().0.iter().enumerate() {
+        for (i, col) in columns.as_chunks::<5>().0.iter().enumerate() {
             let x = pos.0 * SIDE + i as i64 / SIDE;
             let z = pos.1 * SIDE + i as i64 % SIDE;
             let height = i64::from(col[0]);
@@ -111,12 +107,16 @@ impl Play {
                 let index = match height - y {
                     ..0 => self.materials.liquid,
                     0 => col[2] as usize,
+                    2 if col[4] >= 0 => col[4] as usize,
                     d if d <= self.game.layers.fill_depth => {
                         self.materials.initial[&self.game.layers.fill]
                     }
                     _ => self.materials.initial[&self.game.layers.base],
                 };
                 set(Block([x, y, z]), Some(self.voxel(index)));
+            }
+            if col[3] >= 0 {
+                set(Block([x, height + 1, z]), Some(self.voxel(col[3] as usize)));
             }
         }
         for part in self.landmarks(pos) {

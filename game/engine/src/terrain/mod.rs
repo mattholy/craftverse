@@ -63,6 +63,7 @@ pub enum Material {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Column {
+    pub floodplain: bool,
     pub marine: Option<Marine>,
     pub water: Option<i64>,
     pub seabed: Option<Seabed>,
@@ -121,7 +122,7 @@ impl Generator {
         Some(self)
     }
 
-    fn draw(&self, domain: u64, x: i64, z: i64) -> u64 {
+    pub fn draw(&self, domain: u64, x: i64, z: i64) -> u64 {
         // Keep field streams stable when only the terrain recipe changes.
         const STREAM_VERSION: u32 = 1;
         WorldSeed(self.seed ^ domain)
@@ -147,6 +148,7 @@ impl Generator {
         if coast.inland < 0.0 {
             let (height, seabed) = self.seabed(x, z, -coast.inland);
             return Column {
+                floodplain: false,
                 height,
                 marine: Some(self.marine(x, z, -height)),
                 seabed: Some(seabed),
@@ -178,6 +180,7 @@ impl Generator {
             coast.inland,
         );
         Column {
+            floodplain: bed.is_none() && bank.is_some_and(|b| b.distance <= b.plain),
             seabed: None,
             marine: None,
             shore: coast
