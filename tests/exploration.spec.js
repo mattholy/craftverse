@@ -8,7 +8,10 @@ test.use({
 })
 test('pins and explored chunks persist across reload', async ({ page }) => {
   const canvas = await start(page)
-  const defaults = Object.keys(readTiles('game/content/resources', true)).length
+  const faces = readTiles('game/content/resources')
+  const defaults = Object.keys(faces).length
+  expect(defaults).toBe(35)
+  expect(Object.values(faces).flat().every(Boolean)).toBe(true)
   await expect(canvas).toHaveAttribute('data-tiles', String(defaults))
   if (defaults >= 26) {
     await expect(page.locator('.hotbar .cube').first()).toHaveCSS('background-image', /data:image/)
@@ -37,14 +40,12 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
-  // Removing the local pack must not make the existing world unreadable.
-  await page.route('**/__cv_local_tiles.json', (route) => route.abort())
   await page.reload()
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  const shipped = Object.keys(readTiles('game/content/resources', false)).length
+  const shipped = Object.keys(readTiles('game/content/resources')).length
   await expect(canvas).toHaveAttribute('data-tiles', String(shipped))
   await open(shipped)
   await expect(page.locator('.atlas li')).toHaveText(point)

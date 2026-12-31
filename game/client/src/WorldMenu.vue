@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { failure, type Message, t } from './i18n'
+import TitleMark from './TitleMark.vue'
 import WorldImport from './WorldImport.vue'
 const importing = ref(false)
 import WorldTools from './WorldTools.vue'
@@ -80,15 +81,16 @@ onUnmounted(() => {
     :world="selected"
     @close="close(true)"
   />
-  <div v-else class="shelf" aria-live="polite">
-    <h2>{{ t('menu.worlds') }}</h2>
+  <div v-else class="shelf home" aria-live="polite">
+    <TitleMark />
+    <h2>{{ t('menu.local') }}</h2>
     <template v-if="listing === 'failed'">
       <p>{{ t('menu.readError') }}</p>
       <button @click="list">{{ t('menu.refresh') }}</button>
     </template>
     <p v-else-if="listing === 'loading'">{{ t('app.loading') }}</p>
     <p v-else-if="!worlds.length">{{ t('menu.empty') }}</p>
-    <ul v-else>
+    <ul v-else :aria-label="t('menu.worlds')">
       <li v-for="world in worlds" :key="world.id">
         <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
         <button
@@ -108,13 +110,16 @@ onUnmounted(() => {
     <p v-if="listing === 'loaded' && skipped" role="alert">
       {{ t('menu.skipped', { count: skipped }) }}
     </p>
-    <button v-if="listing === 'loaded'" @click="creating = true">{{ t('menu.new') }}</button>
-    <button v-if="listing === 'loaded'" class="quiet" @click="importing = true">
-      {{ t('menu.import') }}
-    </button>
-    <button class="quiet" v-if="pick && listing === 'loaded'" @click="connect">
-      {{ t('menu.attach') }}
-    </button>
+    <div class="start-actions">
+      <button v-if="listing === 'loaded'" @click="creating = true">{{ t('menu.new') }}</button>
+      <button v-if="listing === 'loaded'" class="quiet" @click="importing = true">
+        {{ t('menu.import') }}
+      </button>
+      <button class="quiet" v-if="pick && listing === 'loaded'" @click="connect">
+        {{ t('menu.attach') }}
+      </button>
+    </div>
+    <div class="options"><slot name="options" /></div>
     <small class="storage-warning">{{ t('menu.backupWarning') }}</small>
     <p role="alert" v-if="problem">{{ t(problem) }}</p>
     <template v-if="ready && gpu === 'missing'">
@@ -163,11 +168,11 @@ fieldset {
 .shelf input,
 .shelf select {
   font: inherit;
-  background: #0b1b2c;
+  background: #17161d;
   color: inherit;
   min-width: 0;
   padding: 8px;
-  border: 1px solid #62788a;
+  border: 1px solid #a7a3a5;
   accent-color: #ffda87;
 }
 .shelf input:not([type='checkbox']),
@@ -180,13 +185,14 @@ fieldset {
 }
 
 .shelf {
-  background: #102336ed;
+  background: #1c1a20da;
   padding: 24px;
   box-shadow: 0 5px #081829;
-  border-top: 3px solid #ffda87;
+  border: 2px solid #121018;
 }
 .shelf h2 {
-  font-size: 20px;
+  text-align: center;
+  font-size: 24px;
   margin: 0;
 }
 .shelf p {
@@ -200,5 +206,93 @@ fieldset {
   max-height: 30vh;
   overflow: auto;
   overflow-wrap: anywhere;
+}
+.shelf.home {
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.home > *:not(h1) {
+  width: min(92vw, 420px);
+  text-align: center;
+}
+.home h2 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  font-size: 21px;
+  letter-spacing: 0.12em;
+}
+.home h2::before,
+.home h2::after {
+  content: '';
+  flex: 1;
+  height: 3px;
+  background: #fff4cd;
+  box-shadow: 0 2px #1a172a99;
+}
+.home p,
+.home .storage-warning {
+  color: white;
+  text-shadow:
+    1px 2px 1px #000,
+    0 0 4px #000,
+    0 0 12px #000;
+}
+.home .storage-warning {
+  margin-top: 22px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.home .start-actions,
+.home .options {
+  display: grid;
+  gap: 9px;
+}
+.home .options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+}
+.options button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start-actions button,
+.options button {
+  font-size: 18px;
+  min-height: 48px;
+}
+.home ul {
+  max-height: 22vh;
+  background: #10111dd9;
+  border: 2px solid #0f101a;
+  scroll-padding: 6px;
+}
+.home li {
+  text-align: left;
+  padding: 12px;
+}
+.home li button {
+  padding: 9px 12px;
+}
+.home li:hover {
+  background: #fff2;
+}
+.home .actions {
+  justify-content: center;
+}
+@media (max-height: 720px) {
+  main > section:has(.home) {
+    padding-top: 4vh;
+  }
+  .home .storage-warning {
+    margin-top: 12px;
+  }
 }
 </style>

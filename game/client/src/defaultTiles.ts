@@ -1,44 +1,24 @@
 import type { Play, Scene } from './generated/gpu.js'
 import bundled from 'virtual:cv-default-tiles'
 
-async function defaults(signal: AbortSignal): Promise<typeof bundled> {
-  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
-    try {
-      const reply = await fetch(import.meta.env.BASE_URL + '__cv_local_tiles.json', {
-        signal,
-        cache: 'no-store',
-        mode: 'same-origin',
-      })
-      if (reply.ok && reply.headers.get('content-type')?.startsWith('application/json'))
-        return await reply.json()
-    } catch {
-      signal.throwIfAborted()
-    }
-  }
-  return bundled
-}
-
-async function decode(value: string) {
-  const [png, tint] = value.split('#')
-  const image = new Image()
-  image.src = 'data:image/png;base64,' + png
-  await image.decode()
+async function decode(png: string) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 16
   const ctx = canvas.getContext('2d')!
-  // Animated strips use their first square frame.
-  ctx.drawImage(image, 0, 0)
-  const frame = ctx.getImageData(0, 0, 16, 16)
-  const data = frame.data
-  if (tint) {
-    const color = parseInt(tint, 16)
-    for (let i = 0; i < data.length; i += 4) {
-      for (let j = 0; j < 3; j++)
-        data[i + j] = (data[i + j]! * ((color >> (16 - 8 * j)) & 255)) / 255
-    }
+  try {
+    if (!png) throw new Error()
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + png
+    await image.decode()
+    ctx.drawImage(image, 0, 0)
+  } catch {
+    ctx.fillStyle = '#231536'
+    ctx.fillRect(0, 0, 16, 16)
+    ctx.fillStyle = '#ff4eb4'
+    ctx.fillRect(0, 0, 8, 8)
+    ctx.fillRect(8, 8, 8, 8)
   }
-  ctx.putImageData(frame, 0, 0)
-  return { data, canvas }
+  return { data: ctx.getImageData(0, 0, 16, 16).data, canvas }
 }
 
 // Project the same three visible faces onto the hotbar's hexagonal silhouette.
@@ -58,7 +38,7 @@ function icon(side: HTMLCanvasElement, top: HTMLCanvasElement) {
 }
 
 export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortSignal) {
-  const tiles = await defaults(signal)
+  const tiles = bundled
   const cache = new Map<string, ReturnType<typeof decode>>()
   const layers = await Promise.all(
     Object.entries(tiles)

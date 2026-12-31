@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
+import type { Plugin } from 'vite'
 
 const dir = resolve(import.meta.dirname, '../content/resources')
 const key = 'virtual:cv-default-tiles'
@@ -14,7 +14,7 @@ function image(path: string) {
   return png.toString('base64')
 }
 
-export function readTiles(root: string, local: boolean) {
+export function readTiles(root: string) {
   const spec: Record<string, string | string[]> = JSON.parse(
     readFileSync(resolve(root, 'default.json'), 'utf8'),
   )
@@ -25,19 +25,11 @@ export function readTiles(root: string, local: boolean) {
     if (!namespace || !Array.isArray(faces) || faces.length !== 3) continue
     const images: string[] = []
     for (const face of faces) {
-      const match = /^([a-z0-9_]+)(#[a-f0-9]{6})?$/.exec(face)
+      const match = /^([a-z0-9_]+)$/.exec(face)
       if (!match) break
       const path = resolvePath(namespace, match[1]!)
       const owned = image(resolve(root, 'default', path))
-      if (owned) {
-        images.push(owned)
-        continue
-      }
-      // TODO(CV-09): Only the loopback middleware may read the temporary pack.
-      if (!local) break
-      const temporary = image(resolve(root, 'mc', path))
-      if (!temporary) break
-      images.push(temporary + (match[2] ?? ''))
+      images.push(owned ?? '')
     }
     if (images.length === 3) tiles[block] = images
   }
@@ -48,33 +40,15 @@ function resolvePath(namespace: string, name: string) {
   return `assets/${namespace}/textures/block/${name}.png`
 }
 
-function serve(server: ViteDevServer | PreviewServer) {
-  server.middlewares.use((req, res, next) => {
-    if (
-      req.method !== 'GET' ||
-      req.url !== server.config.base + '__cv_local_tiles.json' ||
-      !['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') ||
-      !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')
-    )
-      return next()
-    res.setHeader('Content-Type', 'application/json')
-    res.setHeader('Cache-Control', 'no-store')
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-    res.end(JSON.stringify(readTiles(dir, true)))
-  })
-}
-
 export function defaultTiles(): Plugin {
   return {
     name: 'cv-default-tiles',
-    configureServer: serve,
-    configurePreviewServer: serve,
     resolveId(id) {
       if (id === key) return '\0' + id
     },
     load(id) {
       if (id !== '\0' + key) return
-      return 'export default ' + JSON.stringify(readTiles(dir, false))
+      return 'export default ' + JSON.stringify(readTiles(dir))
     },
   }
 }

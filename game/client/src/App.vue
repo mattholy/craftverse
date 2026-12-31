@@ -138,29 +138,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
   />
   <SceneCanvas v-if="!world" />
   <main v-if="!world" :inert="panelActive || switching">
-    <header>
-      <div><i></i> {{ t('menu.local') }}</div>
-      <div class="actions">
-        <button v-if="!editing && !managing" class="quiet" @click="managing = true">
-          {{
-            active
-              ? t('identity.current', {
-                  name: active.profile.name,
-                  code: active.fingerprint.slice(0, 6),
-                })
-              : t('identity.title')
-          }}
-        </button>
-        <button v-if="!editing && !managing" class="quiet" @click="editing = true">
-          {{ t('settings.title') }}
-        </button>
-        <button class="quiet" @click="activate($event, 'inspect')">
-          {{ t('app.diagnostics') }} →
-        </button>
-      </div>
-    </header>
     <section>
-      <h1 v-if="!editing && !managing">{{ t('app.name') }}</h1>
       <IdentityPanel v-if="managing" @selected="active = $event" @close="managing = false" />
       <SettingsPanel
         v-else-if="editing"
@@ -169,9 +147,29 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         @close="editing = false"
       />
       <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive">
-        <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
-        <UiPanel v-for="item in ui.registry.list('menu')" :key="item.id" :panel="item" />
-      </WorldMenu>
+        <template #options>
+          <button class="quiet" @click="managing = true">
+            {{
+              active
+                ? t('identity.current', {
+                    name: active.profile.name,
+                    code: active.fingerprint.slice(0, 6),
+                  })
+                : t('identity.title')
+            }}
+          </button>
+          <button class="quiet" @click="editing = true">
+            {{ t('settings.title') }}
+          </button>
+        </template>
+        <template #default>
+          <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
+          <UiPanel
+            v-for="item in ui.registry.list('menu')"
+            :key="item.id"
+            :panel="item"
+          /> </template
+      ></WorldMenu>
     </section>
     <footer :title="commit" aria-live="polite" :data-state="state">
       <div class="hint">
@@ -190,6 +188,9 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         >{{ detail && t(detail) }}
         <button @click="activate($event, 'retry')">{{ t('app.retry') }}</button></template
       >
+      <button class="quiet check" @click="activate($event, 'inspect')">
+        {{ t('app.diagnostics') }}
+      </button>
     </footer>
   </main>
   <dialog
@@ -229,8 +230,9 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
   margin-bottom: 8px;
 }
 :root {
-  font-family: system-ui, sans-serif;
-  color: #fff9e7;
+  font-family: 'Trebuchet MS', 'PingFang SC', system-ui, sans-serif;
+  color: white;
+  --stone: url('./granite.png');
 }
 canvas {
   position: fixed;
@@ -244,84 +246,96 @@ main {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 5vh 7vw;
-  gap: 24px;
-  background: linear-gradient(90deg, #101b32ba, transparent 76%);
+  background: linear-gradient(#0d153210 25%, #12132047 52%, #0b14252b 80%, #080f1ccd);
+  text-shadow: 2px 2px #141425;
 }
-header,
-.actions {
+main:not(:has(.home)) {
+  background: #0b0e18ad;
+  backdrop-filter: blur(5px);
+}
+main > section {
+  margin: auto;
+  width: min(94vw, 620px);
+  padding: 4vh 0;
+}
+main > section:has(.home) {
+  width: 100%;
+  padding-top: 9vh;
+}
+footer {
+  font: bold 14px/1.5 monospace;
+  padding: 12px 20px;
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
-header {
-  justify-content: space-between;
-}
-.actions a {
-  color: #ffda87;
-}
-button.quiet {
-  background: #23374d;
-  color: #fff9e7;
-  box-shadow: 0 4px #0a1a2b;
-  padding: 10px 16px;
-}
-button.quiet:hover,
-button.quiet:focus-visible {
-  background: #34506c;
-}
-button:focus-visible,
-a:focus-visible {
-  outline: 3px solid white;
-  outline-offset: 3px;
-}
-button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-main section {
-  width: min(480px, 100%);
-}
 .hint {
-  margin-bottom: 10px;
-  color: #ffda87;
+  order: 1;
+  margin-left: auto;
 }
-header,
-footer {
-  font: bold 14px monospace;
-  letter-spacing: 0.12em;
+.check {
+  order: 2;
 }
-header i {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  background: #ffcf77;
-  box-shadow: 4px 4px #d87d59;
-  margin-right: 12px;
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
 }
-h1 {
-  font: 900 clamp(40px, 8.5vw, 108px)/1 system-ui;
-  letter-spacing: -0.065em;
-  margin: 0 0 28px;
-  text-shadow: 0 6px #412e4655;
+.actions button {
+  flex: 1 1 auto;
 }
 button {
   cursor: pointer;
-  border: none;
-  color: #242538;
-  background: #ffda87;
-  font: bold 16px system-ui;
-  box-shadow: 0 5px #c57852;
-  padding: 14px 24px;
+  border: 2px solid #171620;
+  color: white;
+  line-height: 1.25;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 10px 16px 12px;
+  text-shadow: 2px 2px #262530;
+  background:
+    linear-gradient(#fff1, #11132035),
+    var(--stone) 0 0/96px 96px,
+    #73737d;
+  image-rendering: pixelated;
+  box-shadow:
+    inset 3px 3px #fffeff66,
+    inset -3px -4px #17122580,
+    0 2px #070b1d66;
 }
-button:hover,
+button:hover:enabled,
 button:focus-visible {
-  background: #ffecbb;
+  color: #fffec1;
+  background:
+    linear-gradient(#8797deba, #525d97bf),
+    var(--stone) 0 0/96px 96px;
+  border-color: white;
 }
-main span {
-  margin-left: 42px;
+button:active:enabled {
+  box-shadow: inset 3px 4px #17122580;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #ffdc66;
+  outline-offset: 2px;
+}
+a {
+  color: #ffdf92;
+}
+@media (max-width: 640px) {
+  footer {
+    font-size: 12px;
+    justify-content: center;
+  }
+  .hint {
+    margin: 0;
+  }
 }
 dialog {
   background: #182737;

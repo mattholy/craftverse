@@ -9,7 +9,7 @@ vi.mock('node:fs', () => ({
 }))
 
 describe('default block faces', () => {
-  it('prefers each original face, excludes local files from builds and skips incomplete sets', () => {
+  it('uses only bundled originals and marks missing or broken faces for the checkerboard', () => {
     const root = resolve('fixture')
     const put = (source: string, name: string, byte: number, height = 16) => {
       const png = Buffer.alloc(34, byte)
@@ -23,7 +23,7 @@ describe('default block faces', () => {
       resolve(root, 'default.json'),
       Buffer.from(
         JSON.stringify({
-          'island:loam': ['wall', 'top#234567', 'base'],
+          'island:loam': ['wall', 'top', 'base'],
           'island:cliff': 'base',
           'island:broken': 'short',
           'island:absent': 'missing',
@@ -32,19 +32,14 @@ describe('default block faces', () => {
       ),
     )
     const base = put('default', 'base', 1)
-    const wall = put('mc', 'wall', 2)
-    const top = put('mc', 'top', 3, 128)
-    put('mc', 'short', 4, 15)
-    const cliff = { 'island:cliff': [base, base, base] }
-    expect(readTiles(root, false)).toEqual(cliff)
-    expect(readTiles(root, true)).toEqual({
-      ...cliff,
-      'island:loam': [wall, top + '#234567', base],
+    put('mc', 'wall', 2)
+    put('default', 'short', 4, 15)
+    const top = put('default', 'top', 5)
+    expect(readTiles(root)).toEqual({
+      'island:cliff': [base, base, base],
+      'island:loam': ['', top, base],
+      'island:broken': ['', '', ''],
+      'island:absent': ['', '', ''],
     })
-    const painted = put('default', 'top', 5)
-    expect(readTiles(root, true)['island:loam']).toEqual([wall, painted, base])
-    expect(readTiles(root, false)).toEqual(cliff)
-    const side = put('default', 'wall', 6)
-    expect(readTiles(root, false)['island:loam']).toEqual([side, painted, base])
   })
 })
