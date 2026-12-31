@@ -50,6 +50,7 @@ impl Play {
         self.items.revive(&self.rules, feet)?;
         self.input.cancel();
         self.actor.body = body;
+        self.explore();
         self.vertical = 0;
         self.grounded = true;
         let journal = std::mem::take(&mut self.window.journal);

@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import { shallowRef, ref } from 'vue'
+import type { Play } from './generated/gpu.js'
+import { t } from './i18n'
+
+const props = defineProps<{ host: Play }>()
+const emit = defineEmits<{ change: [] }>()
+const epoch = props.host.epoch()
+interface MapData {
+  position: number[]
+  instance: string
+  tiles: [number | null, boolean][]
+  marks: number[][]
+  visited: number
+  pinned: boolean
+}
+const view = shallowRef<MapData>()
+const full = ref(false)
+function refresh() {
+  view.value = JSON.parse(props.host.command(epoch, '"atlas"'))
+}
+function pin() {
+  full.value = props.host.command(epoch, '"pin"') !== 'ok'
+  if (!full.value) {
+    refresh()
+    emit('change')
+  }
+}
+</script>
+<template>
+  <section class="atlas">
+    <button class="quiet" :aria-expanded="!!view" @click="view ? (view = undefined) : refresh()">
+      {{ t('fieldMap.title') }}
+    </button>
+    <div v-if="view" class="sheet">
+      <div class="tiles" aria-hidden="true">
+        <span
+          v-for="([color, marked], i) in view.tiles"
+          :key="i"
+          :style="{
+            backgroundColor: color === null ? '#192f3d' : '#' + color.toString(16).padStart(6, '0'),
+          }"
+          :class="{ marked, here: i === 60 }"
+          >{{ i === 60 ? '●' : marked ? '◆' : '' }}</span
+        >
+      </div>
+      <div>
+        <strong>{{ t('fieldMap.coords', { point: view.position.join(' · ') }) }}</strong>
+        <p>{{ view.instance }} · {{ t('fieldMap.visited', { count: view.visited }) }}</p>
+        <small>{{ t('fieldMap.legend') }}</small>
+        <button class="quiet pin" @click="pin">
+          {{ t(view.pinned ? 'fieldMap.remove' : 'fieldMap.add') }}
+        </button>
+        <p v-if="full" role="alert">{{ t('fieldMap.full') }}</p>
+        <ul>
+          <li v-for="mark in view.marks" :key="mark.join()">{{ mark.join(' · ') }}</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</template>
+<style scoped>
+.sheet {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  background: #0a1e2b;
+  padding: 16px;
+  margin: 8px 0 18px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  gap: 2px;
+  width: min(253px, 75vw);
+  aspect-ratio: 1;
+  align-self: start;
+}
+.tiles span {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  line-height: 1;
+  color: white;
+  text-shadow: 0 1px 3px #09121a;
+}
+.marked {
+  outline: 2px solid #ffda87;
+}
+.here {
+  border-radius: 50%;
+  outline: 2px solid white;
+}
+.sheet p {
+  margin: 5px 0;
+}
+.pin {
+  display: block;
+  margin: 12px 0;
+}
+ul {
+  max-height: 100px;
+  overflow: auto;
+  padding-left: 20px;
+  color: #ffda87;
+}
+</style>

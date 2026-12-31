@@ -1,4 +1,13 @@
 {
+  "fieldMap": {
+    "title": "Field map",
+    "coords": "Position X · Y · Z　{point}",
+    "visited": "Chunks explored · {count}",
+    "legend": "North is up. Each tile spans 16 m. White shows your position, gold outlines mark pins.",
+    "add": "Pin my position",
+    "remove": "Remove this pin",
+    "full": "All 64 pins are in use."
+  },
   "app": {
     "name": "Craftverse",
     "lab": "ENGINE LAB",

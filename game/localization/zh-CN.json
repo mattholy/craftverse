@@ -1,4 +1,13 @@
 {
+  "fieldMap": {
+    "title": "探索地图",
+    "coords": "位置 X · Y · Z　{point}",
+    "visited": "已探索 {count} 个区块",
+    "legend": "上方为北。每格 16 米，白点是当前位置，金框是标记。",
+    "add": "标记当前位置",
+    "remove": "移除当前位置标记",
+    "full": "已达到 64 个标记上限。"
+  },
   "app": {
     "name": "Craftverse",
     "lab": "引擎实验室",

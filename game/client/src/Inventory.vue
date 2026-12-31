@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import FieldMap from './FieldMap.vue'
 import UiPanel from './ui/UiPanel.vue'
 import type { UiHost, Stack, View } from './ui/host'
 import type { Group } from './ui/registry'
@@ -115,6 +116,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
     </div>
     <small>{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
+    <FieldMap :host="host" @change="emit('change')" />
     <div class="layout">
       <UiPanel v-for="panel in panels" :key="panel.id" :panel="panel" v-slot="{ group, columns }">
         <div class="cells" :style="{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }">

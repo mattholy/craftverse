@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Body {
+    #[serde(default, skip_serializing_if = "atlas::Atlas::empty")]
+    atlas: atlas::Atlas,
     base: [i64; 3],
     offset: [i32; 3],
     flying: bool,
@@ -87,6 +89,7 @@ impl Play {
     pub fn player(&self) -> String {
         let (base, offset) = self.actor.body.origin();
         serde_json::to_string(&Body {
+            atlas: self.atlas.clone(),
             base: base.0,
             offset,
             flying: self.flying,
@@ -141,7 +144,8 @@ impl Play {
         let Ok(player) = serde_json::from_str::<Body>(data) else {
             return false;
         };
-        if !valid(player.base)
+        if !player.atlas.valid(self)
+            || !valid(player.base)
             || player.offset.iter().any(|&n| !(0..UNIT).contains(&n))
             || !(-640..=160).contains(&player.vertical)
             || (player.flying && !self.creative)
@@ -168,6 +172,8 @@ impl Play {
         };
         self.input.cancel();
         self.actor.body = body;
+        self.atlas = player.atlas;
+        self.explore();
         self.flying = player.flying;
         self.grounded = player.grounded;
         self.vertical = player.vertical;

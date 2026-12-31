@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+mod atlas;
 mod checkpoint;
 mod config;
 mod ecology;
@@ -33,6 +34,7 @@ static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1)
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    atlas: atlas::Atlas,
     game: Game,
     input: interaction::Input,
     lock: Lock,
@@ -83,6 +85,12 @@ impl Play {
     pub fn command(&mut self, epoch: u32, action: &str) -> String {
         if epoch == 0 || epoch != self.epoch {
             return "stale".into();
+        }
+        if action == r#""atlas""# {
+            return self.map_view();
+        }
+        if action == r#""pin""# {
+            return if self.pin() { "ok" } else { "rejected" }.into();
         }
         if action == r#""cancel""# {
             self.input.cancel();
@@ -174,6 +182,7 @@ impl Play {
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         let mut host = Self {
             painted,
+            atlas: Default::default(),
             input: Default::default(),
             lock,
             registry,
@@ -212,6 +221,7 @@ impl Play {
             vertical: 0,
         };
         host.stream();
+        host.explore();
         host.space()
             .overlaps(host.actor.body)
             .ok()?
@@ -382,6 +392,9 @@ impl Play {
             if next.moved[1] != self.vertical {
                 self.vertical = 0;
             }
+        }
+        if self.actor.body.origin().0 != previous.0.origin().0 {
+            self.explore();
         }
         let changed = self.metabolism(actual);
         self.rules.processor().step(&mut self.items.workshop.kiln)
