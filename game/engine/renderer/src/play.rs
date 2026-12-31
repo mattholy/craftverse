@@ -45,6 +45,7 @@ fn body(feet: Block) -> Aabb {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    rules: items::Rules,
     items: items::Items,
     light: craftverse_engine::lighting::Lighting,
     landscape: view::Landscape,
@@ -69,6 +70,22 @@ impl Play {
         Self::spawn(seed, creative, false)
     }
     pub fn spawn(seed: u64, creative: bool, peak: bool) -> Self {
+        // TODO(CV-02): The legacy browser constructor selects the default pack until
+        // the session host supplies the world selection and start profile.
+        let (catalog, start) = craftverse_content::default_workshop();
+        Self::with_workshop(seed, creative, peak, catalog, start).expect("invalid workshop start")
+    }
+}
+
+impl Play {
+    fn with_workshop(
+        seed: u64,
+        creative: bool,
+        peak: bool,
+        catalog: craftverse_engine::workshop::Workshop,
+        start: &str,
+    ) -> Option<Self> {
+        let (rules, items) = items::Rules::open(catalog, start)?;
         let generator = Generator::new(seed);
         let (x, z) = (0..128)
             .map(|i| ((i % 16 - 8) * 256 + 8, (i / 16 - 4) * 256 + 8))
@@ -91,7 +108,8 @@ impl Play {
         let mut shapes = Shapes::default();
         shapes.bind(ids[WATER], Shape::Empty);
         let mut host = Self {
-            items: items::Items::default(),
+            rules,
+            items,
             home: feet.into(),
             light: Default::default(),
             landscape: Default::default(),
@@ -113,8 +131,12 @@ impl Play {
             vertical: 0,
         };
         host.stream();
-        host
+        Some(host)
     }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
     pub fn colors(&self) -> Vec<u32> {
         PALETTE[..WATER].iter().map(|(_, rgb)| *rgb).collect()
     }
@@ -255,7 +277,7 @@ impl Play {
                 self.vertical = 0;
             }
         }
-        self.items.step()
+        self.rules.processor().step(&mut self.items.workshop.kiln)
             || previous != (self.actor.body, self.vertical, self.grounded, self.flying)
     }
 }

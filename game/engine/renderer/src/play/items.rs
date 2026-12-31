@@ -1,21 +1,51 @@
 //! Personal inventory is checkpointed with the player. UI selection never owns a stack.
 use super::*;
-use craftverse_engine::crafting::Book;
-use craftverse_engine::inventory::{Slot, Stack, deposit, transfer};
-use craftverse_engine::processing::{Machine, Process};
-use std::sync::LazyLock;
-
-// TODO(CV-02): Resolve starter items, limits and recipes from each world instead of global defaults.
-static FIRING: LazyLock<Process> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../../../content/kiln.json")).unwrap());
-
-static RECIPES: LazyLock<Book> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../../content/recipes.json")).unwrap()
-});
+use craftverse_engine::{
+    inventory::{Slot, Stack, deposit, transfer},
+    processing::{Machine, Processor},
+    workshop::Workshop as Catalog,
+};
 use serde::{Deserialize, Serialize};
 
-const LIMIT: u16 = 64;
-const BAG: usize = 18;
+pub(super) struct Rules {
+    catalog: Catalog,
+    station: StableId,
+    capacity: usize,
+}
+impl Rules {
+    pub(super) fn open(catalog: Catalog, id: &str) -> Option<(Self, Items)> {
+        let start = catalog.start(id)?;
+        let station = start.station.clone();
+        let capacity = usize::from(start.capacity.get());
+        let items = Items {
+            backpack: start.items.iter().cloned().map(Some).collect(),
+            workshop: Workshop {
+                kiln: catalog.station(station.as_str())?.create(),
+                ..Default::default()
+            },
+        };
+        Some((
+            Self {
+                catalog,
+                station,
+                capacity,
+            },
+            items,
+        ))
+    }
+    pub(super) fn processor(&self) -> Processor<'_> {
+        self.catalog.processor(self.station.as_str()).unwrap()
+    }
+}
+
+// TODO(CV-02): Only saves predating processing lack the legacy two-slot field.
+fn legacy_machine() -> Machine {
+    Machine {
+        slots: vec![None, None],
+        output: None,
+        elapsed: 0,
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,14 +62,14 @@ impl Drop {
     }
 }
 
-#[derive(Default, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Workshop {
+pub(super) struct Workshop {
     chest: [Slot; 12],
     grid: [Slot; 4],
     ground: Vec<Drop>,
-    #[serde(default)]
-    kiln: Machine,
+    #[serde(default = "legacy_machine")]
+    pub(super) kiln: Machine,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -47,14 +77,15 @@ struct Workshop {
 pub(super) struct Items {
     backpack: Vec<Slot>,
     #[serde(default)]
-    workshop: Workshop,
+    pub(super) workshop: Workshop,
 }
-impl Default for Items {
+impl Default for Workshop {
     fn default() -> Self {
         Self {
-            backpack: serde_json::from_str(include_str!("../../../../content/starter.json"))
-                .unwrap(),
-            workshop: Workshop::default(),
+            chest: Default::default(),
+            grid: Default::default(),
+            ground: vec![],
+            kiln: legacy_machine(),
         }
     }
 }
@@ -85,25 +116,21 @@ enum Action {
 }
 
 impl Items {
-    pub(super) fn step(&mut self) -> bool {
-        self.workshop.kiln.step(&FIRING, LIMIT)
-    }
-    fn valid(&self) -> bool {
-        let valid_id = |s: &Stack| s.item.as_str().split(':').all(|part| part.len() <= 64);
-        self.workshop.kiln.valid(&FIRING, LIMIT)
-            && self.backpack.len() <= 256
-            && self.backpack.iter().flatten().all(valid_id)
+    fn valid(&self, rules: &Rules) -> bool {
+        rules.processor().valid(&self.workshop.kiln)
+            && self.backpack.len() <= rules.capacity
             && self.workshop.ground.len() <= 256
             && self.workshop.ground.iter().all(|d| {
-                d.position.iter().all(|n| n.unsigned_abs() < 1 << 30) && valid_id(&d.stack)
+                d.position.iter().all(|n| n.unsigned_abs() < 1 << 30)
+                    && rules.catalog.valid(&d.stack)
             })
             && self
-                .workshop
-                .chest
+                .backpack
                 .iter()
+                .chain(&self.workshop.chest)
                 .chain(&self.workshop.grid)
                 .flatten()
-                .all(|s| valid_id(s) && s.count.get() <= LIMIT)
+                .all(|s| rules.catalog.valid(s))
     }
     fn slot(&mut self, (group, i): Address) -> Option<&mut Slot> {
         match group {
@@ -116,14 +143,16 @@ impl Items {
 
     // Mutate only the candidate. Invalid addresses, a failed exchange or a
     // partial craft output discard the entire candidate before publication.
-    fn apply(&mut self, action: Action, feet: [i64; 3]) -> Option<()> {
+    fn apply(&mut self, action: Action, feet: [i64; 3], rules: &Rules) -> Option<()> {
+        let old = self.workshop.kiln.clone();
+        let book = &rules.catalog;
         match action {
             Action::Collect => {
-                deposit(&mut self.workshop.kiln.output, &mut self.backpack, LIMIT).then_some(())?;
+                let limit = book.limit(&self.workshop.kiln.output);
+                deposit(&mut self.workshop.kiln.output, &mut self.backpack, limit).then_some(())?;
             }
             Action::Craft => {
-                RECIPES
-                    .craft(&mut self.workshop.grid, &mut self.backpack, LIMIT)
+                book.craft(&mut self.workshop.grid, &mut self.backpack)
                     .then_some(())?;
             }
             Action::Move { from, to, one } => {
@@ -131,11 +160,19 @@ impl Items {
                     return None;
                 }
                 let mut source = self.slot(from)?.take();
+                let dest = self.slot(to)?;
+                let limit = book.limit(&source);
+                // Swaps can involve two different stack limits. Both are revalidated below.
+                let limit = if matches!((&source,&*dest),(Some(a),Some(b)) if !a.matches(b)) {
+                    limit.max(book.limit(dest))
+                } else {
+                    limit
+                };
                 transfer(
                     &mut source,
-                    self.slot(to)?,
+                    dest,
                     if one { 1 } else { u16::MAX },
-                    LIMIT,
+                    limit,
                     !one,
                 )
                 .then_some(())?;
@@ -148,7 +185,8 @@ impl Items {
                 } else {
                     &mut self.backpack
                 };
-                deposit(&mut source, target, LIMIT).then_some(())?;
+                let limit = book.limit(&source);
+                deposit(&mut source, target, limit).then_some(())?;
                 *self.slot(from)? = source;
             }
             Action::Drop(from) => {
@@ -167,7 +205,8 @@ impl Items {
                     return None;
                 }
                 let mut stack = Some(d.stack.clone());
-                deposit(&mut stack, &mut self.backpack, LIMIT).then_some(())?;
+                let limit = book.limit(&stack);
+                deposit(&mut stack, &mut self.backpack, limit).then_some(())?;
                 if let Some(left) = stack {
                     self.workshop.ground[i].stack = left
                 } else {
@@ -175,11 +214,8 @@ impl Items {
                 }
             }
         }
-        let kiln = &mut self.workshop.kiln;
-        if !kiln.loaded() {
-            kiln.elapsed = 0;
-        }
-        kiln.valid(&FIRING, LIMIT).then_some(())
+        rules.processor().changed(&old, &mut self.workshop.kiln);
+        self.valid(rules).then_some(())
     }
 }
 
@@ -189,7 +225,7 @@ impl Play {
         let Ok(items) = serde_json::from_str::<Items>(json) else {
             return false;
         };
-        if !items.valid() {
+        if !items.valid(&self.rules) {
             return false;
         }
         self.items = items;
@@ -199,12 +235,13 @@ impl Play {
         serde_json::to_string(&self.items).unwrap()
     }
     pub fn kiln_progress(&self) -> u32 {
-        u32::from(self.items.workshop.kiln.elapsed) * 100 / u32::from(FIRING.ticks.get())
+        self.rules.processor().progress(&self.items.workshop.kiln)
     }
     pub fn inventory_view(&self) -> String {
         let feet = self.actor.body.origin().0.0;
         let mut view = self.items.clone();
-        view.backpack.resize(view.backpack.len().max(BAG), None);
+        view.backpack
+            .resize(view.backpack.len().max(self.rules.capacity), None);
         let nearby = view
             .workshop
             .ground
@@ -212,10 +249,10 @@ impl Play {
             .enumerate()
             .filter_map(|(i, d)| d.nearby(feet).then_some(i))
             .collect::<Vec<_>>();
-        let output = RECIPES.preview(&view.workshop.grid);
+        let output = self.rules.catalog.preview(&view.workshop.grid);
         serde_json::json!({
             "items":view,"nearby":nearby,"output":output,
-            "full":view.workshop.kiln.full(&FIRING,LIMIT),
+            "full":self.rules.processor().full(&view.workshop.kiln),
             "progress":self.kiln_progress()
         })
         .to_string()
@@ -225,8 +262,12 @@ impl Play {
             return false;
         };
         let mut next = self.items.clone();
-        next.backpack.resize(next.backpack.len().max(BAG), None);
-        if next.apply(action, self.actor.body.origin().0.0).is_none() {
+        next.backpack
+            .resize(next.backpack.len().max(self.rules.capacity), None);
+        if next
+            .apply(action, self.actor.body.origin().0.0, &self.rules)
+            .is_none()
+        {
             return false;
         }
         self.items = next;
@@ -269,10 +310,11 @@ mod tests {
     }
     #[test]
     fn fixed_shape_accepts_both_tag_members_and_rejects_wrong_layout_or_shortage() {
+        let (book, _) = craftverse_content::default_workshop();
         for wood in ["plank", "cedar"] {
             let mut grid = [stack("rock", 3), None, stack(wood, 1), None];
             let mut bag = [None];
-            assert!(RECIPES.craft(&mut grid, &mut bag, LIMIT));
+            assert!(book.craft(&mut grid, &mut bag));
             assert_eq!(bag[0].as_ref().unwrap().durability, Some(64));
             assert_eq!(grid, [stack("rock", 1), None, None, None]);
         }
@@ -283,42 +325,44 @@ mod tests {
             [stack("rock", 2), None, stack("cedar", 1), stack("soil", 1)],
         ] {
             let before = grid.clone();
-            assert!(!RECIPES.craft(&mut grid, &mut [None], LIMIT));
+            assert!(!book.craft(&mut grid, &mut [None]));
             assert_eq!(grid, before);
         }
     }
     #[test]
     fn shapeless_matches_both_orders_but_rejects_insufficient_material() {
+        let (book, _) = craftverse_content::default_workshop();
         for (a, b) in [(0, 3), (3, 0)] {
             let mut grid = [None, None, None, None];
             grid[a] = stack("soil", 1);
             grid[b] = stack("leaves", 1);
             let before = grid.clone();
             let mut bag = [None];
-            assert!(!RECIPES.craft(&mut grid, &mut bag, LIMIT));
+            assert!(!book.craft(&mut grid, &mut bag));
             assert_eq!(grid, before);
             grid[a] = stack("soil", 2);
-            assert!(RECIPES.craft(&mut grid, &mut bag, LIMIT));
+            assert!(book.craft(&mut grid, &mut bag));
             assert_eq!(bag, [stack("grass", 2)]);
             assert!(grid.iter().all(Option::is_none));
         }
     }
     #[test]
     fn output_and_returned_jar_must_both_fit() {
+        let (book, _) = craftverse_content::default_workshop();
         let mut grid = [None, stack("resin", 2), None, stack("plank", 1)];
         let before = grid.clone();
         let mut bag = [stack("lamp", 63)];
-        assert!(!RECIPES.craft(&mut grid, &mut bag, LIMIT));
+        assert!(!book.craft(&mut grid, &mut bag));
         assert_eq!(bag, [stack("lamp", 63)]);
         assert_eq!(grid, before);
         let mut bag = [None, None];
-        assert!(RECIPES.craft(&mut grid, &mut bag, LIMIT));
+        assert!(book.craft(&mut grid, &mut bag));
         assert_eq!(bag, [stack("lamp", 1), stack("jar", 1)]);
         assert_eq!(grid, [None, stack("resin", 1), None, None]);
-        assert!(!RECIPES.craft(&mut grid, &mut bag, LIMIT));
+        assert!(!book.craft(&mut grid, &mut bag));
         let mut grid = [None, None, None, stack("cedar", 1)];
         let mut full = [stack("plank", 63)];
-        assert!(!RECIPES.craft(&mut grid, &mut full, LIMIT));
+        assert!(!book.craft(&mut grid, &mut full));
         assert_eq!(full, [stack("plank", 63)]);
         assert_eq!(grid[3], stack("cedar", 1));
     }
@@ -332,7 +376,7 @@ mod tests {
         assert_eq!(p.items(), before);
         let k = &mut p.items.workshop.kiln;
         k.slots[0] = stack("soil", 3);
-        assert!(!k.step(&FIRING, LIMIT));
+        assert!(!p.rules.processor().step(k));
         k.slots[1] = stack("plank", 2);
         k.output = stack("brick", 63);
         for _ in 0..179 {
@@ -348,15 +392,15 @@ mod tests {
         assert_eq!(k.slots, [stack("soil", 2), stack("plank", 1)]);
         let full = next.items();
         for _ in 0..360 {
-            assert!(!next.items.step());
+            assert!(!next.rules.processor().step(&mut next.items.workshop.kiln));
         }
         assert_eq!(next.items(), full);
         assert!(next.inventory_action(r#""collect""#));
         assert!(!next.inventory_action(r#""collect""#));
-        assert!(next.items.step());
+        assert!(next.rules.processor().step(&mut next.items.workshop.kiln));
         assert!(next.inventory_action(r#"{"quick":["kiln",1]}"#));
         assert_eq!(next.items.workshop.kiln.elapsed, 0);
-        assert!(!next.items.step());
+        assert!(!next.rules.processor().step(&mut next.items.workshop.kiln));
         for invalid in [
             saved.replace("\"elapsed\":179", "\"elapsed\":180"),
             saved.replace("craftverse:brick", "craftverse:soil"),
@@ -364,5 +408,69 @@ mod tests {
         ] {
             assert!(!next.restore_items(&invalid));
         }
+    }
+
+    #[test]
+    fn independent_press_runs_through_personal_actions_and_save_restore() {
+        use craftverse_engine::{
+            packs::{Active, Package},
+            registry::Source,
+        };
+        let create = || {
+            let mut world = Active::default();
+            let pack = Package {
+                manifest: include_str!("../../../../../mod_sdk/examples/salt-brick/manifest.json"),
+                source: "file:coast",
+                digest: "coast-v1",
+                files: &[
+                    Source {
+                        path: "data/blocks/salt_brick.json",
+                        json: include_str!(
+                            "../../../../../mod_sdk/examples/salt-brick/data/blocks/salt_brick.json"
+                        ),
+                    },
+                    Source {
+                        path: "data/workshop.json",
+                        json: include_str!(
+                            "../../../../../mod_sdk/examples/salt-brick/data/workshop.json"
+                        ),
+                    },
+                ],
+            };
+            world
+                .activate(&[pack], &BTreeMap::from([("coast".into(), "*".into())]))
+                .unwrap();
+            Play::with_workshop(42, false, false, world.into_workshop(), "coast:starter").unwrap()
+        };
+        let mut p = create();
+        let old = p.items();
+        assert!(
+            !p.inventory_action(r#"{"move":{"from":["backpack",0],"to":["kiln",0],"one":false}}"#)
+        );
+        assert_eq!(old, p.items());
+        for _ in 0..2 {
+            assert!(p.inventory_action(
+                r#"{"move":{"from":["backpack",0],"to":["kiln",0],"one":true}}"#
+            ));
+        }
+        p.step(0., 0., 0., false, false, false);
+        let mut q = create();
+        assert!(q.restore_items(&p.items()));
+        assert_eq!(q.kiln_progress(), 33);
+        for _ in 0..2 {
+            q.step(0., 0., 0., false, false, false);
+        }
+        assert!(q.inventory_action(r#""collect""#));
+        assert!(!q.inventory_action(r#""collect""#));
+        assert!(
+            q.inventory_action(r#"{"move":{"from":["backpack",0],"to":["grid",0],"one":false}}"#)
+        );
+        assert!(q.inventory_action(r#""craft""#));
+        let bag = &q.items.backpack;
+        assert_eq!(bag[1].as_ref().unwrap().item.as_str(), "coast:salt_brick");
+        assert_eq!(bag[1].as_ref().unwrap().count.get(), 2);
+        assert_eq!(bag[0].as_ref().unwrap().item.as_str(), "coast:wrap");
+        let mut default = Play::new(42, false);
+        assert!(!default.restore_items(&q.items()));
     }
 }

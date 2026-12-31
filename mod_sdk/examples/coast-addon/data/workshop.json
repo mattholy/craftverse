@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "recipes": [
+    {
+      "id": "shore:brick",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:sand",
+            "count": 1
+          },
+          {
+            "item": "craftverse:soil",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "coast:salt_brick",
+        "count": 1
+      }
+    }
+  ],
+  "processes": [
+    {
+      "id": "shore:press_sand",
+      "station": "coast:press",
+      "inputs": [
+        {
+          "item": "craftverse:sand",
+          "count": 2
+        }
+      ],
+      "ticks": 5,
+      "output": {
+        "item": "coast:salt_brick",
+        "count": 1
+      }
+    }
+  ]
+}

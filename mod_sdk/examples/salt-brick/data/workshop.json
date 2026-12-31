@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "coast:salt",
+      "limit": 8
+    },
+    {
+      "id": "coast:salt_brick",
+      "limit": 4,
+      "places": {
+        "id": "coast:salt_brick",
+        "properties": {
+          "facing": "east",
+          "finish": "polished"
+        }
+      }
+    },
+    {
+      "id": "coast:wrap",
+      "limit": 2
+    }
+  ],
+  "tags": [
+    {
+      "id": "coast:crystals",
+      "items": [
+        "coast:salt"
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "coast:pack",
+      "pattern": {
+        "any": [
+          {
+            "tag": "coast:crystals",
+            "count": 3
+          }
+        ]
+      },
+      "output": {
+        "item": "coast:salt_brick",
+        "count": 1
+      },
+      "remainder": {
+        "item": "coast:wrap",
+        "count": 1
+      }
+    }
+  ],
+  "stations": [
+    {
+      "id": "coast:press",
+      "slots": [
+        6
+      ],
+      "output": 2
+    }
+  ],
+  "processes": [
+    {
+      "id": "coast:press_salt",
+      "station": "coast:press",
+      "inputs": [
+        {
+          "item": "coast:salt",
+          "count": 2
+        }
+      ],
+      "ticks": 3,
+      "output": {
+        "item": "coast:salt_brick",
+        "count": 1
+      }
+    }
+  ],
+  "starts": [
+    {
+      "id": "coast:starter",
+      "capacity": 6,
+      "items": [
+        {
+          "item": "coast:salt",
+          "count": 8
+        }
+      ],
+      "station": "coast:press"
+    }
+  ]
+}

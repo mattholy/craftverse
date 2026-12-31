@@ -30,6 +30,10 @@ pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
                 path: "data/worldgen.json",
                 json: OFFICIAL.1,
             },
+            craftverse_engine::registry::Source {
+                path: "data/workshop.json",
+                json: include_str!("../data/workshop.json"),
+            },
             block!("grass"),
             block!("rock"),
             block!("soil"),
@@ -43,4 +47,16 @@ pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
             block!("water"),
         ],
     }
+}
+
+/// Default selection for the prototype host. The definitions still pass through Active.
+pub fn default_workshop() -> (craftverse_engine::workshop::Workshop, &'static str) {
+    let mut active = craftverse_engine::packs::Active::default();
+    active
+        .activate(
+            &[official_package("embedded")],
+            &std::collections::BTreeMap::from([(OFFICIAL.0.into(), "*".into())]),
+        )
+        .expect("invalid built-in package");
+    (active.into_workshop(), "craftverse:starter")
 }

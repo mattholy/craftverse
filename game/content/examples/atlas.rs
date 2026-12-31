@@ -12,6 +12,8 @@ mod packs;
 #[path = "atlas/save.rs"]
 mod save;
 
+#[path = "../tests/fixtures/workshop.rs"]
+mod workshop;
 fn atlas() -> String {
     let catalog = craftverse_content::catalog();
     let make = |template| {
@@ -79,6 +81,7 @@ fn atlas() -> String {
     save::replay(&catalog, &mut output);
     packs::replay(&mut output);
     blocks::replay(&mut output);
+    workshop::replay(&mut output);
     output
 }
 

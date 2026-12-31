@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "type": "mod",
+  "id": "shore",
+  "name": "海岸联作",
+  "version": "0.1.0",
+  "dependencies": {
+    "craftverse": "*",
+    "coast": "*"
+  }
+}

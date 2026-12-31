@@ -4,6 +4,7 @@ use super::{
 };
 use crate::registry::{RegistrationError, Registry, Source, valid_name};
 use crate::terrain::dimensions::Catalog;
+use crate::workshop::Workshop;
 use crate::{
     mod_host::{Approval, Fault, PrivateState, Program, Signal},
     schedule::Sender,
@@ -19,6 +20,7 @@ pub enum LoadError {
     InvalidFile { pack: String, path: String },
     Register(RegistrationError),
     World(String),
+    Workshop { pack: String, reason: String },
 }
 
 /// The old selection stays live until a complete replacement has succeeded.
@@ -27,6 +29,7 @@ pub struct Active {
     registry: Registry,
     layers: Layers,
     catalog: Catalog,
+    workshop: Workshop,
     scripts: BTreeMap<String, Program>,
 }
 
@@ -41,6 +44,7 @@ impl Default for Active {
             registry: Registry::default(),
             layers: Layers::default(),
             catalog: Catalog::default(),
+            workshop: Workshop::default(),
             scripts: BTreeMap::new(),
         }
     }
@@ -54,6 +58,12 @@ impl Active {
         &self.registry
     }
 
+    pub fn workshop(&self) -> &Workshop {
+        &self.workshop
+    }
+    pub fn into_workshop(self) -> Workshop {
+        self.workshop
+    }
     pub fn catalog(&self) -> &Catalog {
         &self.catalog
     }
@@ -168,11 +178,23 @@ impl Active {
         }))
         .map_err(LoadError::World)?;
         let mut registry = Registry::default();
+        let mut workshop = Workshop::default();
         for (item, blocks) in plan.into_iter().zip(files) {
             if matches!(item.manifest.kind, Kind::Mod { .. }) {
+                let id = item.manifest.id.clone();
                 registry
                     .register_mod(item.manifest, item.record.source, &blocks)
                     .map_err(LoadError::Register)?;
+                if let Some(file) = item
+                    .record
+                    .files
+                    .iter()
+                    .find(|f| f.path == "data/workshop.json")
+                {
+                    workshop
+                        .append(registry.manifest(&id).unwrap(), *file, &registry)
+                        .map_err(|reason| LoadError::Workshop { pack: id, reason })?;
+                }
             }
         }
         *self = Self {
@@ -180,6 +202,7 @@ impl Active {
             registry,
             layers,
             catalog,
+            workshop,
             scripts,
         };
         Ok(())
@@ -192,7 +215,7 @@ fn validate<'a>(item: &Candidate<'a>) -> Result<Vec<Source<'a>>, LoadError> {
     let mut blocks = Vec::new();
     for &file in item.record.files {
         let allowed = match (&pack.kind, file.path) {
-            (Kind::Mod { .. }, "data/worldgen.json")
+            (Kind::Mod { .. }, "data/worldgen.json" | "data/workshop.json")
             | (Kind::Mod { .. } | Kind::Resource {}, "assets/textures.json")
             | (Kind::Mod { .. } | Kind::Modpack {}, "config.json")
             | (Kind::Shader { .. }, "effects.json") => true,

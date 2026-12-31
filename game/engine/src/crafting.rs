@@ -2,6 +2,7 @@
 use crate::{
     inventory::{Slot, Stack, deposit, take},
     registry::StableId,
+    workshop::Workshop,
 };
 use serde::Deserialize;
 use std::{collections::BTreeMap, num::NonZeroU16};
@@ -12,45 +13,78 @@ type Costs = [u16; 4];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Book {
-    tags: Tags,
-    recipes: Vec<Recipe>,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Recipe {
-    pattern: Pattern,
-    output: Stack,
-    remainder: Slot,
+pub(crate) struct Recipe {
+    pub id: StableId,
+    pub pattern: Pattern,
+    pub output: Stack,
+    pub remainder: Slot,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Pattern {
+pub(crate) enum Pattern {
     Fixed([Option<Ingredient>; 4]),
     Any(Vec<Ingredient>),
 }
 #[derive(Deserialize)]
-struct Ingredient {
-    #[serde(flatten)]
-    kind: Kind,
-    count: NonZeroU16,
+#[serde(untagged, deny_unknown_fields)]
+pub(crate) enum Ingredient {
+    Item { item: StableId, count: NonZeroU16 },
+    Tag { tag: StableId, count: NonZeroU16 },
 }
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Kind {
-    Item(StableId),
-    Tag(StableId),
+impl Ingredient {
+    pub fn count(&self) -> u16 {
+        match self {
+            Self::Item { count, .. } | Self::Tag { count, .. } => count.get(),
+        }
+    }
+    pub fn reference(&self) -> &StableId {
+        match self {
+            Self::Item { item, .. } => item,
+            Self::Tag { tag, .. } => tag,
+        }
+    }
+    pub fn members<'a>(&'a self, tags: &'a Tags) -> &'a [StableId] {
+        match self {
+            Self::Item { item, .. } => std::slice::from_ref(item),
+            Self::Tag { tag, .. } => tags.get(tag).map_or(&[], Vec::as_slice),
+        }
+    }
+    pub fn intersects(&self, other: &Self, tags: &Tags) -> bool {
+        self.members(tags)
+            .iter()
+            .any(|id| other.members(tags).contains(id))
+    }
+    pub fn accepts(&self, stack: &Stack, tags: &Tags) -> bool {
+        stack.count.get() >= self.count() && self.members(tags).contains(&stack.item)
+    }
 }
 
-impl Ingredient {
-    fn accepts(&self, stack: &Stack, tags: &Tags) -> bool {
-        stack.count >= self.count
-            && match &self.kind {
-                Kind::Item(id) => id == &stack.item,
-                Kind::Tag(id) => tags
-                    .get(id)
-                    .is_some_and(|values| values.contains(&stack.item)),
+// Minimum counts have already been checked against each member's stack limit.
+// Overlap reduces to finding a common item in every jointly occupied slot.
+fn pair(left: &[Ingredient], right: &[&Ingredient], used: u8, tags: &Tags) -> bool {
+    let Some((head, tail)) = left.split_first() else {
+        return true;
+    };
+    right.iter().enumerate().any(|(i, r)| {
+        used & (1 << i) == 0 && head.intersects(r, tags) && pair(tail, right, used | (1 << i), tags)
+    })
+}
+impl Pattern {
+    pub fn overlaps(&self, other: &Self, tags: &Tags) -> bool {
+        match (self, other) {
+            (Self::Fixed(a), Self::Fixed(b)) => a.iter().zip(b).all(|(a, b)| match (a, b) {
+                (None, None) => true,
+                (Some(i), Some(j)) => i.intersects(j, tags),
+                _ => false,
+            }),
+            (Self::Any(a), Self::Any(b)) => {
+                a.len() == b.len() && pair(a, &b.iter().collect::<Vec<_>>(), 0, tags)
             }
+            (Self::Any(a), Self::Fixed(b)) | (Self::Fixed(b), Self::Any(a)) => {
+                let needs: Vec<_> = b.iter().flatten().collect();
+                a.len() == needs.len() && pair(a, &needs, 0, tags)
+            }
+        }
     }
 }
 
@@ -65,7 +99,7 @@ fn assign(needs: &[Ingredient], grid: &Grid, tags: &Tags, costs: Costs) -> Optio
             return None;
         }
         let mut next = costs;
-        next[i] = head.count.get();
+        next[i] = head.count();
         assign(tail, grid, tags, next)
     })
 }
@@ -85,7 +119,7 @@ impl Pattern {
                     match (&shape[i], &grid[i]) {
                         (None, None) => (),
                         (Some(need), Some(stack)) if need.accepts(stack, tags) => {
-                            costs[i] = need.count.get()
+                            costs[i] = need.count()
                         }
                         _ => return None,
                     }
@@ -96,8 +130,11 @@ impl Pattern {
     }
 }
 
-impl Book {
+impl Workshop {
     fn find(&self, grid: &Grid) -> Option<(&Recipe, Costs)> {
+        if !grid.iter().flatten().all(|s| self.valid(s)) {
+            return None;
+        }
         self.recipes
             .iter()
             .find_map(|r| Some((r, r.pattern.costs(grid, &self.tags)?)))
@@ -107,13 +144,17 @@ impl Book {
     }
     /// Recheck the live grid and reserve space for every product before
     /// consuming any input, including when only the remainder would overflow.
-    pub fn craft(&self, grid: &mut Grid, bag: &mut [Slot], limit: u16) -> bool {
+    pub fn craft(&self, grid: &mut Grid, bag: &mut [Slot]) -> bool {
         let Some((recipe, costs)) = self.find(grid) else {
             return false;
         };
+        if !bag.iter().flatten().all(|s| self.valid(s)) {
+            return false;
+        }
         let mut next = bag.to_vec();
         for product in std::iter::once(&recipe.output).chain(&recipe.remainder) {
             let mut result = Some(product.clone());
+            let limit = self.limit(&result);
             deposit(&mut result, &mut next, limit);
             if result.is_some() {
                 return false;
@@ -134,20 +175,15 @@ mod tests {
     use super::*;
     #[test]
     fn overlapping_tags_can_be_reassigned_but_slots_cannot_be_reused() {
-        let book: Book = serde_json::from_str(
-            r#"{
-          "tags":{"a:wood":["a:log","a:board"]},
-          "recipes":[{"pattern":{"any":[{"tag":"a:wood","count":1},{"item":"a:log","count":1}]},
-          "output":{"item":"a:box","count":1}}]
-        }"#,
+        let tags: Tags = serde_json::from_str(r#"{"a:wood":["a:log","a:board"]}"#).unwrap();
+        let pattern: Pattern = serde_json::from_str(
+            r#"{"any":[{"tag":"a:wood","count":1},{"item":"a:log","count":1}]}"#,
         )
         .unwrap();
         let mut grid: Grid =
             serde_json::from_str(r#"[{"item":"a:log","count":2},null,null,null]"#).unwrap();
-        assert!(book.preview(&grid).is_none());
+        assert!(pattern.costs(&grid, &tags).is_none());
         grid[3] = serde_json::from_str(r#"{"item":"a:board","count":1}"#).unwrap();
-        assert!(book.craft(&mut grid, &mut [None], 64));
-        assert_eq!(grid[0].as_ref().unwrap().count.get(), 1);
-        assert!(grid[3].is_none());
+        assert_eq!(pattern.costs(&grid, &tags), Some([1, 0, 0, 1]));
     }
 }

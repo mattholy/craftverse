@@ -81,7 +81,15 @@ assert.deepEqual(mods.native, [
 const atlas = await replay('craftverse-content', 'atlas')
 assert.deepEqual(atlas.native, atlas.wasm)
 const [spawn, ...injections] = atlas.native.slice(99, 99 + 1 + 136)
-const blockStates = atlas.native.slice(99 + 1 + 136)
+const blockStates = atlas.native.slice(99 + 1 + 136, -1)
+const [workshop, bag, machine] = atlas.native.at(-1)
+assert.equal(workshop, 'workshop')
+assert.deepEqual(
+  JSON.parse(bag).map((s) => s.count),
+  [4, 2],
+)
+assert.equal(JSON.parse(machine).output.count, 2)
+console.log('Native and WASM agree on independent crafting, remainder and restored press')
 assert.equal(blockStates.length, 64)
 assert(blockStates.every(([tag]) => tag === 'block'))
 const salt = blockStates.filter((row) => JSON.parse(row[2]).id === 'coast:salt_brick')

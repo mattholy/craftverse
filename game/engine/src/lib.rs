@@ -70,4 +70,5 @@ pub mod streaming;
 pub mod terrain;
 pub mod texture;
 pub mod wire;
+pub mod workshop;
 pub mod world;

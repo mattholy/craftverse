@@ -1,0 +1,269 @@
+//! World-local data. Only Active publishes a fully checked set of definitions.
+use crate::{
+    crafting::{Ingredient, Pattern, Recipe},
+    inventory::{Slot, Stack},
+    processing::{Process, Station},
+    registry::{Manifest, Registry, Source, StableId, StateRef},
+};
+use serde::Deserialize;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroU16,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Item {
+    pub id: StableId,
+    pub limit: NonZeroU16,
+    pub durability: Option<NonZeroU16>,
+    pub places: Option<StateRef>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tag {
+    id: StableId,
+    items: Vec<StableId>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Start {
+    pub id: StableId,
+    pub capacity: NonZeroU16,
+    pub items: Vec<Stack>,
+    pub station: StableId,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Data {
+    format: u8,
+    #[serde(default)]
+    items: Vec<Item>,
+    #[serde(default)]
+    tags: Vec<Tag>,
+    #[serde(default)]
+    recipes: Vec<Recipe>,
+    #[serde(default)]
+    stations: Vec<Station>,
+    #[serde(default)]
+    processes: Vec<Process>,
+    #[serde(default)]
+    starts: Vec<Start>,
+}
+
+#[derive(Default)]
+pub struct Workshop {
+    items: BTreeMap<StableId, Item>,
+    pub(crate) tags: BTreeMap<StableId, Vec<StableId>>,
+    pub(crate) recipes: Vec<Recipe>,
+    stations: BTreeMap<StableId, Station>,
+    starts: BTreeMap<StableId, Start>,
+}
+
+fn owner(id: &StableId) -> &str {
+    id.as_str().split_once(':').unwrap().0
+}
+fn visible(pack: &Manifest, id: &StableId) -> bool {
+    owner(id) == pack.id || pack.dependencies.contains_key(owner(id))
+}
+fn require(ok: bool, reason: &str, id: &StableId) -> Result<(), String> {
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("{reason}: {}", id.as_str()))
+    }
+}
+
+impl Workshop {
+    pub fn item(&self, id: &str) -> Option<&Item> {
+        self.items.get(id)
+    }
+    pub fn station(&self, id: &str) -> Option<&Station> {
+        self.stations.get(id)
+    }
+    pub fn start(&self, id: &str) -> Option<&Start> {
+        self.starts.get(id)
+    }
+    pub fn valid(&self, stack: &Stack) -> bool {
+        self.items.get(&stack.item).is_some_and(|item| {
+            stack.count <= item.limit
+                && match (stack.durability, item.durability) {
+                    (None, None) => true,
+                    (Some(n), Some(max)) => n > 0 && n <= max.get(),
+                    _ => false,
+                }
+        })
+    }
+    pub fn limit(&self, slot: &Slot) -> u16 {
+        slot.as_ref()
+            .and_then(|s| self.items.get(&s.item))
+            .map_or(0, |d| d.limit.get())
+    }
+
+    fn product(&self, pack: &Manifest, stack: &Stack) -> Result<(), String> {
+        require(
+            visible(pack, &stack.item) && self.valid(stack),
+            "invalid stack",
+            &stack.item,
+        )
+    }
+    fn ingredient(&self, pack: &Manifest, need: &Ingredient, capacity: u16) -> Result<(), String> {
+        let reference = need.reference();
+        let ids = need.members(&self.tags);
+        require(
+            visible(pack, reference)
+                && !ids.is_empty()
+                && need.count() <= capacity
+                && ids.iter().all(|id| {
+                    self.items
+                        .get(id)
+                        .is_some_and(|i| need.count() <= i.limit.get())
+                }),
+            "invalid ingredient",
+            reference,
+        )
+    }
+
+    /// Each call only mutates the private candidate being prepared by the loader.
+    pub(crate) fn append(
+        &mut self,
+        pack: &Manifest,
+        file: Source<'_>,
+        registry: &Registry,
+    ) -> Result<(), String> {
+        let data: Data = file.parse().map_err(|e| e.to_string())?;
+        if data.format != 1 {
+            return Err("unknown workshop format".into());
+        }
+        let own = |id: &StableId| {
+            require(
+                owner(id) == pack.id && id.as_str().split(':').all(|p| p.len() <= 64),
+                "invalid owner or id",
+                id,
+            )
+        };
+        for item in data.items {
+            own(&item.id)?;
+            require(
+                !self.items.contains_key(&item.id)
+                    && (item.durability.is_none() || item.limit.get() == 1),
+                "invalid item",
+                &item.id,
+            )?;
+            if let Some(place) = &item.places {
+                require(
+                    visible(pack, &place.id)
+                        && registry
+                            .block(place.id.as_str())
+                            .and_then(|b| b.definition.as_ref())
+                            .is_some_and(|d| d.states().contains_key(&place.properties)),
+                    "invalid placement",
+                    &item.id,
+                )?;
+            }
+            self.items.insert(item.id.clone(), item);
+        }
+        for tag in data.tags {
+            own(&tag.id)?;
+            let mut seen = BTreeSet::new();
+            require(
+                !self.tags.contains_key(&tag.id)
+                    && !tag.items.is_empty()
+                    && tag.items.iter().all(|id| {
+                        visible(pack, id) && self.items.contains_key(id) && seen.insert(id)
+                    }),
+                "invalid tag",
+                &tag.id,
+            )?;
+            self.tags.insert(tag.id, tag.items);
+        }
+        for recipe in data.recipes {
+            own(&recipe.id)?;
+            let needs: Vec<_> = match &recipe.pattern {
+                Pattern::Fixed(rows) => rows.iter().flatten().collect(),
+                Pattern::Any(rows) => rows.iter().collect(),
+            };
+            require((1..=4).contains(&needs.len()), "invalid grid", &recipe.id)?;
+            for need in needs {
+                self.ingredient(pack, need, u16::MAX)?;
+            }
+            self.product(pack, &recipe.output)?;
+            if let Some(stack) = &recipe.remainder {
+                self.product(pack, stack)?;
+            }
+            require(
+                !self.recipes.iter().any(|old| {
+                    old.id == recipe.id || old.pattern.overlaps(&recipe.pattern, &self.tags)
+                }),
+                "duplicate or ambiguous recipe",
+                &recipe.id,
+            )?;
+            self.recipes.push(recipe);
+        }
+        for station in data.stations {
+            own(&station.id)?;
+            require(
+                !self.stations.contains_key(&station.id) && (1..=4).contains(&station.slots.len()),
+                "invalid station",
+                &station.id,
+            )?;
+            self.stations.insert(station.id.clone(), station);
+        }
+        let mut ids = BTreeSet::new();
+        for rule in data.processes {
+            own(&rule.id)?;
+            require(
+                ids.insert(rule.id.clone()) && visible(pack, &rule.station),
+                "invalid process",
+                &rule.id,
+            )?;
+            let station = self
+                .stations
+                .get(&rule.station)
+                .ok_or_else(|| format!("unknown station: {}", rule.station.as_str()))?;
+            require(
+                rule.inputs.len() == station.slots.len() && rule.output.count <= station.output,
+                "invalid capacity",
+                &rule.id,
+            )?;
+            self.product(pack, &rule.output)?;
+            for (need, cap) in rule.inputs.iter().zip(&station.slots) {
+                self.ingredient(pack, need, cap.get())?;
+            }
+            require(
+                !station.rules.iter().any(|old| {
+                    old.inputs
+                        .iter()
+                        .zip(&rule.inputs)
+                        .all(|(a, b)| a.intersects(b, &self.tags))
+                }),
+                "ambiguous process",
+                &rule.id,
+            )?;
+            self.stations
+                .get_mut(&rule.station)
+                .unwrap()
+                .rules
+                .push(rule);
+        }
+        for start in data.starts {
+            own(&start.id)?;
+            require(
+                !self.starts.contains_key(&start.id)
+                    && start.capacity.get() <= 256
+                    && start.items.len() <= usize::from(start.capacity.get())
+                    && visible(pack, &start.station)
+                    && self.stations.contains_key(&start.station),
+                "invalid start",
+                &start.id,
+            )?;
+            for stack in &start.items {
+                self.product(pack, stack)?;
+            }
+            self.starts.insert(start.id.clone(), start);
+        }
+        Ok(())
+    }
+}

@@ -170,6 +170,7 @@ name = "craftverse-renderer"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "craftverse-content",
  "craftverse-engine",
  "js-sys",
  "serde",
