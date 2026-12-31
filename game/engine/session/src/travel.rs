@@ -8,12 +8,16 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub(super) struct Request {
     pub travel: StableId,
+    #[serde(default)]
+    pub entry: bool,
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Journey {
     pub active: Option<StableId>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    gates: BTreeSet<StableId>,
     stops: BTreeMap<StableId, ([i64; 3], [i32; 3], bool)>,
     ticks: BTreeMap<StableId, u64>,
 }
@@ -22,10 +26,14 @@ impl Journey {
         self.active.is_none() && self.ticks.is_empty() && self.stops.is_empty()
     }
     pub fn valid(&self, p: &Play) -> bool {
-        self.active
+        self.gates
             .iter()
-            .chain(self.ticks.keys())
-            .all(|id| p.game.travel.contains(id))
+            .all(|id| p.game.gate.is_some() && self.stops.contains_key(id))
+            && self
+                .active
+                .iter()
+                .chain(self.ticks.keys())
+                .all(|id| p.game.travel.contains(id))
             && self.stops.iter().all(|(id, (xyz, offset, flight))| {
                 (!flight || p.creative)
                     && p.game.travel.contains(id)
@@ -137,7 +145,33 @@ impl Play {
         }
         flight || (supported && offset[1] == 0)
     }
-    pub(super) fn travel(&mut self, id: StableId) -> Option<()> {
+    fn is_gate(&self, v: Option<Voxel>) -> bool {
+        v.is_some_and(|v| {
+            Some(&self.materials.entries[v.id.index() as usize].state.id) == self.game.gate.as_ref()
+        })
+    }
+    fn support(feet: Block) -> Block {
+        let [x, y, z] = feet.0;
+        Block([x, y - 1, z])
+    }
+    pub(super) fn on_gate(&self) -> bool {
+        self.grounded
+            && !self.flying
+            && self.is_gate(
+                self.world
+                    .get(Self::support(self.actor.body.origin().0))
+                    .ok()
+                    .flatten(),
+            )
+    }
+    fn gate_exists(&self, feet: Block) -> bool {
+        let block = Self::support(feet);
+        let pos = block.into();
+        let (s, l) = block.split();
+        let sections = self.sections_at(pos, &self.columns(pos), self.deep_at(feet));
+        self.is_gate(sections.get(&s.0[1]).and_then(|s| s.get(l)))
+    }
+    pub(super) fn travel(&mut self, id: StableId, entry: bool) -> Option<()> {
         if self.dead() || self.instance == id || !self.game.travel.contains(&id) {
             return None;
         }
@@ -148,9 +182,18 @@ impl Play {
             bounds: self.bounds,
             entry: self.spawn_point,
         };
-        let last = self.journey.stops.get(&id).copied();
+        let gated = self.on_gate();
+        let last = if entry {
+            None
+        } else {
+            self.journey.stops.get(&id).copied()
+        };
         let preferred = last.map_or(target.entry, |(xyz, _, _)| Block(xyz));
         self.change_instance(target);
+        if !entry && self.journey.gates.contains(&id) && !self.gate_exists(preferred) {
+            self.change_instance(old);
+            return None;
+        }
         let landing = last
             .and_then(|(xyz, off, flight)| {
                 let a = &self.game.actor;
@@ -166,6 +209,11 @@ impl Play {
             return None;
         };
         let (base, off) = self.actor.body.origin();
+        if gated {
+            self.journey.gates.insert(old.id.clone());
+        } else {
+            self.journey.gates.remove(&old.id);
+        }
         self.journey
             .stops
             .insert(old.id, (base.0, off, self.flying));
@@ -247,4 +295,40 @@ mod tests {
         assert_eq!((p.player(), p.items(), p.pressure()), saved);
         assert!(p.pick(0., -0.6).is_some());
     }
+}
+
+#[test]
+fn missing_return_gate_requires_explicit_entry_and_invalidates_old_intent() {
+    let mut p = Play::new(42, true);
+    assert!(p.bind_world("local:gate"));
+    let [x, y, z] = p.spawn_point.0;
+    let gate = Block([x, y - 1, z]);
+    let voxel = p.voxel(p.materials.initial[p.game.gate.as_ref().unwrap()]);
+    p.window
+        .journal
+        .entry(gate.into())
+        .or_default()
+        .insert(gate, Some(voxel));
+    p.rebuild();
+    assert!(p.on_gate());
+    let intent = p.request_edit(0., -0.6, false, "craftverse:grass").unwrap();
+    let sky = r#"{"travel":"craftverse:beyond"}"#;
+    assert_eq!(p.command(p.epoch(), sky), "ok");
+    assert_eq!(p.commit_edit(&intent), "stale");
+    let mut q = Play::new(42, true);
+    assert!(q.restore_player(&p.player()));
+    assert!(q.restore_items(&p.items()));
+    let before = (q.items(), q.player());
+    // Another player removed the gate after departure.
+    assert_eq!(
+        q.command(q.epoch(), r#"{"travel":"craftverse:home"}"#),
+        "rejected"
+    );
+    assert_eq!((q.items(), q.player()), before);
+    assert_eq!(
+        q.command(q.epoch(), r#"{"travel":"craftverse:home","entry":true}"#),
+        "ok"
+    );
+    assert_eq!(q.instance, q.start_id);
+    assert_eq!(q.items(), p.items());
 }

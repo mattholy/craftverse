@@ -203,6 +203,10 @@ impl Play {
             .and_then(|s| s.stamina.as_ref())
             .is_some_and(|s| self.items.workshop.life.as_ref().unwrap().values[&s.id].value == 0)
     }
+    pub(super) fn in_void(&self) -> bool {
+        self.instance != self.start_id
+            && self.actor.body.origin().0.0[1] <= self.bounds.heights().start + 1
+    }
     pub(super) fn submerged(&self, height: i32) -> bool {
         let (block, off) = self.actor.body.origin();
         let point = Block(std::array::from_fn(|i| {
@@ -218,6 +222,19 @@ impl Play {
     pub(super) fn metabolism(&mut self, delta: [i32; 3]) -> bool {
         if self.rules.life.is_none() {
             return false;
+        }
+        if self.in_void() {
+            let life = self.rules.life.as_ref().unwrap();
+            self.items
+                .workshop
+                .life
+                .as_mut()
+                .unwrap()
+                .values
+                .get_mut(&life.health)
+                .unwrap()
+                .value = 0;
+            return true;
         }
         let wet = self.submerged(0);
         let submerged = self.submerged(self.actor.eye_height);

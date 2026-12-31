@@ -52,6 +52,8 @@ pub(super) struct Game {
     pub template: StableId,
     #[serde(default)]
     pub travel: Vec<StableId>,
+    #[serde(rename = "returnGate")]
+    pub gate: Option<StableId>,
     pub spawn: String,
     pub modes: Vec<String>,
     pub actor: BodySpec,

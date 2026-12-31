@@ -46,24 +46,36 @@ impl Play {
 
     pub(super) fn respawn(&mut self) -> Option<()> {
         self.dead().then_some(())?;
-        let rule = &self.rules.life.as_ref()?.respawn;
-        let spawn = self.safe_spawn(rule.offset)?;
+        let offset = self.rules.life.as_ref()?.respawn.offset;
+        let lost = self.in_void();
+        let mut feet = self.actor.body.origin().0.0;
+        let spawn = if let Some(at) = self.safe_spawn(offset) {
+            at
+        } else {
+            if self.instance == self.start_id {
+                return None;
+            }
+            let old = self.destination(&self.instance)?;
+            self.change_instance(self.destination(&self.start_id)?);
+            let Some(at) = self.safe_spawn(offset) else {
+                self.change_instance(old);
+                return None;
+            };
+            self.journey.active = Some(self.start_id.clone());
+            feet = at.0;
+            at
+        };
         let body = self.game.actor.body(spawn)?;
-        let feet = self.actor.body.origin().0.0;
         self.items.revive(
             &self.rules,
-            feet,
+            if lost { spawn.0 } else { feet },
             (self.instance != self.start_id).then_some(&self.instance),
         )?;
-        self.input.cancel();
         self.actor.body = body;
-        self.explore();
         self.vertical = 0;
         self.grounded = true;
-        let journal = std::mem::take(&mut self.window.journal);
-        self.clear_window();
-        self.window.journal = journal;
-        self.stream();
+        self.flying = false;
+        self.rebuild();
         Some(())
     }
 }
@@ -181,4 +193,38 @@ mod tests {
         assert!(!p.submerged(0));
         assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
     }
+}
+
+#[test]
+fn island_void_death_reloads_and_recovers_stacks_only_once() {
+    let mut p = Play::new(42, false);
+    p.items.backpack = serde_json::from_str(r#"[{"item":"craftverse:rock","count":3}]"#).unwrap();
+    let sky = r#"{"travel":"craftverse:beyond"}"#;
+    assert_eq!(p.command(p.epoch(), sky), "ok");
+    let bottom = p.bounds.heights().start;
+    p.actor.body = p.game.actor.body(Block([374, bottom + 3, 0])).unwrap();
+    p.rebuild();
+    for _ in 0..60 {
+        p.step(0., 0., 0., false, false, false);
+    }
+    assert!(p.dead());
+    assert_eq!(
+        p.command(p.epoch(), r#"{"travel":"craftverse:home"}"#),
+        "rejected"
+    );
+    let mut q = Play::new(42, false);
+    assert!(q.restore_player(&p.player()));
+    assert!(q.restore_items(&p.items()));
+    assert!(q.respawn().is_some());
+    assert!(q.respawn().is_none());
+    assert_eq!(q.instance(), "craftverse:beyond");
+    assert_eq!(
+        q.command(q.epoch(), r#"{"travel":"craftverse:below"}"#),
+        "ok"
+    );
+    assert!(!q.inventory_action(r#"{"pickup":0}"#));
+    assert_eq!(q.command(q.epoch(), sky), "ok");
+    assert!(q.inventory_action(r#"{"pickup":0}"#));
+    assert!(!q.inventory_action(r#"{"pickup":0}"#));
+    assert_eq!(q.items.backpack[0].as_ref().unwrap().count.get(), 3);
 }

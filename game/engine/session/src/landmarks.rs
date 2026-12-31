@@ -19,6 +19,7 @@ impl Game {
         let l = &self.layers;
         [&l.top, &l.base, &l.fill, &l.liquid]
             .into_iter()
+            .chain(&self.gate)
             .chain(l.surfaces.iter().map(|(_, id)| id))
             .chain(
                 self.landmarks

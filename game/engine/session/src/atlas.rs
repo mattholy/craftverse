@@ -84,7 +84,7 @@ impl Play {
             .filter(|(id, _)| id == &self.instance)
             .map(|(_, point)| point)
             .collect::<Vec<_>>();
-        serde_json::json!({"travel":self.game.travel,"ticks":self.journey.elapsed(&self.instance),"position":here.0,"instance":self.instance,"tiles":tiles,"marks":marks,
+        serde_json::json!({"gate":self.on_gate(),"travel":self.game.travel,"ticks":self.journey.elapsed(&self.instance),"position":here.0,"instance":self.instance,"tiles":tiles,"marks":marks,
             "visited":self.atlas.seen.iter().filter(|(id,_,_)|id==&self.instance).count(),
             "pinned":self.atlas.marks.contains(&(self.instance.clone(),here.0))})
         .to_string()

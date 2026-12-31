@@ -96,7 +96,7 @@ impl Play {
             return "stale".into();
         }
         if let Ok(request) = serde_json::from_str::<travel::Request>(action) {
-            return if self.travel(request.travel).is_some() {
+            return if self.travel(request.travel, request.entry).is_some() {
                 "ok"
             } else {
                 "rejected"

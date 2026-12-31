@@ -15,14 +15,20 @@ impl<'a> Dimension<'a> {
         (floor, variation)
     }
 
-    pub(super) fn cavern(&self, at: Block) -> Sample<'a> {
-        let [x, y, z] = at.0;
-        let (floor, variation) = self.cavern_floor(x, z);
-        let level = self.kind.lava_level.unwrap();
+    /// Bottom of solid roof, and optional top of a ten-block shelf.
+    pub fn ceiling(&self, x: i64, z: i64) -> Option<(i64, Option<i64>)> {
+        let level = self.kind.lava_level?;
         let g = &self.generator;
         let roof = self.kind.bounds[1] - 12 - (g.field(603, x, z, 160) * 46.0) as i64;
         let shelf = level + 155 + (g.field(604, x, z, 112) * 18.0) as i64;
         let bridge = g.field(605, x, z, 175) > 0.52;
+        Some((roof, bridge.then_some(shelf)))
+    }
+    pub(super) fn cavern(&self, at: Block) -> Sample<'a> {
+        let [x, y, z] = at.0;
+        let (floor, variation) = self.cavern_floor(x, z);
+        let level = self.kind.lava_level.unwrap();
+        let (roof, shelf) = self.ceiling(x, z).unwrap();
         let e = Environment {
             habitat: Habitat::Cavern,
             temperature: 650 + variation / 3,
@@ -32,9 +38,9 @@ impl<'a> Dimension<'a> {
             variation,
         };
         let biome = self.select(at, e);
-        let material = if y == floor || (bridge && y == shelf) {
+        let material = if y == floor || shelf == Some(y) {
             Some(biome.and_then(|b| b.surface).unwrap_or(Material::Basalt))
-        } else if y >= roof || y < floor || (bridge && (shelf - 9..shelf).contains(&y)) {
+        } else if y >= roof || y < floor || shelf.is_some_and(|s| (s - 9..s).contains(&y)) {
             Some(Material::Basalt)
         } else if y <= level {
             Some(Material::Lava)

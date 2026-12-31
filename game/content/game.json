@@ -1,6 +1,7 @@
 {
   "start": "craftverse:starter",
   "template": "craftverse:standard",
+  "returnGate": "craftverse:lamp",
   "travel": ["craftverse:home", "craftverse:below", "craftverse:beyond"],
   "spawn": "land",
   "modes": ["creative", "survival"],

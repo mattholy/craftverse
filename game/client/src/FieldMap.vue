@@ -7,6 +7,7 @@ const props = defineProps<{ host: Play; label: (id: string) => string }>()
 const emit = defineEmits<{ change: [] }>()
 const epoch = props.host.epoch()
 interface MapData {
+  gate: boolean
   travel: string[]
   ticks: number
   position: number[]
@@ -17,9 +18,10 @@ interface MapData {
   pinned: boolean
 }
 const view = shallowRef<MapData>()
-const refused = ref(false)
-function travel(id: string) {
-  refused.value = props.host.command(epoch, JSON.stringify({ travel: id })) !== 'ok'
+const refused = ref<string>()
+function travel(id: string, entry = false) {
+  refused.value =
+    props.host.command(epoch, JSON.stringify({ travel: id, entry })) !== 'ok' ? id : undefined
   if (!refused.value) {
     full.value = false
     refresh()
@@ -69,7 +71,13 @@ function pin() {
           >
             {{ t('fieldMap.travel', { name: label(id) }) }}
           </button>
-          <p v-if="refused" role="alert">{{ t('fieldMap.refused') }}</p>
+          <p v-if="view.gate">{{ t('fieldMap.gate') }}</p>
+          <p v-if="refused" role="alert">
+            {{ t('fieldMap.refused') }}
+            <button class="quiet" @click="travel(refused, true)">
+              {{ t('fieldMap.entry', { name: label(refused) }) }}
+            </button>
+          </p>
         </template>
         <small>{{ t('fieldMap.legend') }}</small>
         <button class="quiet pin" @click="pin">
@@ -96,6 +104,7 @@ function pin() {
 }
 .tiles {
   display: grid;
+  grid-template-rows: repeat(11, 1fr);
   grid-template-columns: repeat(11, 1fr);
   gap: 2px;
   width: min(253px, 75vw);

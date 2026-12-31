@@ -1,5 +1,7 @@
 {
   "fieldMap": {
+    "gate": "当前站在返回门上",
+    "entry": "改用{name}初始入口",
     "travel": "前往{name}",
     "elapsed": "本区活动时间 {seconds} 秒",
     "refused": "找不到安全落点，已留在原地。",

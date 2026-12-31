@@ -24,6 +24,7 @@
     "fillDepth": 1,
     "surfaces": []
   },
+  "returnGate": "shoal:salt_brick",
   "travel": [
     "shoal:inlet",
     "shoal:clouds"

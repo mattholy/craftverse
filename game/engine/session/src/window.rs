@@ -109,7 +109,11 @@ impl Play {
         columns: &[i32],
         deep: Option<i64>,
     ) -> BTreeMap<i64, SectionData> {
-        let sampler = deep.and_then(|_| self.sampler());
+        let sampler = if deep.is_some() || self.instance != self.start_id {
+            self.sampler()
+        } else {
+            None
+        };
         let mut sections = BTreeMap::<i64, SectionData>::new();
         let mut set = |b: Block, value: Cell| {
             if !self.bounds.contains(b) {
@@ -137,6 +141,17 @@ impl Play {
                     _ => self.materials.initial[&self.game.layers.base],
                 };
                 set(Block([x, y, z]), Some(self.voxel(index)));
+            }
+            if let Some((roof, shelf)) = sampler.as_ref().and_then(|d| d.ceiling(x, z)) {
+                let rock = Some(self.voxel(self.materials.initial[&self.game.layers.base]));
+                for y in roof..self.bounds.heights().end {
+                    set(Block([x, y, z]), rock)
+                }
+                if let Some(top) = shelf {
+                    for y in top - 9..=top {
+                        set(Block([x, y, z]), rock)
+                    }
+                }
             }
             if let (Some(mid), Some(d)) = (deep, &sampler) {
                 // Stream a bounded underground band. The same world-space

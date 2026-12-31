@@ -1,5 +1,7 @@
 {
   "fieldMap": {
+    "gate": "Standing on a return gate",
+    "entry": "Use the entrance to {name}",
     "travel": "Travel to {name}",
     "elapsed": "Active time here · {seconds} s",
     "refused": "No safe landing. You stayed in place.",
