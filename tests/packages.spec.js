@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { simulateLock } from './play-helpers.js'
+import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 
 test.skip(!process.env.CV_GAME_CONFIG, 'Requires the host profiles from tests/fixtures/games.json')
 test.use({
@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function enter(page, name, invalid = false) {
-  await page.locator('li').filter({ hasText: name }).getByText('进入').click()
+  await selectWorld(page, name)
+  await page.getByText('进入', { exact: true }).click()
   if (invalid) {
     await expect(page.getByRole('alert')).toBeVisible()
     return
@@ -25,6 +26,7 @@ async function enter(page, name, invalid = false) {
 }
 async function create(page, profile, invalid = false) {
   await page.goto('./?profile=' + profile)
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('世界名称').fill(profile)
   await page.getByLabel('种子').fill('42')
@@ -33,7 +35,7 @@ async function create(page, profile, invalid = false) {
 }
 async function leave(page) {
   await page.getByRole('button', { name: /返回主菜单/ }).click()
-  await expect(page.getByText('新建世界')).toBeVisible()
+  await expect(page.getByText('单人游戏')).toBeVisible()
 }
 async function saved(page, name) {
   return page.evaluate(async (name) => {
@@ -202,6 +204,7 @@ test('standalone coast builds, presses and reopens without the default game', as
 
 test('shoal gathers with a tiered chisel, crafts and restores wear', async ({ page }) => {
   await page.goto('./?profile=shoal')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('世界名称').fill('shoal')
   await page.getByLabel('种子').fill('42')
@@ -289,18 +292,19 @@ test('local action grants reject conflicts, rebind mouse, keyboard and pad and r
   const open = async () => {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '设置', exact: true }).click()
+    await page.getByText('键鼠与手柄').click()
   }
   const key = page.getByLabel('海岸背包 · 键鼠')
   const pad = page.getByLabel('海岸背包 · 手柄')
-  const save = page.getByRole('button', { name: '保存', exact: true })
+  const done = page.getByRole('button', { name: '完成', exact: true })
   const resume = async () => {
-    await save.click()
+    await done.click()
+    await done.click()
     await page.keyboard.press('Escape')
   }
   const inventory = page.locator('.inventory')
   await open()
   await key.selectOption('KeyW')
-  await save.click()
   await expect(page.getByRole('alert')).toContainText('冲突')
   await key.selectOption('KeyK')
   await pad.selectOption('11')

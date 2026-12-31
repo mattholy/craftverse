@@ -1,4 +1,5 @@
 import { createI18n } from 'vue-i18n'
+import { preferences } from './settings'
 import zh from '../../localization/zh-CN.json'
 import en from '../../localization/en-US.json'
 
@@ -34,9 +35,14 @@ export const i18n = createI18n({
 })
 
 export function syncLocale() {
-  const locale = selectLocale(
-    navigator.languages?.length ? navigator.languages : [navigator.language || ''],
-  )
+  applyLocale(preferences().language)
+}
+
+export function applyLocale(language: ReturnType<typeof preferences>['language']) {
+  const locale =
+    language !== 'auto'
+      ? language
+      : selectLocale(navigator.languages?.length ? navigator.languages : [navigator.language || ''])
   i18n.global.locale.value = locale
   document.documentElement.lang = locale
   document.title = t('app.name')

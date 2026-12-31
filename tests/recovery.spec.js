@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { start, simulateLock } from './play-helpers.js'
+import { start, simulateLock, selectWorld } from './play-helpers.js'
 test.use({
   serviceWorkers: 'block',
   launchOptions: process.env.CV_EDGE
@@ -66,6 +66,7 @@ test('no persistence and quota denial still allow emergency export, retry and ro
   await button(page, '重试保存').click()
   await expect(page.locator('[data-save]')).toHaveText('已保存')
   await close(page)
+  await selectWorld(page)
   await button(page, '管理').click()
   await button(page, '恢复到版本 1').click()
   await expect(page.locator('.shelf')).toContainText('当前存档版本 3')
@@ -85,6 +86,7 @@ test('bad destination digest cannot replace the edited OPFS source', async ({ pa
   await expect(canvas).toHaveAttribute('data-edits', '1')
   await page.keyboard.press('Escape')
   await close(page)
+  await selectWorld(page)
   await expect(button(page, '管理')).toBeVisible()
   const original = await head(page)
   await page.evaluate(async () => {
@@ -142,9 +144,11 @@ prototype.createWritable=async function(...args){
     const next = await context.newPage()
     await next.goto('./')
     expect(await head(next)).toBe(original)
+    await selectWorld(next)
     await button(next, '进入').click()
     await expect(next.locator('.hotbar [aria-current=true]')).toHaveText('8', { timeout: 15000 })
     await close(next)
+    await selectWorld(next)
     await expect(button(next, '管理')).toBeVisible()
   })
 }

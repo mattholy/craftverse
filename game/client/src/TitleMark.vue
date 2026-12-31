@@ -43,21 +43,30 @@ const letters = [...'CRAFTVERSE'].map((c) => glyphs[c as keyof typeof glyphs])
       <use href="#type" fill="url(#ivory)" />
       <use href="#type" fill="url(#chips)" />
     </svg>
+    <span>{{ t('menu.splash') }}</span>
   </h1>
 </template>
 <style scoped>
 h1 {
-  width: min(93%, 65vw, 81vh, 790px);
-  margin: 0 auto clamp(18px, 5vh, 60px);
-  filter: drop-shadow(0 7px 0 #15142244);
+  width: min(70%, calc(258 * var(--unit)), 59dvh);
+  margin: 0 auto;
+  position: relative;
+  padding-top: calc(5dvh / var(--scale));
+  height: calc(28dvh / var(--scale));
+  min-height: calc(72 * var(--unit));
+}
+span {
+  position: absolute;
+  top: calc(5dvh / var(--scale) + min(10dvh, 39 * var(--unit), 11vw));
+  right: 0;
+  transform: translate(30%, -50%) rotate(-19deg);
+  color: #ffff55;
+  text-shadow: 2px 2px #3f3f15;
+  font: bold clamp(14px, 3vw, calc(12 * var(--unit))) monospace;
+  white-space: nowrap;
 }
 svg {
   display: block;
   width: 100%;
-}
-@media (max-width: 700px) {
-  h1 {
-    width: 94%;
-  }
 }
 </style>

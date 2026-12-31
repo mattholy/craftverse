@@ -12,10 +12,11 @@ test.describe('English browser preferences', () => {
     await page.goto('./')
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
     await expect(page.locator('footer')).toContainText('Ready')
+    await page.getByText('Options…').click()
     await page.getByRole('button', { name: /System check/ }).click()
     await expect(page.getByTestId('transport')).toHaveText(/API|streams|datagrams|restricted/)
     await expect(page.getByRole('dialog')).not.toContainText(/\p{Script=Han}/u)
-    await page.getByRole('link', { name: /Terrain lab/ }).click()
+    await page.goto('./#/terrain')
     await expect(page.getByRole('dialog').locator('canvas')).toHaveAccessibleName(
       /Live ridge elevation samples for seed 42/,
     )
@@ -62,6 +63,7 @@ test.describe('unsupported browser language', () => {
   test('defaults to Simplified Chinese', async ({ page }) => {
     await page.goto('./')
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+    await page.getByText('选项…').click()
     await expect(page.getByRole('button', { name: /环境检测/ })).toBeVisible()
     await expect(page.locator('footer')).toContainText('已就绪')
   })

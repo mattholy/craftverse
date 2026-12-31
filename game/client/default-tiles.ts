@@ -27,7 +27,7 @@ function write(file: string, data: string | Buffer) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, data)
 }
-const guiPath = (name: string) => (/^(gui|item)\//.test(name) ? name : 'gui/sprites/' + name)
+const guiPath = (name: string) => (/^(gui|item|misc)\//.test(name) ? name : 'gui/sprites/' + name)
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 // Only this local preparation step knows about the source pack. Never decode or encode PNGs here.

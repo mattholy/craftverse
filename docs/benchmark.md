@@ -7,7 +7,7 @@ CV_EDGE=1 CV_COMPARE=1 pnpm exec playwright test tests/benchmark.spec.js --worke
 pnpm exec playwright test tests/benchmark.spec.js --workers=1
 ```
 
-第一条在 macOS 上请求 Edge 与 Metal，第二条用 Chromium 与 SwiftShader。测试读取实际创建设备的 WebGPU 适配器信息，后端和预期不符时失败。每个用例单独打开页面，等待队列完成，输出原始 JSON 和截图至 `dist/benchmark/{hardware,software}/`。手动观察用 `pnpm dev`，在环境检测里进入山谷基准。
+第一条在 macOS 上请求 Edge 与 Metal，第二条用 Chromium 与 SwiftShader。测试读取实际创建设备的 WebGPU 适配器信息，后端和预期不符时失败。每个用例单独打开页面，等待队列完成，输出原始 JSON 和截图至 `dist/benchmark/{hardware,software}/`。手动观察用 `pnpm dev`，打开同一站点的 `#/benchmark` 进入山谷基准。
 
 ## 回放与口径
 

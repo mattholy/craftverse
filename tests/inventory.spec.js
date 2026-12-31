@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { start } from './play-helpers.js'
+import { start, openWorldList, selectWorld } from './play-helpers.js'
 
 test.use({
   launchOptions: {
@@ -12,6 +12,7 @@ async function reenter(page, catalog = false) {
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
+  await selectWorld(page)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
@@ -202,6 +203,7 @@ test('optional processor pauses with inventory, resumes saved work and persists 
 }) => {
   test.setTimeout(60000)
   await page.goto('./?profile=p10')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByText('创建', { exact: true }).click()
   await page.getByRole('button', { name: '进入' }).click()
@@ -254,6 +256,7 @@ test('archived P08 survival has its own workshop without the creative catalog an
   page,
 }) => {
   await page.goto('./?profile=p08')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()

@@ -90,7 +90,8 @@ export function useGamepad(settings: Ref<Settings>) {
       const cancel = document.querySelector<HTMLElement>('dialog[open] [data-back]')
       if (cancel) cancel.click()
       else if (document.querySelector('dialog[open]')) location.hash = '/'
-      else if (document.querySelector('.session')) window.dispatchEvent(new Event('cv-pause'))
+      else if (document.querySelector('.session:not(.configuring)'))
+        window.dispatchEvent(new Event('cv-pause'))
       else document.querySelector<HTMLElement>('[data-back]')?.click()
     } else if (!document.querySelector('.session[data-stage="playing"][data-paused="false"]')) {
       const slot = document.querySelector<HTMLElement>('.inventory [data-slot]:focus')

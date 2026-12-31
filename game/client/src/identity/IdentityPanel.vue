@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileField from '../FileField.vue'
 import { ref, shallowRef, onMounted } from 'vue'
 import { t, type Message } from '../i18n'
 import {
@@ -16,7 +17,7 @@ import ExportPanel from './ExportPanel.vue'
 import { download } from './file'
 import ProfileCard from './ProfileCard.vue'
 import Portrait from './Portrait.vue'
-const emit = defineEmits<{ close: []; selected: [id: Identity] }>()
+const emit = defineEmits<{ close: []; count: [value: number] }>()
 const list = shallowRef<Identity[]>([])
 const active = shallowRef<Identity>()
 const page = ref<'list' | 'create' | 'edit' | 'export' | 'import'>('list')
@@ -42,7 +43,7 @@ async function refresh() {
   const result = await loadIdentities()
   list.value = result.list
   active.value = result.active
-  if (active.value) emit('selected', active.value)
+  emit('count', list.value.length)
 }
 onMounted(() => run(refresh))
 function accept(id: Identity, previous?: Identity) {
@@ -118,8 +119,15 @@ async function upload(kind: 'skin' | 'avatar', event: Event) {
         <p v-if="!list.length">{{ t('identity.empty') }}</p>
         <template v-if="active">
           <ProfileCard :id="active" />
+          <p v-if="!active.gpg">{{ t('identity.upgrade') }}</p>
           <div class="actions">
-            <button @click="transfer('export')">
+            <button
+              v-if="active.gpg"
+              @click="download(active.gpg.fingerprint + '.asc', active.gpg.publicKey)"
+            >
+              {{ t('identity.gpgExport') }}
+            </button>
+            <button v-if="active.gpg" @click="transfer('export')">
               {{ t('identity.export') }}
             </button>
             <button class="quiet" @click="download('appearance.json', appearance(active))">
@@ -169,7 +177,7 @@ async function upload(kind: 'skin' | 'avatar', event: Event) {
           <Portrait :data="draft[kind]" :label="t(`identity.${kind}`)" />
           <label
             >{{ t(`identity.${kind}`)
-            }}<input type="file" accept="image/png" @change="upload(kind, $event)"
+            }}<FileField accept="image/png" @change="upload(kind, $event)"
           /></label>
           <button
             type="button"

@@ -5,8 +5,7 @@ for (const workers of [true, false]) {
       Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })
       if (!enabled) Object.defineProperty(globalThis, 'Worker', { value: undefined })
     }, workers)
-    await page.goto('./#/diagnostics')
-    await page.getByRole('link', { name: /地形实验室/ }).click()
+    await page.goto('./#/terrain')
     await page.getByRole('button', { name: '校验分段' }).click()
     await expect(page.getByRole('status')).toHaveText(
       (workers ? '3 Worker' : '单线程') + ' · 16,384 格一致',

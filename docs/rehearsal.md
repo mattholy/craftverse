@@ -2,7 +2,7 @@
 
 ## 从干净副本启动
 
-按[本地开发](development.md)安装 Node、pnpm、Rust 和 Playwright Chromium。先运行 `pnpm check`、`pnpm test`，然后用 `pnpm dev` 启动。打开终端显示的地址，进入「环境检测」，检查版本与 Worker 回应。页脚悬停可查提交 SHA 和工作区状态。浏览器按来源和存储分区保存数据，预览、正式域名、嵌入页及不同浏览器的本地存档不会自动共享。切换站点前保留原数据，站点回退也不会回退玩家存档。
+按[本地开发](development.md)安装 Node、pnpm、Rust 和 Playwright Chromium。先运行 `pnpm check`、`pnpm test`，然后用 `pnpm dev` 启动。打开终端显示的地址，从「选项…」进入「环境检测」，检查版本与 Worker 回应。页脚悬停可查提交 SHA 和工作区状态。浏览器按来源和存储分区保存数据，预览、正式域名、嵌入页及不同浏览器的本地存档不会自动共享。切换站点前保留原数据，站点回退也不会回退玩家存档。
 
 ## 隔离发布
 

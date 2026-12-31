@@ -1,4 +1,4 @@
-import { start, simulateLock } from './play-helpers.js'
+import { start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({
   launchOptions: {
@@ -129,10 +129,12 @@ test('stream settles, releases on exit and cancels a second world during admissi
   await page.keyboard.up('s')
   await settled()
   await page.getByRole('button', { name: '返回主菜单' }).click()
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('世界名称').fill('Second')
   await page.getByText('创建', { exact: true }).click()
-  await page.locator('li').filter({ hasText: 'Second' }).getByText('进入').click()
+  await selectWorld(page, 'Second')
+  await page.getByText('进入', { exact: true }).click()
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await expect
     .poll(() => page.evaluate(() => globalThis.released))
@@ -306,6 +308,7 @@ test('paused character policies block edits and survive OPFS reopen', async ({ p
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
+  await selectWorld(page)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,

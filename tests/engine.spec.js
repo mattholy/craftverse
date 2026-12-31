@@ -46,6 +46,7 @@ test('resizes the backing buffer, opens the menu and survives a deep refresh', a
       .poll(() => page.locator('canvas').evaluate((el) => [el.width, el.height, el.clientWidth]))
       .toEqual([855 * ratio, 503 * ratio, 855])
   }
+  await page.getByText('选项…').click()
   await page.getByRole('button', { name: /环境检测/ }).click()
   await expect(page.getByTestId('probe')).toContainText('Worker #1')
   await page.reload()

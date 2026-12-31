@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileField from '../FileField.vue'
 import { ref, shallowRef } from 'vue'
 import { t, type Message } from '../i18n'
 import { preview, loadIdentities, type Identity } from './vault'
@@ -55,8 +56,7 @@ async function inspect() {
       <p>{{ t('identity.trust') }}</p>
       <label
         >{{ t('identity.file')
-        }}<input
-          type="file"
+        }}<FileField
           accept=".cvidentity"
           @change="bundle = ($event.target as HTMLInputElement).files?.[0]"
       /></label>

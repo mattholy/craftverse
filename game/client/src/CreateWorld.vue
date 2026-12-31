@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { t, type Message } from './i18n'
 import { create, pick, validSeed, type World } from './worlds'
-const emit = defineEmits<{ close: [created: boolean] }>()
+const emit = defineEmits<{ close: [id?: string] }>()
 const name = ref(t('menu.default'))
 const seed = ref('')
 const mode = ref<World['mode']>('creative')
@@ -31,7 +31,7 @@ async function submit() {
     }
     if (!local.value) world.folder = await pick!({ mode: 'readwrite' })
     await create(world)
-    emit('close', true)
+    emit('close', world.id)
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return
     error.value =
@@ -44,7 +44,7 @@ async function submit() {
 }
 </script>
 <template>
-  <form class="shelf" @submit.prevent="submit" @keydown.esc.stop="!busy && emit('close', false)">
+  <form class="shelf" @submit.prevent="submit" @keydown.esc.stop="!busy && emit('close')">
     <h2>{{ t('menu.new') }}</h2>
     <fieldset :disabled="busy">
       <label>{{ t('menu.name') }}<input v-model="name" maxlength="48" /></label>
@@ -76,7 +76,7 @@ async function submit() {
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <div class="actions">
         <button>{{ t('menu.create') }}</button
-        ><button type="button" data-back class="quiet" @click="emit('close', false)">
+        ><button type="button" data-back class="quiet" @click="emit('close')">
           {{ t('menu.cancel') }}
         </button>
       </div>

@@ -4,7 +4,7 @@ import { test, expect, chromium } from '@playwright/test'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { simulateLock } from './play-helpers.js'
+import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 
 const launchOptions = process.env.CV_EDGE
   ? { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] }
@@ -26,6 +26,8 @@ async function session(path, baseURL, run) {
   }
 }
 async function create(page, name, seed) {
+  await page.locator('.home, .browser-menu').waitFor()
+  if (await page.locator('.home').isVisible()) await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('世界名称').fill(name)
   await page.getByLabel('种子').fill(seed)
@@ -33,7 +35,8 @@ async function create(page, name, seed) {
   await expect(page.locator('li').filter({ hasText: name })).toContainText(seed)
 }
 async function enter(page, name) {
-  await page.locator('li').filter({ hasText: name }).getByText('进入').click()
+  await selectWorld(page, name)
+  await page.getByText('进入', { exact: true }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
@@ -41,7 +44,7 @@ async function enter(page, name) {
 }
 async function leave(page) {
   await page.getByRole('button', { name: '返回主菜单' }).click()
-  await expect(page.getByText('新建世界')).toBeVisible()
+  await expect(page.getByText('单人游戏')).toBeVisible()
 }
 const state = (canvas) =>
   canvas.evaluate((el) => [el.dataset.eye, el.dataset.target, el.dataset.view])
@@ -78,6 +81,7 @@ test('two edited worlds survive full browser restart', async ({ baseURL }) => {
     })
     await session(profile.path, baseURL, async (page) => {
       for (const [name, seed] of worlds.reverse()) {
+        await openWorldList(page)
         await expect(page.locator('li').filter({ hasText: name })).toContainText(seed)
         const canvas = await enter(page, name)
         await expect.poll(() => state(canvas)).toEqual(saved.get(name))
@@ -110,6 +114,7 @@ test('rebuild OPFS catalog after deletion, isolate damaged files and repair stal
     await out.close()
   })
   await page.reload()
+  await openWorldList(page)
   await expect(page.locator('li')).toHaveCount(2)
   await expect(page.getByRole('alert')).toContainText('已跳过 1')
   await page.evaluate(
@@ -135,6 +140,7 @@ test('rebuild OPFS catalog after deletion, isolate damaged files and repair stal
       }),
   )
   await page.reload()
+  await openWorldList(page)
   await expect(page.locator('li')).toHaveCount(2)
   await enter(page, 'Other')
   await leave(page)
@@ -439,7 +445,8 @@ test('same seed, distinct live players and three official dimensions per OPFS wo
       }
       // Even with a fresh file digest, a different world's embedded ID is invalid.
       await publishRealm(page, workerUrl, await header(page, names[0]), saved[1].realm)
-      await page.locator('li').filter({ hasText: names[0] }).getByText('进入').click()
+      await selectWorld(page, names[0])
+      await page.getByText('进入', { exact: true }).click()
       await expect(page.getByRole('alert')).toContainText('无法打开世界')
       await leave(page)
       await enter(page, names[1])
@@ -465,7 +472,7 @@ test('same-name local identities share edits but keep separate hotbars and posit
     await expect(page.locator('.card')).toContainText('River')
     await button('返回').click()
   }
-  await button('本地身份').click()
+  await button('登录').click()
   await identity()
   await create(page, 'Shared', '42')
   const first = await enter(page, 'Shared')
@@ -484,7 +491,7 @@ test('same-name local identities share edits but keep separate hotbars and posit
   await page.keyboard.press('Escape')
   const saved = await state(first)
   await leave(page)
-  const menu = page.getByRole('button', { name: /身份 · River/ })
+  const menu = page.getByRole('button', { name: /角色管理 · / })
   await menu.click()
   await identity()
   const second = await enter(page, 'Shared')
@@ -511,6 +518,7 @@ test('a second tab cannot write until the first disappears', async ({ page, cont
   await enter(page, 'Lease')
   const other = await context.newPage()
   await other.goto('./')
+  await selectWorld(other)
   await other.getByText('进入', { exact: true }).click()
   await expect(other.getByRole('alert')).toContainText('占用')
   await page.close()
@@ -521,7 +529,8 @@ test('a second tab cannot write until the first disappears', async ({ page, cont
 
 async function exportFile(page, name, migration) {
   await page.evaluate(() => (globalThis.showSaveFilePicker = undefined))
-  await page.locator('li').filter({ hasText: name }).getByText('管理').click()
+  await selectWorld(page, name)
+  await page.getByText('管理', { exact: true }).click()
   const checkbox = page.getByRole('checkbox')
   await expect(checkbox).not.toBeChecked()
   if (migration) await checkbox.check()
@@ -534,6 +543,8 @@ async function exportFile(page, name, migration) {
   return buffer
 }
 async function loadFile(page, buffer, migrate) {
+  await page.locator('.home, .browser-menu').waitFor()
+  if (await page.locator('.home').isVisible()) await openWorldList(page)
   await page.getByText('导入世界', { exact: true }).click()
   await page
     .locator('input[type=file]')
@@ -754,7 +765,7 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   test.setTimeout(60000)
   await page.goto('./')
   const button = (name) => page.getByRole('button', { name, exact: true })
-  await button('本地身份').click()
+  await button('登录').click()
   await button('创建身份').click()
   await page.getByLabel('昵称').fill('SecretProfile')
   await page.getByLabel('本地口令').fill('secret-test-passphrase')
@@ -810,6 +821,7 @@ test('missing package never rewrites a world and restoring its lock recovers it'
   lock.packages[0].digest = 'a'.repeat(64)
   bad.save.lock = JSON.stringify(lock)
   await save(bad)
+  await selectWorld(page)
   await page.getByText('进入', { exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('必需扩展')
   await leave(page)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { start } from './play-helpers.js'
+import { start, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
     ? { channel: 'msedge' }
@@ -38,6 +38,7 @@ test('creative tabs cover the palette and hotbar changes survive reload', async 
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
+  await selectWorld(page)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
@@ -66,6 +67,7 @@ test('a reload in a second dimension keeps the world and return destination', as
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
+  await selectWorld(page)
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
@@ -81,6 +83,7 @@ test('a reload in a second dimension keeps the world and return destination', as
 test('night start advances to dawn and reopening keeps the new clock', async ({ page }) => {
   test.setTimeout(60000)
   await page.goto('./')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('从夜晚开始').check()
@@ -100,6 +103,7 @@ test('night start advances to dawn and reopening keeps the new clock', async ({ 
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
+  await selectWorld(page)
   await openWorld()
   await expect(page.locator('.world-actions')).toContainText('白天')
 })

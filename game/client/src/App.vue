@@ -1,22 +1,33 @@
 <script setup lang="ts">
+import './menu-controls.css'
 import UiPanel from './ui/UiPanel.vue'
 import { createUi } from './ui/host'
 import { useOffline } from './offline'
-import { t, msg } from './i18n'
-import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import { t, msg, type Message } from './i18n'
+import {
+  nextTick,
+  computed,
+  ref,
+  shallowRef,
+  onMounted,
+  onUnmounted,
+  defineAsyncComponent,
+} from 'vue'
 import IdentityPanel from './identity/IdentityPanel.vue'
-import { loadIdentities, type Identity } from './identity/vault'
+import { loadIdentities } from './identity/vault'
 import WorldSession from './WorldSession.vue'
 import type { World } from './worlds'
 import { useGamepad } from './gamepad'
 import { preferences } from './settings'
 import SettingsPanel from './SettingsPanel.vue'
 import WorldMenu from './WorldMenu.vue'
+import TitleMark from './TitleMark.vue'
 import SceneCanvas from './SceneCanvas.vue'
 import type { ActionInput } from './input'
 
 import { useBoot } from './boot'
 import { probe } from './probe'
+const vFocus = { mounted: (el: HTMLElement) => el.focus() }
 const world = shallowRef<World>()
 const session = shallowRef<InstanceType<typeof WorldSession>>()
 const { waiting, switching, apply, blocked } = useOffline(async () =>
@@ -27,16 +38,38 @@ function updateSettings(next: typeof settings.value) {
   Object.assign(settings.value, next)
 }
 const ui = computed(() => createUi(settings.value.trail, null))
-const editing = ref(false)
-const managing = ref(false)
-const active = shallowRef<Identity>()
-onMounted(async () => {
+const screen = ref<'home' | 'settings' | 'identity' | 'single' | 'multi'>('home')
+const category = ref<'mods' | 'access' | 'language'>()
+function options(section?: typeof category.value) {
+  category.value = section
+  screen.value = 'settings'
+}
+function enter(next: World) {
+  world.value = next
+  screen.value = 'home'
+}
+const notice = ref<Message>()
+const popup = ref<HTMLDialogElement>()
+async function unavailable(key: Message['key']) {
+  notice.value =
+    key === 'menu.quit' ? msg('menu.closeTab') : msg('menu.pending', { name: msg(key) })
+  await nextTick()
+  popup.value?.showModal()
+}
+const characters = ref(0)
+async function refreshCharacters() {
   try {
-    active.value ??= (await loadIdentities()).active
+    characters.value = (await loadIdentities()).list.length
   } catch {
-    /* The identity panel provides recovery. */
+    // The login screen also handles storage recovery.
+    characters.value = 0
   }
+}
+onMounted(() => {
+  void refreshCharacters()
+  window.addEventListener('focus', refreshCharacters)
 })
+onUnmounted(() => window.removeEventListener('focus', refreshCharacters))
 const usingPad = useGamepad(settings)
 const { state, detail, start } = useBoot(probe)
 void start()
@@ -90,7 +123,12 @@ const panelActive = computed(
     lighting.value,
 )
 async function syncPanel() {
-  if (world.value && location.hash.startsWith('#/') && location.hash !== '#/') {
+  if (
+    world.value &&
+    location.hash.startsWith('#/') &&
+    location.hash !== '#/' &&
+    !(session.value?.configuring && location.hash === '#/diagnostics')
+  ) {
     if (!(await session.value?.leave())) {
       history.replaceState(null, '', '#/')
       return
@@ -143,42 +181,101 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       :using-pad="usingPad"
       :world="world"
       @settings="updateSettings"
+      @inspect="activate($event, 'inspect')"
       @leave="world = undefined"
     />
     <SceneCanvas v-if="!world" />
     <main v-if="!world" :inert="panelActive || switching">
       <section>
-        <IdentityPanel v-if="managing" @selected="active = $event" @close="managing = false" />
-        <SettingsPanel
-          v-else-if="editing"
-          :settings="settings"
-          @save="settings = $event"
-          @close="editing = false"
+        <IdentityPanel
+          v-if="screen === 'identity'"
+          @count="characters = $event"
+          @close="screen = 'home'"
         />
-        <WorldMenu v-else @enter="world = $event" :ready="state === 'ready' && !panelActive">
-          <template #options>
-            <button class="quiet" @click="managing = true">
-              {{
-                active
-                  ? t('identity.current', {
-                      name: active.profile.name,
-                      code: active.fingerprint.slice(0, 6),
-                    })
-                  : t('identity.title')
-              }}
+        <SettingsPanel
+          v-else-if="screen === 'settings'"
+          :initial="category"
+          :settings="settings"
+          @change="updateSettings"
+          @close="screen = 'home'"
+          @inspect="activate($event, 'inspect')"
+        />
+        <WorldMenu
+          v-else-if="screen === 'single'"
+          @enter="enter"
+          @close="screen = 'home'"
+          :ready="state === 'ready' && !panelActive"
+        />
+        <div
+          v-else-if="screen === 'multi'"
+          class="shelf browser-menu"
+          tabindex="-1"
+          v-focus
+          @keydown.esc="screen = 'home'"
+        >
+          <h2>{{ t('menu.multi') }}</h2>
+          <div class="entries">
+            <p>{{ t('menu.unavailable') }}</p>
+          </div>
+          <div class="menu-buttons">
+            <div>
+              <button
+                v-for="k in ['join', 'direct', 'add'] as const"
+                :key="k"
+                @click="unavailable(`menu.${k}`)"
+              >
+                {{ t(`menu.${k}`) }}
+              </button>
+            </div>
+            <div>
+              <button
+                v-for="k in ['edit', 'deleteShort', 'reload'] as const"
+                :key="k"
+                @click="unavailable(`menu.${k}`)"
+              >
+                {{ t(`menu.${k}`) }}
+              </button>
+              <button data-back @click="screen = 'home'">{{ t('app.back') }}</button>
+            </div>
+          </div>
+        </div>
+        <div v-else class="shelf home">
+          <TitleMark />
+          <div class="title-actions">
+            <button @click="screen = 'single'">{{ t('menu.local') }}</button>
+            <button @click="screen = 'multi'">{{ t('menu.multi') }}</button>
+            <button @click="options('mods')">{{ t('settings.mods') }}</button>
+            <button class="identity-link" @click="screen = 'identity'">
+              {{ characters ? t('identity.manage', { count: characters }) : t('identity.login') }}
             </button>
-            <button class="quiet" @click="editing = true">
-              {{ t('settings.title') }}
-            </button>
-          </template>
-          <template #default>
-            <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
-            <UiPanel
-              v-for="item in ui.registry.list('menu')"
-              :key="item.id"
-              :panel="item"
-            /> </template
-        ></WorldMenu>
+            <div class="shortcuts">
+              <button
+                :title="t('menu.friends')"
+                :aria-label="t('menu.friends')"
+                @click="unavailable('menu.friends')"
+              >
+                <i class="friends"></i><span>{{ t('menu.friends') }}</span>
+              </button>
+              <button
+                v-for="k in ['language', 'access'] as const"
+                :key="k"
+                :title="t(`settings.${k}`)"
+                :aria-label="t(`settings.${k}`)"
+                @click="options(k)"
+              >
+                <i :class="k"></i><span>{{ t(`settings.${k}`) }}</span>
+              </button>
+            </div>
+            <div class="last-row">
+              <button @click="options()">{{ t('menu.options') }}</button>
+              <button @click="unavailable('menu.quit')">{{ t('menu.quit') }}</button>
+            </div>
+            <template v-if="state === 'ready' && !panelActive">
+              <p v-if="ui.problem" role="alert">{{ t(ui.problem) }}</p>
+              <UiPanel v-for="item in ui.registry.list('menu')" :key="item.id" :panel="item" />
+            </template>
+          </div>
+        </div>
       </section>
       <footer :title="commit" aria-live="polite" :data-state="state">
         <div class="hint">
@@ -197,14 +294,23 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
           >{{ detail && t(detail) }}
           <button @click="activate($event, 'retry')">{{ t('app.retry') }}</button></template
         >
-        <button class="quiet check" @click="activate($event, 'inspect')">
-          {{ t('app.diagnostics') }}
-        </button>
       </footer>
     </main>
     <dialog
+      v-if="notice"
+      @close="notice = undefined"
+      ref="popup"
+      class="notice-dialog"
+      aria-labelledby="message"
+      @keydown.stop
+    >
+      <p id="message">{{ notice && t(notice) }}</p>
+      <button data-back @click="popup?.close()">{{ t('app.back') }}</button>
+    </dialog>
+    <dialog
       :class="{ terrain: benchmark || terrain || gpu || materials || lighting }"
       ref="panel"
+      @keydown.stop
       @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
     >
       <BenchmarkLab v-if="benchmark" />
@@ -212,16 +318,9 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       <LightingLab v-else-if="lighting" />
       <GpuLab v-else-if="gpu" />
       <MaterialLab v-else-if="materials" />
-      <h2 v-else>{{ t('app.diagnostics') }}</h2>
+      <h2 v-else-if="inspecting">{{ t('app.diagnostics') }}</h2>
       <Diagnostics v-if="inspecting" :build="detail ? t(detail) : ''" />
-      <nav v-if="inspecting">
-        <a href="#/benchmark">{{ t('benchmark.title') }} →</a>
-        <a href="#/terrain">{{ t('terrain.title') }} →</a>
-        <a href="#/gpu">{{ t('gpu.title') }} →</a>
-        <a href="#/materials">{{ t('material.title') }} →</a>
-        <a href="#/lighting">{{ t('lighting.title') }} →</a>
-      </nav>
-      <button @click="activate($event, 'back')">{{ t('app.back') }}</button>
+      <button v-if="panelActive" @click="activate($event, 'back')">{{ t('app.back') }}</button>
     </dialog>
   </div>
 </template>
@@ -251,6 +350,9 @@ canvas {
   height: 100%;
 }
 .client {
+  --menu-scale: var(--scale);
+  --unit: clamp(1.8px, 0.19dvh, 4px);
+  --menu-width: min(94%, calc(200 * var(--unit)));
   --slot: min(calc(44px * var(--scale)), 10vw);
 }
 .client.reduced * {
@@ -264,10 +366,31 @@ main > section,
 .firing {
   zoom: var(--scale);
 }
-main > section:has(.config) {
-  width: min(calc(94vw / var(--scale)), 820px);
+main > section:has(.config, .browser-menu, .home) {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+main:has(.config, .browser-menu) footer[data-state='ready'] {
+  display: none;
+}
+main:has(.home) > section {
+  flex: 1;
+  display: grid;
+}
+main:has(.home) {
+  background: #0002;
+}
+main:has(.browser-menu, .config) {
+  background:
+    var(--pack-menu, none) 0 0/32px 32px,
+    #0007;
+  backdrop-filter: blur(5px);
 }
 @media (max-width: 960px) {
+  .client {
+    --menu-scale: min(1, var(--scale));
+  }
   main > section,
   .session {
     zoom: min(1, var(--scale));
@@ -282,7 +405,7 @@ main {
   background: linear-gradient(#0d153210 25%, #12132047 52%, #0b14252b 80%, #080f1ccd);
   text-shadow: 2px 2px #141425;
 }
-main:not(:has(.home)) {
+main:not(:has(.home, .browser-menu, .config)) {
   background: #0b0e18ad;
   backdrop-filter: blur(5px);
 }
@@ -291,10 +414,7 @@ main > section {
   width: min(94%, 620px);
   padding: 4vh 0;
 }
-main > section:has(.home) {
-  width: 100%;
-  padding-top: 9vh;
-}
+
 footer {
   font: bold 14px/1.5 monospace;
   padding: 12px 20px;
@@ -307,9 +427,7 @@ footer {
   order: 1;
   margin-left: auto;
 }
-.check {
-  order: 2;
-}
+
 .actions {
   display: flex;
   gap: 10px;
@@ -371,22 +489,14 @@ a {
   }
 }
 dialog {
-  background: #182737;
+  background:
+    var(--pack-menu, none) 0 0/32px 32px,
+    #17151beb;
+  text-shadow: 2px 2px #111;
   color: inherit;
   border: 1px solid #f2e6cc55;
   padding: 32px;
   width: min(400px, 72vw);
-}
-dialog nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-dialog a {
-  color: #ffda87;
-  padding: 12px 0;
 }
 dialog.terrain {
   width: min(960px, 86vw);
@@ -401,11 +511,87 @@ dialog::backdrop {
 h2 {
   margin-top: 0;
 }
+.shelf.home,
+.shelf.browser-menu,
+.shelf.config {
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+  text-align: center;
+}
+:is(.home, .browser-menu, .config) button,
+.notice-dialog button {
+  font-size: calc(9 * var(--unit));
+  font-weight: 400;
+  min-height: calc(20 * var(--unit));
+  padding: 4px 6px;
+  min-width: 0;
+}
+.home {
+  position: relative;
+}
+.title-actions {
+  width: var(--menu-width);
+  margin: 0 auto 16px;
+  display: grid;
+  gap: calc(4 * var(--unit));
+}
+.shortcuts,
+.last-row {
+  display: flex;
+  justify-content: center;
+  gap: calc(4 * var(--unit));
+}
+.last-row button {
+  flex: 1;
+}
+.shortcuts button {
+  flex: 1;
+}
+html[data-local-pack] .shortcuts button {
+  padding: 0;
+  flex: none;
+  width: calc(20 * var(--unit));
+}
+html[data-local-pack] .shortcuts span {
+  display: none;
+}
+.shortcuts i {
+  display: none;
+}
+html[data-local-pack] .shortcuts i {
+  display: block;
+  width: calc(15 * var(--unit));
+  height: calc(15 * var(--unit));
+  margin: auto;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.friends {
+  background-image: var(--pack-friends);
+}
+.language {
+  background-image: var(--pack-language);
+}
+.access {
+  background-image: var(--pack-access);
+}
+.notice-dialog {
+  text-align: center;
+}
+.notice-dialog button {
+  width: 80%;
+}
 html[data-local-pack] {
   --pack-icon-display: block;
   --pack-shape-display: none;
 }
-html[data-local-pack] .client :is(.shelf, .session.overlay, .inventory) button:not(.cell) {
+html[data-local-pack]
+  .client
+  :is(.shelf, .session.overlay, .inventory, dialog)
+  button:not(.cell, .world-row) {
   background: transparent;
   border-image: var(--pack-button) 3 fill / 6px;
   box-shadow: none;
@@ -413,11 +599,14 @@ html[data-local-pack] .client :is(.shelf, .session.overlay, .inventory) button:n
 }
 html[data-local-pack]
   .client
-  :is(.shelf, .session.overlay, .inventory)
-  button:not(.cell):is(:hover, :focus-visible) {
+  :is(.shelf, .session.overlay, .inventory, dialog)
+  button:not(.cell, .world-row):is(:hover, :focus-visible) {
   border-image-source: var(--pack-hover);
 }
-html[data-local-pack] .client :is(.shelf, .session.overlay, .inventory) button:not(.cell):disabled {
+html[data-local-pack]
+  .client
+  :is(.shelf, .session.overlay, .inventory, dialog)
+  button:not(.cell, .world-row):disabled {
   border-image-source: var(--pack-disabled);
   opacity: 1;
   color: #aaa;

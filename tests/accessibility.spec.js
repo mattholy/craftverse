@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { simulateLock } from './play-helpers.js'
+import { simulateLock, openWorldList } from './play-helpers.js'
 test.use({
   launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
   viewport: { width: 1366, height: 768 },
@@ -11,14 +11,22 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await page.goto('./')
   await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
   await page.screenshot({ path: 'dist/ui/title.png' })
-  await page.getByRole('button', { name: '设置', exact: true }).press('Enter')
+  await page.getByRole('button', { name: '选项…', exact: true }).press('Enter')
   await page.screenshot({ path: 'dist/ui/settings.png' })
+  await page.getByText('辅助功能').press('Enter')
   await page.getByLabel('界面缩放').fill('125')
   await page.getByLabel('减少动态效果').check()
   await page.getByLabel('声音视觉提示').check()
+  await page.getByText('完成').press('Enter')
+  await page.getByText('界面与声音').press('Enter')
   await page.getByLabel('音量').fill('0')
+  await page.getByText('完成').press('Enter')
+  await page.getByText('键鼠与手柄').press('Enter')
   await page.getByLabel('打开物品栏').selectOption('KeyI')
-  await page.getByRole('button', { name: '保存', exact: true }).press('Enter')
+  await page.getByRole('button', { name: '完成', exact: true }).press('Enter')
+  await page.getByRole('button', { name: '完成', exact: true }).press('Enter')
+  await page.getByText('单人游戏').press('Enter')
+  await expect(page.getByText('新建世界')).toBeEnabled()
   await page.getByText('新建世界').press('Enter')
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
@@ -43,7 +51,12 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await expect(page.locator('.session')).toHaveAttribute('data-paused', 'true')
   await page.screenshot({ path: 'dist/ui/pause.png' })
   await page.getByRole('button', { name: '设置', exact: true }).press('Enter')
-  await page.getByLabel('前进').press('Escape')
+  await page.getByRole('button', { name: '环境检测' }).click()
+  await expect(page.getByTestId('probe')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.config')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.config')).toHaveCount(0)
   await page.getByRole('button', { name: /返回主菜单/ }).press('Enter')
   await expect(page.locator('.home')).toBeVisible()
@@ -53,6 +66,7 @@ test('presets only resize render buffers and F3 separates frames and callbacks',
   page,
 }) => {
   await page.goto('./')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByText('创建', { exact: true }).click()
   await page.getByRole('button', { name: '进入' }).click()
@@ -68,11 +82,13 @@ test('presets only resize render buffers and F3 separates frames and callbacks',
   ]) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '设置' }).click()
+    await page.getByText('视频设置').click()
     await page.getByLabel('渲染预设').selectOption(quality)
     const radius = { economy: '0', fine: '4096', balanced: '256' }[quality]
     await page.getByLabel('远景距离').selectOption(radius)
     await page.getByLabel('远景网格预算').selectOption(quality === 'fine' ? '64' : '768')
-    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await page.getByRole('button', { name: '完成', exact: true }).click()
+    await page.getByRole('button', { name: '完成', exact: true }).click()
     await page.keyboard.press('Escape')
     await expect(el).toHaveAttribute('width', String(width))
     await expect(el).toHaveAttribute('data-horizon', new RegExp('^' + radius + ','))

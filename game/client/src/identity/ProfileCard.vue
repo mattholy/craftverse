@@ -12,6 +12,7 @@ defineProps<{ id: Identity }>()
       <strong>{{ id.profile.name }}</strong
       ><small>{{ id.fingerprint }}</small
       ><small>{{ t(`identity.${id.profile.model}`) }}</small>
+      <small v-if="id.gpg">{{ t('identity.gpg', { fingerprint: id.gpg.fingerprint }) }}</small>
     </div>
   </div>
 </template>

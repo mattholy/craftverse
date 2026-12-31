@@ -23,10 +23,13 @@ test('offline Ed25519 identities survive profile changes, switching and restart'
   page,
 }) => {
   await page.goto('./')
-  await click(page, '本地身份')
+  await click(page, '登录')
   await page.context().setOffline(true)
   await create(page)
   const first = await code(page).innerText()
+  const pub = await download(page, '导出 GPG 公钥')
+  expect(pub.name).toMatch(/^[0-9a-f]{40}\.asc$/)
+  expect(pub.buffer.toString()).toContain('BEGIN PGP PUBLIC KEY BLOCK')
   expect(first).toMatch(/^[0-9a-f]{16}$/)
   const art = () =>
     card(page)
@@ -44,13 +47,16 @@ test('offline Ed25519 identities survive profile changes, switching and restart'
   expect(changed.every((v, i) => v !== old[i])).toBe(true)
   await create(page, 'River')
   await expect(code(page)).not.toHaveText(first)
+  const second = await download(page, '导出 GPG 公钥')
+  expect(second.name).not.toBe(pub.name)
   await click(page, '切换')
   await expect(code(page)).toHaveText(first)
   await page.context().setOffline(false)
   await page.reload()
-  await page.getByRole('button', { name: /身份 · River/ }).click()
+  await page.getByRole('button', { name: '角色管理 · （2）' }).click()
   await expect(code(page)).toHaveText(first)
   expect(await art()).toEqual(changed)
+  expect((await download(page, '导出 GPG 公钥')).buffer.equals(pub.buffer)).toBe(true)
 })
 
 const passphrase = 'portable fixture only'
@@ -76,7 +82,7 @@ test('requires local proof, separates public appearance and encrypted identity',
   page,
 }) => {
   await page.goto('./')
-  await click(page, '本地身份')
+  await click(page, '登录')
   await create(page, '测试昵称')
   const original = await code(page).textContent()
   const look = JSON.parse((await download(page, '仅分享外观')).buffer)
@@ -118,7 +124,7 @@ async function inspect(page, file, remote = passphrase, local = newPassword) {
 }
 test('compares matching keys and allows both conflict choices', async ({ page }) => {
   await page.goto('./')
-  await click(page, '本地身份')
+  await click(page, '登录')
   await create(page)
   const original = await code(page).textContent()
   const file = await backup(page)
@@ -164,7 +170,7 @@ async function fixture(data) {
 }
 test('invalid imports never replace a local identity', async ({ page }) => {
   await page.goto('./')
-  await click(page, '本地身份')
+  await click(page, '登录')
   await create(page)
   const file = await backup(page)
   const original = await code(page).textContent()
@@ -177,6 +183,7 @@ test('invalid imports never replace a local identity', async ({ page }) => {
     [{ ...file, buffer: file.buffer.subarray(0, -12) }],
     [{ ...file, buffer: Buffer.alloc(98305) }],
     [await fixture({ ...data, privateKey: different })],
+    [await fixture({ ...data, gpgPrivate: 'broken' })],
     [await fixture({ ...data, profile: { ...data.profile, skin: 'broken' } })],
     [await fixture({ ...data, algorithm: 'unknown' })],
     [await fixture({ ...data, fingerprint: 'wrong' })],
@@ -224,6 +231,7 @@ async function pagesSource(page, baseURL) {
       css: 'text/css',
       wasm: 'application/wasm',
       svg: 'image/svg+xml',
+      png: 'image/png',
       html: 'text/html',
       json: 'application/json',
     }[path.split('.').pop()]
@@ -287,7 +295,7 @@ test('Pages to offline self-host, browser restart, fresh profile and Rust proof'
   try {
     await pagesSource(a, baseURL)
     await expect(a.locator('footer')).toHaveAttribute('data-state', 'ready')
-    await click(a, '本地身份')
+    await click(a, '登录')
     await create(a, 'Juniper')
     // Use a custom image so falling back to built-in artwork cannot pass.
     const art = await a.evaluate(() => {
@@ -322,23 +330,25 @@ test('Pages to offline self-host, browser restart, fresh profile and Rust proof'
   const nextSecret = 'second portable fixture'
   try {
     await persistent(dir.path, baseURL, async (b) => {
-      await click(b, '本地身份')
+      await click(b, '登录')
       await inspect(b, first)
       await click(b, '确认导入')
       await expect(code(b)).toHaveText(source.fingerprint)
       await expect(b.getByText('修改资料')).toBeVisible()
     })
     const second = await persistent(dir.path, baseURL, async (b) => {
-      await b.getByRole('button', { name: /身份 · Juniper/ }).click()
+      await b.getByRole('button', { name: '角色管理 · （1）' }).click()
       await expect(code(b)).toHaveText(source.fingerprint)
       return backup(b, newPassword, nextSecret)
     })
     expect(second.buffer.equals(first.buffer)).toBe(false)
     const renewed = await decode(second, nextSecret)
     expect(renewed.publicKey).toBe(source.publicKey)
+    expect(source.gpgPrivate).toBeTruthy()
+    expect(renewed.gpgPrivate === source.gpgPrivate).toBe(true)
     expect(renewed.profile).toEqual(source.profile)
     await persistent('', baseURL, async (c) => {
-      await click(c, '本地身份')
+      await click(c, '登录')
       await create(c, 'Juniper')
       const other = await code(c).innerText()
       await inspect(c, second, nextSecret)
@@ -358,7 +368,7 @@ test('translates the offline import form and an existing error without exposing 
   page,
 }) => {
   await page.goto('./')
-  await click(page, '本地身份')
+  await click(page, '登录')
   await click(page, '导入身份')
   await page.locator('input[type=file]').setInputFiles({
     name: 'bad.cvidentity',

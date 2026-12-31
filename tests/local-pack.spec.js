@@ -1,6 +1,6 @@
 // Only CV_TEST_LOCAL_PACK=1 runs these checks. No screenshots, traces or image fixtures.
 import { expect, test } from '@playwright/test'
-import { start, simulateLock } from './play-helpers.js'
+import { start, simulateLock, openWorldList } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
     ? { channel: 'msedge' }
@@ -20,9 +20,21 @@ async function textured(element, property = 'backgroundImage') {
 
 test('local menu and inventory use the pack including non-placeable items', async ({ page }) => {
   await page.goto('./')
-  await textured(page.getByText('新建世界'), 'borderImageSource')
-  await page.getByRole('button', { name: '设置', exact: true }).click()
-  await textured(page.getByRole('button', { name: '保存', exact: true }), 'borderImageSource')
+  await textured(page.getByText('单人游戏'), 'borderImageSource')
+  for (const icon of ['friends', 'language', 'access'])
+    await textured(page.locator('.shortcuts i.' + icon))
+  await openWorldList(page)
+  await textured(page.getByRole('searchbox'), 'borderImageSource')
+  await textured(page.locator('.entries'))
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '选项…', exact: true }).click()
+  await textured(page.getByRole('button', { name: '完成', exact: true }), 'borderImageSource')
+  await page.getByText('辅助功能', { exact: true }).click()
+  const reduce = page.getByLabel('减少动态效果')
+  await textured(reduce)
+  await reduce.check()
+  await textured(reduce)
+  await textured(page.getByLabel('界面缩放'), 'borderImageSource')
   await simulateLock(page)
   const canvas = await start(page)
   await expect(canvas).toHaveAttribute('data-tiles', '1308')
@@ -73,6 +85,7 @@ test('local menu and inventory use the pack including non-placeable items', asyn
 
 test('survival uses the pack for vitals', async ({ page }) => {
   await page.goto('./')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()

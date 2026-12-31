@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { start } from './play-helpers.js'
+import { start, selectWorld } from './play-helpers.js'
 
 test.use({
   launchOptions: {
@@ -8,11 +8,12 @@ test.use({
   },
 })
 async function settings(page) {
-  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.getByRole('button', { name: '选项…', exact: true }).click()
 }
-async function save(page) {
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('button', { name: '新建世界' })).toBeVisible()
+async function done(page) {
+  await page.getByRole('button', { name: '完成', exact: true }).click()
+  await page.getByRole('button', { name: '完成', exact: true }).click()
+  await expect(page.getByRole('button', { name: '单人游戏' })).toBeVisible()
 }
 async function exit(page) {
   await page.keyboard.press('Escape')
@@ -20,6 +21,7 @@ async function exit(page) {
   await expect(page.locator('.shelf')).toBeVisible()
 }
 async function enter(page) {
+  await selectWorld(page)
   await page.getByRole('button', { name: '进入', exact: true }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
@@ -28,9 +30,10 @@ async function enter(page) {
 test('theme persists, stays out of host prompts and can be removed', async ({ page }) => {
   await page.goto('./')
   await settings(page)
+  await page.getByText('界面与声音').click()
   const theme = page.getByLabel('游戏界面主题')
   await theme.selectOption('pine')
-  await save(page)
+  await done(page)
   await start(page)
   await expect(page.locator('.hotbar')).toHaveCSS('background-color', 'rgb(16, 44, 42)')
   await page.keyboard.press('e')
@@ -46,9 +49,10 @@ test('theme persists, stays out of host prompts and can be removed', async ({ pa
   await expect(session).toHaveCSS('--cv-surface', '')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await settings(page)
+  await page.getByText('界面与声音').click()
   await expect(theme).toHaveValue('pine')
   await theme.selectOption('default')
-  await save(page)
+  await done(page)
   await enter(page)
   await page.keyboard.press('e')
   await page.locator('.personal-tab').click()
@@ -65,10 +69,11 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   const trail = page.getByLabel(/行囊助手示例/)
   await expect(welcome).toHaveCount(0)
   await settings(page)
+  await page.getByText('模组').click()
   await trail.check()
-  await save(page)
+  await done(page)
   await expect(welcome).toContainText('每行显示五格')
-  await page.getByRole('button', { name: '本地身份' }).click()
+  await page.getByRole('button', { name: '登录' }).click()
   await expect(welcome).toHaveCount(0)
   await start(page)
   const meter = page.locator('[data-panel="trail:meter"] progress')
@@ -108,8 +113,9 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await expect(meter).toHaveAttribute('value', '19')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await settings(page)
+  await page.getByText('模组').click()
   await trail.uncheck()
-  await save(page)
+  await done(page)
   await expect(welcome).toHaveCount(0)
   await enter(page)
   await expect(meter).toHaveCount(0)

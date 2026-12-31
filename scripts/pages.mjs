@@ -59,8 +59,16 @@ export async function deploy(event, artifact, env, pages) {
   )
     throw new Error('Incomplete site')
   for (const [path, bytes] of files) {
+    // Only the two original title assets belong in a published client.
+    const menuAsset = /^assets\/(mill|granite)-[\w-]+\.png$/.exec(path)
     if (
-      !/^(index\.html|offline\.json|sw\.js|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(path) ||
+      (menuAsset
+        ? !bytes.equals(
+            readFileSync(new URL('../game/client/src/' + menuAsset[1] + '.png', import.meta.url)),
+          )
+        : !/^(index\.html|offline\.json|sw\.js|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(
+            path,
+          )) ||
       digest(bytes) !== manifest.files[path]
     )
       throw new Error('Unsafe or corrupt site')

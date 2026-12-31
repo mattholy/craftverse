@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { simulateLock } from './play-helpers.js'
+import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: {
     channel: process.env.CV_EDGE ? 'msedge' : undefined,
@@ -13,6 +13,7 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await simulateLock(page)
   await page.setViewportSize({ width: 1440, height: 940 })
   await page.goto('./')
+  await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('种子').fill('42')
   await page.getByLabel('模式').selectOption('survival')
@@ -86,8 +87,9 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   const roof = await canvas.getAttribute('data-target')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
-  await expect(page.getByText('新建世界')).toBeVisible()
+  await expect(page.getByText('单人游戏')).toBeVisible()
   await page.reload()
+  await selectWorld(page)
   await enter()
   await expect(canvas).toHaveAttribute('data-target', roof)
   await expect.poll(height).toBeCloseTo(start - 3, 2)

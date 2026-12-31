@@ -1,7 +1,9 @@
+import { openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function choose(page) {
   await page.goto('./')
+  await openWorldList(page)
   await button(page, '新建世界').click()
   await page.getByLabel('世界名称').fill('Hill')
   await page.getByLabel('种子').fill('42')
@@ -30,6 +32,7 @@ test('cancelling a picker leaves no empty world', async ({ page }) => {
   await expect(button(page, '创建')).toBeEnabled()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.reload()
+  await openWorldList(page)
   await expect(page.locator('.shelf')).toContainText('还没有本地世界')
 })
 async function picker(page) {
@@ -52,7 +55,9 @@ test('persisted handles require a matching manifest after permission loss', asyn
   await expect(page.locator('li')).toContainText('Hill')
   await page.addInitScript(() => (globalThis.denied = true))
   await page.reload()
+  await openWorldList(page)
   await expect(page.locator('li')).toContainText('重新授权')
+  await selectWorld(page)
   await button(page, '管理').click()
   await page.evaluate(() => (globalThis.chosen = 'wrong'))
   await button(page, '重新选择原目录').click()
@@ -70,10 +75,13 @@ test('switch location only after both copies verify', async ({ page }) => {
   await picker(page)
   await choose(page)
   await button(page, '创建').click()
+  await selectWorld(page)
   await button(page, '管理').click()
   await button(page, '复制并切换到文件夹').click()
+  await selectWorld(page)
   await button(page, '管理').click()
   await button(page, '复制并切换到本站').click()
+  await selectWorld(page)
   await button(page, '管理').click()
   await expect(button(page, '复制并切换到文件夹')).toBeVisible()
   expect(
@@ -128,9 +136,11 @@ test('two origins attach the same disk directory read-only', async ({ browser, b
           y: 50,
           data: { items: [], files: [folder.path], dragOperationsMask: 1 },
         })
-      await button(page, '连接只读目录').click()
+      await openWorldList(page)
+      await button(page, '连接目录').click()
       await expect(page.locator('li')).toContainText('Across')
       await expect(button(page, '进入')).toBeDisabled()
+      await selectWorld(page)
       await button(page, '管理').click()
       await expect(page.locator('.shelf')).toContainText('并发')
       await button(page, '复制并切换到本站').click()

@@ -1,38 +1,89 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { failure, type Message, t } from './i18n'
-import TitleMark from './TitleMark.vue'
 import WorldImport from './WorldImport.vue'
-const importing = ref(false)
 import WorldTools from './WorldTools.vue'
-const selected = shallowRef<World>()
 import CreateWorld from './CreateWorld.vue'
-import { pick, attach, listWorlds, type World } from './worlds'
+import { pick, attach, listWorlds, removeWorld, type World } from './worlds'
 
-defineEmits<{ enter: [world: World] }>()
-defineProps<{ ready: boolean }>()
+const emit = defineEmits<{ enter: [world: World]; close: [] }>()
+const props = defineProps<{ ready: boolean }>()
+const importing = ref(false)
+const selected = shallowRef<World>()
 const worlds = shallowRef<World[]>([])
 const blocked = shallowRef(new Set<string>())
 const problem = ref<Message>()
+const busy = ref(false)
 async function connect() {
   problem.value = undefined
+  busy.value = true
   try {
     await attach()
     await list()
   } catch (e) {
     if (!(e instanceof DOMException && e.name === 'AbortError')) problem.value = failure(e)
+  } finally {
+    busy.value = false
   }
 }
 const skipped = ref(0)
 const creating = ref(false)
-function close(created: boolean, warning?: Message['key']) {
-  problem.value = warning ? { key: warning } : undefined
-  importing.value = false
-  selected.value = undefined
-  creating.value = false
-  if (created) void list()
-}
+const query = ref('')
+const choice = ref<string>()
+const matches = computed(() =>
+  worlds.value.filter((w) => w.name.toLowerCase().includes(query.value.trim().toLowerCase())),
+)
 const listing = ref<'loading' | 'loaded' | 'failed'>('loading')
+const current = computed(() =>
+  listing.value === 'loaded' && !busy.value
+    ? matches.value.find((w) => w.id === choice.value)
+    : undefined,
+)
+const target = shallowRef<World>()
+const confirmation = ref<HTMLDialogElement>()
+const page = ref<HTMLElement>()
+let revisions = new Map<string, number>()
+async function confirmRemoval() {
+  target.value = current.value
+  await nextTick()
+  confirmation.value?.showModal()
+}
+async function remove() {
+  const world = target.value
+  if (!world || busy.value) return
+  busy.value = true
+  problem.value = undefined
+  try {
+    const result = await removeWorld(world, revisions.get(world.id))
+    if (result === 'incomplete') problem.value = { key: 'menu.cleanup' }
+    choice.value = undefined
+    query.value = ''
+    await list()
+  } catch (e) {
+    problem.value = failure(e)
+  } finally {
+    confirmation.value?.close()
+    busy.value = false
+    page.value?.focus()
+  }
+}
+function enter(world = current.value) {
+  if (world && !world.folder && props.ready && gpu.value === 'available' && !busy.value)
+    emit('enter', world)
+}
+async function close(id?: string) {
+  problem.value = undefined
+  importing.value = creating.value = false
+  const refresh = !!selected.value || !!id
+  selected.value = undefined
+  if (id) {
+    query.value = ''
+    choice.value = id
+  }
+  if (refresh) await list()
+  await nextTick()
+  page.value?.focus()
+}
 const gpu = ref<'checking' | 'available' | 'missing'>('checking')
 let attempt = 0
 let timer = 0
@@ -41,8 +92,8 @@ async function check() {
   gpu.value = 'checking'
   clearTimeout(timer)
   timer = window.setTimeout(() => {
+    // Offer a retry, but still accept a slow adapter until a newer check starts.
     gpu.value = 'missing'
-    attempt++
   }, 10000)
   try {
     const api = navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }
@@ -58,6 +109,7 @@ async function list() {
   listing.value = 'loading'
   try {
     const result = await listWorlds()
+    revisions = result.revisions
     worlds.value = result.list
     blocked.value = result.blocked
     skipped.value = result.skipped
@@ -67,6 +119,7 @@ async function list() {
   }
 }
 onMounted(() => {
+  page.value?.focus()
   void check()
   void list()
 })
@@ -77,61 +130,105 @@ onUnmounted(() => {
 </script>
 <template>
   <CreateWorld v-if="creating" @close="close" />
-  <WorldImport v-else-if="importing" @close="close" /><WorldTools
-    v-else-if="selected"
-    :world="selected"
-    @close="close(true, $event)"
-  />
-  <div v-else class="shelf home" aria-live="polite">
-    <TitleMark />
-    <h2>{{ t('menu.local') }}</h2>
-    <template v-if="listing === 'failed'">
-      <p>{{ t('menu.readError') }}</p>
-      <button @click="list">{{ t('menu.refresh') }}</button>
-    </template>
-    <p v-else-if="listing === 'loading'">{{ t('app.loading') }}</p>
-    <p v-else-if="!worlds.length">{{ t('menu.empty') }}</p>
-    <ul v-else :aria-label="t('menu.worlds')">
-      <li v-for="world in worlds" :key="world.id">
-        <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
+  <WorldImport v-else-if="importing" @close="close" />
+  <WorldTools v-else-if="selected" :world="selected" @close="close()" />
+  <div v-else class="shelf browser-menu" ref="page" tabindex="-1" @keydown.esc="emit('close')">
+    <h2>{{ t('menu.choose') }}</h2>
+    <input
+      type="search"
+      :aria-label="t('menu.search')"
+      v-model="query"
+      @input="choice = undefined"
+    />
+    <div class="entries" aria-live="polite">
+      <template v-if="listing === 'failed'">
+        <p>{{ t('menu.readError') }}</p>
+        <button @click="list">{{ t('menu.refresh') }}</button>
+      </template>
+      <p v-else-if="listing === 'loading'">{{ t('app.loading') }}</p>
+      <p v-else-if="!matches.length">{{ t(worlds.length ? 'menu.noResults' : 'menu.empty') }}</p>
+      <ul v-else :aria-label="t('menu.worlds')">
+        <li v-for="world in matches" :key="world.id">
+          <button
+            class="world-row quiet"
+            :aria-pressed="choice === world.id"
+            @click="choice = world.id"
+            @dblclick="enter(world)"
+            @keydown.enter.prevent="enter(world)"
+          >
+            <i aria-hidden="true"></i>
+            <span>
+              <span>{{ world.name }}</span>
+              <small>{{
+                t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed })
+              }}</small>
+              <small>{{ t(world.folder ? 'menu.readonly' : 'menu.site') }}</small>
+              <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small>
+            </span>
+          </button>
+        </li>
+      </ul>
+      <p v-if="listing === 'loaded' && skipped" role="alert">
+        {{ t('menu.skipped', { count: skipped }) }}
+      </p>
+      <p v-if="problem" role="alert">{{ t(problem) }}</p>
+      <template v-if="ready && gpu === 'missing'">
+        <p>{{ t('gpu.help') }}</p>
+        <button class="quiet" @click="check">{{ t('menu.check') }}</button>
+      </template>
+      <p v-else-if="gpu === 'checking'">{{ t('diagnostics.checking') }}</p>
+      <small class="storage-warning">{{ t('menu.backupWarning') }}</small>
+    </div>
+    <div class="menu-buttons">
+      <div>
         <button
-          class="quiet"
-          :disabled="!!world.folder || !ready || gpu !== 'available'"
-          @click="$emit('enter', world)"
+          :disabled="!current || !!current.folder || !ready || gpu !== 'available'"
+          @click="enter()"
         >
           {{ t('menu.enter') }}
         </button>
-
-        <small v-if="world.folder">{{ t('menu.readonly') }}</small>
-        <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small
-        ><strong>{{ world.name }}</strong
-        ><small>{{ t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed }) }}</small>
-      </li>
-    </ul>
-    <p v-if="listing === 'loaded' && skipped" role="alert">
-      {{ t('menu.skipped', { count: skipped }) }}
-    </p>
-    <div class="start-actions">
-      <button v-if="listing === 'loaded'" @click="creating = true">{{ t('menu.new') }}</button>
-      <button v-if="listing === 'loaded'" class="quiet" @click="importing = true">
-        {{ t('menu.import') }}
-      </button>
-      <button class="quiet" v-if="pick && listing === 'loaded'" @click="connect">
-        {{ t('menu.attach') }}
-      </button>
-    </div>
-    <div class="options"><slot name="options" /></div>
-    <small class="storage-warning">{{ t('menu.backupWarning') }}</small>
-    <p role="alert" v-if="problem">{{ t(problem) }}</p>
-    <template v-if="ready && gpu === 'missing'">
-      <p>{{ t('gpu.help') }}</p>
-      <div class="actions">
-        <button class="quiet" @click="check">{{ t('menu.check') }}</button>
-        <a href="#/terrain">{{ t('terrain.title') }} →</a>
+        <button :disabled="busy || listing !== 'loaded'" @click="creating = true">
+          {{ t('menu.new') }}
+        </button>
       </div>
-    </template>
-    <p v-else-if="gpu === 'checking'">{{ t('diagnostics.checking') }}</p>
-    <slot v-if="ready && listing === 'loaded' && gpu === 'available' && !problem" />
+      <div>
+        <button class="quiet" :disabled="!current" @click="selected = current">
+          {{ t('menu.manage') }}
+        </button>
+        <button class="quiet" :disabled="!current" @click="confirmRemoval">
+          {{ t(current?.folder ? 'menu.detach' : 'menu.delete') }}
+        </button>
+        <button class="quiet" :disabled="busy || listing !== 'loaded'" @click="importing = true">
+          {{ t('menu.import') }}
+        </button>
+        <button class="quiet" v-if="pick" :disabled="busy || listing !== 'loaded'" @click="connect">
+          {{ t('menu.attachShort') }}
+        </button>
+        <button class="quiet" data-back @click="emit('close')">{{ t('app.back') }}</button>
+      </div>
+    </div>
+    <dialog
+      v-if="target"
+      @close="target = undefined"
+      ref="confirmation"
+      aria-labelledby="remove-title"
+      aria-describedby="remove-note"
+      @keydown.esc.stop
+      @cancel.prevent="!busy && confirmation?.close()"
+    >
+      <h2 id="remove-title">{{ t(target.folder ? 'menu.detach' : 'menu.delete') }}</h2>
+      <p id="remove-note">
+        {{ t(target.folder ? 'menu.detachNote' : 'menu.deleteNote', { name: target.name }) }}
+      </p>
+      <div class="actions">
+        <button autofocus data-back :disabled="busy" @click="confirmation?.close()">
+          {{ t('menu.cancel') }}
+        </button>
+        <button class="danger" :disabled="busy" @click="remove">
+          {{ t(target.folder ? 'menu.confirmDetach' : 'menu.confirmDelete') }}
+        </button>
+      </div>
+    </dialog>
   </div>
 </template>
 <style>
@@ -174,7 +271,6 @@ fieldset {
   min-width: 0;
   padding: 8px;
   border: 1px solid #a7a3a5;
-  accent-color: #ffda87;
 }
 .shelf input:not([type='checkbox']),
 .shelf select {
@@ -186,7 +282,9 @@ fieldset {
 }
 
 .shelf {
-  background: #1c1a20da;
+  background:
+    var(--pack-menu, none) 0 0/32px 32px,
+    #1c1a20da;
   padding: 24px;
   box-shadow: 0 5px #081829;
   border: 2px solid #121018;
@@ -208,93 +306,126 @@ fieldset {
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.shelf.home {
-  background: none;
-  box-shadow: none;
-  border: none;
-  padding: 0;
+.shelf.browser-menu {
   display: flex;
   flex-direction: column;
   align-items: center;
+  height: calc(100dvh / var(--menu-scale));
+  min-height: 360px;
+  outline: none;
 }
-.home > *:not(h1) {
-  width: min(92%, 420px);
-  text-align: center;
+.shelf.browser-menu h2,
+.shelf.config h2 {
+  margin: calc(6 * var(--unit)) 0;
+  font-size: calc(9 * var(--unit));
+  font-weight: 400;
 }
-.home h2 {
+.shelf.browser-menu input[type='search'] {
+  width: var(--menu-width);
+  height: calc(20 * var(--unit));
+  margin-bottom: calc(6 * var(--unit));
+  border: 2px solid #aaa;
+  background: black;
+  image-rendering: pixelated;
+  border-image: var(--pack-text, none) 1 fill / 2px;
+}
+.shelf.browser-menu input[type='search']:focus {
+  outline: none;
+  border-color: white;
+  border-image-source: var(--pack-textFocus, none);
+}
+.entries {
+  width: 100%;
+  flex: 1;
+  overflow: auto;
   display: flex;
   align-items: center;
-  gap: 16px;
-  justify-content: center;
-  font-size: 21px;
-  letter-spacing: 0.12em;
+  flex-direction: column;
+  padding: 10px 0;
+  background:
+    var(--pack-header, linear-gradient(#fff4, #0008)) top/64px 4px repeat-x,
+    var(--pack-footer, linear-gradient(#0008, #fff4)) bottom/64px 4px repeat-x,
+    var(--pack-list, none) 0 0/32px 32px,
+    #0005;
 }
-.home h2::before,
-.home h2::after {
-  content: '';
-  flex: 1;
-  height: 3px;
-  background: #fff4cd;
-  box-shadow: 0 2px #1a172a99;
+.entries > * {
+  flex: none;
+  width: min(94%, calc(308 * var(--unit)));
 }
-.home p,
-.home .storage-warning {
-  color: white;
-  text-shadow:
-    1px 2px 1px #000,
-    0 0 4px #000,
-    0 0 12px #000;
-}
-.home .storage-warning {
-  margin-top: 22px;
+.entries .storage-warning {
+  margin-top: auto;
+  padding-top: 12px;
   text-wrap: balance;
-  line-height: 1.6;
-  font-weight: 600;
 }
-.home .start-actions,
-.home .options {
-  display: grid;
-  gap: 9px;
+.entries ul {
+  max-height: none;
+  margin: 0;
+  overflow: visible;
 }
-.home .options {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 20px;
+.entries li {
+  padding: 0;
+  border: none;
 }
-.options button {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.start-actions button,
-.options button {
-  font-size: 18px;
-  min-height: 48px;
-}
-.home ul {
-  max-height: 22vh;
-  background: #10111dd9;
-  border: 2px solid #0f101a;
-  scroll-padding: 6px;
-}
-.home li {
+.shelf .entries .world-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   text-align: left;
-  padding: 12px;
+  margin: 0;
+  width: 100%;
+  background: none;
+  border: 2px solid transparent;
+  box-shadow: none;
+  overflow-wrap: anywhere;
 }
-.home li button {
-  padding: 9px 12px;
+.entries .world-row[aria-pressed='true'],
+.entries .world-row:hover,
+.entries .world-row:focus-visible {
+  background: #0008;
+  border-color: white;
+  outline: none;
 }
-.home li:hover {
-  background: #fff2;
+.world-row i {
+  flex: none;
+  width: calc(32 * var(--unit));
+  aspect-ratio: 1;
+  background: var(--pack-unknown, url('./mill.png')) center/cover;
 }
-.home .actions {
-  justify-content: center;
+.world-row:hover i {
+  background-image: var(--pack-join, none), var(--pack-unknown, url('./mill.png'));
 }
-@media (max-height: 720px) {
-  main > section:has(.home) {
-    padding-top: 4vh;
+.world-row small {
+  color: #bbbbbb;
+  font-size: 0.9em;
+  margin-top: 2px;
+}
+.menu-buttons {
+  width: min(96%, calc(320 * var(--unit)));
+  padding: calc(6 * var(--unit)) 0;
+}
+.menu-buttons div {
+  display: flex;
+  gap: calc(4 * var(--unit));
+}
+.menu-buttons div + div {
+  margin-top: calc(4 * var(--unit));
+}
+.menu-buttons button {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.browser-menu .danger {
+  color: #ffaaa0;
+}
+.browser-menu dialog {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .menu-buttons div {
+    flex-wrap: wrap;
   }
-  .home .storage-warning {
-    margin-top: 12px;
+  .menu-buttons button {
+    flex-basis: 28%;
   }
 }
 </style>

@@ -26,7 +26,7 @@ test('renders Rust geometry on a WebGPU surface', async ({ page }, info) => {
   if (hardware) expect(adapter[2]).toBe(false)
   await expect(page.getByTestId('adapter')).toContainText(adapter[2] ? '软件回退' : adapter[0])
   await expect(page.getByText(/不提供 WebGL2 场景渲染/)).toBeVisible()
-  await page.getByRole('link', { name: /渲染实验室/ }).click()
+  await page.goto('./#/gpu')
   await expect(page.getByRole('status')).toContainText('已呈现', { timeout: 12000 })
   await page.screenshot({ path: info.outputPath('lab.png') })
   const image = await page
@@ -226,10 +226,9 @@ test('without WebGPU the terrain preview is still available', async ({ page }) =
   )
   await page.goto('./#/gpu')
   await expect(page.getByRole('alert')).toContainText('未提供 WebGPU')
-  await expect(page.getByText(/仅支持 WebGL2/)).toBeVisible()
+  await expect(page.getByText(/检查图形加速/)).toBeVisible()
   await page.getByRole('button', { name: '返回' }).click()
-  await page.getByRole('button', { name: /环境检测/ }).click()
-  await page.getByRole('link', { name: /地形实验室/ }).click()
+  await page.goto('./#/terrain')
   await expect(page.getByTestId('terrain')).toHaveAttribute('data-ready', 'true', {
     timeout: 15000,
   })

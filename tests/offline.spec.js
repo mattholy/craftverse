@@ -1,3 +1,4 @@
+import { openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 import { createHash } from 'node:crypto'
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -37,6 +38,7 @@ test('cold offline navigation can create, edit, save and reopen', async ({
   await page.close()
   await cold.goto(baseURL)
   await expect(cold.locator('footer')).toHaveAttribute('data-state', 'ready')
+  await openWorldList(cold)
   await cold.getByText('新建世界').click()
   await cold.getByLabel('种子').fill('42')
   await cold.getByText('创建', { exact: true }).click()
@@ -54,8 +56,10 @@ test('cold offline navigation can create, edit, save and reopen', async ({
   const hit = await canvas.getAttribute('data-target')
   await cold.keyboard.press('Escape')
   await cold.getByRole('button', { name: '保存并返回主菜单' }).click()
+  await openWorldList(cold)
   await expect(cold.locator('li')).toHaveCount(1)
   await cold.reload()
+  await selectWorld(cold)
   await enter()
   await expect(canvas).toHaveAttribute('data-target', hit)
 })
@@ -120,7 +124,7 @@ test('failed update keeps the old offline shell, then save before activation', a
         return ready
       })
     const button = (name) => page.getByRole('button', { name, exact: true })
-    await button('本地身份').click()
+    await button('登录').click()
     await button('创建身份').click()
     await page.getByLabel('昵称').fill('Keeper')
     await page.getByLabel('本地口令').fill('cache-test-only')
@@ -138,6 +142,7 @@ test('failed update keeps the old offline shell, then save before activation', a
     await page.reload()
     await expect(page.locator('body')).toHaveAttribute('data-release', 'one')
     await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready')
+    await openWorldList(page)
     await page.getByText('新建世界').click()
     await page.getByText('创建', { exact: true }).click()
     await page.getByText('进入', { exact: true }).click()
@@ -155,12 +160,13 @@ test('failed update keeps the old offline shell, then save before activation', a
     })
     await page.getByText('有新版本 · 保存并更新').click({ timeout: 12000 })
     await expect(page.locator('body')).toHaveAttribute('data-release', 'two', { timeout: 15000 })
-    await expect(page.getByRole('button', { name: /身份 · Keeper/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: '角色管理 · （1）' })).toBeVisible()
     const keys = await page.evaluate(() => globalThis.caches.keys())
     expect(keys).toContain('other-app')
     expect(keys).toContain('craftverse-pack-library')
     expect(keys.filter((k) => k.startsWith('craftverse-app:'))).toHaveLength(1)
     expect(keys.some((k) => k.endsWith(hash('two')))).toBe(true)
+    await selectWorld(page)
     await page.getByText('进入', { exact: true }).click()
     await expect(page.locator('.hotbar strong')).toHaveText('灯', { timeout: 15000 })
   } finally {
@@ -193,6 +199,7 @@ test('persistent browser restarts offline with localized world transfers', async
           })
           continue
         }
+        await openWorldList(page)
         await page.getByRole('button', { name: 'Import world' }).click()
         await page.locator('input[type=file]').setInputFiles({
           name: 'truncated.cvworld',

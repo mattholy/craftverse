@@ -92,6 +92,7 @@ export async function listWorlds() {
         worlds.set(key(world), world)
     }
     const dir = await navigator.storage.getDirectory()
+    const revisions = new Map<string, number>()
     let skipped = 0
     for await (const file of dir.keys()) {
       if (!file.startsWith('craftverse-') || !file.endsWith('.json')) continue
@@ -101,7 +102,7 @@ export async function listWorlds() {
         const world = { id, name, seed, mode, night, peak }
         if (worlds.get(key(world))?.id === id) continue
         if (!valid(world) || fileName(id) !== file || worlds.has(key(world))) throw new Error()
-        parseSave(raw, world)
+        revisions.set(id, parseSave(raw, world).revision)
         worlds.set(key(world), world)
       } catch {
         skipped++
@@ -115,7 +116,7 @@ export async function listWorlds() {
     const blocked = new Set<string>()
     for (const world of list)
       if (world.folder && !(await permitted(world.folder))) blocked.add(world.id)
-    return { list, skipped, blocked }
+    return { list, skipped, blocked, revisions }
   })
 }
 

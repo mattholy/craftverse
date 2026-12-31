@@ -1,3 +1,4 @@
+import { openWorldList, selectWorld } from './play-helpers.js'
 import { expect, test } from '@playwright/test'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -16,6 +17,7 @@ async function files(page) {
 
 test('deletion requires confirmation and removes only the selected site save', async ({ page }) => {
   await page.goto('./')
+  await openWorldList(page)
   await create(page, 'Keep')
   const [keep] = await files(page)
   await create(page, 'Hill')
@@ -35,7 +37,11 @@ test('deletion requires confirmation and removes only the selected site save', a
     [head, extra],
   )
   const before = await files(page)
-  await button(page.getByRole('listitem').filter({ hasText: 'Hill' }), '管理').click()
+  await page.getByRole('searchbox').fill('kee')
+  await expect(page.getByRole('listitem')).toHaveText([/Keep/])
+  await expect(button(page, '删除世界')).toBeDisabled()
+  await page.getByRole('searchbox').fill('')
+  await selectWorld(page, 'Hill')
   await button(page, '删除世界').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Hill')
@@ -45,10 +51,11 @@ test('deletion requires confirmation and removes only the selected site save', a
   expect(await files(page)).toEqual(before)
   await button(page, '删除世界').click()
   await button(dialog, '确认删除').click()
-  await expect(page.getByRole('listitem')).toHaveText(/Keep/)
+  await expect(page.getByRole('listitem')).toHaveText([/Keep/])
   expect(await files(page)).toEqual([keep, extra].sort())
   await page.reload()
-  await expect(page.getByRole('listitem')).toHaveText(/Keep/)
+  await openWorldList(page)
+  await expect(page.getByRole('listitem')).toHaveText([/Keep/])
   await create(page, 'Hill')
 })
 
@@ -56,6 +63,7 @@ test('a busy world cannot be deleted and a failure to remove the head preserves 
   page,
 }) => {
   await page.goto('./')
+  await openWorldList(page)
   await create(page, 'Busy')
   const [file] = await files(page)
   await page.evaluate(async (file) => {
@@ -73,7 +81,6 @@ test('a busy world cannot be deleted and a failure to remove the head preserves 
     })
   }, file)
   const before = await files(page)
-  await button(page, '管理').click()
   async function remove() {
     await button(page, '删除世界').click()
     await button(page, '确认删除').click()
@@ -99,12 +106,47 @@ test('disconnecting a read-only folder preserves its files and allows reattachme
       (await navigator.storage.getDirectory()).getDirectoryHandle('external', { create: true })
   })
   await page.goto('./')
+  await openWorldList(page)
   await create(page, 'Outside', true)
-  await button(page, '管理').click()
   await expect(button(page, '删除世界')).toHaveCount(0)
   await button(page, '断开连接').click()
   await button(page, '确认断开').click()
   await expect(page.getByText('还没有本地世界。')).toBeVisible()
-  await button(page, '连接只读目录').click()
+  await button(page, '连接目录').click()
   await expect(page.getByRole('listitem')).toContainText('Outside')
+})
+
+test.describe('saved world revisions', () => {
+  test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
+  test('a stale confirmation cannot delete progress saved in another tab', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('./')
+    await openWorldList(page)
+    await create(page, 'River')
+    await button(page, '删除世界').click()
+    const other = await context.newPage()
+    await other.goto('./')
+    await selectWorld(other, 'River')
+    await button(other, '进入').click()
+    await expect(other.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+      timeout: 15000,
+    })
+    await other.keyboard.press('9')
+    await other.getByRole('button', { name: /返回主菜单/ }).click()
+    await expect(other.locator('.home')).toBeVisible()
+    await other.close()
+    const saved = await files(page)
+    expect(saved.some((name) => name.endsWith('.dat'))).toBe(true)
+    await button(page, '确认删除').click()
+    await expect(page.getByRole('alert')).toContainText('存档已更新')
+    expect(await files(page)).toEqual(saved)
+    await page.reload()
+    await selectWorld(page, 'River')
+    await button(page, '删除世界').click()
+    await button(page, '确认删除').click()
+    await expect(page.getByText('还没有本地世界。')).toBeVisible()
+    expect(await files(page)).toEqual([])
+  })
 })

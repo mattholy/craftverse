@@ -68,6 +68,7 @@ async function serve(current) {
         '.js': 'text/javascript',
         '.css': 'text/css',
         '.svg': 'image/svg+xml',
+        '.png': 'image/png',
         '.wasm': 'application/wasm',
         '.json': 'application/json',
       }[extname(path)],
@@ -242,6 +243,7 @@ try {
     'stale',
   )
   assert.equal((await fetch(production + '/' + oldWasm)).status, 404)
+  await stalePage.getByRole('button', { name: '选项…', exact: true }).click()
   await stalePage.getByRole('button', { name: '环境检测', exact: false }).click()
   await stalePage.waitForFunction(
     (v) => document.querySelector('footer')?.innerText.includes(v),

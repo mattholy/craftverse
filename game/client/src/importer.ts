@@ -86,6 +86,7 @@ export async function importWorld(file: File, migrate: boolean) {
     // Fully validate a read-only File snapshot before creating any local file.
     for await (const entry of records(true)) void entry
     await install(target, { ...save, records: {} }, records(false))
+    return target.id
   } finally {
     host.free()
   }

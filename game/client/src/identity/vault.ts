@@ -1,4 +1,5 @@
 import { CompactEncrypt, compactDecrypt, base64url, decodeProtectedHeader } from 'jose'
+import { generateKey, readPrivateKey, SecretKeyPacket, SecretSubkeyPacket } from 'openpgp'
 import { catalog } from '../catalog'
 import { pixels, type Profile } from './art'
 
@@ -9,9 +10,11 @@ interface Credentials {
 }
 export interface Identity extends Credentials {
   sealed: string
+  gpg?: { fingerprint: string; publicKey: string }
 }
 interface Payload extends Credentials {
   privateKey: string
+  gpgPrivate?: string
   algorithm: 'Ed25519'
 }
 const codec = new TextEncoder()
@@ -43,16 +46,49 @@ function profile({ name, avatar, skin, model, revision }: Profile): Profile {
   pixels(skin)
   return { name, avatar, skin, model, revision }
 }
+// Keep the game protocol key and save ownership stable. The OpenPGP user ID
+// binds this separate key to the character, independent of the editable name.
+async function characterKey(payload: Payload) {
+  const name = 'Craftverse ' + payload.publicKey
+  if (payload.gpgPrivate === undefined) {
+    const pair = await generateKey({
+      type: 'ecc',
+      curve: 'ed25519Legacy',
+      userIDs: [{ name }],
+      format: 'object',
+    })
+    return pair.privateKey
+  }
+  if (typeof payload.gpgPrivate !== 'string' || payload.gpgPrivate.length > 8192) throw new Error()
+  const key = await readPrivateKey({ binaryKey: bytes(payload.gpgPrivate) })
+  if (key.getUserIDs().length !== 1 || key.getUserIDs()[0] !== name || key.subkeys.length !== 1)
+    throw new Error()
+  for (const { keyPacket } of key.getKeys()) {
+    if (
+      !(keyPacket instanceof SecretKeyPacket || keyPacket instanceof SecretSubkeyPacket) ||
+      !keyPacket.isDecrypted() ||
+      keyPacket.isDummy()
+    )
+      throw new Error()
+    await keyPacket.validate()
+  }
+  await key.getSigningKey()
+  await key.getEncryptionKey()
+  return key
+}
 async function seal(payload: Payload, password: string): Promise<Identity> {
   if (password.length < 10 || password.length > 256) throw new Error()
   const { publicKey, fingerprint } = payload
   const clean = profile(payload.profile)
+  const key = await characterKey(payload)
+  const gpg = { fingerprint: key.getFingerprint(), publicKey: key.toPublic().armor() }
   const plaintext = codec.encode(
     JSON.stringify({
       publicKey,
       fingerprint,
       profile: clean,
       privateKey: payload.privateKey,
+      gpgPrivate: base64url.encode(key.write()),
       algorithm: 'Ed25519',
     }),
   )
@@ -61,7 +97,8 @@ async function seal(payload: Payload, password: string): Promise<Identity> {
       .setProtectedHeader({ alg, enc, typ })
       .setKeyManagementParameters({ p2c })
       .encrypt(codec.encode(password))
-    return { publicKey, fingerprint, profile: clean, sealed }
+    if (sealed.length > maxSize) throw new Error()
+    return { publicKey, fingerprint, profile: clean, sealed, gpg }
   } finally {
     plaintext.fill(0)
   }
@@ -137,7 +174,23 @@ export async function editIdentity(current: Identity, info: Profile, password: s
 }
 export async function loadIdentities() {
   const records = await catalog<(Identity | string)[]>('identities', 'readonly', (s) => s.getAll())
-  const list = records.filter((v): v is Identity => typeof v !== 'string')
+  // A broken entry must not hide usable characters or block the login screen.
+  const list = records.filter((v): v is Identity => {
+    if (!v || typeof v === 'string' || typeof v.sealed !== 'string' || v.sealed.length > maxSize)
+      return false
+    try {
+      if (
+        decodeProtectedHeader(v.sealed).typ !== typ ||
+        !/^[a-f0-9]{16}$/.test(v.fingerprint) ||
+        !/^[a-zA-Z0-9_-]{43}$/.test(v.publicKey)
+      )
+        return false
+      profile(v.profile)
+      return true
+    } catch {
+      return false
+    }
+  })
   const active = list.find((v) => records.includes(v.publicKey))
   return { list, active }
 }
@@ -148,7 +201,10 @@ export async function storeIdentity(id: Identity, previous?: Identity) {
   await catalog('identities', 'readwrite', (store) => {
     const request = store.get(id.publicKey)
     request.onsuccess = () => {
-      if (request.result?.sealed !== previous?.sealed) {
+      if (
+        request.result?.sealed !== previous?.sealed ||
+        (previous?.gpg && previous.gpg.fingerprint !== id.gpg?.fingerprint)
+      ) {
         store.transaction.abort()
         return
       }
@@ -161,7 +217,9 @@ export async function storeIdentity(id: Identity, previous?: Identity) {
 
 export async function exportIdentity(id: Identity, password: string, passphrase: string) {
   const data = await owner(id, password)
-  return (await seal(data, passphrase)).sealed
+  const backup = await seal(data, passphrase)
+  if (id.gpg && backup.gpg?.fingerprint !== id.gpg.fingerprint) throw new Error()
+  return backup.sealed
 }
 export function appearance(id: Identity) {
   return JSON.stringify({ version: 1, ...profile(id.profile) })

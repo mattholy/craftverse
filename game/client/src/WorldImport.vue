@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import FileField from './FileField.vue'
 import { shallowRef, ref } from 'vue'
 import { inspect, importWorld } from './importer'
 import { spaceError } from './quota'
 import { t, type Message } from './i18n'
-const emit = defineEmits<{ close: [created: boolean] }>()
+const emit = defineEmits<{ close: [id?: string] }>()
 const file = shallowRef<File>()
 const preview = shallowRef<Awaited<ReturnType<typeof inspect>>>()
 const busy = ref(false)
@@ -38,15 +39,15 @@ function choose(event: Event) {
     })
 }
 async function submit() {
-  await importWorld(file.value!, migrate.value)
-  emit('close', true)
+  const id = await importWorld(file.value!, migrate.value)
+  emit('close', id)
 }
 </script>
 <template>
-  <div class="shelf" @keydown.esc="!busy && emit('close', false)">
+  <div class="shelf" @keydown.esc="!busy && emit('close')">
     <h2>{{ t('menu.import') }}</h2>
     <fieldset :disabled="busy">
-      <label>{{ t('menu.archive') }}<input type="file" accept=".cvworld" @change="choose" /></label>
+      <label>{{ t('menu.archive') }}<FileField accept=".cvworld" @change="choose" /></label>
       <template v-if="preview">
         <strong>{{ preview.world.name }}</strong>
         <p>
@@ -63,7 +64,7 @@ async function submit() {
         <button @click="run(submit)">{{ t(migrate ? 'menu.original' : 'menu.copy') }}</button>
       </template>
       <p v-if="problem" role="alert">{{ t(problem) }}</p>
-      <button data-back class="quiet" @click="emit('close', false)">{{ t('menu.cancel') }}</button>
+      <button data-back class="quiet" @click="emit('close')">{{ t('menu.cancel') }}</button>
     </fieldset>
   </div>
 </template>

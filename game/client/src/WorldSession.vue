@@ -26,7 +26,7 @@ import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
 const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
-const emit = defineEmits<{ leave: []; settings: [value: Settings] }>()
+const emit = defineEmits<{ leave: []; inspect: [event: MouseEvent]; settings: [value: Settings] }>()
 let theme = selectedTheme(props.settings.theme)
 let ui: ReturnType<typeof createUi>
 let hud: ReturnType<typeof ui.registry.list> = []
@@ -208,9 +208,25 @@ function configure(settings: Settings) {
   extra = pack.actions
 }
 function applySettings(value: Settings) {
-  showStats.value = value.fps
-  configure(value)
+  const previous = props.settings
+  if (previous.fps !== value.fps) showStats.value = value.fps
+  if (
+    previous.trail !== value.trail ||
+    previous.theme !== value.theme ||
+    previous.cues !== value.cues ||
+    previous.volume !== value.volume
+  )
+    configure(value)
+  else {
+    if (previous.distance !== value.distance) host?.set_distance(value.distance)
+    if (previous.budget !== value.budget) host?.set_budget(value.budget)
+  }
+  const redraw =
+    previous.quality !== value.quality ||
+    previous.distance !== value.distance ||
+    previous.budget !== value.budget
   emit('settings', value)
+  if (redraw) draw()
 }
 function bound(code: string, pad = false) {
   if (paused.value || stage.value !== 'playing' || error.value || !extra.length) return false
@@ -519,7 +535,7 @@ async function save(exit: boolean) {
   return true
 }
 const leave = () => save(true)
-defineExpose({ leave })
+defineExpose({ leave, configuring })
 async function load() {
   timer = window.setTimeout(() => fail('cv:timeout'), 20000)
   try {
@@ -811,7 +827,8 @@ onBeforeUnmount(() => {
       :settings="settings"
       :actions="extra"
       :horizon="horizon"
-      @save="applySettings"
+      @change="applySettings"
+      @inspect="emit('inspect', $event)"
       @close="configuring = false"
     />
     <Inventory
@@ -1114,6 +1131,13 @@ onBeforeUnmount(() => {
   text-align: center;
   background: #14131be8;
   box-shadow: 0 0 0 100vmax #09091677;
+}
+.session.overlay.configuring {
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh / var(--menu-scale));
+  padding: 0;
+  background: #000b;
 }
 .overlay > strong {
   font-weight: bold;

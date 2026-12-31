@@ -4,6 +4,8 @@ import { it, expect, vi, afterEach } from 'vitest'
 import { msg, t } from './i18n'
 import App from './App.vue'
 import { probe } from './probe'
+// Boot tests run without IndexedDB. Browser tests exercise the real identity vault.
+vi.mock('./identity/vault', () => ({ loadIdentities: async () => ({ list: [] }) }))
 vi.mock('./probe', () => ({ probe: vi.fn() }))
 const render = () => mount(App, { global: { stubs: { SceneCanvas: true, Diagnostics: true } } })
 afterEach(() => vi.resetAllMocks())

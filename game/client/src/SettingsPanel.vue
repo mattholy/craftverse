@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { t, type Message } from './i18n'
+import { ref, nextTick, onMounted, watch } from 'vue'
+import { applyLocale, t, type Message } from './i18n'
 import type { PackAction } from './packActions'
 import {
   distances,
@@ -14,10 +14,34 @@ import {
 } from './settings'
 const props = defineProps<{
   settings: Settings
+  initial?: Category
   horizon?: { requested: number; actual: number; budget: number }
   actions?: PackAction[]
 }>()
-const emit = defineEmits<{ save: [settings: Settings]; close: [] }>()
+const categories = ['video', 'input', 'interface', 'access', 'language', 'mods'] as const
+type Category = (typeof categories)[number]
+const emit = defineEmits<{
+  change: [settings: Settings]
+  close: []
+  inspect: [event: MouseEvent]
+}>()
+const section = ref<Category | undefined>(props.initial)
+const form = ref<HTMLFormElement>()
+onMounted(() => form.value?.focus())
+async function show(group?: Category) {
+  section.value = group
+  await nextTick()
+  form.value?.focus()
+}
+function back() {
+  if (error.value === 'settings.conflict') {
+    draft.value = copy(props.settings)
+    error.value = undefined
+  }
+  if (section.value && !props.initial) void show()
+  else emit('close')
+}
+
 function copy(settings: Settings) {
   const bindings = { ...settings.bindings }
   for (const action of props.actions ?? []) {
@@ -34,30 +58,47 @@ const error = ref<Message['key']>()
 const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
   .map((c) => 'Key' + c)
   .concat(['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
-function save() {
-  if (
-    !valid(
-      draft.value,
-      props.actions?.map((a) => a.id),
-    )
-  ) {
-    error.value = 'settings.conflict'
-    return
-  }
-  try {
-    localStorage.setItem(settingsKey, JSON.stringify(draft.value))
-    emit('save', { ...draft.value })
-    emit('close')
-  } catch {
-    error.value = 'settings.error'
-  }
-}
+watch(
+  draft,
+  () => {
+    if (
+      !valid(
+        draft.value,
+        props.actions?.map((a) => a.id),
+      )
+    ) {
+      error.value = 'settings.conflict'
+      return
+    }
+    if (draft.value.language !== props.settings.language) applyLocale(draft.value.language)
+    emit('change', copy(draft.value))
+    try {
+      localStorage.setItem(settingsKey, JSON.stringify(draft.value))
+      error.value = undefined
+    } catch {
+      error.value = 'settings.error'
+    }
+  },
+  { deep: true },
+)
 </script>
 <template>
-  <form class="shelf config" @submit.prevent="save" @keydown.esc.stop.prevent="emit('close')">
-    <h2>{{ t('settings.title') }}</h2>
-    <h3>{{ t('settings.input') }}</h3>
-    <div class="bindings">
+  <form
+    ref="form"
+    tabindex="-1"
+    class="shelf config"
+    @submit.prevent="back"
+    @keydown.esc.stop.prevent="back"
+  >
+    <h2>{{ section ? t(`settings.${section}`) : t('settings.title') }}</h2>
+    <div v-if="!section" class="bindings categories">
+      <button type="button" v-for="group in categories" :key="group" @click="show(group)">
+        {{ t(`settings.${group}`) }}
+      </button>
+      <button type="button" @click="emit('inspect', $event)">{{ t('app.diagnostics') }}</button>
+      <button type="button" @click="draft = copy(defaults)">{{ t('settings.reset') }}</button>
+    </div>
+    <div v-else-if="section === 'input'" class="bindings">
       <label v-for="k in controls" :key="k"
         >{{ t(`settings.${k}`)
         }}<select v-model="draft[k]">
@@ -68,13 +109,13 @@ function save() {
       >
       <label>{{ t('settings.mouse') }}<input v-model="draft.mouse" type="checkbox" /></label>
       <label>{{ t('settings.invert') }}<input v-model="draft.invert" type="checkbox" /></label>
-      <label v-for="k in ['sensitivity', 'volume', 'deadzone'] as const" :key="k"
+      <label v-for="k in ['sensitivity', 'deadzone'] as const" :key="k"
         >{{ t(`settings.${k}`, { value: draft[k] })
         }}<input
           v-model.number="draft[k]"
           type="range"
           :min="k === 'sensitivity' ? 25 : 0"
-          :max="k === 'sensitivity' ? 250 : k === 'volume' ? 100 : 80"
+          :max="k === 'sensitivity' ? 250 : 80"
           step="5"
       /></label>
       <label
@@ -93,8 +134,7 @@ function save() {
       >
       <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
     </div>
-    <h3>{{ t('settings.interface') }}</h3>
-    <div class="bindings">
+    <div v-else-if="section === 'video'" class="bindings">
       <label
         >{{ t('settings.quality') }}
         <select v-model="draft.quality">
@@ -121,12 +161,31 @@ function save() {
       >
       <output v-if="horizon">{{ t('settings.range', horizon) }}</output>
       <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
+    </div>
+    <div v-else-if="section === 'access'" class="bindings">
       <label
         >{{ t('settings.scale', { value: draft.scale })
         }}<input type="range" min="75" max="150" step="25" v-model.number="draft.scale"
       /></label>
       <label>{{ t('settings.reduce') }}<input type="checkbox" v-model="draft.reduce" /></label>
       <label>{{ t('settings.cues') }}<input type="checkbox" v-model="draft.cues" /></label>
+    </div>
+    <div v-else-if="section === 'language'" class="bindings">
+      <button
+        v-for="(label, code) in { auto: 'auto', 'zh-CN': 'zh', 'en-US': 'en' } as const"
+        :key="code"
+        type="button"
+        :aria-pressed="draft.language === code"
+        @click="draft.language = code"
+      >
+        {{ t(`settings.${label}`) }}
+      </button>
+    </div>
+    <div v-else-if="section === 'interface'" class="bindings">
+      <label
+        >{{ t('settings.volume', { value: draft.volume })
+        }}<input type="range" v-model.number="draft.volume" min="0" max="100" step="5"
+      /></label>
       <label
         >{{ t('settings.theme') }}
         <select v-model="draft.theme">
@@ -134,9 +193,11 @@ function save() {
           <option value="pine">{{ t('settings.pine') }}</option>
         </select>
       </label>
+    </div>
+    <div v-else-if="section === 'mods'" class="bindings">
       <label>{{ t('settings.trail') }}<input v-model="draft.trail" type="checkbox" /></label>
     </div>
-    <template v-if="actions?.length">
+    <template v-if="section === 'input' && actions?.length">
       <h3>{{ t('settings.bindings') }}</h3>
       <div class="bindings" v-for="a in actions" :key="a.id">
         <label
@@ -160,12 +221,7 @@ function save() {
     </template>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">
-      <button>{{ t('settings.save') }}</button
-      ><button type="button" class="quiet" @click="draft = copy(defaults)">
-        {{ t('settings.reset') }}</button
-      ><button data-back type="button" class="quiet" @click="$emit('close')">
-        {{ t('menu.cancel') }}
-      </button>
+      <button data-back type="submit">{{ t('settings.done') }}</button>
     </div>
   </form>
 </template>
@@ -173,7 +229,15 @@ function save() {
 .bindings {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 20px;
+  gap: calc(4 * var(--unit)) calc(8 * var(--unit));
+  width: min(94%, calc(308 * var(--unit)));
+  margin: 0 auto;
+}
+.categories {
+  margin-top: calc(8dvh / var(--menu-scale));
+}
+.config button[aria-pressed='true'] {
+  outline: 2px solid white;
 }
 .shelf label {
   margin: 2px 0;
@@ -191,11 +255,10 @@ h3 {
   margin: 12px 0 8px;
 }
 .config {
-  background: #201f25d9;
-  box-shadow:
-    0 0 0 3px #17161d,
-    inset 3px 3px #ffffff42,
-    inset -3px -3px #0006;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh / var(--menu-scale));
+  outline: none;
 }
 .config select,
 .config input[type='range'] {
@@ -208,10 +271,12 @@ h3 {
   flex: none;
 }
 .config .actions {
-  position: sticky;
-  bottom: 0;
-  padding: 6px 0;
-  background: #201f25;
+  margin: auto auto 0;
+  width: var(--menu-width);
+  padding: 16px 0;
+}
+.config .actions button {
+  flex: 1;
 }
 .config [role='alert'] {
   color: #ffb2a1;
