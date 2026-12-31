@@ -181,7 +181,8 @@
     "quota": "空间不足，保存失败。请释放空间后重试。",
     "permission": "请在管理中重新授权目录。",
     "wrongFolder": "目录与世界 ID 或存档信息不匹配。",
-    "conflict": "目标已有不同版本，请选择空目录或导入新副本。"
+    "conflict": "目标已有不同版本，请选择空目录或导入新副本。",
+    "large": "超过 32 MiB，请使用支持流式保存的桌面浏览器。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",
@@ -236,7 +237,8 @@
     "toFolder": "复制并切换到文件夹",
     "readonly": "外部只读 · 在管理中复制后游玩",
     "risk": "不同站点无法防止并发写入。目录中的世界保持只读，请复制到本站后游玩。",
-    "attach": "连接只读目录"
+    "attach": "连接只读目录",
+    "export": "导出世界"
   },
   "settings": {
     "title": "设置",

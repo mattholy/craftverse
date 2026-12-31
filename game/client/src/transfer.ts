@@ -1,4 +1,4 @@
-import { digest, parseSave, manifest, readRecord, type Revision } from './storage'
+import { fileName, digest, parseSave, manifest, readRecord, type Revision } from './storage'
 import type { World } from './worlds'
 
 function frame(value: string) {
@@ -58,12 +58,58 @@ export async function* frames(dir: FileSystemDirectoryHandle, world: World, save
     yield frame(await readRecord(dir, world.id, key, hash))
 }
 
-export async function rescue(dir: FileSystemDirectoryHandle, world: World, save: Revision) {
-  const parts: Uint8Array<ArrayBuffer>[] = []
-  for await (const part of frames(dir, world, save)) parts.push(part)
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob(parts))
-  link.download = world.id + '.cvworld'
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+export async function pipeFrames(
+  source: AsyncIterable<Uint8Array<ArrayBuffer>>,
+  stream: FileSystemWritableFileStream,
+  signal: AbortSignal,
+  progress: (n: number) => void,
+) {
+  let done = 0
+  try {
+    for await (const bytes of source) {
+      signal.throwIfAborted()
+      await stream.write(bytes)
+      progress(++done)
+    }
+    signal.throwIfAborted()
+    await stream.close()
+  } catch (e) {
+    await stream.abort().catch(() => {})
+    throw e
+  }
+}
+export async function rescue(
+  dir: FileSystemDirectoryHandle,
+  world: World,
+  save: Revision,
+  signal = new AbortController().signal,
+  progress: (n: number) => void = () => {},
+) {
+  const picker = (
+    window as Window & {
+      showSaveFilePicker?: (opts: { suggestedName: string }) => Promise<FileSystemFileHandle>
+    }
+  ).showSaveFilePicker
+  const suggestedName = world.id + '.cvworld'
+  const handle = picker ? await picker.call(window, { suggestedName }) : undefined
+  await navigator.locks.request(fileName(world.id), async () => {
+    signal.throwIfAborted()
+    const source = frames(dir, world, save)
+    if (handle) return pipeFrames(source, await handle.createWritable(), signal, progress)
+    // Bounded fallback for browsers without a streaming destination.
+    const parts: Uint8Array<ArrayBuffer>[] = []
+    let size = 0
+    for await (const part of source) {
+      signal.throwIfAborted()
+      size += part.length
+      if (size > 32 * 1024 * 1024) throw new Error('cv:large')
+      parts.push(part)
+      progress(parts.length)
+    }
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob(parts))
+    link.download = suggestedName
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  })
 }

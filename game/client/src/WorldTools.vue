@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, shallowRef, onMounted } from 'vue'
 import { t, failure, type Message } from './i18n'
+import { rescue } from './transfer'
+import { spaceError } from './quota'
 import { history, rollback, type Revision } from './storage'
 import { relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
@@ -8,6 +10,19 @@ const emit = defineEmits<{ close: [] }>()
 const points = shallowRef<Revision[]>([])
 const head = shallowRef<Revision>()
 const error = ref<Message>()
+let source: FileSystemDirectoryHandle
+const progress = ref(0)
+const controller = shallowRef<AbortController>()
+async function download() {
+  const job = new AbortController()
+  controller.value = job
+  progress.value = 0
+  try {
+    await rescue(source, props.world, head.value!, job.signal, (n) => (progress.value = n))
+  } finally {
+    controller.value = undefined
+  }
+}
 const busy = ref(false)
 async function run(operation: () => Promise<void>) {
   if (busy.value) return
@@ -16,13 +31,15 @@ async function run(operation: () => Promise<void>) {
   try {
     await operation()
   } catch (e) {
-    if (!(e instanceof DOMException && e.name === 'AbortError')) error.value = failure(e)
+    if (!(e instanceof DOMException && e.name === 'AbortError'))
+      error.value = failure(spaceError(e) ? 'cv:quota' : e)
   } finally {
     busy.value = false
   }
 }
 async function refresh() {
   const { dir, save } = await readWorld(props.world)
+  source = dir
   head.value = save
   points.value = await history(dir, props.world, save)
 }
@@ -69,10 +86,19 @@ onMounted(() => run(refresh))
       <button v-if="world.folder && pick" class="quiet" @click="run(authorize)">
         {{ t('menu.reselect') }}
       </button>
+      <button class="quiet" v-if="head" @click="run(download)">{{ t('menu.export') }}</button>
       <p role="alert" v-if="error">{{ t(error) }}</p>
       <div class="actions">
         <button data-back @click="emit('close')">{{ t('app.back') }}</button>
       </div>
     </fieldset>
+    <div class="actions" v-if="controller && head">
+      <progress
+        :aria-label="t('menu.export')"
+        :value="progress"
+        :max="1 + Object.keys(head.records).length"
+      ></progress>
+      <button @click="controller.abort()">{{ t('menu.cancel') }}</button>
+    </div>
   </div>
 </template>
