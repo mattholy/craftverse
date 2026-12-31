@@ -107,6 +107,22 @@
         "id": "shoal:inverse",
         "properties": {}
       }
+    },
+    {
+      "id": "shoal:crate",
+      "limit": 64,
+      "places": {
+        "id": "shoal:crate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "shoal:duct",
+      "limit": 64,
+      "places": {
+        "id": "shoal:duct",
+        "properties": {}
+      }
     }
   ],
   "tags": [
@@ -316,6 +332,28 @@
             }
           }
         ]
+      },
+      {
+        "id": "shoal:crate",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:crate",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "shoal:duct",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:duct",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -367,6 +405,16 @@
         "block": "shoal:inverse",
         "ticks": 12,
         "table": "shoal:inverse"
+      },
+      {
+        "block": "shoal:crate",
+        "ticks": 12,
+        "table": "shoal:crate"
+      },
+      {
+        "block": "shoal:duct",
+        "ticks": 12,
+        "table": "shoal:duct"
       }
     ]
   },

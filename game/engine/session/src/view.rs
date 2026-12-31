@@ -404,7 +404,11 @@ impl Play {
                         continue;
                     }
                     let [x, y, z] = p.at.map(|v| v as f32);
-                    if p.id == net.relay || p.id == net.inverter || p.id == net.lever {
+                    if p.id == net.hopper
+                        || p.id == net.relay
+                        || p.id == net.inverter
+                        || p.id == net.lever
+                    {
                         let [dx, _, dz] = p.end(false);
                         let sx = (dx - p.at[0]) as f32;
                         let sz = (dz - p.at[2]) as f32;

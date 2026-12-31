@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:chest",
+  "name": "箱子",
+  "definition": {
+    "model": "cube",
+    "color": [177, 113, 41],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

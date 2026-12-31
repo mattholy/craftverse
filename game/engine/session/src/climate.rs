@@ -72,6 +72,7 @@ impl Play {
         time.dawn = time.dawn.saturating_add(1);
         self.sim.dirty = true;
         self.propagate();
+        self.transport();
         self.projectile();
         self.think();
         self.populate();

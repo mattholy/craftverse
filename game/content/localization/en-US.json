@@ -38,5 +38,7 @@
   "item_redstone_lamp": "Redstone lamp",
   "item_lever": "Lever",
   "item_repeater": "Repeater",
-  "item_redstone_torch": "Inverter"
+  "item_redstone_torch": "Inverter",
+  "item_chest": "Chest",
+  "item_hopper": "Hopper"
 }

@@ -35,6 +35,8 @@ pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
                 json: include_str!("../data/workshop.json"),
             },
             block!("grass"),
+            block!("hopper"),
+            block!("chest"),
             block!("redstone_torch"),
             block!("repeater"),
             block!("lever"),

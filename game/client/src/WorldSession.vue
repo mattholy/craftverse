@@ -141,6 +141,8 @@ function choose(id: number) {
 }
 const actions: Record<string, string> = {
   KeyJ: 'trial',
+  KeyU: 'insert',
+  KeyO: 'extract',
   KeyR: 'use',
   KeyV: 'strike',
   KeyB: 'shoot',

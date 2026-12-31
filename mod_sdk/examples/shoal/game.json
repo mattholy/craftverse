@@ -167,6 +167,9 @@
     "lever": "shoal:latch",
     "relay": "shoal:delay",
     "inverter": "shoal:inverse",
-    "delay": 6
+    "delay": 6,
+    "storage": "shoal:crate",
+    "hopper": "shoal:duct",
+    "interval": 12
   }
 }

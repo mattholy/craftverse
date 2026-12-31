@@ -21,10 +21,14 @@ pub(super) struct Circuit {
     pub relay: StableId,
     pub inverter: StableId,
     delay: u16,
+    pub storage: StableId,
+    pub hopper: StableId,
+    pub interval: u16,
 }
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Port {
+    pub cargo: Vec<craftverse_engine::inventory::Slot>,
     pub at: Pos,
     pub id: StableId,
     pub level: u8,
@@ -48,6 +52,8 @@ impl Circuit {
             &self.lever,
             &self.relay,
             &self.inverter,
+            &self.storage,
+            &self.hopper,
         ]
         .into_iter()
     }
@@ -73,7 +79,8 @@ impl Circuit {
         })
     }
     pub fn bind(&self, m: &materials::Materials, shapes: &mut Shapes) -> bool {
-        if !(1..=120).contains(&self.delay)
+        if !(1..=600).contains(&self.interval)
+            || !(1..=120).contains(&self.delay)
             || self.ids().collect::<BTreeSet<_>>().len() != self.ids().count()
             || !(1..=600).contains(&self.pulse)
         {
@@ -128,7 +135,8 @@ impl Play {
                     && p.level <= 15
                     && p.facing < 4
                     && self.game.circuit.as_ref().is_some_and(|c| {
-                        c.ids().any(|v| v == &p.id)
+                        p.valid_cargo(c, &self.rules)
+                            && c.ids().any(|v| v == &p.id)
                             && p.pending
                                 .is_none_or(|(n, _)| c.logic(&p.id) && (1..=c.delay).contains(&n))
                             && p.until <= t.tick.saturating_add(u64::from(c.pulse))
@@ -144,6 +152,15 @@ impl Play {
             Action::Dig(b) => (b, self.world.get(b).ok()??, false),
         };
         let state = &self.materials.entries[v.id.index() as usize].state;
+        if !place
+            && self
+                .sim
+                .cycles
+                .get(&self.instance)
+                .is_some_and(|t| t.ports.iter().any(|p| p.at == at.0 && !p.empty()))
+        {
+            return None;
+        }
         if place
             && c.ids().any(|id| *id == state.id)
             && self
@@ -183,6 +200,7 @@ impl Play {
         t.ports.retain(|p| p.at != at.0);
         if let Some(id) = id {
             t.ports.push(Port {
+                cargo: vec![None; c.capacity(id)],
                 at: at.0,
                 id: id.clone(),
                 level: 0,
@@ -204,7 +222,7 @@ impl Play {
             p.until = t.tick.checked_add(u64::from(c.pulse))?;
         } else if id == c.lever {
             p.latched = !p.latched;
-        } else if c.logic(&id) {
+        } else if c.logic(&id) || id == c.hopper {
             p.facing = (p.facing + 1) % 4;
             p.pending = None;
             p.latched = false;

@@ -18,5 +18,7 @@
   "item_beacon": "航灯",
   "item_latch": "拉杆",
   "item_delay": "中继器",
-  "item_inverse": "红石火把"
+  "item_inverse": "红石火把",
+  "item_crate": "箱子",
+  "item_duct": "漏斗"
 }

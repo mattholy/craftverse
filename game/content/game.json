@@ -214,6 +214,9 @@
     "lever": "craftverse:lever",
     "relay": "craftverse:repeater",
     "inverter": "craftverse:redstone_torch",
-    "delay": 6
+    "delay": 6,
+    "storage": "craftverse:chest",
+    "hopper": "craftverse:hopper",
+    "interval": 12
   }
 }

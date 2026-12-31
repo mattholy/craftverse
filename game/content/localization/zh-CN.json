@@ -38,5 +38,7 @@
   "item_redstone_lamp": "红石灯",
   "item_lever": "拉杆",
   "item_repeater": "中继器",
-  "item_redstone_torch": "红石火把"
+  "item_redstone_torch": "红石火把",
+  "item_chest": "箱子",
+  "item_hopper": "漏斗"
 }

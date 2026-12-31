@@ -18,5 +18,7 @@
   "item_beacon": "Beacon",
   "item_latch": "Lever",
   "item_delay": "Repeater",
-  "item_inverse": "Inverter"
+  "item_inverse": "Inverter",
+  "item_crate": "Chest",
+  "item_duct": "Hopper"
 }

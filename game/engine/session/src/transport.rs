@@ -1,0 +1,159 @@
+//! One item at a time. A blocked edge never consumes a source stack.
+use super::*;
+use craftverse_engine::inventory::{Slot, transfer};
+use signal::{Circuit, Port};
+impl Circuit {
+    pub fn capacity(&self, id: &StableId) -> usize {
+        if *id == self.storage {
+            27
+        } else if *id == self.hopper {
+            5
+        } else {
+            0
+        }
+    }
+}
+impl Port {
+    pub fn empty(&self) -> bool {
+        self.cargo.iter().all(Option::is_none)
+    }
+    pub fn valid_cargo(&self, c: &Circuit, r: &items::Rules) -> bool {
+        self.cargo.len() == c.capacity(&self.id)
+            && self.cargo.iter().flatten().all(|s| r.catalog.valid(s))
+    }
+    fn insert(&mut self, from: &mut Slot, r: &items::Rules) -> bool {
+        let limit = r.catalog.limit(from);
+        self.cargo
+            .iter_mut()
+            .any(|s| transfer(from, s, 1, limit, false))
+    }
+    fn extract(&mut self, to: &mut [Slot], r: &items::Rules) -> bool {
+        self.cargo.iter_mut().any(|s| {
+            let limit = r.catalog.limit(s);
+            to.iter_mut().any(|dest| transfer(s, dest, 1, limit, false))
+        })
+    }
+}
+fn send(ports: &mut [Port], source: usize, dest: usize, r: &items::Rules) {
+    let Ok([a, b]) = ports.get_disjoint_mut([source, dest]) else {
+        return;
+    };
+    for slot in &mut a.cargo {
+        if b.insert(slot, r) {
+            return;
+        }
+    }
+}
+impl Play {
+    pub(super) fn exchange(
+        &mut self,
+        yaw: f32,
+        pitch: f32,
+        slot: usize,
+        insert: bool,
+    ) -> Option<()> {
+        let at = self.pick(yaw, pitch)?.block.0;
+        let id = self.block_name(at)?.clone();
+        let t = self.sim.cycles.get_mut(&self.instance)?;
+        let p = t.ports.iter_mut().find(|p| p.at == at && p.id == id)?;
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        let changed = if insert {
+            p.insert(bag.get_mut(slot)?, &self.rules)
+        } else {
+            p.extract(&mut bag, &self.rules)
+        };
+        changed.then_some(())?;
+        self.items.backpack = bag;
+        Some(())
+    }
+    pub(super) fn transport(&mut self) {
+        let Some(c) = &self.game.circuit else { return };
+        let t = &self.sim.cycles[&self.instance];
+        if t.ports.is_empty() {
+            return;
+        }
+        let index: BTreeMap<_, _> = t
+            .ports
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| {
+                self.loaded.contains(&Block(p.at).into()) && self.block_name(p.at) == Some(&p.id)
+            })
+            .map(|(i, p)| (p.at, i))
+            .collect();
+        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        if !t.tick.is_multiple_of(u64::from(c.interval)) {
+            return;
+        }
+        for &i in index.values() {
+            let p = &t.ports[i];
+            if p.id != c.hopper || p.level != 0 {
+                continue;
+            }
+            let (input, output) = (p.end(true), p.end(false));
+            if let Some(&j) = index.get(&output)
+                && t.ports[j].id != c.hopper
+            {
+                send(&mut t.ports, i, j, &self.rules);
+            }
+            if let Some(&j) = index.get(&input)
+                && t.ports[j].id != c.hopper
+            {
+                send(&mut t.ports, j, i, &self.rules);
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flow::tests::*;
+    fn device(p: &mut Play, at: [i64; 3], id: &StableId) {
+        let i = p.materials.initial[id];
+        put(p, at, Some(i));
+        p.track_port(Block(at), Some(p.voxel(i)));
+    }
+    #[test]
+    fn full_or_unloaded_edge_keeps_every_item() {
+        let mut p = other();
+        while p.stream() {}
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let x = x.div_euclid(16) * 16 + 14;
+        let y = y + 5;
+        let c = p.game.circuit.as_ref().unwrap();
+        let (chest, hopper) = (c.storage.clone(), c.hopper.clone());
+        for (i, key) in [&chest, &hopper, &chest].into_iter().enumerate() {
+            device(&mut p, [x + i as i64, y, z], key);
+        }
+        let item = p.game.combat.as_ref().unwrap().ammo.clone();
+        let mut block = item.clone();
+        block.count = p
+            .rules
+            .catalog
+            .limit(&Some(item.clone()))
+            .try_into()
+            .unwrap();
+        let t = p.sim.cycles.get_mut(&p.instance).unwrap();
+        t.ports[0].cargo[0] = Some(item.clone());
+        t.ports[2].cargo.fill(Some(block));
+        tick(&mut p, 24);
+        assert!(p.sim.cycles[&p.instance].ports[0].empty());
+        assert_eq!(
+            p.sim.cycles[&p.instance].ports[1].cargo[0],
+            Some(item.clone())
+        );
+        assert!(p.companion(&Action::Dig(Block([x + 1, y, z]))).is_none());
+        let mut p = reload(&mut p, other());
+        p.sim.cycles.get_mut(&p.instance).unwrap().ports[2].cargo[0] = None;
+        let pos = ChunkPos::from(Block([x + 2, y, z]));
+        p.loaded.remove(&pos);
+        tick(&mut p, 24);
+        assert!(!p.sim.cycles[&p.instance].ports[1].empty());
+        p.loaded.insert(pos);
+        tick(&mut p, 24);
+        let t = &p.sim.cycles[&p.instance];
+        assert!(t.ports[1].empty());
+        assert_eq!(t.ports[2].cargo[0], Some(item));
+    }
+}
