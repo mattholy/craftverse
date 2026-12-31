@@ -1,4 +1,6 @@
 import { fileName, digest, parseSave, manifest, readRecord, type Revision } from './storage'
+import url from './generated/gpu_bg.wasm?url'
+import { validatePlayer } from './checkpoint'
 import type { World } from './worlds'
 
 function frame(value: string) {
@@ -61,14 +63,35 @@ export async function* frames(
   world: World,
   save: Revision,
   mode: Mode = 'migration',
+  targetId = mode === 'migration' ? world.id : crypto.randomUUID(),
+  signal = new AbortController().signal,
 ) {
   save = contents(save, mode)
   const realm = save.records.realm
   const packages = realm ? dependencies(await readRecord(dir, world.id, 'realm', realm)) : []
   if (mode === 'share' && realm) throw new Error('cv:dependency')
-  yield frame(await envelope(world, save, mode, packages))
-  for (const [key, hash] of Object.entries(save.records))
+  const gpu = await import('./generated/gpu.js')
+  await gpu.default({ module_or_path: url })
+  const host = gpu.Play.spawn(BigInt(world.seed), world.mode === 'creative', !!world.peak)
+  const records: Record<string, string> = {}
+  try {
+    if (save.revision && host.recipe() !== save.recipe) throw new Error('cv:dependency')
+    for (const [key, hash] of Object.entries(save.records)) {
+      signal.throwIfAborted()
+      const text = await readRecord(dir, world.id, key, hash)
+      if (key.startsWith('player/')) validatePlayer(host, JSON.parse(text))
+      else if (key !== 'realm' && !host.inspect_region(key, text)) throw new Error('cv:worldRead')
+      records[key] =
+        targetId === world.id ? hash : await digest(JSON.stringify([targetId, key, text]))
+    }
+  } finally {
+    host.free()
+  }
+  yield frame(await envelope({ ...world, id: targetId }, { ...save, records }, mode, packages))
+  for (const [key, hash] of Object.entries(save.records)) {
+    signal.throwIfAborted()
     yield frame(await readRecord(dir, world.id, key, hash))
+  }
 }
 
 export async function pipeFrames(
@@ -104,11 +127,12 @@ export async function rescue(
       showSaveFilePicker?: (opts: { suggestedName: string }) => Promise<FileSystemFileHandle>
     }
   ).showSaveFilePicker
-  const suggestedName = world.id + '.cvworld'
+  const targetId = mode === 'migration' ? world.id : crypto.randomUUID()
+  const suggestedName = targetId + '.cvworld'
   const handle = picker ? await picker.call(window, { suggestedName }) : undefined
   await navigator.locks.request(fileName(world.id), async () => {
     signal.throwIfAborted()
-    const source = frames(dir, world, save, mode)
+    const source = frames(dir, world, save, mode, targetId, signal)
     if (handle) return pipeFrames(source, await handle.createWritable(), signal, progress)
     // Bounded fallback for browsers without a streaming destination.
     const parts: Uint8Array<ArrayBuffer>[] = []

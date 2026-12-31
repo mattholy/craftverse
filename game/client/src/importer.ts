@@ -56,7 +56,7 @@ export async function importWorld(file: File, migrate: boolean) {
         if (mode === 'share') throw new Error('cv:archive')
         if (check) validatePlayer(host, JSON.parse(value))
         if (!migrate) continue
-      } else if (check && !host.restore_region(key, value)) throw new Error('cv:archive')
+      } else if (check && !host.inspect_region(key, value)) throw new Error('cv:archive')
       yield [key, value]
     }
     if (!input.end()) throw new Error('cv:archive')

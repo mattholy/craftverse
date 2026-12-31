@@ -90,6 +90,20 @@ impl Play {
         self.decode_region(key, data).is_some()
     }
 
+    /// Validate a portable record without accumulating a second live journal.
+    pub fn inspect_region(&mut self, key: &str, data: &str) -> bool {
+        let Some(pos) = parse_key(key) else {
+            return false;
+        };
+        if key != format!("surface/{}/{}", pos.0, pos.1) || self.decode_region(key, data).is_none()
+        {
+            return false;
+        }
+        let valid = self.region(key).as_deref() == Some(data);
+        self.window.journal.remove(&pos);
+        valid
+    }
+
     pub fn restore_player(&mut self, data: &str) -> bool {
         let Ok(player) = serde_json::from_str::<Body>(data) else {
             return false;

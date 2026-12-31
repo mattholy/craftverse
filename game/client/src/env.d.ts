@@ -32,6 +32,7 @@ declare module '*/generated/gpu.js' {
     region(key: string): string | undefined
     take_regions(): string[]
     restore_player(data: string): boolean
+    inspect_region(key: string, data: string): boolean
     restore_region(key: string, data: string): boolean
     stream(): boolean
     pressure(): Uint32Array

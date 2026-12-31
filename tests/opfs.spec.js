@@ -581,3 +581,41 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
     await other.close()
   }
 })
+
+test('cvworld sharing removes public key bindings and keeps same-name originals', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await page.goto('./')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await button('本地身份').click()
+  await button('创建身份').click()
+  await page.getByLabel('昵称').fill('SecretProfile')
+  await page.getByLabel('本地口令').fill('secret-test-passphrase')
+  await page.getByLabel('确认口令').fill('secret-test-passphrase')
+  await button('保存').click()
+  await expect(page.locator('.card')).toContainText('SecretProfile')
+  await button('返回').click()
+  await create(page, 'Public', '42')
+  await enter(page, 'Public')
+  await page.keyboard.press('9')
+  await leave(page)
+  const original = await header(page, 'Public')
+  const [key] = Object.keys(original.save.records)
+  expect(key).toMatch(/^player\/[a-zA-Z0-9_-]{43}$/)
+  const share = await exportFile(page, 'Public', false)
+  const privateFile = await exportFile(page, 'Public', true)
+  for (const bytes of [share, privateFile])
+    expect(bytes.toString()).not.toMatch(
+      /SecretProfile|secret-test-passphrase|privateKey|sealed|sessionToken|admin/,
+    )
+  expect(share.toString()).not.toContain(original.id)
+  expect(share.toString()).not.toContain(key)
+  expect(privateFile.toString()).toContain(key)
+  await loadFile(page, share, false)
+  await expect(page.locator('li')).toHaveCount(2)
+  const copy = await header(page, 'Public (2)')
+  expect(copy.id).not.toBe(original.id)
+  expect(copy.save.records).toEqual({})
+  expect(await header(page, 'Public')).toEqual(original)
+})
