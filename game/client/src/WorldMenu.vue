@@ -9,6 +9,7 @@ import { listWorlds, type World } from './worlds'
 defineEmits<{ enter: [world: World] }>()
 defineProps<{ ready: boolean }>()
 const worlds = shallowRef<World[]>([])
+const blocked = shallowRef(new Set<string>())
 const skipped = ref(0)
 const creating = ref(false)
 function close(created: boolean) {
@@ -43,6 +44,7 @@ async function list() {
   try {
     const result = await listWorlds()
     worlds.value = result.list
+    blocked.value = result.blocked
     skipped.value = result.skipped
     listing.value = 'loaded'
   } catch {
@@ -79,7 +81,8 @@ onUnmounted(() => {
           {{ t('menu.enter') }}
         </button>
         <button class="quiet" @click="selected = world">{{ t('menu.manage') }}</button>
-        <strong>{{ world.name }}</strong
+        <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small
+        ><strong>{{ world.name }}</strong
         ><small>{{ t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed }) }}</small>
       </li>
     </ul>

@@ -178,7 +178,9 @@
     "worldWrite": "无法写入世界文件。",
     "worldRead": "无法打开世界，请检查目录权限及世界文件。",
     "occupied": "其他标签页正在占用这个世界。请先退出，再重试。",
-    "quota": "空间不足，保存失败。请释放空间后重试。"
+    "quota": "空间不足，保存失败。请释放空间后重试。",
+    "permission": "请在管理中重新授权目录。",
+    "wrongFolder": "目录与世界 ID 或存档信息不匹配。"
   },
   "cli": {
     "usage": "用法：craftverse-headless --ticks N [场景文件] | --benchmark",
@@ -227,7 +229,8 @@
     "playing": "第一人称视角",
     "revision": "当前存档版本 {n} · 保留最近三个恢复点",
     "restore": "恢复到版本 {n}",
-    "manage": "管理"
+    "manage": "管理",
+    "reselect": "重新选择原目录"
   },
   "settings": {
     "title": "设置",

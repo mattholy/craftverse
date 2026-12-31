@@ -29,3 +29,36 @@ test('cancelling a picker leaves no empty world', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.shelf')).toContainText('还没有本地世界')
 })
+async function picker(page) {
+  await page.addInitScript(() => {
+    globalThis.showDirectoryPicker = async () =>
+      (await navigator.storage.getDirectory()).getDirectoryHandle(globalThis.chosen ?? 'folder', {
+        create: true,
+      })
+    const proto = globalThis.FileSystemDirectoryHandle.prototype
+    proto.queryPermission = async function () {
+      return this.name === 'folder' && globalThis.denied ? 'denied' : 'granted'
+    }
+  })
+}
+test('persisted handles require a matching manifest after permission loss', async ({ page }) => {
+  await picker(page)
+  await choose(page)
+  await page.locator('select').last().selectOption({ label: '选择文件夹' })
+  await button(page, '创建').click()
+  await expect(page.locator('li')).toContainText('Hill')
+  await page.addInitScript(() => (globalThis.denied = true))
+  await page.reload()
+  await expect(page.locator('li')).toContainText('重新授权')
+  await button(page, '管理').click()
+  await page.evaluate(() => (globalThis.chosen = 'wrong'))
+  await button(page, '重新选择原目录').click()
+  await expect(page.getByRole('alert')).toContainText('不匹配')
+  await page.evaluate(() => {
+    globalThis.chosen = 'folder'
+    globalThis.denied = false
+  })
+  await button(page, '重新选择原目录').click()
+  await expect(page.locator('li')).toContainText('Hill')
+  await expect(page.locator('li')).not.toContainText('重新授权')
+})

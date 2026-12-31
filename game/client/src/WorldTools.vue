@@ -2,7 +2,7 @@
 import { ref, shallowRef, onMounted } from 'vue'
 import { t, failure, type Message } from './i18n'
 import { history, rollback, type Revision } from './storage'
-import { occupy, readWorld, type World } from './worlds'
+import { pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
 const points = shallowRef<Revision[]>([])
@@ -16,7 +16,7 @@ async function run(operation: () => Promise<void>) {
   try {
     await operation()
   } catch (e) {
-    error.value = failure(e)
+    if (!(e instanceof DOMException && e.name === 'AbortError')) error.value = failure(e)
   } finally {
     busy.value = false
   }
@@ -37,6 +37,10 @@ async function recover(n: number) {
     lease.abort()
   }
 }
+async function authorize() {
+  await reselect(props.world)
+  emit('close')
+}
 onMounted(() => run(refresh))
 </script>
 <template>
@@ -54,6 +58,9 @@ onMounted(() => run(refresh))
           {{ t('menu.restore', { n: p.revision }) }}
         </button>
       </div>
+      <button v-if="world.folder && pick" class="quiet" @click="run(authorize)">
+        {{ t('menu.reselect') }}
+      </button>
       <p role="alert" v-if="error">{{ t(error) }}</p>
       <div class="actions">
         <button data-back @click="emit('close')">{{ t('app.back') }}</button>

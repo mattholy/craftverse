@@ -11,7 +11,9 @@ export interface World {
 }
 const picker = (
   window as Window & {
-    showDirectoryPicker?: (options: { mode: 'readwrite' }) => Promise<FileSystemDirectoryHandle>
+    showDirectoryPicker?: (options: {
+      mode: 'readwrite' | 'read'
+    }) => Promise<FileSystemDirectoryHandle>
   }
 ).showDirectoryPicker
 export const pick =
@@ -19,17 +21,35 @@ export const pick =
 export function validSeed(value: string) {
   return /^\d{1,20}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn
 }
+type Folder = FileSystemDirectoryHandle & {
+  queryPermission?: (options: { mode: 'read' | 'readwrite' }) => Promise<string>
+}
+export async function permitted(folder: Folder, mode: 'read' | 'readwrite' = 'read') {
+  try {
+    return !folder.queryPermission || (await folder.queryPermission({ mode })) === 'granted'
+  } catch {
+    return false
+  }
+}
 export async function root(world: World) {
   if (!world.folder) return navigator.storage.getDirectory()
-  const folder = world.folder as FileSystemDirectoryHandle & {
-    requestPermission?: (o: { mode: 'readwrite' }) => Promise<string>
-  }
-  if (
-    folder.requestPermission &&
-    (await folder.requestPermission({ mode: 'readwrite' })) !== 'granted'
-  )
-    throw new Error('cv:worldRead')
-  return folder
+  if (!(await permitted(world.folder))) throw new Error('cv:permission')
+  return world.folder
+}
+export async function reselect(world: World) {
+  const folder = await pick!({ mode: 'read' })
+  return navigator.locks.request(catalogLock, async () => {
+    const previous = await catalog<World | undefined>('worlds', 'readonly', (s) =>
+      s.get(key(world)),
+    )
+    if (!previous?.folder || previous.id !== world.id) throw new Error('cv:worldRead')
+    try {
+      await openSave(folder, world)
+    } catch {
+      throw new Error('cv:wrongFolder')
+    }
+    await catalog('worlds', 'readwrite', (s) => s.put({ ...world, folder }, key(world)))
+  })
 }
 const catalogLock = 'craftverse-worlds'
 const key = (world: World) => world.name.normalize('NFKC').toLowerCase()
@@ -80,7 +100,10 @@ export async function listWorlds() {
       for (const [name, world] of worlds) store.add(world, name)
       return store.getAll()
     })
-    return { list, skipped }
+    const blocked = new Set<string>()
+    for (const world of list)
+      if (world.folder && !(await permitted(world.folder))) blocked.add(world.id)
+    return { list, skipped, blocked }
   })
 }
 
@@ -106,7 +129,8 @@ export async function readWorld(world: World) {
   try {
     const dir = await root(world)
     return { dir, save: await openSave(dir, world) }
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message === 'cv:permission') throw e
     throw new Error('cv:worldRead')
   }
 }
