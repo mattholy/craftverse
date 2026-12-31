@@ -404,7 +404,8 @@ impl Play {
                         continue;
                     }
                     let [x, y, z] = p.at.map(|v| v as f32);
-                    if p.id == net.hopper
+                    if p.id == net.machine
+                        || p.id == net.hopper
                         || p.id == net.relay
                         || p.id == net.inverter
                         || p.id == net.lever

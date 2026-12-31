@@ -43,7 +43,7 @@ pub fn replay(output: &mut String) {
         .palette(std::slice::from_ref(&missing))
         .unwrap();
     let (reversed, _) = other.registry().palette(&[]).unwrap();
-    assert_eq!(reversed.names().len(), 37);
+    assert_eq!(reversed.names().len(), 38);
     let mut checked = 0;
     for id in reversed.names() {
         let def = both
@@ -79,7 +79,7 @@ pub fn replay(output: &mut String) {
             checked += 1;
         }
     }
-    assert_eq!(checked, 101);
+    assert_eq!(checked, 102);
     assert_eq!(palette.id("coast:absent"), Some(remap[0]));
     assert!(
         palette

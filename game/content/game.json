@@ -217,6 +217,7 @@
     "delay": 6,
     "storage": "craftverse:chest",
     "hopper": "craftverse:hopper",
-    "interval": 12
+    "interval": 12,
+    "machine": "craftverse:furnace"
   }
 }

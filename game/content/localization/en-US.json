@@ -40,5 +40,6 @@
   "item_repeater": "Repeater",
   "item_redstone_torch": "Inverter",
   "item_chest": "Chest",
-  "item_hopper": "Hopper"
+  "item_hopper": "Hopper",
+  "item_furnace": "Furnace"
 }

@@ -15,19 +15,49 @@ impl Circuit {
 }
 impl Port {
     pub fn empty(&self) -> bool {
-        self.cargo.iter().all(Option::is_none)
+        self.process
+            .as_ref()
+            .is_none_or(|m| m.output.is_none() && m.slots.iter().all(Option::is_none))
+            && self.cargo.iter().all(Option::is_none)
     }
     pub fn valid_cargo(&self, c: &Circuit, r: &items::Rules) -> bool {
-        self.cargo.len() == c.capacity(&self.id)
+        (self.id == c.machine) == self.process.is_some()
+            && self.process.as_ref().is_none_or(|m| r.processor().valid(m))
+            && self.cargo.len() == c.capacity(&self.id)
             && self.cargo.iter().flatten().all(|s| r.catalog.valid(s))
     }
     fn insert(&mut self, from: &mut Slot, r: &items::Rules) -> bool {
         let limit = r.catalog.limit(from);
+        if let Some(machine) = &mut self.process {
+            let proc = r.processor();
+            for i in 0..machine.slots.len() {
+                let mut next = machine.clone();
+                let mut source = from.clone();
+                if transfer(&mut source, &mut next.slots[i], 1, limit, false) {
+                    proc.changed(machine, &mut next);
+                    if proc.valid(&next) {
+                        *machine = next;
+                        *from = source;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
         self.cargo
             .iter_mut()
             .any(|s| transfer(from, s, 1, limit, false))
     }
     fn extract(&mut self, to: &mut [Slot], r: &items::Rules) -> bool {
+        if let Some(m) = &mut self.process {
+            let old = m.clone();
+            let ok = std::iter::once(&mut m.output).chain(&mut m.slots).any(|s| {
+                let limit = r.catalog.limit(s);
+                to.iter_mut().any(|dest| transfer(s, dest, 1, limit, false))
+            });
+            r.processor().changed(&old, m);
+            return ok;
+        }
         self.cargo.iter_mut().any(|s| {
             let limit = r.catalog.limit(s);
             to.iter_mut().any(|dest| transfer(s, dest, 1, limit, false))
@@ -38,6 +68,16 @@ fn send(ports: &mut [Port], source: usize, dest: usize, r: &items::Rules) {
     let Ok([a, b]) = ports.get_disjoint_mut([source, dest]) else {
         return;
     };
+    let aligned = a.end(false) == b.at;
+    if let Some(machine) = &mut a.process {
+        if aligned {
+            b.insert(&mut machine.output, r);
+        }
+        return;
+    }
+    if b.process.is_some() && b.end(true) != a.at {
+        return;
+    }
     for slot in &mut a.cargo {
         if b.insert(slot, r) {
             return;
@@ -83,6 +123,11 @@ impl Play {
             .map(|(i, p)| (p.at, i))
             .collect();
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        for &i in index.values() {
+            if let Some(m) = &mut t.ports[i].process {
+                self.rules.processor().step(m);
+            }
+        }
         if !t.tick.is_multiple_of(u64::from(c.interval)) {
             return;
         }
@@ -113,6 +158,58 @@ mod tests {
         let i = p.materials.initial[id];
         put(p, at, Some(i));
         p.track_port(Block(at), Some(p.voxel(i)));
+    }
+    #[test]
+    fn directed_lines_resume_without_duplicate_cost_or_output() {
+        for make in [other as fn() -> Play, || Play::new(42, true)] {
+            let mut p = make();
+            while p.stream() {}
+            let [x, y, z] = p.actor.body.origin().0.0;
+            let c = p.game.circuit.as_ref().unwrap();
+            let (chest, hopper, machine) = (c.storage.clone(), c.hopper.clone(), c.machine.clone());
+            for (i, id) in [&chest, &hopper, &machine, &hopper, &chest]
+                .into_iter()
+                .enumerate()
+            {
+                device(&mut p, [x + i as i64, y + 6, z], id);
+            }
+            let (feed, product) = if chest.as_str() == "shoal:crate" {
+                (vec!["shoal:salt", "shoal:salt"], "shoal:salt_brick")
+            } else {
+                (
+                    vec!["craftverse:soil", "craftverse:cedar"],
+                    "craftverse:brick",
+                )
+            };
+            let t = p.sim.cycles.get_mut(&p.instance).unwrap();
+            for (i, key) in feed.iter().enumerate() {
+                t.ports[0].cargo[i] = Some(
+                    serde_json::from_value(serde_json::json!({"item":key,"count":1})).unwrap(),
+                );
+            }
+            t.ports[2].facing = 1;
+            tick(&mut p, 48);
+            assert!(p.sim.cycles[&p.instance].ports[2].empty());
+            p.sim.cycles.get_mut(&p.instance).unwrap().ports[2].facing = 0;
+            tick(&mut p, 25);
+            assert_eq!(
+                p.sim.cycles[&p.instance].ports[2]
+                    .process
+                    .as_ref()
+                    .unwrap()
+                    .elapsed,
+                1
+            );
+            let mut p = reload(&mut p, make());
+            tick(&mut p, 240);
+            let t = &p.sim.cycles[&p.instance];
+            assert!(t.ports[..4].iter().all(Port::empty));
+            let out = &t.ports[4].cargo;
+            assert_eq!(out.iter().flatten().count(), 1);
+            let stack = out[0].as_ref().unwrap();
+            assert_eq!(stack.item.as_str(), product);
+            assert_eq!(stack.count.get(), 1);
+        }
     }
     #[test]
     fn full_or_unloaded_edge_keeps_every_item() {

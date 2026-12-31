@@ -123,6 +123,14 @@
         "id": "shoal:duct",
         "properties": {}
       }
+    },
+    {
+      "id": "shoal:compactor",
+      "limit": 64,
+      "places": {
+        "id": "shoal:compactor",
+        "properties": {}
+      }
     }
   ],
   "tags": [
@@ -354,6 +362,17 @@
             }
           }
         ]
+      },
+      {
+        "id": "shoal:compactor",
+        "drops": [
+          {
+            "stack": {
+              "item": "shoal:compactor",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -415,6 +434,11 @@
         "block": "shoal:duct",
         "ticks": 12,
         "table": "shoal:duct"
+      },
+      {
+        "block": "shoal:compactor",
+        "ticks": 12,
+        "table": "shoal:compactor"
       }
     ]
   },

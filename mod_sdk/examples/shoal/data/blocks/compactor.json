@@ -1,0 +1,21 @@
+{
+  "id": "shoal:compactor",
+  "name": "压制机",
+  "definition": {
+    "model": "cube",
+    "color": [
+      97,
+      101,
+      103
+    ],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

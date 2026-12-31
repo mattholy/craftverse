@@ -40,6 +40,12 @@ impl Rules {
         items.workshop.life = life::State::new(&rules);
         Some((rules, items))
     }
+    pub(super) fn fresh_machine(&self) -> Machine {
+        self.catalog
+            .station(self.station.as_str())
+            .unwrap()
+            .create()
+    }
     pub(super) fn processor(&self) -> Processor<'_> {
         self.catalog.processor(self.station.as_str()).unwrap()
     }

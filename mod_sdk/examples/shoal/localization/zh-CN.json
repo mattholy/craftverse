@@ -20,5 +20,6 @@
   "item_delay": "中继器",
   "item_inverse": "红石火把",
   "item_crate": "箱子",
-  "item_duct": "漏斗"
+  "item_duct": "漏斗",
+  "item_compactor": "压制机"
 }

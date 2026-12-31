@@ -20,5 +20,6 @@
   "item_delay": "Repeater",
   "item_inverse": "Inverter",
   "item_crate": "Chest",
-  "item_duct": "Hopper"
+  "item_duct": "Hopper",
+  "item_compactor": "Compactor"
 }

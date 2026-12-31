@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:furnace",
+  "name": "熔炉",
+  "definition": {
+    "model": "cube",
+    "color": [97, 101, 103],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -170,6 +170,7 @@
     "delay": 6,
     "storage": "shoal:crate",
     "hopper": "shoal:duct",
-    "interval": 12
+    "interval": 12,
+    "machine": "shoal:compactor"
   }
 }

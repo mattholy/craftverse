@@ -40,5 +40,6 @@
   "item_repeater": "中继器",
   "item_redstone_torch": "红石火把",
   "item_chest": "箱子",
-  "item_hopper": "漏斗"
+  "item_hopper": "漏斗",
+  "item_furnace": "熔炉"
 }

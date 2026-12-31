@@ -23,11 +23,13 @@ pub(super) struct Circuit {
     delay: u16,
     pub storage: StableId,
     pub hopper: StableId,
+    pub machine: StableId,
     pub interval: u16,
 }
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Port {
+    pub process: Option<craftverse_engine::processing::Machine>,
     pub cargo: Vec<craftverse_engine::inventory::Slot>,
     pub at: Pos,
     pub id: StableId,
@@ -54,6 +56,7 @@ impl Circuit {
             &self.inverter,
             &self.storage,
             &self.hopper,
+            &self.machine,
         ]
         .into_iter()
     }
@@ -200,6 +203,7 @@ impl Play {
         t.ports.retain(|p| p.at != at.0);
         if let Some(id) = id {
             t.ports.push(Port {
+                process: (*id == c.machine).then(|| self.rules.fresh_machine()),
                 cargo: vec![None; c.capacity(id)],
                 at: at.0,
                 id: id.clone(),
@@ -222,7 +226,7 @@ impl Play {
             p.until = t.tick.checked_add(u64::from(c.pulse))?;
         } else if id == c.lever {
             p.latched = !p.latched;
-        } else if c.logic(&id) || id == c.hopper {
+        } else if c.logic(&id) || id == c.machine || id == c.hopper {
             p.facing = (p.facing + 1) % 4;
             p.pending = None;
             p.latched = false;

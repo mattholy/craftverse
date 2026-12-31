@@ -237,6 +237,14 @@
         "id": "craftverse:hopper",
         "properties": {}
       }
+    },
+    {
+      "id": "craftverse:furnace",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:furnace",
+        "properties": {}
+      }
     }
   ],
   "tags": [
@@ -573,6 +581,25 @@
       },
       "output": {
         "item": "craftverse:hopper",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:furnace",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:rock",
+            "count": 4
+          },
+          {
+            "item": "craftverse:brick",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:furnace",
         "count": 1
       }
     }
@@ -1022,6 +1049,17 @@
             }
           }
         ]
+      },
+      {
+        "id": "craftverse:furnace",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:furnace",
+              "count": 1
+            }
+          }
+        ]
       }
     ],
     "harvest": [
@@ -1253,6 +1291,11 @@
         "block": "craftverse:hopper",
         "ticks": 12,
         "table": "craftverse:hopper"
+      },
+      {
+        "block": "craftverse:furnace",
+        "ticks": 12,
+        "table": "craftverse:furnace"
       }
     ]
   },
