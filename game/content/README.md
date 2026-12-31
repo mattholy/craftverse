@@ -6,7 +6,7 @@
 
 ## 方块目录
 
-`official_package` 将 `data/blocks/` 下的 12 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。新世界通过群系绑定生成方块，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
+`official_package` 将 `data/blocks/` 下的 26 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。新世界通过群系绑定生成方块，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
 
 ## 世界模板与群系
 
@@ -19,6 +19,10 @@ pnpm test:replay
 ```
 
 [固定样本](tests/fixtures/atlas.json) 每行记录实例 ID、群系 ID、XYZ 和可选地貌变体。种子 42 的标准模板有 73 种自然群系。另测 21 个地貌变体和 1 个空白预设。地貌变体取中心及 XZ 两轴各偏移 96 米的五处地表高差，低于 20 米为平地，20–54 米为丘陵，55 米起为崎岖地形。回放脚本对照原生与 Node WASM 的坐标、环境参数、群系和材料。
+
+运行 `cargo test -p craftverse-session atlas_witnesses -- --nocapture`，在上表每个自然坐标生成实际区块。回放逐项核对表层或洞底衬层，并在邻近相同群系内核对声明的植被和矿物，打印坐标、环境值和方块 ID。空白预设单测。使用 `cargo test -p craftverse-session cave_band` 复核深层挖掘、跨高度加载与重开。
+
+现有地貌以方块颜色、材质、植被和采集掉落区分。植被为单格代表物，新地质材料按采集表回收成现有建材。冰盖是固体，熔岩是发光的静态流体，尚未模拟流动或热伤害。深层按角色高度上下各 24 格加载，地表和编辑另外保留。
 
 ## 从模板创建独立世界
 

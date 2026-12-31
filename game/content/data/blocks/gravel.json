@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:gravel",
+  "name": "砂砾",
+  "definition": {
+    "model": "cube",
+    "color": [151, 136, 130],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

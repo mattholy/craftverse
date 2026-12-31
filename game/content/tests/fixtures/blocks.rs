@@ -43,7 +43,7 @@ pub fn replay(output: &mut String) {
         .palette(std::slice::from_ref(&missing))
         .unwrap();
     let (reversed, _) = other.registry().palette(&[]).unwrap();
-    assert_eq!(reversed.names().len(), 13);
+    assert_eq!(reversed.names().len(), 27);
     let mut checked = 0;
     for id in reversed.names() {
         let def = both
@@ -79,7 +79,7 @@ pub fn replay(output: &mut String) {
             checked += 1;
         }
     }
-    assert_eq!(checked, 70); // Eleven oriented blocks, one water state and three salt brick states.
+    assert_eq!(checked, 84); // Eleven oriented blocks, fifteen single states and three salt brick states.
     assert_eq!(palette.id("coast:absent"), Some(remap[0]));
     assert!(
         palette

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:mycelium",
+  "name": "菌丝体",
+  "definition": {
+    "model": "cube",
+    "color": [132, 107, 134],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

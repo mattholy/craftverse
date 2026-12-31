@@ -11,6 +11,7 @@ const COUNT: usize = (2 * RADIUS as usize + 1).pow(2);
 pub(super) type Journal = BTreeMap<ChunkPos, BTreeMap<Block, Cell>>;
 pub(super) struct Window {
     center: Option<ChunkPos>,
+    deep: Option<i64>,
     jobs: Subscriptions,
     pub(super) journal: Journal,
 }
@@ -19,6 +20,7 @@ impl Default for Window {
     fn default() -> Self {
         Self {
             center: None,
+            deep: None,
             jobs: Subscriptions::new(
                 Budget {
                     queued: 8,
@@ -83,7 +85,7 @@ impl Play {
 
     pub(super) fn columns(&self, pos: ChunkPos) -> Vec<i32> {
         let d = self.sampler();
-        let mut data = Vec::with_capacity((SIDE * SIDE * 5) as usize);
+        let mut data = Vec::with_capacity((SIDE * SIDE * 7) as usize);
         for x in pos.0 * SIDE..(pos.0 + 1) * SIDE {
             for z in pos.1 * SIDE..(pos.1 + 1) * SIDE {
                 data.extend(self.column_data(d.as_ref(), x, z));
@@ -92,6 +94,22 @@ impl Play {
         data
     }
     pub(super) fn sections(&self, pos: ChunkPos, columns: &[i32]) -> BTreeMap<i64, SectionData> {
+        self.sections_at(pos, columns, self.window.deep)
+    }
+    pub(super) fn deep_at(&self, feet: Block) -> Option<i64> {
+        if !self.game.layers.caves || self.instance != self.start_id {
+            return None;
+        }
+        let [x, y, z] = feet.0;
+        (y <= self.generator.column(x, z).height - 3).then_some(y)
+    }
+    pub(super) fn sections_at(
+        &self,
+        pos: ChunkPos,
+        columns: &[i32],
+        deep: Option<i64>,
+    ) -> BTreeMap<i64, SectionData> {
+        let sampler = deep.and_then(|_| self.sampler());
         let mut sections = BTreeMap::<i64, SectionData>::new();
         let mut set = |b: Block, value: Cell| {
             if !self.bounds.contains(b) {
@@ -100,7 +118,7 @@ impl Play {
             let (Section([_, sy, _]), local) = b.split();
             sections.entry(sy).or_default().set(local, value);
         };
-        for (i, col) in columns.as_chunks::<5>().0.iter().enumerate() {
+        for (i, col) in columns.as_chunks::<7>().0.iter().enumerate() {
             let x = pos.0 * SIDE + i as i64 / SIDE;
             let z = pos.1 * SIDE + i as i64 % SIDE;
             if col[0] == i32::MIN {
@@ -109,7 +127,8 @@ impl Play {
             let height = i64::from(col[0]);
             for y in height - self.game.layers.depth..=i64::from(col[1]) {
                 let index = match height - y {
-                    ..0 => self.materials.liquid,
+                    ..0 if y == i64::from(col[1]) => col[6] as usize,
+                    ..0 => col[5] as usize,
                     0 => col[2] as usize,
                     2 if col[4] >= 0 => col[4] as usize,
                     d if d <= self.game.layers.fill_depth => {
@@ -118,6 +137,34 @@ impl Play {
                     _ => self.materials.initial[&self.game.layers.base],
                 };
                 set(Block([x, y, z]), Some(self.voxel(index)));
+            }
+            if let (Some(mid), Some(d)) = (deep, &sampler) {
+                // Stream a bounded underground band. The same world-space
+                // field and journal apply across horizontal and vertical seams.
+                let column = self.generator.column(x, z);
+                let mut lining = None;
+                for y in (mid - 24..=(mid + 24).min(height - 8)).rev() {
+                    let at = Block([x, y, z]);
+                    if !self.bounds.contains(at) {
+                        continue;
+                    }
+                    let material = self.generator.layer(column, at);
+                    let cell = material.map(|_| {
+                        self.voxel(
+                            lining
+                                .take()
+                                .unwrap_or(self.materials.initial[&self.game.layers.base]),
+                        )
+                    });
+                    if material.is_none() {
+                        lining = d
+                            .ground(at, column)
+                            .biome
+                            .and_then(|b| b.paint.as_ref())
+                            .map(|p| self.materials.initial[&p.top]);
+                    }
+                    set(at, cell);
+                }
             }
             if col[3] >= 0 {
                 set(Block([x, height + 1, z]), Some(self.voxel(col[3] as usize)));
@@ -166,7 +213,18 @@ impl Play {
         if self.epoch == 0 {
             return false;
         }
-        self.follow(self.actor.body.origin().0.into());
+        let feet = self.actor.body.origin().0;
+        let deep = self.deep_at(feet);
+        if match (self.window.deep, deep) {
+            (Some(a), Some(b)) => a.abs_diff(b) > 12,
+            (a, b) => a != b,
+        } {
+            let journal = std::mem::take(&mut self.window.journal);
+            self.clear_window();
+            self.window.journal = journal;
+            self.window.deep = deep;
+        }
+        self.follow(feet.into());
         let Some(ticket) = self.window.jobs.dispatch() else {
             return false;
         };

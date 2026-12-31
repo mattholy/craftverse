@@ -219,7 +219,7 @@ impl Generator {
         }
     }
 
-    fn layer(&self, column: Column, block: Block) -> Option<Material> {
+    pub fn layer(&self, column: Column, block: Block) -> Option<Material> {
         let y = block.0[1];
         if y > column.height {
             column

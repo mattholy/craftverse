@@ -29,7 +29,10 @@
       "id": "craftverse:shelf",
       "targets": ["craftverse:surface"],
       "habitat": "Seafloor",
-      "weight": 1
+      "weight": 1,
+      "paint": {
+        "top": "craftverse:gravel"
+      }
     },
     {
       "id": "craftverse:grassland",
@@ -58,8 +61,13 @@
       "temperature": [46, 199],
       "moisture": [0, 430],
       "variation": [500, 1000],
-      "surface": "Grass",
-      "vegetation": "craftverse:sunbloom"
+      "surface": "Sand",
+      "vegetation": "craftverse:sunbloom",
+      "paint": {
+        "top": "craftverse:sand",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:silverwood",
@@ -71,7 +79,12 @@
       "moisture": [431, 700],
       "variation": [0, 249],
       "surface": "Humus",
-      "vegetation": "craftverse:birch"
+      "vegetation": "craftverse:birch",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:tall_silverwood",
@@ -83,7 +96,12 @@
       "moisture": [431, 700],
       "variation": [250, 499],
       "surface": "Humus",
-      "vegetation": "craftverse:tall_birch"
+      "vegetation": "craftverse:tall_birch",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:rose_grove",
@@ -95,7 +113,12 @@
       "moisture": [431, 700],
       "variation": [500, 749],
       "surface": "Grass",
-      "vegetation": "craftverse:rose"
+      "vegetation": "craftverse:rose",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:blossom",
@@ -107,7 +130,12 @@
       "moisture": [431, 700],
       "variation": [750, 1000],
       "surface": "Grass",
-      "vegetation": "craftverse:flowers"
+      "vegetation": "craftverse:flowers",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:woodland",
@@ -137,7 +165,12 @@
       "moisture": [701, 1000],
       "variation": [250, 499],
       "surface": "Humus",
-      "vegetation": "craftverse:dark_oak"
+      "vegetation": "craftverse:dark_oak",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:lightwell",
@@ -149,7 +182,12 @@
       "moisture": [701, 1000],
       "variation": [500, 749],
       "surface": "Grass",
-      "vegetation": "craftverse:mixed"
+      "vegetation": "craftverse:mixed",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:ghostwood",
@@ -161,7 +199,12 @@
       "moisture": [701, 1000],
       "variation": [750, 1000],
       "surface": "PaleSoil",
-      "vegetation": "craftverse:pale_oak"
+      "vegetation": "craftverse:pale_oak",
+      "paint": {
+        "top": "craftverse:calcite",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:rock", 19]
+      }
     },
     {
       "id": "craftverse:snowplain",
@@ -189,7 +232,11 @@
       "temperature": [-1000, 45],
       "moisture": [0, 400],
       "variation": [500, 1000],
-      "surface": "Ice"
+      "surface": "Ice",
+      "paint": {
+        "top": "craftverse:ice",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:frostpine",
@@ -201,7 +248,12 @@
       "moisture": [401, 1000],
       "variation": [0, 249],
       "surface": "Snow",
-      "vegetation": "craftverse:pine"
+      "vegetation": "craftverse:pine",
+      "paint": {
+        "top": "craftverse:snow",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:needlewood",
@@ -213,7 +265,12 @@
       "moisture": [401, 1000],
       "variation": [250, 499],
       "surface": "Humus",
-      "vegetation": "craftverse:pine"
+      "vegetation": "craftverse:pine",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:elder_pine",
@@ -225,7 +282,12 @@
       "moisture": [401, 1000],
       "variation": [500, 749],
       "surface": "Podzol",
-      "vegetation": "craftverse:tall_pine"
+      "vegetation": "craftverse:tall_pine",
+      "paint": {
+        "top": "craftverse:podzol",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:elder_fir",
@@ -237,7 +299,12 @@
       "moisture": [401, 1000],
       "variation": [750, 1000],
       "surface": "Podzol",
-      "vegetation": "craftverse:fir"
+      "vegetation": "craftverse:fir",
+      "paint": {
+        "top": "craftverse:podzol",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:wind_stone",
@@ -247,7 +314,11 @@
       "priority": 4,
       "elevation": [450, 849],
       "variation": [0, 332],
-      "surface": "Rock"
+      "surface": "Rock",
+      "paint": {
+        "top": "craftverse:rock",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:wind_gravel",
@@ -257,7 +328,11 @@
       "priority": 4,
       "elevation": [450, 849],
       "variation": [333, 666],
-      "surface": "Gravel"
+      "surface": "Gravel",
+      "paint": {
+        "top": "craftverse:gravel",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:wind_forest",
@@ -268,7 +343,12 @@
       "elevation": [450, 849],
       "variation": [667, 1000],
       "surface": "Humus",
-      "vegetation": "craftverse:pine"
+      "vegetation": "craftverse:pine",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:upland",
@@ -279,7 +359,12 @@
       "elevation": [850, 2000],
       "variation": [0, 499],
       "surface": "Grass",
-      "vegetation": "craftverse:heather"
+      "vegetation": "craftverse:heather",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:cloudgrove",
@@ -290,7 +375,12 @@
       "elevation": [850, 2000],
       "variation": [500, 1000],
       "surface": "Snow",
-      "vegetation": "craftverse:fir"
+      "vegetation": "craftverse:fir",
+      "paint": {
+        "top": "craftverse:snow",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:scree",
@@ -298,7 +388,11 @@
       "habitat": "Alpine",
       "weight": 1,
       "variation": [0, 499],
-      "surface": "Rock"
+      "surface": "Rock",
+      "paint": {
+        "top": "craftverse:rock",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:snow_slope",
@@ -306,7 +400,11 @@
       "habitat": "Alpine",
       "weight": 1,
       "variation": [500, 1000],
-      "surface": "Snow"
+      "surface": "Snow",
+      "paint": {
+        "top": "craftverse:snow",
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:ice_crown",
@@ -314,7 +412,11 @@
       "habitat": "Snow",
       "weight": 1,
       "variation": [0, 499],
-      "surface": "Ice"
+      "surface": "Ice",
+      "paint": {
+        "top": "craftverse:ice",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:sawtooth",
@@ -322,7 +424,11 @@
       "habitat": "Snow",
       "weight": 1,
       "variation": [500, 1000],
-      "surface": "Snow"
+      "surface": "Snow",
+      "paint": {
+        "top": "craftverse:snow",
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:dunes",
@@ -350,7 +456,11 @@
       "temperature": [200, 1000],
       "moisture": [0, 290],
       "variation": [500, 1000],
-      "surface": "Salt"
+      "surface": "Salt",
+      "paint": {
+        "top": "craftverse:calcite",
+        "ore": ["craftverse:rock", 19]
+      }
     },
     {
       "id": "craftverse:red_steps",
@@ -358,7 +468,11 @@
       "habitat": "Mesa",
       "weight": 1,
       "variation": [0, 332],
-      "surface": "RedStone"
+      "surface": "RedStone",
+      "paint": {
+        "top": "craftverse:red_sandstone",
+        "ore": ["craftverse:rock", 9]
+      }
     },
     {
       "id": "craftverse:canyon",
@@ -366,7 +480,11 @@
       "habitat": "Mesa",
       "weight": 1,
       "variation": [333, 666],
-      "surface": "Clay"
+      "surface": "Clay",
+      "paint": {
+        "top": "craftverse:clay",
+        "ore": ["craftverse:rock", 9]
+      }
     },
     {
       "id": "craftverse:mesa_grove",
@@ -375,7 +493,12 @@
       "weight": 1,
       "variation": [667, 1000],
       "surface": "RedStone",
-      "vegetation": "craftverse:acacia"
+      "vegetation": "craftverse:acacia",
+      "paint": {
+        "top": "craftverse:red_sandstone",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:rock", 9]
+      }
     },
     {
       "id": "craftverse:savanna",
@@ -387,7 +510,12 @@
       "moisture": [291, 550],
       "variation": [0, 332],
       "surface": "Grass",
-      "vegetation": "craftverse:acacia"
+      "vegetation": "craftverse:acacia",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:high_savanna",
@@ -399,7 +527,12 @@
       "moisture": [291, 550],
       "variation": [333, 666],
       "surface": "DrySoil",
-      "vegetation": "craftverse:baobab"
+      "vegetation": "craftverse:baobab",
+      "paint": {
+        "top": "craftverse:podzol",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:thorn_scab",
@@ -411,7 +544,12 @@
       "moisture": [291, 550],
       "variation": [667, 1000],
       "surface": "DrySoil",
-      "vegetation": "craftverse:thorn"
+      "vegetation": "craftverse:thorn",
+      "paint": {
+        "top": "craftverse:podzol",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:rainforest",
@@ -423,7 +561,12 @@
       "moisture": [551, 1000],
       "variation": [0, 332],
       "surface": "Humus",
-      "vegetation": "craftverse:palm"
+      "vegetation": "craftverse:palm",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:cane_forest",
@@ -435,7 +578,12 @@
       "moisture": [551, 1000],
       "variation": [333, 666],
       "surface": "Loam",
-      "vegetation": "craftverse:cane"
+      "vegetation": "craftverse:cane",
+      "paint": {
+        "top": "craftverse:moss_block",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:jungle_edge",
@@ -447,7 +595,12 @@
       "moisture": [551, 1000],
       "variation": [667, 1000],
       "surface": "Grass",
-      "vegetation": "craftverse:palm"
+      "vegetation": "craftverse:palm",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:spore_isle",
@@ -455,7 +608,12 @@
       "habitat": "Island",
       "weight": 1,
       "surface": "Mycelium",
-      "vegetation": "craftverse:fungus"
+      "vegetation": "craftverse:fungus",
+      "paint": {
+        "top": "craftverse:mycelium",
+        "plant": ["craftverse:mycelium", 59],
+        "ore": ["craftverse:rock", 19]
+      }
     },
     {
       "id": "craftverse:ice_run",
@@ -463,7 +621,11 @@
       "habitat": "River",
       "weight": 1,
       "temperature": [-1000, 0],
-      "surface": "Ice"
+      "surface": "Ice",
+      "paint": {
+        "top": "craftverse:ice",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:run",
@@ -471,14 +633,22 @@
       "habitat": "River",
       "weight": 1,
       "temperature": [1, 1000],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:basin_lake",
       "targets": ["craftverse:surface"],
       "habitat": "Lake",
       "weight": 1,
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:marsh",
@@ -486,14 +656,23 @@
       "habitat": "Wetland",
       "weight": 1,
       "surface": "Loam",
-      "vegetation": "craftverse:reeds"
+      "vegetation": "craftverse:reeds",
+      "paint": {
+        "top": "craftverse:moss_block",
+        "plant": ["craftverse:leaves", 43],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:sandbar",
       "targets": ["craftverse:surface"],
       "habitat": "Beach",
       "weight": 1,
-      "surface": "Sand"
+      "surface": "Sand",
+      "paint": {
+        "top": "craftverse:sand",
+        "ore": ["craftverse:rock", 19]
+      }
     },
     {
       "id": "craftverse:snowstrand",
@@ -502,7 +681,11 @@
       "weight": 1,
       "priority": 2,
       "temperature": [-1000, 20],
-      "surface": "Snow"
+      "surface": "Snow",
+      "paint": {
+        "top": "craftverse:snow",
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:tidal_grove",
@@ -513,14 +696,23 @@
       "temperature": [160, 1000],
       "moisture": [580, 1000],
       "surface": "Loam",
-      "vegetation": "craftverse:mangrove"
+      "vegetation": "craftverse:mangrove",
+      "paint": {
+        "top": "craftverse:moss_block",
+        "plant": ["craftverse:cedar", 59],
+        "ore": ["craftverse:slate", 19]
+      }
     },
     {
       "id": "craftverse:rockstrand",
       "targets": ["craftverse:surface"],
       "habitat": "Cliff",
       "weight": 1,
-      "surface": "Rock"
+      "surface": "Rock",
+      "paint": {
+        "top": "craftverse:rock",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:spore_shore",
@@ -528,7 +720,12 @@
       "habitat": "SporeShore",
       "weight": 1,
       "surface": "Mycelium",
-      "vegetation": "craftverse:fungus"
+      "vegetation": "craftverse:fungus",
+      "paint": {
+        "top": "craftverse:mycelium",
+        "plant": ["craftverse:mycelium", 59],
+        "ore": ["craftverse:rock", 19]
+      }
     },
     {
       "id": "craftverse:pack_ice",
@@ -538,7 +735,11 @@
       "temperature": [-100, 0],
       "depth": [1, 199],
       "variation": [0, 499],
-      "surface": "Ice"
+      "surface": "Ice",
+      "paint": {
+        "top": "craftverse:ice",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:drift_ice",
@@ -548,7 +749,11 @@
       "temperature": [-100, 0],
       "depth": [1, 199],
       "variation": [500, 1000],
-      "surface": "Ice"
+      "surface": "Ice",
+      "paint": {
+        "top": "craftverse:ice",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:deep_pack_ice",
@@ -557,7 +762,11 @@
       "weight": 1,
       "temperature": [-100, 0],
       "depth": [200, 1024],
-      "surface": "Ice"
+      "surface": "Ice",
+      "paint": {
+        "top": "craftverse:ice",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:cold",
@@ -566,7 +775,11 @@
       "weight": 1,
       "temperature": [1, 80],
       "depth": [1, 199],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:deep_cold",
@@ -575,7 +788,11 @@
       "weight": 1,
       "temperature": [1, 80],
       "depth": [200, 1024],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:bluewater",
@@ -584,7 +801,11 @@
       "weight": 1,
       "temperature": [81, 160],
       "depth": [1, 199],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:deep_bluewater",
@@ -593,7 +814,11 @@
       "weight": 1,
       "temperature": [81, 160],
       "depth": [200, 1024],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:mild",
@@ -602,7 +827,11 @@
       "weight": 1,
       "temperature": [161, 230],
       "depth": [1, 199],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:deep_mild",
@@ -611,7 +840,11 @@
       "weight": 1,
       "temperature": [161, 230],
       "depth": [200, 1024],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:warm",
@@ -620,7 +853,11 @@
       "weight": 1,
       "temperature": [231, 500],
       "depth": [1, 199],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:deep_warm",
@@ -629,7 +866,11 @@
       "weight": 1,
       "temperature": [231, 500],
       "depth": [200, 1024],
-      "surface": "Water"
+      "surface": "Water",
+      "paint": {
+        "top": "craftverse:water",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:sulfur",
@@ -638,7 +879,10 @@
       "weight": 1,
       "elevation": [-1024, -420],
       "temperature": [300, 1000],
-      "surface": "Sulfur"
+      "surface": "Sulfur",
+      "paint": {
+        "top": "craftverse:red_sandstone"
+      }
     },
     {
       "id": "craftverse:hush",
@@ -647,7 +891,10 @@
       "weight": 1,
       "elevation": [-1024, -420],
       "temperature": [-1000, 299],
-      "surface": "DarkStone"
+      "surface": "DarkStone",
+      "paint": {
+        "top": "craftverse:slate"
+      }
     },
     {
       "id": "craftverse:rime",
@@ -656,7 +903,10 @@
       "weight": 1,
       "elevation": [-419, 3072],
       "temperature": [-1000, 20],
-      "surface": "Crystal"
+      "surface": "Crystal",
+      "paint": {
+        "top": "craftverse:amethyst_block"
+      }
     },
     {
       "id": "craftverse:fern",
@@ -666,7 +916,10 @@
       "elevation": [-419, 3072],
       "temperature": [21, 1000],
       "moisture": [600, 1000],
-      "surface": "Moss"
+      "surface": "Moss",
+      "paint": {
+        "top": "craftverse:moss_block"
+      }
     },
     {
       "id": "craftverse:stonelace",
@@ -676,7 +929,10 @@
       "elevation": [-419, 3072],
       "temperature": [21, 1000],
       "moisture": [0, 599],
-      "surface": "Calcite"
+      "surface": "Calcite",
+      "paint": {
+        "top": "craftverse:calcite"
+      }
     },
     {
       "id": "craftverse:basalt",
@@ -684,7 +940,11 @@
       "habitat": "Cavern",
       "weight": 1,
       "variation": [0, 199],
-      "surface": "Basalt"
+      "surface": "Basalt",
+      "paint": {
+        "top": "craftverse:basalt",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:emberwood",
@@ -693,7 +953,12 @@
       "weight": 1,
       "variation": [200, 399],
       "surface": "EmberSoil",
-      "vegetation": "craftverse:ember_fan"
+      "vegetation": "craftverse:ember_fan",
+      "paint": {
+        "top": "craftverse:netherrack",
+        "plant": ["craftverse:netherrack", 59],
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:ash",
@@ -701,7 +966,11 @@
       "habitat": "Cavern",
       "weight": 1,
       "variation": [400, 599],
-      "surface": "Ash"
+      "surface": "Ash",
+      "paint": {
+        "top": "craftverse:slate",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:sediment",
@@ -709,7 +978,11 @@
       "habitat": "Cavern",
       "weight": 1,
       "variation": [600, 799],
-      "surface": "SoulClay"
+      "surface": "SoulClay",
+      "paint": {
+        "top": "craftverse:soul_sand",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:azurewood",
@@ -718,7 +991,12 @@
       "weight": 1,
       "variation": [800, 1000],
       "surface": "BlueSoil",
-      "vegetation": "craftverse:blue_fan"
+      "vegetation": "craftverse:blue_fan",
+      "paint": {
+        "top": "craftverse:amethyst_block",
+        "plant": ["craftverse:amethyst_block", 59],
+        "ore": ["craftverse:calcite", 19]
+      }
     },
     {
       "id": "craftverse:core",
@@ -726,7 +1004,11 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [0, 199],
-      "surface": "Starstone"
+      "surface": "Starstone",
+      "paint": {
+        "top": "craftverse:end_stone",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:satellite",
@@ -734,7 +1016,11 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [200, 399],
-      "surface": "Pumice"
+      "surface": "Pumice",
+      "paint": {
+        "top": "craftverse:calcite",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:high_table",
@@ -742,7 +1028,11 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [400, 599],
-      "surface": "Starstone"
+      "surface": "Starstone",
+      "paint": {
+        "top": "craftverse:end_stone",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:apron",
@@ -750,7 +1040,11 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [600, 799],
-      "surface": "CloudSoil"
+      "surface": "CloudSoil",
+      "paint": {
+        "top": "craftverse:mycelium",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:rim",
@@ -758,7 +1052,11 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [800, 1000],
-      "surface": "Gravel"
+      "surface": "Gravel",
+      "paint": {
+        "top": "craftverse:gravel",
+        "ore": ["craftverse:amethyst_block", 19]
+      }
     },
     {
       "id": "craftverse:blank",

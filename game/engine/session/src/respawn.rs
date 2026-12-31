@@ -14,7 +14,7 @@ impl Play {
             let pos = ChunkPos::from(block);
             let sections = cache
                 .entry(pos)
-                .or_insert_with(|| self.sections(pos, &self.columns(pos)));
+                .or_insert_with(|| self.sections_at(pos, &self.columns(pos), self.deep_at(center)));
             let (section, local) = block.split();
             sections.get(&section.0[1]).and_then(|s| s.get(local))
         };

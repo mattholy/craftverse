@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:lava",
+  "name": "熔岩",
+  "definition": {
+    "model": "cube",
+    "color": [255, 104, 39],
+    "queue": "translucent",
+    "collision": "empty",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 12
+      }
+    ]
+  }
+}

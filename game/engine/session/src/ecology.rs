@@ -2,7 +2,7 @@ use super::*;
 use craftverse_engine::terrain::dimensions::{Dimension, Paint};
 impl Play {
     pub(super) fn sampler(&self) -> Option<Dimension<'_>> {
-        if !self.painted && self.instance == self.start_id {
+        if !self.painted && !self.game.layers.caves && self.instance == self.start_id {
             return None;
         }
         let spec = self
@@ -13,39 +13,60 @@ impl Play {
             .find(|i| i.id == self.instance)?;
         self.catalog.sampler(spec, self.generator)
     }
-    pub(super) fn column_data(&self, d: Option<&Dimension<'_>>, x: i64, z: i64) -> [i32; 5] {
-        if self.instance != self.start_id {
+    // Floor, exposed height, floor block, plant, deposit, fluid, cover.
+    pub(super) fn column_data(&self, d: Option<&Dimension<'_>>, x: i64, z: i64) -> [i32; 7] {
+        let liquid = self.materials.liquid;
+        let mut cover = liquid;
+        let (h, wet, base, paint, fluid) = if self.instance == self.start_id {
+            let c = self.generator.column(x, z);
+            let mut floor = d
+                .and_then(|d| d.ground(Block([x, c.height, z]), c).biome)
+                .and_then(|b| b.paint.as_ref());
+            let base = floor.map_or_else(
+                || self.surface(c.surface),
+                |p| self.materials.initial[&p.top],
+            );
+            if let (Some(d), Some(y)) = (d, c.water)
+                && let Some(p) = d
+                    .ground(Block([x, y, z]), c)
+                    .biome
+                    .and_then(|b| b.paint.as_ref())
+            {
+                cover = self.materials.initial[&p.top];
+                floor = Some(p);
+            }
+            (c.height, c.water, base, floor, liquid)
+        } else {
             let d = d.unwrap();
             let Some(s) = d.surface(x, z) else {
-                return [i32::MIN, i32::MIN, 0, -1, -1];
+                return [i32::MIN, i32::MIN, 0, -1, -1, 0, 0];
             };
             let h = s.at.0[1];
-            let top = s.biome.and_then(|b| b.paint.as_ref()).map_or_else(
+            let p = s.biome.and_then(|b| b.paint.as_ref());
+            let top = p.map_or_else(
                 || self.surface(s.material.unwrap()),
                 |p| self.materials.initial[&p.top],
             );
-            return [
-                h as i32,
-                d.definition().lava_level.unwrap_or(h).max(h) as i32,
-                top as i32,
-                -1,
-                -1,
-            ];
-        }
-        let c = self.generator.column(x, z);
-        let paint = d
-            .and_then(|d| d.ground(Block([x, c.height, z]), c).biome)
-            .and_then(|b| b.paint.as_ref());
-        let top = paint.map_or_else(
-            || self.surface(c.surface),
-            |p| self.materials.initial[&p.top],
-        );
+            let wet = d.definition().lava_level.filter(|&y| y > h);
+            if wet.is_some() {
+                cover = self
+                    .game
+                    .layers
+                    .surfaces
+                    .iter()
+                    .find(|(m, _)| *m == Material::Lava)
+                    .map_or(liquid, |(_, id)| self.materials.initial[id]);
+            }
+            (h, wet, top, p, cover)
+        };
         let mut data = [
-            c.height as i32,
-            c.water.unwrap_or(c.height) as i32,
-            top as i32,
+            h as i32,
+            wet.unwrap_or(h) as i32,
+            base as i32,
             -1,
             -1,
+            fluid as i32,
+            cover as i32,
         ];
         if let Some(Paint { plant, ore, .. }) = paint {
             for (slot, rule) in [(3, plant), (4, ore)] {
@@ -55,8 +76,7 @@ impl Play {
                         .draw(930 + slot as u64, x, z)
                         .is_multiple_of(u64::from(n.get()))
                     && (slot != 3
-                        || (c.water.is_none()
-                            && ChunkPos::from(Block([x, c.height, z])) != self.home))
+                        || (wet.is_none() && ChunkPos::from(Block([x, h, z])) != self.home))
                 {
                     data[slot] = self.materials.initial[id] as i32;
                 }
@@ -263,4 +283,125 @@ fn vault_has_a_walkable_stair_and_one_persistent_cache() {
     while q.stream() {}
     assert_eq!(q.world.get(at).unwrap(), None);
     assert_eq!(q.items(), p.items());
+}
+
+#[test]
+fn atlas_witnesses_reach_live_sections() {
+    use craftverse_engine::terrain::dimensions::Habitat;
+    let mut p = Play::new(42, true);
+    let rows: Vec<(StableId, StableId, [i64; 3], String)> =
+        serde_json::from_str(include_str!("../../../content/tests/fixtures/atlas.json")).unwrap();
+    let mut seen = BTreeSet::new();
+    for (instance, id, [x, y, z], variant) in rows {
+        if !p.game.travel.contains(&instance) {
+            continue;
+        }
+        if p.instance != instance {
+            let d = p.destination(&instance).unwrap();
+            p.change_instance(d)
+        }
+        let d = p.sampler().unwrap();
+        let sample = d.sample(Block([x, y, z])).unwrap();
+        let biome = sample.biome.unwrap();
+        assert_eq!(biome.id, id);
+        let paint = biome.paint.as_ref().unwrap();
+        let pos = Block([x, y, z]).into();
+        let mut h = y;
+        let expected = &paint.top;
+        let deep = if biome.habitat == Habitat::Cave {
+            while d.sample(Block([x, h, z])).unwrap().material.is_none() {
+                h -= 1;
+            }
+            Some(h)
+        } else {
+            None
+        };
+        let sections = p.sections_at(pos, &p.columns(pos), deep);
+        let get = |h| {
+            let (s, l) = Block([x, h, z]).split();
+            sections
+                .get(&s.0[1])
+                .and_then(|v| v.get(l))
+                .map(|v| &p.materials.entries[v.id.index() as usize].state.id)
+        };
+        assert_eq!(
+            get(h),
+            Some(expected),
+            "{id:?} {variant} {x},{h},{z} {:?}",
+            sample.environment
+        );
+        if deep.is_some() {
+            assert!(get(h + 1).is_none());
+        }
+        println!(
+            "{} {variant} {x} {h} {z} {} {:?}",
+            id.as_str(),
+            expected.as_str(),
+            sample.environment
+        );
+        if variant.is_empty() {
+            for (rule, offset) in [(&paint.plant, 1), (&paint.ore, -2)] {
+                let Some((item, _)) = rule else { continue };
+                let mut witness = None;
+                'search: for r in 0i64..=96 {
+                    for a in -r..=r {
+                        for b in -r..=r {
+                            if a.abs().max(b.abs()) != r {
+                                continue;
+                            }
+                            let (u, v) = (x + a, z + b);
+                            let Some(t) = d.exposed(u, v) else { continue };
+                            if t.biome.is_none_or(|b| b.id != id) {
+                                continue;
+                            }
+                            let col = p.column_data(Some(&d), u, v);
+                            if col[if offset == 1 { 3 } else { 4 }] < 0 {
+                                continue;
+                            }
+                            let block = Block([u, i64::from(col[0]) + offset, v]);
+                            let (s, l) = block.split();
+                            let chunk = block.into();
+                            if p.sections(chunk, &p.columns(chunk))
+                                .get(&s.0[1])
+                                .and_then(|s| s.get(l))
+                                .is_some_and(|v| {
+                                    p.materials.entries[v.id.index() as usize].state.id == *item
+                                })
+                            {
+                                witness = Some(block);
+                                break 'search;
+                            }
+                        }
+                    }
+                }
+                assert!(witness.is_some(), "{id:?} missing {item:?}");
+                println!("  {} {:?}", item.as_str(), witness.unwrap().0);
+            }
+        }
+        seen.insert(id);
+    }
+    assert_eq!(seen.len(), 73);
+}
+
+#[test]
+fn cave_band_keeps_edits_when_streaming_and_reloading() {
+    let mut p = Play::new(42, true);
+    let [x, y, z] = [0, -273, 0];
+    let floor = Block([x, y - 1, z]);
+    p.actor.body = p.game.actor.body(Block([x, y, z])).unwrap();
+    p.rebuild();
+    assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
+    assert_eq!(p.pick(0., -1.56).unwrap().block, floor);
+    assert!(p.edit(0., -1.56, false, 0));
+    let mut q = Play::new(42, true);
+    for k in p.take_regions() {
+        assert!(q.restore_region(&k, &p.region(&k).unwrap()));
+    }
+    assert!(q.restore_player(&p.player()));
+    assert_eq!(q.world.get(floor).unwrap(), None);
+    for level in [y - 16, y] {
+        q.actor.body = q.game.actor.body(Block([x, level, z])).unwrap();
+        assert!(q.stream());
+        assert_eq!(q.world.get(floor).unwrap(), None);
+    }
 }

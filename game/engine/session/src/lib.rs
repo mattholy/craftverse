@@ -340,8 +340,10 @@ impl Play {
             let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
             Action::Place(next, v)
         } else {
-            if y <= i64::from(self.column_data(self.sampler().as_ref(), x, z)[0])
-                - self.game.layers.depth
+            if y <= self.bounds.heights().start
+                || ((!self.game.layers.caves || self.instance != self.start_id)
+                    && y <= i64::from(self.column_data(self.sampler().as_ref(), x, z)[0])
+                        - self.game.layers.depth)
             {
                 return false;
             }

@@ -64,8 +64,11 @@ impl Play {
                 });
                 let color = visited.then(|| {
                     let col = self.column_data(d.as_ref(), u * SIDE + 8, v * SIDE + 8);
+                    if col[0] == i32::MIN {
+                        return 0x192f3d;
+                    }
                     self.materials.entries[if col[1] > col[0] {
-                        self.materials.liquid
+                        col[6] as usize
                     } else {
                         col[2] as usize
                     }]

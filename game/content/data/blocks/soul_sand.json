@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:soul_sand",
+  "name": "灵魂沙",
+  "definition": {
+    "model": "cube",
+    "color": [102, 74, 71],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

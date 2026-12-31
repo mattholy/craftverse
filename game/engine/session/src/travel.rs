@@ -120,9 +120,9 @@ impl Play {
                         return false;
                     }
                     let pos = b.into();
-                    let sections = cache
-                        .entry(pos)
-                        .or_insert_with(|| self.sections(pos, &self.columns(pos)));
+                    let sections = cache.entry(pos).or_insert_with(|| {
+                        self.sections_at(pos, &self.columns(pos), self.deep_at(Block([x, y, z])))
+                    });
                     let (s, l) = b.split();
                     if let Some(v) = sections.get(&s.0[1]).and_then(|section| section.get(l)) {
                         if dy >= 0 {

@@ -698,6 +698,109 @@
         "block": "craftverse:barrel",
         "ticks": 12,
         "table": "craftverse:cache"
+      },
+      {
+        "block": "craftverse:ice",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:snow",
+        "level": 0,
+        "natural": "craftverse:snow_wild"
+      },
+      {
+        "block": "craftverse:gravel",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0,
+        "natural": "craftverse:rock_wild"
+      },
+      {
+        "block": "craftverse:clay",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:soil",
+        "level": 0,
+        "natural": "craftverse:soil_wild"
+      },
+      {
+        "block": "craftverse:moss_block",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:grass",
+        "level": 0,
+        "natural": "craftverse:grass_wild"
+      },
+      {
+        "block": "craftverse:basalt",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0,
+        "natural": "craftverse:rock_wild"
+      },
+      {
+        "block": "craftverse:calcite",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0,
+        "natural": "craftverse:rock_wild"
+      },
+      {
+        "block": "craftverse:amethyst_block",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:slate",
+        "level": 1
+      },
+      {
+        "block": "craftverse:podzol",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:soil",
+        "level": 0,
+        "natural": "craftverse:soil_wild"
+      },
+      {
+        "block": "craftverse:mycelium",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:soil",
+        "level": 0,
+        "natural": "craftverse:soil_wild"
+      },
+      {
+        "block": "craftverse:netherrack",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0,
+        "natural": "craftverse:rock_wild"
+      },
+      {
+        "block": "craftverse:soul_sand",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:sand",
+        "level": 0,
+        "natural": "craftverse:sand_wild"
+      },
+      {
+        "block": "craftverse:end_stone",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0,
+        "natural": "craftverse:rock_wild"
+      },
+      {
+        "block": "craftverse:red_sandstone",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:brick",
+        "level": 0,
+        "natural": "craftverse:brick_wild"
       }
     ]
   },

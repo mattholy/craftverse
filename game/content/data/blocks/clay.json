@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:clay",
+  "name": "黏土",
+  "definition": {
+    "model": "cube",
+    "color": [182, 149, 129],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

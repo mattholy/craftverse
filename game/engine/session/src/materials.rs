@@ -9,6 +9,8 @@ pub(super) struct Layers {
     pub fill: StableId,
     pub base: StableId,
     pub liquid: StableId,
+    #[serde(default)]
+    pub caves: bool,
     pub depth: i64,
     pub fill_depth: i64,
     pub surfaces: Vec<(Material, StableId)>,

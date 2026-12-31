@@ -4,7 +4,12 @@
   "travel": ["craftverse:home", "craftverse:below", "craftverse:beyond"],
   "spawn": "land",
   "modes": ["creative", "survival"],
-  "actor": { "half": 307, "height": 1843, "eye": 1659, "reach": 6 },
+  "actor": {
+    "half": 307,
+    "height": 1843,
+    "eye": 1659,
+    "reach": 6
+  },
   "build": [
     "craftverse:grass",
     "craftverse:rock",
@@ -30,8 +35,10 @@
       ["Rock", "craftverse:rock"],
       ["Gravel", "craftverse:rock"],
       ["Sand", "craftverse:sand"],
-      ["RedStone", "craftverse:brick"]
-    ]
+      ["RedStone", "craftverse:brick"],
+      ["Lava", "craftverse:lava"]
+    ],
+    "caves": true
   },
   "landmarks": [
     {

@@ -240,7 +240,7 @@ impl Play {
                 let m = if col[3] >= 0 {
                     col[3] as usize
                 } else if col[1] > col[0] {
-                    self.materials.liquid
+                    col[6] as usize
                 } else {
                     col[2] as usize
                 };
