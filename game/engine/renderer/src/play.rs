@@ -251,7 +251,8 @@ impl Play {
                 self.vertical = 0;
             }
         }
-        previous != (self.actor.body, self.vertical, self.grounded, self.flying)
+        self.items.step()
+            || previous != (self.actor.body, self.vertical, self.grounded, self.flying)
     }
 }
 

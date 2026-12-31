@@ -33,6 +33,7 @@ export interface PersonalItems {
   workshop: {
     chest: Backpack
     grid: Backpack
+    kiln: { slots: Backpack; output: Backpack[number]; elapsed: number }
     ground: { position: number[]; stack: NonNullable<Backpack[number]> }[]
   }
 }

@@ -62,6 +62,7 @@ pub mod navigation;
 pub mod network;
 pub mod packs;
 pub mod physics;
+pub mod processing;
 pub mod registry;
 pub mod save;
 pub mod schedule;

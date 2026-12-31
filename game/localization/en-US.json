@@ -388,6 +388,14 @@
     "recipes": "Recipes",
     "stone": "Stone pick · Place 2 rocks at top left and 1 cedar or plank at bottom left.",
     "grass": "Grass × 2 · Place 2 soil and 1 leaves in separate slots in any order.",
-    "lamp": "Lamp · Combine a resin jar with 1 cedar or plank in any order. Keep the empty jar."
+    "lamp": "Lamp · Combine a resin jar with 1 cedar or plank in any order. Keep the empty jar.",
+    "kiln": "Brick kiln",
+    "instructions": "Put soil on the left and cedar or planks on the right. Resume play to fire one of each into a brick every 3 seconds.",
+    "input": "Input",
+    "fuel": "Fuel",
+    "output": "No output",
+    "full": "Output full. Firing paused.",
+    "collect": "Collect {item}",
+    "firing": "Firing {percent}%"
   }
 }

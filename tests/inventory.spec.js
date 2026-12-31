@@ -125,3 +125,79 @@ test('crafting preview rejects missing inputs and returns the empty jar once', a
   await expect(bag.nth(6)).toHaveAccessibleName(/树脂罐 × 2/)
   await expect(grid.nth(1)).toHaveAccessibleName(/空格/)
 })
+
+test('kiln pauses with inventory, resumes saved work and persists output until collected', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await start(page)
+  await page.keyboard.press('e')
+  const bag = page.locator('.backpack .cell')
+  const kiln = page.locator('.kiln .cell')
+  const meter = page.locator('.kiln progress')
+  const collect = page.locator('.collect')
+  const live = page.locator('.firing')
+  await bag.nth(1).click()
+  await kiln.first().click()
+  await expect(page.locator('.notice')).toContainText('物品已保留')
+  await expect(bag.nth(1)).toHaveAccessibleName(/岩石 × 8/)
+  await bag.nth(2).click()
+  await kiln.first().click()
+  await bag.first().click({ button: 'right' })
+  await kiln.nth(1).click()
+  await expect(meter).toHaveAttribute('value', '0')
+  await page.screenshot({ path: 'dist/inventory/kiln.png' })
+  await page.keyboard.press('Escape')
+  await expect
+    .poll(async () => Number(await live.getAttribute('data-progress', { timeout: 4000 })))
+    .toBeGreaterThan(10)
+  await page.keyboard.press('e')
+  const paused = Number(await meter.getAttribute('value'))
+  expect(paused).toBeGreaterThan(10)
+  await reenter(page)
+  expect(Number(await meter.getAttribute('value'))).toBeGreaterThanOrEqual(paused)
+  await expect(kiln.first()).toHaveAccessibleName(/泥土 × 8/)
+  await expect(kiln.nth(1)).toHaveAccessibleName(/雪松木 × 1/)
+  await page.keyboard.press('Escape')
+  await expect(live).toBeVisible()
+  await expect(live).toBeHidden({ timeout: 20000 })
+  await page.keyboard.press('e')
+  await expect(collect).toHaveText('取出 红砖 × 1')
+  await reenter(page)
+  await expect(kiln.first()).toHaveAccessibleName(/泥土 × 7/)
+  await expect(kiln.nth(1)).toHaveAccessibleName(/空格/)
+  await collect.click()
+  await expect(collect).toBeDisabled()
+  await expect(bag.nth(2)).toHaveAccessibleName(/红砖 × 1/)
+})
+
+test('survival has its own workshop without the creative catalog and localizes kiln controls', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByText('新建世界').click()
+  await page.getByLabel('模式').selectOption('survival')
+  await page.getByText('创建', { exact: true }).click()
+  await page.getByRole('button', { name: '进入' }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.inventory')).toBeVisible()
+  await expect(page.locator('.catalog')).toHaveCount(0)
+  await expect(page.locator('.hotbar')).toHaveCount(0)
+  await page.locator('.backpack .cell').nth(2).press('Space')
+  await page.locator('.kiln .cell').first().press('Enter')
+  for (const [tag, label, input, button] of [
+    ['en-US', 'Brick kiln', /Input slot 1, Soil × 1/, 'No output'],
+    ['es-ES', '砖窑', /原料第 1 格，泥土 × 1/, '暂无成品'],
+  ]) {
+    await page.evaluate((tag) => {
+      Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, tag)
+    await expect(page.getByRole('progressbar')).toHaveAccessibleName(label)
+    await expect(page.locator('.kiln .cell').first()).toHaveAccessibleName(input)
+    await expect(page.locator('.collect')).toHaveText(button)
+  }
+})

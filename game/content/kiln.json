@@ -1,0 +1,6 @@
+{
+  "input": "craftverse:soil",
+  "fuel": ["craftverse:cedar", "craftverse:plank"],
+  "output": { "item": "craftverse:brick", "count": 1 },
+  "ticks": 180
+}

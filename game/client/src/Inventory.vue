@@ -5,10 +5,12 @@ import type { Play } from './generated/gpu.js'
 import { t } from './i18n'
 
 type Stack = NonNullable<Backpack[number]>
-type Address = ['backpack' | 'chest' | 'grid', number]
+type Address = ['backpack' | 'chest' | 'grid' | 'kiln', number]
 interface View {
   items: PersonalItems
   nearby: number[]
+  full: boolean
+  progress: number
   output: Stack | null
 }
 const props = defineProps<{
@@ -21,10 +23,12 @@ const props = defineProps<{
 const emit = defineEmits<{ change: []; close: []; choose: [id: number] }>()
 const read = (): View => JSON.parse(props.host.inventory_view())
 const view = shallowRef(read())
+const kiln = computed(() => view.value.items.workshop.kiln)
 const groups = computed(() => ({
   backpack: view.value.items.backpack,
   chest: view.value.items.workshop.chest,
   grid: view.value.items.workshop.grid,
+  kiln: kiln.value.slots,
 }))
 const source = ref<Address>()
 const one = ref(false)
@@ -134,7 +138,11 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
     <small>{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
     <div class="layout">
       <section v-for="(slots, group) in groups" :key="group" :class="group">
-        <h3>{{ t(`bag.${group}`) }}</h3>
+        <div v-if="group === 'kiln'">
+          <h3>{{ t('bag.kiln') }}</h3>
+          <small>{{ t('bag.instructions') }}</small>
+        </div>
+        <h3 v-else>{{ t(`bag.${group}`) }}</h3>
         <div class="cells">
           <button
             v-for="(stack, i) in slots"
@@ -143,12 +151,19 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             :data-slot="JSON.stringify([group, i])"
             :aria-pressed="selected([group, i])"
             :aria-label="
-              t('bag.slot', { group: t(`bag.${group}`), index: i + 1, item: description(stack) })
+              t('bag.slot', {
+                group: group === 'kiln' ? t(i === 0 ? 'bag.input' : 'bag.fuel') : t(`bag.${group}`),
+                index: i + 1,
+                item: description(stack),
+              })
             "
             :title="description(stack)"
             @click="activate([group, i], false, $event.shiftKey)"
             @contextmenu.prevent="activate([group, i], true)"
           >
+            <span v-if="group === 'kiln' && !stack">{{
+              t(i === 0 ? 'bag.input' : 'bag.fuel')
+            }}</span>
             <template v-if="stack">
               <i :style="{ color: color(stack) }"></i>
               <span>{{ name(stack.item) }}</span>
@@ -157,6 +172,19 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             </template>
           </button>
         </div>
+        <template v-if="group === 'kiln'">
+          <div>
+            <small>{{
+              view.full ? t('bag.full') : t('bag.firing', { percent: view.progress })
+            }}</small>
+            <progress :value="view.progress" max="100" :aria-label="t('bag.kiln')"></progress>
+          </div>
+          <button class="collect" :disabled="!kiln.output" @click="run('collect')">
+            {{
+              kiln.output ? t('bag.collect', { item: description(kiln.output) }) : t('bag.output')
+            }}
+          </button>
+        </template>
         <template v-if="group === 'grid'">
           <button class="craft" :disabled="!view.output" @click="run('craft')">
             {{
@@ -351,12 +379,36 @@ input {
 .tools button {
   margin: 0 8px 6px 0;
 }
+.kiln {
+  grid-column: 1/-1;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: 2fr 158px 1fr 1fr;
+  align-items: center;
+  gap: 18px;
+  border-top: 1px solid #39526b;
+  padding: 12px 0 2px;
+}
+.kiln .cells {
+  grid-template-columns: 1fr 1fr;
+}
+.kiln h3 {
+  margin-top: 0;
+}
+progress {
+  width: 100%;
+  accent-color: #ffda87;
+}
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: 3fr 1fr;
   }
   .tools {
     grid-column: 2;
+  }
+  .kiln {
+    grid-row: 4;
+    grid-template-columns: 1fr 1fr;
   }
   .catalog {
     grid-column: 1/-1;

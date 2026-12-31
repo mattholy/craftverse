@@ -64,6 +64,7 @@ const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
 const hidden = ref(false)
+const progress = ref(0)
 const creative = props.world.mode === 'creative'
 const label = (id: number) => t(`play.${items[id]!}`)
 function cycle(delta: number) {
@@ -173,6 +174,7 @@ function tick(now: number) {
     flight = false
     remainder--
   }
+  progress.value = host?.kiln_progress() ?? 0
   host?.stream()
   for (const place of controls.takeEdits()) {
     if (host?.edit(yaw, pitch, place, slots.value[selected.value]!)) {
@@ -415,6 +417,13 @@ onBeforeUnmount(() => {
     :class="{ night: world.night }"
     :aria-label="world.name"
   ></canvas>
+  <div
+    class="firing"
+    v-if="progress && !hidden && !paused && !error && stage === 'playing'"
+    :data-progress="progress"
+  >
+    {{ t('bag.firing', { percent: progress }) }}
+  </div>
   <i
     v-if="!hidden && !error && !paused && stage === 'playing'"
     class="reticle"
@@ -488,6 +497,15 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.firing {
+  position: fixed;
+  right: 4vw;
+  top: 4vh;
+  background: #102336ed;
+  padding: 6px 12px;
+  color: #ffda87;
+  pointer-events: none;
+}
 .reticle {
   position: fixed;
   inset: 0;

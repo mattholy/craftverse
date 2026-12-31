@@ -2,7 +2,11 @@
 use super::*;
 use craftverse_engine::crafting::Book;
 use craftverse_engine::inventory::{Slot, Stack, deposit, transfer};
+use craftverse_engine::processing::{Machine, Process};
 use std::sync::LazyLock;
+
+static FIRING: LazyLock<Process> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../../../content/kiln.json")).unwrap());
 
 static RECIPES: LazyLock<Book> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../../content/recipes.json")).unwrap()
@@ -33,6 +37,8 @@ struct Workshop {
     chest: [Slot; 12],
     grid: [Slot; 4],
     ground: Vec<Drop>,
+    #[serde(default)]
+    kiln: Machine,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -58,6 +64,7 @@ enum Group {
     Backpack,
     Chest,
     Grid,
+    Kiln,
 }
 type Address = (Group, usize);
 
@@ -73,12 +80,17 @@ enum Action {
     Drop(Address),
     Pickup(usize),
     Craft,
+    Collect,
 }
 
 impl Items {
+    pub(super) fn step(&mut self) -> bool {
+        self.workshop.kiln.step(&FIRING, LIMIT)
+    }
     fn valid(&self) -> bool {
         let valid_id = |s: &Stack| s.item.as_str().split(':').all(|part| part.len() <= 64);
-        self.backpack.len() <= 256
+        self.workshop.kiln.valid(&FIRING, LIMIT)
+            && self.backpack.len() <= 256
             && self.backpack.iter().flatten().all(valid_id)
             && self.workshop.ground.len() <= 256
             && self.workshop.ground.iter().all(|d| {
@@ -96,6 +108,7 @@ impl Items {
         match group {
             Group::Backpack => self.backpack.get_mut(i),
             Group::Chest => self.workshop.chest.get_mut(i),
+            Group::Kiln => self.workshop.kiln.slots.get_mut(i),
             Group::Grid => self.workshop.grid.get_mut(i),
         }
     }
@@ -104,6 +117,9 @@ impl Items {
     // partial craft output discard the entire candidate before publication.
     fn apply(&mut self, action: Action, feet: [i64; 3]) -> Option<()> {
         match action {
+            Action::Collect => {
+                deposit(&mut self.workshop.kiln.output, &mut self.backpack, LIMIT).then_some(())?;
+            }
             Action::Craft => {
                 RECIPES
                     .craft(&mut self.workshop.grid, &mut self.backpack, LIMIT)
@@ -158,7 +174,11 @@ impl Items {
                 }
             }
         }
-        Some(())
+        let kiln = &mut self.workshop.kiln;
+        if !kiln.loaded() {
+            kiln.elapsed = 0;
+        }
+        kiln.valid(&FIRING, LIMIT).then_some(())
     }
 }
 
@@ -177,6 +197,9 @@ impl Play {
     pub fn items(&self) -> String {
         serde_json::to_string(&self.items).unwrap()
     }
+    pub fn kiln_progress(&self) -> u32 {
+        u32::from(self.items.workshop.kiln.elapsed) * 100 / u32::from(FIRING.ticks.get())
+    }
     pub fn inventory_view(&self) -> String {
         let feet = self.actor.body.origin().0.0;
         let mut view = self.items.clone();
@@ -189,7 +212,12 @@ impl Play {
             .filter_map(|(i, d)| d.nearby(feet).then_some(i))
             .collect::<Vec<_>>();
         let output = RECIPES.preview(&view.workshop.grid);
-        serde_json::json!({"items":view,"nearby":nearby,"output":output}).to_string()
+        serde_json::json!({
+            "items":view,"nearby":nearby,"output":output,
+            "full":view.workshop.kiln.full(&FIRING,LIMIT),
+            "progress":self.kiln_progress()
+        })
+        .to_string()
     }
     pub fn inventory_action(&mut self, json: &str) -> bool {
         let Ok(action) = serde_json::from_str(json) else {
@@ -292,5 +320,48 @@ mod tests {
         assert!(!RECIPES.craft(&mut grid, &mut full, LIMIT));
         assert_eq!(full, [stack("plank", 63)]);
         assert_eq!(grid[3], stack("cedar", 1));
+    }
+    #[test]
+    fn kiln_reload_continues_on_the_exact_step_and_full_output_spends_nothing() {
+        let mut p = Play::new(42, true);
+        let before = p.items();
+        assert!(
+            !p.inventory_action(r#"{"move":{"from":["backpack",0],"to":["kiln",0],"one":true}}"#)
+        );
+        assert_eq!(p.items(), before);
+        let k = &mut p.items.workshop.kiln;
+        k.slots[0] = stack("soil", 3);
+        assert!(!k.step(&FIRING, LIMIT));
+        k.slots[1] = stack("plank", 2);
+        k.output = stack("brick", 63);
+        for _ in 0..179 {
+            assert!(p.step(0., 0., 0., false, false, false));
+        }
+        let saved = p.items();
+        let mut next = Play::new(42, true);
+        assert!(next.restore_items(&saved));
+        assert_eq!(next.items(), saved);
+        assert!(next.step(0., 0., 0., false, false, false));
+        let k = &next.items.workshop.kiln;
+        assert_eq!(k.output, stack("brick", 64));
+        assert_eq!(k.slots, [stack("soil", 2), stack("plank", 1)]);
+        let full = next.items();
+        for _ in 0..360 {
+            assert!(!next.items.step());
+        }
+        assert_eq!(next.items(), full);
+        assert!(next.inventory_action(r#""collect""#));
+        assert!(!next.inventory_action(r#""collect""#));
+        assert!(next.items.step());
+        assert!(next.inventory_action(r#"{"quick":["kiln",1]}"#));
+        assert_eq!(next.items.workshop.kiln.elapsed, 0);
+        assert!(!next.items.step());
+        for invalid in [
+            saved.replace("\"elapsed\":179", "\"elapsed\":180"),
+            saved.replace("craftverse:brick", "craftverse:soil"),
+            saved.replace("craftverse:plank", "craftverse:rock"),
+        ] {
+            assert!(!next.restore_items(&invalid));
+        }
     }
 }
