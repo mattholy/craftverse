@@ -460,3 +460,29 @@ impl Play {
         })
     }
 }
+
+impl Play {
+    pub(super) fn hurt(&mut self, amount: u16) {
+        let (Some(spec), Some(state), Some(c)) = (
+            &self.rules.life,
+            &mut self.items.workshop.life,
+            &self.game.combat,
+        ) else {
+            return;
+        };
+        let damage = amount.saturating_sub(if state.gear.is_some() { c.guard } else { 0 });
+        let hp = state.values.get_mut(&spec.health).unwrap();
+        hp.value = hp.value.saturating_sub(damage);
+    }
+}
+#[test]
+fn combat_gear_reduces_incoming_damage() {
+    let mut p = Play::new(42, false);
+    p.hurt(4);
+    let hp = |p: &Play| p.items.workshop.life.as_ref().unwrap().values["craftverse:heart"].value;
+    let after = hp(&p);
+    p.items.workshop.life.as_mut().unwrap().gear =
+        Some(serde_json::from_str(r#"{"item":"craftverse:sash","count":1}"#).unwrap());
+    p.hurt(4);
+    assert_eq!(hp(&p), after - 2);
+}

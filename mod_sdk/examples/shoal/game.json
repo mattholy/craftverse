@@ -116,7 +116,18 @@
         },
         "stock": 4,
         "wait": 180
-      }
+      },
+      "attack": 0
     }
-  ]
+  ],
+  "combat": {
+    "melee": 3,
+    "shot": 4,
+    "cooldown": 24,
+    "ammo": {
+      "item": "shoal:salt",
+      "count": 1
+    },
+    "guard": 2
+  }
 }

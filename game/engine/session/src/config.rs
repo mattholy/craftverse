@@ -41,6 +41,7 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    pub combat: Option<mob::Combat>,
     pub fauna: Option<Vec<mob::Kind>>,
     pub crop: Option<crop::Crop>,
     pub fire: Option<fire::Fire>,
@@ -143,6 +144,7 @@ impl Selection {
                     .filter_map(|k| k.care.as_ref())
                     .flat_map(|c| [&c.food.item, &c.price.item, &c.goods.item]),
             )
+            .chain(game.combat.iter().map(|c| &c.ammo.item))
             .chain(&game.build)
             .chain(&game.travel)
             .all(valid)

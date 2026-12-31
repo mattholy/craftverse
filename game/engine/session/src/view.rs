@@ -385,6 +385,14 @@ impl Play {
         }
         if let Some(c) = self.sim.cycles.get(&self.instance) {
             let mut parts = Vec::new();
+            if let Some(s) = &c.shot {
+                prism(
+                    &mut parts,
+                    s.pos.map(|v| v as f32 / 1024. - 0.08),
+                    [0.16; 3],
+                    0xecc683,
+                );
+            }
             for m in &c.mobs {
                 if !self.loaded.contains(&ChunkPos::from(Block(m.at))) {
                     continue;

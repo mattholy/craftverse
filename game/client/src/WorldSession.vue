@@ -11,6 +11,7 @@ import UiPanel from './ui/UiPanel.vue'
 import { createUi, type View } from './ui/host'
 import Inventory from './Inventory.vue'
 import { type PersonalItems, restore } from './checkpoint'
+import { digest } from './storage'
 import { persist } from './quota'
 import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
@@ -127,7 +128,13 @@ function choose(id: number) {
   slots.value[selected.value] = id
   resume()
 }
-const actions: Record<string, string> = { KeyH: 'tame', KeyG: 'breed', KeyT: 'trade' }
+const actions: Record<string, string> = {
+  KeyV: 'strike',
+  KeyB: 'shoot',
+  KeyH: 'tame',
+  KeyG: 'breed',
+  KeyT: 'trade',
+}
 function shortcut(e: KeyboardEvent) {
   if (e.repeat || stage.value !== 'playing' || error.value) return
   if (inventory.value) {
@@ -419,8 +426,10 @@ async function load() {
       signal,
     )
     signal.throwIfAborted()
+    const participant = 'player/' + (await digest(player))
+    signal.throwIfAborted()
     if (
-      !host.bind_actor(player) ||
+      !host.bind_actor(participant) ||
       !host.bind_world('local:w' + props.world.id.replaceAll('-', ''))
     )
       throw new Error('cv:worldRead')

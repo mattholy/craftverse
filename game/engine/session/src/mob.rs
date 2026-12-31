@@ -13,6 +13,7 @@ enum Mind {
 #[serde(deny_unknown_fields)]
 pub(super) struct Kind {
     pub care: Option<Care>,
+    attack: u16,
     mind: Mind,
     sense: u64,
     stride: u64,
@@ -38,7 +39,13 @@ pub(super) struct Mob {
 
 pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
     let mut ids = BTreeSet::new();
-    game.fauna.as_ref().is_none_or(|kinds| {
+    game.combat.as_ref().is_none_or(|c| {
+        game.fauna.is_some()
+            && c.melee > 0
+            && c.shot > 0
+            && c.cooldown > 0
+            && r.catalog.valid(&c.ammo)
+    }) && game.fauna.as_ref().is_none_or(|kinds| {
         game.climate.is_some()
             && kinds.len() <= 8
             && kinds.iter().all(|k| {
@@ -72,7 +79,12 @@ impl Play {
     }
     pub(super) fn valid_mobs(&self, id: &StableId, t: &climate::Cycle) -> bool {
         let mut seen = BTreeSet::new();
-        t.mobs.len() <= 64
+        t.shot.as_ref().is_none_or(|s| {
+            self.game.combat.is_some()
+                && self.valid_at(id, s.pos.map(|v| v.div_euclid(1024)))
+                && (1..=64).contains(&s.life)
+                && s.step.iter().all(|n| n.unsigned_abs() <= 256)
+        }) && t.mobs.len() <= 64
             && t.mobs.iter().all(|m| {
                 self.valid_at(id, m.at)
                     && seen.insert(m.serial)
@@ -93,6 +105,7 @@ impl Play {
         let t = &self.sim.cycles[&self.instance];
         let player = self.actor.body.origin().0.0;
         let mut occupied: BTreeSet<_> = t.mobs.iter().map(|m| m.at).collect();
+        let mut harm = 0_u16;
         let mut moves = vec![];
         for (index, m) in t.mobs.iter().enumerate() {
             let k = self.kind(&m.kind);
@@ -109,7 +122,10 @@ impl Play {
             }
             let goal = match k.mind {
                 Mind::Chase if distance > 1 => player,
-                Mind::Chase => continue,
+                Mind::Chase => {
+                    harm = harm.saturating_add(k.attack);
+                    continue;
+                }
                 Mind::Flee => {
                     let mut goal = m.at;
                     let axis = if diff[0].abs() >= diff[2].abs() { 0 } else { 2 };
@@ -129,6 +145,7 @@ impl Play {
                 }
             }
         }
+        self.hurt(harm);
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
         for (i, dest) in moves {
             t.mobs[i].at = dest;
@@ -279,6 +296,8 @@ enum Verb {
     Tame,
     Breed,
     Trade,
+    Strike,
+    Shoot,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -309,7 +328,11 @@ impl Play {
                     std::array::from_fn(|j| m.at[j] as f64 + 0.5 - f64::from(eye[j]));
                 let along = delta.iter().zip(d).map(|(x, v)| x * v).sum::<f64>();
                 let off = delta.iter().map(|x| x * x).sum::<f64>() - along * along;
-                (along > 0. && along < reach && off < 0.32).then_some((i, along))
+                (along > 0.
+                    && along < reach
+                    && (!matches!(a.verb, Verb::Strike) || along <= 3.)
+                    && off < 0.32)
+                    .then_some((i, along))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|v| v.0)
@@ -339,6 +362,9 @@ impl Play {
     pub(super) fn perform(&mut self, a: Aim) -> Option<()> {
         if a.slot >= 9 || !a.yaw.is_finite() || !a.pitch.is_finite() {
             return None;
+        }
+        if matches!(a.verb, Verb::Strike | Verb::Shoot) {
+            return self.fight(&a);
         }
         let owner = self.participant.as_ref()?;
         let i = self.aimed(&a)?;
@@ -464,5 +490,116 @@ mod care_tests {
                 .clone(),
         );
         assert_eq!(act(&mut q, "trade", 2), "rejected");
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Combat {
+    melee: u16,
+    shot: u16,
+    cooldown: u16,
+    pub ammo: Stack,
+    pub guard: u16,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Shot {
+    pub pos: [i64; 3],
+    step: [i64; 3],
+    life: u8,
+}
+impl Play {
+    fn damage_mob(&mut self, i: usize, power: u16) -> Option<()> {
+        let m = self.sim.cycles.get(&self.instance)?.mobs.get(i)?;
+        if power >= m.hp {
+            let drop = self.kind(&m.kind).drop.clone();
+            self.loot(m.at, drop)?;
+            self.sim.cycles.get_mut(&self.instance)?.mobs.remove(i);
+        } else {
+            self.sim.cycles.get_mut(&self.instance)?.mobs[i].hp -= power;
+        }
+        Some(())
+    }
+    fn fight(&mut self, a: &Aim) -> Option<()> {
+        let c = self.game.combat.as_ref()?;
+        let t = self.sim.cycles.get(&self.instance)?;
+        if t.swing > t.tick {
+            return None;
+        }
+        let until = t.tick.checked_add(u64::from(c.cooldown))?;
+        if matches!(a.verb, Verb::Strike) {
+            self.damage_mob(self.aimed(a)?, c.melee)?;
+        } else {
+            if t.shot.is_some() {
+                return None;
+            }
+            let bag = self.perform_cost(a.slot, &c.ammo, None)?;
+            let eye = self.eye();
+            let pos = std::array::from_fn(|j| (eye[j] * 1024.) as i64);
+            let step = direction(a.yaw, a.pitch).map(|n| (n * 256.).round() as i64);
+            self.sim.cycles.get_mut(&self.instance)?.shot = Some(Shot {
+                pos,
+                step,
+                life: 64,
+            });
+            self.items.backpack = bag;
+        }
+        self.sim.cycles.get_mut(&self.instance)?.swing = until;
+        Some(())
+    }
+    pub(super) fn projectile(&mut self) {
+        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        let Some(mut shot) = t.shot.take() else {
+            return;
+        };
+        for _ in 0..2 {
+            shot.pos = std::array::from_fn(|j| shot.pos[j] + shot.step[j]);
+            shot.life -= 1;
+            let at = shot.pos.map(|v| v.div_euclid(1024));
+            if self.world.get(Block(at)) != Ok(None) {
+                return;
+            }
+            if let Some(i) = t.mobs.iter().position(|v| v.at == at) {
+                let _ = self.damage_mob(i, self.game.combat.as_ref().unwrap().shot);
+                return;
+            }
+            if shot.life == 0 {
+                return;
+            }
+        }
+        t.shot = Some(shot);
+    }
+}
+#[cfg(test)]
+mod combat_tests {
+    use super::care_tests::*;
+    use super::*;
+    use flow::tests::*;
+    #[test]
+    fn blocked_shots_and_single_kill_after_reload() {
+        let mut p = other();
+        arrange(&mut p);
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let wall = [x + 1, y + 1, z];
+        let g = p.materials.initial[&p.game.layers.top];
+        put(&mut p, wall, Some(g));
+        assert_eq!(act(&mut p, "strike", 0), "rejected");
+        assert_eq!(act(&mut p, "shoot", 2), "ok");
+        tick(&mut p, 24);
+        assert_eq!(p.sim.cycles[&p.instance].mobs[0].hp, 6);
+        put(&mut p, wall, None);
+        assert_eq!(act(&mut p, "strike", 0), "ok");
+        assert_eq!(act(&mut p, "strike", 0), "rejected");
+        tick(&mut p, 24);
+        assert_eq!(act(&mut p, "shoot", 2), "ok");
+        tick(&mut p, 1);
+        let mut p = reload(&mut p, other());
+        tick(&mut p, 12);
+        assert!(p.sim.cycles[&p.instance].mobs.is_empty());
+        let mut p = reload(&mut p, other());
+        tick(&mut p, 6);
+        assert!(p.inventory_action(r#"{"pickup":0}"#));
+        assert!(!p.inventory_action(r#"{"pickup":0}"#));
     }
 }

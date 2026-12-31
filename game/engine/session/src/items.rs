@@ -383,6 +383,21 @@ impl Play {
     }
 }
 
+impl Play {
+    pub(super) fn loot(&mut self, position: [i64; 3], stack: Stack) -> Option<()> {
+        let ground = &mut self.items.workshop.ground;
+        if ground.len() >= 256 {
+            return None;
+        }
+        ground.push(Drop {
+            instance: (self.instance != self.start_id).then(|| self.instance.clone()),
+            position,
+            stack,
+        });
+        Some(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

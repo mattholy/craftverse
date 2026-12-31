@@ -150,7 +150,8 @@
         },
         "stock": 4,
         "wait": 180
-      }
+      },
+      "attack": 0
     },
     {
       "id": "craftverse:prowler",
@@ -165,7 +166,18 @@
       },
       "mind": "chase",
       "sense": 10,
-      "stride": 36
+      "stride": 36,
+      "attack": 3
     }
-  ]
+  ],
+  "combat": {
+    "melee": 3,
+    "shot": 4,
+    "cooldown": 24,
+    "ammo": {
+      "item": "craftverse:rock",
+      "count": 1
+    },
+    "guard": 2
+  }
 }

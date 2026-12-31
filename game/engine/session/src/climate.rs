@@ -19,6 +19,8 @@ impl Climate {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Cycle {
+    pub shot: Option<mob::Shot>,
+    pub swing: u64,
     pub mobs: Vec<mob::Mob>,
     pub serial: u64,
     pub plots: Vec<([i64; 3], u16)>,
@@ -66,6 +68,7 @@ impl Play {
         time.tick = time.tick.saturating_add(1);
         time.dawn = time.dawn.saturating_add(1);
         self.sim.dirty = true;
+        self.projectile();
         self.think();
         self.populate();
         self.grow();
