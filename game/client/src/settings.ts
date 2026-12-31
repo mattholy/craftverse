@@ -1,5 +1,9 @@
 export const scales = { economy: 0.75, balanced: 1, fine: 1.25 }
+export const distances = [0, 128, 256, 512, 1024, 2048, 4096] as const
+export const budgets = [64, 192, 768]
 export const defaults = {
+  distance: 256,
+  budget: 768,
   quality: 'balanced' as keyof typeof scales,
   fps: false,
   scale: 100,
@@ -61,6 +65,8 @@ export function valid(s: Settings, active: string[] = []) {
   }
 
   return (
+    distances.some((d) => d === s.distance) &&
+    budgets.includes(s.budget) &&
     Object.hasOwn(scales, s.quality) &&
     typeof s.fps === 'boolean' &&
     [75, 100, 125, 150].includes(s.scale) &&

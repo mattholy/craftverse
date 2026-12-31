@@ -288,6 +288,17 @@
     "backupWarning": "清除站点数据可能丢失世界、恢复点和身份。请在「管理」和「本地身份」中分别导出到站点外。"
   },
   "settings": {
+    "distance": "远景距离",
+    "budget": "远景网格预算",
+    "kib": "{value} KiB",
+    "range": "远景 · 请求 {requested} / 实际 {actual} 区块 · 预算 {budget} KiB",
+    "tier0": "关闭",
+    "tier128": "性能 · {km} km",
+    "tier256": "标准 · {km} km",
+    "tier512": "高 · {km} km",
+    "tier1024": "极高 · {km} km",
+    "tier2048": "极致 · {km} km",
+    "tier4096": "实验 · {km} km",
     "quality": "渲染预设",
     "economy": "性能 · 75%",
     "balanced": "标准 · 100%",

@@ -70,6 +70,7 @@ const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
 const hidden = ref(false)
+const horizon = shallowRef({ requested: 0, actual: 0, budget: 0 })
 const frames = new FrameStats()
 const metrics = shallowRef<{
   render: number
@@ -187,6 +188,8 @@ let pack: ReturnType<typeof presentation>
 const caption = ref<'wind' | 'place' | 'step'>()
 let hideCaption = 0
 function configure(settings: Settings) {
+  host?.set_distance(settings.distance)
+  host?.set_budget(settings.budget)
   const next = createUi(settings.trail, pack, host?.portable_storage())
   ui?.registry.clear()
   ui = next
@@ -454,6 +457,14 @@ function draw() {
     el.dataset.target = target.join(',')
     el.dataset.edits = String(edits)
     const result = scene.first_person(w, h, host, target, yaw, pitch)
+    const range = host.distance_stats()
+    el.dataset.horizon = range.join(',')
+    if (
+      horizon.value.actual !== range[1] ||
+      horizon.value.requested !== range[0] ||
+      horizon.value.budget !== range[2]! / 1024
+    )
+      horizon.value = { requested: range[0]!, actual: range[1]!, budget: range[2]! / 1024 }
     el.dataset.render = result.subarray(0, 7).join(',')
     el.dataset.dynamicBytes = String(result[7])
     if (!paused.value) {
@@ -758,6 +769,7 @@ onBeforeUnmount(() => {
     <div>{{ t('settings.rates', metrics) }}</div>
     <div>{{ t('settings.intervals', metrics) }}</div>
     <div>{{ t('settings.cost', metrics) }}</div>
+    <div>{{ t('settings.range', horizon) }}</div>
   </aside>
   <div class="caption" role="status" v-if="caption && !hidden && !paused && !error">
     {{ t(`settings.${caption}`) }}
@@ -786,6 +798,7 @@ onBeforeUnmount(() => {
       v-if="configuring"
       :settings="settings"
       :actions="extra"
+      :horizon="horizon"
       @save="applySettings"
       @close="configuring = false"
     />

@@ -2,8 +2,21 @@
 import { ref } from 'vue'
 import { t, type Message } from './i18n'
 import type { PackAction } from './packActions'
-import { defaults, controls, padCodes, settingsKey, valid, type Settings } from './settings'
-const props = defineProps<{ settings: Settings; actions?: PackAction[] }>()
+import {
+  distances,
+  budgets,
+  defaults,
+  controls,
+  padCodes,
+  settingsKey,
+  valid,
+  type Settings,
+} from './settings'
+const props = defineProps<{
+  settings: Settings
+  horizon?: { requested: number; actual: number; budget: number }
+  actions?: PackAction[]
+}>()
 const emit = defineEmits<{ save: [settings: Settings]; close: [] }>()
 function copy(settings: Settings) {
   const bindings = { ...settings.bindings }
@@ -88,6 +101,23 @@ function save() {
           </option>
         </select>
       </label>
+      <label
+        >{{ t('settings.distance') }}
+        <select v-model="draft.distance">
+          <option v-for="d in distances" :key="d" :value="d">
+            {{ t(`settings.tier${d}`, { km: (d * 16) / 1000 }) }}
+          </option>
+        </select>
+      </label>
+      <label
+        >{{ t('settings.budget')
+        }}<select v-model="draft.budget">
+          <option v-for="b in budgets" :key="b" :value="b">
+            {{ t('settings.kib', { value: b }) }}
+          </option>
+        </select></label
+      >
+      <output v-if="horizon">{{ t('settings.range', horizon) }}</output>
       <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
       <label
         >{{ t('settings.scale', { value: draft.scale })

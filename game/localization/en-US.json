@@ -288,6 +288,17 @@
     "backupWarning": "Clearing site data can erase worlds, restore points and identities. Back them up separately using Manage and Local identity."
   },
   "settings": {
+    "distance": "Distant terrain",
+    "budget": "Distant mesh budget",
+    "kib": "{value} KiB",
+    "range": "Distance · requested {requested} / active {actual} chunks · budget {budget} KiB",
+    "tier0": "Off",
+    "tier128": "Performance · {km} km",
+    "tier256": "Standard · {km} km",
+    "tier512": "High · {km} km",
+    "tier1024": "Very high · {km} km",
+    "tier2048": "Ultra · {km} km",
+    "tier4096": "Experimental · {km} km",
     "quality": "Render preset",
     "economy": "Fast · 75%",
     "balanced": "Standard · 100%",

@@ -60,6 +60,9 @@ declare module '*/generated/gpu.js' {
     shared_simulation(data: string): string | undefined
     restore_region(key: string, data: string): boolean
     stream(): boolean
+    set_distance(radius: number): boolean
+    set_budget(kib: number): boolean
+    distance_stats(): Uint32Array
     pressure(): Uint32Array
     close(): Uint32Array
     directory(): string
