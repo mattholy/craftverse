@@ -19,6 +19,49 @@ pub(super) struct Entry {
     pub state: StateRef,
     pub voxel: Voxel,
     pub rgb: u32,
+    tile: u8,
+}
+impl Entry {
+    pub fn render(&self) -> u32 {
+        self.rgb | (u32::from(self.tile) << 24)
+    }
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
+    /// Aligned with directory(), including items whose placed block has another ID.
+    pub fn item_tiles(&self) -> Vec<u8> {
+        self.materials
+            .build
+            .iter()
+            .map(|(_, i)| self.materials.entries[*i].tile)
+            .collect()
+    }
+}
+
+impl Play {
+    /// Optional renderer bindings are scoped to one frozen palette. No catalog,
+    /// persistence, ordering or authorization data comes from the tile pack.
+    pub fn bind_tiles(&mut self, ids: &[String]) -> u32 {
+        if ids.len() > 85 {
+            return 0;
+        }
+        let index = ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.as_str(), i as u8 + 1))
+            .collect::<BTreeMap<_, _>>();
+        let mut matched = BTreeSet::new();
+        for entry in &mut self.materials.entries {
+            entry.tile = index
+                .get(entry.state.id.as_str())
+                .copied()
+                .unwrap_or_default();
+            if entry.tile > 0 {
+                matched.insert(entry.tile);
+            }
+        }
+        matched.len() as u32
+    }
 }
 pub(super) struct Materials {
     pub entries: Vec<Entry>,
@@ -61,6 +104,7 @@ impl Materials {
             entries.push(Entry {
                 state: key,
                 voxel,
+                tile: 0,
                 rgb: u32::from_be_bytes([0, r, g, b]),
             });
         }
@@ -145,4 +189,21 @@ fn remapped_state_drives_place_collision_and_emission() {
         p.colors()[i]
     );
     assert_eq!(p.shapes.shape(v), craftverse_engine::physics::Shape::Full);
+}
+
+#[test]
+fn tiles_only_affect_the_render_palette() {
+    let mut p = Play::new(42, true);
+    let before = (p.player(), p.items(), p.colors(), p.map_view());
+    let id = p.materials.entries[0].state.id.as_str().to_owned();
+    assert_eq!(p.bind_tiles(&["unrelated:missing".into(), id.clone()]), 1);
+    for entry in &p.materials.entries {
+        let tile = if entry.state.id.as_str() == id { 2 } else { 0 };
+        assert_eq!(entry.render(), entry.rgb | (tile << 24));
+    }
+    assert_eq!(p.bind_tiles(&vec![id; 86]), 0);
+    assert_eq!(p.materials.entries[0].tile, 2);
+    assert_eq!((p.player(), p.items(), p.colors(), p.map_view()), before);
+    assert_eq!(p.bind_tiles(&[]), 0);
+    assert!(p.materials.entries.iter().all(|e| e.render() == e.rgb));
 }

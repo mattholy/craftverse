@@ -61,6 +61,7 @@ declare module '*/generated/gpu.js' {
     close(): Uint32Array
     directory(): string
     colors(): Uint32Array
+    item_tiles(): Uint8Array
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
     bind_world(id: string): boolean
@@ -78,6 +79,7 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    play_tiles(host: Play, ids: string, rgba: Uint8Array): number
     first_person(
       w: number,
       h: number,
@@ -132,4 +134,9 @@ declare module 'virtual:cv-ui-schema' {
 
 declare module 'virtual:cv-theme-schema' {
   export default function validate(input: unknown): boolean
+}
+
+declare module 'virtual:cv-default-tiles' {
+  const tiles: Record<string, string[]>
+  export default tiles
 }

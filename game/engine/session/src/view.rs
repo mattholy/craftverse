@@ -74,13 +74,17 @@ impl Landscape {
 }
 
 fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u32) -> Patch {
-    let [_, r, g, b] = material.to_be_bytes().map(|n| n as f32 / 255.);
+    // Low three bits are the face, the remaining bits select a tile set.
+    let tile = material >> 24;
+    let [_, r, g, b] = material
+        .to_be_bytes()
+        .map(|n| if tile > 0 { 1. } else { n as f32 / 255. });
     let [x, y, z] = min.map(|a| a as f32);
     [
         x,
         y,
         z,
-        face as u8 as f32,
+        (tile * 8 + face as u32) as f32,
         r,
         g,
         b,
@@ -213,7 +217,7 @@ impl Play {
                         q.block.0,
                         q.face,
                         q.span,
-                        self.materials.entries[q.surface.material.index() as usize].rgb,
+                        self.materials.entries[q.surface.material.index() as usize].render(),
                     ));
                 }
             }
@@ -248,7 +252,7 @@ impl Play {
                     &mut out,
                     [x, top - 64, z],
                     [step, 65, step],
-                    self.materials.entries[m].rgb,
+                    self.materials.entries[m].render(),
                     true,
                 );
             }
@@ -263,7 +267,7 @@ impl Play {
                 &mut out,
                 part.min,
                 part.size,
-                self.materials.entries[part.material].rgb,
+                self.materials.entries[part.material].render(),
                 false,
             );
         }
@@ -305,7 +309,7 @@ impl Play {
                     shaded(
                         q,
                         light,
-                        self.materials.entries[q.surface.material.index() as usize].rgb,
+                        self.materials.entries[q.surface.material.index() as usize].render(),
                     )
                 })
                 .collect();

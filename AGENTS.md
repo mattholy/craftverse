@@ -107,4 +107,5 @@ Craftverse 官方游戏是 Craftverse Engine 的第一个使用者。将 `game/c
 
 # 数字资产
 
-- 我们不二次分发Mojang的资源，该项目所有资源为AI生成。
+- 开发时默认使用用户提供的 `game/content/resources/mc/` 方块材质。按 [基础 Mod 说明](game/content/README.md#内建方块材质) 逐张换成自制贴图。P19 负责玩家自行导入资源包，内建材质不依赖该功能。
+- 不二次分发 Mojang 资源。临时文件只供本机开发与预览，不能提交、写入测试快照或加入发布与离线构建。发布资源须有可核实的来源与分发权。

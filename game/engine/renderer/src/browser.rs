@@ -40,6 +40,7 @@ pub struct Scene {
     depth: Option<Texture>,
     camera: Buffer,
     bindings: BindGroup,
+    play_tiles: Option<BindGroup>,
     blocks: Option<Buffer>,
     parts: BTreeMap<Key, (Buffer, u32)>,
     visible: Vec<Key>,
@@ -121,7 +122,10 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
         device.destroy();
         return Err(format!("cv:pipeline:{e}").into());
     }
+    let play_tiles =
+        play.then(|| crate::play_tiles::bind(&device, &queue, &pipeline, &[255; 1024]));
     Ok(Scene {
+        play_tiles,
         surface,
         device,
         queue,
@@ -212,6 +216,29 @@ impl Scene {
                 let detail = format!("{reason:?} {message}");
                 let _ = notify.call1(&JsValue::UNDEFINED, &detail.into());
             });
+    }
+
+    /// Bind once before drawing this session's first mesh.
+    pub fn play_tiles(&mut self, world: &mut Play, ids: &str, pixels: &[u8]) -> u32 {
+        if self.play_tiles.is_none() || !self.parts.is_empty() || ids.len() > 16384 {
+            return 0;
+        }
+        let Ok(names) = serde_json::from_str::<Vec<String>>(ids) else {
+            return 0;
+        };
+        if !(1..=85).contains(&names.len()) || pixels.len() != names.len() * 3072 {
+            return 0;
+        }
+        let matched = world.bind_tiles(&names);
+        if matched > 0 {
+            self.play_tiles = Some(crate::play_tiles::bind(
+                &self.device,
+                &self.queue,
+                &self.pipeline,
+                pixels,
+            ));
+        }
+        matched
     }
 
     pub fn upload(&mut self, world: &Island) -> Result<(), JsValue> {
@@ -519,6 +546,9 @@ impl Scene {
             if opaque {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.bindings, &[]);
+                if let Some(tiles) = &self.play_tiles {
+                    pass.set_bind_group(1, tiles, &[]);
+                }
                 if let Some((buffer, count)) = &self.terrain {
                     pass.set_vertex_buffer(0, buffer.slice(..));
                     pass.draw(0..6, 0..*count);

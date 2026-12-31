@@ -13,6 +13,7 @@ const props = defineProps<{
   ui: UiHost
   creative: boolean
   colors: string[]
+  icons: (string | undefined)[]
   palette: readonly string[]
   usingPad: boolean
 }>()
@@ -43,8 +44,9 @@ const choices = computed(() =>
       [item, label].some((value) => value.toLowerCase().includes(query.value.trim().toLowerCase())),
     ),
 )
-function color(stack: Stack) {
-  return props.colors[props.palette.indexOf(stack.item)] ?? '#8cc9d6'
+function itemStyle(stack: Stack) {
+  const i = props.palette.indexOf(stack.item)
+  return { color: props.colors[i] ?? '#8cc9d6', backgroundImage: props.icons[i] }
 }
 function description(stack: Stack | null) {
   if (!stack) return t('bag.empty')
@@ -144,7 +146,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
           >
             <span v-if="group === 'kiln' && !stack">{{ ui.slotLabel(i) }}</span>
             <template v-if="stack">
-              <i :style="{ color: color(stack) }"></i>
+              <i :style="itemStyle(stack)"></i>
               <span>{{ name(stack.item) }}</span>
               <b>{{ stack.count }}</b>
               <em v-if="stack.durability !== undefined">{{ stack.durability }}</em>
@@ -216,7 +218,7 @@ onMounted(() => nextTick(() => root.value?.querySelector<HTMLElement>('[data-slo
             class="quiet"
             @click="emit('choose', id)"
           >
-            <i :style="{ color: colors[id] }"></i>{{ label }}
+            <i :style="{ color: colors[id], backgroundImage: icons[id] }"></i>{{ label }}
           </button>
         </div>
         <small v-if="!choices.length">{{ t('play.empty') }}</small>
@@ -325,6 +327,8 @@ i {
   background:
     linear-gradient(30deg, #0003 33%, transparent 33%),
     linear-gradient(150deg, #fff4 33%, transparent 33%), currentColor;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 .choices i {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { applyDefaultTiles } from './defaultTiles'
 import { openPlay, presentation } from './games'
 
 import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
@@ -56,6 +57,7 @@ let remainder = 0
 let flight = false
 let edits = 0
 let items: string[] = []
+const icons = shallowRef<(string | undefined)[]>([])
 const colors = ref<string[]>([])
 const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
@@ -384,6 +386,10 @@ async function load() {
       host = undefined
       return
     }
+    const tiles = await applyDefaultTiles(scene, host, signal)
+    signal.throwIfAborted()
+    icons.value = tiles.icons
+    canvas.value!.dataset.tiles = String(tiles.count)
     const pack = presentation(host)
     ui = createUi(props.settings.trail, pack)
     hud = ui.registry.list('hud')
@@ -540,7 +546,8 @@ onBeforeUnmount(() => {
   >
     <strong>{{ label(slots[selected]!) }}</strong>
     <span v-for="(id, i) in slots" :key="i" :aria-current="selected === i" :title="label(id)"
-      ><i class="cube" :style="{ color: colors[id] }"></i>{{ i + 1 }}</span
+      ><i class="cube" :style="{ color: colors[id], backgroundImage: icons[id] }"></i
+      >{{ i + 1 }}</span
     >
   </div>
   <div
@@ -553,7 +560,13 @@ onBeforeUnmount(() => {
     <strong>{{ notice ? t(notice) : held ? ui.name(held.item) : t('survival.hand') }}</strong>
     <span v-for="(stack, i) in hands" :key="i" :aria-current="selected === i">
       <template v-if="stack"
-        ><i class="cube" :style="{ color: colors[items.indexOf(stack.item)] ?? '#8cc9d6' }"></i
+        ><i
+          class="cube"
+          :style="{
+            color: colors[items.indexOf(stack.item)] ?? '#8cc9d6',
+            backgroundImage: icons[items.indexOf(stack.item)],
+          }"
+        ></i
         ><b>{{ stack.durability ?? stack.count }}</b></template
       >
       {{ i + 1 }}
@@ -592,6 +605,7 @@ onBeforeUnmount(() => {
       :ui="ui"
       :creative="creative"
       :colors="colors"
+      :icons="icons"
       :palette="items"
       :using-pad="usingPad"
       @choose="choose"
@@ -762,6 +776,8 @@ onBeforeUnmount(() => {
   height: 36px;
   margin: auto;
   background: currentColor;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 .cube::after,

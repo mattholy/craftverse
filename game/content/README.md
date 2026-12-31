@@ -8,6 +8,14 @@
 
 `official_package` 将 `data/blocks/` 下的 26 个定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。新世界通过群系绑定生成方块，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
 
+## 内建方块材质
+
+[默认映射](resources/default.json) 使用方块稳定 ID。单一文件名用于所有面，数组按侧面、顶面、底面排列。客户端按物品实际放置的方块生成快捷栏与背包图标。材质不参与世界配方、物品编号或存档校验。未匹配到贴图的方块保留包内颜色，独立玩法无需安装官方资源。
+
+本机运行 `pnpm dev` 或构建后运行 `pnpm preview`，从 localhost 或 127.0.0.1 进入世界即可。每个面优先读 `resources/default/assets/<命名空间>/textures/block/<文件名>.png`。开发期间，缺少的文件由用户提供的 `resources/mc/` 同路径补齐。只有自制资源进入构建产物。玩家导入资源包另行开发。
+
+例如把自制的彩色草顶放进 `resources/default/assets/craftverse/textures/block/grass_block_top.png`，重新进入世界即可在本机看到新顶面，侧面和底面仍可沿用临时贴图。映射中的 `#rrggbb` 仅给临时灰度图染色。发布前需补齐全部面并重新构建。当前每组使用 16 × 16 像素的三张图，纵向动画条只读第一帧，透明区域按不透明底色合成，最多绑定 85 组。缺面或解码失败时该方块回退到颜色。
+
 ## 世界模板与群系
 
 [官方配方](world.json) 通过与外部数据包相同的 `Catalog::freeze` 接口注册。配方 v1 和地形生成器 v12 使用不同的版本号。以下命令在仓库根目录运行，只依赖仓库内的公开文件。

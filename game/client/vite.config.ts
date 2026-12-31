@@ -3,6 +3,7 @@ import { writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import Ajv from 'ajv/dist/2020.js'
 import standaloneCode from 'ajv/dist/standalone/index.js'
+import { defaultTiles } from './default-tiles.ts'
 import vue from '@vitejs/plugin-vue'
 import { library } from './library.ts'
 import { defineConfig } from 'vite'
@@ -26,6 +27,7 @@ export default defineConfig({
   base,
   plugins: [
     vue(),
+    defaultTiles(),
     {
       name: 'cv-games',
       resolveId(id) {

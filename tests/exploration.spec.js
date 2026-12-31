@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readTiles } from '../game/client/default-tiles.ts'
 import { start } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
@@ -7,12 +8,20 @@ test.use({
 })
 test('pins and explored chunks persist across reload', async ({ page }) => {
   const canvas = await start(page)
-  const open = async () => {
+  const defaults = Object.keys(readTiles('game/content/resources', true)).length
+  await expect(canvas).toHaveAttribute('data-tiles', String(defaults))
+  if (defaults === 26) {
+    await expect(page.locator('.hotbar .cube').first()).toHaveCSS('background-image', /data:image/)
+  }
+  const open = async (count) => {
     await page.keyboard.press('e')
+    if (count === 26) {
+      await expect(page.locator('.choices i').first()).toHaveCSS('background-image', /data:image/)
+    }
     await page.getByRole('button', { name: '探索地图' }).click()
     await expect(page.locator('.tiles span')).toHaveCount(121)
   }
-  await open()
+  await open(defaults)
   const pin = page.locator('.pin')
   await pin.click()
   const point = await page.locator('.atlas li').textContent()
@@ -28,12 +37,16 @@ test('pins and explored chunks persist across reload', async ({ page }) => {
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
+  // Removing the local pack must not make the existing world unreadable.
+  await page.route('**/__cv_local_tiles.json', (route) => route.abort())
   await page.reload()
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  await open()
+  const shipped = Object.keys(readTiles('game/content/resources', false)).length
+  await expect(canvas).toHaveAttribute('data-tiles', String(shipped))
+  await open(shipped)
   await expect(page.locator('.atlas li')).toHaveText(point)
   await expect(page.locator('.marked:not(.here)')).toHaveCount(1)
   await expect(page.locator('.atlas')).not.toContainText('已探索 1 个区块')

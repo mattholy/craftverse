@@ -4,6 +4,8 @@ struct Vertex {
     @location(1) point: vec3f,
     @location(2) normal: vec3f,
     @location(3) distance: f32,
+    @location(4) uv: vec2f,
+    @location(5) @interpolate(flat) layer: i32,
 }
 struct View {
     orbit: vec4f,
@@ -13,9 +15,14 @@ struct View {
 }
 @group(0) @binding(0) var<uniform> view: View;
 
+@group(1) @binding(0) var tiles: texture_2d_array<f32>;
+@group(1) @binding(1) var tile_sampler: sampler;
+
 @vertex fn vertex(@builtin(vertex_index) id: u32,
                   @location(0) block: vec4f, @location(1) tint: vec3f, @location(2) span: vec2f) -> Vertex {
-    let face = u32(block.w);
+    let face = u32(block.w) & 7u;
+    let group_id = i32(block.w) / 8;
+    let layer = (group_id - 1) * 3 + select(0, i32(face) - 1, face / 2u == 1u);
     let corner = array(0u,1u,3u,0u,3u,2u)[id];
     let uv = span * vec2f(f32(corner & 1u),f32(corner >> 1u));
     let side = 1.-f32(face & 1u);
@@ -30,10 +37,13 @@ struct View {
     let depth = forward*r.z + d.y*r.w;
     let light = array(0.80,0.74,1.,0.49,0.86,0.66)[face];
     return Vertex(vec4f(vec2f(right*view.orbit.z/view.orbit.w, up)*1.428148, depth-0.04, depth),
-        tint*light, d, n, depth);
+        tint*light, d, n, depth,
+        array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis],layer);
 }
 
 @fragment fn fragment(in: Vertex) -> @location(0) vec4f {
+    let gx = dpdx(in.uv);
+    let gy = dpdy(in.uv);
     let point = in.point + view.eye.xyz - 0.002*in.normal;
     let cell = floor(point);
     let local = abs(fract(point)-0.5)*(vec3f(1)-abs(in.normal));
@@ -44,6 +54,11 @@ struct View {
     let p = fract(cell*vec3f(0.1031,0.1030,0.0973));
     let hash = fract(dot(p,p.yzx+33.33));
     let variation = (hash-0.5)*0.12 - 0.085*smoothstep(0.478,0.5,edge);
-    let color = in.color*(1.+variation*(1.-smoothstep(8.,30.,in.distance)));
+    var base = in.color;
+    if in.layer >= 0 {
+        let texel = textureSampleGrad(tiles, tile_sampler, in.uv, in.layer, gx, gy);
+        base *= mix(vec3f(0.15,0.25,0.12),texel.rgb,texel.a);
+    }
+    let color = base*(1.+variation*(1.-smoothstep(8.,30.,in.distance)));
     return vec4f(mix(color,vec3f(0.88,0.79,0.71),smoothstep(16.,200.,in.distance)*0.85),1.);
 }

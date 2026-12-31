@@ -1,5 +1,5 @@
 /design/
-# TODO(CV-09): local development reference, never a release input.
+# TODO(CV-09): built-in development textures, never a release input.
 /game/content/resources/mc/
 /target/
 node_modules/
