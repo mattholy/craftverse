@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:copper_ore",
+  "name": "铜矿石",
+  "definition": {
+    "model": "cube",
+    "color": [183, 107, 78],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

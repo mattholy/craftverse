@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cyan_concrete",
+  "name": "青色混凝土",
+  "definition": {
+    "model": "cube",
+    "color": [40, 124, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

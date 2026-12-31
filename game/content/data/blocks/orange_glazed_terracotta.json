@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_glazed_terracotta",
+  "name": "橙色带釉陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [228, 130, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

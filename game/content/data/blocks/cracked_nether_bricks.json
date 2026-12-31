@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cracked_nether_bricks",
+  "name": "裂纹下界砖块",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

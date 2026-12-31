@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dead_tube_coral_block",
+  "name": "失活的管珊瑚块",
+  "definition": {
+    "model": "cube",
+    "color": [177, 89, 118],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

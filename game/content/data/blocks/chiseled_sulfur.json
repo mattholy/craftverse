@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:chiseled_sulfur",
+  "name": "雕纹硫黄",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

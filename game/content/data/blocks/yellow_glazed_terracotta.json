@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:yellow_glazed_terracotta",
+  "name": "黄色带釉陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [236, 189, 50],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

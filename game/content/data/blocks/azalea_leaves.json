@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:azalea_leaves",
+  "name": "杜鹃树叶",
+  "definition": {
+    "model": "cube",
+    "color": [91, 144, 67],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

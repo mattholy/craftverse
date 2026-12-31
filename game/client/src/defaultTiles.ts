@@ -75,7 +75,7 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
   const cache = new Map<string, ReturnType<typeof decode>>()
   const ready = await Promise.all(
     Object.entries(pack.blocks)
-      .slice(0, 85)
+      .slice(0, 1024)
       .map(async ([id, faces]) => {
         const pixels = await Promise.all(
           faces.map((face) => {

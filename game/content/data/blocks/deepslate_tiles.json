@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:deepslate_tiles",
+  "name": "深板岩瓦",
+  "definition": {
+    "model": "cube",
+    "color": [75, 75, 83],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

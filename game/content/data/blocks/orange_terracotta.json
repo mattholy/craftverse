@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_terracotta",
+  "name": "橙色陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [228, 130, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

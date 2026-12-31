@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:gilded_blackstone",
+  "name": "镶金黑石",
+  "definition": {
+    "model": "cube",
+    "color": [133, 130, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

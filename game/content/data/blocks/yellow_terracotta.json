@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:yellow_terracotta",
+  "name": "黄色陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [236, 189, 50],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

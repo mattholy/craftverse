@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:stripped_acacia_wood",
+  "name": "去皮金合欢木",
+  "definition": {
+    "model": "cube",
+    "color": [158, 113, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

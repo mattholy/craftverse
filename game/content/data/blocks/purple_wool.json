@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:purple_wool",
+  "name": "紫色羊毛",
+  "definition": {
+    "model": "cube",
+    "color": [126, 71, 157],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:iron_block",
+  "name": "铁块",
+  "definition": {
+    "model": "cube",
+    "color": [200, 196, 192],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

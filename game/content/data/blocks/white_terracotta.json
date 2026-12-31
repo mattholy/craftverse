@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:white_terracotta",
+  "name": "白色陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [229, 228, 223],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

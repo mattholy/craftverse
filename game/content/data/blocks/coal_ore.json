@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:coal_ore",
+  "name": "煤矿石",
+  "definition": {
+    "model": "cube",
+    "color": [48, 48, 51],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:bamboo_block",
+  "name": "竹块",
+  "definition": {
+    "model": "cube",
+    "color": [195, 183, 89],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

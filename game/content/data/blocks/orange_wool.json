@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_wool",
+  "name": "橙色羊毛",
+  "definition": {
+    "model": "cube",
+    "color": [228, 130, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

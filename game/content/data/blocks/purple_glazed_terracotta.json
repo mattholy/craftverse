@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:purple_glazed_terracotta",
+  "name": "紫色带釉陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [126, 71, 157],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

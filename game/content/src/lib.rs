@@ -10,14 +10,9 @@ pub fn catalog() -> Catalog {
 #[cfg(target_arch = "wasm32")]
 mod browser;
 
-macro_rules! block {
-    ($name:literal) => {
-        craftverse_engine::registry::Source {
-            path: concat!("data/blocks/", $name, ".json"),
-            json: include_str!(concat!("../data/blocks/", $name, ".json")),
-        }
-    };
-}
+use craftverse_engine::registry::Source;
+
+const FILES: &[Source<'static>] = include!(concat!(env!("OUT_DIR"), "/blocks.rs"));
 
 /// Supply the host-verified digest of the bundled content when mixing in extensions.
 pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
@@ -25,53 +20,7 @@ pub fn official_package(digest: &str) -> craftverse_engine::packs::Package<'_> {
         source: "builtin:craftverse",
         digest,
         manifest: include_str!("../manifest.json"),
-        files: &[
-            craftverse_engine::registry::Source {
-                path: "data/worldgen.json",
-                json: OFFICIAL.1,
-            },
-            craftverse_engine::registry::Source {
-                path: "data/workshop.json",
-                json: include_str!("../data/workshop.json"),
-            },
-            block!("grass"),
-            block!("furnace"),
-            block!("hopper"),
-            block!("chest"),
-            block!("redstone_torch"),
-            block!("repeater"),
-            block!("lever"),
-            block!("redstone_lamp"),
-            block!("oak_door"),
-            block!("redstone_wire"),
-            block!("stone_button"),
-            block!("wheat"),
-            block!("barrel"),
-            block!("rock"),
-            block!("soil"),
-            block!("sand"),
-            block!("snow"),
-            block!("cedar"),
-            block!("leaves"),
-            block!("brick"),
-            block!("lamp"),
-            block!("slate"),
-            block!("water"),
-            block!("ice"),
-            block!("lava"),
-            block!("gravel"),
-            block!("clay"),
-            block!("moss_block"),
-            block!("basalt"),
-            block!("calcite"),
-            block!("amethyst_block"),
-            block!("podzol"),
-            block!("mycelium"),
-            block!("netherrack"),
-            block!("soul_sand"),
-            block!("end_stone"),
-            block!("red_sandstone"),
-        ],
+        files: FILES,
     }
 }
 

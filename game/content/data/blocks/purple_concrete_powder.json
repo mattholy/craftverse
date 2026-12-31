@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:purple_concrete_powder",
+  "name": "紫色混凝土粉末",
+  "definition": {
+    "model": "cube",
+    "color": [126, 71, 157],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

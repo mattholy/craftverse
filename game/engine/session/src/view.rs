@@ -86,10 +86,10 @@ impl Landscape {
     }
 }
 
-fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u32) -> Patch {
+fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u64) -> Patch {
     // Low three bits are the face, the remaining bits select a tile set.
     let tile = material >> 24;
-    let [_, r, g, b] = material
+    let [_, r, g, b] = (material as u32)
         .to_be_bytes()
         .map(|n| if tile > 0 { 1. } else { n as f32 / 255. });
     let [x, y, z] = min.map(|a| a as f32);
@@ -97,7 +97,7 @@ fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u32) -> Patch {
         x,
         y,
         z,
-        (tile * 8 + face as u32) as f32,
+        (tile * 8 + face as u64) as f32,
         r,
         g,
         b,
@@ -105,7 +105,7 @@ fn patch(min: [i64; 3], face: Face, span: [u32; 2], material: u32) -> Patch {
         span[1] as f32,
     ]
 }
-fn shaded(q: &Quad, light: Light, rgb: u32) -> Patch {
+fn shaded(q: &Quad, light: Light, rgb: u64) -> Patch {
     let mut p = patch(q.block.0, q.face, q.span, rgb);
     let sky = 0.46 + 0.54 * f32::from(light.sky) / 15.;
     let local = f32::from(light.local) / 15.;
@@ -117,15 +117,18 @@ fn shaded(q: &Quad, light: Light, rgb: u32) -> Patch {
 // A distant box occupies one instance, including its hidden faces. Negative
 // codes distinguish boxes from exact quads. The shader expands only the three
 // camera-facing sides. Store the top block Y for height and silhouette checks.
-fn cuboid(out: &mut Vec<Patch>, [x, y, z]: [i64; 3], [w, h, d]: [i64; 3], material: u32) {
-    debug_assert!((1..=65536).contains(&d) && material >> 24 < 128);
+fn cuboid(out: &mut Vec<Patch>, [x, y, z]: [i64; 3], [w, h, d]: [i64; 3], material: u64) {
+    // Eleven bits for the texture ID and thirteen for depth fit exactly in f32.
+    // Only chunk-aligned merged runs can exceed 4096 voxels.
+    debug_assert!((1..=65536).contains(&d) && (d <= 4096 || d % 16 == 0) && material >> 24 <= 1024);
+    let depth = if d <= 4096 { d - 1 } else { 4095 + d / 16 };
     let mut q = patch(
         [x, y + h - 1, z],
         Face::PosY,
         [w as u32, h as u32],
         material,
     );
-    q[3] = -1. - ((d - 1) * 128 + i64::from(material >> 24)) as f32;
+    q[3] = -1. - (depth * 2048 + (material >> 24) as i64) as f32;
     out.push(q)
 }
 
@@ -596,7 +599,7 @@ impl Play {
 
 fn prism(out: &mut Vec<Patch>, min: [f32; 3], size: [f32; 3], color: u32) {
     for f in Face::ALL {
-        let mut p = patch([0; 3], f, [1; 2], color);
+        let mut p = patch([0; 3], f, [1; 2], u64::from(color));
         for i in 0..3 {
             p[i] = min[i] + if f.normal()[i] > 0 { size[i] - 1. } else { 0. }
         }

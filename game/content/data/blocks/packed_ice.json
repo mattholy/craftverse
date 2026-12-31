@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:packed_ice",
+  "name": "浮冰",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

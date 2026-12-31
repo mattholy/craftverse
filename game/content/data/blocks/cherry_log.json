@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cherry_log",
+  "name": "樱花原木",
+  "definition": {
+    "model": "cube",
+    "color": [227, 173, 172],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:netherite_block",
+  "name": "下界合金块",
+  "definition": {
+    "model": "cube",
+    "color": [133, 130, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:mud",
+  "name": "泥巴",
+  "definition": {
+    "model": "cube",
+    "color": [134, 104, 71],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

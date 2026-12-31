@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oxidized_copper_bulb",
+  "name": "氧化的铜灯",
+  "definition": {
+    "model": "cube",
+    "color": [72, 157, 135],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

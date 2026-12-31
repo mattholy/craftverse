@@ -393,7 +393,7 @@ mod tests {
             }
             assert_eq!(q[7], 8.);
             assert_eq!(q[1].fract(), 0.);
-            area += q[7] as i64 * ((-q[3] as i64 - 1) / 128 + 1);
+            area += q[7] as i64 * ((-q[3] as i64 - 1) / 2048 + 1);
         }
         assert_eq!(area, (cell.side * SIDE).pow(2));
         let mut h = Horizon::default();

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:birch_log",
+  "name": "白桦原木",
+  "definition": {
+    "model": "cube",
+    "color": [214, 197, 138],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oak_wood",
+  "name": "橡木",
+  "definition": {
+    "model": "cube",
+    "color": [174, 136, 80],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -28,8 +28,9 @@ struct View {
     var color = tint;
     if block.w < 0. {
         let code = u32(-1.-block.w);
-        group_id = i32(code & 127u);
-        let size = vec3f(span, f32((code >> 7u)+1u));
+        group_id = i32(code & 2047u);
+        let depthCode = code >> 11u;
+        let size = vec3f(span, select(f32(depthCode+1u), (f32(depthCode)-4095.)*16.,depthCode>=4096u));
         let axis = id/6u;
         origin.y -= size.y-1.;
         let positive = view.eye.xyz[axis] >= origin[axis]+size[axis]*0.5;
@@ -71,7 +72,9 @@ struct View {
     }
     var base = in.color;
     if in.layer >= 0 {
-        let texel = textureSampleGrad(tiles, tile_sampler, in.uv, in.layer, gx, gy);
+        // Wrap within the tile, retaining the continuous derivatives at voxel seams.
+        let cellUV = vec2f(f32(in.layer & 3), f32((in.layer >> 2u) & 3));
+        let texel = textureSampleGrad(tiles, tile_sampler, (cellUV+fract(in.uv))*.25, in.layer >> 4u, gx*.25, gy*.25);
         base *= mix(vec3f(0.15,0.25,0.12),texel.rgb,texel.a);
     }
     let range = length(in.point);

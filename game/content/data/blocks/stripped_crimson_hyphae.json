@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:stripped_crimson_hyphae",
+  "name": "去皮绯红菌核",
+  "definition": {
+    "model": "cube",
+    "color": [158, 113, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

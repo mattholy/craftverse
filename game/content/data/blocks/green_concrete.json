@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:green_concrete",
+  "name": "绿色混凝土",
+  "definition": {
+    "model": "cube",
+    "color": [83, 132, 47],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

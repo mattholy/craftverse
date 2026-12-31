@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:verdant_froglight",
+  "name": "青翠蛙明灯",
+  "definition": {
+    "model": "cube",
+    "color": [238, 198, 117],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 15
+      }
+    ]
+  }
+}

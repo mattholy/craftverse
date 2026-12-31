@@ -9,9 +9,9 @@ pub(super) fn bind(
     rgba: &[u8],
 ) -> BindGroup {
     let size = Extent3d {
-        width: 16,
-        height: 16,
-        depth_or_array_layers: (rgba.len() / 1024) as u32,
+        width: 64,
+        height: 64,
+        depth_or_array_layers: rgba.len().div_ceil(16 * 1024) as u32,
     };
     let tiles = device.create_texture(&TextureDescriptor {
         label: Some("play tiles"),
@@ -24,28 +24,45 @@ pub(super) fn bind(
         view_formats: &[],
         texture_binding_view_dimension: Some(TextureViewDimension::D2Array),
     });
-    for (z, chunk) in rgba.as_chunks::<1024>().0.iter().enumerate() {
-        let base = Pixels::new(16, 16, chunk.to_vec()).unwrap();
-        for (level, pixels) in mip_chain(&base).into_iter().enumerate() {
+    // A page contains 4x4 faces. Generate each mip per face, never across
+    // tile boundaries. At the last mip each face still owns a separate pixel.
+    for (z, page) in rgba.chunks(16 * 1024).enumerate() {
+        let chains: Vec<_> = page
+            .as_chunks::<1024>()
+            .0
+            .iter()
+            .map(|bytes| mip_chain(&Pixels::new(16, 16, bytes.to_vec()).unwrap()))
+            .collect();
+        for level in 0..5 {
+            let side = 16 >> level;
+            let width = 4 * side;
+            let mut pixels = vec![0; width * width * 4];
+            for (i, chain) in chains.iter().enumerate() {
+                for (row, line) in chain[level].rgba.chunks_exact(side * 4).enumerate() {
+                    let at = ((i / 4 * side + row) * width + i % 4 * side) * 4;
+                    pixels[at..at + line.len()].copy_from_slice(line);
+                }
+            }
             queue.write_texture(
                 TexelCopyTextureInfo {
                     texture: &tiles,
                     mip_level: level as u32,
                     origin: Origin3d {
+                        x: 0,
+                        y: 0,
                         z: z as u32,
-                        ..Default::default()
                     },
                     aspect: TextureAspect::All,
                 },
-                &pixels.rgba,
+                &pixels,
                 TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(4 * pixels.width),
-                    rows_per_image: Some(pixels.height),
+                    bytes_per_row: Some((4 * width) as u32),
+                    rows_per_image: Some(width as u32),
                 },
                 Extent3d {
-                    width: pixels.width,
-                    height: pixels.height,
+                    width: width as u32,
+                    height: width as u32,
                     depth_or_array_layers: 1,
                 },
             );

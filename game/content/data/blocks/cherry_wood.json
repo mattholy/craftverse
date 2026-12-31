@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cherry_wood",
+  "name": "樱花木",
+  "definition": {
+    "model": "cube",
+    "color": [227, 173, 172],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

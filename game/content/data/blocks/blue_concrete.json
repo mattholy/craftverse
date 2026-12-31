@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:blue_concrete",
+  "name": "蓝色混凝土",
+  "definition": {
+    "model": "cube",
+    "color": [51, 71, 150],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

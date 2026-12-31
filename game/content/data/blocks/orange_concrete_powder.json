@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:orange_concrete_powder",
+  "name": "橙色混凝土粉末",
+  "definition": {
+    "model": "cube",
+    "color": [228, 130, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

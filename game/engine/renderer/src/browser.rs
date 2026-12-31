@@ -241,13 +241,13 @@ impl Scene {
 
     /// Bind once before drawing this session's first mesh.
     pub fn play_tiles(&mut self, world: &mut Play, ids: &str, pixels: &[u8]) -> u32 {
-        if self.play_tiles.is_none() || !self.parts.is_empty() || ids.len() > 16384 {
+        if self.play_tiles.is_none() || !self.parts.is_empty() || ids.len() > 160 * 1024 {
             return 0;
         }
         let Ok(names) = serde_json::from_str::<Vec<String>>(ids) else {
             return 0;
         };
-        if !(1..=85).contains(&names.len()) || pixels.len() != names.len() * 3072 {
+        if !(1..=1024).contains(&names.len()) || pixels.len() != names.len() * 3072 {
             return 0;
         }
         let matched = world.bind_tiles(&names);

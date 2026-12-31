@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cherry_planks",
+  "name": "樱花木板",
+  "definition": {
+    "model": "cube",
+    "color": [227, 173, 172],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

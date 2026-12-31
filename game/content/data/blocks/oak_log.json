@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oak_log",
+  "name": "橡木原木",
+  "definition": {
+    "model": "cube",
+    "color": [174, 136, 80],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

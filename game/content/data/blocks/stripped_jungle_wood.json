@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:stripped_jungle_wood",
+  "name": "去皮丛林木",
+  "definition": {
+    "model": "cube",
+    "color": [158, 113, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

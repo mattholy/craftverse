@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:redstone_block",
+  "name": "红石块",
+  "definition": {
+    "model": "cube",
+    "color": [189, 48, 33],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

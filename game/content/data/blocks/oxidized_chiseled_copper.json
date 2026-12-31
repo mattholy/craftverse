@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oxidized_chiseled_copper",
+  "name": "氧化的雕纹铜块",
+  "definition": {
+    "model": "cube",
+    "color": [72, 157, 135],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

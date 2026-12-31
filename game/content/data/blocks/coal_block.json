@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:coal_block",
+  "name": "煤炭块",
+  "definition": {
+    "model": "cube",
+    "color": [48, 48, 51],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:chiseled_copper",
+  "name": "雕纹铜块",
+  "definition": {
+    "model": "cube",
+    "color": [182, 115, 78],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

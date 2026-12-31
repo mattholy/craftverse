@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:light_gray_glazed_terracotta",
+  "name": "淡灰色带釉陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [157, 157, 151],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

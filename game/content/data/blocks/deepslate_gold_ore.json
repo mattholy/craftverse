@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:deepslate_gold_ore",
+  "name": "深层金矿石",
+  "definition": {
+    "model": "cube",
+    "color": [75, 75, 83],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

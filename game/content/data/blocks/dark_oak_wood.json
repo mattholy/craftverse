@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:dark_oak_wood",
+  "name": "深色橡木",
+  "definition": {
+    "model": "cube",
+    "color": [86, 57, 35],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

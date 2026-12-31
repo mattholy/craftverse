@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:warped_planks",
+  "name": "诡异木板",
+  "definition": {
+    "model": "cube",
+    "color": [38, 118, 115],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

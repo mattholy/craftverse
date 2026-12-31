@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:ancient_debris",
+  "name": "远古残骸",
+  "definition": {
+    "model": "cube",
+    "color": [133, 130, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

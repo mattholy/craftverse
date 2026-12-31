@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pink_glazed_terracotta",
+  "name": "粉红色带釉陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [234, 138, 168],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

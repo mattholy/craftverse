@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:lapis_block",
+  "name": "青金石块",
+  "definition": {
+    "model": "cube",
+    "color": [56, 95, 188],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -54,7 +54,7 @@ export async function load(signal) {
   const {instance} = await WebAssembly.instantiate(buffer)
   performance.measure('cv-wasm', 'cv-init')
   const api = instance.exports
-  if (api.cv_abi?.() !== 2) throw new Error('cv:abi:2')
+  if (api.cv_abi?.() !== 3) throw new Error('cv:abi:3')
   const sha = new TextDecoder().decode(new Uint8Array(api.memory.buffer, api.cv_sha_ptr(), api.cv_sha_len()))
   if (sha !== __SHA__) throw new Error('cv:commit')
   const bytes = new Uint8Array(api.memory.buffer, api.cv_build_ptr(), api.cv_build_len())

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:magenta_concrete",
+  "name": "品红色混凝土",
+  "definition": {
+    "model": "cube",
+    "color": [180, 84, 173],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

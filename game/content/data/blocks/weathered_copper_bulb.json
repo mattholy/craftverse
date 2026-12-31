@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:weathered_copper_bulb",
+  "name": "锈蚀的铜灯",
+  "definition": {
+    "model": "cube",
+    "color": [112, 147, 118],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

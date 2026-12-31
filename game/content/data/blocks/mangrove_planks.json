@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:mangrove_planks",
+  "name": "红树木板",
+  "definition": {
+    "model": "cube",
+    "color": [122, 64, 55],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

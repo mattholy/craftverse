@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:bone_block",
+  "name": "骨块",
+  "definition": {
+    "model": "cube",
+    "color": [133, 130, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

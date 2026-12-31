@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:quartz_block",
+  "name": "石英块",
+  "definition": {
+    "model": "cube",
+    "color": [226, 220, 206],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

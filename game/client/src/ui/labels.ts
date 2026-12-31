@@ -8,7 +8,7 @@ export function localizedLabels(
   en: Record<string, string>,
 ): Ports['labels'] {
   const keys = Object.keys(zh)
-  if (keys.length > 128 || Object.keys(en).some((key) => !Object.hasOwn(zh, key)))
+  if (keys.length > 2048 || Object.keys(en).some((key) => !Object.hasOwn(zh, key)))
     throw new Error('cv:uiInvalid')
   return Object.fromEntries(
     keys.map((key) => {

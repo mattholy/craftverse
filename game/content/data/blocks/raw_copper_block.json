@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:raw_copper_block",
+  "name": "粗铜块",
+  "definition": {
+    "model": "cube",
+    "color": [133, 130, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

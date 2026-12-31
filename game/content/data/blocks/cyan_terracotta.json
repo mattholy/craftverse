@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cyan_terracotta",
+  "name": "青色陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [40, 124, 131],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pink_concrete_powder",
+  "name": "粉红色混凝土粉末",
+  "definition": {
+    "model": "cube",
+    "color": [234, 138, 168],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

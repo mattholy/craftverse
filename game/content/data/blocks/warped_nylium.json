@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:warped_nylium",
+  "name": "诡异菌岩",
+  "definition": {
+    "model": "cube",
+    "color": [38, 118, 115],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -19,17 +19,17 @@ pub(super) struct Entry {
     pub state: StateRef,
     pub voxel: Voxel,
     pub rgb: u32,
-    tile: u8,
+    tile: u16,
 }
 impl Entry {
-    pub fn render(&self) -> u32 {
-        self.rgb | (u32::from(self.tile) << 24)
+    pub fn render(&self) -> u64 {
+        u64::from(self.rgb) | (u64::from(self.tile) << 24)
     }
 }
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     /// Aligned with directory(), including items whose placed block has another ID.
-    pub fn item_tiles(&self) -> Vec<u8> {
+    pub fn item_tiles(&self) -> Vec<u16> {
         self.materials
             .build
             .iter()
@@ -42,13 +42,13 @@ impl Play {
     /// Optional renderer bindings are scoped to one frozen palette. No catalog,
     /// persistence, ordering or authorization data comes from the tile pack.
     pub fn bind_tiles(&mut self, ids: &[String]) -> u32 {
-        if ids.len() > 85 {
+        if ids.len() > 1024 {
             return 0;
         }
         let index = ids
             .iter()
             .enumerate()
-            .map(|(i, id)| (id.as_str(), i as u8 + 1))
+            .map(|(i, id)| (id.as_str(), i as u16 + 1))
             .collect::<BTreeMap<_, _>>();
         let mut matched = BTreeSet::new();
         for entry in &mut self.materials.entries {
@@ -211,11 +211,20 @@ fn tiles_only_affect_the_render_palette() {
     assert_eq!(p.bind_tiles(&["unrelated:missing".into(), id.clone()]), 1);
     for entry in &p.materials.entries {
         let tile = if entry.state.id.as_str() == id { 2 } else { 0 };
-        assert_eq!(entry.render(), entry.rgb | (tile << 24));
+        assert_eq!(entry.render(), u64::from(entry.rgb) | (tile << 24));
     }
-    assert_eq!(p.bind_tiles(&vec![id; 86]), 0);
+    assert_eq!(p.bind_tiles(&vec![id.clone(); 1025]), 0);
     assert_eq!(p.materials.entries[0].tile, 2);
+    let mut names = vec!["other:rock".to_owned(); 299];
+    names.push(id);
+    assert_eq!(p.bind_tiles(&names), 1);
+    assert_eq!(p.materials.entries[0].render() >> 24, 300);
     assert_eq!((p.player(), p.items(), p.colors(), p.map_view()), before);
     assert_eq!(p.bind_tiles(&[]), 0);
-    assert!(p.materials.entries.iter().all(|e| e.render() == e.rgb));
+    assert!(
+        p.materials
+            .entries
+            .iter()
+            .all(|e| e.render() == u64::from(e.rgb))
+    );
 }

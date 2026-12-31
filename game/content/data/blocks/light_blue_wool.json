@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:light_blue_wool",
+  "name": "淡蓝色羊毛",
+  "definition": {
+    "model": "cube",
+    "color": [83, 169, 208],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

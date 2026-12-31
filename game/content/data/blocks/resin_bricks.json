@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:resin_bricks",
+  "name": "树脂砖块",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

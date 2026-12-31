@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:rooted_dirt",
+  "name": "缠根泥土",
+  "definition": {
+    "model": "cube",
+    "color": [134, 104, 71],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

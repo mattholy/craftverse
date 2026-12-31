@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:cracked_polished_blackstone_bricks",
+  "name": "裂纹磨制黑石砖",
+  "definition": {
+    "model": "cube",
+    "color": [138, 136, 132],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

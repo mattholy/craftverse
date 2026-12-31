@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:jungle_planks",
+  "name": "丛林木板",
+  "definition": {
+    "model": "cube",
+    "color": [158, 113, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

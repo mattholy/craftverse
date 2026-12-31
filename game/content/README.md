@@ -27,7 +27,7 @@
 2. 在仓库根目录运行 `pnpm resources`，按映射生成 `blockstates/`、`models/block/`、`items/`、`models/item/`、`textures/block/`、`textures/item/` 和 `textures/gui/sprites/`。脚本只复制引用到的 PNG 及其同名 `.mcmeta`，逐文件核对 SHA-256。源包只读。
 3. `pnpm dev` 和 `pnpm preview` 首次启动时可自动生成缺失的基础包，以后直接读取 `default/`。使用 localhost 或 127.0.0.1 访问。修改映射后执行 `pnpm resources` 再重启服务，这会覆盖映射指定的目标文件。设置 `CV_LOCAL_PACK=0` 可验证无本地材质的行为。运行 `pnpm build` 后可用 `CV_TEST_LOCAL_PACK=1 pnpm exec playwright test --workers=1` 单独测试本地资源，关闭截图与追踪。
 
-方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:rock` 使用 `stone.png`，在包内命名为 `block/rock.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。渲染器仍按三面立方体和每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 85 组。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
+方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:rock` 使用 `stone.png`，在包内命名为 `block/rock.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。渲染器仍按三面立方体和每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 1024 组。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
 
 物品优先使用独立图标，其余引用放置方块的模型。GUI 映射包括菜单按钮、物品槽、快捷栏、选中框、准星与状态图标。映射不改玩法 ID、物品目录和存档。
 

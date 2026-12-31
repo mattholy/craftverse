@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:light_blue_terracotta",
+  "name": "淡蓝色陶瓦",
+  "definition": {
+    "model": "cube",
+    "color": [83, 169, 208],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:flowering_azalea_leaves",
+  "name": "盛开的杜鹃树叶",
+  "definition": {
+    "model": "cube",
+    "color": [91, 144, 67],
+    "queue": "cutout",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

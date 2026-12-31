@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:crimson_nylium",
+  "name": "绯红菌岩",
+  "definition": {
+    "model": "cube",
+    "color": [130, 57, 96],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

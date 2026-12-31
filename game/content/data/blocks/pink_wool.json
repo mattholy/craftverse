@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:pink_wool",
+  "name": "粉红色羊毛",
+  "definition": {
+    "model": "cube",
+    "color": [234, 138, 168],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

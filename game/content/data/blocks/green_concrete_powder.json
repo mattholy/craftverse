@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:green_concrete_powder",
+  "name": "绿色混凝土粉末",
+  "definition": {
+    "model": "cube",
+    "color": [83, 132, 47],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

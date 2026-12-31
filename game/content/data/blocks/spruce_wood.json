@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:spruce_wood",
+  "name": "云杉木",
+  "definition": {
+    "model": "cube",
+    "color": [118, 80, 43],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:diamond_ore",
+  "name": "钻石矿石",
+  "definition": {
+    "model": "cube",
+    "color": [84, 211, 204],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

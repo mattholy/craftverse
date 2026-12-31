@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:acacia_wood",
+  "name": "金合欢木",
+  "definition": {
+    "model": "cube",
+    "color": [172, 93, 62],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

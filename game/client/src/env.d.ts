@@ -67,7 +67,7 @@ declare module '*/generated/gpu.js' {
     close(): Uint32Array
     directory(): string
     colors(): Uint32Array
-    item_tiles(): Uint8Array
+    item_tiles(): Uint16Array
     eye(): Float32Array
     target(yaw: number, pitch: number): Float32Array
     bind_actor(id: string): boolean

@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:muddy_mangrove_roots",
+  "name": "沾泥的红树根",
+  "definition": {
+    "model": "cube",
+    "color": [158, 113, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

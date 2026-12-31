@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:gold_ore",
+  "name": "金矿石",
+  "definition": {
+    "model": "cube",
+    "color": [248, 217, 68],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

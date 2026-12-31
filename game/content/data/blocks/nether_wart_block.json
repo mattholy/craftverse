@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:nether_wart_block",
+  "name": "下界疣块",
+  "definition": {
+    "model": "cube",
+    "color": [86, 47, 55],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

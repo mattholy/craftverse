@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:stripped_warped_hyphae",
+  "name": "去皮诡异菌核",
+  "definition": {
+    "model": "cube",
+    "color": [158, 113, 66],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

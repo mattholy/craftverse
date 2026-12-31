@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:oxidized_copper_grate",
+  "name": "氧化的铜格栅",
+  "definition": {
+    "model": "cube",
+    "color": [72, 157, 135],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

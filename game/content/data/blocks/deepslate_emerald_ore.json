@@ -1,0 +1,17 @@
+{
+  "id": "craftverse:deepslate_emerald_ore",
+  "name": "深层绿宝石矿石",
+  "definition": {
+    "model": "cube",
+    "color": [75, 75, 83],
+    "queue": "opaque",
+    "collision": "full",
+    "initial": {},
+    "states": [
+      {
+        "properties": {},
+        "brightness": 0
+      }
+    ]
+  }
+}

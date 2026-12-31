@@ -245,6 +245,2744 @@
         "id": "craftverse:furnace",
         "properties": {}
       }
+    },
+    {
+      "id": "craftverse:clay",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:clay",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:coarse_dirt",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:coarse_dirt",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gravel",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gravel",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:moss_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:moss_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mud",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mud",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mycelium",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mycelium",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:packed_mud",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:packed_mud",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pale_moss_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pale_moss_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:podzol",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:podzol",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_sand",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_sand",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:rooted_dirt",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:rooted_dirt",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:amethyst_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:amethyst_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:andesite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:andesite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:calcite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:calcite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cinnabar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cinnabar",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cobbled_deepslate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cobbled_deepslate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cobblestone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cobblestone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:diorite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:diorite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dripstone_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dripstone_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:granite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:granite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mossy_cobblestone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mossy_cobblestone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:potent_sulfur",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:potent_sulfur",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:sulfur",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sulfur",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:tuff",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:tuff",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:ancient_debris",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:ancient_debris",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:bone_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:bone_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:coal_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:coal_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:coal_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:coal_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:copper_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:copper_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_coal_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_coal_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_copper_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_copper_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_diamond_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_diamond_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_emerald_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_emerald_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_gold_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_gold_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_iron_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_iron_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_lapis_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_lapis_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_redstone_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_redstone_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:diamond_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:diamond_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:diamond_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:diamond_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:emerald_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:emerald_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:emerald_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:emerald_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gilded_blackstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gilded_blackstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gold_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gold_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gold_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gold_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:iron_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:iron_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:iron_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:iron_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lapis_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lapis_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lapis_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lapis_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:nether_gold_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:nether_gold_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:nether_quartz_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:nether_quartz_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:netherite_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:netherite_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:raw_copper_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:raw_copper_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:raw_gold_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:raw_gold_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:raw_iron_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:raw_iron_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:redstone_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:redstone_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:redstone_ore",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:redstone_ore",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blue_ice",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blue_ice",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:ice",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:ice",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:magma_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:magma_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:packed_ice",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:packed_ice",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:sponge",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sponge",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:wet_sponge",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:wet_sponge",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:acacia_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:acacia_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:acacia_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:acacia_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:acacia_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:acacia_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:acacia_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:acacia_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:azalea_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:azalea_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:bamboo_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:bamboo_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:bamboo_mosaic",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:bamboo_mosaic",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:bamboo_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:bamboo_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:birch_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:birch_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:birch_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:birch_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:birch_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:birch_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:birch_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:birch_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cherry_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cherry_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cherry_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cherry_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cherry_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cherry_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cherry_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cherry_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:crimson_hyphae",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:crimson_hyphae",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:crimson_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:crimson_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:crimson_stem",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:crimson_stem",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dark_oak_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dark_oak_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dark_oak_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dark_oak_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dark_oak_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dark_oak_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dark_oak_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dark_oak_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:flowering_azalea_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:flowering_azalea_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:jungle_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:jungle_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:jungle_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:jungle_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:jungle_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:jungle_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:jungle_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:jungle_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mangrove_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mangrove_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mangrove_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mangrove_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mangrove_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mangrove_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mangrove_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mangrove_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:muddy_mangrove_roots",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:muddy_mangrove_roots",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oak_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oak_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oak_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oak_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oak_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oak_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oak_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oak_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:orange_poplar_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:orange_poplar_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pale_oak_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pale_oak_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pale_oak_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pale_oak_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pale_oak_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pale_oak_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pale_oak_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pale_oak_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:poplar_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:poplar_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:poplar_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:poplar_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:poplar_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:poplar_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_poplar_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_poplar_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:spruce_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:spruce_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:spruce_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:spruce_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:spruce_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:spruce_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:spruce_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:spruce_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_acacia_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_acacia_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_acacia_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_acacia_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_bamboo_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_bamboo_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_birch_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_birch_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_birch_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_birch_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_cherry_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_cherry_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_cherry_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_cherry_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_crimson_hyphae",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_crimson_hyphae",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_crimson_stem",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_crimson_stem",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_dark_oak_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_dark_oak_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_dark_oak_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_dark_oak_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_jungle_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_jungle_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_jungle_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_jungle_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_mangrove_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_mangrove_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_mangrove_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_mangrove_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_oak_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_oak_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_oak_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_oak_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_pale_oak_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_pale_oak_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_pale_oak_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_pale_oak_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_poplar_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_poplar_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_poplar_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_poplar_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_spruce_log",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_spruce_log",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_spruce_wood",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_spruce_wood",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_warped_hyphae",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_warped_hyphae",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stripped_warped_stem",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stripped_warped_stem",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:warped_hyphae",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:warped_hyphae",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:warped_planks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:warped_planks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:warped_stem",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:warped_stem",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:yellow_poplar_leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:yellow_poplar_leaves",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:hay_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:hay_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:honeycomb_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:honeycomb_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:melon",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:melon",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pumpkin",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pumpkin",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:brain_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brain_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:bubble_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:bubble_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dead_brain_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dead_brain_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dead_bubble_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dead_bubble_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dead_fire_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dead_fire_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dead_horn_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dead_horn_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dead_tube_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dead_tube_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:fire_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:fire_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:horn_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:horn_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:tube_coral_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:tube_coral_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:basalt",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:basalt",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blackstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blackstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:crimson_nylium",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:crimson_nylium",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:crying_obsidian",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:crying_obsidian",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:end_stone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:end_stone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:nether_wart_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:nether_wart_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:netherrack",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:netherrack",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:obsidian",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:obsidian",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:soul_sand",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:soul_sand",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:soul_soil",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:soul_soil",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:warped_nylium",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:warped_nylium",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:warped_wart_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:warped_wart_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:calcite_pillar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:calcite_pillar",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_cinnabar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_cinnabar",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_deepslate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_deepslate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_nether_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_nether_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_packed_ice",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_packed_ice",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_polished_blackstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_polished_blackstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_quartz_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_quartz_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_red_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_red_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_resin_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_resin_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_stone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_stone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_sulfur",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_sulfur",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_tuff",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_tuff",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_tuff_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_tuff_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cinnabar_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cinnabar_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cracked_deepslate_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cracked_deepslate_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cracked_deepslate_tiles",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cracked_deepslate_tiles",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cracked_nether_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cracked_nether_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cracked_polished_blackstone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cracked_polished_blackstone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cracked_stone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cracked_stone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cut_red_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cut_red_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cut_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cut_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:dark_prismarine",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:dark_prismarine",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:deepslate_tiles",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:deepslate_tiles",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:end_stone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:end_stone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mossy_stone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mossy_stone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:mud_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:mud_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:nether_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:nether_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:packed_ice_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:packed_ice_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_andesite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_andesite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_basalt",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_basalt",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_blackstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_blackstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_blackstone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_blackstone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_calcite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_calcite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_calcite_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_calcite_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_cinnabar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_cinnabar",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_deepslate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_deepslate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_diorite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_diorite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_granite",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_granite",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_sulfur",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_sulfur",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:polished_tuff",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:polished_tuff",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:prismarine",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:prismarine",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:prismarine_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:prismarine_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purpur_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purpur_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purpur_pillar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purpur_pillar",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:quartz_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:quartz_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:quartz_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:quartz_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:quartz_pillar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:quartz_pillar",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_nether_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_nether_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:resin_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:resin_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:resin_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:resin_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:smooth_basalt",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:smooth_basalt",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:smooth_quartz",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:smooth_quartz",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:smooth_red_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:smooth_red_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:smooth_sandstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:smooth_sandstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:smooth_stone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:smooth_stone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:snow_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:snow_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:stone_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:stone_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:sulfur_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sulfur_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:tuff_bricks",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:tuff_bricks",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:black_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:black_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blue_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blue_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:brown_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brown_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cyan_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cyan_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gray_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gray_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:green_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:green_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_blue_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_blue_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_gray_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_gray_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lime_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lime_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:magenta_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:magenta_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:orange_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:orange_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pink_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pink_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purple_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purple_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:white_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:white_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:yellow_concrete",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:yellow_concrete",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:black_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:black_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blue_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blue_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:brown_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brown_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cyan_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cyan_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gray_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gray_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:green_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:green_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_blue_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_blue_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_gray_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_gray_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lime_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lime_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:magenta_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:magenta_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:orange_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:orange_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pink_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pink_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purple_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purple_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:white_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:white_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:yellow_concrete_powder",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:yellow_concrete_powder",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:black_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:black_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blue_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blue_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:brown_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brown_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cyan_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cyan_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gray_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gray_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:green_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:green_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_blue_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_blue_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_gray_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_gray_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lime_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lime_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:magenta_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:magenta_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:orange_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:orange_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pink_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pink_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purple_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purple_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:white_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:white_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:yellow_glazed_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:yellow_glazed_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:black_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:black_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blue_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blue_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:brown_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brown_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cyan_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cyan_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gray_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gray_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:green_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:green_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_blue_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_blue_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_gray_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_gray_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lime_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lime_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:magenta_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:magenta_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:orange_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:orange_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pink_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pink_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purple_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purple_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:white_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:white_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:yellow_terracotta",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:yellow_terracotta",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:tinted_glass",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:tinted_glass",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:black_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:black_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:blue_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:blue_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:brown_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brown_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cyan_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cyan_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:gray_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:gray_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:green_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:green_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_blue_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_blue_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:light_gray_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:light_gray_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:lime_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lime_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:magenta_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:magenta_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:orange_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:orange_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pink_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pink_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:purple_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:purple_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:red_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:red_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:white_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:white_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:yellow_wool",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:yellow_wool",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:exposed_chiseled_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:exposed_chiseled_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:weathered_chiseled_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:weathered_chiseled_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oxidized_chiseled_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oxidized_chiseled_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:copper_block",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:copper_block",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:exposed_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:exposed_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:weathered_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:weathered_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oxidized_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oxidized_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:copper_bulb",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:copper_bulb",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:exposed_copper_bulb",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:exposed_copper_bulb",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:weathered_copper_bulb",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:weathered_copper_bulb",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oxidized_copper_bulb",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oxidized_copper_bulb",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:copper_grate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:copper_grate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:exposed_copper_grate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:exposed_copper_grate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:weathered_copper_grate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:weathered_copper_grate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oxidized_copper_grate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oxidized_copper_grate",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:cut_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cut_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:exposed_cut_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:exposed_cut_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:weathered_cut_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:weathered_cut_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:oxidized_cut_copper",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:oxidized_cut_copper",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:glowstone",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:glowstone",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:ochre_froglight",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:ochre_froglight",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:pearlescent_froglight",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:pearlescent_froglight",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:sea_lantern",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sea_lantern",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:shroomlight",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:shroomlight",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:verdant_froglight",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:verdant_froglight",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:barrel",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:barrel",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:bookshelf",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:bookshelf",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:chiseled_soulshale",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:chiseled_soulshale",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:sculk",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sculk",
+        "properties": {}
+      }
     }
   ],
   "tags": [
