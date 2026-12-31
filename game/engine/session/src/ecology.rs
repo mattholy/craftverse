@@ -276,14 +276,25 @@ fn fixed_biomes_generate_registered_layers() {
     let p = Play::new(42, true);
     let d = p.sampler().unwrap();
     for (name, x, z, expected) in [
-        ("dunes", -12000, -8440, ["sand", "cedar", "rock"]),
-        ("grassland", -12000, -1053, ["grass", "leaves", "rock"]),
-        ("woodland", -12000, 8381, ["soil", "cedar", "slate"]),
-        ("snowplain", -8150, 553, ["snow", "leaves", "brick"]),
+        ("dunes", -12000, -8440, ["sand", "rock"]),
+        ("grassland", -12000, -1053, ["grass", "rock"]),
+        ("woodland", -12000, 8381, ["soil", "slate"]),
+        ("snowplain", -8150, 553, ["snow", "brick"]),
     ] {
         let wanted = format!("craftverse:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);
-        let mut seen = [false; 3];
+        assert!(
+            d.surface(x, z)
+                .unwrap()
+                .biome
+                .unwrap()
+                .paint
+                .as_ref()
+                .unwrap()
+                .plant
+                .is_none()
+        );
+        let mut seen = [false; 2];
         let ChunkPos(cx, cz) = Block([x, 0, z]).into();
         'area: for i in -2..=2 {
             for j in -2..=2 {
@@ -295,7 +306,7 @@ fn fixed_biomes_generate_registered_layers() {
                         if s.biome.is_none_or(|b| b.id.as_str() != wanted) {
                             continue;
                         }
-                        for (k, h) in [0, 1, -2].into_iter().enumerate() {
+                        for (k, h) in [0, -2].into_iter().enumerate() {
                             let (sect, local) = Block([x, s.at.0[1] + h, z]).split();
                             if let Some(v) = sections.get(&sect.0[1]).and_then(|s| s.get(local)) {
                                 seen[k] |=
@@ -303,14 +314,14 @@ fn fixed_biomes_generate_registered_layers() {
                                         == format!("craftverse:{}", expected[k]);
                             }
                         }
-                        if seen == [true; 3] {
+                        if seen == [true; 2] {
                             break 'area;
                         }
                     }
                 }
             }
         }
-        assert_eq!(seen, [true; 3], "{name}");
+        assert_eq!(seen, [true; 2], "{name}");
     }
 }
 
