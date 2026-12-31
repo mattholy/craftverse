@@ -58,3 +58,7 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 - [Sage](tests/fixtures/packs/sage/data/worldgen.json) 和 [Amber](tests/fixtures/packs/amber/data/worldgen.json) 同时向主世界 Land 注入群系。前者还注册新的高地维度类型。
 - [Trail 清单](tests/fixtures/packs/trail/manifest.json) 引用官方内容和 Sage。[模板](tests/fixtures/packs/trail/data/worldgen.json) 的 start 选择起始实例，spawn 可选，按 XYZ 指定脚部格。注册时检查脚部及上方一格在维度边界内。用 `Realm::start()` 取得实例及可选位置，宿主仍需按实际种子、区块和角色碰撞箱检查落点。
 - `cargo test --locked -p craftverse-content --test packs` 复验注册、回滚和存档摘要。运行 `pnpm test:replay` 比较两种包顺序下的锁定清单、起始位置和 136 个陆地采样结果。示例使用测试摘要，没有下载或安装文件。
+
+## 可玩群系
+
+种子 42 的地表样本包括沙丘 (-12000, -8440)、草原 (-12000, -1053)、林地 (-12000, 8381) 和雪原 (-8150, 549)。运行 `cargo test -p craftverse-session ecology` 在样本周边两区块内核对实际生成的地表、植被和地下资源。独立组合 [dune](../../mod_sdk/examples/dune/data/worldgen.json) 向 shoal 注入风纹滩，正反加载顺序由 `pnpm test:packages` 回放。P08 和 P09 原始包按摘要保存在 history 中。

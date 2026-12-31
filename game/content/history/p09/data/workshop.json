@@ -1,0 +1,730 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "craftverse:grass",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:grass",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:rock",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:rock",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:soil",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:soil",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:sand",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:sand",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:snow",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:snow",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:cedar",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:cedar",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:leaves",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:leaves",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:brick",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:brick",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:lamp",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:lamp",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:slate",
+      "limit": 64,
+      "places": {
+        "id": "craftverse:slate",
+        "properties": {
+          "facing": "up"
+        }
+      }
+    },
+    {
+      "id": "craftverse:plank",
+      "limit": 64
+    },
+    {
+      "id": "craftverse:resin",
+      "limit": 64
+    },
+    {
+      "id": "craftverse:jar",
+      "limit": 64
+    },
+    {
+      "id": "craftverse:pick",
+      "limit": 1,
+      "durability": 64
+    },
+    {
+      "id": "craftverse:bulb",
+      "limit": 32
+    },
+    {
+      "id": "craftverse:sash",
+      "limit": 1
+    },
+    {
+      "id": "craftverse:spade",
+      "limit": 1,
+      "durability": 24
+    }
+  ],
+  "tags": [
+    {
+      "id": "craftverse:wood",
+      "items": ["craftverse:cedar", "craftverse:plank"]
+    },
+    {
+      "id": "craftverse:kiln_fuel",
+      "items": ["craftverse:cedar", "craftverse:plank"]
+    },
+    {
+      "id": "craftverse:earth",
+      "items": [
+        "craftverse:grass",
+        "craftverse:rock",
+        "craftverse:soil",
+        "craftverse:sand",
+        "craftverse:snow",
+        "craftverse:brick"
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "craftverse:boards",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:cedar",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:plank",
+        "count": 4
+      }
+    },
+    {
+      "id": "craftverse:pick",
+      "pattern": {
+        "fixed": [
+          {
+            "item": "craftverse:rock",
+            "count": 2
+          },
+          null,
+          {
+            "tag": "craftverse:wood",
+            "count": 1
+          },
+          null
+        ]
+      },
+      "output": {
+        "item": "craftverse:pick",
+        "count": 1,
+        "durability": 64
+      }
+    },
+    {
+      "id": "craftverse:turf",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:soil",
+            "count": 2
+          },
+          {
+            "item": "craftverse:leaves",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:grass",
+        "count": 2
+      }
+    },
+    {
+      "id": "craftverse:lamp",
+      "pattern": {
+        "any": [
+          {
+            "tag": "craftverse:wood",
+            "count": 1
+          },
+          {
+            "item": "craftverse:resin",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:lamp",
+        "count": 1
+      },
+      "remainder": {
+        "item": "craftverse:jar",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:sash",
+      "pattern": {
+        "any": [
+          {
+            "item": "craftverse:bulb",
+            "count": 2
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:sash",
+        "count": 1
+      }
+    },
+    {
+      "id": "craftverse:spade",
+      "pattern": {
+        "any": [
+          {
+            "tag": "craftverse:earth",
+            "count": 1
+          },
+          {
+            "item": "craftverse:bulb",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "craftverse:spade",
+        "count": 1,
+        "durability": 24
+      }
+    }
+  ],
+  "stations": [
+    {
+      "id": "craftverse:kiln",
+      "slots": [64, 64],
+      "output": 64
+    }
+  ],
+  "processes": [
+    {
+      "id": "craftverse:fire_brick",
+      "station": "craftverse:kiln",
+      "inputs": [
+        {
+          "item": "craftverse:soil",
+          "count": 1
+        },
+        {
+          "tag": "craftverse:kiln_fuel",
+          "count": 1
+        }
+      ],
+      "output": {
+        "item": "craftverse:brick",
+        "count": 1
+      },
+      "ticks": 180
+    }
+  ],
+  "starts": [
+    {
+      "id": "craftverse:starter",
+      "capacity": 18,
+      "items": [
+        {
+          "item": "craftverse:cedar",
+          "count": 12
+        },
+        {
+          "item": "craftverse:rock",
+          "count": 8
+        },
+        {
+          "item": "craftverse:soil",
+          "count": 8
+        },
+        {
+          "item": "craftverse:leaves",
+          "count": 6
+        },
+        {
+          "item": "craftverse:pick",
+          "count": 1,
+          "durability": 42
+        },
+        {
+          "item": "craftverse:pick",
+          "count": 1,
+          "durability": 16
+        },
+        {
+          "item": "craftverse:resin",
+          "count": 3
+        }
+      ],
+      "station": "craftverse:kiln",
+      "life": {
+        "health": "craftverse:heart",
+        "air": {
+          "id": "craftverse:breath",
+          "interval": 60,
+          "damage": 2,
+          "period": 60
+        },
+        "fall": {
+          "safe": 3,
+          "damage": 2
+        },
+        "hunger": {
+          "id": "craftverse:satiety",
+          "interval": 1800,
+          "damage": 1,
+          "period": 180
+        },
+        "stamina": {
+          "id": "craftverse:energy",
+          "interval": 30
+        },
+        "respawn": {
+          "offset": [0, 0],
+          "keepItems": false,
+          "keepXp": true
+        },
+        "growth": {
+          "threshold": 4,
+          "reward": {
+            "item": "craftverse:lamp",
+            "count": 1
+          }
+        }
+      },
+      "survivalItems": []
+    }
+  ],
+  "gathering": {
+    "toolKinds": ["craftverse:mining"],
+    "tools": [
+      {
+        "item": "craftverse:pick",
+        "kind": "craftverse:mining",
+        "level": 2
+      },
+      {
+        "item": "craftverse:spade",
+        "kind": "craftverse:mining",
+        "level": 1
+      }
+    ],
+    "tables": [
+      {
+        "id": "craftverse:grass",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:grass",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:rock",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:rock",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:soil",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:soil",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:sand",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:sand",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:snow",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:snow",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:cedar",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:cedar",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:leaves",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:leaves",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:brick",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:brick",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:lamp",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:lamp",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:slate",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:slate",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:grass_wild",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:grass",
+              "count": 1
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:rock_wild",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:rock",
+              "count": 1
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:soil_wild",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:soil",
+              "count": 1
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:sand_wild",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:sand",
+              "count": 1
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:snow_wild",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:snow",
+              "count": 1
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:brick_wild",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:brick",
+              "count": 1
+            }
+          },
+          {
+            "stack": {
+              "item": "craftverse:bulb",
+              "count": 1
+            }
+          }
+        ]
+      }
+    ],
+    "harvest": [
+      {
+        "block": "craftverse:grass",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:grass",
+        "level": 0,
+        "natural": "craftverse:grass_wild"
+      },
+      {
+        "block": "craftverse:rock",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:rock",
+        "level": 0,
+        "natural": "craftverse:rock_wild"
+      },
+      {
+        "block": "craftverse:soil",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:soil",
+        "level": 0,
+        "natural": "craftverse:soil_wild"
+      },
+      {
+        "block": "craftverse:sand",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:sand",
+        "level": 0,
+        "natural": "craftverse:sand_wild"
+      },
+      {
+        "block": "craftverse:snow",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:snow",
+        "level": 0,
+        "natural": "craftverse:snow_wild"
+      },
+      {
+        "block": "craftverse:cedar",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:cedar",
+        "level": 0
+      },
+      {
+        "block": "craftverse:leaves",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:leaves",
+        "level": 0
+      },
+      {
+        "block": "craftverse:brick",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:brick",
+        "level": 0,
+        "natural": "craftverse:brick_wild"
+      },
+      {
+        "block": "craftverse:lamp",
+        "kind": "craftverse:mining",
+        "ticks": 24,
+        "table": "craftverse:lamp",
+        "level": 0
+      },
+      {
+        "block": "craftverse:slate",
+        "kind": "craftverse:mining",
+        "ticks": 60,
+        "table": "craftverse:slate",
+        "level": 1
+      }
+    ]
+  },
+  "foods": [
+    {
+      "item": "craftverse:bulb",
+      "restore": {
+        "craftverse:satiety": 4,
+        "craftverse:heart": 2
+      },
+      "effect": "craftverse:wind"
+    }
+  ],
+  "attributes": [
+    {
+      "id": "craftverse:heart",
+      "max": 20,
+      "initial": 20
+    },
+    {
+      "id": "craftverse:breath",
+      "max": 10,
+      "initial": 10
+    },
+    {
+      "id": "craftverse:satiety",
+      "max": 12,
+      "initial": 12
+    },
+    {
+      "id": "craftverse:energy",
+      "max": 20,
+      "initial": 20
+    }
+  ],
+  "equipment": [
+    {
+      "item": "craftverse:sash",
+      "attribute": "craftverse:energy",
+      "bonus": 6
+    }
+  ],
+  "effects": [
+    {
+      "id": "craftverse:wind",
+      "attribute": "craftverse:energy",
+      "bonus": 3,
+      "ticks": 1800,
+      "layers": 2
+    }
+  ]
+}

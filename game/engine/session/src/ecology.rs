@@ -110,3 +110,45 @@ mod tests {
         }
     }
 }
+#[test]
+fn fixed_biomes_generate_registered_layers() {
+    let p = Play::new(42, true);
+    let d = p.sampler().unwrap();
+    for (name, x, z, expected) in [
+        ("dunes", -12000, -8440, ["sand", "cedar", "rock"]),
+        ("grassland", -12000, -1053, ["grass", "leaves", "rock"]),
+        ("woodland", -12000, 8381, ["soil", "cedar", "slate"]),
+        ("snowplain", -8150, 549, ["snow", "leaves", "brick"]),
+    ] {
+        let wanted = format!("craftverse:{name}");
+        assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);
+        let mut seen = [false; 3];
+        let ChunkPos(cx, cz) = Block([x, 0, z]).into();
+        'area: for i in -2..=2 {
+            for j in -2..=2 {
+                let pos = ChunkPos(cx + i, cz + j);
+                let sections = p.sections(pos, &p.columns(pos));
+                for x in pos.0 * SIDE..pos.0 * SIDE + SIDE {
+                    for z in pos.1 * SIDE..pos.1 * SIDE + SIDE {
+                        let Some(s) = d.surface(x, z) else { continue };
+                        if s.biome.is_none_or(|b| b.id.as_str() != wanted) {
+                            continue;
+                        }
+                        for (k, h) in [0, 1, -2].into_iter().enumerate() {
+                            let (sect, local) = Block([x, s.at.0[1] + h, z]).split();
+                            if let Some(v) = sections.get(&sect.0[1]).and_then(|s| s.get(local)) {
+                                seen[k] |=
+                                    p.materials.entries[v.id.index() as usize].state.id.as_str()
+                                        == format!("craftverse:{}", expected[k]);
+                            }
+                        }
+                        if seen == [true; 3] {
+                            break 'area;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(seen, [true; 3], "{name}");
+    }
+}

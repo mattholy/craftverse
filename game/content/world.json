@@ -33,6 +33,11 @@
     },
     {
       "id": "craftverse:grassland",
+      "paint": {
+        "top": "craftverse:grass",
+        "plant": ["craftverse:leaves", 61],
+        "ore": ["craftverse:rock", 11]
+      },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
       "weight": 1,
@@ -105,6 +110,11 @@
     },
     {
       "id": "craftverse:woodland",
+      "paint": {
+        "top": "craftverse:soil",
+        "plant": ["craftverse:cedar", 61],
+        "ore": ["craftverse:slate", 11]
+      },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
       "weight": 1,
@@ -153,6 +163,11 @@
     },
     {
       "id": "craftverse:snowplain",
+      "paint": {
+        "top": "craftverse:snow",
+        "plant": ["craftverse:leaves", 61],
+        "ore": ["craftverse:brick", 11]
+      },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
       "weight": 1,
@@ -308,6 +323,11 @@
     },
     {
       "id": "craftverse:dunes",
+      "paint": {
+        "top": "craftverse:sand",
+        "plant": ["craftverse:cedar", 61],
+        "ore": ["craftverse:rock", 11]
+      },
       "targets": ["craftverse:surface"],
       "habitat": "Land",
       "weight": 1,

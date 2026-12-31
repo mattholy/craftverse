@@ -29,17 +29,14 @@ export function library(root: string, path?: string) {
     { root: string; roots: Record<string, string>; packages: string[] }
   > = path ? JSON.parse(readFileSync(resolve(root, path), 'utf8')) : {}
   profiles.default = { root: 'craftverse', roots: { craftverse: '*' }, packages: ['game/content'] }
-  // P08 saves retain their actual bytes and lock, including the original start.
-  const previous = pack(resolve(root, 'game/content/history/p08'))
-  if (previous.digest !== '593c26c860ab64c0d7eb887199799d4cd4ca15865eda281c243adc661be68252')
-    throw new Error('Invalid P08 archive')
+  // Historical worlds resolve by the exact archived bytes, never by latest version.
+  for (const version of ['p08', 'p09']) {
+    profiles[version] = { ...profiles.default, packages: ['game/content/history/' + version] }
+  }
   return Object.fromEntries(
-    Object.entries({ ...profiles, p08: profiles.default }).map(([name, p]) => [
+    Object.entries(profiles).map(([name, p]) => [
       name,
-      {
-        ...p,
-        packages: p.packages.map((dir) => (name === 'p08' ? previous : pack(resolve(root, dir)))),
-      },
+      { ...p, packages: p.packages.map((dir) => pack(resolve(root, dir))) },
     ]),
   )
 }

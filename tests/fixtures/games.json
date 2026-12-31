@@ -51,5 +51,21 @@
       "craftverse": "*"
     },
     "packages": ["mod_sdk/examples/mist", "game/content"]
+  },
+  "dune": {
+    "root": "shoal",
+    "roots": {
+      "shoal": "*",
+      "dune": "*"
+    },
+    "packages": ["mod_sdk/examples/shoal", "mod_sdk/examples/dune"]
+  },
+  "duneReverse": {
+    "root": "shoal",
+    "roots": {
+      "shoal": "*",
+      "dune": "*"
+    },
+    "packages": ["mod_sdk/examples/dune", "mod_sdk/examples/shoal"]
   }
 }

@@ -50,7 +50,8 @@ const mist = [
   { eat: 0 },
   { ticks: 179 },
 ]
-const cases = { bay, reverse: bay, coast, shoal, mist, mistReverse: mist }
+const dune = [{ dig: 'shoal:salt_brick' }]
+const cases = { dune, duneReverse: dune, bay, reverse: bay, coast, shoal, mist, mistReverse: mist }
 const rejected = new Set(['missing'])
 if (profiles.shoal) {
   const broken = structuredClone(profiles.shoal)
@@ -125,7 +126,11 @@ for (const [name, selection] of Object.entries(profiles)) {
     return play.command(epoch, JSON.stringify(a))
   })
   const regions = play.take_regions().map((k) => play.region(k))
-  if (actions === mist) {
+  if (actions === dune) {
+    assert.deepEqual(outcomes, ['ok'])
+    assert.equal(JSON.parse(regions[0])[1][0][1], null)
+    assert.deepEqual(JSON.parse(play.recipe()).worldgen.versions, { dune: 1, shoal: 1 })
+  } else if (actions === mist) {
     assert.deepEqual(outcomes.slice(23), [
       ...Array(10).fill('ok'),
       'denied',
@@ -188,6 +193,7 @@ for (const [name, selection] of Object.entries(profiles)) {
   console.log(name, expected.lock, outcomes)
 }
 
+if (results.has('dune')) assert.deepEqual(results.get('dune'), results.get('duneReverse'))
 if (results.has('mist')) assert.deepEqual(results.get('mist'), results.get('mistReverse'))
 if (results.has('bay')) assert.deepEqual(results.get('bay'), results.get('reverse'))
 
@@ -204,6 +210,9 @@ if (process.argv.includes('--record')) {
     'coast',
     'shoal',
     'p08',
+    'p09',
+    'dune',
+    'duneReverse',
     'mist',
     'mistReverse',
   ]) {
