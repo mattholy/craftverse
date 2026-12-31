@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, watch, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
 import { directions, type Settings } from './settings'
 import { failure, t, type Message } from './i18n'
-import { type Backpack, restore } from './checkpoint'
+import Inventory from './Inventory.vue'
+import { type PersonalItems, restore } from './checkpoint'
 import { persist } from './quota'
 import { Saves } from './saves'
 import { loadIdentities } from './identity/vault'
@@ -59,30 +60,20 @@ const items = [
   'slate',
 ] as const
 const colors = ref<string[]>([])
-let backpack: Backpack | undefined
 const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
 const hidden = ref(false)
 const creative = props.world.mode === 'creative'
-const query = ref('')
-const search = ref<HTMLInputElement>()
 const label = (id: number) => t(`play.${items[id]!}`)
-const matches = computed(() =>
-  items
-    .map((_, i) => i)
-    .filter((i) => label(i).toLowerCase().includes(query.value.trim().toLowerCase())),
-)
 function cycle(delta: number) {
   saves?.mark()
   selected.value = (selected.value + 9 + (delta % 9)) % 9
 }
 function openInventory() {
-  if (!creative || paused.value) return
+  if (paused.value) return
   pause()
-  query.value = ''
   inventory.value = true
-  void nextTick(() => search.value?.focus())
 }
 function choose(id: number) {
   saves?.mark()
@@ -103,14 +94,13 @@ function shortcut(e: KeyboardEvent) {
     e.preventDefault()
     hidden.value = !hidden.value
   }
-  if (!creative) return
   if (
     e.code === 'Tab' ||
     (e.code === 'KeyE' && !directions.some((k) => props.settings[k] === e.code))
   ) {
     e.preventDefault()
     openInventory()
-  } else if (/^Digit[1-9]$/.test(e.code)) {
+  } else if (creative && /^Digit[1-9]$/.test(e.code)) {
     saves?.mark()
     selected.value = Number(e.code.at(-1)) - 1
   }
@@ -161,7 +151,7 @@ function tick(now: number) {
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
   const { look, movement } = controls.poll(navigator)
-  if (creative && controls.inventory) {
+  if (controls.inventory) {
     openInventory()
     return
   }
@@ -322,7 +312,6 @@ async function load() {
     if (saved) {
       yaw = saved.yaw
       pitch = saved.pitch
-      backpack = saved.backpack
       slots.value = saved.slots
       selected.value = saved.selected
     }
@@ -331,7 +320,13 @@ async function load() {
     saves = new Saves(
       host,
       player,
-      () => ({ yaw, pitch, backpack, slots: slots.value, selected: selected.value }),
+      () => ({
+        yaw,
+        pitch,
+        ...(JSON.parse(host!.items()) as PersonalItems),
+        slots: slots.value,
+        selected: selected.value,
+      }),
       {
         dir: storage.dir,
         world: props.world,
@@ -439,25 +434,21 @@ onBeforeUnmount(() => {
   <div
     v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
     class="session"
+    :class="{ expanded: inventory }"
     :data-stage="error ? 'failed' : stage"
     :data-paused="paused"
   >
-    <template v-if="inventory">
-      <strong>{{ t('play.inventory') }}</strong>
-      <input
-        ref="search"
-        v-model="query"
-        :aria-label="t('play.search')"
-        :placeholder="t('play.search')"
-      />
-      <div class="choices">
-        <button v-for="id in matches" :key="id" class="quiet" @click="choose(id)">
-          <i class="cube" :style="{ color: colors[id] }"></i>{{ label(id) }}
-        </button>
-      </div>
-      <p v-if="!matches.length">{{ t('play.empty') }}</p>
-      <button @click="resume">{{ t('play.back') }}</button>
-    </template>
+    <Inventory
+      v-if="inventory && host"
+      :host="host"
+      :creative="creative"
+      :colors="colors"
+      :palette="items"
+      :using-pad="usingPad"
+      @choose="choose"
+      @close="resume"
+      @change="saves?.mark()"
+    />
     <template v-else>
       <strong>{{ world.name }}</strong>
       <p v-if="error" role="alert">{{ t(error) }}</p>
@@ -476,6 +467,7 @@ onBeforeUnmount(() => {
       <template v-if="!error && stage === 'playing'">
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p>{{ t(usingPad ? 'settings.padGame' : 'settings.keysGame') }}</p>
+        <p v-if="!creative">{{ t(usingPad ? 'bag.openPad' : 'bag.open') }}</p>
         <p v-if="creative">{{ t(usingPad ? 'play.pad' : 'play.keys') }}</p>
         <button class="quiet" :disabled="exiting" @click="toggle">
           {{ t(paused ? 'settings.resume' : 'settings.pause') }}
@@ -568,25 +560,18 @@ onBeforeUnmount(() => {
   inset: 0;
   width: min(5vw, 32px);
 }
-.choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 10px;
-}
-.session .choices button {
-  font-size: 14px;
-  padding: 8px 2px;
-}
-.session input {
-  display: block;
+.session.expanded {
+  width: min(940px, 95vw);
+  max-width: none;
   box-sizing: border-box;
-  margin: 15px 0;
-  padding: 10px;
-  width: 100%;
-  font: inherit;
-  color: inherit;
-  background: #09172b;
-  border: 1px solid #aac3cc;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: 94vh;
+  background: #102336fa;
+  box-shadow:
+    0 8px #09172b,
+    0 16px 64px #09172b80;
 }
 .session button {
   margin: 0 12px 8px 0;

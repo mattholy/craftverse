@@ -34,6 +34,10 @@ declare module '*/generated/gpu.js' {
       bytes: Uint8Array,
     ): Uint8Array | undefined
     check_realm(world: string, catalog: string, bytes: Uint8Array): boolean
+    items(): string
+    restore_items(data: string): boolean
+    inventory_view(): string
+    inventory_action(data: string): boolean
     player(): string
     region(key: string): string | undefined
     take_regions(): string[]

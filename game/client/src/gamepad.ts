@@ -39,7 +39,7 @@ export function useGamepad(settings: Ref<Settings>) {
   let index: number | undefined
   function reset() {
     usingPad.value = false
-    held = 15
+    held = 63
     index = undefined
   }
   function poll() {
@@ -64,7 +64,8 @@ export function useGamepad(settings: Ref<Settings>) {
     const horizontal = down(14) ? -1 : down(15) ? 1 : direction(pad.axes[0] ?? 0)
     const { confirm } = settings.value
     const buttons = (down(0) ? 1 : 0) | (down(1) ? 2 : 0) | (down(9) ? 4 : 0)
-    const active = buttons | (vertical || horizontal ? 8 : 0)
+    const active =
+      buttons | (vertical || horizontal ? 8 : 0) | (down(2) ? 16 : 0) | (down(3) ? 32 : 0)
     const pressed = active & ~held
     held = active
     if (!pressed) return
@@ -74,6 +75,27 @@ export function useGamepad(settings: Ref<Settings>) {
       else if (document.querySelector('.session')) window.dispatchEvent(new Event('cv-pause'))
       else document.querySelector<HTMLElement>('[data-back]')?.click()
     } else if (!document.querySelector('.session[data-stage="playing"][data-paused="false"]')) {
+      const slot = document.querySelector<HTMLElement>('.inventory [data-slot]:focus')
+      if (slot && pressed & 48) {
+        slot.dispatchEvent(
+          new MouseEvent(pressed & 32 ? 'click' : 'contextmenu', {
+            shiftKey: !!(pressed & 32),
+            bubbles: true,
+          }),
+        )
+        return
+      }
+      if (!(pressed & (8 | (1 << confirm)))) return
+      const current = document.querySelector<HTMLElement>('.inventory :focus')
+      if (current && vertical && !(pressed & (1 << confirm))) {
+        current.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            code: vertical > 0 ? 'ArrowDown' : 'ArrowUp',
+            bubbles: true,
+          }),
+        )
+        return
+      }
       navigate(vertical || horizontal, !!horizontal, !!(pressed & (1 << confirm)))
     }
   }

@@ -28,8 +28,15 @@ function validPack(pack: Backpack) {
     )
   )
 }
-export interface Camera {
-  backpack?: Backpack
+export interface PersonalItems {
+  backpack: Backpack
+  workshop: {
+    chest: Backpack
+    grid: Backpack
+    ground: { position: number[]; stack: NonNullable<Backpack[number]> }[]
+  }
+}
+export interface Camera extends Partial<PersonalItems> {
   yaw: number
   pitch: number
   slots: number[]
@@ -73,9 +80,14 @@ export async function restore(
 export function validatePlayer(host: Play, state: Camera & { body: string }) {
   if (
     Object.keys(state).some(
-      (k) => !['yaw', 'pitch', 'slots', 'selected', 'backpack', 'body'].includes(k),
+      (k) => !['yaw', 'pitch', 'slots', 'selected', 'backpack', 'workshop', 'body'].includes(k),
     ) ||
     (state.backpack !== undefined && !validPack(state.backpack)) ||
+    (state.workshop !== undefined && state.backpack === undefined) ||
+    (state.backpack !== undefined &&
+      !host.restore_items(
+        JSON.stringify({ backpack: state.backpack, workshop: state.workshop }),
+      )) ||
     typeof state.body !== 'string'
   )
     throw new Error('cv:worldRead')

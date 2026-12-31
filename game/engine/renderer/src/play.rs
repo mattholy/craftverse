@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use wasm_bindgen::prelude::*;
 
 mod checkpoint;
+mod items;
 mod landmarks;
 pub mod view;
 mod window;
@@ -40,6 +41,7 @@ fn body(feet: Block) -> Aabb {
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Play {
+    items: items::Items,
     light: craftverse_engine::lighting::Lighting,
     landscape: view::Landscape,
     home: ChunkPos,
@@ -85,6 +87,7 @@ impl Play {
         let mut shapes = Shapes::default();
         shapes.bind(ids[WATER], Shape::Empty);
         let mut host = Self {
+            items: items::Items::default(),
             home: feet.into(),
             light: Default::default(),
             landscape: Default::default(),
