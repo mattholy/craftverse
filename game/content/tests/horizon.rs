@@ -18,7 +18,7 @@ fn uncached_ridge_shore_and_negative_tiles_match_fine_samples() {
     let d = w.get_mut("craftverse:home").unwrap();
     let mut peak = (0, 0, 0);
     let mut ocean = false;
-    for tx in [9, 10, 11, 70, -1, 0] {
+    for tx in [31, 32, 33, 70, -1, 0] {
         for tz in [0, 8, 9, 10] {
             let tile = horizon_tile(d, ChunkPos(tx, tz)).unwrap();
             for (index, code) in tile.into_iter().enumerate() {
@@ -41,9 +41,9 @@ fn uncached_ridge_shore_and_negative_tiles_match_fine_samples() {
     println!("coarse summit={peak:?}");
     assert!(
         ocean
-            && peak.0.abs_diff(5371) < 32
-            && peak.2.abs_diff(5031) < 32
-            && peak.1.abs_diff(2364) < 32
+            && peak.0.abs_diff(16843) < 32
+            && peak.2.abs_diff(5046) < 32
+            && peak.1.abs_diff(2531) < 32
     );
     assert_eq!(d.storage().residency(-64..=191).sections, 0);
 }

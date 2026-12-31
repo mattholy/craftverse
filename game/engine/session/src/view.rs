@@ -15,6 +15,38 @@ pub type Patch = [f32; 9];
 const UPLOAD: usize = 1024 * 1024;
 const RANGE: i64 = 10;
 
+// Only presentation may consult a wall clock. Keep physics, edits, random
+// streams and collision-window admission independent of the rendering budget.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace=performance,js_name=now)]
+    fn performance_now() -> f64;
+}
+struct MeshSlice {
+    #[cfg(target_arch = "wasm32")]
+    start: f64,
+    #[cfg(not(target_arch = "wasm32"))]
+    start: std::time::Instant,
+}
+impl MeshSlice {
+    fn begin() -> Self {
+        Self {
+            #[cfg(target_arch = "wasm32")]
+            start: performance_now(),
+            #[cfg(not(target_arch = "wasm32"))]
+            start: std::time::Instant::now(),
+        }
+    }
+    fn expired(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        let ms = performance_now() - self.start;
+        #[cfg(not(target_arch = "wasm32"))]
+        let ms = self.start.elapsed().as_secs_f64() * 1000.;
+        ms >= 14.
+    }
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Dynamic,
@@ -205,27 +237,30 @@ impl Play {
                     let [dx, _, dz] = f.normal();
                     self.loaded.contains(&ChunkPos(p.0 + dx, p.1 + dz))
                 });
-                l.cache.ensure(s, chunk.revision(), data, neighbors, |b| {
-                    self.world.get(b).ok().flatten()
-                });
+                l.cache
+                    .ensure_world(s, chunk.revision(), data, neighbors, &self.world);
                 let mut models = Vec::new();
-                for (local, v) in data.cells() {
-                    let entry = &self.materials.entries[v.id.index() as usize];
-                    if entry.geometry == Shape::Full
-                        || self
-                            .game
-                            .circuit
-                            .as_ref()
-                            .is_some_and(|c| c.thin(&entry.state.id))
-                    {
-                        continue;
+                if !data.uniform().is_some_and(|v| {
+                    self.materials.entries[v.id.index() as usize].geometry == Shape::Full
+                }) {
+                    for (local, v) in data.cells() {
+                        let entry = &self.materials.entries[v.id.index() as usize];
+                        if entry.geometry == Shape::Full
+                            || self
+                                .game
+                                .circuit
+                                .as_ref()
+                                .is_some_and(|c| c.thin(&entry.state.id))
+                        {
+                            continue;
+                        }
+                        let b = s.block(local).unwrap();
+                        let parts = self
+                            .shapes
+                            .resolve(b, v, false, |at| self.world.get(at).ok().flatten());
+                        let light = self.light.get(b).unwrap_or(Light { sky: 15, local: 0 });
+                        model_patches(&mut models, b, entry, parts, light);
                     }
-                    let b = s.block(local).unwrap();
-                    let parts = self
-                        .shapes
-                        .resolve(b, v, false, |at| self.world.get(at).ok().flatten());
-                    let light = self.light.get(b).unwrap_or(Light { sky: 15, local: 0 });
-                    model_patches(&mut models, b, entry, parts, light);
                 }
                 let bytes = (l.cache.quads(s).unwrap().len() + models.len()) * size_of::<Patch>();
                 if models.is_empty() {
@@ -422,6 +457,7 @@ impl Play {
     }
 
     pub fn frame(&mut self, pose: Pose, height: u32) -> Frame {
+        let slice = MeshSlice::begin();
         self.refresh();
         let mut output = Frame::default();
         let l = &mut self.landscape;
@@ -499,7 +535,13 @@ impl Play {
                 if self.loaded.contains(&pos) && !pending.contains(&pos) {
                     continue;
                 }
-                candidates.push((dx * dx + dz * dz, pos));
+                // Edited tiles replace a full-resolution mesh as it leaves the collision window.
+                let priority = if self.window.journal.contains_key(&pos) {
+                    -1
+                } else {
+                    dx * dx + dz * dz
+                };
+                candidates.push((priority, pos));
             }
         }
         candidates.sort_unstable();
@@ -530,7 +572,7 @@ impl Play {
             };
             if old != Some(step) {
                 // Replace a whole footprint in a single upload; retain its old coverage until then.
-                if work < 12 && bytes >= 8192 {
+                if work < 12 && bytes >= 8192 && (work == 0 || !slice.expired()) {
                     let (tile, data) = self.distant(pos, step);
                     let size = data.len() * size_of::<Patch>();
                     if size > bytes {
@@ -708,7 +750,13 @@ impl Play {
             .iter()
             .map(|(_, v)| v.len() * size_of::<Patch>())
             .sum();
-        horizon.advance(self, center, UPLOAD.saturating_sub(used), &mut output);
+        horizon.advance_sliced(
+            self,
+            center,
+            UPLOAD.saturating_sub(used),
+            &mut output,
+            Some(&slice),
+        );
         self.landscape.horizon = horizon;
         if let Some(mut depth) = self.landscape.occlusion.take() {
             depth.filter(self, pose, &mut output);
@@ -733,8 +781,8 @@ fn prism(out: &mut Vec<Patch>, min: [f32; 3], size: [f32; 3], color: u32) {
 
 #[test]
 fn whole_footprints_survive_level_changes_and_settle() {
-    let mut play = Play::new(0, true);
-    play.actor.body = play.game.actor.body(Block([-14856, 2574, -5032])).unwrap();
+    let mut play = Play::new(14, true);
+    play.actor.body = play.game.actor.body(Block([5487, 2577, -20826])).unwrap();
     while play.stream() {}
     let mut pose = Pose {
         origin: play.eye().try_into().unwrap(),
@@ -747,7 +795,8 @@ fn whole_footprints_survive_level_changes_and_settle() {
     };
     for height in [1080, 540, 1080] {
         pose.yaw += std::f32::consts::PI;
-        for _ in 0..45 {
+        // Even a slow debug build admits at least one whole tile per frame.
+        for _ in 0..=441 {
             let frame = play.frame(pose, height);
             assert!(
                 frame
@@ -881,7 +930,119 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
 #[test]
 fn distant_ruin_cells_match_the_detailed_mesh() {
     let p = Play::new(42, true);
-    let pos = ChunkPos(-756, -519);
+    let pos = ChunkPos(-756, -503);
     assert!(!p.fragments(pos).is_empty());
     assert_eq!(p.distant(pos, 4).1, p.distant(pos, 1).1);
+}
+
+/// Replay 20 windows/s at the actual 60 Hz movement rate with streaming and CPU mesh work.
+#[test]
+#[ignore = "wall clock, run in release mode"]
+fn world_tick_budget() {
+    use std::time::Instant;
+    let mut p = Play::new(42, true);
+    assert!(p.set_distance(2048) && p.set_budget(32768));
+    let mut samples = [vec![], vec![], vec![], vec![]];
+    let mut streamed = 0;
+    for i in 0..300 {
+        let start = Instant::now();
+        for j in 0..3 {
+            p.step(0., 0., 100., i < 100, false, i == 0 && j == 0);
+        }
+        let logic = start.elapsed().as_micros();
+        streamed += usize::from(p.stream());
+        let sim = start.elapsed().as_micros();
+        let frame = p.frame(
+            Pose {
+                origin: p.eye().try_into().unwrap(),
+                yaw: 0.,
+                pitch: -0.32,
+                fov_y: 70f32.to_radians(),
+                aspect: 16. / 9.,
+                near: 0.04,
+                far: 32768.,
+            },
+            900,
+        );
+        std::hint::black_box(frame);
+        let total = start.elapsed().as_micros();
+        for (v, t) in samples
+            .iter_mut()
+            .zip([logic, sim - logic, total - sim, total])
+        {
+            v.push(t)
+        }
+    }
+    assert!(streamed >= 25);
+    assert_eq!(p.sim.cycles[&p.instance].tick, 900);
+    let lod = p.distance_stats();
+    assert_eq!((lod[1], lod[4], lod[5]), (2048, 0, 4));
+    eprintln!(
+        "chunks={streamed} eye={:?} lod={:?}",
+        p.eye(),
+        p.distance_stats()
+    );
+    for (label, mut v) in ["logic", "stream", "mesh", "total"]
+        .into_iter()
+        .zip(samples)
+    {
+        v.sort_unstable();
+        assert!(v[296] < 50000, "{label} p99 {} us", v[296]);
+        eprintln!(
+            "{label} us p50={} p95={} p99={} max={} over50ms={}",
+            v[150],
+            v[284],
+            v[296],
+            v[299],
+            v.iter().filter(|&&n| n > 50000).count()
+        );
+    }
+}
+
+#[test]
+#[ignore = "wall clock, run in release mode"]
+fn ocean_stream_budget() {
+    use std::time::Instant;
+    let mut p = Play::new(42, true);
+    p.actor.body = p.game.actor.body(Block([36000, 8, 0])).unwrap();
+    let mut times = vec![];
+    while times.len() < 26 {
+        let t = Instant::now();
+        if !p.stream() {
+            break;
+        }
+        let stream = t.elapsed().as_micros();
+        let pose = Pose {
+            origin: p.eye().try_into().unwrap(),
+            yaw: 0.,
+            pitch: -0.32,
+            fov_y: 70f32.to_radians(),
+            aspect: 16. / 9.,
+            near: 0.04,
+            far: 32768.,
+        };
+        std::hint::black_box(p.frame(pose, 900));
+        let total = t.elapsed().as_micros();
+        times.push((stream, total - stream, total));
+    }
+    assert_eq!(times.len(), 25);
+    let underwater = Block([36000, -128, 0]);
+    assert_eq!(
+        p.world.get(underwater).unwrap(),
+        Some(p.voxel(p.materials.liquid))
+    );
+    assert!(p.light.get(underwater).is_some());
+    times.sort_unstable_by_key(|t| t.2);
+    eprintln!(
+        "ocean us p50={} p95={} max={}",
+        times[12].2, times[23].2, times[24].2
+    );
+    assert!(times[24].2 < 50000);
+    // Cross a chunk boundary, retiring five deep columns in one frame.
+    p.actor.body = p.game.actor.body(Block([36016, 8, 0])).unwrap();
+    let t = Instant::now();
+    assert!(p.stream());
+    let crossing = t.elapsed().as_micros();
+    eprintln!("ocean crossing stream us {crossing}");
+    assert!(crossing < 50000);
 }

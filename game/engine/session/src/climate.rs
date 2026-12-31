@@ -90,6 +90,9 @@ impl Play {
             .filter(|_| self.instance == self.start_id)
     }
     pub fn atmosphere(&self) -> [f32; 4] {
+        self.weather_at(self.actor.body.origin().0.0)
+    }
+    pub(super) fn weather_at(&self, [x, _, z]: [i64; 3]) -> [f32; 4] {
         let Some(c) = &self.game.climate else {
             return [1., 0., 0.25, 0.];
         };
@@ -102,7 +105,7 @@ impl Play {
             .fold(self.seed.wrapping_add(now / c.weather), |a, b| {
                 a.wrapping_mul(1099511628211) ^ u64::from(b)
             });
-        let wet = (seed % 100 < u64::from(c.rain)) as u8 as f32;
+        let wet = (seed % 100 < u64::from(self.generator.rain_chance(x, z, c.rain))) as u8 as f32;
         let light =
             (0.55 + 1.8 * (phase * std::f32::consts::TAU).sin()).clamp(0., 1.) * (1. - 0.34 * wet);
         [light, wet, phase, ((now / c.day) % 8) as f32]
@@ -184,4 +187,51 @@ fn climate_persists_and_rest_does_not_fast_forward_machines() {
     assert_eq!(q.atmosphere()[2], 0.);
     assert_eq!(q.sim.cycles[&q.instance].tick, 420);
     assert_eq!(q.command(q.epoch(), r#""rest""#), "rejected");
+}
+
+#[test]
+fn reversing_circulation_swaps_the_wet_side_of_a_real_range() {
+    use craftverse_engine::terrain::Wind;
+    let play = Play::new(42, true);
+    let g = play.generator;
+    let base = play.game.climate.as_ref().unwrap().rain;
+    // A transect through the summit at (16843, 5046), at nearly equal elevation.
+    let sites = [(16312, 5188), (18388, 4632)];
+    let [a, b] = sites.map(|(x, z)| g.column(x, z));
+    assert!(a.height.abs_diff(b.height) < 10);
+    assert!(g.column(16843, 5046).height > a.height + 1500);
+    for (flow, wet, dry) in [(g, 0, 1), (g.with_wind(Wind::East), 1, 0)] {
+        let rain = sites.map(|(x, z)| flow.rain_chance(x, z, base));
+        let moisture = sites.map(|(x, z)| flow.column(x, z).climate.moisture);
+        assert!(rain[wet] > rain[dry]);
+        assert!(moisture[wet] > moisture[dry]);
+    }
+}
+
+#[test]
+fn weather_follows_the_sampled_location_across_reload() {
+    let mut play = Play::new(42, true);
+    let c = play.game.climate.as_ref().unwrap();
+    let sites = [[-2040, 120, -1016], [16843, 2532, 5046], [36000, 1, 0]];
+    let [a, b, d] = sites.map(|[x, _, z]| play.generator.rain_chance(x, z, c.rain));
+    assert_ne!(a.min(b).min(d), a.max(b).max(d));
+    let period = c.weather;
+    let mut changed = false;
+    for n in 0..100 {
+        play.sim
+            .cycles
+            .entry(play.instance.clone())
+            .or_default()
+            .dawn = n * period;
+        let observed = sites.map(|pos| play.weather_at(pos)[1]);
+        if observed.contains(&1.) && observed.contains(&0.) {
+            let bytes = play.region("simulation").unwrap();
+            let mut copy = Play::new(42, true);
+            assert!(copy.restore_region("simulation", &bytes));
+            assert_eq!(observed, sites.map(|pos| copy.weather_at(pos)[1]));
+            changed = true;
+            break;
+        }
+    }
+    assert!(changed);
 }

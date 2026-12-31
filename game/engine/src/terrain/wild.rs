@@ -23,12 +23,12 @@ impl Generator {
         let signed =
             0.235 + f(1132, 762) + 0.38 * f(1103, 327) + 0.12 * f(1104, 106) + 0.027 * f(1105, 27);
         let mut shore = signed * 1680.;
-        if let Some(plan) = self.region(x, z) {
+        for plan in self.ranges(x, z) {
             let [a, b] = plan.summit;
             let distance = ((x - a) as f64).hypot((z - b) as f64) * 100. / plan.percent as f64;
             shore = shore
-                .max(3680. - distance)
-                .max(640. - plan.bank(x, z).distance);
+                .max(960. - distance)
+                .max(216. - plan.bank(x, z).distance);
         }
         // Fade the secondary field before the outer shore, including
         // offshore islands and the shared estuary.
@@ -64,8 +64,8 @@ impl Generator {
         let warp = ramp(radius / 620.) * (n(1111, 640) * 740. + n(1112, 240) * 152.);
         let axis = a + warp * 0.53;
         let cross = b + warp;
-        let length = 2350. + fraction(16) * 1250.;
-        let width = 920. + fraction(24) * 1070.;
+        let length = 1550. + fraction(16) * 2480.;
+        let width = 680. + fraction(24) * 1430.;
         let spine = 1. - (axis / length).abs() - (cross / width).abs();
         let fork = 0.63 + 0.21 * fraction(32);
         let branch = |sign: f64, offset: f64| {
@@ -79,12 +79,13 @@ impl Generator {
         let relief = n(1117, 861) + 0.43 * n(1118, 372) + 0.16 * n(1119, 134);
         let crest = (1. - relief.abs() * 2.7).max(0.);
         let envelope = ramp((3950. - radius) / 2200.) * ramp(radius / 590.);
-        let chain = envelope * (0.27 + 0.53 * crest + 0.25 * n(1135, 860));
+        let chain = envelope * (0.12 + (0.23 + 0.45 * fraction(56)) * crest + 0.25 * n(1135, 860));
         let spur = |sign: f64, offset: f64| {
             let da = (axis - sign * offset).abs();
             let db = (cross + sign * width * 0.36).abs();
             0.87 - da / length - db / (1.23 * width)
         };
+        let cone = (1. - radius / (1200. + fraction(16) * 1500.)).max(0.);
         let uplift = spine
             .max(chain)
             .max(spur(1., length * 0.57))
@@ -92,6 +93,13 @@ impl Generator {
             .max(branch(1., 580.))
             .max(branch(-1., 940.))
             .clamp(0., 1.);
+        // Vary from a solitary cone to a broad tableland or a folded chain.
+        let uplift = match (bits >> 32) & 3 {
+            0 => cone.max(0.48 * uplift),
+            1 => uplift.max((0.74 - radius / 6200.).max(0.) * ramp((3150. - radius) / 650.)),
+            2 => spine.max(uplift * 0.56),
+            _ => uplift,
+        };
         // Several octaves of sharp ribs, fading at the summit and valley floor.
         let ribs = (0.37 - n(1113, 369).abs()) * 0.62
             + (0.18 - n(1114, 138).abs()) * 0.32
@@ -105,13 +113,16 @@ impl Generator {
     pub(super) fn escarpments(&self, x: i64, z: i64, raw: f64) -> f64 {
         let n = |k, s| self.field(k, x, z, s) - 0.5;
         let low = ramp((520. - raw) / 260.);
+        let compression = self.stress(x, z);
+        let belt = low * compression.powi(3) * ramp((n(1266, 2850) + 0.05) * 4.) * 460.;
         let fold = n(1120, 318) + 0.31 * n(1121, 126) + 0.10 * n(1122, 47) + 0.028 * n(1123, 16);
         let strength = ramp((n(1151, 490) - 0.15) * 4.5);
         let ridge = (1. - fold.abs() * 3.8).max(0.);
         let relief = strength * (ridge * ridge * 182. + ramp((fold - 0.08) * 34.) * 52.);
         let fault = (n(1125, 122) + 0.25 * n(1126, 49) + 0.048 * n(1127, 16)).abs();
         let incision = ramp((0.048 - fault) * 32.) * ramp((n(1128, 188) - 0.05) * 6.);
-        raw + low * relief - strength * incision * raw.clamp(0., 52.) * ramp((1320. - raw) / 320.)
+        raw + belt + low * relief
+            - strength * incision * raw.clamp(0., 52.) * ramp((1320. - raw) / 320.)
     }
 
     // A level stream winds inside a wider vaulted passage. Water fills only

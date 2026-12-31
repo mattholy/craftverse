@@ -116,6 +116,23 @@ impl Play {
             None
         };
         let mut sections = BTreeMap::<i64, SectionData>::new();
+        // Intersect the open interval (floor, cover) over all columns.
+        // Preserve partial sections, frozen cover and later edits exactly.
+        let rows = columns.as_chunks::<7>().0;
+        let (mut first, mut end) = (0, 0);
+        if rows.len() == (SIDE * SIDE) as usize
+            && i64::from(rows[0][1]) - i64::from(rows[0][0]) > SIDE
+            && rows.iter().all(|c| c[0] != i32::MIN && c[5] == rows[0][5])
+        {
+            let bounds = self.bounds.heights();
+            let floor = i64::from(rows.iter().map(|c| c[0]).max().unwrap());
+            let cover = i64::from(rows.iter().map(|c| c[1]).min().unwrap());
+            first = ((floor + 1).max(bounds.start) + SIDE - 1).div_euclid(SIDE);
+            end = cover.min(bounds.end).div_euclid(SIDE);
+            for sy in first..end {
+                sections.insert(sy, SectionData::filled(self.voxel(rows[0][5] as usize)));
+            }
+        }
         let mut set = |b: Block, value: Cell| {
             if !self.bounds.contains(b) {
                 return;
@@ -130,7 +147,14 @@ impl Play {
                 continue;
             }
             let height = i64::from(col[0]);
-            for y in height - self.game.layers.depth..=i64::from(col[1]) {
+            let bottom = height - self.game.layers.depth;
+            let top = i64::from(col[1]) + 1;
+            let (before, after) = if first < end {
+                (first * SIDE, end * SIDE)
+            } else {
+                (top, top)
+            };
+            for y in (bottom..before).chain(after..top) {
                 let index = match height - y {
                     ..0 if y == i64::from(col[1]) => col[6] as usize,
                     ..0 => col[5] as usize,

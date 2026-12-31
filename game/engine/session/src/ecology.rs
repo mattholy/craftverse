@@ -297,7 +297,7 @@ fn fixed_biomes_generate_registered_layers() {
         ("dunes", -12000, -8440, ["sand", "stone"]),
         ("grassland", -11925, -963, ["grass_block", "stone"]),
         ("woodland", -2775, -371, ["dirt", "deepslate"]),
-        ("snowplain", -8060, 628, ["snow_block", "bricks"]),
+        ("snowplain", -8030, 583, ["snow_block", "bricks"]),
     ] {
         let wanted = format!("craftverse:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);
@@ -388,11 +388,11 @@ impl Play {
 #[test]
 fn vault_has_a_walkable_stair_and_one_persistent_cache() {
     let mut p = Play::new(42, false);
-    let center = Block([-12096, 61, -8290]);
+    let center = Block([-12096, 316, -8043]);
     assert!(p.fragments(center.into()).contains_key(&center));
     assert!(
-        p.fragments(ChunkPos(-757, -519))
-            .contains_key(&Block([-12099, 61, -8290]))
+        p.fragments(ChunkPos(-757, -503))
+            .contains_key(&Block([-12099, 316, -8043]))
     );
     let [x, y, z] = center.0;
     let entry = Block([x - 4, y + 1, z]);
@@ -671,13 +671,13 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
 
 #[test]
 fn mineral_lenses_reach_real_sections_and_follow_height() {
-    let p = Play::new(0, true);
+    let p = Play::new(14, true);
     assert_eq!(p.cloud_height(), Some(1976));
     let mut seen = BTreeSet::new();
     let mut seam = false;
     let g = p.generator;
     let d = p.sampler().unwrap();
-    let [x, z] = g.range_plan(-2, -1).unwrap().summit;
+    let [x, z] = g.range_plan(0, -3).unwrap().summit;
     assert_eq!(g.column(x, z).height, 2576);
     for mid in [-920, -660, -500, -370, -115, 340, 1760] {
         for i in 0..6 {

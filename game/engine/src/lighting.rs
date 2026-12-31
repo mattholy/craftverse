@@ -59,6 +59,29 @@ fn positions(section: Section) -> impl Iterator<Item = (Block, Local)> {
     })
 }
 
+// Corresponding cells on touching section faces, in the same order.
+fn border(face: Face) -> impl Iterator<Item = (Local, Local)> {
+    let [a, b] = face.plane();
+    let normal = face.normal();
+    let last = SIDE as u8 - 1;
+    (0..SIDE as u8).flat_map(move |u| {
+        (0..SIDE as u8).map(move |v| {
+            let local = |sign| {
+                let mut xyz = normal.map(|d| if d == sign { last } else { 0 });
+                xyz[a] = u;
+                xyz[b] = v;
+                Local::new(xyz).unwrap()
+            };
+            (local(1), local(-1))
+        })
+    })
+}
+
+fn adjacent(section: Section, face: Face) -> Section {
+    let n = face.normal();
+    Section(std::array::from_fn(|j| section.0[j] + n[j]))
+}
+
 fn seed(world: &World, section: Section) -> Result<Box<[Sample]>, WorldError> {
     let mut data = vec![Sample::default(); VOLUME].into_boxed_slice();
     let mut valid = false;
@@ -186,6 +209,50 @@ impl Lighting {
         if self.sections.contains_key(&section) {
             return Ok(());
         }
+        // A transparent, non-emitting section fully exposed to the sky is
+        // already at a fixed point internally. Only six borders can exchange
+        // light with existing sections. Keep ordinary samples for later edits.
+        let [x, y, z] = section.0;
+        if let Ok(chunk) = world.chunk(ChunkPos(x, z))
+            && chunk
+                .section(y)
+                .and_then(|s| s.uniform())
+                .is_some_and(|v| !v.opaque && Light::source(Some(v), false).local == 0)
+            && chunk.clear_above(y)
+        {
+            let sky = Light { sky: 15, local: 0 };
+            let data = vec![
+                Sample {
+                    source: sky,
+                    light: sky,
+                    valid: true,
+                    ..Sample::default()
+                };
+                VOLUME
+            ];
+            self.sections.insert(section, data.into_boxed_slice());
+            let mut queue = VecDeque::new();
+            for face in Face::ALL {
+                let next = adjacent(section, face);
+                let Some(samples) = self.sections.get_mut(&next) else {
+                    continue;
+                };
+                for (inside, outside) in border(face) {
+                    let other = &mut samples[outside.index()];
+                    if !other.valid {
+                        continue;
+                    }
+                    if !other.opaque && other.light.sky < 14 {
+                        other.enqueue(&mut queue, next.block(outside).unwrap());
+                    }
+                    if other.light.local > 1 {
+                        queue.push_back(section.block(inside).unwrap());
+                    }
+                }
+            }
+            self.relax(queue);
+            return Ok(());
+        }
         let mut data = seed(world, section)?;
         let mut queue = VecDeque::new();
         for (block, local) in positions(section) {
@@ -203,18 +270,24 @@ impl Lighting {
     /// Detach before forgetting a streamed section. Only adjacent cells can
     /// have depended directly on the discarded values.
     pub fn deactivate(&mut self, section: Section) {
-        if self.sections.remove(&section).is_none() {
+        let Some(removed) = self.sections.remove(&section) else {
             return;
-        }
+        };
         let mut queue = VecDeque::new();
-        for (block, local) in positions(section) {
-            if local
-                .xyz()
-                .iter()
-                .any(|&n| n == 0 || i64::from(n) == SIDE - 1)
-            {
-                for next in neighbors(block).filter(|n| n.split().0 != section) {
-                    self.enqueue(&mut queue, next);
+        for face in Face::ALL {
+            let next = adjacent(section, face);
+            let Some(samples) = self.sections.get_mut(&next) else {
+                continue;
+            };
+            for (inside, outside) in border(face) {
+                let sample = &mut samples[outside.index()];
+                if !sample.valid || sample.opaque || sample.light == sample.source {
+                    continue;
+                }
+                // Losing a weaker neighbour cannot change either channel.
+                let old = removed[inside.index()].light;
+                if old.sky > sample.light.sky || old.local > sample.light.local {
+                    sample.enqueue(&mut queue, next.block(outside).unwrap());
                 }
             }
         }

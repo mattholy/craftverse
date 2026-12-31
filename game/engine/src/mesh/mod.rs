@@ -108,8 +108,9 @@ pub struct Quad {
     pub surface: Surface,
 }
 
-fn occludes(cell: Cell) -> bool {
-    matches!(cell, Some(voxel) if voxel.opaque)
+// Identical transparent materials have no internal interface.
+fn occludes(cell: Cell, source: crate::world::Voxel) -> bool {
+    cell.is_some_and(|v| v.opaque || v == source)
 }
 
 /// Emit every unit face of a present voxel in `section` that `cell` does not occlude.
@@ -137,7 +138,7 @@ pub fn section_quads(
                     } else {
                         cell(neighbor)
                     };
-                    occludes(n_cell)
+                    occludes(n_cell, voxel)
                 }
             };
             if !occluded {

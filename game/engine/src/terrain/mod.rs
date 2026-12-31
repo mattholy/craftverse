@@ -9,8 +9,10 @@ pub mod dimensions;
 mod ocean;
 pub use ocean::{Seabed, Shore, WaterBody};
 pub const SEA_LEVEL: i64 = 0;
+mod atmosphere;
 mod climate;
 mod drainage;
+mod memo;
 pub use drainage::{Channel, Outlet};
 mod relief;
 mod wild;
@@ -211,11 +213,15 @@ impl Generator {
     }
 
     // Slope probes need the same river and coast shaping as full columns,
-    // but never evaluate climate, a biome rule or another slope probe.
+    // but never evaluate the local climate, biome rules or another slope probe.
     fn land_height(&self, x: i64, z: i64, coast: &ocean::Coast) -> (f64, Option<drainage::Bank>) {
-        let bank = coast
-            .estuary()
-            .or_else(|| self.region(x, z).map(|plan| plan.bank(x, z)));
+        let bank = coast.estuary().or_else(|| {
+            if self.wild {
+                self.watershed(x, z)
+            } else {
+                self.region(x, z).map(|plan| plan.bank(x, z))
+            }
+        });
         let raw = self.relief(x, z, self.hills(x, z));
         let raw = if self.wild {
             self.escarpments(x, z, raw)
@@ -238,16 +244,31 @@ impl Generator {
     }
 
     fn ground_height(&self, x: i64, z: i64) -> f64 {
-        let coast = self.shoreline(x, z);
-        if coast.inland < 0. {
-            SEA_LEVEL as f64
-        } else {
-            self.land_height(x, z, &coast).0
-        }
+        self.topography(x, z).0
+    }
+
+    fn topography(&self, x: i64, z: i64) -> (f64, Option<drainage::Bank>, ocean::Coast) {
+        thread_local! {static GROUND:memo::Grid<(f64,Option<drainage::Bank>,ocean::Coast)>=memo::Grid::new(4096);}
+        GROUND.with(|grid| {
+            grid.get(self, x, z, || {
+                let coast = self.shoreline(x, z);
+                if coast.inland < 0. {
+                    (SEA_LEVEL as f64, None, coast)
+                } else {
+                    let (height, bank) = self.land_height(x, z, &coast);
+                    (height, bank, coast)
+                }
+            })
+        })
     }
 
     pub fn column(&self, x: i64, z: i64) -> Column {
-        let coast = self.shoreline(x, z);
+        thread_local! {static COLUMNS:memo::Grid<Column>=memo::Grid::new(2048);}
+        COLUMNS.with(|grid| grid.get(self, x, z, || self.sample_column(x, z)))
+    }
+
+    fn sample_column(&self, x: i64, z: i64) -> Column {
+        let (raw, bank, coast) = self.topography(x, z);
         if coast.inland < 0.0 {
             let (height, seabed) = self.seabed(x, z, -coast.inland);
             return Column {
@@ -263,7 +284,7 @@ impl Generator {
                 surface: Material::Gravel,
             };
         }
-        let (raw, bank) = self.land_height(x, z, &coast);
+
         // Quantize only after the slope sampler has access to continuous heights.
         let height = raw.round() as i64;
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);

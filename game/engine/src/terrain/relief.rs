@@ -14,7 +14,7 @@ impl Generator {
     /// Prefer a deterministic range summit over a cell center when a coarse
     /// footprint would otherwise swallow a narrow peak.
     pub fn summit_in(&self, min: [i64; 2], span: i64) -> Option<[i64; 2]> {
-        let width = REGION * i64::from(self.scales.landform_percent) / 100;
+        let width = self.range_width();
         if !(1..=width * 4).contains(&span) {
             return None;
         }
@@ -32,9 +32,42 @@ impl Generator {
         }
         None
     }
+    fn range_width(&self) -> i64 {
+        let span = if self.wild {
+            8192 + (self.draw(1260, 0, 0) % 4096) as i64
+        } else {
+            REGION
+        };
+        span * i64::from(self.scales.landform_percent) / 100
+    }
     pub fn range_plan(&self, i: i64, j: i64) -> Option<RangePlan> {
+        thread_local! {static PLANS:super::memo::Grid<Option<RangePlan>>=super::memo::Grid::new(256);}
+        PLANS.with(|grid| grid.get(self, i, j, || self.plan(i, j)))
+    }
+    fn plan(&self, i: i64, j: i64) -> Option<RangePlan> {
         let percent = i64::from(self.scales.landform_percent);
         let bits = self.draw(301, i, j);
+        if self.wild {
+            let width = self.range_width();
+            let offset = |cell: i64, key| {
+                cell.checked_mul(width)?
+                    .checked_add((self.draw(key, i, j) % width as u64) as i64)
+            };
+            let summit = [offset(i, 1261)?, offset(j, 1262)?];
+            let [x, z] = summit;
+            // A warped boundary between crustal provinces. Prefer active belts,
+            // while retaining isolated peaks and ranges on the outer shore.
+            let stress = self.stress(x, z);
+            if self.coast(x, z).inland < 0. || (bits >> 56) as f64 > 136. + 115. * stress {
+                return None;
+            }
+            return Some(RangePlan {
+                percent,
+                summit,
+                rise: 1450 + ((bits >> 24) % 401) as i64,
+                spur: 1250 + ((bits >> 36) % 501) as i64,
+            });
+        }
         if bits.is_multiple_of(4) {
             return None;
         }
@@ -56,8 +89,49 @@ impl Generator {
     }
 
     pub(super) fn region(&self, x: i64, z: i64) -> Option<RangePlan> {
-        let width = REGION * i64::from(self.scales.landform_percent) / 100;
+        let width = self.range_width();
         self.range_plan(x.div_euclid(width), z.div_euclid(width))
+    }
+
+    pub(super) fn stress(&self, x: i64, z: i64) -> f64 {
+        let fold =
+            self.field(1263, x, z, 12300) - 0.5 + 0.22 * (self.field(1264, x, z, 3760) - 0.5);
+        (1. - fold.abs() * 5.).clamp(0., 1.)
+    }
+
+    // Index by a small tile, not by the mountain containing the sample.
+    // The 4.6 km halo covers every nonzero ridge, coast and drainage kernel.
+    pub(super) fn ranges(&self, x: i64, z: i64) -> impl Iterator<Item = RangePlan> {
+        type Nearby = [Option<RangePlan>; 9];
+        thread_local! {static NEAR:super::memo::Grid<Nearby>=super::memo::Grid::new(256);}
+        let (a, b) = (x.div_euclid(512), z.div_euclid(512));
+        let plans = NEAR.with(|grid| {
+            grid.get(self, a, b, || {
+                let width = self.range_width();
+                let r = 46 * i64::from(self.scales.landform_percent);
+                let bounds = |v: i64| {
+                    let lo = v * 512;
+                    (lo.saturating_sub(r), lo.saturating_add(511 + r))
+                };
+                let (l, h) = bounds(a);
+                let (t, d) = bounds(b);
+                let mut plans = [None; 9];
+                let mut n = 0;
+                for i in l.div_euclid(width)..=h.div_euclid(width) {
+                    for j in t.div_euclid(width)..=d.div_euclid(width) {
+                        if let Some(p) = self.range_plan(i, j)
+                            && (l..=h).contains(&p.summit[0])
+                            && (t..=d).contains(&p.summit[1])
+                        {
+                            plans[n] = Some(p);
+                            n += 1;
+                        }
+                    }
+                }
+                plans
+            })
+        });
+        plans.into_iter().flatten()
     }
 
     // Lithology has its own spatial scale. Ecological settings cannot move a terrace.
@@ -103,6 +177,24 @@ impl Generator {
         let layers = self.field(510, x, z, 450) * 4.0;
         let terrace = layers.floor() + (layers.fract() * 4.0).min(1.0);
         let lowland = lowland + dune + terrace * 24.0 * plateau + hills;
+        if self.wild {
+            let mut height = lowland;
+            for plan in self.ranges(x, z) {
+                let u = (x - plan.summit[0]) as f64 * 100. / plan.percent as f64;
+                let v = (z - plan.summit[1]) as f64 * 100. / plan.percent as f64;
+                let t = ((4500. - u.hypot(v)) / 1250.).clamp(0., 1.);
+                if t > 0. {
+                    height = height.max(
+                        lowland
+                            + (self.massif(x, z, plan, u, v, hills) - lowland)
+                                * t
+                                * t
+                                * (3. - 2. * t),
+                    );
+                }
+            }
+            return height;
+        }
         let Some(plan) = self.region(x, z) else {
             return lowland;
         };
@@ -112,10 +204,6 @@ impl Generator {
         let blend = ((4200.0 - u.abs().max(v.abs())) / 800.0).clamp(0.0, 1.0);
         if blend == 0.0 {
             return lowland;
-        }
-        if self.wild {
-            let mountain = self.massif(x, z, plan, u, v, hills);
-            return lowland + (mountain - lowland) * blend;
         }
         let peak = plan.rise as f64;
         let spur = plan.spur as f64;
@@ -145,5 +233,41 @@ impl Generator {
         let flanks = hills * 12. * uplift * (1. - uplift);
         let mountain = basin + peak * uplift + roughness + flanks;
         lowland + (mountain - lowland) * blend
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wild_ranges_cross_the_index_and_reach_the_coast() {
+        let mut coastal = false;
+        let mut crossed = false;
+        let mut offsets = std::collections::BTreeSet::new();
+        for seed in 0..32 {
+            let g = Generator::new(seed).with_wild(true);
+            let width = g.range_width();
+            for i in -3..=3 {
+                for j in -3..=3 {
+                    let Some(p) = g.range_plan(i, j) else {
+                        continue;
+                    };
+                    let [x, z] = p.summit;
+                    assert_eq!(g.summit_in([x, z], 1), Some([x, z]));
+                    offsets.insert(x.rem_euclid(width) * 8 / width);
+                    if g.coast(x, z).inland < 3000. && g.column(x, z).height > 1400 {
+                        coastal = true
+                    }
+                    if x.rem_euclid(width) < 180 {
+                        let a = g.column(i * width - 1, z).height;
+                        let b = g.column(i * width, z).height;
+                        crossed |= a > 1000 && b > 1000 && a.abs_diff(b) < 15;
+                    }
+                }
+            }
+        }
+        assert!(coastal && crossed);
+        assert_eq!(offsets.len(), 8);
     }
 }

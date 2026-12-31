@@ -44,6 +44,20 @@ pub(super) struct HeightIndex {
 }
 
 impl HeightIndex {
+    pub(super) fn fill(&mut self, section: i64, opaque: bool) {
+        for x in 0..SIDE as u8 {
+            for z in 0..SIDE as u8 {
+                self.occupied.0.insert(([x, z], section), u16::MAX);
+                if opaque {
+                    self.opaque.0.insert(([x, z], section), u16::MAX);
+                }
+            }
+        }
+    }
+    pub(super) fn clear_above(&self, section: i64) -> bool {
+        self.opaque.0.keys().all(|&(_, y)| y < section)
+    }
+
     pub fn update(&mut self, section: i64, local: Local, cell: Cell) {
         self.occupied.update(section, local, cell.is_some());
         self.opaque

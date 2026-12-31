@@ -11,7 +11,7 @@ test.use({
       : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
-test('cold summit view covers the unvisited snow peak 32.298 km away', async ({ page }) => {
+test('cold summit view covers the unvisited snow peak 32.582 km away', async ({ page }) => {
   test.setTimeout(90000)
   await simulateLock(page)
   await page.addInitScript(() =>
@@ -23,7 +23,7 @@ test('cold summit view covers the unvisited snow peak 32.298 km away', async ({ 
   await page.keyboard.press('F1')
   await page.evaluate(() =>
     globalThis.dispatchEvent(
-      new globalThis.MouseEvent('mousemove', { movementX: 131, movementY: -192 }),
+      new globalThis.MouseEvent('mousemove', { movementX: 417, movementY: -192 }),
     ),
   )
   await expect(canvas).toHaveAttribute('data-horizon', /^2048,2048,\d+,\d+,0,4,100,/, {
@@ -34,10 +34,10 @@ test('cold summit view covers the unvisited snow peak 32.298 km away', async ({ 
   console.log({ elapsed, state })
   expect(elapsed).toBeLessThan(60000)
   const [x, y, z] = state.eye.split(',').map(Number)
-  expect(Math.hypot(15715 - x, 5389 - z)).toBeCloseTo(32298, 0)
+  expect(Math.hypot(21894 - x, 7324 - z)).toBeCloseTo(32582, 0)
   expect(y).toBeGreaterThan(2573)
   const [yaw, pitch] = state.view.split(',').map(Number)
-  expect(yaw).toBeCloseTo(0.3285, 2)
+  expect(yaw).toBeCloseTo(1.0431, 2)
   expect(pitch).toBeCloseTo(0, 2)
   await page.screenshot({ path: 'dist/play/peak32.png' })
 })

@@ -830,3 +830,55 @@ fn changed_payload_size_requires_a_new_upload() {
     assert_eq!(planner.frame(&[(s, 128)]).upload_bytes, 128);
     assert_eq!(planner.resident_bytes(), 128);
 }
+
+#[test]
+fn uniform_mesh_tracks_transparent_borders_and_mixed_neighbour_edits() {
+    use craftverse_engine::world::{ChunkPos, World};
+    let mut world = World::default();
+    let mut cache = MeshCache::new();
+    let origin = Section([0, -1, 0]);
+    let water = Voxel {
+        opaque: false,
+        ..solid()
+    };
+    for x in 0..2 {
+        let ticket = world.request(ChunkPos(x, 0)).unwrap();
+        world.begin_generation(&ticket).unwrap();
+        world
+            .load_sections(&ticket, 0, [(-1, SectionData::filled(water))])
+            .unwrap();
+    }
+    let mut check = |world: &World, uniform| {
+        let chunk = world.chunk(ChunkPos(0, 0)).unwrap();
+        let data = chunk.section(-1).unwrap();
+        let neighbors = [true, false, true, true, false, false];
+        assert!(cache.ensure_world(origin, 0, data, neighbors, world));
+        assert!(!cache.ensure_world(origin, 0, data, neighbors, world));
+        let quads = cache.quads(origin).unwrap();
+        assert_eq!(
+            quads,
+            section_mesh(origin, data, |b| world.get(b).ok().flatten())
+        );
+        assert_eq!(quads.len() == 5, uniform);
+        assert_eq!(
+            world
+                .chunk(ChunkPos(1, 0))
+                .unwrap()
+                .section(-1)
+                .unwrap()
+                .uniform()
+                .is_some(),
+            uniform
+        );
+    };
+    check(&world, true);
+    for (z, cell, uniform) in [
+        (6, None, false),
+        (7, None, false),
+        (6, Some(water), false),
+        (7, Some(water), true),
+    ] {
+        world.set(Block([16, -8, z]), cell).unwrap();
+        check(&world, uniform);
+    }
+}

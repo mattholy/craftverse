@@ -249,12 +249,23 @@ impl Horizon {
             }
         }
     }
+    #[cfg(test)]
     pub(super) fn advance(
         &mut self,
         play: &Play,
         center: ChunkPos,
         bytes: usize,
         frame: &mut Frame,
+    ) {
+        self.advance_sliced(play, center, bytes, frame, None)
+    }
+    pub(super) fn advance_sliced(
+        &mut self,
+        play: &Play,
+        center: ChunkPos,
+        bytes: usize,
+        frame: &mut Frame,
+        slice: Option<&MeshSlice>,
     ) {
         if play.distance == 0 {
             if self.requested > 0 {
@@ -286,6 +297,9 @@ impl Horizon {
         if self.pending {
             // Cap expensive column sampling as well as upload traffic per frame.
             for _ in 0..if self.detail == 4 { 64 } else { 72 } {
+                if slice.is_some_and(MeshSlice::expired) {
+                    break;
+                }
                 let Some(c) = self.queue.pop() else { break };
                 let data = play.proxy(c, self.detail);
                 self.bytes += data.len() * size_of::<Patch>();
@@ -427,14 +441,14 @@ mod tests {
 
     #[test]
     fn cold_summit_matches_detailed_landing() {
-        let mut p = Play::new(0, true);
-        p.actor.body = p.game.actor.body(Block([-14856, 2574, -5032])).unwrap();
+        let mut p = Play::new(14, true);
+        p.actor.body = p.game.actor.body(Block([5487, 2577, -20826])).unwrap();
         let Block([x, y, z]) = p.actor.body.origin().0;
         assert_eq!(p.generator.column(x, z).height + 1, y);
-        let [u, v] = p.generator.range_plan(1, 0).unwrap().summit;
-        assert_eq!([u, v], [15715, 5389]);
+        let [u, v] = p.generator.range_plan(2, 0).unwrap().summit;
+        assert_eq!([u, v], [21894, 7324]);
         let target = p.generator.column(u, v);
-        assert_eq!(target.height, 2547);
+        assert_eq!(target.height, 2428);
         assert_eq!(target.surface, Material::Snow);
         let (dx, dz) = ((u - x) as f64, (v - z) as f64);
         let length = dx.hypot(dz);

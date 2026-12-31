@@ -75,9 +75,8 @@ impl Play {
     }
     pub(super) fn grow(&mut self) {
         let Some(c) = &self.game.crop else { return };
-        let [light, rain, phase, _] = self.atmosphere();
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
-        if phase >= 0.5 || light < 0.3 || t.plots.is_empty() {
+        if t.plots.is_empty() {
             return;
         }
         let mut plots = std::mem::take(&mut t.plots);
@@ -87,6 +86,10 @@ impl Play {
             let Ok(cell) = self.world.get(b) else {
                 return true;
             };
+            let [light, rain, phase, _] = self.weather_at(*at);
+            if phase >= 0.5 || light < 0.3 {
+                return true;
+            }
             let Some(v) = cell else { return false };
             let state = &self.materials.entries[v.id.index() as usize].state;
             if state.id != c.plant {
@@ -176,7 +179,8 @@ fn sow_and_harvest_through_authoritative_actions() {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:farm"));
     // Aim at the top of the rise, not the exposed face of the bank.
-    let pitch = -0.96;
+    let pitch = -0.51;
+    assert_eq!(p.pick(0., pitch).unwrap().normal, [0, 1, 0]);
     let [x, y, z] = p.pick(0., pitch).unwrap().block.0;
     let c = p.game.crop.as_ref().unwrap();
     let soil = p.materials.initial[&c.soil];

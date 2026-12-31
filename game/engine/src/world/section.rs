@@ -53,6 +53,24 @@ pub struct SectionData {
 }
 
 impl SectionData {
+    /// Identical to setting all cells individually. The first edit promotes
+    /// the single-entry palette through the normal repack path.
+    pub fn filled(value: super::Voxel) -> Self {
+        Self {
+            palette: vec![(Some(value), VOLUME as u16)],
+            occupied: VOLUME,
+            live: 1,
+            indices: Indices::default(),
+        }
+    }
+    pub fn uniform(&self) -> Cell {
+        if self.live == 1 && self.occupied == VOLUME {
+            self.palette[0].0
+        } else {
+            None
+        }
+    }
+
     pub fn occupied(&self) -> usize {
         self.occupied
     }

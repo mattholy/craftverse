@@ -64,7 +64,6 @@ impl Play {
     }
     pub(super) fn burn(&mut self) {
         let Some(f) = &self.game.fire else { return };
-        let wet = f.rain && self.atmosphere()[1] > 0.;
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
         if t.burning.is_empty() || !t.tick.is_multiple_of(f.interval) {
             return;
@@ -81,7 +80,7 @@ impl Play {
                 next.push(at);
                 continue;
             }
-            if wet || !self.combustible(f, at) {
+            if (f.rain && self.weather_at(at)[1] > 0.) || !self.combustible(f, at) {
                 continue;
             }
             edits.push((Block(at), None));

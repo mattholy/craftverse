@@ -57,6 +57,13 @@ pub struct Chunk {
 }
 
 impl Chunk {
+    pub fn section(&self, y: i64) -> Option<&SectionData> {
+        self.sections.get(&y)
+    }
+    pub(crate) fn clear_above(&self, y: i64) -> bool {
+        self.heights.clear_above(y)
+    }
+
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -189,6 +196,19 @@ impl World {
             let section = Section([pos.0, y, pos.1]);
             if sections.contains_key(&y) {
                 return Err(WorldError::InvalidSection(section));
+            }
+            if let Some(cell) = data.uniform() {
+                for v in [0, crate::coords::SIDE as u8 - 1] {
+                    let block = section
+                        .block(crate::coords::Local::new([v; 3]).unwrap())
+                        .ok_or(WorldError::InvalidSection(section))?;
+                    if !self.bounds.contains(block) {
+                        return Err(WorldError::OutOfBounds(block));
+                    }
+                }
+                heights.fill(y, cell.opaque);
+                sections.insert(y, data);
+                continue;
             }
             for (local, voxel) in data.cells() {
                 let block = section

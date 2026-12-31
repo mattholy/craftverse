@@ -134,13 +134,13 @@ fn registered_surface_follows_the_natural_mountain_profile() {
         .with_foothills(d.definition().foothills)
         .and_then(|g| g.with_highlands(d.definition().highlands))
         .unwrap();
-    for x in 5371..=8271 {
+    for x in 16843..=19743 {
         assert_eq!(
-            d.surface(x, 5031).unwrap().at.0[1],
-            g.column(x, 5031).height
+            d.surface(x, 5046).unwrap().at.0[1],
+            g.column(x, 5046).height
         );
     }
-    assert_eq!(d.surface(5371, 5031).unwrap().at.0[1], 2364);
+    assert_eq!(d.surface(16843, 5046).unwrap().at.0[1], 2531);
 }
 
 #[test]

@@ -15,6 +15,7 @@ pub enum Shore {
 
 /// Coordinates in an archipelago, in unscaled metres. The outer margin
 /// is open water on all four sides. No flood fill depends on loaded chunks.
+#[derive(Clone, Copy)]
 pub(super) struct Coast {
     pub to_mouth: f64,
     pub u: f64,

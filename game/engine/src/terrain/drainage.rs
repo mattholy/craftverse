@@ -60,6 +60,10 @@ impl RangePlan {
     }
 
     pub(super) fn bank(self, x: i64, z: i64) -> Bank {
+        self.channel_bank(x, z, 0.)
+    }
+
+    fn channel_bank(self, x: i64, z: i64, runoff: f64) -> Bank {
         let u = x - self.summit[0];
         let v = z - self.summit[1];
         let mut distance = f64::INFINITY;
@@ -72,12 +76,13 @@ impl RangePlan {
                 Channel::Tributary => 4.0,
             };
             let d = ((u - self.axis(channel, t)) as f64).hypot((v - t) as f64);
-            distance = distance.min(d - width);
+            distance = distance.min(d - width - 7. * runoff);
         }
         // A level endorheic lake, with a constant grade on the approach.
         let lake = ((u - self.axis(Channel::Main, self.scaled(2000))) as f64)
             .hypot((v - self.scaled(2000)) as f64)
-            - 145.0;
+            - 145.0
+            - 36. * runoff;
         let bed = 40 - ((v * 100 / self.percent).clamp(-2400, 1800) + 2400) / 200;
         Bank {
             plain: 80.0
@@ -88,6 +93,29 @@ impl RangePlan {
             lake: lake <= 0.0,
             distance: distance.min(lake),
         }
+    }
+}
+
+impl super::Generator {
+    pub(super) fn watershed(&self, x: i64, z: i64) -> Option<Bank> {
+        let mut runoff = None;
+        let mut bank = self
+            .ranges(x, z)
+            .filter(|p| p.bank(x, z).distance < 640.)
+            .map(|p| {
+                p.channel_bank(
+                    x,
+                    z,
+                    *runoff.get_or_insert_with(|| {
+                        let air = self.circulation(x, z);
+                        (air.moisture + air.rain * 2. - 0.4).clamp(-0.25, 1.)
+                    }),
+                )
+            })
+            .min_by(|a, b| a.distance.total_cmp(&b.distance))?;
+        let runoff = runoff?;
+        bank.plain *= 1. + runoff * 0.42;
+        Some(bank)
     }
 }
 

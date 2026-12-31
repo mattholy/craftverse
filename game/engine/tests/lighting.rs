@@ -183,3 +183,34 @@ fn multi_edit_changes_sky_below_inactive_roof_and_across_vertical_seam() {
         assert_eq!(field, Lighting::rebuild(&world, active).unwrap());
     }
 }
+
+#[test]
+fn uniform_transparent_sections_match_rebuild_on_attach_edit_and_unload() {
+    use craftverse_engine::world::SectionData;
+    let mut world = World::default();
+    let water = Voxel {
+        opaque: false,
+        ..stone()
+    };
+    let ticket = world.request(ChunkPos(0, 0)).unwrap();
+    world.begin_generation(&ticket).unwrap();
+    world
+        .load_sections(&ticket, 0, [(0, SectionData::filled(water))])
+        .unwrap();
+    let west = Section([-1, 0, 0]);
+    load(&mut world, ChunkPos(-1, 0));
+    world.set(Block([-1, 5, 4]), Some(lamp(12))).unwrap();
+    world.set(Block([-1, 9, 4]), Some(stone())).unwrap();
+    let mut field = Lighting::rebuild(&world, [west]).unwrap();
+    field.activate(&world, HOME).unwrap();
+    assert_eq!(field.get(Block([0, 5, 4])).unwrap().local, 11);
+    assert_eq!(field, Lighting::rebuild(&world, [HOME, west]).unwrap());
+    for cell in [Some(stone()), None, Some(water)] {
+        let commit = world.edit([(ROOF, cell)]).unwrap();
+        field.apply(&world, &commit).unwrap();
+        assert_eq!(field, Lighting::rebuild(&world, [HOME, west]).unwrap());
+        assert_eq!(world.heights(8, 8).unwrap().surface, Some(15));
+    }
+    field.deactivate(west);
+    assert_eq!(field, Lighting::rebuild(&world, [HOME]).unwrap());
+}
