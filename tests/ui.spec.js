@@ -74,7 +74,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await trail.check()
   await done(page)
   await expect(welcome).toHaveCount(0)
-  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: /角色管理/ }).click()
   await expect(welcome).toHaveCount(0)
   await page.reload()
   await enter(page)

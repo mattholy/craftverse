@@ -1,4 +1,4 @@
-import { openWorldList, selectWorld } from './play-helpers.js'
+import { ensureCharacter, openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
 for (const [locale, empty, retry] of [
@@ -13,6 +13,9 @@ for (const [locale, empty, retry] of [
     )
     await page.goto('./')
     await openWorldList(page)
+    await expect(page.locator('.current-character')).toContainText(
+      locale === 'en-US' ? 'Current character: River' : '当前角色：River',
+    )
     await expect(page.locator('.shelf')).toContainText(empty)
     const check = page.getByRole('button', { name: retry })
     await expect(check).toBeVisible()
@@ -24,10 +27,11 @@ for (const [locale, empty, retry] of [
   })
 }
 test('storage denial has an independent retry', async ({ page }) => {
-  await page.addInitScript(() =>
+  await page.goto('./')
+  await ensureCharacter(page)
+  await page.evaluate(() =>
     Object.defineProperty(globalThis.indexedDB, 'open', { value: undefined, configurable: true }),
   )
-  await page.goto('./')
   await openWorldList(page)
   await expect(page.getByRole('button', { name: '重新读取' })).toBeVisible()
   await page.evaluate(() => delete globalThis.indexedDB.open)
@@ -100,6 +104,8 @@ test('keyboard creation waits for the adapter without reopening the list', async
   })
 })
 test('two open forms reserve independent names at creation time', async ({ page, context }) => {
+  await page.goto('./')
+  await ensureCharacter(page)
   const other = await context.newPage()
   await Promise.all(
     [page, other].map(async (tab) => {
@@ -142,6 +148,7 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await page.getByText('取消').click()
   await pending.abort()
   await selectWorld(page)
+  await expect(page.locator('.last-character')).toContainText('暂无记录')
   await enter.click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
@@ -149,6 +156,7 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await selectWorld(page)
   await expect(enter).toBeEnabled()
+  await expect(page.locator('.last-character')).toContainText('上次角色：River')
   await expect(page.locator('canvas')).toHaveCount(1)
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory()
@@ -194,6 +202,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
       await frame()
     }, key)
   await page.goto('./')
+  await ensureCharacter(page)
   await page.getByText('选项…').click()
   await page.getByText('键鼠与手柄').click()
   await page.getByLabel('前进').selectOption('KeyI')
@@ -260,7 +269,12 @@ test('title actions, options and unavailable commands stay on their own screens'
     await expect(page.getByRole('dialog')).toContainText(name === '退出游戏' ? '关闭' : '尚未实现')
     await page.keyboard.press('Escape')
   }
+  await expect(button('单人游戏')).toBeDisabled()
+  await expect(button('多人游戏')).toBeDisabled()
+  await ensureCharacter(page)
   await button('多人游戏').click()
+  await expect(page.locator('.current-character')).toContainText('River')
+  await expect(page.locator('.last-character')).toContainText('暂无记录')
   await expect(page.getByRole('heading', { name: '多人游戏' })).toBeVisible()
   await button('添加服务器').click()
   await expect(page.getByRole('dialog')).toContainText('尚未实现')
@@ -309,4 +323,39 @@ test('title actions, options and unavailable commands stay on their own screens'
   await button('Browser default').click()
   await button('完成').click()
   await expect(button('单人游戏')).toBeVisible()
+})
+
+test('a stale world selection cannot start a guest session after the character disappears', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await openWorldList(page)
+  await page.getByText('新建世界').click()
+  let pending
+  await page.route(
+    '**/gpu_bg*.wasm',
+    (route) => {
+      pending = route
+    },
+    { times: 1 },
+  )
+  await page.getByText('创建', { exact: true }).click()
+  await expect.poll(() => !!pending).toBe(true)
+  // Simulate removal by another tab while resources are still loading.
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = globalThis.indexedDB.deleteDatabase('craftverse-identities')
+        request.onsuccess = () => resolve()
+        request.onerror = () => reject(request.error)
+      }),
+  )
+  await pending.continue()
+  await expect(page.getByRole('alert')).toContainText('当前角色已变更或不可用', { timeout: 15000 })
+  await page.getByRole('button', { name: '返回主菜单' }).click()
+  await expect(page.getByRole('button', { name: '登录' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '单人游戏' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '多人游戏' })).toBeDisabled()
+  await openWorldList(page)
+  await expect(page.locator('.last-character')).toContainText('暂无记录')
 })

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { simulateLock, openWorldList } from './play-helpers.js'
+import { simulateLock, openWorldList, ensureCharacter } from './play-helpers.js'
 test.use({
   launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] },
   viewport: { width: 1366, height: 768 },
@@ -25,6 +25,7 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await page.getByLabel('打开物品栏').selectOption('KeyI')
   await page.getByRole('button', { name: '完成', exact: true }).press('Enter')
   await page.getByRole('button', { name: '完成', exact: true }).press('Enter')
+  await ensureCharacter(page)
   await page.getByText('单人游戏').press('Enter')
   await expect(page.getByText('新建世界')).toBeEnabled()
   await page.getByText('新建世界').press('Enter')

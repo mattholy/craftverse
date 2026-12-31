@@ -1,11 +1,11 @@
-import { header, localPlayer, publishRecords } from './world-fixtures.js'
+import { header, localPlayer, playerKey, publishRecords } from './world-fixtures.js'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { test, expect, chromium } from '@playwright/test'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
+import { simulateLock, openWorldList, selectWorld, ensureCharacter } from './play-helpers.js'
 
 const launchOptions = process.env.CV_EDGE
   ? { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] }
@@ -50,6 +50,14 @@ async function leave(page) {
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await expect(page.getByText('单人游戏')).toBeVisible()
 }
+// Keep the two taps inside the 300 ms flight window even when a frame
+// stalls between Playwright commands during terrain loading.
+async function doubleJump(page) {
+  await page.evaluate(() => {
+    for (const type of ['keydown', 'keyup', 'keydown', 'keyup'])
+      globalThis.dispatchEvent(new globalThis.KeyboardEvent(type, { code: 'Space' }))
+  })
+}
 const state = (canvas) =>
   canvas.evaluate((el) => [el.dataset.eye, el.dataset.target, el.dataset.view])
 test('two edited worlds survive full browser restart', async ({ baseURL }) => {
@@ -65,8 +73,7 @@ test('two edited worlds survive full browser restart', async ({ baseURL }) => {
       for (const [name, seed] of worlds) {
         const canvas = await create(page, name, seed)
         await canvas.click()
-        await page.keyboard.press('Space')
-        await page.keyboard.press('Space')
+        await doubleJump(page)
         await expect(canvas).toHaveAttribute('data-flying', 'true')
         const before = await state(canvas)
         await page.keyboard.down('d')
@@ -85,7 +92,9 @@ test('two edited worlds survive full browser restart', async ({ baseURL }) => {
     await session(profile.path, baseURL, async (page) => {
       for (const [name, seed] of worlds.reverse()) {
         await openWorldList(page)
-        await expect(page.locator('li').filter({ hasText: name })).toContainText(seed)
+        const row = page.locator('li').filter({ has: page.getByText(name, { exact: true }) })
+        await expect(row).toContainText(seed)
+        await expect(row.locator('.last-character')).toContainText('上次角色：River')
         const canvas = await enter(page, name)
         await expect.poll(() => state(canvas)).toEqual(saved.get(name))
         await expect(canvas).toHaveAttribute('data-flying', 'true')
@@ -348,7 +357,7 @@ async function publishRealm(page, workerUrl, world, realm, player) {
     page,
     workerUrl,
     world,
-    player ? { realm, 'player/local': JSON.stringify(player) } : { realm },
+    player ? { realm, [playerKey(world)]: JSON.stringify(player) } : { realm },
   )
 }
 test('same seed, distinct live players and three official dimensions per OPFS world', async ({
@@ -438,10 +447,12 @@ test('same-name local identities share edits but keep separate hotbars and posit
     await page.getByLabel('确认口令').fill('opfs fixture only')
     await button('保存').click()
     await expect(page.locator('.card[data-current=true]')).toContainText('River')
+    const code = await page.locator('.card[data-current=true] .name small').innerText()
     await button('返回').click()
+    return code
   }
   await button('登录').click()
-  await identity()
+  const firstCode = await identity()
   const first = await create(page, 'Shared', '42')
   const start = await state(first)
   await first.click()
@@ -450,8 +461,7 @@ test('same-name local identities share edits but keep separate hotbars and posit
   await expect(first).toHaveAttribute('data-edits', '1')
   const edited = await state(first)
   expect(edited[1]).not.toBe(start[1])
-  await page.keyboard.press('Space')
-  await page.keyboard.press('Space')
+  await doubleJump(page)
   await page.keyboard.down('Space')
   await expect.poll(async () => (await state(first))[0]).not.toBe(start[0])
   await page.keyboard.up('Space')
@@ -460,7 +470,11 @@ test('same-name local identities share edits but keep separate hotbars and posit
   await leave(page)
   const menu = page.getByRole('button', { name: /角色管理/ })
   await menu.click()
-  await identity()
+  const secondCode = await identity()
+  expect(secondCode).not.toEqual(firstCode)
+  await openWorldList(page)
+  await expect(page.locator('.current-character')).toContainText(secondCode)
+  await expect(page.locator('.last-character.different')).toContainText(firstCode)
   const second = await enter(page, 'Shared')
   await expect.poll(() => state(second)).toEqual(edited)
   await expect(page.locator('.hotbar strong')).toHaveText('草方块')
@@ -469,6 +483,9 @@ test('same-name local identities share edits but keep separate hotbars and posit
   await menu.click()
   await page.locator('.card[data-current=false] .summary').click()
   await button('返回').click()
+  await openWorldList(page)
+  await expect(page.locator('.current-character')).toContainText(firstCode)
+  await expect(page.locator('.last-character.different')).toContainText(secondCode)
   const original = await enter(page, 'Shared')
   await expect.poll(() => state(original)).toEqual(saved)
   await expect(page.locator('.hotbar strong')).toHaveText('荧石')
@@ -525,46 +542,88 @@ async function realmBytes(page, world) {
     return (await handle.getFile()).text()
   }, world)
 }
-async function openOtherOrigin(page, baseURL) {
+async function characterDatabase(page) {
+  const { origins } = await page.context().storageState({ indexedDB: true })
+  const origin = origins.find((o) => o.origin === new URL(page.url()).origin)
+  return origin.indexedDB.find((db) => db.name === 'craftverse-identities')
+}
+
+// A world archive contains no character credentials. Bring the same test
+// character separately to check the saved inventory on the second origin.
+async function otherOrigin(browser, source, baseURL) {
+  const url = baseURL.replace('127.0.0.1', 'localhost')
+  const page = await browser.newPage({
+    locale: 'zh-CN',
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: new URL(url).origin,
+          localStorage: [],
+          indexedDB: [await characterDatabase(source)],
+        },
+      ],
+    },
+  })
   await page.route('**/*', (route) =>
     route.continue({ url: route.request().url().replace('localhost', '127.0.0.1') }),
   )
-  await page.goto(baseURL.replace('127.0.0.1', 'localhost'))
+  await page.goto(url)
+  return page
 }
 
-test('v12 survival keeps its workshop and pre-vitals rules after migration', async ({ page }) => {
-  // Synthetic survival variant. Keep the frozen player, kiln and terrain records byte-identical.
+async function workshopFixture(page, survival = false) {
+  await ensureCharacter(page)
+  const db = await characterDatabase(page)
+  const key = db.stores[0].records.find((record) => record.key === 'active').value
+  // Bind the frozen player bytes to this test's character, leaving the
+  // workshop and terrain data unchanged.
   const original = readFileSync('tests/fixtures/workshop-v12.cvworld')
   const end = 4 + original.readUInt32BE(0)
   const envelope = JSON.parse(original.subarray(4, end))
   const world = JSON.parse(envelope.head)
-  world.mode = 'survival'
+  if (survival) world.mode = 'survival'
+  const player = 'player/' + key
+  const bytes = original.subarray(end + 4, end + 4 + original.readUInt32BE(end)).toString()
+  const hash = (id) =>
+    createHash('sha256')
+      .update(JSON.stringify([world.id, id, bytes]))
+      .digest('hex')
+  const { 'player/local': previous, ...rest } = world.save.records
+  expect(previous).toBe(hash('player/local'))
+  world.save.records = { [player]: hash(player), ...rest }
   envelope.head = JSON.stringify(world)
   delete envelope.checksum
   envelope.checksum = createHash('sha256').update(JSON.stringify(envelope)).digest('hex')
   const frame = Buffer.from(JSON.stringify(envelope))
   const length = Buffer.alloc(4)
   length.writeUInt32BE(frame.length)
+  return { world, file: Buffer.concat([length, frame, original.subarray(end)]) }
+}
+
+test('v12 survival keeps its workshop and pre-vitals rules after migration', async ({ page }) => {
   await page.goto('./')
-  await loadFile(page, Buffer.concat([length, frame, original.subarray(end)]), true)
+  const { world, file } = await workshopFixture(page, true)
+  await loadFile(page, file, true)
   await expect(page.locator('li')).toContainText(world.name)
   const before = await header(page, world.name)
   // Fail validation after import but before the first save. No new package
   // lock or replacement player may be published until the record is repaired.
-  await page.evaluate(async ({ id, save }) => {
-    const dir = await navigator.storage.getDirectory()
-    const file = await dir.getFileHandle(
-      'craftverse-' + id + '-' + save.records['player/local'] + '.dat',
-    )
-    const original = await (await file.getFile()).text()
-    const write = async (text) => {
-      const out = await file.createWritable()
-      await out.write(text)
-      await out.close()
-    }
-    globalThis.undoDamage = () => write(original)
-    await write(original + ' ')
-  }, before)
+  await page.evaluate(
+    async ({ id, hash }) => {
+      const dir = await navigator.storage.getDirectory()
+      const file = await dir.getFileHandle('craftverse-' + id + '-' + hash + '.dat')
+      const original = await (await file.getFile()).text()
+      const write = async (text) => {
+        const out = await file.createWritable()
+        await out.write(text)
+        await out.close()
+      }
+      globalThis.undoDamage = () => write(original)
+      await write(original + ' ')
+    },
+    { id: before.id, hash: before.save.records[playerKey(before)] },
+  )
   await page.getByRole('button', { name: '进入' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'failed', { timeout: 15000 })
   await leave(page)
@@ -593,8 +652,8 @@ test('frozen v12 workshop survives migration, OPFS reload and a second origin', 
 }) => {
   test.setTimeout(90000)
   const name = 'Workshop v12'
-  const original = readFileSync('tests/fixtures/workshop-v12.cvworld')
   await page.goto('./')
+  const { file: original } = await workshopFixture(page)
   await loadFile(page, original.subarray(0, -1), true)
   await expect(page.getByRole('alert')).toContainText('损坏')
   await page.getByText('取消').click()
@@ -626,9 +685,8 @@ test('frozen v12 workshop survives migration, OPFS reload and a second origin', 
   await page.keyboard.press('Escape')
   await leave(page)
   const exported = await exportFile(page, name, true)
-  const other = await browser.newPage({ locale: 'zh-CN' })
+  const other = await otherOrigin(browser, page, baseURL)
   try {
-    await openOtherOrigin(other, baseURL)
     await loadFile(other, exported, true)
     await expect(other.locator('li')).toContainText(name)
     const restored = await header(other, name)
@@ -694,9 +752,8 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   expect(copy.id).not.toBe(world.id)
   expect(Object.keys(copy.save.records).some((k) => k.startsWith('player/'))).toBe(false)
   probe('read', copy.id, 0, Buffer.from(await realmBytes(page, copy), 'base64'))
-  const other = await browser.newPage({ locale: 'zh-CN' })
+  const other = await otherOrigin(browser, page, baseURL)
   try {
-    await openOtherOrigin(other, baseURL)
     await loadFile(other, migration.subarray(0, -1), true)
     await expect(other.getByRole('alert')).toContainText('损坏')
     await other.getByText('取消').click()

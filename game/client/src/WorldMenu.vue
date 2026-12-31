@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watchEffect } from 'vue'
 import { failure, type Message, t } from './i18n'
+import LastCharacter from './identity/LastCharacter.vue'
+import type { Character } from './identity/visits'
 import WorldImport from './WorldImport.vue'
 import WorldTools from './WorldTools.vue'
 import CreateWorld from './CreateWorld.vue'
 import { pick, attach, listWorlds, removeWorld, type World } from './worlds'
 
 const emit = defineEmits<{ enter: [world: World]; close: [] }>()
-const props = defineProps<{ ready: boolean }>()
+const props = defineProps<{ ready: boolean; characters: Character[]; active: Character }>()
 const importing = ref(false)
 const selected = shallowRef<World>()
 const worlds = shallowRef<World[]>([])
@@ -152,6 +154,9 @@ onUnmounted(() => {
   <WorldTools v-else-if="selected" :world="selected" @close="close()" />
   <div v-else class="shelf browser-menu" ref="page" tabindex="-1" @keydown.esc="emit('close')">
     <h2>{{ t('menu.choose') }}</h2>
+    <small class="current-character">{{
+      t('menu.activeCharacter', { name: active.name, code: active.fingerprint })
+    }}</small>
     <input
       type="search"
       :aria-label="t('menu.search')"
@@ -181,6 +186,11 @@ onUnmounted(() => {
                 t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed })
               }}</small>
               <small>{{ t(world.folder ? 'menu.readonly' : 'menu.site') }}</small>
+              <LastCharacter
+                :destination="{ world: world.id }"
+                :characters="characters"
+                :active="active"
+              />
               <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small>
             </span>
           </button>
@@ -337,6 +347,13 @@ fieldset {
   margin: calc(6 * var(--unit)) 0;
   font-size: calc(9 * var(--unit));
   font-weight: 400;
+}
+.shelf.browser-menu .current-character {
+  margin: 0 auto calc(5 * var(--unit));
+  max-width: 94%;
+  overflow-wrap: anywhere;
+  font-size: calc(8 * var(--unit));
+  color: #fff;
 }
 .shelf.browser-menu input[type='search'] {
   width: var(--menu-width);

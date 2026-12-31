@@ -12,6 +12,8 @@ import {
   defineAsyncComponent,
 } from 'vue'
 import IdentityPanel from './identity/IdentityPanel.vue'
+import LastCharacter from './identity/LastCharacter.vue'
+import { describe, type Character } from './identity/visits'
 import { loadIdentities } from './identity/vault'
 import WorldSession from './WorldSession.vue'
 import type { World } from './worlds'
@@ -26,7 +28,7 @@ import type { ActionInput } from './input'
 import { useBoot } from './boot'
 import { probe } from './probe'
 const vFocus = { mounted: (el: HTMLElement) => el.focus() }
-const world = shallowRef<World>()
+const world = shallowRef<{ save: World; character: Character }>()
 const session = shallowRef<InstanceType<typeof WorldSession>>()
 const { waiting, switching, apply, blocked } = useOffline(async () =>
   session.value ? session.value.leave() : true,
@@ -42,7 +44,8 @@ function options(section?: typeof category.value) {
   screen.value = 'settings'
 }
 function enter(next: World) {
-  world.value = next
+  if (!active.value) return
+  world.value = { save: next, character: active.value }
   screen.value = 'home'
 }
 const notice = ref<Message>()
@@ -53,14 +56,26 @@ async function unavailable(key: Message['key']) {
   await nextTick()
   popup.value?.showModal()
 }
-const characters = ref(0)
+const characters = shallowRef<Character[]>([])
+const active = shallowRef<Character>()
+const loaded = ref(false)
+let request = 0
 async function refreshCharacters() {
-  try {
-    characters.value = (await loadIdentities()).list.length
-  } catch {
-    // The login screen also handles storage recovery.
-    characters.value = 0
-  }
+  const id = ++request
+  const result = await loadIdentities().catch(() => undefined)
+  if (request !== id) return
+  characters.value = result?.list.map(describe) ?? []
+  active.value = result?.active && describe(result.active)
+  loaded.value = true
+  if (!active.value && (screen.value === 'single' || screen.value === 'multi'))
+    screen.value = 'home'
+}
+function home() {
+  world.value = undefined
+  screen.value = 'home'
+  loaded.value = false
+  active.value = undefined
+  void refreshCharacters()
 }
 onMounted(() => {
   void refreshCharacters()
@@ -176,19 +191,16 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       v-if="world"
       :settings="settings"
       :using-pad="usingPad"
-      :world="world"
+      :world="world.save"
+      :character="world.character"
       @settings="updateSettings"
       @inspect="activate($event, 'inspect')"
-      @leave="world = undefined"
+      @leave="home"
     />
     <SceneCanvas v-if="!world" />
     <main v-if="!world" :inert="panelActive || switching">
       <section>
-        <IdentityPanel
-          v-if="screen === 'identity'"
-          @count="characters = $event"
-          @close="screen = 'home'"
-        />
+        <IdentityPanel v-if="screen === 'identity'" @close="home" />
         <SettingsPanel
           v-else-if="screen === 'settings'"
           :initial="category"
@@ -198,13 +210,15 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
           @inspect="activate($event, 'inspect')"
         />
         <WorldMenu
-          v-else-if="screen === 'single'"
+          v-else-if="screen === 'single' && active"
+          :characters="characters"
+          :active="active"
           @enter="enter"
           @close="screen = 'home'"
           :ready="state === 'ready' && !panelActive"
         />
         <div
-          v-else-if="screen === 'multi'"
+          v-else-if="screen === 'multi' && active"
           class="shelf browser-menu"
           tabindex="-1"
           v-focus
@@ -212,6 +226,10 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         >
           <h2>{{ t('menu.multi') }}</h2>
           <div class="entries">
+            <p class="current-character">
+              {{ t('menu.activeCharacter', { name: active.name, code: active.fingerprint }) }}
+            </p>
+            <LastCharacter destination="multiplayer" :characters="characters" :active="active" />
             <p>{{ t('menu.unavailable') }}</p>
           </div>
           <div class="menu-buttons">
@@ -243,15 +261,30 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
               {{ t('app.update') }}
             </button>
             <small v-if="waiting && blocked" role="alert">{{ t('app.busy') }}</small>
-            <button @click="screen = 'single'">{{ t('menu.local') }}</button>
-            <button @click="screen = 'multi'">{{ t('menu.multi') }}</button>
+            <button
+              :disabled="!active"
+              :title="!active ? t('menu.needCharacter') : undefined"
+              @click="screen = 'single'"
+            >
+              {{ t('menu.local') }}
+            </button>
+            <button
+              :disabled="!active"
+              :title="!active ? t('menu.needCharacter') : undefined"
+              @click="screen = 'multi'"
+            >
+              {{ t('menu.multi') }}
+            </button>
             <button
               class="identity-link"
-              :aria-label="characters ? t('identity.manage', { count: characters }) : undefined"
+              :disabled="!loaded"
+              :aria-label="
+                characters.length ? t('identity.manage', { count: characters.length }) : undefined
+              "
               @click="screen = 'identity'"
             >
-              {{ t(characters ? 'identity.title' : 'identity.login') }}
-              <span v-if="characters" aria-hidden="true">{{ characters }}</span>
+              {{ t(characters.length ? 'identity.title' : 'identity.login') }}
+              <span v-if="characters.length" aria-hidden="true">{{ characters.length }}</span>
             </button>
             <div class="shortcuts">
               <button

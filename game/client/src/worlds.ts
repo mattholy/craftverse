@@ -12,6 +12,7 @@ import {
   read,
 } from './storage'
 import { catalog } from './catalog'
+import { forgetVisit } from './identity/visits'
 import { setTrail } from './ui/worldTrail'
 export interface World {
   id: string
@@ -215,6 +216,7 @@ export async function removeWorld(world: World, revision?: number) {
     if (save.revision !== revision) throw new Error('cv:worldChanged')
     let incomplete = !(await deleteSave(dir, world))
     try {
+      forgetVisit({ world: world.id })
       setTrail(world.id, false)
     } catch {
       incomplete = true

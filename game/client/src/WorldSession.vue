@@ -21,12 +21,18 @@ import { type PersonalItems, restore } from './checkpoint'
 import { digest } from './storage'
 import { persist } from './quota'
 import { Saves } from './saves'
+import { rememberVisit, type Character } from './identity/visits'
 import { loadIdentities } from './identity/vault'
 import { assertLocation, occupy, readWorld, type World } from './worlds'
 import type { Scene, Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 
-const props = defineProps<{ world: World; settings: Settings; usingPad: boolean }>()
+const props = defineProps<{
+  world: World
+  character: Character
+  settings: Settings
+  usingPad: boolean
+}>()
 const emit = defineEmits<{ leave: []; inspect: [event: MouseEvent]; settings: [value: Settings] }>()
 let theme = selectedTheme(props.settings.theme)
 let ui: ReturnType<typeof createUi>
@@ -575,7 +581,13 @@ async function load() {
     if (props.world.folder) throw new Error('cv:worldRead')
     await assertLocation(props.world)
     const storage = await readWorld(props.world)
-    const player = 'player/' + ((await loadIdentities()).active?.publicKey ?? 'local')
+    const active = await loadIdentities().then(
+      ({ active }) => active,
+      () => undefined,
+    )
+    if (!active || active.publicKey !== props.character.publicKey)
+      throw new Error('cv:characterRequired')
+    const player = 'player/' + active.publicKey
     signal.throwIfAborted()
     stage.value = 'spawn'
     const next = await gpu.open_play(canvas.value!)
@@ -663,6 +675,7 @@ async function load() {
     else resume()
     window.addEventListener('resize', draw, { signal })
     draw()
+    if (!error.value) rememberVisit({ world: props.world.id }, props.character)
   } catch (e) {
     fail(e)
   }

@@ -439,6 +439,8 @@ test('character deletion checks the selected revision and updates the active cha
   await click(page, '确认删除')
   await expect(page.getByText(/还没有角色/)).toBeVisible()
   await click(page, '返回')
+  await expect(page.getByRole('button', { name: '单人游戏' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '多人游戏' })).toBeDisabled()
   await page.reload()
   await click(page, '登录')
   await expect(page.getByText(/还没有角色/)).toBeVisible()

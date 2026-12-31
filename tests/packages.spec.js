@@ -59,7 +59,7 @@ async function saved(page, name) {
       return {
         lock: JSON.parse(lock),
         recipe: JSON.parse(recipe),
-        player: await read('player/local'),
+        player: await read(Object.keys(records).find((k) => k.startsWith('player/'))),
         region: await read(Object.keys(records).find((k) => k.startsWith('surface/'))),
       }
     }

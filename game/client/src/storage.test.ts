@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest'
-import { fileName, manifest, empty, commit, openSave, readRecord } from './storage'
+import { fileName, manifest, empty, commit, openSave, readRecord, parseSave } from './storage'
 const world = {
   id: crypto.randomUUID(),
   name: 'Test',
@@ -95,4 +95,18 @@ it('migrates v1 on first successful save and restores a verified point as a new 
   await save('five')
   expect((await history(dir, world, await openSave(dir, world))).length).toBe(retention)
   expect([...files.keys()].filter((n) => n.includes('.rev-'))).toHaveLength(retention)
+})
+
+it('requires a character key for every personal record', () => {
+  const read = (key: string) =>
+    parseSave(
+      manifest(world, {
+        revision: 1,
+        recipe: 'recipe',
+        records: { [key]: 'a'.repeat(64) },
+      }),
+      world,
+    )
+  expect(() => read('player/local')).toThrow('cv:worldRead')
+  expect(() => read('player/' + 'A'.repeat(43))).not.toThrow()
 })

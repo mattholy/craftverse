@@ -27,7 +27,7 @@ it('keeps newer edits to the same region and retries only changed records', asyn
   )
   const saves = new Saves(
     host,
-    'player/local',
+    'player/' + 'A'.repeat(43),
     () => ({ yaw: 0, pitch: 0, slots: [], selected: 1 }),
     {
       world: { id: 'id', name: 'A', seed: '42', mode: 'creative', night: false },

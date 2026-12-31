@@ -12,14 +12,20 @@ export async function header(page, name) {
     throw new Error()
   }, name)
 }
+export function playerKey(world) {
+  const keys = Object.keys(world.save.records).filter((key) => key.startsWith('player/'))
+  expect(keys).toHaveLength(1)
+  return keys[0]
+}
 export async function localPlayer(page, world) {
-  return page.evaluate(async ({ id, save }) => {
-    const dir = await navigator.storage.getDirectory()
-    const handle = await dir.getFileHandle(
-      'craftverse-' + id + '-' + save.records['player/local'] + '.dat',
-    )
-    return JSON.parse(await (await handle.getFile()).text())
-  }, world)
+  return page.evaluate(
+    async ({ id, hash }) => {
+      const dir = await navigator.storage.getDirectory()
+      const handle = await dir.getFileHandle('craftverse-' + id + '-' + hash + '.dat')
+      return JSON.parse(await (await handle.getFile()).text())
+    },
+    { id: world.id, hash: world.save.records[playerKey(world)] },
+  )
 }
 export async function publishRecords(page, workerUrl, world, changes) {
   const next = await page.evaluate(
@@ -60,7 +66,7 @@ export async function resumeAtSummit(page) {
   body.base = [-14856, 2574, -5032]
   player.body = JSON.stringify(body)
   await publishRecords(page, (await saving).url(), world, {
-    'player/local': JSON.stringify(player),
+    [playerKey(world)]: JSON.stringify(player),
   })
   await selectWorld(page)
   await page.getByText('进入', { exact: true }).click()

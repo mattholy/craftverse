@@ -202,6 +202,7 @@
     "input": "Missing render input",
     "cycle": "Render dependency cycle",
     "worldWrite": "Cannot write world files.",
+    "characterRequired": "The current character changed or is unavailable. Return to the title screen and select a character.",
     "worldRead": "Cannot open the world. Check folder permissions and the world file.",
     "worldChanged": "The save has changed. Return to the main menu and select the world again.",
     "occupied": "This world is open in another tab. Close it there and try again.",
@@ -231,6 +232,13 @@
     "corrupt": "Corrupt scene data"
   },
   "menu": {
+    "needCharacter": "Log in and select a character first.",
+    "activeCharacter": "Current character: {name} · {code}",
+    "character": "{name} · {code}",
+    "lastCharacter": "Last played as: {character}",
+    "lastOnline": "Last online character: {character}",
+    "removedCharacter": "No longer on this device · {code}",
+    "noVisit": "No history yet",
     "friends": "Friends",
     "options": "Options…",
     "quit": "Quit game",

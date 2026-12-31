@@ -18,7 +18,7 @@ import SkinPreview from './SkinPreview.vue'
 import { validSkin } from './skin'
 import ProfileCard from './ProfileCard.vue'
 import Portrait from './Portrait.vue'
-const emit = defineEmits<{ close: []; count: [value: number] }>()
+const emit = defineEmits<{ close: [] }>()
 const list = shallowRef<Identity[]>([])
 const active = shallowRef<Identity>()
 const titles = {
@@ -89,7 +89,6 @@ async function refresh() {
   const result = await loadIdentities()
   list.value = result.list
   active.value = result.active
-  emit('count', list.value.length)
 }
 onMounted(() => {
   root.value?.focus()
