@@ -7,7 +7,7 @@ export interface Revision {
 }
 export const empty = (): Revision => ({ revision: 0, recipe: '', records: {} })
 export const fileName = (id: string) => 'craftverse-' + id + '.json'
-const recordName = (id: string, hash: string) => 'craftverse-' + id + '-' + hash + '.dat'
+export const recordName = (id: string, hash: string) => 'craftverse-' + id + '-' + hash + '.dat'
 const maxBytes = 16 * 1024 * 1024
 
 export function manifest({ id, name, seed, mode, night, peak }: World, save?: Revision) {
@@ -25,7 +25,7 @@ export async function read(dir: FileSystemDirectoryHandle, name: string) {
   return file.text()
 }
 
-async function write(dir: FileSystemDirectoryHandle, name: string, text: string) {
+export async function write(dir: FileSystemDirectoryHandle, name: string, text: string) {
   if (new Blob([text]).size > maxBytes) throw new Error()
   const stream = await (await dir.getFileHandle(name, { create: true })).createWritable()
   try {
@@ -91,12 +91,11 @@ export async function commit({ dir, world, base, recipe, changes }: Batch) {
     if (current.revision !== base.revision || (current.revision && current.recipe !== recipe))
       throw new Error()
     const records = { ...current.records }
-    const retired = new Set<string>()
+
     for (const [key, value] of Object.entries(changes)) {
       const hash = await digest(JSON.stringify([id, key, value]))
       if (hash === records[key]) continue
-      const old = records[key]
-      if (old) retired.add(old)
+
       await write(dir, recordName(id, hash), value)
       await readRecord(dir, id, key, hash)
       records[key] = hash
@@ -104,8 +103,26 @@ export async function commit({ dir, world, base, recipe, changes }: Batch) {
     const next = { revision: base.revision + 1, recipe, records }
     const header = manifest(world, next)
     parseSave(header, world)
-    await write(dir, fileName(id), header)
-    for (const hash of retired) await dir.removeEntry(recordName(id, hash)).catch(() => {})
+    await publishRevision(dir, world, current, header)
     return next
   })
+}
+
+// The head is replaced only by close() on a separate writable stream. Never
+// promote a staged candidate during startup, even if all its records exist.
+export async function publishRevision(
+  dir: FileSystemDirectoryHandle,
+  world: World,
+  current: Revision,
+  header: string,
+) {
+  const head = fileName(world.id)
+  const pending = head + '.pending'
+  const previous = manifest(world, current.revision ? current : undefined)
+  await write(dir, head + '.previous', previous)
+  await write(dir, pending, header)
+  if ((await read(dir, pending)) !== header || (await read(dir, head)) !== previous)
+    throw new Error('cv:worldWrite')
+  await write(dir, head, header)
+  await dir.removeEntry(pending).catch(() => {})
 }
