@@ -39,7 +39,6 @@
       "id": "craftverse:grassland",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:leaves", 61],
         "ore": ["craftverse:rock", 11],
         "structure": "craftverse:vault"
       },
@@ -66,7 +65,6 @@
       "vegetation": "craftverse:sunbloom",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -83,7 +81,6 @@
       "vegetation": "craftverse:birch",
       "paint": {
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -100,7 +97,6 @@
       "vegetation": "craftverse:tall_birch",
       "paint": {
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -117,7 +113,6 @@
       "vegetation": "craftverse:rose",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -134,7 +129,6 @@
       "vegetation": "craftverse:flowers",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -142,7 +136,6 @@
       "id": "craftverse:woodland",
       "paint": {
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 61],
         "ore": ["craftverse:slate", 11],
         "structure": "craftverse:vault"
       },
@@ -169,7 +162,6 @@
       "vegetation": "craftverse:dark_oak",
       "paint": {
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -186,7 +178,6 @@
       "vegetation": "craftverse:mixed",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -204,7 +195,6 @@
       "paint": {
         "steep": ["craftverse:rock", 74],
         "top": "craftverse:calcite",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:rock", 19]
       }
     },
@@ -213,7 +203,6 @@
       "paint": {
         "steep": ["craftverse:rock", 76],
         "top": "craftverse:snow",
-        "plant": ["craftverse:leaves", 61],
         "ore": ["craftverse:brick", 11],
         "structure": "craftverse:vault"
       },
@@ -256,7 +245,6 @@
       "paint": {
         "steep": ["craftverse:rock", 76],
         "top": "craftverse:snow",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -274,7 +262,6 @@
       "paint": {
         "steep": ["craftverse:rock", 74],
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -291,7 +278,6 @@
       "vegetation": "craftverse:tall_pine",
       "paint": {
         "top": "craftverse:podzol",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -308,7 +294,6 @@
       "vegetation": "craftverse:fir",
       "paint": {
         "top": "craftverse:podzol",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -353,7 +338,6 @@
       "paint": {
         "steep": ["craftverse:rock", 74],
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -370,7 +354,6 @@
       "paint": {
         "steep": ["craftverse:rock", 74],
         "top": "craftverse:grass",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -387,7 +370,6 @@
       "paint": {
         "steep": ["craftverse:rock", 90],
         "top": "craftverse:snow",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -446,7 +428,6 @@
       "id": "craftverse:dunes",
       "paint": {
         "top": "craftverse:sand",
-        "plant": ["craftverse:cedar", 61],
         "ore": ["craftverse:rock", 11],
         "structure": "craftverse:vault"
       },
@@ -508,7 +489,6 @@
       "vegetation": "craftverse:acacia",
       "paint": {
         "top": "craftverse:red_sandstone",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:rock", 9]
       }
     },
@@ -525,7 +505,6 @@
       "vegetation": "craftverse:acacia",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -542,7 +521,6 @@
       "vegetation": "craftverse:baobab",
       "paint": {
         "top": "craftverse:podzol",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -559,7 +537,6 @@
       "vegetation": "craftverse:thorn",
       "paint": {
         "top": "craftverse:podzol",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -576,7 +553,6 @@
       "vegetation": "craftverse:palm",
       "paint": {
         "top": "craftverse:soil",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -593,7 +569,6 @@
       "vegetation": "craftverse:cane",
       "paint": {
         "top": "craftverse:moss_block",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -610,7 +585,6 @@
       "vegetation": "craftverse:palm",
       "paint": {
         "top": "craftverse:grass",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -671,7 +645,6 @@
       "vegetation": "craftverse:reeds",
       "paint": {
         "top": "craftverse:moss_block",
-        "plant": ["craftverse:leaves", 43],
         "ore": ["craftverse:slate", 19]
       }
     },
@@ -711,7 +684,6 @@
       "vegetation": "craftverse:mangrove",
       "paint": {
         "top": "craftverse:moss_block",
-        "plant": ["craftverse:cedar", 59],
         "ore": ["craftverse:slate", 19]
       }
     },

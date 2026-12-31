@@ -82,101 +82,54 @@ impl Play {
 
         let sampler = self.sampler();
         let mut out = Vec::new();
-        // Share corner samples across the grid. Only the nearest grid point
-        // represents a peak, so a whole kilometre-wide cell cannot become a mesa.
-        let sample = |a: i64, b: i64, step: i64| {
-            let [u, v] = if self.instance == self.start_id && step >= 64 {
-                self.generator
-                    .summit_in([a - step / 2, b - step / 2], step)
-                    .unwrap_or([a, b])
-            } else {
-                [a, b]
-            };
-            self.column_data(sampler.as_ref(), u, v)
+        // Sample one real column per footprint. Every cap is horizontal and
+        // the walls have integer coordinates even across different LODs.
+        let divisions = match detail {
+            4 if c.side <= 32 => 8,
+            4 | 3 => 4,
+            _ => 2,
         };
-        // Spend the extra samples on silhouettes with steep elevation changes.
-        // Reuse the first pass at even vertices, including peak samples.
-        let mut grid = [[[0; 7]; 5]; 5];
-        let mut min = i32::MAX;
-        let mut max = i32::MIN;
-        for i in 0..=2 {
-            for j in 0..=2 {
-                let col = sample(x + i * span / 2, z + j * span / 2, span / 2);
-                if col[0] != i32::MIN {
-                    min = min.min(col[1]);
-                    max = max.max(col[1]);
-                }
-                grid[2 * i as usize][2 * j as usize] = col;
-            }
-        }
-        let refine = detail == 4
-            && ((2..=4).contains(&c.side)
-                || (c.side >= 8 && c.side <= 32 && max.saturating_sub(min) > span as i32 * 9 / 20));
-        let divisions = if refine { 4 } else { 2 };
         let step = span / divisions;
-        if refine {
-            for i in 0..=4 {
-                for j in 0..=4 {
-                    if i % 2 != 0 || j % 2 != 0 {
-                        grid[i as usize][j as usize] =
-                            self.column_data(sampler.as_ref(), x + i * step, z + j * step);
-                    }
-                }
-            }
-        }
+        let depth = (step * 4).clamp(32, 4096);
         for i in 0..divisions {
+            let mut last = None;
             for j in 0..divisions {
                 let (a, b) = (x + i * step, z + j * step);
-                let stride = if refine { 1 } else { 2 };
-                let (u, v) = (i as usize * stride, j as usize * stride);
-                let col = grid[u][v];
+                let center = [a + step / 2, b + step / 2];
+                let [u, v] = if self.instance == self.start_id {
+                    self.generator.summit_in([a, b], step).unwrap_or(center)
+                } else {
+                    center
+                };
+                let col = self.column_data(sampler.as_ref(), u, v);
                 if col[0] == i32::MIN {
+                    last = None;
                     continue;
                 }
-                let material = |s: [i32; 7]| {
-                    let s = if s[0] == i32::MIN { col } else { s };
-                    self.materials.entries[if s[1] > s[0] { s[6] } else { s[2] } as usize].render()
-                };
-                let corners = [
-                    col,
-                    grid[u + stride][v],
-                    grid[u][v + stride],
-                    grid[u + stride][v + stride],
-                ]
-                .map(material);
-                let [m0, m1, m2, m3] = corners.map(|m| m >> 24);
-                // Seven bits per texture index. Untiled packs retain their
-                // palette RGB instead. No render identifier enters a save.
-                let (code, payload) = if corners.iter().all(|m| m >> 24 > 0) {
-                    (m0 | m1 << 7 | m2 << 14, m3)
+                let top = i64::from(col[1]);
+                let material = self.materials.entries
+                    [if col[1] > col[0] { col[6] } else { col[2] } as usize]
+                    .render();
+                // Merge runs only when both the material and elevation match.
+                if let Some((h, m, start)) = last
+                    && (top, material) == (h, m)
+                {
+                    out.pop();
+                    cuboid(
+                        &mut out,
+                        [a, top - depth + 1, start],
+                        [step, depth, b + step - start],
+                        material,
+                    );
                 } else {
-                    (m0, corners[0] & 0xffffff)
-                };
-                let heights = [
-                    grid[u + stride][v],
-                    grid[u][v + stride],
-                    grid[u + stride][v + stride],
-                ]
-                .map(|s| {
-                    if s[0] == i32::MIN {
-                        col[1] as f32
-                    } else {
-                        s[1] as f32
-                    }
-                });
-                // Sloped tops with two view-facing skirts use the same nine
-                // floats as a quad. Packed RGB is exact in the f32 mantissa.
-                out.push([
-                    a as f32,
-                    col[1] as f32,
-                    b as f32,
-                    -8388608. - code as f32,
-                    heights[0],
-                    heights[1],
-                    heights[2],
-                    step as f32,
-                    payload as f32,
-                ]);
+                    cuboid(
+                        &mut out,
+                        [a, top - depth + 1, b],
+                        [step, depth, step],
+                        material,
+                    );
+                    last = Some((top, material, b));
+                }
             }
         }
         // Preserve the real silhouettes beyond the single-chunk ring. Select
@@ -224,11 +177,23 @@ pub(super) struct Horizon {
     pending: bool,
     front: i64,
     uploaded: usize,
+    bank: bool,
+    pages: usize,
+    staged: usize,
+    next_page: usize,
 }
 
 impl Horizon {
-    pub(super) fn keep(&self) -> bool {
-        self.front != 0
+    #[cfg(test)]
+    pub(super) fn settled(&self) -> bool {
+        !self.pending
+    }
+    pub(super) fn keep(&self, bank: bool, page: usize) -> bool {
+        page < if bank == self.bank {
+            self.pages
+        } else {
+            self.next_page
+        }
     }
     pub(super) fn edited(&mut self, pos: ChunkPos) {
         self.cache.retain(|c, _| !c.contains(pos));
@@ -242,6 +207,8 @@ impl Horizon {
     }
     fn prepare(&mut self, play: &Play, center: ChunkPos) {
         self.target = Some(center);
+        self.staged = 0;
+        self.next_page = 0;
         self.pending = true;
         let mut cells = plan(center, self.radius, self.detail, &play.window.journal);
         let mut previous = std::mem::take(&mut self.cache);
@@ -308,7 +275,8 @@ impl Horizon {
         // One generation at a time. A reversal cancels unstarted work. Keep
         // drawing the complete old mesh until the new generation fits a frame.
         if self.pending {
-            for _ in 0..72 {
+            // Cap expensive column sampling as well as upload traffic per frame.
+            for _ in 0..if self.detail == 4 { 40 } else { 72 } {
                 let Some(c) = self.queue.pop() else { break };
                 let data = play.proxy(c, self.detail);
                 self.bytes += data.len() * size_of::<Patch>();
@@ -334,23 +302,40 @@ impl Horizon {
                 if self.radius <= RANGE {
                     self.radius = 0;
                     self.front = 0;
+                    self.pages = 0;
                     self.uploaded = 0;
                     self.pending = false;
                 }
-            } else if self.queue.is_empty() && self.bytes <= bytes {
-                self.pending = false;
-                self.uploaded = self.bytes;
-                self.front = if self.bytes > 0 { self.radius } else { 0 };
-                if self.keep() {
-                    frame.upload.push((
-                        Key::Horizon,
-                        self.cache.values().flatten().copied().collect(),
-                    ));
+            } else if self.queue.is_empty() {
+                // Stream pages to the inactive bank. A frame can never expose
+                // half a terrain rebuild, even after reversing direction.
+                let capacity = bytes / size_of::<Patch>();
+                if self.staged < self.bytes && capacity > 0 {
+                    let page: Vec<_> = self
+                        .cache
+                        .values()
+                        .flatten()
+                        .skip(self.staged / size_of::<Patch>())
+                        .take(capacity)
+                        .copied()
+                        .collect();
+                    self.staged += page.len() * size_of::<Patch>();
+                    frame
+                        .upload
+                        .push((Key::Horizon(!self.bank, self.next_page), page));
+                    self.next_page += 1;
+                }
+                if self.staged == self.bytes {
+                    self.bank = !self.bank;
+                    self.pages = std::mem::take(&mut self.next_page);
+                    self.pending = false;
+                    self.uploaded = self.bytes;
+                    self.front = if self.pages > 0 { self.radius } else { 0 };
                 }
             }
         }
-        if self.keep() {
-            frame.draw.push(Key::Horizon);
+        for page in 0..self.pages {
+            frame.draw.push(Key::Horizon(self.bank, page));
         }
     }
 }
@@ -358,7 +343,7 @@ impl Horizon {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn set_budget(&mut self, kib: u32) -> bool {
-        if !matches!(kib, 64 | 192 | 768) {
+        if !matches!(kib, 64 | 192 | 768 | 8192) {
             return false;
         }
         self.horizon_budget = kib as usize * 1024;
@@ -392,7 +377,7 @@ impl Play {
 mod tests {
     use super::*;
     #[test]
-    fn adjacent_slopes_share_edge_heights_and_respect_budget() {
+    fn stepped_columns_cover_the_footprint_and_respect_budget() {
         let mut p = Play::new(42, true);
         let cell = Cell {
             x: -100,
@@ -400,20 +385,21 @@ mod tests {
             side: 4,
         };
         let a = p.proxy(cell, 4);
-        let b = p.proxy(
-            Cell {
-                x: cell.x + 4,
-                ..cell
-            },
-            4,
-        );
-        for i in 0..4 {
-            assert_eq!([a[12 + i][4], a[12 + i][6]], [b[i][1], b[i][5]]);
+        let mut area = 0;
+        for q in &a {
+            assert!(q[3] < 0.);
+            if q[8] < 32. {
+                continue;
+            }
+            assert_eq!(q[7], 8.);
+            assert_eq!(q[1].fract(), 0.);
+            area += q[7] as i64 * ((-q[3] as i64 - 1) / 128 + 1);
         }
+        assert_eq!(area, (cell.side * SIDE).pow(2));
         let mut h = Horizon::default();
         for radius in [256, 4096] {
             p.set_distance(radius);
-            for _ in 0..128 {
+            for _ in 0..240 {
                 h.advance(&p, p.home, UPLOAD, &mut Frame::default());
                 if !h.pending {
                     break;
@@ -424,7 +410,7 @@ mod tests {
             assert!(
                 h.cache
                     .iter()
-                    .any(|(k, v)| k.side >= 4 && v.iter().any(|q| q[3] > -8388608. && q[3] < 0.))
+                    .any(|(k, v)| k.side >= 4 && v.iter().any(|q| q[3] < 0. && q[8] < 32.))
             );
         }
     }
@@ -463,7 +449,7 @@ mod tests {
                 (x + (fraction * dx) as i64).div_euclid(SIDE),
                 (z + (fraction * dz) as i64).div_euclid(SIDE),
             );
-            for _ in 0..100 {
+            for _ in 0..240 {
                 h.advance(&p, center, UPLOAD, &mut Frame::default());
                 if !h.pending {
                     break;
@@ -478,8 +464,7 @@ mod tests {
                 "fraction={fraction} cell={cell:?} y={:?}",
                 mesh.iter().map(|q| q[1]).collect::<Vec<_>>()
             );
-            assert!(mesh.iter().any(|q| q[1] == target.height as f32
-                || (q[3] <= -8388608. && q[4..=6].contains(&(target.height as f32)))));
+            assert!(mesh.iter().any(|q| q[1] == target.height as f32));
             assert!(!p.loaded.contains(&end));
         }
         p.actor.body = p.game.actor.body(Block([u, target.height + 1, v])).unwrap();

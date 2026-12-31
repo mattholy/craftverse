@@ -26,7 +26,7 @@ use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
 fn vertex_count(key: Key) -> u32 {
     match key {
-        Key::Far(_) | Key::Horizon => 18,
+        Key::Far(_) | Key::Horizon(..) => 18,
         Key::Near(_) | Key::Dynamic => 6,
     }
 }

@@ -339,7 +339,7 @@ impl Play {
             light: Default::default(),
             landscape: Default::default(),
             distance: 0,
-            horizon_budget: 768 * 1024,
+            horizon_budget: 8192 * 1024,
             window: Default::default(),
             generator,
             bounds,

@@ -17,7 +17,7 @@ const RANGE: i64 = 10;
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Dynamic,
-    Horizon,
+    Horizon(bool, usize),
     Near(Section),
     Far(ChunkPos),
 }
@@ -79,7 +79,7 @@ impl Landscape {
     pub fn retained(&self, k: Key) -> bool {
         match k {
             Key::Dynamic => false,
-            Key::Horizon => self.horizon.keep(),
+            Key::Horizon(bank, page) => self.horizon.keep(bank, page),
             Key::Near(s) => self.planner.is_resident(s),
             Key::Far(p) => self.far.contains_key(&p),
         }
@@ -132,11 +132,11 @@ fn cuboid(out: &mut Vec<Patch>, [x, y, z]: [i64; 3], [w, h, d]: [i64; 3], materi
 // Bound the projected width of each sample, with an overlap at each switch.
 fn stride(px: f32, last: Option<i64>) -> i64 {
     match last {
-        Some(2) if px >= 73. => 2,
-        Some(4) if (38. ..95.).contains(&px) => 4,
-        Some(8) if px <= 52. => 8,
-        _ if px >= 86. => 2,
-        _ if px >= 45. => 4,
+        Some(2) if px >= 48. => 2,
+        Some(4) if (22. ..65.).contains(&px) => 4,
+        Some(8) if px <= 28. => 8,
+        _ if px >= 54. => 2,
+        _ if px >= 25. => 4,
         _ => 8,
     }
 }
@@ -705,10 +705,16 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
             );
         }
         let mut settled = false;
-        for n in 1..=100 {
+        let mut mesh = Vec::new();
+        for n in 1..=240 {
             let mut frame = Frame::default();
             horizon.advance(p, ChunkPos(pos.0 + 1024, pos.1), UPLOAD, &mut frame);
-            if let Some((_, mesh)) = frame.upload.iter().find(|(k, _)| *k == Key::Horizon) {
+            for (k, data) in frame.upload {
+                if matches!(k, Key::Horizon(..)) {
+                    mesh.extend(data);
+                }
+            }
+            if !mesh.is_empty() && horizon.settled() {
                 assert_eq!(
                     mesh.iter()
                         .any(|q| q[0] == x as f32 && q[1] == (y + 19) as f32 && q[2] == z as f32),
