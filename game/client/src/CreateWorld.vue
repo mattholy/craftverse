@@ -3,11 +3,18 @@ import { computed, onMounted, ref } from 'vue'
 import { failure, i18n, t, type Message } from './i18n'
 import { availableName, worldSeed } from './world-input'
 import { configureWorld, create, type World } from './worlds'
-import { choosePack, type PackDraft } from './worldEditor'
+import {
+  choosePack,
+  chooseVersion,
+  packChoices,
+  type PackChoice,
+  type PackDraft,
+} from './worldEditor'
 import {
   displayName,
   enabled,
   fields,
+  fieldSection,
   library,
   packKey,
   values,
@@ -43,19 +50,25 @@ const resolvedSeed = computed(() => props.original?.seed ?? worldSeed(seed.value
 
 // Only this draft is mutable until the world and its choices can be published together.
 const draft = ref<PackDraft>()
+const groups = ref<PackChoice[]>([])
 try {
   const entries = library()
+  groups.value = packChoices(entries, id)
   draft.value = { entries, initial: JSON.stringify(entries) }
 } catch {
   // Still allow world creation if the local UI library is unavailable.
 }
+// Revisions can be installed on either side of another resource. The editor
+// must show the same stacking order as the renderer and the pause menu.
+const choices = computed(() => {
+  const byEntry = new Map(groups.value.map((choice) => [choice.selected, choice]))
+  return (draft.value?.entries ?? []).flatMap((entry) => byEntry.get(entry) ?? [])
+})
 const tab = ref('base')
 const pages = computed(() =>
-  (draft.value?.entries ?? []).flatMap((entry) => {
+  choices.value.flatMap(({ selected: entry }) => {
     if (!enabled(entry, 'mods', id) && !enabled(entry, 'textures', id)) return []
-    const options = fields(entry.files).filter((field) =>
-      enabled(entry, field.target === 'bloom.intensity' ? 'textures' : 'mods', id),
-    )
+    const options = fields(entry.files).filter((field) => enabled(entry, fieldSection(field), id))
     return options.length ? [{ key: packKey(entry.files), entry, options }] : []
   }),
 )
@@ -68,6 +81,10 @@ const selected = computed(() => pages.value.find((p) => p.key === tab.value))
 
 function toggle(entry: Entry, kind: Section, event: Event) {
   choosePack(draft.value!.entries, id, entry, kind, (event.target as HTMLInputElement).checked)
+  error.value = undefined
+}
+function switchVersion(choice: PackChoice, version: string) {
+  chooseVersion(draft.value!.entries, id, choice, version)
   error.value = undefined
 }
 function adjust(entry: Entry, key: string, event: Event) {
@@ -198,10 +215,11 @@ onMounted(() => form.value?.focus())
         <template v-else-if="tab === 'packages'">
           <WorldChoices
             v-if="draft"
-            :entries="draft.entries"
+            :choices="choices"
             :world="id"
             :busy="busy"
             @toggle="toggle"
+            @version="switchVersion"
           />
           <p v-else role="alert">{{ t('packs.storage') }}</p>
         </template>

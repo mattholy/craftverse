@@ -1,5 +1,6 @@
 //! Slot directories are published only after the host validates the selection
 //! and reopens its checkpoint. The running world is never inferred from disk.
+mod lifecycle;
 use super::{Console, Result, packs::Packs, write};
 use crate::{
     checkpoint::{self, Store},
@@ -104,6 +105,34 @@ struct Slot {
     shaders: Vec<String>,
 }
 impl Slot {
+    fn pin(&mut self, packs: &Packs, library: &Library) -> Result<()> {
+        if let Some(profile) = self.profile.strip_prefix("mod-")
+            && !library.profiles.contains_key(&self.profile)
+        {
+            self.profile = format!("mod-{}", packs.pin("mod", profile)?);
+        }
+        for (kind, keys) in [
+            ("mod", &mut self.mods),
+            ("resource", &mut self.resources),
+            ("shader", &mut self.shaders),
+        ] {
+            for key in keys {
+                *key = packs.pin(kind, key)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn uses(&self, kind: &str, key: &str) -> bool {
+        match kind {
+            "mod" => {
+                self.profile.strip_prefix("mod-") == Some(key) || self.mods.iter().any(|m| m == key)
+            }
+            "shader" => self.shaders.iter().any(|s| s == key),
+            _ => self.resources.iter().any(|r| r == key),
+        }
+    }
+
     fn info(&self) -> Value {
         let mut value = json!(self);
         value.as_object_mut().unwrap().remove("alternate");
@@ -155,6 +184,7 @@ pub struct Game {
     seed: u64,
     library: Library,
     packs: Packs,
+    lifecycle: lifecycle::Events,
     slots: BTreeMap<String, Slot>,
     pub(super) running: Option<Running>,
     pub(super) console: Arc<Console>,
@@ -195,6 +225,15 @@ impl Game {
             slots.insert(id, slot);
         }
         let packs = Packs::open(&root, &library)?;
+        // Pin older single-version slots before allowing additional installs.
+        // Merely opening a server never dispatches package lifecycle events.
+        for slot in slots.values_mut() {
+            let old = slot.info();
+            slot.pin(&packs, &library).ok()?;
+            if old != slot.info() {
+                slot.save(&dir.join(&slot.id)).ok()?;
+            }
+        }
         let console = Console::open(&root)?;
         console.record("starting", "");
         console.record("idle", "");
@@ -206,6 +245,7 @@ impl Game {
             seed,
             library,
             packs,
+            lifecycle: lifecycle::Events::default(),
             slots,
             running: None,
             console,
@@ -216,6 +256,16 @@ impl Game {
     }
     fn slot(&self, id: &str) -> Result<&Slot> {
         self.slots.get(id).ok_or("missing")
+    }
+    // Called only after the durable slot publication (including any staged
+    // checkpoint or live palette switch) has succeeded.
+    fn publish(&mut self, id: &str, next: Option<Slot>) {
+        let previous = match next {
+            Some(slot) => self.slots.insert(id.into(), slot),
+            None => self.slots.remove(id),
+        };
+        self.lifecycle
+            .committed(id, &self.packs, previous.as_ref(), self.slots.get(id));
     }
     fn validate_slot(&self, slot: &Slot) -> Result<()> {
         let name = slot.name.to_lowercase();
@@ -271,13 +321,16 @@ impl Game {
             .profiles(&self.library, slot.map(|s| s.profile.as_str()));
         status["mods"] = self.packs.mods();
         status["revisions"] = self.packs.revisions();
+        status["externalKeys"] = self.packs.external_keys();
+        status["lifecycle"] = self.lifecycle.snapshot();
         status["shaders"] = self.packs.shaders();
         status["address"] = json!(self.address);
         status["persistent"] = json!(true);
         status["console"] = self.console.lines();
         let resources = self.packs.resources(&self.library).map(|resource| {
             let id = resource.id.as_str();
-            let enabled = slot.is_some_and(|s| s.resources.iter().any(|k| k == id));
+            let key = self.packs.resource_key(resource);
+            let enabled = slot.is_some_and(|s| s.uses("resource", &key));
             let compatible = self.running.as_ref().is_some_and(|r| Self::compatible(resource, &r.palette));
             json!({"id": id, "version": resource.version, "enabled": enabled, "compatible": compatible})
         });
@@ -292,11 +345,7 @@ impl Game {
     fn palette(&self, slot: &Slot, base: &Palette) -> Result<Palette> {
         let mut layers = BTreeMap::new();
         for id in &slot.resources {
-            let resource = self
-                .packs
-                .resources(&self.library)
-                .find(|r| r.id.as_str() == id)
-                .ok_or("missing")?;
+            let resource = self.packs.resource(&self.library, id).ok_or("missing")?;
             if !Self::compatible(resource, base) {
                 return Err("packageInvalid");
             }
@@ -362,13 +411,7 @@ impl Game {
     pub fn change_package(&mut self, args: &Value) -> Result<()> {
         self.packs
             .change(&self.root, &self.library, args, |kind, key| {
-                self.slots.values().any(|slot| match kind {
-                    "mod" => {
-                        slot.profile == format!("mod-{key}") || slot.mods.iter().any(|m| m == key)
-                    }
-                    "shader" => slot.shaders.iter().any(|s| s == key),
-                    _ => slot.resources.iter().any(|r| r == key),
-                })
+                self.slots.values().any(|slot| slot.uses(kind, key))
             })?;
         self.console.record(
             if args.get("files").is_some() {
@@ -412,7 +455,7 @@ impl Game {
             getrandom::u64().map_err(|_| "failed")?,
             getrandom::u64().map_err(|_| "failed")?
         );
-        let slot = Slot {
+        let mut slot = Slot {
             alternate: false,
             number: (1..=LIMIT)
                 .find(|n| self.slots.values().all(|s| s.number != *n))
@@ -426,6 +469,7 @@ impl Game {
             resources: ids("resources")?,
             shaders: ids("shaders")?,
         };
+        slot.pin(&self.packs, &self.library)?;
         self.validate_slot(&slot)?;
         let mut fresh = self.prepare(&slot)?;
         let staging = self.folder(&format!(".new-{id}"));
@@ -446,7 +490,7 @@ impl Game {
         }
         self.console
             .record(if import { "import" } else { "create" }, &slot.name);
-        self.slots.insert(id.clone(), slot);
+        self.publish(&id, Some(slot));
         Ok(id)
     }
     pub fn delete(&mut self, id: &str) -> Result<()> {
@@ -457,7 +501,7 @@ impl Game {
         let removed = self.folder(&format!(".deleted-{id}"));
         fs::rename(self.folder(id), &removed).map_err(|_| "storage")?;
         self.console.record("delete", &slot.name);
-        self.slots.remove(id);
+        self.publish(id, None);
         if fs::remove_dir_all(removed).is_err() {
             self.console.record("failed", "storage");
         }
@@ -495,6 +539,7 @@ impl Game {
             shaders: edit.shaders,
             ..old.clone()
         };
+        next.pin(&self.packs, &self.library)?;
         self.validate_slot(&next)?;
         let dir = self.folder(id);
         let visuals_changed = next.resources != old.resources || next.shaders != old.shaders;
@@ -521,7 +566,7 @@ impl Game {
             next.save(&dir)?;
         }
         self.console.record("edit", &next.name);
-        self.slots.insert(id.into(), next);
+        self.publish(id, Some(next));
         Ok(())
     }
     pub fn activate(&mut self, id: &str, restart: bool) -> Result<()> {
@@ -595,22 +640,23 @@ impl Game {
     pub fn resource(&mut self, id: &str, enabled: bool) -> Result<()> {
         let r = self.running.as_ref().ok_or("noWorld")?;
         let mut slot = self.slots[&r.id].clone();
+        let key = self.packs.pin("resource", id)?;
         if !self
             .packs
-            .resources(&self.library)
-            .any(|res| res.id.as_str() == id && Self::compatible(res, &r.palette))
+            .resource(&self.library, &key)
+            .is_some_and(|res| Self::compatible(res, &r.palette))
         {
             return Err("missing");
         }
-        if slot.resources.iter().any(|k| k == id) == enabled {
+        if slot.resources.contains(&key) == enabled {
             return Ok(());
         }
-        slot.resources.retain(|k| k != id);
+        slot.resources.retain(|k| k != &key);
         if enabled {
-            slot.resources.push(id.into());
+            slot.resources.push(key);
         }
         self.apply_resources(&slot)?;
-        self.slots.insert(slot.id.clone(), slot);
+        self.publish(&slot.id.clone(), Some(slot));
         self.console.record("resource", id);
         Ok(())
     }

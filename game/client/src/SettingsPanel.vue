@@ -31,6 +31,8 @@ import { applyLocale, keyName } from './i18n'
 import InputGlyph from './InputGlyph.vue'
 import { usePadIcons } from './padIcons'
 import PackManager from './PackManager.vue'
+import WorldContent from './WorldContent.vue'
+import type { Entry } from './ui/packs'
 import type { PackAction } from './packActions'
 import {
   distances,
@@ -60,6 +62,7 @@ const props = defineProps<{
   initial?: 'access' | 'language'
   horizon?: HorizonInfo
   actions?: PackAction[]
+  content?: { world: string; entries?: Entry[] }
 }>()
 const categories = ['video', 'input', 'interface', 'access', 'language'] as const
 const packCategories = ['mods', 'textures'] as const
@@ -67,7 +70,6 @@ type Category = (typeof categories)[number] | (typeof packCategories)[number]
 const emit = defineEmits<{
   change: [settings: Settings]
   close: []
-  packsChange: []
   inspect: [event: MouseEvent]
 }>()
 const section = ref<Category | undefined>(props.initial)
@@ -188,7 +190,7 @@ watch(
           {{ t(`settings.${group}`) }}
         </button>
         <button type="button" @click="emit('inspect', $event)">{{ t('app.diagnostics') }}</button>
-        <h3>{{ t('settings.management') }}</h3>
+        <h3>{{ t(content ? 'online.activePacks' : 'settings.management') }}</h3>
         <button
           type="button"
           v-for="group in packCategories"
@@ -406,17 +408,23 @@ watch(
         <label>{{ t('settings.guide') }}<input type="checkbox" v-model="draft.guide" /></label>
         <label
           >{{ t('settings.theme') }}
-          <select v-model="draft.theme">
+          <select v-model="draft.theme" :disabled="!!content">
             <option value="default">{{ t('settings.standard') }}</option>
             <option value="pine">{{ t('settings.pine') }}</option>
           </select>
         </label>
       </div>
-      <PackManager v-else :kind="section" @select="show" @change="emit('packsChange')" />
+      <WorldContent v-else-if="content" v-bind="content" :kind="section" />
+      <PackManager v-else :kind="section" @select="show" />
     </div>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">
-      <button v-if="!section" type="button" class="reset" @click="draft = copy(defaults)">
+      <button
+        v-if="!section"
+        type="button"
+        class="reset"
+        @click="draft = copy(content ? { ...defaults, theme: draft.theme } : defaults)"
+      >
         {{ t('settings.reset') }}
       </button>
       <button data-back type="submit">{{ t('settings.done') }}</button>

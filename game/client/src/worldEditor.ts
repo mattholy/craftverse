@@ -1,11 +1,14 @@
 import { validatePlayer } from './checkpoint'
+import { compareVersions } from '../../../shared/cvpack/manifest'
 import { openPlay, presentation } from './games'
 import url from './generated/gpu_bg.wasm?url'
 import { digest, readRecord, recordName, write, type Revision } from './storage'
 import { createUi } from './ui/host'
+import { notifyPackChanges, packChanges } from './ui/packLifecycle'
 import {
   activeContent,
   enabled,
+  hasSection,
   library,
   libraryKey,
   manifest,
@@ -21,6 +24,49 @@ export interface PackDraft {
   entries: Entry[]
 }
 
+export interface PackChoice {
+  id: string
+  versions: Entry[]
+  selected: Entry
+}
+
+const sections = ['mods', 'textures'] as const
+
+// Sort copies of the groups, never the library itself: installation order
+// determines resource priority. An existing world keeps its enabled version.
+export function packChoices(entries: Entry[], world: string): PackChoice[] {
+  const groups = new Map<string, Entry[]>()
+  for (const entry of entries) {
+    const { id } = manifest(entry.files)
+    const versions = groups.get(id) ?? []
+    versions.push(entry)
+    groups.set(id, versions)
+  }
+  return Array.from(groups, ([id, versions]) => {
+    versions.sort((a, b) => compareVersions(manifest(b.files).version, manifest(a.files).version))
+    const active = versions.find((entry) => sections.some((kind) => enabled(entry, kind, world)))
+    return { id, versions, selected: active ?? versions[0]! }
+  })
+}
+
+export function supportsSelection(current: Entry, target: Entry, world: string) {
+  return sections.every((kind) => !enabled(current, kind, world) || hasSection(target.files, kind))
+}
+
+export function chooseVersion(
+  entries: Entry[],
+  world: string,
+  choice: PackChoice,
+  version: string,
+) {
+  const next = choice.versions.find((entry) => manifest(entry.files).version === version)
+  if (!next || !supportsSelection(choice.selected, next, world)) return
+  // Snapshot both toggles before choosePack disables the previous version.
+  const active = sections.filter((kind) => enabled(choice.selected, kind, world))
+  for (const kind of active) choosePack(entries, world, next, kind, true)
+  choice.selected = next
+}
+
 export function choosePack(
   entries: Entry[],
   world: string,
@@ -32,6 +78,7 @@ export function choosePack(
   const key = packKey(current.files)
   const target = entries.find((e) => packKey(e.files) === key)
   if (!target) throw new Error('cv:worldChanged')
+  if (!hasSection(target.files, kind)) return
   if (active) {
     const shader = kind === 'textures' && target.files.source?.['resources/effects.json']
     for (const other of entries) {
@@ -70,7 +117,8 @@ export async function publishWithPacks(
   if (initial === next) return publish()
   return navigator.locks.request(libraryKey, async () => {
     const before = localStorage.getItem(libraryKey)
-    if (JSON.stringify(library()) !== initial) throw new Error('cv:worldChanged')
+    const current = library()
+    if (JSON.stringify(current) !== initial) throw new Error('cv:worldChanged')
     const { mods } = activeContent(world.id, entries)
     if (mods.length) {
       const host = await preview(world, save)
@@ -81,6 +129,7 @@ export async function publishWithPacks(
         host.free()
       }
     }
+    const changes = packChanges(world.id, current, entries)
     localStorage.setItem(libraryKey, next)
     try {
       await publish()
@@ -89,6 +138,7 @@ export async function publishWithPacks(
       else localStorage.setItem(libraryKey, before)
       throw error
     }
+    notifyPackChanges(changes)
   })
 }
 

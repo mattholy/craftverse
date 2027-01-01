@@ -167,6 +167,7 @@
     "packConsent": "Review each source before installing. Packages are saved in this browser. The connection retries when all requirements are met.",
     "mod": "Mod",
     "resource": "Resource pack",
+    "shaderPreferences": "Local shader preferences",
     "shader": "Shader pack",
     "digest": "View SHA-256 digest",
     "installed": "Installed and verified",
@@ -319,6 +320,11 @@
   "worldEditor": {
     "title": "World configuration",
     "basic": "General",
+    "version": "Version of {name}",
+    "unavailable": "Unavailable in this version",
+    "incompatible": "Disable unsupported content before switching versions.",
+    "readOnly": "Read only. Return to the main menu and choose Manage → World configuration to change active packs, versions or settings.",
+    "none": "No mods enabled in this world",
     "content": "Mods and resource packs"
   },
   "menu": {

@@ -5,6 +5,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { filesFor, packBytes } from './panel-fixtures.mjs'
 import { github, local, validSource } from '../shared/cvpack/source.ts'
 import {
+  activate,
   importedMods,
   modOptions,
   resolveMods,
@@ -15,6 +16,7 @@ import {
 // the exact selection or reorder the original package list.
 const pin = (id) => ({ id, version: '1', digest: id + '-digest' })
 const status = {
+  externalKeys: [],
   defaultProfile: 'default',
   profiles: [
     { id: 'bay', packages: [pin('base'), pin('bay')] },
@@ -40,6 +42,34 @@ assert.deepEqual(resolveMods(status, importedMods(status, pins)), {
 assert.equal(resolveMods(status, ['missing']), undefined)
 assert.equal(resolveMods(status, ['bay', 'bay']), undefined)
 assert.deepEqual(importedMods(status, [{ namespace: 'bay', digest: 'wrong' }]), [])
+
+const versions = ['1.0.0', '2.0.0']
+const release = (id, version) => ({ id, version, digest: id + '-' + version })
+const installed = {
+  ...status,
+  externalKeys: versions.flatMap((v) => ['tides@' + v, 'shore@' + v]),
+  mods: [...status.mods, ...versions.map((v) => release('tides', v))],
+  profiles: [
+    ...status.profiles,
+    ...versions.map((v) => ({ id: 'mod-shore@' + v, packages: [release('shore', v)] })),
+  ],
+}
+for (const v of versions) {
+  const addon = 'tides@' + v
+  const selection = { profile: 'mod-shore@' + v, mods: [addon] }
+  const keys = ['shore@' + v, addon]
+  assert.deepEqual(selectedMods(installed, selection), keys)
+  assert.deepEqual(resolveMods(installed, keys), selection)
+  assert.deepEqual(importedMods(installed, [{ namespace: 'tides', digest: 'tides-' + v }]), [addon])
+}
+assert.equal(resolveMods(installed, ['tides@1.0.0', 'tides@2.0.0']), undefined)
+assert.equal(resolveMods(installed, ['tides']), undefined)
+assert.deepEqual(activate('mods', ['tides@1.0.0', 'bay'], 'tides@2.0.0'), ['tides@2.0.0', 'bay'])
+assert.deepEqual(
+  activate('resources', ['base:resource:a', 'sky:resource:sun@1.0.0'], 'sky:resource:stars@2.0.0'),
+  ['base:resource:a', 'sky:resource:stars@2.0.0'],
+)
+assert.deepEqual(activate('shaders', ['glow@1.0.0'], 'mist@2.0.0'), ['mist@2.0.0'])
 
 const cwd = 'tests/fixtures/packs/bay'
 const inputFiles = Object.fromEntries(

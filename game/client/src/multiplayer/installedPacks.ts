@@ -199,15 +199,53 @@ async function verify(req: Requirement, files: Files): Promise<Installed> {
   return { kind: 'shader', effects }
 }
 
+async function hasLibrary(): Promise<boolean | undefined> {
+  // Older browsers cannot enumerate catalogs. Still allow direct lookups for
+  // required packages there, but skip the optional pre-join scan.
+  return (await indexedDB.databases?.())?.some((db) => db.name === 'craftverse-' + library)
+}
+
+// The join form can offer preferences without connecting to a server. Read
+// only an existing catalog, verify each shader and combine revisions by ID.
+export async function installedShaders(): Promise<string[]> {
+  if (!(await hasLibrary())) return []
+  const rows: [string, Blob][] = []
+  await catalog(library, 'readonly', (store) => {
+    const cursor = store.openCursor()
+    cursor.onsuccess = () => {
+      const row = cursor.result
+      if (!row) return
+      if (
+        typeof row.key === 'string' &&
+        row.value instanceof Blob &&
+        row.value.size <= 2 * maxBytes
+      )
+        rows.push([row.key, row.value])
+      row.continue()
+    }
+    return cursor
+  })
+  const ids = new Set<string>()
+  for (const [digest, blob] of rows) {
+    try {
+      const files = JSON.parse(await blob.text())
+      if (!files['effects.json']) continue
+      const { id, version } = JSON.parse(files['manifest.json'])
+      if (ids.has(id)) continue
+      await verify({ kind: 'shader', id, version, digest }, files)
+      ids.add(id)
+    } catch {
+      // One corrupt record must not obscure other installed shaders.
+    }
+  }
+  return [...ids].sort()
+}
+
 export async function loadInstalled(req: Requirement): Promise<Installed | undefined> {
   let blob: unknown
   try {
     // Looking up a missing requirement must not create a new database.
-    if (
-      indexedDB.databases &&
-      !(await indexedDB.databases()).some((db) => db.name === 'craftverse-' + library)
-    )
-      return
+    if ((await hasLibrary()) === false) return
     blob = await catalog(library, 'readonly', (store) => store.get(req.digest))
   } catch {
     throw storage()

@@ -28,7 +28,7 @@ import {
 } from './settings'
 import { failure, msg, t, keyName, type Message } from './i18n'
 import WorldContent from './WorldContent.vue'
-import { library, activeContent, type Files, type Entry } from './ui/packs'
+import { library, activeContent, type Entry } from './ui/packs'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
 import { createUi, type Recipe, type View } from './ui/host'
@@ -381,17 +381,10 @@ let extra: PackAction[] = []
 let pack: ReturnType<typeof presentation>
 const caption = ref<'wind' | 'place' | 'step'>()
 let hideCaption = 0
-function validateMods(mods: Files[]) {
-  return createUi(mods, pack, host?.portable_storage()).problem
-}
-function configureUi(settings = props.settings) {
-  let entries: Entry[] = []
-  try {
-    entries = library()
-  } catch {
-    /* An unavailable local library must not block a world. */
-  }
-  const { mods, themes, bloom } = activeContent(props.world.id, entries)
+// A running session keeps its own selection, even if another tab edits the library.
+const content = { world: props.world.id, entries: undefined as Entry[] | undefined }
+function configureUi(settings: Settings) {
+  const { mods, themes, bloom } = activeContent(content.world, content.entries ?? [])
   theme = selectedTheme(settings.theme, pack.theme, themes)
   if (theme.rejected.length) throw new Error('cv:uiInvalid')
   const next = createUi(mods, pack, host?.portable_storage())
@@ -879,6 +872,12 @@ async function load() {
     stage.value = 'world'
     void persist().then((ok) => (protectedStorage.value = ok))
     await occupy(props.world, signal)
+    try {
+      content.entries = library()
+    } catch {
+      // An unavailable library must not prevent the world from opening.
+      content.entries = undefined
+    }
     await assertLocation(props.world)
     const storage = await readWorld(props.world)
     const active = await loadIdentities().then(
@@ -1176,7 +1175,7 @@ onBeforeUnmount(() => {
       v-if="configuring"
       :settings="settings"
       :actions="extra"
-      @packs-change="configureUi()"
+      :content="content"
       :horizon="horizon"
       @change="applySettings"
       @inspect="emit('inspect', $event)"
@@ -1352,7 +1351,7 @@ onBeforeUnmount(() => {
           </option>
         </select></label
       >
-      <WorldContent :world="world.id" :validate="validateMods" @change="configureUi()" />
+      <WorldContent v-bind="content" />
       <small v-if="bloomProblem" role="status">{{ t(bloomProblem) }}</small>
       <small v-if="!protectedStorage">{{ t('play.temporary') }}</small>
     </div>

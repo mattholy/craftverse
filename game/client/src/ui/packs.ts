@@ -36,6 +36,9 @@ export function info(files: Files) {
   if (value) details.set(files.source, value)
   return value
 }
+export function fieldSection(field: Field): Section {
+  return field.target === 'bloom.intensity' ? 'textures' : 'mods'
+}
 export function fields(files: Files): Field[] {
   return configFields(files.source?.['ui/config.json'])
 }

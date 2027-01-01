@@ -9,17 +9,15 @@ import {
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import type { Status } from './panel'
-import { packOrder, modOptions, type VisualKind } from './worldPacks'
+import { activate, packKey, packOrder, modOptions, type VisualKind } from './worldPacks'
 import DefaultResource from './DefaultResource.vue'
 
 type Option = { value: string; label: string; disabledReason?: string }
-const { kind, status, selected, running, saving, confirmText } = defineProps<{
+const { kind, status, selected, running } = defineProps<{
   kind: VisualKind | 'mods'
   status: Status
   selected: string[]
   running: boolean
-  saving?: boolean
-  confirmText?: string
 }>()
 const emit = defineEmits<{ cancel: []; apply: [values: string[]] }>()
 const { t } = useI18n()
@@ -29,7 +27,7 @@ const options = computed<Option[]>(() => {
   if (kind === 'mods') return modOptions(status)
   return status[kind].map((pack) => ({
     label: pack.id + ' · ' + pack.version,
-    value: pack.id,
+    value: packKey(status, pack),
     disabledReason:
       running && 'compatible' in pack && !pack.compatible ? t('packages.incompatible') : undefined,
   }))
@@ -52,9 +50,7 @@ const columns = computed(() => {
 const lists = ref<HTMLElement>()
 async function toggle(value: string, active: boolean, index: number) {
   if (active) draft.value.splice(index, 1)
-  else if (kind === 'shaders') draft.value = [value]
-  else if (kind === 'resources') draft.value.unshift(value)
-  else draft.value.push(value)
+  else draft.value = activate(kind, draft.value, value)
   await nextTick()
   // The moved button no longer exists. Keep keyboard focus in the same
   // column until empty, then follow the selected item to its new column.
@@ -82,14 +78,13 @@ function move(index: number, delta: -1 | 1) {
     style="width: min(760px, 96vw); max-height: 94dvh; overflow: auto"
     :title="t('worlds.' + kind)"
     :mask-closable="false"
-    :closable="!saving"
-    :close-on-esc="!saving"
     @update:show="emit('cancel')"
   >
     <p v-if="kind !== 'mods'" class="hint">
       {{ t(kind === 'resources' ? 'worlds.order' : 'worlds.shaderHint') }}
     </p>
-    <div class="columns" ref="lists" :inert="!!saving">
+    <p class="hint">{{ t('transfer.versions') }}</p>
+    <div class="columns" ref="lists">
       <section
         v-for="column in columns"
         :key="column.key"
@@ -154,15 +149,12 @@ function move(index: number, delta: -1 | 1) {
     </div>
     <p v-if="running && kind !== 'mods'" class="detail">{{ t('packages.recheck') }}</p>
     <div class="row actions">
-      <NButton data-testid="pack-cancel" :disabled="saving" @click="emit('cancel')">{{
-        t('common.cancel')
-      }}</NButton>
+      <NButton data-testid="pack-cancel" @click="emit('cancel')">{{ t('common.cancel') }}</NButton>
       <NButton
         data-testid="pack-confirm"
         type="primary"
-        :loading="saving"
         @click="emit('apply', packOrder(kind, draft))"
-        >{{ confirmText ?? t('transfer.confirm') }}</NButton
+        >{{ t('transfer.confirm') }}</NButton
       >
     </div>
   </NModal>

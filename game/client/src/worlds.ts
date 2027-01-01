@@ -15,7 +15,8 @@ import {
 } from './storage'
 import { catalog } from './catalog'
 import { forgetVisit } from './identity/visits'
-import { forgetContent } from './ui/packs'
+import { forgetContent, manifest as packManifest, updateLibrary, type Entry } from './ui/packs'
+import { notifyPackChanges, packChanges } from './ui/packLifecycle'
 import { changeMode, publishWithPacks, type PackDraft } from './worldEditor'
 export interface World {
   id: string
@@ -149,7 +150,7 @@ export async function readWorld(world: World) {
 }
 
 // Web Locks releases the lease even when a tab disappears without pagehide.
-export function occupy(world: World, signal: AbortSignal) {
+export function occupy(world: Pick<World, 'id'>, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     navigator.locks
       .request('craftverse-play-' + world.id, { ifAvailable: true }, async (lock) => {
@@ -163,6 +164,30 @@ export function occupy(world: World, signal: AbortSignal) {
       .catch(reject)
   })
 }
+
+// Uninstall covers every version. Acquire affected worlds before the library,
+// in the same order as the editor, and recheck the confirmed selection.
+export async function uninstallPack(id: string, expected: Entry[]) {
+  const affected = [
+    ...new Set(expected.flatMap((e) => [...e.worlds, ...(e.textures ?? [])])),
+  ].sort()
+  const lease = new AbortController()
+  try {
+    for (const world of affected) await occupy({ id: world }, lease.signal)
+    const changes = affected.flatMap((world) => packChanges(world, expected, []))
+    const result = await updateLibrary((items) => {
+      const group = items.filter((e) => packManifest(e.files).id === id)
+      if (!group.length || JSON.stringify(group) !== JSON.stringify(expected))
+        throw new Error('cv:worldChanged')
+      items.splice(0, items.length, ...items.filter((e) => packManifest(e.files).id !== id))
+    })
+    notifyPackChanges(changes)
+    return result
+  } finally {
+    lease.abort()
+  }
+}
+
 export async function assertLocation(world: World) {
   const current = await catalog<World | undefined>('worlds', 'readonly', (s) => s.get(key(world)))
   if (current?.id !== world.id) throw new Error('cv:worldRead')

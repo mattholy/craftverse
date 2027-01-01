@@ -341,7 +341,7 @@ try {
     name: 'Coast',
     seed: '71',
     mode: 'creative',
-    profile: 'mod-coast',
+    profile: 'mod-coast@1.0.0',
     mods: [],
     resources: [],
   })
@@ -420,9 +420,16 @@ try {
   const change = async (resources) => {
     const previous = (await api('status')).worlds.find((w) => w.id === second.id)
     const { id, name, profile, mods } = previous
-    await api('edit', { id, previous, name, profile, mods, resources, shaders: ['glow'] })
+    expect(profile).toBe('mod-coast@1.0.0')
+    const shaders = ['glow@1.0.0']
+    await api('edit', { id, previous, name, profile, mods, resources, shaders })
+    expect((await api('status')).worlds.find((w) => w.id === id)).toMatchObject({
+      profile,
+      resources,
+      shaders,
+    })
   }
-  const layers = ['dusk:resource:paint', 'sunrise:resource:paint']
+  const layers = ['dusk:resource:paint@1.0.0', 'sunrise:resource:paint@1.0.0']
   await change(layers)
   for (const guest of [form, other.form]) {
     await expect(guest.locator('.requirements article')).toHaveCount(3)
@@ -436,6 +443,9 @@ try {
   expect(requests).toBe(0)
   await form.getByRole('button', { name: '检测连接' }).click()
   await expect(form.locator('.requirements article')).toHaveCount(3)
+  const glow = (guest) => guest.locator('[data-shader="glow"]').getByRole('slider')
+  await glow(form).fill('35')
+  await expect(glow(other.form)).toHaveValue('50')
   for (const guest of [form, other.form]) {
     await upload(guest.locator('[data-pack="sunrise:resource:paint"]'), top)
     await expect(guest.locator('[role="status"]')).toContainText('2')
@@ -444,26 +454,36 @@ try {
     await guest.locator('[data-pack="glow"] button').click()
   }
   await expect(form.getByRole('status')).toContainText('双向连通')
+  await form.locator('.shader-preferences summary').click()
+  await expect(glow(form)).toHaveValue('35')
+  await glow(form).fill('25')
   await joinServer(form)
+  const readOnlyBloom = async (guest) => {
+    await expect(
+      guest.locator(
+        '.active-packs input, .active-packs select, .active-packs button, .shader-preferences',
+      ),
+    ).toHaveCount(0)
+    await expect(guest.locator('.active-packs .bloom-strength')).toContainText(
+      guest === form ? '25%' : '50%',
+    )
+  }
   for (const guest of [form, other.form]) {
     await expect(guest.locator('.replica')).toHaveAttribute('data-scope', 'coast:world:inlet')
     await guest.locator('.active-packs summary').click()
     await expect(guest.locator('.layers span')).toHaveText([/sunrise/, /dusk/, /默认|Default/])
-    await expect(guest.getByRole('slider')).toHaveValue('50')
+    await readOnlyBloom(guest)
     const canvas = guest.locator('.replica canvas')
     await expect(canvas).toHaveAttribute('data-tiles', /^[1-9]/)
     expect(await canvas.evaluate((el) => el.getContext('webgl2').getError())).toBe(0)
   }
-  await form.getByRole('slider').fill('25')
-  await expect(other.form.getByRole('slider')).toHaveValue('50')
   await change([...layers].reverse())
   for (const guest of [form, other.form]) {
     await expect(guest.locator('.layers span')).toHaveText([/dusk/, /sunrise/, /默认|Default/])
     await guest.locator('.active-packs summary').click()
+    await readOnlyBloom(guest)
     await expect(guest.locator('li')).toHaveCount(2)
   }
-  await expect(form.getByRole('slider')).toHaveValue('25')
-  await expect(other.form.getByRole('slider')).toHaveValue('50')
   expect(requests).toBe(2)
   console.log(
     'Required local and GitHub cvpacks, explicit consent, live priority updates, independent bloom and cached rejoin OK',

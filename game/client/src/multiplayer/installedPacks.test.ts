@@ -7,6 +7,7 @@ import { pack } from '../../library'
 import { catalog } from '../catalog'
 import {
   installGithub,
+  installedShaders,
   installLocal,
   loadInstalled,
   validSource,
@@ -18,7 +19,7 @@ vi.mock('../catalog', () => ({ catalog: vi.fn() }))
 beforeEach(() => {
   vi.stubGlobal('indexedDB', {})
   records.clear()
-  vi.mocked(catalog).mockImplementation(async (_name, mode, run) => {
+  vi.mocked(catalog).mockImplementation(async (_name, _mode, run) => {
     const rows = records.entries()
     const cursor = {
       get result() {
@@ -39,7 +40,7 @@ beforeEach(() => {
         },
       },
     } as unknown as IDBObjectStore)
-    if (mode === 'readwrite') cursor.onsuccess()
+    cursor.onsuccess()
     return req.result
   })
 })
@@ -246,6 +247,27 @@ const manifest = JSON.stringify({
 })
 const bloom = { op: 'bloom', input: 'color', output: 'glow' }
 const effect = JSON.stringify({ passes: [bloom] }) + '\n'
+test('pre-join preferences list only verified local shaders, once per ID, without creating a library', async () => {
+  vi.stubGlobal('indexedDB', { databases: async () => [] })
+  vi.mocked(catalog).mockClear()
+  expect(await installedShaders()).toEqual([])
+  expect(catalog).not.toHaveBeenCalled()
+  vi.stubGlobal('indexedDB', { databases: async () => [{ name: 'craftverse-multiplayer-packs' }] })
+  const add = (id: string, version: string, effects: string, digest?: string) => {
+    const data = JSON.stringify({ ...shader, id, version })
+    const key = digest ?? hash({ manifest: data, effects })
+    records.set(key, new Blob([JSON.stringify({ 'manifest.json': data, 'effects.json': effects })]))
+  }
+  add('mist', '1.0.0', effect)
+  add('mist', '2.0.0', effect)
+  add('dawn', '1.0.0', effect)
+  add('invalid', '1.0.0', '{}')
+  add('tampered', '1.0.0', effect, 'f'.repeat(64))
+  records.set('broken', new Blob(['{']))
+  expect(await installedShaders()).toEqual(['dawn', 'mist'])
+  expect(catalog).toHaveBeenCalledWith('multiplayer-packs', 'readonly', expect.any(Function))
+})
+
 function requirement(effects: string): Requirement {
   return {
     kind: 'shader',

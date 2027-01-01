@@ -19,7 +19,7 @@ import { request as upstream } from 'node:http'
 import { createServer as reserve } from 'node:net'
 import { chromium, expect } from '@playwright/test'
 import { unpack } from '../shared/cvpack/archive.ts'
-import { filesFor, packBytes } from './panel-fixtures.mjs'
+import { filesFor, packBytes, release } from './panel-fixtures.mjs'
 import { serverLibrary } from './server-library.mjs'
 import './check-cvpack.mjs'
 import './panel-packages.mjs'
@@ -292,15 +292,14 @@ try {
     version: '1.0.0',
     colors: { 'craftverse:block:stone': [44, 88, 123] },
   }
-  const palette = packBytes(
-    filesFor(
-      'isle',
-      { type: ['resource'], resources: ['textures'] },
-      {
-        'resources/resource.json': JSON.stringify(paint),
-      },
-    ),
+  const paintFiles = filesFor(
+    'isle',
+    { type: ['resource'], resources: ['textures'] },
+    {
+      'resources/resource.json': JSON.stringify(paint),
+    },
   )
+  const palette = packBytes(paintFiles)
   await page.route('https://raw.githubusercontent.com/demo/colors/main/dawn.cvpack', (route) =>
     route.fulfill({ body: palette, headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
@@ -357,7 +356,7 @@ try {
   await page.route(endpoint + 'assets/123', (route) =>
     route.fulfill({ headers, body: replacement }),
   )
-  const smoke = page.locator('[data-value="smoke"] .pack')
+  const smoke = page.locator('[data-value="smoke@1.0.0"] .pack')
   await smoke.click()
   await click('检查更新')
   await expect(smoke.locator('.art i')).toBeVisible()
@@ -366,10 +365,15 @@ try {
     await page.locator('.n-dialog').getByRole('button', { name, exact: true }).click()
   }
   await submit('更新包')
-  await expect(smoke).toContainText('1.0.1')
+  const updatedSmoke = page.locator('[data-value="smoke@1.0.1"] .pack')
+  await expect(updatedSmoke).toContainText('1.0.1')
+  await expect(smoke).toContainText('1.0.0')
   await expect(smoke.locator('.art i')).toHaveCount(0)
   await submit('删除包')
   await expect(smoke).toHaveCount(0)
+  await updatedSmoke.click()
+  await submit('删除包')
+  await expect(updatedSmoke).toHaveCount(0)
   assert.equal(
     (await api('packageDetails')).some((p) => p.id === 'smoke'),
     false,
@@ -380,25 +384,119 @@ try {
     profile: 'default',
     resources: [paint.id],
   })
-  const fifth = await api('create', {
-    name: '生存',
-    seed: '29',
-    mode: 'survival',
-    profile: 'default',
-    mods: ['tides'],
-    resources: [paint.id],
-  })
+  const editSlot = async (name) => {
+    const card = page
+      .locator('.slot')
+      .filter({ has: page.getByRole('heading', { name, exact: true }) })
+    await card.getByRole('button', { name: '编辑', exact: true }).click()
+    await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(name)
+    await expect(page.getByLabel('世界种子', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await publicLabels()
+  }
+  const mods = page.getByTestId('world-mods')
+  const resources = page.getByTestId('world-resources')
+  const pack = (side, value) =>
+    page.getByTestId('pack-' + side).locator(`li[data-value="${value}"]`)
+  const toggle = (side, value) => pack(side, value).getByRole('button').first().click()
+  const slot = (state, id) => state.worlds.find((world) => world.id === id)
+  const paintKey = paint.id + '@1.0.0'
+  for (const files of [tides, paintFiles, shaderFiles('glow')])
+    await api('install', { files: release(files, [1, 0, 1]) })
+  await page.locator('nav').getByText('世界管理', { exact: true }).click()
+  const selectVersion = async (version, before) => {
+    for (const [button, id] of [
+      [mods, 'tides'],
+      [resources, paint.id],
+      [shaders, 'glow'],
+    ]) {
+      await button.click()
+      if (before) await expect(pack('active', id + '@' + before)).toBeVisible()
+      await toggle('available', id + '@' + version)
+      await expect(pack('active', id + '@' + version)).toBeVisible()
+      await expect(page.getByTestId('pack-active').locator('[data-value]')).toHaveCount(1)
+      await page.getByTestId('pack-confirm').click()
+      await expect(page.getByTestId('pack-active')).toHaveCount(0)
+    }
+    await expect(page.getByTestId('pack-summary').locator('span')).toHaveCount(3)
+  }
+  const beforeCreate = await api('status')
+  await click('创建世界')
+  await page.getByLabel('世界名称', { exact: true }).fill('临时')
+  await selectVersion('1.0.1')
+  await click('取消')
+  await expect(mods).toHaveCount(0)
+  const cancelled = await api('status')
+  assert.deepEqual(cancelled.worlds, beforeCreate.worlds)
+  assert.deepEqual(cancelled.lifecycle, beforeCreate.lifecycle)
+  await click('创建世界')
+  await expect(page.getByTestId('pack-summary')).toHaveCount(0)
+  await page.getByLabel('世界名称', { exact: true }).fill('生存')
+  await page.getByLabel('世界种子', { exact: true }).fill('29')
+  await page.locator('.n-radio__label').filter({ hasText: '生存' }).click()
+  await expect(page.getByRole('radio', { name: '生存' })).toBeChecked()
+  await selectVersion('1.0.0')
+  assert.deepEqual((await api('status')).worlds, beforeCreate.worlds)
+  await click('创建')
+  await expect(page.locator('.slot')).toHaveCount(5)
+  const createdFifth = await api('status')
+  const initialFifth = createdFifth.worlds.find((world) => world.name === '生存')
+  assert.equal(initialFifth.mode, 'survival')
+  const fifth = { id: initialFifth.id }
+  const verifySelection = (state, version) => {
+    const entry = slot(state, fifth.id)
+    assert.deepEqual(entry.mods, ['tides@' + version])
+    assert.deepEqual(entry.resources, [paint.id + '@' + version])
+    assert.deepEqual(entry.shaders, ['glow@' + version])
+  }
+  const history = (state, event) =>
+    state.lifecycle.filter((e) => e.world === fifth.id && e.event === event)
+  verifySelection(createdFifth, '1.0.0')
+  assert.deepEqual(
+    history(createdFifth, 'on_init')
+      .map((e) => e.id)
+      .sort(),
+    ['glow', 'isle', 'tides'],
+  )
+  await editSlot('生存')
+  await selectVersion('1.0.1', '1.0.0')
+  assert.deepEqual((await api('status')).lifecycle, createdFifth.lifecycle)
+  await click('取消')
+  await expect(mods).toHaveCount(0)
+  const afterCancel = await api('status')
+  assert.deepEqual(afterCancel.worlds, createdFifth.worlds)
+  assert.deepEqual(afterCancel.lifecycle, createdFifth.lifecycle)
+  await editSlot('生存')
+  await selectVersion('1.0.1', '1.0.0')
+  await click('保存更改')
+  await expect(mods).toHaveCount(0)
+  const switched = await api('status')
+  verifySelection(switched, '1.0.1')
+  const changes = history(switched, 'on_update')
+  assert.deepEqual(changes.map((e) => e.id).sort(), ['glow', 'isle', 'tides'])
+  assert.ok(changes.every((e) => e.previous === '1.0.0' && e.version === '1.0.1'))
+  assert.deepEqual(slot(switched, addon.id).resources, [paintKey])
+  await editSlot('生存')
+  await expect(page.getByTestId('pack-summary').locator('span')).toHaveText([
+    /1\.0\.1/,
+    /1\.0\.1/,
+    /1\.0\.1/,
+  ])
+  await click('取消')
+  await expect(mods).toHaveCount(0)
+  console.log('Confirmed and cancelled versioned world drafts across mods, resources and shaders')
   assert.equal(
     (await request('create', { name: '第六', profile: 'default', seed: '20' })).status,
     400,
   )
-  const referenced = (await api('packageDetails')).find((pack) => pack.id === 'tides')
+  const referenced = (await api('packageDetails')).find(
+    (pack) => pack.id === 'tides' && pack.version === '1.0.1',
+  )
   const inUse = await request('uninstall', { id: referenced.id, revision: referenced.revision })
   assert.equal(inUse.status, 400)
   assert.equal((await inUse.json()).error, 'packageInUse')
   const full = await api('status')
   assert.equal(full.worlds.length, 5)
-  const slot = (state, id) => state.worlds.find((world) => world.id === id)
   const previous = slot(full, home.id)
   assert.deepEqual(previous.resources, [resource])
   const edit = {
@@ -406,7 +504,7 @@ try {
     name: '秋林',
     profile: previous.profile,
     mods: [],
-    resources: [paint.id],
+    resources: [paintKey],
     shaders: [],
   }
   assert.equal((await request('edit', edit)).status, 400)
@@ -414,10 +512,10 @@ try {
     { name: copy.name },
     { seed: '1' },
     { mode: 'survival' },
-    { mods: ['tides'] },
+    { mods: ['tides@1.0.0'] },
     { resources: ['missing'] },
     { shaders: ['missing'] },
-    { shaders: ['haze', 'glow'] },
+    { shaders: ['haze@1.0.0', 'glow@1.0.0'] },
   ])
     assert.equal((await request('edit', { ...edit, previous, ...patch })).status, 400)
   assert.deepEqual(slot(await api('status'), home.id), previous)
@@ -436,39 +534,24 @@ try {
   await page.locator('nav').getByText('世界管理', { exact: true }).click()
   await expect(page.locator('.slot.live h2')).toHaveText(edit.name)
   await expect(page.getByRole('button', { name: '创建世界', exact: true })).toBeDisabled()
-  const editSlot = async (name) => {
-    const card = page
-      .locator('.slot')
-      .filter({ has: page.getByRole('heading', { name, exact: true }) })
-    await card.getByRole('button', { name: '编辑', exact: true }).click()
-    await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(name)
-    await expect(page.getByLabel('世界种子', { exact: true })).toHaveCount(0)
-    await expect(page.getByRole('radio')).toHaveCount(0)
-    await publicLabels()
-  }
-  const mods = page.getByTestId('world-mods')
-  const resources = page.getByTestId('world-resources')
-  const pack = (side, value) =>
-    page.getByTestId('pack-' + side).locator(`li[data-value="${value}"]`)
-  const toggle = (side, value) => pack(side, value).getByRole('button').first().click()
   await editSlot(edit.name)
   await expect(mods).toBeDisabled()
   await expect(resources).toContainText('已激活（1）')
   await resources.click()
-  await toggle('active', paint.id)
-  await expect(pack('available', paint.id)).toBeVisible()
+  await toggle('active', paintKey)
+  await expect(pack('available', paintKey)).toBeVisible()
   await page.getByTestId('pack-cancel').click()
   await expect(page.getByTestId('pack-active')).toHaveCount(0)
   await expect(resources).toContainText('已激活（1）')
   await resources.click()
-  await expect(pack('active', paint.id)).toBeVisible()
+  await expect(pack('active', paintKey)).toBeVisible()
   await toggle('available', resource)
   const stack = page.getByTestId('pack-active')
   await pinned(stack)
   await expect(stack.locator('li').first()).toHaveAttribute('data-value', resource)
   await expect(pack('active', resource).getByRole('button', { name: /^上移/ })).toBeDisabled()
   await pack('active', resource).getByRole('button', { name: /^下移/ }).click()
-  await expect(stack.locator('li').first()).toHaveAttribute('data-value', paint.id)
+  await expect(stack.locator('li').first()).toHaveAttribute('data-value', paintKey)
   await expect(pack('active', resource).getByRole('button', { name: /^下移/ })).toBeDisabled()
   await pack('active', resource).getByRole('button', { name: /^上移/ }).click()
   await expect(page.getByTestId('pack-active').locator('li').first()).toHaveAttribute(
@@ -478,19 +561,19 @@ try {
   await page.getByTestId('pack-confirm').click()
   await expect(resources).toContainText('已激活（2）')
   await shaders.click()
-  await toggle('available', 'haze')
-  await toggle('available', 'glow')
+  await toggle('available', 'haze@1.0.0')
+  await toggle('available', 'glow@1.0.0')
   await expect(stack.locator('li')).toHaveCount(1)
-  await expect(pack('active', 'glow')).toBeVisible()
-  await expect(pack('available', 'haze')).toBeVisible()
+  await expect(pack('active', 'glow@1.0.0')).toBeVisible()
+  await expect(pack('available', 'haze@1.0.0')).toBeVisible()
   await page.getByTestId('pack-confirm').click()
   await expect(shaders).toContainText('已激活（1）')
   // Display order is highest priority first. The wire format applies overlays last.
   const renamed = {
     ...previous,
     name: '黎明林地',
-    resources: [paint.id, resource],
-    shaders: ['glow'],
+    resources: [paintKey, resource],
+    shaders: ['glow@1.0.0'],
   }
   await page.getByLabel('世界名称', { exact: true }).fill(renamed.name)
   await click('保存更改')
@@ -503,24 +586,30 @@ try {
   const current = page.getByTestId('resources-active')
   await pinned(current)
   await expect(current.locator('li').first()).toHaveAttribute('data-value', resource)
-  await click('调整材质包顺序')
-  await expect(stack.locator('li').first()).toHaveAttribute('data-value', resource)
-  await pack('active', paint.id).getByRole('button', { name: /^上移/ }).click()
-  await page.getByTestId('pack-confirm').click()
-  await expect(current.locator('li').first()).toHaveAttribute('data-value', paint.id)
-  renamed.resources = [resource, paint.id]
-
   await expect(page.getByTestId('shaders-active')).toContainText('glow')
-  await click('选择光影包')
-  await toggle('active', 'glow')
-  await page.getByTestId('pack-confirm').click()
-  await expect(page.getByTestId('shaders-active')).toHaveCount(0)
-  await page.getByRole('switch', { name: '启用 glow' }).click()
-  await expect(page.getByTestId('shaders-active')).toContainText('glow')
+  await expect(page.locator('.browser [role="switch"]')).toHaveCount(0)
+  await page.locator('[data-value="glow@1.0.0"] .pack').click()
+  await expect(page.getByRole('button', { name: '删除包', exact: true })).toBeDisabled()
+  await expect(page.locator('.details')).toContainText(renamed.name)
+  await page.locator('[data-value="glow@1.0.1"] .pack').click()
+  await expect(page.locator('.details')).toContainText('生存')
+  await expect(page.locator('.details')).not.toContainText(renamed.name)
   assert.deepEqual(slot(await api('status'), home.id), renamed)
   await page.locator('nav').getByText('世界管理', { exact: true }).click()
+  await editSlot(renamed.name)
+  await resources.click()
+  await expect(stack.locator('li').first()).toHaveAttribute('data-value', resource)
+  await pack('active', paintKey).getByRole('button', { name: /^上移/ }).click()
+  await page.getByTestId('pack-confirm').click()
+  await shaders.click()
+  await toggle('active', 'glow@1.0.0')
+  await page.getByTestId('pack-confirm').click()
+  assert.deepEqual(slot(await api('status'), home.id), renamed)
+  await click('取消')
+  await expect(mods).toHaveCount(0)
+  assert.deepEqual(slot(await api('status'), home.id), renamed)
 
-  const bay = { ...slot(full, addon.id), name: '潮汐海湾', mods: ['tides'] }
+  const bay = { ...slot(full, addon.id), name: '潮汐海湾', mods: ['tides@1.0.0'] }
   const originalBay = slot(full, addon.id)
   const incompatible = await request('edit', {
     id: addon.id,
@@ -535,8 +624,8 @@ try {
   assert.deepEqual(slot(await api('status'), addon.id), originalBay)
   await editSlot(slot(full, addon.id).name)
   await mods.click()
-  await toggle('available', 'tides')
-  await expect(pack('active', 'tides')).toBeVisible()
+  await toggle('available', 'tides@1.0.0')
+  await expect(pack('active', 'tides@1.0.0')).toBeVisible()
   await page.getByTestId('pack-confirm').click()
   await expect(mods).toContainText('已激活（1）')
   await page.getByLabel('世界名称', { exact: true }).fill(bay.name)
@@ -560,6 +649,12 @@ try {
   assert.deepEqual((await api('status')).chat, [])
   await api('start', home)
   await api('delete', fifth)
+  assert.deepEqual(
+    history(await api('status'), 'on_uninstall')
+      .map((e) => e.id)
+      .sort(),
+    ['glow', 'isle', 'tides'],
+  )
   assert.equal((await request('start', fifth)).status, 400)
   const checkpoint = join(tmp, 'worlds', copy.id, 'world.json')
   renameSync(checkpoint, checkpoint + '.unavailable')
@@ -662,7 +757,12 @@ try {
   assert.ok((await reopened.api('status')).audit.some((e) => e.source === 'mcp'))
   const persisted = await reopened.api('status')
   assert.deepEqual(persisted.worlds[0], renamed)
-  assert.deepEqual(persisted.shaders.map((pack) => pack.id).sort(), ['glow', 'haze'])
+  assert.deepEqual(persisted.shaders.map((pack) => pack.id + '@' + pack.version).sort(), [
+    'glow@1.0.0',
+    'glow@1.0.1',
+    'haze@1.0.0',
+  ])
+  assert.deepEqual(persisted.lifecycle, [])
   assert.deepEqual(slot(persisted, addon.id), bay)
   assert.equal(persisted.active, null)
   assert.equal(persisted.worlds.length, 4)

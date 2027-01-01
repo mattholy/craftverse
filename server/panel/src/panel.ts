@@ -39,6 +39,7 @@ export type Status = {
   seed: string
   worlds: Slot[]
   revisions: string[]
+  externalKeys: string[]
   mods: { id: string; version: string; digest: string }[]
   console: { at: number; code: string; args: Record<string, string> }[]
   members: Member[]

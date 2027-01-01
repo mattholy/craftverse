@@ -34,3 +34,15 @@ export function packBytes(files, stored = false) {
     stored,
   )
 }
+
+export function release(files, version) {
+  const manifest = JSON.parse(files['manifest.cv.json'])
+  const result = {
+    ...files,
+    'manifest.cv.json': JSON.stringify({ ...manifest, version }),
+  }
+  const palette = 'resources/resource.json'
+  if (files[palette])
+    result[palette] = JSON.stringify({ ...JSON.parse(files[palette]), version: version.join('.') })
+  return result
+}

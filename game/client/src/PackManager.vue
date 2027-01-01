@@ -5,6 +5,7 @@ import { compareVersions, updateUrl } from '../../../shared/cvpack/manifest'
 import builtinIcon from '../../builtin/trail/icon.png?inline'
 import { i18n, t, type Message } from './i18n'
 import GameDialog from './GameDialog.vue'
+import { uninstallPack } from './worlds'
 import { download } from './identity/file'
 import {
   displayEntries,
@@ -27,7 +28,7 @@ import {
 import { exportPack, githubPack, localPack } from './ui/packSource'
 
 const props = defineProps<{ kind: Section }>()
-const emit = defineEmits<{ change: []; select: [kind: Section] }>()
+const emit = defineEmits<{ select: [kind: Section] }>()
 const entries = shallowRef<Entry[]>([])
 const query = ref('')
 const choice = ref<string>()
@@ -220,20 +221,14 @@ async function remove() {
   if (!target || busy.value) return
   busy.value = true
   try {
-    entries.value = await updateLibrary((items) => {
-      const id = manifest(target.files).id
-      const group = items.filter((item) => manifest(item.files).id === id)
-      if (!group.length || JSON.stringify(group) !== JSON.stringify(related.value))
-        throw new Error()
-      // Declarative packages own only these bindings and per-world UI options.
-      // Remove all versions and both views in the same storage transaction.
-      items.splice(0, items.length, ...items.filter((item) => manifest(item.files).id !== id))
-    })
+    entries.value = await uninstallPack(manifest(target.files).id, related.value)
     updates.value = new Map()
     open()
-    emit('change')
-  } catch {
-    problem.value = 'packs.storage'
+  } catch (error) {
+    problem.value =
+      error instanceof Error && error.message === 'cv:occupied'
+        ? 'errors.occupied'
+        : 'packs.storage'
   } finally {
     busy.value = false
   }

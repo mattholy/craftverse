@@ -167,6 +167,7 @@
     "packConsent": "请核对来源再安装。包会保存在此浏览器中，补齐后自动重试。",
     "mod": "模组",
     "resource": "材质包",
+    "shaderPreferences": "本机光影偏好",
     "shader": "光影包",
     "digest": "查看 SHA-256 摘要",
     "installed": "已安装并验证",
@@ -319,6 +320,11 @@
   "worldEditor": {
     "title": "世界配置",
     "basic": "基础设置",
+    "version": "{name} 的版本",
+    "unavailable": "此版本不含该内容",
+    "incompatible": "切换版本前，请先停用目标版本不支持的内容。",
+    "readOnly": "此处仅供查看。请返回主菜单，在「管理 → 世界配置」中更改启用项、版本和配置。",
+    "none": "此世界未启用模组",
     "content": "模组与材质包"
   },
   "menu": {

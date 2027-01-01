@@ -66,13 +66,19 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 940 })
-  await start(page)
-  await openPause(page)
+  test.setTimeout(90000)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const choices = page.getByRole('tab', { name: '模组与材质包' })
   const welcome = page.locator('[data-panel="trail:panel:welcome"]')
   const trail = page.getByLabel(/行囊助手/)
-  await page.locator('.world-settings').click()
+  await page.goto('./')
+  await openWorldList(page)
+  await button('新建世界').click()
+  await page.getByLabel('种子').fill('42')
+  await choices.click()
   await trail.check()
-  await page.getByRole('dialog').locator('[data-back]').click()
+  await button('创建').click()
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(welcome).toHaveCount(0)
   await page.getByRole('button', { name: /角色管理/ }).click()
@@ -116,11 +122,21 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await expect(meter).toHaveAttribute('value', '19')
   await openPause(page)
   await page.locator('.world-settings').click()
-  await trail.uncheck()
+  await expect(page.locator('.world-content')).toContainText('行囊助手')
+  await expect(page.locator('.world-content :is(input,select,button)')).toHaveCount(0)
   await page.getByRole('dialog').locator('[data-back]').click()
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(welcome).toHaveCount(0)
-  await enter(page)
+  await selectWorld(page)
+  await button('管理').click()
+  await button('世界配置').click()
+  await choices.click()
+  await trail.uncheck()
+  await button('完成').click()
+  await button('进入').click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
   await expect(meter).toHaveCount(0)
   await page.keyboard.press('e')
   await page.locator('.personal-tab').click()
@@ -251,9 +267,10 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await done(page)
   const hud = page.locator('[data-panel="birch:panel:test"]')
   for (const i of [1, 2]) {
-    await start(page)
-    await openPause(page)
-    await button('世界设置').click()
+    await openWorldList(page)
+    await button('新建世界').click()
+    await page.getByLabel('种子').fill('42')
+    await page.getByRole('tab', { name: '模组与材质包' }).click()
     await expect(page.getByLabel('白桦')).not.toBeChecked()
     await expect(page.getByLabel('Lagoon')).not.toBeChecked()
     const builtin = page.locator('.world-content label').last()
@@ -265,8 +282,10 @@ test('manage local and GitHub packages, enable per world and clean up after unin
       await page.getByLabel('Lagoon').check()
       await page.screenshot({ path: 'dist/ui/world-settings.png' })
     }
-    await close()
-    await button('继续').click()
+    await button('创建').click()
+    await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+      timeout: 15000,
+    })
     if (i === 1) {
       await expect(hud).toContainText('测试面板')
       await expect(page.locator('.hotbar')).toHaveAttribute('data-theme', 'lagoon')
@@ -287,6 +306,20 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await expect(page.locator('.hotbar')).toHaveAttribute('data-theme', 'lagoon')
   await openPause(page)
   await button('设置').click()
+  for (const [name, id] of [
+    ['模组', 'birch'],
+    ['材质包', 'lagoon'],
+  ]) {
+    await button(name).click()
+    await expect(page.locator('.readonly-packs')).toContainText(id)
+    await expect(
+      page.locator('.readonly-packs :is(input,select,button), .pack-manager'),
+    ).toHaveCount(0)
+    await button('完成').click()
+  }
+  await button('完成').click()
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await settings(page)
   for (const [name, label] of [
     ['模组', '白桦'],
     ['材质包', 'lagoon'],
@@ -302,7 +335,11 @@ test('manage local and GitHub packages, enable per world and clean up after unin
     await button('完成').click()
   }
   await button('完成').click()
-  await button('继续').click()
+  await selectWorld(page, '新世界')
+  await button('进入').click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
   await expect(hud).toHaveCount(0)
   await expect(page.locator('.hotbar')).not.toHaveAttribute('data-theme', 'lagoon')
 })
@@ -342,6 +379,29 @@ test('install, configure, use and remove an independently built backpack', async
   await page.screenshot({ path: 'dist/p19/config.png' })
   await button('创建').click()
   await expect(meter).toBeVisible({ timeout: 20000 })
+  await openPause(page)
+  await button('世界设置').click()
+  const readOnly = page.locator('.readonly-packs [data-package="backpack"]')
+  await expect(readOnly).toContainText('随行背包')
+  await expect(readOnly).toContainText('1.0.0')
+  await expect(readOnly.locator('dt')).toHaveText(['每行格数', '显示背包容量'])
+  await expect(readOnly.locator('dd')).toHaveText(['7', '已启用'])
+  await expect(readOnly.locator('input,select,button')).toHaveCount(0)
+  await page.screenshot({ path: 'dist/p19-selection/backpack-paused.png' })
+  // Another tab's global manager must not remove the binding under this session.
+  const other = await page.context().newPage()
+  await other.goto('./')
+  await settings(other)
+  await other.getByRole('button', { name: '模组', exact: true }).click()
+  await other.getByRole('searchbox').fill('backpack')
+  await other.getByRole('button', { name: '删除', exact: true }).click()
+  await other.getByRole('button', { name: '确认删除' }).click()
+  await expect(other.getByRole('dialog').getByRole('alert')).toContainText('其他标签页')
+  await other.close()
+  await page.bringToFront()
+  await expect(readOnly.locator('dd')).toHaveText(['7', '已启用'])
+  await page.getByRole('dialog').locator('[data-back]').click()
+  await button('继续').click()
   await openInventory()
   await expect(inventory).toBeVisible()
   const columns = () =>
@@ -422,6 +482,13 @@ test('a mixed package checks a confirmed Release source and uninstalls both view
   await page.route('https://api.github.com/repos/example/river/releases/assets/123', (route) =>
     route.fulfill({ headers, body: update }),
   )
+  test.setTimeout(60000)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { value: undefined })
+    globalThis.events = []
+    globalThis.addEventListener('cv-pack-lifecycle', ({ detail }) => globalThis.events.push(detail))
+  })
+  const events = () => page.evaluate(() => globalThis.events)
   await page.goto('./')
   await settings(page)
   await button('模组').click()
@@ -443,9 +510,76 @@ test('a mixed package checks a confirmed Release source and uninstalls both view
   await rows.first().click()
   await page.locator('.pack-footer button').filter({ hasText: '1.0.2' }).click()
   await expect(rows).toHaveCount(2)
+  await done(page)
+  await openWorldList(page)
+  await button('新建世界').click()
+  const choices = page.getByRole('tab', { name: '模组与材质包' })
+  const mod = page.locator('[data-kind="mods"] [data-package="river-1"]')
+  const theme = page.locator('[data-kind="textures"] [data-package="river-1"]')
+  await choices.click()
+  await expect(mod.locator('select')).toHaveValue('1.0.2')
+  await mod.locator('select').selectOption('1.0.1')
+  await expect(theme.locator('select')).toHaveValue('1.0.1')
+  await mod.getByRole('checkbox').check()
+  await theme.getByRole('checkbox').check()
+  await page.screenshot({ path: 'dist/p19-selection/versions.png' })
+  expect(await events()).toEqual([])
+  await button('创建').click()
+  await expect(page.getByRole('listitem')).toBeVisible()
+  const initial = await events()
+  const world = initial[0].world
+  const common = { id: 'river-1', world }
+  expect(initial).toEqual(
+    ['mod', 'resource'].map((kind) => ({ ...common, kind, event: 'on_init', version: '1.0.1' })),
+  )
+  async function edit() {
+    await selectWorld(page)
+    await button('管理').click()
+    await button('世界配置').click()
+    await choices.click()
+  }
+  await edit()
+  await mod.getByRole('checkbox').uncheck()
+  await theme.locator('select').selectOption('1.0.2')
+  await button('取消').click()
+  await edit()
+  await expect(mod.getByRole('checkbox')).toBeChecked()
+  await expect(mod.locator('select')).toHaveValue('1.0.1')
+  await mod.getByRole('checkbox').uncheck()
+  await mod.getByRole('checkbox').check()
+  await button('完成').click()
+  await edit()
+  await theme.locator('select').selectOption('1.0.2')
+  await expect(mod.locator('select')).toHaveValue('1.0.2')
+  await expect(mod.getByRole('checkbox')).toBeChecked()
+  expect(await events()).toEqual(initial)
+  await button('完成').click()
+  await edit()
+  const updated = await events()
+  expect(updated).toEqual([
+    ...initial,
+    ...['mod', 'resource'].map((kind) => ({
+      ...common,
+      kind,
+      event: 'on_update',
+      previous: '1.0.1',
+      version: '1.0.2',
+    })),
+  ])
+  await mod.getByRole('checkbox').uncheck()
+  expect(await events()).toEqual(updated)
+  await button('完成').click()
+  await expect(page.getByRole('listitem')).toBeVisible()
+  const removed = (kind) => ({ ...common, kind, event: 'on_uninstall', version: '1.0.2' })
+  expect(await events()).toEqual([...updated, removed('mod')])
+  await button('返回').click()
+  await settings(page)
+  await button('材质包').click()
+  await rows.first().click()
   await button('删除').click()
   await page.getByRole('dialog').getByRole('button', { name: /删除/ }).click()
   await expect(rows).toHaveCount(0)
+  expect(await events()).toEqual([...updated, removed('mod'), removed('resource')])
   await button('完成').click()
   await button('模组').click()
   await expect(rows).toHaveCount(0)

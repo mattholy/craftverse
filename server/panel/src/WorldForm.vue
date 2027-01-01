@@ -21,7 +21,15 @@ import {
 import { useI18n } from 'vue-i18n'
 import { usePanel, type Slot, type Status } from './panel'
 import PackTransfer from './PackTransfer.vue'
-import { selectedMods, resolveMods, importedMods, type VisualKind } from './worldPacks'
+import {
+  selectedMods,
+  resolveMods,
+  importedMods,
+  modOptions,
+  packKey,
+  packOrder,
+  type VisualKind,
+} from './worldPacks'
 
 const { status, operation, world } = defineProps<{
   status: Status
@@ -44,6 +52,18 @@ const resources = ref([...(previous?.resources ?? [])])
 const shaders = ref([...(previous?.shaders ?? [])])
 const transfer = ref<'mods' | VisualKind>()
 const choices = { mods, resources, shaders }
+const summary = computed(() => {
+  const labels = new Map(modOptions(status).map((p) => [p.value, p.label]))
+  for (const pack of [...status.resources, ...status.shaders])
+    labels.set(packKey(status, pack), pack.id + ' · ' + pack.version)
+  return (['mods', 'resources', 'shaders'] as const).flatMap((kind) =>
+    packOrder(kind, choices[kind].value).map((key) => ({
+      key,
+      label: labels.get(key),
+    })),
+  )
+})
+const missing = computed(() => summary.value.some((item) => !item.label))
 const locked = computed(() => !!previous && status.active === previous.id)
 const full = computed(() => operation !== 'edit' && status.worlds.length >= 5)
 const selection = computed(() => resolveMods(status, mods.value, baseline))
@@ -69,6 +89,7 @@ const blocked = computed(
     busy.value ||
     duplicate.value ||
     !name.value.trim() ||
+    missing.value ||
     !selection.value ||
     full.value ||
     (operation === 'import' && !archive.value),
@@ -286,9 +307,17 @@ async function submit() {
           }}
         </NButton>
       </div>
+      <div v-if="summary.length" class="selection" data-testid="pack-summary">
+        <span v-for="item in summary" :key="item.key">{{ item.label ?? item.key }}</span>
+      </div>
       <p v-if="locked" class="detail">{{ t('worlds.modsLocked') }} {{ t('packages.recheck') }}</p>
-      <NAlert v-if="error || full || !selection" type="error" role="alert">
-        {{ t(error || (full ? 'errors.worldLimit' : 'worlds.invalidMods')) }}
+      <NAlert v-if="error || full || missing || !selection" type="error" role="alert">
+        {{
+          t(
+            error ||
+              (full ? 'errors.worldLimit' : missing ? 'errors.missing' : 'worlds.invalidMods'),
+          )
+        }}
       </NAlert>
       <div class="row" style="justify-content: flex-end">
         <NButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</NButton>
@@ -317,6 +346,21 @@ async function submit() {
   />
 </template>
 <style scoped>
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 18dvh;
+  overflow: auto;
+}
+.selection span {
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  background: #e6f3ed;
+  color: #176249;
+}
 .choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

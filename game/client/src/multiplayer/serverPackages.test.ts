@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { expect, test, vi } from 'vitest'
 import { serverCatalog } from './serverPackages'
 import { verifyPackage } from './installedPacks'
-import { activateBloom, bloomStrength } from './serverVisuals'
+import { activateBloom, bloomSettings, bloomStrength } from './serverVisuals'
 import type { Replica } from './replica'
 
 function packageData(script = false) {
@@ -95,12 +95,15 @@ test('local effect strength stays with this shader across worlds and never appli
     })
     const guest = {} as Replica
     expect(bloomStrength(guest)).toBe(0)
-    const settings = activateBloom(guest, 'sun')
+    const settings = bloomSettings('sun')
     settings.set(30)
     settings.set(200)
+    expect(activateBloom(guest, settings)).toBe(30)
+    expect(bloomSettings('sun').strength.value).toBe(30)
+    settings.set(0)
     expect(bloomStrength(guest)).toBe(0.3)
-    expect(activateBloom({} as Replica, 'sun').strength.value).toBe(30)
-    expect(activateBloom({} as Replica, 'moon').strength.value).toBe(50)
+    expect(activateBloom({} as Replica, bloomSettings('sun'))).toBe(0)
+    expect(activateBloom({} as Replica, bloomSettings('moon'))).toBe(50)
   } finally {
     vi.unstubAllGlobals()
   }

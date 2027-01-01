@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { failure, msg, t, type Message } from '../i18n'
 import { joinIdentity } from '../identity/vault'
 import { rememberVisit, type Character } from '../identity/visits'
@@ -8,8 +8,8 @@ import ChatPanel from './ChatPanel.vue'
 import GuestView from './GuestView.vue'
 import { joinRoom } from './rtc'
 import { connect, destination } from './transport'
-import type { Requirement } from './installedPacks'
-import { activateBloom } from './serverVisuals'
+import { installedShaders, type Requirement } from './installedPacks'
+import { activateBloom, bloomSettings } from './serverVisuals'
 import RequiredPacks from './RequiredPacks.vue'
 
 const props = defineProps<{ room: boolean; character: Character }>()
@@ -27,8 +27,31 @@ const current = ref('')
 const waiting = ref(false)
 const active = shallowRef<Requirement[]>([])
 const resources = computed(() => active.value.filter((p) => p.kind === 'resource'))
-const bloom = shallowRef<ReturnType<typeof activateBloom>>()
+const bloom = ref<number>()
 const review = shallowRef<{ missing: Requirement[]; retry: () => void }>()
+const installed = shallowRef<string[]>([])
+const preferences = new Map<string, ReturnType<typeof bloomSettings>>()
+function preference(id: string) {
+  if (!preferences.has(id)) preferences.set(id, bloomSettings(id))
+  return preferences.get(id)!
+}
+const shaders = computed(() => {
+  if (props.room || players.value) return []
+  if (review.value)
+    return review.value.missing.filter((p) => p.kind === 'shader').map((p) => preference(p.id))
+  return pending.value ? [] : installed.value.map(preference)
+})
+watch(
+  review,
+  async (checking, _, onCleanup) => {
+    if (props.room || checking) return
+    let stale = false
+    onCleanup(() => (stale = true))
+    const ids = await installedShaders().catch(() => [])
+    if (!stale) installed.value = ids
+  },
+  { immediate: true },
+)
 async function reviewPacks(missing: Requirement[], signal: AbortSignal) {
   signal.throwIfAborted()
   wait('sync')
@@ -91,7 +114,7 @@ async function check(join: boolean) {
         packages(required) {
           active.value = required
           const shader = required.find((p) => p.kind === 'shader')
-          bloom.value = shader ? activateBloom(game.value, shader.id) : undefined
+          bloom.value = shader ? activateBloom(game.value, preference(shader.id)) : undefined
         },
         waiting: wait,
         takeover: !switching && takeover.value,
@@ -175,6 +198,22 @@ onUnmounted(() => pending.value?.abort())
     <p role="status" :class="{ waiting }">
       {{ t(status ?? msg(room ? 'online.roomPending' : 'online.hint')) }}
     </p>
+    <details v-if="shaders.length" class="shader-preferences" :open="!!review">
+      <summary>{{ t('online.shaderPreferences') }}</summary>
+      <label v-for="shader in shaders" :key="shader.id" :data-shader="shader.id">
+        <span
+          ><bdi>{{ shader.id }}</bdi> ·
+          {{ t('online.bloom', { value: shader.strength.value }) }}</span
+        >
+        <input
+          type="range"
+          min="0"
+          max="100"
+          :value="shader.strength.value"
+          @input="shader.set(($event.target as HTMLInputElement).valueAsNumber)"
+        />
+      </label>
+    </details>
     <RequiredPacks
       v-if="review"
       :missing="review.missing"
@@ -189,16 +228,9 @@ onUnmounted(() => pending.value?.abort())
         <p v-for="pack in active.filter((p) => p.kind !== 'resource')" :key="pack.digest">
           {{ t(`online.${pack.kind}`) }} · {{ pack.id }} · {{ pack.version }}
         </p>
-        <label v-if="bloom">
-          {{ t('online.bloom', { value: bloom.strength.value }) }}
-          <input
-            type="range"
-            min="0"
-            max="100"
-            :value="bloom.strength.value"
-            @input="bloom.set(($event.target as HTMLInputElement).valueAsNumber)"
-          />
-        </label>
+        <p v-if="bloom !== undefined" class="bloom-strength">
+          {{ t('online.bloom', { value: bloom }) }}
+        </p>
         <strong>{{ t('online.layerOrder') }}</strong>
         <div class="layers">
           <span v-for="pack in resources" :key="pack.digest"
@@ -245,16 +277,18 @@ onUnmounted(() => pending.value?.abort())
   text-align: center;
   margin-top: 16px;
 }
-.active-packs {
+.active-packs,
+.shader-preferences {
   text-align: left;
   overflow-wrap: anywhere;
   line-height: 1.7;
 }
-.active-packs summary {
+.active-packs summary,
+.shader-preferences summary {
   cursor: pointer;
   color: #c6edf9;
 }
-.active-packs label {
+.shader-preferences label {
   margin-block: 8px;
 }
 .layers {

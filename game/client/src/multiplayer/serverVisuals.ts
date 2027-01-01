@@ -3,9 +3,9 @@ import type { Replica } from './replica'
 
 // Only recognized effects can be activated. Local controls are scoped to the
 // shader, independent of the package revision, identity and server connection.
-const effects = new WeakMap<Replica, ReturnType<typeof bloomSettings>>()
+const effects = new WeakMap<Replica, number>()
 
-function bloomSettings(id: string) {
+export function bloomSettings(id: string) {
   const key = 'craftverse.bloom.' + id
   const strength = shallowRef(50)
   try {
@@ -29,12 +29,13 @@ function bloomSettings(id: string) {
   }
 }
 
-export function activateBloom(game: Replica, shader: string) {
-  const settings = bloomSettings(shader)
-  effects.set(game, settings)
-  return settings
+// Snapshot the local preference on admission. A live replica only reads it.
+export function activateBloom(game: Replica, settings: ReturnType<typeof bloomSettings>) {
+  const strength = settings.strength.value
+  effects.set(game, strength / 100)
+  return strength
 }
 
 export function bloomStrength(game: Replica) {
-  return (effects.get(game)?.strength.value ?? 0) / 100
+  return effects.get(game) ?? 0
 }

@@ -158,8 +158,10 @@ pub(super) fn same_terrain(before: &str, after: &str) -> Result<()> {
             .packages
             .into_iter()
             .filter(|p| p.files.contains_key("data/worldgen.json"))
-            .map(|p| p.digest)
-            .collect::<BTreeSet<_>>();
+            // Revision metadata may change. Keep the provider namespace and
+            // generation inputs identical, including all material bindings.
+            .map(|p| Ok((p.info()?.id, content_digest(&(p.game, p.files))?)))
+            .collect::<Result<BTreeSet<_>>>()?;
         Ok((selection.root, terrain))
     };
     if inputs(before)? != inputs(after)? {
@@ -243,6 +245,30 @@ struct Upload {
     revision: String,
     lock: String,
     target: String,
+    storage: String,
+}
+
+impl external::Entry {
+    fn version_text(&self) -> String {
+        let [major, minor, patch] = self.version;
+        format!("{major}.{minor}.{patch}")
+    }
+
+    fn key(&self, target: &str) -> String {
+        format!("{target}@{}", self.version_text())
+    }
+}
+
+impl Upload {
+    fn key(&self) -> String {
+        self.entry.key(&self.target)
+    }
+}
+
+// @ is excluded from both namespaces and stable resource identifiers.
+// Only panel storage and slot selections use version-qualified keys.
+fn bare(key: &str) -> &str {
+    key.split_once('@').map_or(key, |(id, _)| id)
 }
 
 fn location(root: &Path, id: &str) -> std::path::PathBuf {
@@ -306,9 +332,19 @@ impl Packs {
                 &bytes
             };
             let install = serde_json::from_slice(raw).ok()?;
-            let id = packs.register(library, install, raw, None).ok()?;
-            if id.as_ref().map(|id| location(root, id)).as_ref() != external.then_some(&path) {
-                return None;
+            let key = packs.register(library, install, raw, None).ok()?;
+            match (external, key) {
+                (true, Some(key)) => {
+                    let upload = packs.uploads.get_mut(&key)?;
+                    if path == location(root, &upload.entry.id) {
+                        // The first V1 release used a single file per ID.
+                        upload.storage.clone_from(&upload.entry.id);
+                    } else if path != location(root, &key) {
+                        return None;
+                    }
+                }
+                (false, None) => (),
+                _ => return None,
             }
         }
         Some(packs)
@@ -339,6 +375,40 @@ impl Packs {
         )
     }
 
+    pub(super) fn external_keys(&self) -> Value {
+        json!(self.uploads.values().map(Upload::key).collect::<Vec<_>>())
+    }
+
+    // Bare identifiers remain valid for launcher content and older clients
+    // with exactly one installed choice. Never resolve a selection to latest.
+    pub(super) fn pin(&self, kind: &str, key: &str) -> Result<String> {
+        if key.contains('@') {
+            return Ok(key.into());
+        }
+        let mut choices = self
+            .uploads
+            .values()
+            .filter(|u| u.entry.kind == kind && u.target == key);
+        let Some(choice) = choices.next() else {
+            return Ok(key.into());
+        };
+        if choices.next().is_some() {
+            return Err(CONFLICT);
+        }
+        Ok(choice.key())
+    }
+
+    pub(super) fn bindings(
+        &self,
+        used: impl Fn(&str, &str) -> bool,
+    ) -> BTreeMap<String, (&'static str, String)> {
+        self.uploads
+            .values()
+            .filter(|u| used(u.entry.kind, &u.key()))
+            .map(|u| (u.entry.id.clone(), (u.entry.kind, u.entry.version_text())))
+            .collect()
+    }
+
     pub(super) fn details(&self) -> Value {
         Value::Array(
             self.uploads
@@ -346,7 +416,7 @@ impl Packs {
                 .map(|u| {
                     json!({
                         "id":u.entry.id,"kind":u.entry.kind,"revision":u.revision,"target":u.target,
-                        "size":u.size,"info":u.entry.details
+                        "version":u.entry.version_text(),"size":u.size,"info":u.entry.details
                     })
                 })
                 .collect(),
@@ -355,14 +425,14 @@ impl Packs {
 
     fn current(&self, id: &str, revision: &str) -> Result<&Upload> {
         self.uploads
-            .get(id)
-            .filter(|u| u.revision == revision)
+            .values()
+            .find(|u| u.entry.id == id && u.revision == revision)
             .ok_or("missing")
     }
 
     pub(super) fn export(&self, root: &Path, id: &str, revision: &str) -> Result<Value> {
-        self.current(id, revision)?;
-        let path = location(root, id);
+        let upload = self.current(id, revision)?;
+        let path = location(root, &upload.storage);
         let meta = fs::symlink_metadata(&path).map_err(|_| "storage")?;
         if !meta.is_file() || meta.len() > (2 * MAX_BYTES + 64) as u64 {
             return Err("storage");
@@ -387,25 +457,6 @@ impl Packs {
     ) -> Result<()> {
         let id = args["id"].as_str().ok_or(INVALID)?;
         let old = self.current(id, args["revision"].as_str().ok_or(INVALID)?)?;
-        if used(old.entry.kind, &old.target) {
-            return Err("packageInUse");
-        }
-        let mut next = self.clone();
-        next.uploads.remove(id);
-        next.github.remove(&old.lock);
-        next.size -= old.size;
-        match old.entry.kind {
-            "mod" => {
-                next.installed.remove(id);
-                next.profiles.remove(&format!("mod-{id}"));
-            }
-            "shader" => {
-                next.shaders.remove(id);
-            }
-            _ => {
-                next.colors.remove(&old.target);
-            }
-        }
         if let Some(files) = args.get("files") {
             let candidate =
                 external::normalize(&mut Files::deserialize(files).map_err(|_| INVALID)?)?;
@@ -415,12 +466,29 @@ impl Packs {
             {
                 return Err(CONFLICT);
             }
-            // register validates the complete candidate before the atomic file replacement.
-            next.install(root, library, args)?;
-        } else {
-            fs::remove_file(location(root, id)).map_err(|_| "storage")?;
+            // Installing another version never changes existing slot locks.
+            return self.install(root, library, args);
         }
-        *self = next;
+        let key = old.key();
+        if used(old.entry.kind, &key) {
+            return Err("packageInUse");
+        }
+        fs::remove_file(location(root, &old.storage)).map_err(|_| "storage")?;
+        let old = self.uploads.remove(&old.entry.key(id)).unwrap();
+        self.github.remove(&old.lock);
+        self.size -= old.size;
+        match old.entry.kind {
+            "mod" => {
+                self.installed.remove(&key);
+                self.profiles.remove(&format!("mod-{key}"));
+            }
+            "shader" => {
+                self.shaders.remove(&key);
+            }
+            _ => {
+                self.colors.remove(&key);
+            }
+        }
         Ok(())
     }
 
@@ -463,7 +531,7 @@ impl Packs {
             if let Some(root) = target {
                 if let Some(entry) = &external {
                     write(
-                        &location(root, &entry.id),
+                        &location(root, &entry.key(&entry.id)),
                         &[revision.as_bytes(), bytes].concat(),
                     )
                     .map_err(|_| "storage")?;
@@ -498,15 +566,38 @@ impl Packs {
             None if target.is_none() && files.contains_key("resource.json") => None,
             None => return Err(INVALID),
         };
-        if let Some(m) = &manifest
-            && (self.uploads.contains_key(&m.id)
-                || external.is_some()
-                    && (self.installed.contains_key(&m.id)
-                        || self.shaders.contains_key(&m.id)
-                        || self.resources(library).any(|r| r.id.package() == m.id)))
+        if let Some(entry) = &external {
+            let id = &entry.id;
+            if self.uploads.contains_key(&entry.key(id))
+                || self
+                    .uploads
+                    .values()
+                    .any(|u| u.entry.id == *id && u.entry.kind != entry.kind)
+                || self.installed.contains_key(id)
+                || self.shaders.contains_key(id)
+                || library.resources.iter().any(|r| r.id.package() == id)
+                || self
+                    .colors
+                    .iter()
+                    .any(|(k, r)| !k.contains('@') && r.id.package() == id)
+                || self
+                    .profiles
+                    .iter()
+                    .filter(|(key, _)| !key.contains('@'))
+                    .any(|(_, pins)| pins.iter().any(|p| p["id"] == *id))
+            {
+                return Err(CONFLICT);
+            }
+        } else if let Some(m) = &manifest
+            && self.uploads.values().any(|u| u.entry.id == m.id)
         {
             return Err(CONFLICT);
         }
+        let key = |target: &str| {
+            external
+                .as_ref()
+                .map_or_else(|| target.to_owned(), |e| e.key(target))
+        };
         let mut palette = None;
         let lock = match manifest {
             Some(Manifest {
@@ -524,13 +615,14 @@ impl Packs {
                 {
                     return Err(INVALID);
                 }
-                if self.resources(library).any(|r| r.id == resource.id) {
+                let key = key(resource.id.as_str());
+                if self.resource(library, &key).is_some() {
                     return Err(CONFLICT);
                 }
                 let lock = content_digest(&resource)?;
                 persist()?;
                 palette = Some(resource.id.as_str().to_owned());
-                self.colors.insert(resource.id.as_str().into(), resource);
+                self.colors.insert(key, resource);
                 lock
             }
             Some(Manifest {
@@ -539,6 +631,7 @@ impl Packs {
                 version,
                 ..
             }) => {
+                let id = key(&id);
                 let shader = Shader::parse(files, version)?;
                 if self.shaders.contains_key(&id) {
                     return Err(CONFLICT);
@@ -554,6 +647,7 @@ impl Packs {
                 ..
             }) => {
                 let pack = Package::parse(files)?;
+                let id = key(&id);
                 let profile = format!("mod-{id}");
                 if self.installed.contains_key(&id)
                     || library.profiles.contains_key(&profile)
@@ -598,15 +692,16 @@ impl Packs {
         }
         self.size += bytes.len();
         Ok(external.map(|entry| {
-            let id = entry.id.clone();
+            let id = entry.key(&entry.id);
             self.uploads.insert(
                 id.clone(),
                 Upload {
+                    storage: id.clone(),
+                    target: palette.unwrap_or_else(|| entry.id.clone()),
                     entry,
                     revision,
                     size: bytes.len(),
                     lock,
-                    target: palette.unwrap_or_else(|| id.clone()),
                 },
             );
             id
@@ -628,6 +723,7 @@ impl Packs {
                 .get(id)
                 .filter(|pack| pack.game.is_some())
                 .ok_or("missing")?;
+            let id = bare(id);
             Selection {
                 root: id.into(),
                 roots: BTreeMap::from([(id.into(), "*".into())]),
@@ -643,7 +739,11 @@ impl Packs {
                 .get(id)
                 .filter(|pack| pack.game.is_none())
                 .ok_or("missing")?;
-            if selection.roots.insert(id.clone(), "*".into()).is_some() {
+            if selection
+                .roots
+                .insert(bare(id).into(), "*".into())
+                .is_some()
+            {
                 return Err(CONFLICT);
             }
             selection.packages.push(pack.clone());
@@ -674,25 +774,27 @@ impl Packs {
         }
         // The server paints low priority layers first. The client checks for
         // the first matching override, so advertise the highest priority first.
-        for id in resources.iter().rev() {
-            let resource = self
-                .resources(library)
-                .find(|r| r.id.as_str() == id)
-                .ok_or("missing")?;
+        let mut visual_ids = BTreeSet::new();
+        for key in resources.iter().rev() {
+            let resource = self.resource(library, key).ok_or("missing")?;
+            if key.contains('@') && !visual_ids.insert(resource.id.package()) {
+                return Err(CONFLICT);
+            }
             packages.push(json!({
-                "kind":"resource","id":id,"version":resource.version,
+                "kind":"resource","id":resource.id,"version":resource.version,
                 "digest":content_digest(resource)?
             }));
         }
         if let Some(id) = shaders.first() {
             let shader = self.shaders.get(id).ok_or("missing")?;
-            if packages.iter().any(|p| p["id"] == *id) {
+            let id = bare(id);
+            if packages.iter().any(|p| p["id"] == id) {
                 return Err(CONFLICT);
             }
             // Resolve against exactly this world's manifests. The shader is
             // visual only and must not enter the gameplay roots or save lock.
             let mut roots = selection.roots.clone();
-            roots.insert(id.clone(), "*".into());
+            roots.insert(id.into(), "*".into());
             let mut candidates = selection
                 .packages
                 .iter()
@@ -732,7 +834,7 @@ impl Packs {
         Value::Array(
             self.shaders
                 .iter()
-                .map(|(id, shader)| json!({"id":id,"version":shader.version}))
+                .map(|(id, shader)| json!({"id":bare(id),"version":shader.version}))
                 .collect(),
         )
     }
@@ -752,6 +854,22 @@ impl Packs {
                 .filter_map(|p| p.pin().ok())
                 .collect(),
         )
+    }
+
+    pub(super) fn resource<'a>(&'a self, library: &'a Library, key: &str) -> Option<&'a Resource> {
+        self.colors
+            .get(key)
+            .or_else(|| library.resources.iter().find(|r| r.id.as_str() == key))
+    }
+
+    pub(super) fn resource_key(&self, resource: &Resource) -> String {
+        let target = resource.id.as_str();
+        let key = format!("{target}@{}", resource.version);
+        if self.colors.contains_key(&key) {
+            key
+        } else {
+            target.into()
+        }
     }
 
     pub(super) fn resources<'a>(
@@ -792,7 +910,7 @@ mod tests {
     }
 
     #[test]
-    fn external_pack_replaces_only_its_unused_revision() {
+    fn external_pack_revisions_coexist_until_individually_removed() {
         let root = std::env::temp_dir().join(format!("cv-external-{}", getrandom::u64().unwrap()));
         let library: Library = serde_json::from_value(json!({"profiles":{}})).unwrap();
         let mut packs = Packs::open(&root, &library).unwrap();
@@ -820,16 +938,18 @@ mod tests {
         packs
             .install(&root, &library, &json!({"files":candidate(1)}))
             .unwrap();
-        let revision = packs.uploads["lamp"].revision.clone();
+        // Single-version V1 libraries used an ID-only path. Preserve that
+        // entry while storing every additional version under its full key.
+        fs::rename(location(&root, "lamp@1.0.1"), location(&root, "lamp")).unwrap();
+        let mut packs = Packs::open(&root, &library).unwrap();
+        let revision = packs.uploads["lamp@1.0.1"].revision.clone();
         let removal = json!({"id":"lamp","revision":revision});
         let mut update = json!({"id":"lamp","revision":revision,"files":candidate(2)});
-        for request in [&update, &removal] {
-            assert_eq!(
-                packs.change(&root, &library, request, |kind, id| kind == "shader"
-                    && id == "lamp"),
-                Err("packageInUse")
-            );
-        }
+        let used = |kind: &str, key: &str| kind == "shader" && key == "lamp@1.0.1";
+        assert_eq!(
+            packs.change(&root, &library, &removal, used),
+            Err("packageInUse")
+        );
         update["files"]["resources/effects.json"] = json!("{}");
         assert_eq!(
             packs.change(&root, &library, &update, |_, _| false),
@@ -840,15 +960,23 @@ mod tests {
             candidate(1)
         );
         update["files"] = candidate(2);
-        packs
-            .change(&root, &library, &update, |_, _| false)
-            .unwrap();
+        packs.change(&root, &library, &update, used).unwrap();
+        assert_eq!(packs.change(&root, &library, &update, used), Err(CONFLICT));
         let mut reopened = Packs::open(&root, &library).unwrap();
+        assert_eq!(reopened.uploads.len(), 2);
+        assert_eq!(reopened.pin("shader", "lamp"), Err(CONFLICT));
+        assert_eq!(
+            reopened.export(&root, "lamp", &revision).unwrap(),
+            candidate(1)
+        );
+        reopened
+            .change(&root, &library, &removal, |_, _| false)
+            .unwrap();
         assert_eq!(
             reopened.change(&root, &library, &removal, |_, _| false),
             Err("missing")
         );
-        let id = &reopened.uploads["lamp"].revision;
+        let id = &reopened.uploads["lamp@1.0.2"].revision;
         assert_eq!(reopened.export(&root, "lamp", id).unwrap(), candidate(2));
         reopened
             .change(

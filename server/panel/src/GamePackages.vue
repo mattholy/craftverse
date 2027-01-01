@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { modList, selectedMods, packOrder, type VisualKind } from './worldPacks'
+import { modList, selectedMods, packKey, packOrder, type VisualKind } from './worldPacks'
 import PackageInstall from './PackageInstall.vue'
-import PackTransfer from './PackTransfer.vue'
 import DefaultResource from './DefaultResource.vue'
 import PackDescription from '../../../shared/cvpack/PackDescription.vue'
 import { archive } from '../../../shared/cvpack/archive'
@@ -12,7 +11,6 @@ import {
   NButton,
   NCard,
   NTag,
-  NSwitch,
   NEmpty,
   NButtonGroup,
   NIcon,
@@ -24,17 +22,17 @@ import {
   CopyOutline,
   CloudUploadOutline,
   LogoGithub,
-  OptionsOutline,
   CubeOutline,
   SearchOutline,
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
-import { type Slot, type Status, usePanel } from './panel'
+import { type Status, usePanel } from './panel'
 
 type Kind = 'mods' | VisualKind
 type Upload = {
   id: string
   target: string
+  version: string
   kind: 'mod' | 'resource' | 'shader'
   revision: string
   size: number
@@ -49,6 +47,7 @@ type Upload = {
 }
 type Pack = {
   kind: Kind
+  key: string
   id: string
   version: string
   digest?: string
@@ -61,7 +60,6 @@ const { t, locale } = useI18n()
 const { pending, copy, act, active, readPackages, confirm } = usePanel()
 const message = useMessage()
 const installer = ref<'local' | 'github'>()
-const editor = shallowRef<{ kind: VisualKind; previous: Slot }>()
 const tab = ref<'mods' | 'resources'>('mods')
 const search = ref('')
 const selected = ref('')
@@ -70,12 +68,6 @@ const checks = ref<Record<string, string>>({})
 const checking = ref(false)
 const controller = new AbortController()
 onUnmounted(() => controller.abort())
-watch(
-  () => status.active,
-  () => {
-    editor.value = undefined
-  },
-)
 watch(tab, () => {
   search.value = ''
   selected.value = ''
@@ -100,28 +92,34 @@ const catalog = computed(() => {
   const activated = active.value && selectedMods(status, active.value)
   const result: Pack[] = modList(status).map((p) => ({
     ...p,
+    key: packKey(status, p),
     kind: 'mods',
-    enabled: !!activated?.includes(p.id),
+    enabled: !!activated?.includes(packKey(status, p)),
   }))
   for (const kind of ['resources', 'shaders'] as const) {
     const ordered = packOrder(kind, active.value?.[kind] ?? [])
-    const packs = status[kind].map((p) => ({ ...p, kind, enabled: ordered.includes(p.id) }))
+    const packs = status[kind].map((p) => {
+      const key = packKey(status, p)
+      return { ...p, key, kind, enabled: ordered.includes(key) }
+    })
     result.push(
       ...packs
         .filter((p) => p.enabled)
-        .sort((a, b) => ordered.indexOf(a.id) - ordered.indexOf(b.id)),
+        .sort((a, b) => ordered.indexOf(a.key) - ordered.indexOf(b.key)),
       ...packs.filter((p) => !p.enabled),
     )
   }
   for (const p of result)
-    p.upload = uploads.value.find((u) => u.target === p.id && u.kind + 's' === p.kind)
+    p.upload = uploads.value.find(
+      (u) => u.target === p.id && u.version === p.version && u.kind + 's' === p.kind,
+    )
   return result
 })
 const filtered = computed(() =>
   catalog.value.filter((p) => {
     if ((p.kind === 'mods') !== (tab.value === 'mods')) return false
     const data = p.upload?.info
-    return [p.id, data?.author, data?.short_desc, data?.name]
+    return [p.id, p.version, data?.author, data?.short_desc, data?.name]
       .join(' ')
       .toLowerCase()
       .includes(search.value.trim().toLowerCase())
@@ -142,7 +140,7 @@ const groups = computed(() => {
   }
   return entries
 })
-const key = (p: Pack) => p.kind + '/' + p.id
+const key = (p: Pack) => p.kind + '/' + p.key
 const current = computed(
   () => filtered.value.find((p) => key(p) === selected.value) ?? filtered.value[0],
 )
@@ -158,27 +156,16 @@ const worlds = computed(() => {
   const p = current.value
   if (!p) return []
   return status.worlds
-    .filter((w) => (p.kind === 'mods' ? selectedMods(status, w) : w[p.kind]).includes(p.id))
+    .filter((w) => (p.kind === 'mods' ? selectedMods(status, w) : w[p.kind]).includes(p.key))
     .map((w) => w.name)
 })
-async function save(previous: Slot, kind: VisualKind, ids: string[]) {
-  if (previous.id !== active.value?.id) return
-  const { id, name, profile, mods, resources, shaders } = previous
-  if (await act('edit', { id, name, profile, mods, resources, shaders, previous, [kind]: ids }))
-    editor.value = undefined
-}
-function toggle(pack: Pack, enabled: boolean) {
-  if (!active.value || pack.kind === 'mods') return
-  if (pack.kind === 'resources') return act('resource', { id: pack.id, enabled })
-  return save(active.value, pack.kind, enabled ? [pack.id] : [])
-}
 function reference({ id, revision }: Upload) {
   return { id, revision }
 }
 function remove(item: Upload) {
   confirm(
     t('packages.uninstall'),
-    t('packages.removeHint', { name: item.info.name }),
+    t('packages.removeHint', { name: item.info.name, version: item.version }),
     () => act('uninstall', reference(item)),
     true,
   )
@@ -214,14 +201,21 @@ async function check(item: Upload, version: string) {
     normalize(files)
     if (controller.signal.aborted || !status.revisions.includes(item.revision)) return
     const expected = checks.value[item.revision]
-    if (compareVersions(candidate.version, version) <= 0) {
+    if (
+      compareVersions(candidate.version, version) <= 0 ||
+      uploads.value.some((u) => u.id === item.id && u.version === candidate.version)
+    ) {
       delete checks.value[item.revision]
       message.info(t('packages.current'))
     } else if (expected === candidate.version) {
       confirm(
         t('packages.update'),
         t('packages.updateHint', { name: item.info.name, version: expected, source }),
-        () => act('update', { ...reference(item), files, github: source }),
+        async () => {
+          const installed = await act('update', { ...reference(item), files, github: source })
+          if (installed) delete checks.value[item.revision]
+          return installed
+        },
       )
     } else {
       checks.value[item.revision] = candidate.version
@@ -237,17 +231,6 @@ async function check(item: Upload, version: string) {
 
 <template>
   <PackageInstall v-if="installer" :origin="installer" @close="installer = undefined" />
-  <PackTransfer
-    v-if="editor"
-    :kind="editor.kind"
-    :status="status"
-    :selected="editor.previous[editor.kind]"
-    running
-    :saving="!!pending"
-    :confirm-text="t('common.apply')"
-    @cancel="editor = undefined"
-    @apply="(ids) => editor && save(editor.previous, editor.kind, ids)"
-  />
   <NCard>
     <p>{{ t('packages.manage') }}</p>
     <NButtonGroup class="filters" :aria-label="t('nav.packages')">
@@ -282,8 +265,8 @@ async function check(item: Upload, version: string) {
             <ul :data-testid="kind + '-' + group" :aria-label="t('transfer.' + group)">
               <li
                 v-for="p in items"
-                :key="p.id"
-                :data-value="p.id"
+                :key="p.key"
+                :data-value="p.key"
                 :class="{ chosen: current === p }"
               >
                 <button
@@ -314,13 +297,6 @@ async function check(item: Upload, version: string) {
                     </NTooltip>
                   </span>
                 </button>
-                <NSwitch
-                  v-if="active && kind !== 'mods' && p.compatible !== false"
-                  :value="p.enabled"
-                  :disabled="!!pending"
-                  :aria-label="t('packages.toggle', { id: p.id })"
-                  @update:value="(enabled) => toggle(p, enabled)"
-                />
               </li>
               <DefaultResource v-if="base" />
             </ul>
@@ -371,7 +347,7 @@ async function check(item: Upload, version: string) {
           <div v-if="upload && current" class="row wrap">
             <NButton
               v-if="updateUrl(upload.info.repo)"
-              :disabled="!!pending || !!(worlds.length && checks[upload.revision])"
+              :disabled="!!pending"
               :loading="checking"
               @click="check(upload, current.version)"
               >{{ t(checks[upload.revision] ? 'packages.update' : 'packages.check') }}</NButton
@@ -391,31 +367,8 @@ async function check(item: Upload, version: string) {
             {{ t('packages.summary', { ...stats, worlds: worlds.length }) }}
           </p>
           <p class="detail">
-            {{
-              t(
-                tab === 'mods'
-                  ? 'packages.installed'
-                  : active
-                    ? 'packages.recheck'
-                    : 'packages.configure',
-              )
-            }}
+            {{ t(tab === 'mods' ? 'packages.installed' : 'packages.configure') }}
           </p>
-          <template v-if="tab === 'resources' && active">
-            <p class="detail">{{ t('worlds.order') }} {{ t('worlds.shaderHint') }}</p>
-            <div class="row wrap">
-              <NButton
-                v-for="kind of ['resources', 'shaders'] as const"
-                :key="kind"
-                :disabled="!!pending || !status[kind].length"
-                @click="editor = { kind, previous: active }"
-              >
-                <template #icon
-                  ><NIcon><OptionsOutline /></NIcon></template
-                >{{ t(kind === 'resources' ? 'packages.arrange' : 'packages.selectShader') }}
-              </NButton>
-            </div>
-          </template>
         </footer>
       </div>
     </div>

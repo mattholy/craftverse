@@ -141,7 +141,9 @@ impl Store {
             || old.packages.iter().any(|pin| {
                 new.packages
                     .iter()
-                    .any(|other| other.id == pin.id && other != pin)
+                    // The stopped-world editor can select a different version.
+                    // The same version must always retain its original digest.
+                    .any(|other| other.id == pin.id && other.version == pin.version && other != pin)
             })
         {
             return Err(CONFLICT);
