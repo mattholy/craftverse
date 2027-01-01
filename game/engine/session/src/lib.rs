@@ -69,6 +69,7 @@ pub struct Play {
     epoch: u32,
     rules: items::Rules,
     items: items::Items,
+    receipts: party::Receipts,
     remote: bool,
     clock: u32,
     initial: items::Items,
@@ -370,6 +371,7 @@ impl Play {
                 )
                 .ok()?,
             rules,
+            receipts: Default::default(),
             remote: false,
             clock: 0,
             initial: items.clone(),

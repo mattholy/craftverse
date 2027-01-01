@@ -187,10 +187,12 @@ export async function joinRoom(code: string, signal: AbortSignal, guest: Presenc
       unpack(info.pin, 32),
       unpack(info.nonce, 48),
     )
+    guest.game.send = (packet) => pipe.send(JSON.parse(packet))
     pipe.send({ proof: base64url.encode(proof) })
     for (;;) {
       const data = await pipe.read()
       check(data)
+      if (data.receipt) guest.game.result(data.receipt)
       if (data.roster && Object.hasOwn(data.roster, info.self)) {
         pipe.admitted()
         guest.update(data.roster, info.self, info.world, path)
@@ -204,7 +206,7 @@ export async function joinRoom(code: string, signal: AbortSignal, guest: Presenc
 export interface Applicant {
   name: string
   fingerprint: string
-  decide: (allow: boolean) => void
+  decide: (allow: boolean, build?: boolean) => void
 }
 export function serve(
   host: Host,
@@ -287,12 +289,14 @@ export function serve(
       return reject('joinDenied')
     if (!peers.has(key) && peers.size >= 7) return reject('roomFull')
     const short = await fingerprint(key)
+    let build = false
     const allowed = await new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => app.decide(false), 25000)
       const app: Applicant = {
         name,
         fingerprint: short,
-        decide(allow) {
+        decide(allow, write = false) {
+          build = write
           clearTimeout(timer)
           pending.delete(app)
           review([...pending])
@@ -310,7 +314,7 @@ export function serve(
     pipe.life.signal.throwIfAborted()
     if (
       (peers.has(key) && takeover !== true) ||
-      !host.play.admit(host.world, 'player/' + key, id, saved, false)
+      !host.play.admit(host.world, 'player/' + key, id, saved, build)
     )
       return reject('joinDenied')
     pipe.life.signal.addEventListener('abort', () => host.play.depart('player/' + key, id), {
@@ -330,7 +334,13 @@ export function serve(
     peers.set(key, { pipe, name, id })
     broadcast()
     try {
-      for (;;) await pipe.read()
+      for (;;) {
+        const data = await pipe.read()
+        if (pipe.life.signal.aborted) break
+        const receipt = host.play.order('player/' + key, id, JSON.stringify(data))
+        host.dirty()
+        pipe.send({ receipt })
+      }
     } finally {
       if (peers.get(key)?.pipe === pipe) peers.delete(key)
       broadcast()

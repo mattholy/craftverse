@@ -18,6 +18,8 @@ pub(super) struct Member {
     vertical: i32,
     pub(super) yaw: f32,
     pitch: f32,
+    receipts: Receipts,
+    spent: Option<u32>,
     baseline: Baseline,
     drive: Drive,
     slots: Value,
@@ -28,6 +30,7 @@ impl Member {
     fn swap(&mut self, p: &mut Play) {
         macro_rules! fields { ($($f:ident),*)=>{$(swap(&mut self.$f,&mut p.$f);)*}; }
         fields!(
+            receipts,
             actor,
             mode,
             permissions,
@@ -124,6 +127,8 @@ impl Play {
                 vertical: 0,
                 yaw: 0.,
                 pitch: -0.48,
+                receipts: Default::default(),
+                spent: None,
                 baseline: Baseline::default(),
                 drive: Drive::default(),
                 slots: json!(vec![Value::Null; 9]),
@@ -290,7 +295,7 @@ impl Play {
    let mut peers=p.visitors();
    if local_yaw.is_finite() && instance==p.instance{peers.push([local[0],local[1],local[2],local_yaw])}
    peers.retain(|a|(a[0]-eye[0]).abs()<32.&&(a[2]-eye[2]).abs()<32.);
-   json!({"tick":p.clock,"ack":m.drive.seq,"eye":eye,"yaw":m.yaw,"pitch":m.pitch,"scope":p.instance,"target":p.target(m.yaw,m.pitch),"peers":peers,"build":m.permissions.dig}).to_string()
+   json!({"last":p.receipts.last,"tick":p.clock,"ack":m.drive.seq,"eye":eye,"yaw":m.yaw,"pitch":m.pitch,"scope":p.instance,"target":p.target(m.yaw,m.pitch),"peers":peers,"build":p.permissions.dig}).to_string()
   })
     }
 }
@@ -371,7 +376,135 @@ impl Play {
    old.tiles=tiles;
    old.scope=scope;
    old.revision+=1;
-   json!({"scope":old.scope,"tick":p.clock,"base":base,"revision":old.revision,"edits":edits}).to_string()
+   let block=p.materials.build.first().map(|(id,_)|id);
+   json!({"block":block,"creative":p.creative,"bag":p.items.backpack,"travel":p.game.travel,"scope":old.scope,"tick":p.clock,"base":base,"revision":old.revision,"edits":edits}).to_string()
   })
+    }
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Receipts {
+    last: u32,
+    result: String,
+}
+impl Receipts {
+    pub(super) fn empty(&self) -> bool {
+        self.last == 0
+    }
+}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Order {
+    n: u32,
+    tick: u32,
+    scope: String,
+    action: Operation,
+}
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+enum Operation {
+    Edit {
+        place: bool,
+        item: String,
+        target: Vec<f32>,
+    },
+    Give {
+        to: String,
+        slot: usize,
+    },
+    Game(Value),
+}
+impl Play {
+    fn apply_order(&mut self, m: &Member, action: Operation) -> Option<String> {
+        match action {
+            Operation::Edit {
+                place,
+                item,
+                target,
+            } => {
+                if target.len() != 6 || self.target(m.yaw, m.pitch) != target {
+                    return Some("stale".into());
+                }
+                let event = self.request_edit(m.yaw, m.pitch, place, &item)?;
+                Some(self.commit_edit(&event))
+            }
+            Operation::Give { to, slot } => {
+                use craftverse_engine::inventory::{deposit, take};
+                if self.dead() || !self.permit().use_items || to.is_empty() {
+                    return None;
+                }
+                let target = self.party.values_mut().find(|v| v.session == to)?;
+                let a = self.actor.body.origin().0.0;
+                let b = target.actor.body.origin().0.0;
+                if self.journey.active != target.journey.active
+                    || a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 4)
+                {
+                    return None;
+                }
+                let mut from = self.items.backpack.get(slot)?.clone();
+                let mut stack = Some(take(&mut from, 1)?);
+                let limit = self.rules.catalog.limit(&stack);
+                let mut bag = target.items.backpack.clone();
+                bag.resize(self.rules.capacity, None);
+                if !deposit(&mut stack, &mut bag, limit) || stack.is_some() {
+                    return None;
+                }
+                self.items.backpack[slot] = from;
+                target.items.backpack = bag;
+                Some("ok".into())
+            }
+            Operation::Game(v) => {
+                if !v.is_object() || v.get("mode").is_some() {
+                    return None;
+                }
+                let result = self.command(self.epoch, &v.to_string());
+                (result == "ok").then_some(result)
+            }
+        }
+    }
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
+    /// Reliable commands are strictly serialized by the client. Keep the latest receipt and
+    /// a durable high-water mark in the very same player revision as its effects.
+    pub fn order(&mut self, key: &str, session: &str, text: &str) -> String {
+        if !self.current(key, session) || text.len() > 1024 {
+            return "denied".into();
+        }
+        let Ok(order) = serde_json::from_str::<Order>(text) else {
+            return "rejected".into();
+        };
+        self.member(key, |p, m| {
+            if order.n == 0 {
+                return "stale".into();
+            }
+            if p.receipts.last == order.n {
+                return p.receipts.result.clone();
+            }
+            if p.receipts.last.checked_add(1) != Some(order.n)
+                || order.tick > p.clock
+                || p.clock - order.tick > 12
+                || order.scope != p.instance.as_str()
+            {
+                return "stale".into();
+            }
+            if m.spent == Some(p.clock) {
+                return "busy".into();
+            }
+            m.spent = Some(p.clock);
+            let result = if p.permissions.use_items {
+                p.apply_order(m, order.action)
+                    .unwrap_or_else(|| "rejected".into())
+            } else {
+                "denied".into()
+            };
+            p.receipts = Receipts {
+                last: order.n,
+                result: result.clone(),
+            };
+            result
+        })
+        .unwrap()
     }
 }

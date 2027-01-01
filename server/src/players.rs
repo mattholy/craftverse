@@ -131,7 +131,7 @@ impl Players {
             &key,
             &session.number().to_string(),
             "",
-            false,
+            std::env::var("CV_ROLE").as_deref() == Ok("builder"),
         ) {
             let _ = self.authority.lock().ok()?.disconnect(session);
             return None;
@@ -179,7 +179,10 @@ impl Drop for Participant {
 impl Participant {
     pub async fn follow(mut self) -> Option<()> {
         let mut roster = self.players.roster.subscribe();
-        let mut input = [0; 1];
+        let mut input = [0; 2];
+        let mut used = 0;
+        let mut commands = 0;
+
         let mut pulse = tokio::time::interval(Duration::from_millis(50));
         pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let id = self.session.number().to_string();
@@ -206,7 +209,7 @@ impl Participant {
             }
             tokio::select! {
                 _=pulse.tick()=>{
-                 received=0;
+                 received=0; commands=0;
                  interval=interval.wrapping_add(1);
                  if interval%6==1&&bulk.as_ref().is_none_or(|t|t.is_finished()){
                    let bytes=self.players.play.lock().ok()?.patch_for(&self.key,&id)?;
@@ -228,7 +231,23 @@ impl Participant {
                   if let Ok(text)=std::str::from_utf8(&packet){self.players.play.lock().ok()?.drive(&self.key,&id,text);}
                 }
                 _ = self.connection.closed() => return None,
-                _ = self.rx.read(&mut input) => return None,
+                count=self.rx.read(&mut input[used..]),if commands<4=>{
+                 used+=count.ok()??;
+                 if used<2{continue}
+                 used=0;
+                 commands+=1;
+                 let size=u16::from_be_bytes(input) as usize;
+                 if !(1..=1024).contains(&size){return None}
+                 let mut data=vec![0;size];
+                 timeout(Duration::from_secs(2),self.rx.read_exact(&mut data)).await.ok()?.ok()?;
+                 let text=std::str::from_utf8(&data).ok()?;
+                 let receipt=self.players.play.lock().ok()?.order(&self.key,&id,text);
+                 let reply=serde_json::json!({"receipt":receipt}).to_string();
+                 timeout(Duration::from_secs(2),async{
+                    self.tx.write_all(&(reply.len() as u16).to_be_bytes()).await?;
+                    self.tx.write_all(reply.as_bytes()).await
+                 }).await.ok()?.ok()?;
+                },
                 changed = roster.changed() => {changed.ok()?;updated=true},
             }
         }

@@ -2,6 +2,7 @@ import { shallowRef } from 'vue'
 export type Point = [number, number, number]
 export type Pose = {
   tick: number
+  last: number
   ack: number
   scope: string
   eye: Point
@@ -15,6 +16,32 @@ export type Pose = {
 export class Replica {
   tiles = shallowRef(new Map<string, number[]>())
   revision = 0
+  send?: (packet: string) => void
+  receipt = shallowRef('')
+  bag = shallowRef<({ item: string; count: number } | null)[]>([])
+  travel = shallowRef<string[]>([])
+  block = ''
+  creative = false
+  pending = shallowRef(false)
+  result(code: string) {
+    this.receipt.value = code
+    this.pending.value = false
+  }
+  order(action: unknown) {
+    const p = this.pose.value
+    if (!p || this.pending.value || !this.send) return
+    this.pending.value = true
+    this.send(JSON.stringify({ n: p.last + 1, scope: p.scope, tick: p.tick, action }))
+  }
+  edit(place: boolean) {
+    this.order({
+      edit: {
+        target: this.pose.value?.target,
+        place,
+        item: this.creative ? (place ? this.block : '') : '0',
+      },
+    })
+  }
   private scope = ''
   private since = -1
   bulk(data: string) {
@@ -36,6 +63,11 @@ export class Replica {
       else tiles.set(k, tile)
     }
     if (tiles.size > 5000) return
+    const { bag, travel, block, creative } = JSON.parse(data)
+    this.bag.value = bag ?? []
+    this.travel.value = travel ?? []
+    this.block = block ?? ''
+    this.creative = creative
     this.revision = revision
     this.tiles.value = tiles
   }

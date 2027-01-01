@@ -182,7 +182,14 @@
     "quit": "离开房间",
     "allow": "允许加入",
     "deny": "拒绝",
-    "takeover": "换端登录并断开旧连接"
+    "takeover": "换端登录并断开旧连接",
+    "builder": "允许建造",
+    "member": "建造者",
+    "visitor": "访客 · 只读",
+    "dig": "挖掘",
+    "place": "放置",
+    "changed": "操作成功",
+    "rejected": "操作未生效，请确认目标、权限和物品。"
   },
   "errors": {
     "joinIdentity": "无法解锁当前角色，请检查本地口令。",

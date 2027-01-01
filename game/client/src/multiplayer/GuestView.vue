@@ -47,6 +47,43 @@ onUnmounted(() => clearInterval(timer))
     </div>
     <p>{{ pose.scope }} · {{ pose.eye.map((n) => n.toFixed(1)).join(' / ') }}</p>
     <small>{{ t('online.presence') }}</small>
+    <p>{{ t(pose.build ? 'online.member' : 'online.visitor') }}</p>
+    <div v-if="pose.build" class="actions">
+      <button
+        type="button"
+        :disabled="game.pending.value || !pose.target.length"
+        @click="game.edit(false)"
+      >
+        {{ t('online.dig') }}
+      </button>
+      <button
+        type="button"
+        :disabled="game.pending.value || !pose.target.length"
+        @click="game.edit(true)"
+      >
+        {{ t('online.place') }}
+      </button>
+      <button
+        type="button"
+        v-for="d in game.travel.value"
+        :key="d"
+        :disabled="game.pending.value || d === pose.scope"
+        @click="game.order({ game: { travel: d } })"
+      >
+        {{ d }}
+      </button>
+    </div>
+    <small class="receipt" :data-result="game.receipt.value" v-if="game.receipt.value">{{
+      t(game.receipt.value === 'ok' ? 'online.changed' : 'online.rejected')
+    }}</small>
+    <p class="bag">
+      {{
+        game.bag.value
+          .filter(Boolean)
+          .map((s) => s!.item + ' × ' + s!.count)
+          .join(' · ')
+      }}
+    </p>
   </section>
 </template>
 <style scoped>
@@ -68,6 +105,8 @@ onUnmounted(() => clearInterval(timer))
   mix-blend-mode: difference;
 }
 canvas {
+  position: static;
+  height: auto;
   display: block;
   width: 100%;
   aspect-ratio: 16/9;
@@ -76,6 +115,16 @@ canvas {
 }
 canvas:focus {
   outline: 2px solid #ffd467;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.bag {
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 p {
   margin: 4px;

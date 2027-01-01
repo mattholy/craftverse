@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Body {
+    #[serde(default, skip_serializing_if = "party::Receipts::empty")]
+    receipts: party::Receipts,
     #[serde(default, skip_serializing_if = "modes::Mode::base")]
     mode: modes::Mode,
     #[serde(default, skip_serializing_if = "travel::Journey::empty")]
@@ -93,6 +95,7 @@ impl Play {
     pub fn player(&self) -> String {
         let (base, offset) = self.actor.body.origin();
         serde_json::to_string(&Body {
+            receipts: self.receipts.clone(),
             mode: self.mode,
             journey: self.journey.clone(),
             atlas: self.atlas.clone(),
@@ -220,6 +223,7 @@ impl Play {
             return false;
         };
         self.change_instance(target);
+        self.receipts = player.receipts;
         self.mode = player.mode;
         self.input.cancel();
         self.journey = player.journey;

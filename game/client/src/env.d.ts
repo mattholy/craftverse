@@ -33,6 +33,7 @@ declare module '*/generated/gpu.js' {
   export class Play {
     admit(world: string, key: string, session: string, saved: string, build: boolean): boolean
     patch_for(key: string, id: string): string | undefined
+    order(key: string, id: string, data: string): string
     party_tick(advance: boolean): boolean
     drive(key: string, id: string, data: string): boolean
     pose_for(key: string, id: string, localYaw: number): string | undefined

@@ -1007,6 +1007,7 @@ onBeforeUnmount(() => {
           <div v-for="a in applicants" :key="a.fingerprint" class="admit">
             {{ a.name }} · {{ a.fingerprint }}
             <button @click="a.decide(true)">{{ t('online.allow') }}</button>
+            <button @click="a.decide(true, true)">{{ t('online.builder') }}</button>
             <button @click="a.decide(false)">{{ t('online.deny') }}</button>
           </div>
           <small v-if="roomError">{{ t(roomError) }}</small>

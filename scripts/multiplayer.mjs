@@ -57,7 +57,7 @@ try {
   async function start(profile) {
     host?.kill()
     host = spawn('target/debug/craftverse-server', ['--serve'], {
-      env: { ...process.env, CV_ORIGIN: origin },
+      env: { ...process.env, CV_ORIGIN: origin, CV_ROLE: 'builder' },
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     host.stdin.end(JSON.stringify(games[profile]))
@@ -136,6 +136,11 @@ try {
   await expect(form.getByRole('status')).toContainText('无法解锁')
   await joinServer(form)
   await expect(peers).toHaveCount(1)
+  async function dig(form) {
+    await form.getByRole('button', { name: /^(Dig|挖掘)$/ }).click()
+    await expect(form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
+  }
+  await dig(form)
   await walk(form)
   await expect(page.locator('.last-character')).toContainText('River')
   await expect(page.getByRole('button', { name: '好友房间' })).toBeDisabled()
@@ -232,8 +237,9 @@ try {
   await admit.getByText('拒绝').click()
   await expect(guest.getByRole('status')).toContainText('did not approve')
   await joinRoom()
-  await admit.getByText('允许加入').click({ timeout: 20000 })
+  await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(guest.locator('li')).toHaveCount(2)
+  await dig(guest)
   await walk(guest)
   const route = await guest.locator('output').innerText()
   console.log('WebRTC', route)

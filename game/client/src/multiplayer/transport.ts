@@ -112,6 +112,11 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
         presence.game.bulk(data)
       }
     })().catch(close)
+    presence.game.send = (packet) => {
+      const data = encode.encode(packet)
+      if (data.length > 1024) return
+      void writer.write(Uint8Array.of(data.length >> 8, data.length & 255, ...data)).catch(close)
+    }
     presence.game.drive = (packet) => {
       if ((outgoing.desiredSize ?? 0) > 0) void outgoing.write(encode.encode(packet)).catch(close)
     }
@@ -126,6 +131,10 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
       const length = new DataView((await read(2)).buffer).getUint16(0)
       if (!length) throw new Error('cv:joinDenied')
       const players = JSON.parse(decode.decode(await read(length)))
+      if (players?.receipt) {
+        presence.game.result(players.receipt)
+        continue
+      }
       if (
         !players ||
         typeof players !== 'object' ||

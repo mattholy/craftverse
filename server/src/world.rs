@@ -32,6 +32,60 @@ mod tests {
     }
 
     #[test]
+    fn exclusive_edits_and_durable_transfer() {
+        use serde_json::{Value, json};
+        let bytes = profile("default");
+        let (mut p, _) = open(&bytes[..], 42).unwrap();
+        let a = "player/alpha";
+        let b = "player/bravo";
+        assert!(p.admit("world", a, "1", "", true));
+        assert!(p.admit("world", b, "2", "", true));
+        let scope = p.instance();
+        let edit=json!({"n":1,"tick":0,"scope":scope,"action":{"edit":{"place":false,"item":"","target":p.target(0.,-0.48)}}}).to_string();
+        assert_eq!(p.order(a, "1", &edit), "ok");
+        assert_eq!(p.order(b, "2", &edit), "stale");
+        p.party_tick(true);
+        let snapshot = |p: &mut Play| serde_json::from_str::<Value>(&p.party_records()).unwrap();
+        let before = snapshot(&mut p);
+        let bag = |v: &Value, k: &str| {
+            serde_json::from_str::<Value>(v[k].as_str().unwrap()).unwrap()["backpack"].clone()
+        };
+        let count = |v: &Value, k: &str| {
+            bag(v, k)
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|s| s["count"].as_u64())
+                .sum::<u64>()
+        };
+        let give =
+            json!({"n":2,"tick":1,"scope":scope,"action":{"give":{"slot":0,"to":"2"}}}).to_string();
+        assert_eq!(p.order(a, "1", &give), "ok");
+        let after = snapshot(&mut p);
+        assert_eq!(count(&before, a), count(&after, a) + 1);
+        assert_eq!(count(&before, b) + 1, count(&after, b));
+        let (mut restored, _) = open(&bytes[..], 42).unwrap();
+        for (k, id) in [(a, "3"), (b, "2")] {
+            assert!(restored.admit("world", k, id, after[k].as_str().unwrap(), true));
+        }
+        assert_eq!(restored.order(a, "1", &give), "denied");
+        assert_eq!(restored.order(a, "3", &give), "ok");
+        let replay = snapshot(&mut restored);
+        assert_eq!(bag(&replay, a), bag(&after, a));
+        assert_eq!(bag(&replay, b), bag(&after, b));
+        let bad = json!({"n":3,"tick":0,"scope":scope,"action":{"game":{"mode":"spectator"}}})
+            .to_string();
+        assert_eq!(restored.order(a, "3", &bad), "rejected");
+        assert_eq!(restored.order(a, "3", &give), "stale");
+        assert!(restored.admit("world", a, "4", "", false));
+        assert_eq!(restored.order(a, "3", &bad), "denied");
+        restored.party_tick(true);
+        assert_eq!(
+            restored.order(a, "4", &give.replace("\"n\":2", "\"n\":4")),
+            "denied"
+        );
+    }
+    #[test]
     fn shared_authority() {
         for name in ["default", "bay", "coast"] {
             let bytes = profile(name);
