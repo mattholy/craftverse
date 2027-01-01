@@ -192,17 +192,18 @@ impl Play {
             .iter()
             .find(|p| p.at == at.0)
     }
+    pub(super) fn room_for_ports(&self, count: usize) -> bool {
+        self.sim
+            .cycles
+            .get(&self.instance)
+            .is_none_or(|t| t.ports.len() + count <= MAX_PORTS)
+    }
     pub(super) fn ensure_device(&mut self, at: Block, id: &StableId) -> bool {
         if let Some(port) = self.port_at(at) {
             return &port.id == id && self.rules.world_device(id);
         }
         // A generated block may have no instance until it is used.
-        if self
-            .sim
-            .cycles
-            .get(&self.instance)
-            .is_some_and(|t| t.ports.len() >= MAX_PORTS)
-        {
+        if !self.room_for_ports(1) {
             return false;
         }
         let Ok(Some(voxel)) = self.world.get(at) else {
@@ -286,12 +287,7 @@ impl Play {
         }
         if place && (device || circuit.is_some_and(|c| c.accepts(&self.materials, &state.id))) {
             let needed = 1 + usize::from(self.materials.doors.contains_key(&state.id));
-            if self
-                .sim
-                .cycles
-                .get(&self.instance)
-                .is_some_and(|t| t.ports.len() + needed > MAX_PORTS)
-            {
+            if !self.room_for_ports(needed) {
                 return None;
             }
         }

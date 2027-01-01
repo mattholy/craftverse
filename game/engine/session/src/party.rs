@@ -576,6 +576,7 @@ impl Play {
                     }
                     let door = self.materials.doors.contains_key(&material.state.id);
                     if door
+                        || self.rules.paired(&material.state.id)
                         || self.materials.mounts.contains(&material.state.id)
                         || matches!(
                             material.geometry,

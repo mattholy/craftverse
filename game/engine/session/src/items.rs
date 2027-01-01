@@ -61,6 +61,12 @@ impl Rules {
         }
     }
     // Storage is a world device even for packages with no signal network.
+    pub(super) fn paired(&self, id: &StableId) -> bool {
+        matches!(
+            self.catalog.block_use(id).map(|b| &b.kind),
+            Some(UseKind::Storage { paired: true, .. })
+        )
+    }
     pub(super) fn storage_size(&self, id: &StableId) -> Option<usize> {
         match self.catalog.block_use(id)?.kind {
             UseKind::Storage { slots, .. } => Some(slots),

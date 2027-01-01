@@ -60,6 +60,7 @@ pub(super) struct Grant {
     yaw: f32,
     pitch: f32,
     marker: Weak<()>,
+    pair: Option<[Block; 2]>,
     // Issued only to a reader of this live grant. World pickups and gifts
     // can replace its backpack without going through a panel action.
     issued: Option<Issued>,
@@ -70,6 +71,26 @@ struct Issued {
     backpack: Vec<Slot>,
     // Independent viewers and automation share this world inventory.
     cargo: Vec<Slot>,
+}
+
+impl Grant {
+    fn cells(&self) -> impl Iterator<Item = Block> {
+        let [first, second] = self.pair.unwrap_or([self.at, self.at]);
+        std::iter::once(first).chain(self.pair.map(|_| second))
+    }
+
+    fn storage(&self, ports: &[signal::Port], size: usize) -> Option<(Vec<usize>, Vec<Slot>)> {
+        let mut indices = Vec::new();
+        let mut cargo = Vec::new();
+        for cell in self.cells() {
+            let i = ports
+                .iter()
+                .position(|p| p.at == cell.0 && p.id == self.id && p.cargo.len() == size)?;
+            indices.push(i);
+            cargo.extend_from_slice(&ports[i].cargo);
+        }
+        Some((indices, cargo))
+    }
 }
 
 pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
@@ -185,8 +206,18 @@ impl Play {
                 return "rejected";
             }
             let id = id.clone();
-            if self.blocked(hit.block, &id)
-                || (self.rules.world_device(&id) && !self.ensure_device(hit.block, &id))
+            let Some(pair) = self.storage_pair(hit.block) else {
+                return "rejected";
+            };
+            let cells = pair
+                .as_ref()
+                .map_or(std::slice::from_ref(&hit.block), |p| p.as_slice());
+            if cells.iter().any(|&b| {
+                self.blocked(b, &id)
+                    || (pair.is_some() && self.port_at(b).is_none_or(|p| p.id != id))
+            }) || (pair.is_none()
+                && self.rules.world_device(&id)
+                && !self.ensure_device(hit.block, &id))
             {
                 return "rejected";
             }
@@ -198,6 +229,7 @@ impl Play {
                 yaw,
                 pitch,
                 issued: None,
+                pair,
                 marker: self.targets.watch(&self.instance, hit.block),
             });
         } else if self.materials.doors.contains_key(id) {
@@ -229,7 +261,8 @@ impl Play {
             || !self.loaded.contains(&grant.at.into())
             || self.pick(grant.yaw, grant.pitch)?.block != grant.at
             || self.block_name(grant.at.0)? != &grant.id
-            || self.blocked(grant.at, &grant.id)
+            || self.storage_pair(grant.at)? != grant.pair
+            || grant.cells().any(|b| self.blocked(b, &grant.id))
         {
             return None;
         }
@@ -285,10 +318,9 @@ impl Play {
                 let at = grant.at.0;
                 let id = &grant.id;
                 let ports = &self.sim.cycles.get(&self.instance)?.ports;
-                let index = ports.iter().position(|p| p.at == at && &p.id == id)?;
-                let port = &ports[index];
                 let next = if let Some(station) = self.rules.fuel_station(id) {
-                    let machine = port.process.as_ref()?;
+                    let index = ports.iter().position(|p| p.at == at && &p.id == id)?;
+                    let machine = ports[index].process.as_ref()?;
                     if !machine
                         .slots
                         .iter()
@@ -308,13 +340,16 @@ impl Play {
                     self.sim.cycles.get_mut(&self.instance)?.ports[index].process = Some(m);
                     next
                 } else {
-                    if port.cargo.len() != self.rules.storage_size(id)?
-                        || port.cargo != issued.cargo
-                    {
+                    let size = self.rules.storage_size(id)?;
+                    let (indices, current) = grant.storage(ports, size)?;
+                    if current != issued.cargo {
                         return None;
                     }
-                    let (next, cargo) = self.items.at_storage(&self.rules, &port.cargo, request)?;
-                    self.sim.cycles.get_mut(&self.instance)?.ports[index].cargo = cargo;
+                    let (next, cargo) = self.items.at_storage(&self.rules, &current, request)?;
+                    let ports = &mut self.sim.cycles.get_mut(&self.instance)?.ports;
+                    for (i, half) in indices.into_iter().zip(cargo.chunks_exact(size)) {
+                        ports[i].cargo.clone_from_slice(half);
+                    }
                     next
                 };
                 self.sim.dirty = true;
@@ -361,11 +396,11 @@ impl Play {
         let grant = self.input.panel.as_mut()?;
         let personal = &self.items.workshop.table;
         let book = &self.rules.catalog;
-        let port = self.sim.cycles.get(&self.instance).and_then(|c| {
-            c.ports
-                .iter()
-                .find(|p| p.at == grant.at.0 && p.id == grant.id)
-        });
+        let ports = self
+            .sim
+            .cycles
+            .get(&self.instance)
+            .map(|c| c.ports.as_slice());
         let mut fuel = None;
         let (kind, slots, output, progress): (_, Vec<Slot>, Slot, _) =
             match &book.block_use(&grant.id)?.kind {
@@ -374,13 +409,12 @@ impl Play {
                     ("crafting", personal.slots.to_vec(), output, 0)
                 }
                 UseKind::Storage { slots, .. } => {
-                    let cargo = port?.cargo.clone();
-                    if cargo.len() != *slots {
-                        return None;
-                    }
+                    let (_, cargo) = grant.storage(ports?, *slots)?;
                     ("storage", cargo, None, 0)
                 }
                 UseKind::Processing { station } => {
+                    let port = ports
+                        .and_then(|p| p.iter().find(|p| p.at == grant.at.0 && p.id == grant.id));
                     let machine = match port {
                         Some(p) => p.process.clone()?,
                         None => book.station(station.as_str())?.create(),

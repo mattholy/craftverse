@@ -288,3 +288,67 @@ fn a_double_slab_obstructs_a_chest_but_a_single_half_does_not() {
         p.close_panel();
     }
 }
+
+#[test]
+fn paired_storage_keeps_the_occupied_half_when_its_neighbor_is_broken() {
+    let (mut p, at) = setup();
+    open(&mut p);
+    click(&mut p, "backpack", 1, false);
+    click(&mut p, "grid", 26, false);
+    p.close_panel();
+    p.input.advance();
+    let turn = -0.55;
+    let event = p.request_edit(turn, -0.48, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&event), "ok");
+    let other = p.pick(turn, -0.48).unwrap().block;
+    assert_eq!(p.storage_pair(at), Some(Some([other, at])));
+    assert_eq!(p.command(p.epoch(), USE), "ok");
+    let view = panel(&mut p);
+    assert_eq!(view["slots"][53]["count"], 5);
+    let stone = p.materials.initial["craftverse:block:stone"];
+    let above = flow::around(other.0)[5];
+    put(&mut p, above, Some(stone));
+    assert_eq!(
+        apply(&mut p, &view, json!({"quick":["grid",53]})),
+        "rejected"
+    );
+    assert_eq!(p.command(p.epoch(), USE), "rejected");
+    put(&mut p, above, None);
+    assert_eq!(p.command(p.epoch(), USE), "ok");
+    click(&mut p, "backpack", 2, false);
+    click(&mut p, "grid", 0, false);
+    let snapshot = panel(&mut p);
+    assert_eq!(snapshot["slots"][0]["count"], 2);
+    let mut q = reload(&mut p, Play::new(42, false));
+    assert!(q.bind_world(WORLD));
+    assert_eq!(
+        q.command(
+            q.epoch(),
+            r#"{"verb":"use","slot":0,"yaw":-0.55,"pitch":-0.48}"#
+        ),
+        "ok"
+    );
+    assert_eq!(panel(&mut q)["slots"], snapshot["slots"]);
+    q.close_panel();
+    for i in 1..=225 {
+        q.input.advance();
+        let event = q.request_edit(turn, -0.48, false, "0").unwrap();
+        assert_eq!(
+            q.commit_edit(&event),
+            if i == 225 { "ok" } else { "working" }
+        );
+    }
+    assert_eq!(q.storage_pair(at), Some(None));
+    assert_eq!(open(&mut q)["slots"][26]["count"], 5);
+    let drops = &q.sim.drops[&q.instance];
+    assert_eq!(drops.len(), 2);
+    assert!(
+        drops
+            .iter()
+            .any(|d| d.stack.item.name() == "stick" && d.stack.count.get() == 2)
+    );
+    let mut r = reload(&mut q, Play::new(42, false));
+    assert!(r.bind_world(WORLD));
+    assert_eq!(open(&mut r)["slots"][26]["count"], 5);
+    assert!(r.port_at(other).is_none());
+}

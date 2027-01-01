@@ -6,12 +6,95 @@
     "color": [177, 113, 41],
     "queue": "cutout",
     "collision": "full",
-    "initial": { "facing": "north" },
+    "initial": {
+      "facing": "north",
+      "type": "single"
+    },
     "states": [
-      { "properties": { "facing": "north" }, "brightness": 0 },
-      { "properties": { "facing": "east" }, "brightness": 0 },
-      { "properties": { "facing": "south" }, "brightness": 0 },
-      { "properties": { "facing": "west" }, "brightness": 0 }
+      {
+        "properties": {
+          "facing": "north",
+          "type": "single"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "north",
+          "type": "left"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "north",
+          "type": "right"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "type": "single"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "type": "left"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "type": "right"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "type": "single"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "type": "left"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "type": "right"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "type": "single"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "type": "left"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "type": "right"
+        },
+        "brightness": 0
+      }
     ],
     "elements": [[1, 0, 1, 15, 14, 15]]
   }

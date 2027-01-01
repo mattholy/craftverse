@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { checkBlockPanels, simulatePanelPad } from './block-panels.js'
+import { checkBlockPanels, checkPairedStorage, simulatePanelPad } from './block-panels.js'
 import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: {
@@ -12,6 +12,13 @@ const look = (page, movementY, movementX = 0) =>
     (delta) => globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', delta)),
     { movementY, movementX },
   )
+
+test('paired storage shows six rows from either half and splits back to three', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await checkPairedStorage(page, false)
+})
 
 test('a wall torch can be targeted, reloaded and removed without digging the support', async ({
   page,

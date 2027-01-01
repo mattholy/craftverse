@@ -42,6 +42,7 @@ mod materials;
 pub use materials::TileBinding;
 mod mob;
 mod mount;
+mod paired;
 mod respawn;
 mod signal;
 #[cfg(test)]
@@ -562,23 +563,31 @@ impl Play {
         &mut self,
         yaw: f32,
         pitch: f32,
-        action: Action,
+        mut action: Action,
         mut links: Vec<(Block, Option<Voxel>)>,
     ) -> bool {
+        let Some(rewrite) = self.storage_rewrite(&mut action, yaw, pitch) else {
+            return false;
+        };
         let Some(link) = self.companion(&action) else {
             return false;
         };
         links.extend(link);
-        let Ok(commit) = self.actor.interact_chain(
+        let Ok(commit) = self.actor.interact_revising(
             &mut self.world,
             &self.shapes,
             direction(yaw, pitch),
             action,
             &links,
+            rewrite,
         ) else {
             return false;
         };
         for (&at, change) in &commit.changes {
+            // State-only neighbour edits keep their original device and cargo.
+            if rewrite.is_some_and(|(b, _, _)| b == at) && self.port_at(at).is_some() {
+                continue;
+            }
             self.track_port(at, change.after);
             self.track_water(at, change.after);
             self.ignite(at.0);

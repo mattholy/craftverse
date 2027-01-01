@@ -75,9 +75,9 @@ impl Port {
         })
     }
 }
-fn send(ports: &mut [Port], source: usize, dest: usize, r: &items::Rules) {
+fn send(ports: &mut [Port], source: usize, dest: usize, r: &items::Rules) -> bool {
     let Ok([a, b]) = ports.get_disjoint_mut([source, dest]) else {
-        return;
+        return false;
     };
     let front = a.end(false);
     if let Some(machine) = &mut a.process {
@@ -87,23 +87,19 @@ fn send(ports: &mut [Port], source: usize, dest: usize, r: &items::Rules) {
             front == b.at
         };
         if aligned {
-            b.insert(&mut machine.output, r);
+            return b.insert(&mut machine.output, r);
         }
-        return;
+        return false;
     }
     let target = if r.fuel_station(&b.id).is_some() {
         Some(usize::from(flow::around(a.at)[0] != b.at))
     } else {
         if b.process.is_some() && b.end(true) != a.at {
-            return;
+            return false;
         }
         None
     };
-    for slot in &mut a.cargo {
-        if b.feed(slot, r, target) {
-            return;
-        }
-    }
+    a.cargo.iter_mut().any(|slot| b.feed(slot, r, target))
 }
 impl Play {
     pub(super) fn exchange(
@@ -148,6 +144,38 @@ impl Play {
             })
             .map(|(i, p)| (p.at, i))
             .collect();
+        // A hopper can address either half, but may move only one item per edge.
+        // Resolve both endpoints before mutating any inventories. An unloaded
+        // partner must not turn a joined inventory into a partial one.
+        let mut routes = BTreeMap::new();
+        if self
+            .game
+            .circuit
+            .as_ref()
+            .is_some_and(|c| t.tick.is_multiple_of(u64::from(c.interval)))
+        {
+            for &i in index.values() {
+                let port = &t.ports[i];
+                if !self.rules.paired(&port.id) {
+                    continue;
+                }
+                let route = self
+                    .storage_pair(Block(port.at))
+                    .and_then(|pair| match pair {
+                        None => Some([Some(i), None]),
+                        Some([a, b]) => Some([Some(*index.get(&a.0)?), Some(*index.get(&b.0)?)]),
+                    });
+                routes.insert(i, route.unwrap_or_default());
+            }
+        }
+        let route = |i| {
+            routes
+                .get(&i)
+                .copied()
+                .unwrap_or([Some(i), None])
+                .into_iter()
+                .flatten()
+        };
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
         let mut changed = false;
         let mut edits = vec![];
@@ -196,12 +224,12 @@ impl Play {
                 if let Some(j) = output
                     && t.ports[j].id != c.hopper
                 {
-                    send(&mut t.ports, i, j, &self.rules);
+                    changed |= route(j).any(|dest| send(&mut t.ports, i, dest, &self.rules));
                 }
                 if let Some(j) = input
                     && t.ports[j].id != c.hopper
                 {
-                    send(&mut t.ports, j, i, &self.rules);
+                    changed |= route(j).any(|src| send(&mut t.ports, src, i, &self.rules));
                 }
             }
         }

@@ -122,3 +122,61 @@ export async function checkBlockPanels(page, localPack) {
   await page.keyboard.up('Control')
   await expect(page.locator('[data-block-panel]')).toHaveCount(0)
 }
+
+export async function checkPairedStorage(page, localPack) {
+  await simulateLock(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const canvas = await start(page)
+  await page.keyboard.press('e')
+  await page.locator('.search-tab').click()
+  await page.getByRole('textbox').fill('craftverse:item:chest')
+  await page.locator('.choices button').first().press('1')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('1')
+  await canvas.click()
+  const use = () => page.mouse.click(640, 400, { button: 'right' })
+  const workspace = page.locator('[data-block-panel="storage"] [data-panel-group="workspace"]')
+  const turn = (movementX) =>
+    page.evaluate(
+      (movementX) =>
+        globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementX })),
+      movementX,
+    )
+  const inspect = async (slots) => {
+    await use()
+    await expect(workspace.locator('.slot')).toHaveCount(slots)
+    await expect(workspace.locator('.slot').last()).toBeInViewport()
+    expect(await workspace.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+    expect(
+      await workspace.evaluate((el) => {
+        const panel = el.closest('[data-block-panel]')
+        const bag = panel.querySelector('[data-panel-group="bag"]')
+        return el.getBoundingClientRect().bottom <= bag.getBoundingClientRect().top
+      }),
+    ).toBe(true)
+    expect(
+      await workspace.evaluate((el) =>
+        globalThis
+          .getComputedStyle(el.closest('[data-block-panel]'), '::before')
+          .backgroundImage.includes('data:image/png'),
+      ),
+    ).toBe(localPack)
+    await page.keyboard.press('Escape')
+    await canvas.click()
+  }
+  await use()
+  await expect(canvas).toHaveAttribute('data-edits', '1')
+  await turn(-220)
+  await expect(canvas).toHaveAttribute('data-target', '-2038,138,-1017,-1,0,0')
+  await use()
+  await expect(canvas).toHaveAttribute('data-edits', '2')
+  await inspect(54)
+  await turn(220)
+  await expect(canvas).toHaveAttribute('data-target', /^-2039,138,-1016,/)
+  await inspect(54)
+  await canvas.click()
+  await expect(canvas).toHaveAttribute('data-edits', '3')
+  await turn(-220)
+  await expect(canvas).toHaveAttribute('data-target', /^-2039,138,-1017,/)
+  await inspect(27)
+}

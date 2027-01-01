@@ -75,6 +75,20 @@ impl Actor {
         action: Action,
         links: &[(Block, Option<Voxel>)],
     ) -> Result<Commit, Rejection> {
+        self.interact_revising(world, shapes, direction, action, links, None)
+    }
+
+    /// An optional horizontal neighbour may change state in the same transaction.
+    /// Require the host's expected old voxel, distinct from every added/removed cell.
+    pub fn interact_revising(
+        &self,
+        world: &mut World,
+        shapes: &Shapes,
+        direction: [f64; 3],
+        action: Action,
+        links: &[(Block, Option<Voxel>)],
+        rewrite: Option<(Block, Voxel, Voxel)>,
+    ) -> Result<Commit, Rejection> {
         let space = Space { world, shapes };
         if !space
             .overlaps(self.body)
@@ -140,17 +154,32 @@ impl Actor {
                 return Err(Rejection::Occupied);
             }
         }
+        if let Some((at, old, _)) = rewrite
+            && (at.0[1] != edit.0.0[1]
+                || at.0[0]
+                    .abs_diff(edit.0.0[0])
+                    .saturating_add(at.0[2].abs_diff(edit.0.0[2]))
+                    != 1
+                || links.iter().any(|(b, _)| *b == at)
+                || world.get(at).map_err(read_error)? != Some(old))
+        {
+            return Err(Rejection::WrongTarget);
+        }
+        let updates = links
+            .iter()
+            .copied()
+            .chain(rewrite.map(|(at, _, new)| (at, Some(new))));
         // A changed neighbour can extend a fence rail or turn a stair under the actor.
         let after = |p| {
             if p == edit.0 {
                 edit.1
-            } else if let Some(&(_, cell)) = links.iter().find(|(at, _)| *at == p) {
+            } else if let Some((_, cell)) = updates.clone().find(|(at, _)| *at == p) {
                 cell
             } else {
                 world.get(p).ok().flatten()
             }
         };
-        for (b, _) in std::iter::once(edit).chain(links.iter().copied()) {
+        for (b, _) in std::iter::once(edit).chain(updates.clone()) {
             let [x, y, z] = b.0;
             for [dx, _, dz] in std::iter::once([0; 3]).chain(super::model::SIDES) {
                 let (Some(x), Some(z)) = (x.checked_add(dx), z.checked_add(dz)) else {
@@ -168,7 +197,7 @@ impl Actor {
             }
         }
         world
-            .edit(std::iter::once(edit).chain(links.iter().copied()))
+            .edit(std::iter::once(edit).chain(updates))
             .map_err(read_error)
     }
 }

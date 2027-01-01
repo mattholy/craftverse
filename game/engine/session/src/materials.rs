@@ -213,7 +213,10 @@ impl Materials {
                 initial.insert(block.id.clone(), entries.len());
             }
             slots.insert(key.clone(), entries.len());
-            let geometry = def.geometry(props);
+            let mut geometry = def.geometry(props);
+            if rules.paired(&key.id) {
+                geometry = paired::joined_shape(&key, geometry)?;
+            }
             let physical = if def.collision == Shape::Empty {
                 Shape::Empty
             } else {
@@ -353,6 +356,9 @@ impl Materials {
         let mut door_items = BTreeSet::new();
         for (item, i) in &build {
             let state = &entries[*i].state;
+            if rules.paired(&state.id) && state.properties["type"] != "single" {
+                return None;
+            }
             if doors.contains_key(&state.id)
                 && (state.properties["half"] != "lower"
                     || state.properties["open"] != "false"
@@ -829,3 +835,6 @@ mod door_tests;
 
 #[cfg(test)]
 mod mount_tests;
+
+#[cfg(test)]
+mod paired_tests;

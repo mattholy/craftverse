@@ -430,6 +430,10 @@ it('keeps nonstandard capacities visible without drawing unbound slots', async (
   expect(panel.get(group('workspace')).attributes('tabindex')).toBe('0')
   expect(panel.get(group('bar')).findAll('.slot')).toHaveLength(6)
   expect(panel.find(group('bag')).exists()).toBe(false)
+  await panel.setProps({ view: view('storage', 54) })
+  expect(panel.classes()).toContain('six-rows')
+  expect(panel.classes()).toContain('sheet')
+  expect(panel.get(group('workspace')).classes()).not.toContain('scroll')
   for (const capacity of [1, 3, 4]) {
     await panel.setProps({ view: view('processing', capacity, 50) })
     expect(panel.get(group('workspace')).findAll('.slot')).toHaveLength(capacity)

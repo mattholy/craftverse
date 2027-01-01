@@ -1,6 +1,6 @@
 // Only CV_TEST_LOCAL_PACK=1 runs these checks. No screenshots, traces or image fixtures.
 import { expect, test } from '@playwright/test'
-import { checkBlockPanels } from './block-panels.js'
+import { checkBlockPanels, checkPairedStorage } from './block-panels.js'
 import { start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
@@ -289,6 +289,11 @@ test('character screens use the same menu, button and input textures as world se
   await textured(button('删除'), 'borderImageSource')
   await button('导出').click()
   await textured(button('确认并下载角色包'), 'borderImageSource')
+})
+
+test('paired storage uses all six rows of the local sheet', async ({ page }) => {
+  test.setTimeout(60000)
+  await checkPairedStorage(page, true)
 })
 
 test('block panels open with a held block without placing or rotating', async ({ page }) => {

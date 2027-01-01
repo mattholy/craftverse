@@ -29,6 +29,7 @@ fn placed_workstations_resolve_from_the_world_workshop() {
             "chest",
             UseKind::Storage {
                 slots: 27,
+                paired: true,
                 requires_clear_top: true,
             },
             true,
@@ -100,6 +101,7 @@ fn block_use_validation_rejects_bad_capacities_fields_and_undeclared_stations_at
             active.workshop().block_use(&id).unwrap().kind,
             UseKind::Storage {
                 slots,
+                paired: false,
                 requires_clear_top: false
             }
         );

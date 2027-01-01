@@ -208,7 +208,7 @@ fn hopper_and_two_storage_viewers_cannot_double_spend_the_last_item() {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:save:shared"));
     p.items.backpack = serde_json::from_value(json!([
-        {"item":"craftverse:item:chest","count":1},
+        {"item":"craftverse:item:chest","count":2},
         {"item":WOOD,"count":2}
     ]))
     .unwrap();
@@ -216,6 +216,11 @@ fn hopper_and_two_storage_viewers_cannot_double_spend_the_last_item() {
     assert_eq!(p.commit_edit(&place), "ok");
     p.step(0., 0., 0., false, false, false);
     let [x, y, z] = p.pick(0., -0.48).unwrap().block.0;
+    // The hopper is next to the second inventory, while the only stack
+    // is in the first. Both players must see the same authoritative order.
+    let second = p.request_edit(-0.55, -0.48, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&second), "ok");
+    p.input.advance();
     let circuit = p.game.circuit.as_ref().unwrap();
     let index = p.materials.initial[&circuit.hopper];
     let interval = usize::from(circuit.interval);
@@ -228,6 +233,7 @@ fn hopper_and_two_storage_viewers_cannot_double_spend_the_last_item() {
     assert!(p.admit("shared", A, "1", "", true));
     assert!(p.admit("shared", B, "2", "", false));
     let a = open(&mut p, A);
+    assert_eq!(a["slots"].as_array().unwrap().len(), 54);
     let take = |view: &Value| gesture(view, json!({"quick":["grid",26]}));
     assert_eq!(a["slots"][26], json!({"item":WOOD,"count":2}));
     assert!(a.get("recipes").is_none());
@@ -237,6 +243,7 @@ fn hopper_and_two_storage_viewers_cannot_double_spend_the_last_item() {
     submit(&mut p, B, take(&a), "denied");
     assert!(p.set_member_build(B, "2", true));
     assert!(patch(&mut p, B)["panel"].is_null());
+    p.party.get_mut(B).unwrap().yaw = -0.55;
     let b = open(&mut p, B);
     assert_ne!(a["revision"], b["revision"]);
     submit(&mut p, A, take(&b), "rejected");
@@ -268,6 +275,17 @@ fn hopper_and_two_storage_viewers_cannot_double_spend_the_last_item() {
         .unwrap();
     }
     assert!(panel(&mut p)["slots"][26].is_null());
+    // Reverse the hopper. An insertion through either half starts in the first.
+    let ports = &mut p.sim.cycles.get_mut(&p.instance).unwrap().ports;
+    ports
+        .iter_mut()
+        .find(|port| port.at == hopper)
+        .unwrap()
+        .facing = 2;
+    tick(&mut p, interval);
+    assert!(p.port_at(Block(hopper)).unwrap().empty());
+    let again = patch(&mut p, B)["panel"].take();
+    assert_eq!(again["slots"][0]["count"], 1);
     assert_eq!(count(&p, WOOD), 0);
     assert!(p.sim.drops.is_empty());
 }

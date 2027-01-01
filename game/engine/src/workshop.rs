@@ -27,6 +27,7 @@ pub enum UseKind {
     Crafting,
     Storage {
         slots: usize,
+        paired: bool,
         requires_clear_top: bool,
     },
     Processing {
@@ -56,6 +57,8 @@ enum BindingKind {
     Crafting {},
     Storage {
         slots: usize,
+        #[serde(default)]
+        paired: bool,
         #[serde(default, rename = "requiresClearTop")]
         requires_clear_top: bool,
     },
@@ -313,14 +316,37 @@ impl Workshop {
             BindingKind::Crafting {} => UseKind::Crafting,
             BindingKind::Storage {
                 slots,
+                paired,
                 requires_clear_top,
             } => {
+                if paired {
+                    use crate::physics::Shape;
+                    require(
+                        slots <= 27
+                            && face_player
+                            && def.initial.len() == 2
+                            && def.initial.get("type").is_some_and(|v| v == "single")
+                            && def.states().len() == 12
+                            && def.states().keys().all(|p| {
+                                matches!(
+                                    p.get("type").map(String::as_str),
+                                    Some("left" | "right" | "single")
+                                )
+                            })
+                            && def.collision == Shape::Full
+                            && def.model == crate::registry::Model::Elements
+                            && matches!(def.geometry(&def.initial),Shape::Boxes(parts) if parts.boxes().len()==1),
+                        "invalid paired storage",
+                        &block,
+                    )?;
+                }
                 require(
                     (1..=54).contains(&slots),
                     "invalid storage capacity",
                     &block,
                 )?;
                 UseKind::Storage {
+                    paired,
                     slots,
                     requires_clear_top,
                 }

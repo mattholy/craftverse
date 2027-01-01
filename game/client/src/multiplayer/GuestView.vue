@@ -391,8 +391,11 @@ html[data-local-pack] .hotbar .cell[aria-pressed='true']::before {
   zoom: min(
     3,
     calc(tan(atan2(94dvw, var(--panel-width))) / var(--menu-scale)),
-    calc(tan(atan2(95dvh, 166px)) / var(--menu-scale))
+    calc(tan(atan2(95dvh, var(--panel-height, 166px))) / var(--menu-scale))
   );
+}
+.guest-device:has(.six-rows) {
+  --panel-height: 220px;
 }
 .guest-device:has(.recipe-book) {
   --panel-width: 358px;

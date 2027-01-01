@@ -1727,6 +1727,9 @@ onBeforeUnmount(() => {
   --panel-width: 176px;
   --panel-height: 166px;
 }
+.session.expanded:has(.survival-sheet.six-rows) {
+  --panel-height: 220px;
+}
 .session.expanded:has(.survival-sheet .recipe-book) {
   --panel-width: 358px;
   box-sizing: border-box;

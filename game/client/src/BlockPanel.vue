@@ -99,9 +99,15 @@ onMounted(() =>
     ;(bookButton.value ?? slot ?? closeButton.value)?.focus()
   }),
 )
+const sixRows = computed(
+  () =>
+    props.view.kind === 'storage' &&
+    props.view.slots.length === 54 &&
+    props.view.backpack.length === 36,
+)
 const sheet = computed(() => {
   const { kind, slots, backpack } = props.view
-  const size = { crafting: 9, storage: 27, processing: 2 }
+  const size = { crafting: 9, storage: sixRows.value ? 54 : 27, processing: 2 }
   return slots.length === size[kind] && backpack.length === 36 && panelTexture(kind)
 })
 const heading = computed(() => t(`blockPanel.${props.view.kind}`))
@@ -162,7 +168,7 @@ function tab(event: KeyboardEvent) {
   <section
     ref="panel"
     class="block-panel survival-sheet"
-    :class="{ sheet, inventory: editable }"
+    :class="{ sheet, inventory: editable, 'six-rows': sixRows }"
     :data-block-panel="view.kind"
     :data-block="view.block"
     role="dialog"
@@ -219,10 +225,10 @@ function tab(event: KeyboardEvent) {
       :key="group.id"
       role="group"
       :aria-label="group.title"
-      :class="['slots', group.id, { scroll: group.cells.length > 27 }]"
+      :class="['slots', group.id, { scroll: !sixRows && group.cells.length > 27 }]"
       :data-panel-group="group.id"
       :data-size="group.cells.length"
-      :tabindex="group.cells.length > 27 ? 0 : undefined"
+      :tabindex="!sixRows && group.cells.length > 27 ? 0 : undefined"
     >
       <component
         :is="address ? 'button' : 'span'"
@@ -338,7 +344,11 @@ function tab(event: KeyboardEvent) {
 [data-block-panel='processing'] {
   --sheet: var(--pack-panel_processing);
 }
-/* Keep the first three rows, then splice in the inventory and hotbar at native pitch. */
+/* The native storage sheet holds six rows. Short panels skip the middle three. */
+.six-rows {
+  --extra-rows: 54px;
+  height: 220px;
+}
 .sheet[data-block-panel='storage'] {
   isolation: isolate;
   background: none;
@@ -353,7 +363,7 @@ function tab(event: KeyboardEvent) {
   z-index: -1;
 }
 .sheet[data-block-panel='storage']::after {
-  inset: 71px 0 0;
+  inset: calc(71px + var(--extra-rows, 0px)) 0 0;
   background-position-y: -127px;
 }
 header {
@@ -420,7 +430,7 @@ button svg {
 }
 .bag-title {
   position: absolute;
-  top: 72px;
+  top: calc(72px + var(--extra-rows, 0px));
   left: 7px;
 }
 .slots {
@@ -461,10 +471,10 @@ button svg {
   left: 111px;
 }
 .bag {
-  top: 83px;
+  top: calc(83px + var(--extra-rows, 0px));
 }
 .bar {
-  top: 141px;
+  top: calc(141px + var(--extra-rows, 0px));
 }
 .scroll {
   max-height: 54px;

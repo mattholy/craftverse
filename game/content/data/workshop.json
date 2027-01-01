@@ -233,7 +233,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:chest",
-        "properties": { "facing": "north" }
+        "properties": { "facing": "north", "type": "single" }
       }
     },
     {
@@ -15570,6 +15570,7 @@
     {
       "block": "craftverse:block:chest",
       "kind": "storage",
+      "paired": true,
       "slots": 27,
       "facePlayer": true,
       "requiresClearTop": true
