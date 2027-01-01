@@ -10,15 +10,19 @@ const world = {
 const head = fileName(world.id)
 afterEach(() => vi.unstubAllGlobals())
 function disk() {
+  let now = 100000000
+  const times = new Map<string, number>()
   const files = new Map([[head, manifest(world)]])
   let fail = ''
   vi.stubGlobal('navigator', { locks: { request: (_: string, run: () => unknown) => run() } })
   const dir = {
+    keys: () => files.keys(),
     removeEntry: async (name: string) => files.delete(name),
     getFileHandle: async (name: string, options?: { create: boolean }) => {
       if (!options?.create && !files.has(name)) throw new DOMException('', 'NotFoundError')
       return {
-        getFile: async () => new File([files.get(name)!], name),
+        getFile: async () =>
+          new File([files.get(name)!], name, { lastModified: times.get(name) ?? now }),
         createWritable: async () => {
           let next = ''
           return {
@@ -28,6 +32,7 @@ function disk() {
             abort: async () => {},
             close: async () => {
               if (fail && name.endsWith(fail)) throw new Error('interrupted')
+              times.set(name, now)
               files.set(name, next)
             },
           }
@@ -43,7 +48,15 @@ function disk() {
       recipe: '1',
       changes: { 'surface/0/0': value },
     })
-  return { dir, files, save, interrupt: (point: string) => (fail = point) }
+  return {
+    dir,
+    files,
+    save,
+    advance: (minutes: number) => {
+      now += minutes * 60000
+    },
+    interrupt: (point: string) => (fail = point),
+  }
 }
 it.each(['.dat', '.pending', '.json'])(
   'keeps a complete head on interruption at %s',
@@ -79,22 +92,55 @@ it('leaves the committed generation intact when quota runs out', async () => {
   expect(await openSave(dir, world)).toEqual(before)
 })
 
-it('migrates v1 on first successful save and restores a verified point as a new head', async () => {
-  const { dir, files, save, interrupt } = disk()
-  const { history, rollback, retention } = await import('./storage')
+it('keeps three spaced snapshots across autosaves, long pauses and interrupted publication', async () => {
+  const { dir, files, save, interrupt, advance } = disk()
+  const { history, rollback } = await import('./storage')
+  const points = async () => history(dir, world, await openSave(dir, world))
+  const list = async () => (await points()).map((p) => p.save.revision)
+  const first = await save('first')
+  advance(29)
+  await save('second')
+  advance(1)
+  await save('third')
+  expect(await list()).toEqual([1])
+  await save('fourth')
+  expect(await list()).toEqual([3, 1])
+  advance(30)
+  await save('fifth')
+  await save('sixth')
+  expect(await list()).toEqual([5, 3, 1])
+  advance(24 * 60)
+  await save('next day')
+  expect(await list()).toEqual([5, 3, 1])
   interrupt('.json')
   await expect(save('failed')).rejects.toThrow()
-  expect(files.get(head)).toBe(manifest(world))
+  expect(await list()).toEqual([5, 3, 1])
+  expect(await readRecord(dir, world.id, 'surface/0/0', first.records['surface/0/0']!)).toBe(
+    'first',
+  )
   interrupt('')
-  const first = await save('first')
-  await rollback(dir, world, 0)
-  expect((await openSave(dir, world)).records).toEqual({})
-  await save('third')
-  await rollback(dir, world, 1)
-  expect((await openSave(dir, world)).records).toEqual(first.records)
-  await save('five')
-  expect((await history(dir, world, await openSave(dir, world))).length).toBe(retention)
-  expect([...files.keys()].filter((n) => n.includes('.rev-'))).toHaveLength(retention)
+  await save('eighth')
+  expect(await list()).toEqual([7, 5, 3])
+  expect([...files.keys()].filter((n) => n.endsWith('.dat'))).toHaveLength(4)
+  expect([...files.keys()].filter((n) => n.includes('.rev-'))).toHaveLength(3)
+  await expect(rollback(dir, world, 1)).rejects.toThrow()
+  await rollback(dir, world, 3)
+  const restored = await openSave(dir, world)
+  expect(await readRecord(dir, world.id, 'surface/0/0', restored.records['surface/0/0']!)).toBe(
+    'third',
+  )
+  expect(await list()).toEqual([7, 5, 3])
+})
+it('reads older snapshots across gaps without hiding valid ones when a file is damaged', async () => {
+  const { dir, save, files, advance } = disk()
+  const { history } = await import('./storage')
+  for (let i = 0; i < 4; i++) {
+    await save(String(i))
+    advance(30)
+  }
+  files.set(head + '.rev-2', 'broken')
+  const current = await save('latest')
+  expect((await history(dir, world, current)).map((p) => p.save.revision)).toEqual([4, 3, 1])
 })
 
 it('requires a character key for every personal record', () => {

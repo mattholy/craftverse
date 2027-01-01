@@ -147,22 +147,28 @@ export async function publishRevision(
   const head = fileName(world.id)
   const pending = head + '.pending'
   const previous = manifest(world, current.revision ? current : undefined)
-  const backup = point(world, current.revision)
-  // Keep the original publication time, not the time of the subsequent save.
-  // Recovery metadata is local and never changes the portable manifest.
+  // Capture the last *published* save, at its own timestamp. A seed-only
+  // manifest has no player progress. Never fill gaps with artificial copies.
+  const history = await scanPoints(dir, world, current)
+  const newest = history.points[0]
   const file = await (await dir.getFileHandle(head)).getFile()
-  const copy = JSON.stringify({ savedAt: file.lastModified, head: JSON.parse(previous) })
-  await write(dir, backup, copy)
-  if ((await read(dir, backup)) !== copy) throw new Error('cv:worldWrite')
+  if (current.revision && (!newest || file.lastModified - newest.savedAt >= snapshotInterval)) {
+    const backup = point(world, current.revision)
+    const copy = JSON.stringify({ savedAt: file.lastModified, head: JSON.parse(previous) })
+    await write(dir, backup, copy)
+    if ((await read(dir, backup)) !== copy) throw new Error('cv:worldWrite')
+    history.points.unshift({ save: current, savedAt: file.lastModified, approximate: false })
+  }
   await write(dir, pending, header)
   if ((await read(dir, pending)) !== header || (await read(dir, head)) !== previous)
     throw new Error('cv:worldWrite')
   await write(dir, head, header)
   await dir.removeEntry(pending).catch(() => {})
   // Only garbage-collect after publication. A failed cleanup cannot undo a save.
-  await prune(dir, world, parseSave(header, world)).catch(() => {})
+  if (history.complete) await prune(dir, world, parseSave(header, world), history).catch(() => {})
 }
 export const retention = 3
+export const snapshotInterval = 30 * 60 * 1000
 const point = (world: World, n: number) => fileName(world.id) + '.rev-' + n
 async function recoveryPoint(dir: FileSystemDirectoryHandle, world: World, n: number) {
   const file = await (await dir.getFileHandle(point(world, n))).getFile()
@@ -181,29 +187,60 @@ async function recoveryPoint(dir: FileSystemDirectoryHandle, world: World, n: nu
     throw new Error('cv:worldRead')
   return { save, savedAt: savedAt as number, approximate: legacy }
 }
-export async function history(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
-  const result = []
-  for (let n = current.revision - 1; n >= Math.max(0, current.revision - retention); n--) {
+type Point = Awaited<ReturnType<typeof recoveryPoint>>
+// Snapshot revisions are sparse. A failed head publication may have left a
+// candidate with the same revision as the head. It is not yet history.
+async function scanPoints(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
+  const prefix = fileName(world.id) + '.rev-'
+  const records: string[] = []
+  const record = recordPrefix(world.id)
+  const points: Point[] = []
+  let complete = true
+  for await (const name of dir.keys()) {
+    if (name.startsWith(record) && /^[a-f0-9]{64}\.dat$/.test(name.slice(record.length)))
+      records.push(name.slice(record.length, -4))
+    if (!name.startsWith(prefix)) continue
+    const n = Number(name.slice(prefix.length))
+    if (!Number.isSafeInteger(n) || n < 0 || n >= current.revision || name !== point(world, n))
+      continue
     try {
-      result.push(await recoveryPoint(dir, world, n))
+      points.push(await recoveryPoint(dir, world, n))
     } catch {
-      /* A missing point must not hide other backups. */
+      complete = false
     }
   }
-  return result
+  points.sort((a, b) => b.save.revision - a.save.revision)
+  return { points, complete, records }
 }
-async function prune(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
-  const expired = current.revision - retention - 1
-  if (expired < 0) return
-  const { save: old } = await recoveryPoint(dir, world, expired)
-  const keep = await history(dir, world, current)
-  if (keep.length !== retention) return
+
+// Apply the spacing to old, densely saved histories as well. Elapsed wall
+// time alone never expires a snapshot during a long absence.
+function retained(points: Point[]) {
+  const keep: Point[] = []
+  for (const p of points) {
+    const newer = keep.at(-1)
+    if (!newer || newer.savedAt - p.savedAt >= snapshotInterval) keep.push(p)
+    if (keep.length === retention) break
+  }
+  return keep
+}
+export async function history(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
+  return retained((await scanPoints(dir, world, current)).points)
+}
+async function prune(
+  dir: FileSystemDirectoryHandle,
+  world: World,
+  current: Revision,
+  { points, records }: Awaited<ReturnType<typeof scanPoints>>,
+) {
+  const keep = retained(points)
   const live = new Set(
     [current, ...keep.map((p) => p.save)].flatMap((s) => Object.values(s.records)),
   )
-  await dir.removeEntry(point(world, expired))
-  for (const hash of Object.values(old.records))
-    if (!live.has(hash)) await dir.removeEntry(recordName(world.id, hash))
+  // Reclaim unreferenced records from intermediate or interrupted writes too.
+  for (const p of points)
+    if (!keep.includes(p)) await dir.removeEntry(point(world, p.save.revision))
+  for (const hash of records) if (!live.has(hash)) await dir.removeEntry(recordName(world.id, hash))
 }
 export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: number) {
   return navigator.locks.request(fileName(world.id), async () => {

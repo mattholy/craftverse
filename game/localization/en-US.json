@@ -345,11 +345,10 @@
     "world": "2 / 3 · Checking world file",
     "spawn": "3 / 3 · Generating spawn area",
     "playing": "First-person view",
-    "revision": "Current version {n}",
     "approximate": "Around {date}",
-    "restore": "Restore revision {n}",
+    "restore": "Restore snapshot",
     "delete": "Delete world",
-    "deleteNote": "Permanently delete “{name}” from this site, including all player progress and restore points? This cannot be undone.",
+    "deleteNote": "Permanently delete “{name}” from this site, including all player progress and world snapshots? This cannot be undone.",
     "confirmDelete": "Confirm deletion",
     "cleanup": "The world was deleted, but some local data could not be removed.",
     "manage": "Manage",
@@ -359,7 +358,11 @@
     "migrate": "Migrate original world with ID and player data",
     "original": "Migrate original",
     "copy": "Create independent copy",
-    "backupWarning": "Clearing site data can erase worlds, restore points and characters. Back up worlds and characters separately."
+    "backupWarning": "Clearing site data can erase worlds, world snapshots and characters. Back up worlds and characters separately.",
+    "snapshots": "World snapshots",
+    "currentSave": "Current save",
+    "emptySnapshots": "No snapshots yet. Up to three are kept about 30 minutes apart while playing.",
+    "restoreNote": "Restore the snapshot from {date}? This will overwrite the current world and all player progress."
   },
   "guide": {
     "title": "Controls",

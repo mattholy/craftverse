@@ -345,11 +345,10 @@
     "world": "2 / 3 · 检查世界文件",
     "spawn": "3 / 3 · 生成出生区域",
     "playing": "第一人称视角",
-    "revision": "当前版本 {n}",
     "approximate": "约 {date}",
-    "restore": "恢复到版本 {n}",
+    "restore": "恢复快照",
     "delete": "删除世界",
-    "deleteNote": "永久删除「{name}」在本站的存档、所有玩家进度和恢复点？此操作无法撤销。",
+    "deleteNote": "永久删除「{name}」在本站的存档、所有玩家进度和世界快照？此操作无法撤销。",
     "confirmDelete": "确认删除",
     "cleanup": "世界已删除，但部分本地数据未能清理。",
     "manage": "管理",
@@ -359,7 +358,11 @@
     "migrate": "迁移原世界，保留 ID 和玩家数据",
     "original": "迁移原世界",
     "copy": "创建独立副本",
-    "backupWarning": "清除站点数据可能丢失世界、恢复点和角色。请在「管理」和「角色管理」中分别导出到站点外。"
+    "backupWarning": "清除站点数据可能丢失世界、世界快照和角色。请在「管理」和「角色管理」中分别导出到站点外。",
+    "snapshots": "世界快照",
+    "currentSave": "当前存档",
+    "emptySnapshots": "暂无快照。游玩期间约每 30 分钟保留一份，最多三份。",
+    "restoreNote": "恢复到 {date} 的世界快照？这会覆盖当前世界和所有玩家的进度。"
   },
   "guide": {
     "title": "键位指南",

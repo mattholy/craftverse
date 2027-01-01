@@ -10,6 +10,7 @@ const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
 const points = shallowRef<Awaited<ReturnType<typeof history>>>([])
 const currentTime = ref(0)
+const target = shallowRef<(typeof points.value)[number]>()
 const date = computed(
   () =>
     new Intl.DateTimeFormat(i18n.global.locale.value, { dateStyle: 'medium', timeStyle: 'medium' }),
@@ -51,10 +52,12 @@ async function refresh() {
   points.value = await history(dir, props.world, save)
 }
 async function recover(n: number) {
+  target.value = undefined
   const lease = new AbortController()
   try {
     await occupy(props.world, lease.signal)
-    const { dir } = await readWorld(props.world)
+    const { dir, save } = await readWorld(props.world)
+    if (save.revision !== head.value?.revision) throw new Error('cv:worldRead')
     await rollback(dir, props.world, n)
     await refresh()
   } finally {
@@ -71,16 +74,18 @@ onMounted(() => run(refresh))
           <time :datetime="new Date(currentTime).toISOString()">{{
             date.format(currentTime)
           }}</time>
-          <span>{{ t('menu.revision', { n: head.revision }) }}</span>
+          <span>{{ t('menu.currentSave') }}</span>
         </div>
-        <div class="revision" v-for="{ save, savedAt, approximate } in points" :key="save.revision">
-          <time :datetime="new Date(savedAt).toISOString()">{{
-            approximate
-              ? t('menu.approximate', { date: date.format(savedAt) })
-              : date.format(savedAt)
+        <h3>{{ t('menu.snapshots') }}</h3>
+        <small v-if="!points.length">{{ t('menu.emptySnapshots') }}</small>
+        <div class="revision" v-for="point in points" :key="point.save.revision">
+          <time :datetime="new Date(point.savedAt).toISOString()">{{
+            point.approximate
+              ? t('menu.approximate', { date: date.format(point.savedAt) })
+              : date.format(point.savedAt)
           }}</time>
-          <button :disabled="busy" @click="run(() => recover(save.revision))">
-            {{ t('menu.restore', { n: save.revision }) }}
+          <button :disabled="busy" @click="target = point">
+            {{ t('menu.restore') }}
           </button>
         </div>
       </template>
@@ -98,8 +103,22 @@ onMounted(() => run(refresh))
       </template>
     </div>
   </GameDialog>
+  <GameDialog
+    v-if="target"
+    :title="t('menu.restore')"
+    :message="t('menu.restoreNote', { date: date.format(target.savedAt) })"
+    :confirm="t('menu.restore')"
+    negative
+    @close="target = undefined"
+    @confirm="run(() => recover(target!.save.revision))"
+  />
 </template>
 <style scoped>
+.world-tools h3 {
+  font: inherit;
+  margin: 0;
+  color: #ffe297;
+}
 .world-tools {
   display: grid;
   gap: calc(5 * var(--unit));
