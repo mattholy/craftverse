@@ -158,7 +158,7 @@
   "online": {
     "server": "Dedicated server",
     "room": "Friend room",
-    "serverOwner": "The server keeps the world running when you leave. This temporary world is deleted when the process stops.",
+    "serverOwner": "The server keeps running when you leave. Temporary worlds are deleted on shutdown. Servers configured with a world directory keep the save.",
     "roomOwner": "The host keeps the save. The room closes when the host stops sharing or leaves.",
     "code": "Invitation code",
     "roomPending": "Enter the five-minute invitation code and wait for host approval.",

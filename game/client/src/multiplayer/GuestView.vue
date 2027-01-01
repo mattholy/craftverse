@@ -30,7 +30,14 @@ onMounted(() => {
 onUnmounted(() => clearInterval(timer))
 </script>
 <template>
-  <section v-if="pose" class="replica" :data-eye="pose.eye.join(',')" :data-tick="pose.tick">
+  <section
+    v-if="pose"
+    class="replica"
+    :data-last="pose.last"
+    :data-scope="pose.scope"
+    :data-eye="pose.eye.join(',')"
+    :data-tick="pose.tick"
+  >
     <div class="viewport">
       <canvas
         width="864"

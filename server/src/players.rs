@@ -13,6 +13,7 @@ use wtransport::{Connection, RecvStream, SendStream};
 type Roster = BTreeMap<u64, String>;
 
 pub struct Players {
+    store: Mutex<Option<crate::checkpoint::Store>>,
     play: Mutex<Play>,
     authority: Mutex<Authority>,
     roster: watch::Sender<Roster>,
@@ -20,9 +21,15 @@ pub struct Players {
 }
 
 impl Players {
-    pub fn new(play: Play, host: [u8; 32], catalog: &[u8; 66]) -> Option<Arc<Self>> {
-        let world = getrandom::u64().ok()?;
+    pub fn new(mut play: Play, host: [u8; 32], catalog: &[u8; 66]) -> Option<Arc<Self>> {
+        let (store, world) = if let Some(root) = std::env::var_os("CV_WORLD_DIR") {
+            let (store, world) = crate::checkpoint::Store::open(root.into(), &mut play)?;
+            (Some(store), world)
+        } else {
+            (None, getrandom::u64().ok()?)
+        };
         Some(Arc::new(Self {
+            store: Mutex::new(store),
             play: Mutex::new(play),
             authority: Mutex::new(Authority::new(
                 world,
@@ -36,6 +43,12 @@ impl Players {
         }))
     }
 
+    fn save(&self, p: &mut Play) -> Option<()> {
+        if let Some(store) = self.store.lock().ok()?.as_mut() {
+            store.save(p)?;
+        }
+        Some(())
+    }
     pub fn start(self: &Arc<Self>) {
         let players = self.clone();
         tokio::spawn(async move {
@@ -165,7 +178,8 @@ pub struct Participant {
 impl Drop for Participant {
     fn drop(&mut self) {
         if let Ok(mut p) = self.players.play.lock() {
-            p.depart(&self.key, &self.session.number().to_string())
+            p.depart(&self.key, &self.session.number().to_string());
+            let _ = self.players.save(&mut p);
         }
         self.players.roster.send_modify(|list| {
             list.remove(&self.session.number());
@@ -241,7 +255,12 @@ impl Participant {
                  let mut data=vec![0;size];
                  timeout(Duration::from_secs(2),self.rx.read_exact(&mut data)).await.ok()?.ok()?;
                  let text=std::str::from_utf8(&data).ok()?;
-                 let receipt=self.players.play.lock().ok()?.order(&self.key,&id,text);
+                 let receipt={
+                    let mut play=self.players.play.lock().ok()?;
+                    let result=play.order(&self.key,&id,text);
+                    self.players.save(&mut play)?;
+                    result
+                 };
                  let reply=serde_json::json!({"receipt":receipt}).to_string();
                  timeout(Duration::from_secs(2),async{
                     self.tx.write_all(&(reply.len() as u16).to_be_bytes()).await?;

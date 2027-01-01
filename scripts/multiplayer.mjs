@@ -57,7 +57,12 @@ try {
   async function start(profile) {
     host?.kill()
     host = spawn('target/debug/craftverse-server', ['--serve'], {
-      env: { ...process.env, CV_ORIGIN: origin, CV_ROLE: 'builder' },
+      env: {
+        ...process.env,
+        CV_ORIGIN: origin,
+        CV_ROLE: 'builder',
+        CV_WORLD_DIR: join(tmp, 'world-' + profile),
+      },
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     host.stdin.end(JSON.stringify(games[profile]))
@@ -183,7 +188,20 @@ try {
   await check(address, /缺少所需/)
   await profile('coast')
   await check(address, /缺少所需/)
-  await check(await start('coast'), /双向连通/)
+  const coast = await start('coast')
+  await check(coast, /双向连通/)
+  await joinServer(form)
+  await dig(form)
+  await walk(form)
+  await form.getByRole('button', { name: '离开服务器' }).click()
+  await expect(peers).toHaveCount(0)
+  const restarted = await start('coast')
+  await check(restarted, /双向连通/)
+  await joinServer(form)
+  await expect(form.locator('.replica')).toHaveAttribute('data-last', '1')
+  await form.getByRole('button', { name: '离开服务器' }).click()
+  await expect(peers).toHaveCount(0)
+  console.log('Coast receipt recovered after process restart')
   const bay = await start('bay')
   await profile('reverse')
   await check(bay, /映射不一致/)
@@ -241,6 +259,13 @@ try {
   await expect(guest.locator('li')).toHaveCount(2)
   await dig(guest)
   await walk(guest)
+  const roomPose = guest.locator('.replica')
+  await expect(roomPose).toHaveAttribute('data-last', '1')
+  await guest.getByRole('button', { name: 'Leave room' }).click()
+  await expect(roomPose).toHaveCount(0)
+  await joinRoom()
+  await admit.getByText('允许建造').click({ timeout: 20000 })
+  await expect(roomPose).toHaveAttribute('data-last', '1')
   const route = await guest.locator('output').innerText()
   console.log('WebRTC', route)
   expect(route).toMatch(process.env.CV_RELAY === '1' ? /relay/ : /host/)

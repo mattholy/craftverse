@@ -15,11 +15,11 @@ pub fn open(input: impl Read, seed: u64) -> Option<(Play, [u8; 66])> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::process::Command;
 
-    fn profile(name: &str) -> Vec<u8> {
+    pub(crate) fn profile(name: &str) -> Vec<u8> {
         let result = Command::new("node")
             .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
             .args(["--input-type=module", "-e", r#"

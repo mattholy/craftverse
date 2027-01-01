@@ -12,6 +12,7 @@
     "usage": "Usage: pnpm dev:server [profile] [port] [seed]",
     "world": "Cannot create temporary world. Check packages, dependencies and creative mode support",
     "listen": "Cannot listen locally. Check whether the port is in use",
+    "persistent": "Persistent world {value} listening locally at",
     "ready": "Temporary world {value} is listening locally at"
   }
 }
