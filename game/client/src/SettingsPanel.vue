@@ -28,8 +28,7 @@ export function horizonStatus(range: Uint32Array) {
 <script setup lang="ts">
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
 import { applyLocale, keyName } from './i18n'
-import WorldContent from './WorldContent.vue'
-import type { World } from './worlds'
+import PackManager from './PackManager.vue'
 import type { PackAction } from './packActions'
 import {
   distances,
@@ -50,18 +49,16 @@ import {
 const props = defineProps<{
   settings: Settings
   initial?: 'access' | 'language'
-  world?: World
   horizon?: HorizonInfo
   actions?: PackAction[]
 }>()
 const categories = ['video', 'input', 'interface', 'access', 'language'] as const
-const worldCategories = ['mods', 'textures'] as const
-type Category = (typeof categories)[number] | (typeof worldCategories)[number]
-const targetId = ref('')
+const packCategories = ['mods', 'textures'] as const
+type Category = (typeof categories)[number] | (typeof packCategories)[number]
 const emit = defineEmits<{
   change: [settings: Settings]
   close: []
-  trailChange: []
+  packsChange: []
   inspect: [event: MouseEvent]
 }>()
 const section = ref<Category | undefined>(props.initial)
@@ -166,10 +163,10 @@ watch(
           {{ t(`settings.${group}`) }}
         </button>
         <button type="button" @click="emit('inspect', $event)">{{ t('app.diagnostics') }}</button>
-        <h3>{{ t('settings.worldContent') }}</h3>
+        <h3>{{ t('settings.management') }}</h3>
         <button
           type="button"
-          v-for="group in worldCategories"
+          v-for="group in packCategories"
           :key="group"
           :data-category="group"
           @click="show(group)"
@@ -330,13 +327,7 @@ watch(
           </select>
         </label>
       </div>
-      <WorldContent
-        v-else
-        v-model="targetId"
-        :section="section"
-        :world="world"
-        @trail-change="emit('trailChange')"
-      />
+      <PackManager v-else :kind="section" @change="emit('packsChange')" />
     </div>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">
@@ -348,7 +339,7 @@ watch(
   </form>
 </template>
 <style>
-/* Both entry points and WorldContent share the same menu surface and controls. */
+/* Both entry points share the same menu surface and controls. */
 .shelf.config {
   --row: calc(20 * var(--unit));
   display: flex;
@@ -363,6 +354,9 @@ watch(
 .config .entries {
   container-type: inline-size;
   scroll-padding: calc(6 * var(--unit));
+}
+.config .entries:has(.pack-manager) {
+  padding: 0;
 }
 .config .bindings,
 .config .actions {
@@ -474,7 +468,6 @@ watch(
   height: var(--row);
   width: calc(8 * var(--unit));
 }
-.config .world-content p,
 .config output {
   margin: calc(3 * var(--unit)) 0;
   line-height: 1.5;

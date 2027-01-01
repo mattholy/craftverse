@@ -1,3 +1,4 @@
+import { trail } from './mod'
 import { expect, it } from 'vitest'
 import { profiles } from 'virtual:cv-games'
 import { packageView, loadProfile } from '../games'
@@ -5,7 +6,11 @@ import { createUi } from './host'
 import legacy from '../../../../tests/fixtures/workshop-ui-v1.json?raw'
 
 it('retains the UI 1 workshop bindings and reversible Trail override', async () => {
-  const ui = createUi(true, { ...packageView(await loadProfile(profiles.p10!)), raw: legacy }, true)
+  const ui = createUi(
+    [trail],
+    { ...packageView(await loadProfile(profiles.p10!)), raw: legacy },
+    true,
+  )
   expect(ui.problem).toBeUndefined()
   const { registry } = ui
   expect(registry.list('inventory').map((panel) => panel.id)).toEqual([

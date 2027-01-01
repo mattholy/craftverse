@@ -24,7 +24,8 @@ import {
   type Settings,
 } from './settings'
 import { failure, msg, t, keyName, type Message } from './i18n'
-import { trailEnabled } from './ui/worldTrail'
+import WorldContent from './WorldContent.vue'
+import { library, activeContent, type Files, type Entry } from './ui/packs'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
 import { createUi, type View } from './ui/host'
@@ -219,20 +220,31 @@ let extra: PackAction[] = []
 let pack: ReturnType<typeof presentation>
 const caption = ref<'wind' | 'place' | 'step'>()
 let hideCaption = 0
-function configureUi() {
-  const next = createUi(trailEnabled(props.world.id), pack, host?.portable_storage())
+function validateMods(mods: Files[]) {
+  return createUi(mods, pack, host?.portable_storage()).problem
+}
+function configureUi(settings = props.settings) {
+  let entries: Entry[] = []
+  try {
+    entries = library()
+  } catch {
+    /* An unavailable local library must not block a world. */
+  }
+  const { mods, themes } = activeContent(props.world.id, entries)
+  theme = selectedTheme(settings.theme, pack.theme, themes)
+  if (theme.rejected.length) throw new Error('cv:uiInvalid')
+  const next = createUi(mods, pack, host?.portable_storage())
   ui?.registry.clear()
   ui = next
   hud = ui.registry.list('hud')
+  if (stage.value === 'playing') refresh()
 }
 
 function configure(settings: Settings) {
   const video = activeVideo(settings)
   host?.set_distance(video.distance)
   host?.set_budget(video.budget)
-  configureUi()
-  theme = selectedTheme(settings.theme, pack.theme)
-  if (theme.rejected.length) throw new Error('cv:uiInvalid')
+  configureUi(settings)
   sound?.stop()
   caption.value = undefined
   sound = new Soundscape(sounds(pack.audio), settings.volume, (cue) => {
@@ -952,8 +964,7 @@ onBeforeUnmount(() => {
       v-if="configuring"
       :settings="settings"
       :actions="extra"
-      :world="world"
-      @trail-change="configureUi"
+      @packs-change="configureUi()"
       :horizon="horizon"
       @change="applySettings"
       @inspect="emit('inspect', $event)"
@@ -1086,6 +1097,7 @@ onBeforeUnmount(() => {
           </option>
         </select></label
       >
+      <WorldContent :world="world.id" :validate="validateMods" @change="configureUi()" />
       <small v-if="!protectedStorage">{{ t('play.temporary') }}</small>
     </div>
   </GameDialog>
@@ -1116,6 +1128,7 @@ onBeforeUnmount(() => {
     v-if="confirmHardcore"
     :title="t('fieldMap.hardcore')"
     :message="t('fieldMap.confirmHard')"
+    negative
     :confirm="t('fieldMap.enableHard')"
     @close="confirmHardcore = false"
     @confirm="applyMode('hardcore')"

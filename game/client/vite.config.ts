@@ -53,10 +53,10 @@ export default defineConfig({
     {
       name: 'craftverse-ui-schema',
       resolveId(id) {
-        if (id === 'virtual:cv-ui-schema' || id === 'virtual:cv-theme-schema') return '\0' + id
+        if (/^virtual:cv-(ui|theme|manifest)-schema$/.test(id)) return '\0' + id
       },
       load(id) {
-        const type = /^\0virtual:cv-(ui|theme)-schema$/.exec(id)?.[1]
+        const type = /^\0virtual:cv-(ui|theme|manifest)-schema$/.exec(id)?.[1]
         if (!type) return
         const file = resolve(import.meta.dirname, `../../mod_sdk/schemas/${type}.schema.json`)
         this.addWatchFile(file)

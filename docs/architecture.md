@@ -31,7 +31,7 @@ Craftverse Engine 面向浏览器，也能在无图形环境运行模拟。Craft
 
 [共享会话](../game/engine/session/src/lib.rs)运行世界模板、方块和[工坊规则](../mod_sdk/workshop.md)。浏览器通过 WASM 调用它，无窗口探针链接同一 Rust 库。会话不需要 GPU 或官方包作为运行时依赖。构建者选择可用的包目录，浏览器按需加载模块，宿主校验清单与依赖，冻结包锁并授予根包工坊角色。客户端、渲染器和包都不直接写权威世界。
 
-同一构建验证了[潮光砖附加包](../mod_sdk/examples/bay/manifest.json)与[独立海岸根包](../mod_sdk/examples/salt-coast/game.json)。前者依赖官方材料，后者从模板到界面都只选择 coast。已有世界按[包锁和存档格式](content-compatibility.md)恢复，匹配失败保留原档。运行 `pnpm test:packages` 复验。玩家自行安装、脚本权限、联机执行及[剩余迁移](../TODO.md)仍需单独验证。
+同一构建验证了[潮光砖附加包](../mod_sdk/examples/bay/manifest.json)与[独立海岸根包](../mod_sdk/examples/salt-coast/game.json)。前者依赖官方材料，后者从模板到界面都只选择 coast。已有世界按[包锁和存档格式](content-compatibility.md)恢复，匹配失败保留原档。运行 `pnpm test:packages` 复验。玩家自行安装玩法包、脚本权限、联机执行及[剩余迁移](../TODO.md)仍需单独验证。
 
 ## 两种联机方式（规划中）
 

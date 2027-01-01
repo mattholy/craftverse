@@ -303,7 +303,9 @@ test('title actions, options and unavailable commands stay on their own screens'
   expect((await mods.boundingBox()).y).toBe((await textures.boundingBox()).y)
   for (const entry of [mods, textures]) {
     await entry.click()
-    await expect(page.locator('.world-content')).toContainText('创建一个本地世界')
+    await expect(page.locator('.pack-manager')).toBeVisible()
+    await expect(page.getByRole('combobox')).toHaveCount(0)
+    await expect(page.getByRole('searchbox')).toBeVisible()
     await expect(page.getByRole('checkbox')).toHaveCount(0)
     await button('完成').click()
   }
@@ -332,7 +334,7 @@ test('title actions, options and unavailable commands stay on their own screens'
   await button('Options…').click()
   await expect(button('Mods')).toBeVisible()
   await button('Texture Packs').click()
-  await expect(page.locator('.world-content')).toContainText('selected world')
+  await expect(page.locator('.pack-stats')).toContainText('Texture packs: 1')
   await button('Done').click()
   await button('Done').click()
   await button('Language').click()

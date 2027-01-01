@@ -1,22 +1,32 @@
 import manifest from '../../../../mod_sdk/examples/trail/manifest.json'
-import panels from '../../../../mod_sdk/examples/trail/ui/panels.json?raw'
+import panels from '../../../../mod_sdk/examples/trail/ui/panels.json'
 import zh from '../../../../mod_sdk/examples/trail/localization/zh-CN.json'
 import en from '../../../../mod_sdk/examples/trail/localization/en-US.json'
 import { ref } from 'vue'
 import { localizedLabels } from './labels'
 import type { UiRegistry } from './registry'
 
-// Explicit host policy for the bundled example. Pack files provide only
-// data. No package code receives the registry or the workshop controller.
-export function installTrail(registry: UiRegistry, capacity: () => number, menuOnly = false) {
+export const trail = {
+  'manifest.json': manifest,
+  'ui/panels.json': panels,
+  'localization/zh-CN.json': zh,
+  'localization/en-US.json': en,
+}
+
+// All declarative mods get the same limited UI ports, including the bundled example.
+export function registerMod(
+  registry: UiRegistry,
+  files: import('./packs').Files,
+  capacity: () => number,
+) {
   const expanded = ref(false)
-  const labels = localizedLabels(zh, en)
+  const labels = localizedLabels(
+    files['localization/zh-CN.json']!,
+    files['localization/en-US.json'] ?? {},
+  )
   const details = labels.details
-  if (!details) throw new Error('cv:uiInvalid')
-  const data = JSON.parse(panels)
-  if (menuOnly) data.panels = data.panels.filter((p: { target: string }) => p.target === 'menu')
-  registry.register(JSON.stringify(data), {
-    owner: manifest.id,
+  registry.register(JSON.stringify(files['ui/panels.json']), {
+    owner: files['manifest.json'].id,
     replaceBackpack: true,
     targets: {
       menu: { labels },
@@ -25,7 +35,7 @@ export function installTrail(registry: UiRegistry, capacity: () => number, menuO
       container: {
         labels: {
           ...labels,
-          details: () => (expanded.value ? details() : ''),
+          ...(details ? { details: () => (expanded.value ? details() : '') } : {}),
         },
         actions: {
           toggle: {

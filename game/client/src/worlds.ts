@@ -13,7 +13,7 @@ import {
 } from './storage'
 import { catalog } from './catalog'
 import { forgetVisit } from './identity/visits'
-import { setTrail } from './ui/worldTrail'
+import { forgetContent } from './ui/packs'
 export interface World {
   id: string
   name: string
@@ -156,7 +156,7 @@ export async function removeWorld(world: World, revision?: number) {
     let incomplete = !(await deleteSave(dir, world))
     try {
       forgetVisit({ world: world.id })
-      setTrail(world.id, false)
+      await forgetContent(world.id)
     } catch {
       incomplete = true
     }

@@ -222,6 +222,7 @@ onUnmounted(() => {
       v-if="target"
       :title="t('menu.delete')"
       :message="t('menu.deleteNote', { name: target.name })"
+      negative
       :confirm="t('menu.confirmDelete')"
       :busy="busy"
       @close="target = undefined"

@@ -7,7 +7,7 @@ import { createUi, type View } from './host'
 import UiPanel from './UiPanel.vue'
 
 it('detaches the previous workshop before a queued button can send another command', async () => {
-  const ui = createUi(false, packageView(await loadProfile(profiles.p10!)), true)
+  const ui = createUi([], packageView(await loadProfile(profiles.p10!)), true)
   expect(ui.slotLabel(2)).toEqual(ui.slotLabel(0))
   expect(ui.slotLabel(1)).not.toEqual(ui.slotLabel(0))
   const [kiln] = ui.registry.list('container')
@@ -37,7 +37,7 @@ it('renders package labels as text, including fallback, and never as HTML', asyn
   const { i18n } = await import('../i18n')
   const raw = '<img src="x"> {payload}'
   const labels = localizedLabels({ welcome: raw }, {})
-  const ui = createUi(false, packageView(await loadProfile(profiles.default!)))
+  const ui = createUi([], packageView(await loadProfile(profiles.default!)))
   ui.registry.register(
     JSON.stringify({
       format: 1,

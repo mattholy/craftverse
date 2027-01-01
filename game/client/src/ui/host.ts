@@ -2,7 +2,8 @@ import { ref, shallowRef } from 'vue'
 import type { Backpack, PersonalItems } from '../checkpoint'
 import { failure, t } from '../i18n'
 import type { presentation } from '../games'
-import { installTrail } from './trail'
+import { registerMod } from './mod'
+import type { Files } from './packs'
 import { UiRegistry } from './registry'
 
 export type Stack = NonNullable<Backpack[number]>
@@ -31,7 +32,7 @@ export interface View {
 }
 
 export function createUi(
-  trail: boolean,
+  mods: Files[],
   pack: ReturnType<typeof presentation> | null,
   portable = false,
 ) {
@@ -118,9 +119,10 @@ export function createUi(
   }
   const capacity = ref(0)
   let problem
-  if (trail) {
+  for (const mod of mods) {
     try {
-      installTrail(registry, () => capacity.value, !pack)
+      if (mod['manifest.json'].id === pack?.owner) throw new Error('cv:uiConflict')
+      registerMod(registry, mod, () => capacity.value)
     } catch (error) {
       problem = failure(error)
     }

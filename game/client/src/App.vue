@@ -581,7 +581,7 @@ html[data-local-pack] {
 html[data-local-pack]
   .client
   :is(.shelf, .session.overlay, .inventory, dialog)
-  :is(button:not(.cell, .world-row), :where(.config) label:not(.slider)) {
+  :is(button:not(.cell, .world-row, .pack-row), :where(.config) label:not(.slider)) {
   background: transparent;
   border-image: var(--pack-button) 3 fill / 6px;
   box-shadow: none;
@@ -590,7 +590,7 @@ html[data-local-pack]
 html[data-local-pack]
   .client
   :is(.shelf, .session.overlay, .inventory, dialog)
-  :is(button:not(.cell, .world-row), :where(.config) label:not(.slider)):is(
+  :is(button:not(.cell, .world-row, .pack-row), :where(.config) label:not(.slider)):is(
     :hover,
     :focus-visible,
     :has(:focus-visible)
@@ -600,7 +600,7 @@ html[data-local-pack]
 html[data-local-pack]
   .client
   :is(.shelf, .session.overlay, .inventory, dialog)
-  button:not(.cell, .world-row):disabled {
+  button:not(.cell, .world-row, .pack-row):disabled {
   border-image-source: var(--pack-disabled);
   opacity: 1;
   color: #aaa;

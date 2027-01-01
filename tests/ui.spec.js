@@ -68,14 +68,12 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await page.setViewportSize({ width: 1440, height: 940 })
   await start(page)
   await openPause(page)
-  await page.getByRole('button', { name: /返回主菜单/ }).click()
   const welcome = page.locator('[data-panel="trail:panel:welcome"]')
-  const trail = page.getByLabel(/行囊助手示例/)
-  await expect(welcome).toHaveCount(0)
-  await settings(page)
-  await page.getByText('模组').click()
+  const trail = page.getByLabel(/行囊助手/)
+  await page.locator('.world-settings').click()
   await trail.check()
-  await done(page)
+  await page.getByRole('dialog').locator('[data-back]').click()
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(welcome).toHaveCount(0)
   await page.getByRole('button', { name: /角色管理/ }).click()
   await expect(welcome).toHaveCount(0)
@@ -117,11 +115,10 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await page.keyboard.press('Escape')
   await expect(meter).toHaveAttribute('value', '19')
   await openPause(page)
-  await page.getByRole('button', { name: /返回主菜单/ }).click()
-  await settings(page)
-  await page.getByText('模组').click()
+  await page.locator('.world-settings').click()
   await trail.uncheck()
-  await done(page)
+  await page.getByRole('dialog').locator('[data-back]').click()
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(welcome).toHaveCount(0)
   await enter(page)
   await expect(meter).toHaveCount(0)
@@ -134,59 +131,128 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await exit(page)
 })
 
-test('world content follows the selected local world and pause locks it to the active world', async ({
+test('manage local and GitHub packages, enable per world and clean up after uninstall', async ({
   page,
 }) => {
-  test.setTimeout(60000)
+  test.setTimeout(90000)
   const button = (name) => page.getByRole('button', { name, exact: true })
-  const trail = page.getByLabel(/行囊助手示例/)
-  const meter = page.locator('[data-panel="trail:panel:meter"]')
-  for (let i = 0; i < 2; i++) {
+  const mod = {
+    'manifest.json': { format: 1, type: 'mod', id: 'birch', name: 'Birch', version: '1.0.2' },
+    'ui/panels.json': {
+      format: 1,
+      panels: [
+        {
+          id: 'birch:panel:test',
+          target: 'hud',
+          title: 'title',
+          children: [{ type: 'text', label: 'line' }],
+        },
+      ],
+    },
+    'localization/zh-CN.json': { title: '白桦', line: '测试面板' },
+  }
+  const theme = {
+    'manifest.json': {
+      format: 1,
+      type: 'resource',
+      id: 'lagoon',
+      name: 'Lagoon',
+      version: '1.2.0',
+    },
+    'ui/theme.json': { format: 1, tokens: { surface: '#102342' } },
+  }
+  const dialog = page.getByRole('dialog')
+  const close = () => dialog.locator('[data-back]').click()
+  const file = (data) =>
+    page.locator('.pack-manager input[type=file]').setInputFiles({
+      name: 'pack.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
+  await page.route('https://raw.githubusercontent.com/example/theme/HEAD/**', (route) => {
+    const path = new URL(route.request().url()).pathname.split('/HEAD/')[1]
+    return route.fulfill({ json: theme[path], headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  await page.goto('./')
+  await settings(page)
+  await button('模组').click()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await file(theme)
+  await expect(page.getByRole('alert')).toContainText('不受支持')
+  await file(mod)
+  const stats = page.locator('.pack-stats')
+  await expect(stats).toContainText('共 2 个模组')
+  await expect(page.locator('.pack-details')).toContainText('birch')
+  await page.screenshot({ path: 'dist/ui/mods.png' })
+  const search = page.getByRole('searchbox')
+  await search.fill('trail')
+  await expect(page.locator('.pack-rows button')).toHaveCount(1)
+  await search.fill('absent')
+  await expect(button('删除')).toBeDisabled()
+  await search.fill('白桦')
+  const download = page.waitForEvent('download')
+  await button('导出模组').click()
+  const { readFile } = await import('node:fs/promises')
+  expect(JSON.parse(await readFile(await (await download).path(), 'utf8'))).toEqual(mod)
+  await button('完成').click()
+  await button('材质包').click()
+  await button('从 GitHub 安装').click()
+  await dialog.getByRole('textbox').fill('https://github.com/example/theme')
+  await dialog.getByRole('button', { name: '安装', exact: true }).click()
+  await expect(stats).toContainText('共 2 个材质包')
+  await expect(page.locator('.pack-details')).toContainText('Lagoon')
+  await page.screenshot({ path: 'dist/ui/textures.png' })
+  await done(page)
+  const hud = page.locator('[data-panel="birch:panel:test"]')
+  for (const i of [1, 2]) {
     await start(page)
+    await openPause(page)
+    await button('世界设置').click()
+    await expect(page.getByLabel('白桦')).not.toBeChecked()
+    await expect(page.getByLabel('Lagoon')).not.toBeChecked()
+    if (i === 1) {
+      await page.getByLabel('白桦').check()
+      await page.getByLabel('Lagoon').check()
+      await page.screenshot({ path: 'dist/ui/world-settings.png' })
+    }
+    await close()
+    await button('继续').click()
+    if (i === 1) {
+      await expect(hud).toContainText('测试面板')
+      await expect(page.locator('.hotbar')).toHaveAttribute('data-theme', 'lagoon')
+    } else {
+      await expect(hud).toHaveCount(0)
+      await expect(page.locator('.hotbar')).not.toHaveAttribute('data-theme', 'lagoon')
+    }
     await openPause(page)
     await page.getByRole('button', { name: /返回主菜单/ }).click()
     await expect(button('单人游戏')).toBeVisible()
   }
-  await settings(page)
-  await button('模组').click()
-  const world = page.getByRole('combobox', { name: '选择世界' })
-  await expect(world).toHaveValue('')
-  await expect(trail).toHaveCount(0)
-  await world.selectOption({ label: '新世界' })
-  await trail.check()
-  await world.selectOption({ label: '新世界-2' })
-  await expect(trail).not.toBeChecked()
-  const second = await world.inputValue()
-  await button('完成').click()
-  await button('材质包').click()
-  await expect(world).toHaveValue(second)
-  await expect(page.locator('.world-content')).toContainText('暂未开放')
-  await done(page)
   await page.reload()
-  await selectWorld(page, '新世界-2')
+  await selectWorld(page, '新世界')
+  await expect(button('进入')).toBeEnabled()
+  await page.screenshot({ path: 'dist/ui/worlds.png' })
   await button('进入').click()
-  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
-    timeout: 15000,
-  })
-  await expect(meter).toHaveCount(0)
+  await expect(hud).toBeVisible({ timeout: 20000 })
+  await expect(page.locator('.hotbar')).toHaveAttribute('data-theme', 'lagoon')
   await openPause(page)
   await button('设置').click()
-  await button('模组').click()
-  await expect(page.locator('.world-content')).toContainText('当前世界 · 新世界-2')
-  await expect(world).toHaveCount(0)
-  await expect(trail).not.toBeChecked()
-  await trail.check()
-  await button('完成').click()
+  for (const [name, label] of [
+    ['模组', '白桦'],
+    ['材质包', 'lagoon'],
+  ]) {
+    await button(name).click()
+    await search.fill(label)
+    await expect(stats).toContainText('已在 1 个世界中启用')
+    await button('删除').click()
+    await close()
+    await button('删除').click()
+    await button('确认删除').click()
+    await expect(button('删除')).toBeDisabled()
+    await button('完成').click()
+  }
   await button('完成').click()
   await button('继续').click()
-  await expect(meter).toBeVisible()
-  await openPause(page)
-  await page.getByRole('button', { name: /返回主菜单/ }).click()
-  await settings(page)
-  await button('模组').click()
-  await world.selectOption({ label: '新世界-2' })
-  await expect(trail).toBeChecked()
-  await trail.uncheck()
-  await world.selectOption({ label: '新世界' })
-  await expect(trail).toBeChecked()
+  await expect(hud).toHaveCount(0)
+  await expect(page.locator('.hotbar')).not.toHaveAttribute('data-theme', 'lagoon')
 })

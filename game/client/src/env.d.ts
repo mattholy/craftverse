@@ -157,3 +157,7 @@ declare module 'virtual:cv-ui-schema' {
 declare module 'virtual:cv-theme-schema' {
   export default function validate(input: unknown): boolean
 }
+
+declare module 'virtual:cv-manifest-schema' {
+  export default function validate(input: unknown): boolean
+}
