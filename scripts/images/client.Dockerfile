@@ -1,4 +1,4 @@
-FROM node:22
+FROM node:24.24.0-bookworm-slim
 COPY site /site
 COPY static.mjs /
 USER node

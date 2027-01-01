@@ -23,7 +23,7 @@
 
 从搭建第一座工坊，到设计一整套游戏规则。
 
-[运行指南](#-运行指南) · [玩家指南](docs/web-client.md) · [服主管理](server/README.md#服主管理面板) · [Mod 创作](mod_sdk/README.md) · [开发指南](#-开发指南) · [项目结构](#项目结构)
+[快速开始](#-快速开始) · [玩家指南](docs/web-client.md) · [服主管理](server/README.md#服主管理面板) · [Mod 创作](mod_sdk/README.md) · [开发指南](#-开发指南) · [项目结构](#项目结构)
 
 </div>
 
@@ -37,13 +37,13 @@
 
 ### 当前进度
 
-| 入口                                                  | 当前可以做什么                                                                                                 |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [单人游戏](docs/web-client.md#单人入口)               | 创建或导入角色，按种子生成世界，保存进度，导出可分享的世界副本。                                               |
-| [好友房间](#本机联机)                                 | 房主从暂停菜单开放世界，审核加入申请、分配建造权限并保存进度。                                                 |
-| [独立服务器](#用-docker-compose-启动多人服和管理面板) | 用 Docker Compose 启动游戏服和管理面板。所有玩家离开后，服务器仍可运行。                                       |
-| [服主管理](server/README.md#服主管理面板)             | 通过网页面板或 [MCP](server/README.md#agent-与-mcp) 查看状态、管理成员与模组、发送公告、重启游戏服和导出世界。 |
-| [Mod 开发](mod_sdk/README.md)                         | 参考独立项目 [craftverse-mod-backpack](https://github.com/mattholy/craftverse-mod-backpack) 制作外部模组。     |
+| 入口                                      | 当前可以做什么                                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [单人游戏](docs/web-client.md#单人入口)   | 创建或导入角色，按种子生成世界，保存进度，导出可分享的世界副本。                                               |
+| [好友房间](#本机联机)                     | 房主从暂停菜单开放世界，审核加入申请、分配建造权限并保存进度。                                                 |
+| [独立服务器](#启动独立服务器和管理面板)   | 用一个镜像启动游戏服和管理面板。所有玩家离开后，服务器仍可运行。                                               |
+| [服主管理](server/README.md#服主管理面板) | 通过网页面板或 [MCP](server/README.md#agent-与-mcp) 查看状态、管理成员与模组、发送公告、重启游戏服和导出世界。 |
+| [Mod 开发](mod_sdk/README.md)             | 参考独立项目 [craftverse-mod-backpack](https://github.com/mattholy/craftverse-mod-backpack) 制作外部模组。     |
 
 **开发版范围**　游玩需要支持 WebGPU 的桌面版 Chrome 或 Edge。联机目前限同一台电脑上的浏览器，访客使用简化视图。服主管理面板支持中英文、手机访问和 [HTTPS 反向代理](server/README.md#反向代理)。服主和玩家可以从本地或 GitHub 安装 `.cvpack`。包内清单决定它是模组、材质包还是光影包。公网联机和外部脚本执行尚未开放。
 
@@ -57,83 +57,65 @@
 | [game/engine/](game/engine/README.md)   | 引擎开发者   | Rust 体素引擎（wgpu / WASM）              |
 | [game/content/](game/content/README.md) | 内容开发者   | 官方基础 Mod 与世界模板                   |
 | [server/](server/README.md)             | 服务端与服主 | 独立 Rust 游戏服、Web 管理面板与 MCP 接口 |
-| [mod_sdk/](mod_sdk/README.md)           | 第三方作者   | Mod 格式、示例与编程助手指引              |
+| [mod_sdk/](mod_sdk/README.md)           | 第三方作者   | Mod 格式、打包工具与编程助手指引          |
 | [docs/](docs/README.md)                 | 玩家与开发者 | 公开指南与架构说明                        |
 
 ---
 
-## 🚀 运行指南
+## 🚀 快速开始
 
-### 用 Docker Compose 启动多人服和管理面板
+每个 [正式 Release](https://github.com/mattholy/craftverse/releases) 提供三项交付物。客户端和服务端镜像从 GHCR 拉取，Mod SDK 从 Release 附件下载。**玩单机只需客户端**。镜像面向 Linux/amd64，使用 Docker Desktop 时请选择 Linux 容器。
 
-在仓库根目录执行下面的命令。首次启动时，从容器日志中读取临时密码，打开 [管理面板](http://127.0.0.1:8081/) 登录并设置 8 至 128 位新密码。请限制日志访问，不要把含密码的启动日志发给他人。
-
-```bash
-docker compose up -d --build server
-docker compose logs server
-```
-
-**启动进程后没有活跃世界。** 在「世界管理」中创建世界，填写名称和种子，选择游戏模式，按需激活模组、材质包和光影包，也可以导入 `.cvworld`。创建或导入后点击「启动」。每台服务器有 5 个世界槽，同一时间只运行一个世界。切换时玩家进入等待界面，所需包齐全后自动加入。世界进度、背包、权限和聊天分别保存。重启进程后需重新选择世界。
-
-点击世界卡片上的「编辑」可改名、调整材质包优先级或选择光影包。修改模组前请先停止该世界。在「模组与资源包」选择本地 `.cvpack` 文件或填写公开 GitHub 地址。材质列表上方覆盖下方，默认材质固定在最底部。加入时必须备齐当前世界所需的包。玩家可以确认从 GitHub 安装，或向服主索取本地包。辉光强度等个人设置由玩家自行决定。支持的格式、示例和限制见[安装指南](server/README.md#模组与资源包)。
-
-仓库中的 [compose.yaml](compose.yaml) 从源码构建。两个端口默认只发布到宿主机回环地址。TCP 8081 提供 HTTP 面板和 `/mcp`，UDP 25565 提供 WebTransport 游戏连接。
-
-```yaml
-services:
-  server:
-    build:
-      context: .
-      dockerfile: server/Dockerfile
-    stop_grace_period: 1m
-    ports:
-      - '127.0.0.1:8081:8081/tcp'
-      - '127.0.0.1:25565:25565/udp'
-    environment:
-      CV_ORIGIN: ${CV_ORIGIN:-http://localhost:5173}
-      CV_PANEL_URL:
-      CV_WORLD_DIR: /data
-    volumes:
-      # 管理凭据、世界存档、已安装包和历史记录共用此卷
-      - worlds:/data
-volumes:
-  worlds:
-```
-
-**只需挂载一个数据卷 `worlds:/data`。** 服务端直接使用文件保存世界、已安装包、聊天、控制台历史和管理凭据，无需 SQLite 或单独的数据库容器。备份前运行 `docker compose stop server`，复制整个卷（含隐藏目录 `.cv-admin`），再运行 `docker compose start server`。请勿用 `docker compose down -v` 删除存档卷。导出的分享副本不含玩家记录和模组文件。详见[数据目录与恢复](server/README.md#数据目录与恢复)。
-
-- 游戏客户端另行启动。当前开发版支持本机网页联机，`CV_ORIGIN` 填游戏网页的准确来源。将控制台的完整游戏地址（含证书指纹）粘贴到「多人游戏」。
-- 在面板前使用反向代理时，将 `CV_PANEL_URL` 设为服主实际访问的完整 HTTPS 地址（例如 `https://admin.example.org/ops/cv/`），重新运行 `docker compose up -d server`。代理须保留外部 Host、Origin、Authorization 和路径前缀。该例的 Agent 地址为 `https://admin.example.org/ops/cv/mcp`。HTTP 代理只处理管理流量。详见[反向代理示例与服主指南](server/README.md#反向代理)。
-- 使用面板前请先阅读[权限、存档和 MCP 说明](server/README.md)。面板中重启当前世界会保留监听地址和管理会话，玩家会重新加入。
-
-### 使用 Release 中的 Docker 镜像（发布计划）
-
-镜像计划随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
-
-| 镜像                                        | 用途                                                            |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| `ghcr.io/mattholy/craftverse-client:<版本>` | 网页游戏客户端：WASM、Worker 与基础资源，浏览器打开即可进入单机 |
-| `ghcr.io/mattholy/craftverse-server:<版本>` | 无界面多人服务端：世界保存在挂载卷，重建容器后存档仍在          |
-
-#### 启动客户端（单机）
+先在终端设置版本号。把示例日期换成 Release 标题中的完整版本，客户端和服务端使用同一版本。首次发布前可[从源码运行](#从源码运行)。
 
 ```bash
-# 将 <版本> 换成 Release 中的完整版本号（如 v2026.12.09）
-docker pull ghcr.io/mattholy/craftverse-client:<版本>
-
-docker run --rm -p 8080:80 ghcr.io/mattholy/craftverse-client:<版本>
-# 浏览器打开 http://localhost:8080
+CV_RELEASE=v2026.12.29  # 示例，请换成已发布版本
 ```
 
-服务端镜像发布后，可将上方 Compose 示例中的 `build` 段替换为 Release 提供的 `image`（含 digest），并核对该版本的端口与数据目录。
+### 启动客户端
 
-#### 发布物一览
+```bash
+docker run -d --name craftverse-client -p 127.0.0.1:8080:8080 \
+  "ghcr.io/mattholy/craftverse-client:${CV_RELEASE}"
+```
 
-正式 Release 还会附带 Mod SDK 压缩包，以及 Linux / Windows / macOS 原生服务端包。
+用支持 WebGPU 的桌面版 Chrome 或 Edge 打开 [http://localhost:8080](http://localhost:8080/)，创建角色后选择「单人游戏」。单人存档保存在浏览器里，请固定使用这个地址和浏览器配置。
 
-### 备选：从源码运行（开发者）
+### 启动独立服务器和管理面板
 
-仅当你需要改代码、跑测试或提交 PR 时使用此路径。
+需要本机多人游戏时，在同一终端启动服务端。一个容器同时提供管理面板（TCP 8081）和 WebTransport 游戏连接（UDP 25565）。
+
+```bash
+docker run -d --name craftverse-server --stop-timeout 60 \
+  -p 127.0.0.1:8081:8081/tcp -p 127.0.0.1:25565:25565/udp \
+  -e CV_ORIGIN=http://localhost:8080 -v craftverse-worlds:/data \
+  "ghcr.io/mattholy/craftverse-server:${CV_RELEASE}"
+docker logs craftverse-server
+```
+
+1. 用日志中的临时密码登录[管理面板](http://127.0.0.1:8081/)，设置新密码。请勿分享启动日志。
+2. 在「世界管理」创建或导入世界，点击「启动」。每次重启服务端后都需要重新启动世界。
+3. 在客户端选择「多人游戏」→「独立服务器」，粘贴服务端日志里的完整地址（含证书指纹）。进程重启后请重新复制地址。若更改客户端地址，请同步调整 `CV_ORIGIN`。
+
+世界、已安装包和管理凭据保存在 `craftverse-worlds` 卷中。重建容器时请挂载原卷。备份、模组安装、反向代理和 MCP 配置见[服主指南](server/README.md#服主管理面板)。
+
+### 下载 Mod SDK
+
+在同一版 Release 的 **Assets** 中下载 `mod_sdk-<版本>.zip`，按发布说明核对 SHA-256。解压后从 `README.md` 和 [cvpack.md](mod_sdk/cvpack.md) 开始。用 Python 3.9+ 在 SDK 目录中打包已有的 Mod 项目：
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install 'jsonschema>=4.18,<5'
+.venv/bin/python cvpack.py ../craftverse-mod-backpack dist
+```
+
+示例假设已将[随行背包项目](https://github.com/mattholy/craftverse-mod-backpack)放在 SDK 旁边。生成的 `.cvpack` 可在游戏的「内容管理」中安装，再到世界配置中启用。
+
+---
+
+## 🛠 开发指南
+
+### 从源码运行
 
 #### 环境要求
 
@@ -188,20 +170,7 @@ pnpm preview
 | `pnpm format`     | 统一 Prettier 与 rustfmt 格式        |
 | `pnpm wasm`       | 重新生成 `engine.wasm` / `engine.js` |
 
-### 想先做一块方块？
-
-无需先构建完整游戏，从 **Mod 开发快速入门** 开始：
-
-```bash
-# 静态校验纯数据 Mod 示例（不含游戏内加载）
-pnpm check:docs
-```
-
-👉 详细步骤见 [mod_sdk/README.md](mod_sdk/README.md)
-
----
-
-## 🛠 开发指南
+如需从源码构建独立服，在仓库根目录运行 `docker compose up -d --build server`，再用 `docker compose logs server` 查看首次登录信息。[compose.yaml](compose.yaml) 默认允许 `pnpm dev` 的网页来源 `http://localhost:5173`。
 
 ### 验证工作流
 
@@ -220,14 +189,15 @@ pnpm exec playwright install chromium --only-shell
 # Linux CI 额外加 --with-deps
 ```
 
-| 检查项         | 命令                | 说明                                        |
-| -------------- | ------------------- | ------------------------------------------- |
-| 启动与恢复     | `pnpm test:js`      | Vue 启动成功与受控恢复                      |
-| 原生引擎       | `pnpm test:native`  | 无窗口 Rust 探针                            |
-| 浏览器冒烟     | `pnpm smoke`        | 在 `/` 与 `/craftverse/` 构建并跑 Chromium  |
-| 管理面板       | `pnpm test:panel`   | 登录、改密、游戏管理、MCP 与 HTTPS 反向代理 |
-| 文档与 Schema  | `pnpm check:docs`   | 公开链接、SDK Schema、错误命名空间          |
-| 全量浏览器测试 | `pnpm test:browser` | `build` + Playwright                        |
+| 检查项         | 命令                | 说明                                              |
+| -------------- | ------------------- | ------------------------------------------------- |
+| 启动与恢复     | `pnpm test:js`      | Vue 启动成功与受控恢复                            |
+| 原生引擎       | `pnpm test:native`  | 无窗口 Rust 探针                                  |
+| 浏览器冒烟     | `pnpm smoke`        | 在 `/` 与 `/craftverse/` 构建并跑 Chromium        |
+| 发布演练       | `pnpm test:matrix`  | [验证两个镜像、SDK 和站点回退](docs/rehearsal.md) |
+| 管理面板       | `pnpm test:panel`   | 登录、改密、游戏管理、MCP 与 HTTPS 反向代理       |
+| 文档与 Schema  | `pnpm check:docs`   | 公开链接、SDK Schema、错误命名空间                |
+| 全量浏览器测试 | `pnpm test:browser` | `build` + Playwright                              |
 
 失败证据保存在 `test-results/`。
 

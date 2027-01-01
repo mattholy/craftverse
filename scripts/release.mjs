@@ -1,7 +1,7 @@
 import { kind } from './version.mjs'
 import { digest } from './pages.mjs'
 
-export const roles = ['server', 'client', 'sdk', 'linux', 'windows', 'macos']
+export const roles = ['server', 'client', 'sdk']
 
 // Only the isolated rehearsal can write here. No GitHub or registry credentials.
 export function prepare(request, history) {

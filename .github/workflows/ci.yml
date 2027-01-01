@@ -47,7 +47,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - run: pnpm check:${{ matrix.check }}
       - if: matrix.check == 'js'
-        run: pnpm test:js && node --test scripts/version.test.mjs
+        run: |
+          pnpm test:js
+          node --test scripts/version.test.mjs
+          bash scripts/publish.test.sh
       - if: matrix.check == 'rust'
         run: pnpm test:native && pnpm test:replay
       - if: matrix.check == 'wasm'
@@ -65,9 +68,6 @@ jobs:
           path: dist/packages/replay.json
           if-no-files-found: error
           retention-days: 7
-      - name: Rehearse Pages locally without credentials
-        if: matrix.check == 'wasm'
-        run: pnpm test:pages
       - if: matrix.check == 'wasm'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -82,57 +82,10 @@ jobs:
           path: test-results/
           retention-days: 5
 
-  samples:
-    name: sample-${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-musl
-          - os: windows-2025
-            target: x86_64-pc-windows-msvc
-          - os: macos-26
-            target: aarch64-apple-darwin
-    timeout-minutes: 20
-    env:
-      CV_VERSION: v2026.12.29
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: corepack enable && pnpm install --frozen-lockfile && pnpm build:panel
-      - run: rustup toolchain install && rustup target add ${{ matrix.target }}
-      - run: python3 scripts/package.py ${{ matrix.target }}
-        if: runner.os != 'Windows'
-      - run: python scripts/package.py ${{ matrix.target }}
-        if: runner.os == 'Windows'
-      - if: runner.os == 'Linux'
-        run: |
-          python3 -m venv "$RUNNER_TEMP/sdk"
-          "$RUNNER_TEMP/sdk/bin/pip" install 'jsonschema>=4.18,<5'
-          "$RUNNER_TEMP/sdk/bin/python" scripts/package.py sdk
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: sample-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/samples/
-          retention-days: 7
-          if-no-files-found: error
-
   rehearsal:
-    needs: [checks, samples]
+    needs: checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      CV_VERSION: v2026.12.29
-      CV_MATRIX: '1'
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -141,17 +94,17 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          pattern: sample-*-${{ github.run_id }}-*
-          path: dist/samples/
-          merge-multiple: true
       - run: |
           corepack enable
           pnpm install --frozen-lockfile
           rustup toolchain install
           pnpm exec playwright install --with-deps chromium --only-shell
-          pnpm test:pages
+          python3 -m venv "$RUNNER_TEMP/sdk"
+          "$RUNNER_TEMP/sdk/bin/pip" install 'jsonschema>=4.18,<5'
+      - name: Rehearse both images, standalone SDK and Pages without credentials
+        run: |
+          source "$RUNNER_TEMP/sdk/bin/activate"
+          pnpm test:matrix
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rehearsal-${{ github.run_id }}-${{ github.run_attempt }}

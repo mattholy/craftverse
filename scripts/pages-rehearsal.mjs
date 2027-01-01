@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { extname, resolve } from 'node:path'
+import { extname } from 'node:path'
 import { chromium } from '@playwright/test'
-import { deploy, digest, snapshot } from './pages.mjs'
+import { buildSite, deploy, digest } from './pages.mjs'
 
 const sha =
   process.env.GITHUB_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
@@ -27,28 +27,7 @@ const release = (tag) => ({
   sha,
 })
 
-function build(version) {
-  const options = {
-    env: { ...process.env, CV_BASE: '/', CV_VERSION: version, GITHUB_SHA: sha },
-    stdio: 'inherit',
-  }
-  execFileSync(process.execPath, ['scripts/wasm.mjs'], options)
-  const directory = resolve('dist/pages', version)
-  execFileSync(
-    process.execPath,
-    [
-      process.env.npm_execpath,
-      '--filter',
-      '@craftverse/client',
-      'build',
-      '--outDir',
-      directory,
-      '--emptyOutDir',
-    ],
-    options,
-  )
-  return snapshot(directory, version, sha)
-}
+const build = (version) => buildSite(version, sha)
 
 const servers = []
 async function serve(current) {

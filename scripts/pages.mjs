@@ -1,7 +1,8 @@
 import { kind } from './version.mjs'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, sep } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { join, resolve, sep } from 'node:path'
 
 export const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
@@ -18,6 +19,29 @@ export function channel(event) {
   )
     return
   return 'production'
+}
+
+export function buildSite(version, sha) {
+  const options = {
+    env: { ...process.env, CV_BASE: '/', CV_VERSION: version, GITHUB_SHA: sha },
+    stdio: 'inherit',
+  }
+  execFileSync(process.execPath, ['scripts/wasm.mjs'], options)
+  const directory = resolve('dist/pages', version)
+  execFileSync(
+    process.execPath,
+    [
+      process.env.npm_execpath,
+      '--filter',
+      '@craftverse/client',
+      'build',
+      '--outDir',
+      directory,
+      '--emptyOutDir',
+    ],
+    options,
+  )
+  return snapshot(directory, version, sha)
 }
 
 export function snapshot(directory, version, sha) {
@@ -51,28 +75,7 @@ export async function deploy(event, artifact, env, pages) {
     if (!env[key]?.trim()) throw new Error('Missing deployment setting ' + key)
   }
   const secrets = [env.CLOUDFLARE_ACCOUNT_ID, env.CLOUDFLARE_API_TOKEN]
-  if (
-    !files.has('index.html') ||
-    files.size !== Object.keys(manifest.files).length ||
-    !Array.from(files.keys()).some((path) => path.endsWith('.wasm')) ||
-    !Array.from(files.keys()).some((path) => /\.worker-[\w-]+\.js$/.test(path))
-  )
-    throw new Error('Incomplete site')
-  for (const [path, bytes] of files) {
-    // Only the two original title assets belong in a published client.
-    const menuAsset = /^assets\/(mill|granite)-[\w-]+\.png$/.exec(path)
-    if (
-      (menuAsset
-        ? !bytes.equals(
-            readFileSync(new URL('../game/client/src/' + menuAsset[1] + '.png', import.meta.url)),
-          )
-        : !/^(index\.html|offline\.json|sw\.js|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(
-            path,
-          )) ||
-      digest(bytes) !== manifest.files[path]
-    )
-      throw new Error('Unsafe or corrupt site')
-  }
+  validateSite(artifact)
   const site = new Map(files)
   site.set(
     'version.json',
@@ -99,4 +102,29 @@ export async function deploy(event, artifact, env, pages) {
     account: env.CLOUDFLARE_ACCOUNT_ID,
     token: env.CLOUDFLARE_API_TOKEN,
   })
+}
+
+export function validateSite({ files, manifest }) {
+  if (
+    !files.has('index.html') ||
+    files.size !== Object.keys(manifest.files).length ||
+    !Array.from(files.keys()).some((path) => path.endsWith('.wasm')) ||
+    !Array.from(files.keys()).some((path) => /\.worker-[\w-]+\.js$/.test(path))
+  )
+    throw new Error('Incomplete site')
+  for (const [path, bytes] of files) {
+    // Only the two original title assets belong in a published client.
+    const menuAsset = /^assets\/(mill|granite)-[\w-]+\.png$/.exec(path)
+    if (
+      (menuAsset
+        ? !bytes.equals(
+            readFileSync(new URL('../game/client/src/' + menuAsset[1] + '.png', import.meta.url)),
+          )
+        : !/^(index\.html|offline\.json|sw\.js|icon\.svg|assets\/[\w.-]+\.(js|css|wasm))$/.test(
+            path,
+          )) ||
+      digest(bytes) !== manifest.files[path]
+    )
+      throw new Error('Unsafe or corrupt site')
+  }
 }

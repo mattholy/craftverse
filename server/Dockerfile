@@ -22,6 +22,8 @@ COPY game/content game/content
 COPY scripts/wasm-bindings scripts/wasm-bindings
 COPY server server
 COPY --from=web /src/server/panel/dist server/panel/dist
+ARG CV_VERSION
+ARG GITHUB_SHA
 RUN cargo build -p craftverse-server --locked --release
 
 FROM debian:bookworm-slim

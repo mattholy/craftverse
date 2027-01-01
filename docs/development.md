@@ -31,7 +31,7 @@ pnpm wasm 使用仓库固定的 Rust 1.101.0 与 Node.js 24.24.0 生成 engine.w
 
 ## CI 权限
 
-PR 和 main 使用同一组只读检查。工作流仅监听 pull_request 和 main 推送，不保留检出凭据，不传入部署密钥，不关联生产环境。第三方操作按完整提交固定，更新时复核对应标签。外部 PR 的文件与测试产物按不可信输入处理，不能直接交给发布作业执行。
+PR 和 main 使用同一组只读检查。CI 工作流仅监听 pull_request 和 main 推送，不保留检出凭据，不传入部署密钥，不关联生产环境。第三方操作按完整提交固定，更新时复核对应标签。外部 PR 的文件与测试产物按不可信输入处理，不能直接交给发布作业执行。单独的[正式发布流程](rehearsal.md#正式发布)由维护者在 main 手动触发，重新构建两个镜像和一个 Mod SDK 压缩包。
 
 ## 开发产物
 
@@ -41,7 +41,7 @@ WASM 检查依次构建两个 base。每份通过浏览器测试的静态站点�
 
 ## Pages 隔离演练
 
-安装上述工具链和 Chromium 后，在仓库根目录执行 `pnpm test:pages`。CI 的 WASM 作业也执行此命令。它用当前提交和三个示例版本重新构建根路径客户端，在本机回环地址启动独立站点。构建目录为 `dist/pages/`，运行期间会重新生成客户端 WASM，请与本地开发服务器错开执行。无需 Cloudflare 账号。
+安装上述工具链和 Chromium 后，在仓库根目录执行 `pnpm test:pages`。CI 的 rehearsal 作业通过 `pnpm test:matrix` 覆盖同一演练。它用当前提交和三个示例版本重新构建根路径客户端，在本机回环地址启动独立站点。构建目录为 `dist/pages/`，运行期间会重新生成客户端 WASM，请与本地开发服务器错开执行。无需 Cloudflare 账号。
 
 - 计划采用 [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)，不连接 Git 自动构建。项目名待定，生产域名计划使用 `craftverse.mossy.social`，预览使用独立地址。main 推送只能生成预览，其他分支和 PR 不调用部署接口。仅已发布、非草稿、非预发布且通过产物核验的日期版本能切换生产站。
 - 演练用固定假值测试部署参数。将来由受保护的部署环境单独提供 `PAGES_PROJECT`、`CLOUDFLARE_ACCOUNT_ID` 和限目标账号 Pages 编辑权限的 `CLOUDFLARE_API_TOKEN`。构建、PR 和浏览器验证均不需要令牌。缺项时只报参数名。

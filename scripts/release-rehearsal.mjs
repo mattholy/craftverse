@@ -36,42 +36,12 @@ export async function rehearse(site, update) {
   const draft = prepare(request, history)
   const other = '1'.repeat(40)
   assert.throws(() => prepare({ ...request, sha: other, checkedSha: other }, history), /Locked/)
-  const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64'
   const entries = JSON.parse(readFileSync(root + 'images.json'))
   const observed = new Map()
-  for (const role of roles.slice(2)) {
-    const cpu = role === 'macos' ? 'aarch64' : role === 'windows' ? 'x86_64' : arch
-    const file =
-      role === 'sdk'
-        ? 'mod_sdk-' + version + '.zip'
-        : 'craftverse-server-' +
-          version +
-          '-' +
-          role +
-          '-' +
-          cpu +
-          (role === 'windows' ? '.zip' : '.tar.gz')
-    const meta = JSON.parse(
-      execFileSync('python3', [
-        '-c',
-        `import sys,tarfile,zipfile
-p=sys.argv[1]
-print((zipfile.ZipFile(p).read("build.json") if p.endswith(".zip") else tarfile.open(p).extractfile("./build.json").read()).decode())`,
-        root + file,
-      ]),
-    )
-    assert.ok(meta.sample && meta.version === version && meta.sha === sha)
-    assert.equal(
-      meta.target,
-      {
-        sdk: 'sdk',
-        macos: 'aarch64-apple-darwin',
-        linux: arch + '-unknown-linux-musl',
-        windows: process.env.GITHUB_ACTIONS ? 'x86_64-pc-windows-msvc' : 'x86_64-pc-windows-gnu',
-      }[role],
-    )
-    entries.push({ file, role, ...meta })
-  }
+  const file = 'mod_sdk-' + version + '.zip'
+  const meta = JSON.parse(execFileSync('unzip', ['-p', root + file, 'build.json']))
+  assert.deepEqual(meta, { sample: true, version, sha, target: 'sdk' })
+  entries.push({ file, role: 'sdk', ...meta })
   for (const entry of entries) {
     const path = root + entry.file
     const actual = { role: entry.role, size: statSync(path).size, checksum: await checksum(path) }
@@ -89,10 +59,13 @@ print((zipfile.ZipFile(p).read("build.json") if p.endswith(".zip") else tarfile.
     sha,
     items: entries,
     site,
-    compatibility: { engineABI: 2, sdk: 'draft-1', world: 'probe only' },
+    compatibility: { engineABI: 4, sdk: 'draft-1' },
   }
   const read = (file) => observed.get(file)
   assert.throws(() => verify(draft, manifest, read, 'production'))
+  const extra = structuredClone(manifest)
+  extra.items.push({ ...extra.items[2], role: 'unexpected', file: 'extra.zip' })
+  assert.throws(() => verify(draft, extra, read, 'rehearsal'))
   const failures = []
   for (const role of roles) {
     for (const fault of [

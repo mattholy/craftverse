@@ -36,6 +36,7 @@
     "smoke:inner": "node scripts/smoke.mjs",
     "test:browser:inner": "pnpm build && playwright test",
     "wasm:inner": "node scripts/wasm.mjs",
+    "build:release": "node scripts/matrix.mjs --release",
     "test:matrix": "node scripts/matrix.mjs",
     "build:panel": "pnpm --filter @craftverse/panel build",
     "test:panel": "pnpm build:panel && cargo build --locked --release -p craftverse-server && node scripts/test-panel.mjs"
