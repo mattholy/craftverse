@@ -10619,6 +10619,26 @@
         "craftverse:item:snow_block",
         "craftverse:item:bricks"
       ]
+    },
+    {
+      "id": "craftverse:tag:purpur_slab_materials",
+      "items": ["craftverse:item:purpur_block", "craftverse:item:purpur_pillar"]
+    },
+    {
+      "id": "craftverse:tag:quartz_slab_materials",
+      "items": [
+        "craftverse:item:chiseled_quartz_block",
+        "craftverse:item:quartz_block",
+        "craftverse:item:quartz_pillar"
+      ]
+    },
+    {
+      "id": "craftverse:tag:red_sandstone_slab_materials",
+      "items": ["craftverse:item:red_sandstone", "craftverse:item:chiseled_red_sandstone"]
+    },
+    {
+      "id": "craftverse:tag:sandstone_slab_materials",
+      "items": ["craftverse:item:sandstone", "craftverse:item:chiseled_sandstone"]
     }
   ],
   "recipes": [
@@ -11003,6 +11023,1791 @@
         ]
       },
       "output": { "item": "craftverse:item:wooden_axe", "count": 1, "durability": 59 }
+    },
+    {
+      "id": "craftverse:recipe:acacia_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:acacia_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:andesite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:andesite", "count": 1 },
+          { "item": "craftverse:item:andesite", "count": 1 },
+          { "item": "craftverse:item:andesite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:andesite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:bamboo_mosaic_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bamboo_mosaic", "count": 1 },
+          { "item": "craftverse:item:bamboo_mosaic", "count": 1 },
+          { "item": "craftverse:item:bamboo_mosaic", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:bamboo_mosaic_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:bamboo_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:bamboo_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:birch_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:birch_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:black_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:black_concrete", "count": 1 },
+          { "item": "craftverse:item:black_concrete", "count": 1 },
+          { "item": "craftverse:item:black_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:black_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:black_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:black_wool", "count": 1 },
+          { "item": "craftverse:item:black_wool", "count": 1 },
+          { "item": "craftverse:item:black_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:black_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:blackstone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:blackstone", "count": 1 },
+          { "item": "craftverse:item:blackstone", "count": 1 },
+          { "item": "craftverse:item:blackstone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:blackstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:blue_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:blue_concrete", "count": 1 },
+          { "item": "craftverse:item:blue_concrete", "count": 1 },
+          { "item": "craftverse:item:blue_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:blue_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:blue_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:blue_wool", "count": 1 },
+          { "item": "craftverse:item:blue_wool", "count": 1 },
+          { "item": "craftverse:item:blue_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:blue_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:brown_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:brown_concrete", "count": 1 },
+          { "item": "craftverse:item:brown_concrete", "count": 1 },
+          { "item": "craftverse:item:brown_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:brown_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:brown_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:brown_wool", "count": 1 },
+          { "item": "craftverse:item:brown_wool", "count": 1 },
+          { "item": "craftverse:item:brown_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:brown_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:calcite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:calcite", "count": 1 },
+          { "item": "craftverse:item:calcite", "count": 1 },
+          { "item": "craftverse:item:calcite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:calcite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cherry_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cherry_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cinnabar_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cinnabar_bricks", "count": 1 },
+          { "item": "craftverse:item:cinnabar_bricks", "count": 1 },
+          { "item": "craftverse:item:cinnabar_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cinnabar_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cinnabar_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cinnabar", "count": 1 },
+          { "item": "craftverse:item:cinnabar", "count": 1 },
+          { "item": "craftverse:item:cinnabar", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cinnabar_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cobbled_deepslate_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cobbled_deepslate", "count": 1 },
+          { "item": "craftverse:item:cobbled_deepslate", "count": 1 },
+          { "item": "craftverse:item:cobbled_deepslate", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cobbled_deepslate_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cobblestone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cobblestone", "count": 1 },
+          { "item": "craftverse:item:cobblestone", "count": 1 },
+          { "item": "craftverse:item:cobblestone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cobblestone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:crimson_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:crimson_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cut_copper", "count": 1 },
+          { "item": "craftverse:item:cut_copper", "count": 1 },
+          { "item": "craftverse:item:cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cut_red_sandstone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cut_red_sandstone", "count": 1 },
+          { "item": "craftverse:item:cut_red_sandstone", "count": 1 },
+          { "item": "craftverse:item:cut_red_sandstone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cut_red_sandstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cut_sandstone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cut_sandstone", "count": 1 },
+          { "item": "craftverse:item:cut_sandstone", "count": 1 },
+          { "item": "craftverse:item:cut_sandstone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cut_sandstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cyan_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cyan_concrete", "count": 1 },
+          { "item": "craftverse:item:cyan_concrete", "count": 1 },
+          { "item": "craftverse:item:cyan_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cyan_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:cyan_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cyan_wool", "count": 1 },
+          { "item": "craftverse:item:cyan_wool", "count": 1 },
+          { "item": "craftverse:item:cyan_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cyan_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:dark_oak_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:dark_oak_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:dark_prismarine_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:dark_prismarine", "count": 1 },
+          { "item": "craftverse:item:dark_prismarine", "count": 1 },
+          { "item": "craftverse:item:dark_prismarine", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:dark_prismarine_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:deepslate_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:deepslate_bricks", "count": 1 },
+          { "item": "craftverse:item:deepslate_bricks", "count": 1 },
+          { "item": "craftverse:item:deepslate_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:deepslate_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:deepslate_tile_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:deepslate_tiles", "count": 1 },
+          { "item": "craftverse:item:deepslate_tiles", "count": 1 },
+          { "item": "craftverse:item:deepslate_tiles", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:deepslate_tile_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:diorite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:diorite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:diorite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:end_stone_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:end_stone_bricks", "count": 1 },
+          { "item": "craftverse:item:end_stone_bricks", "count": 1 },
+          { "item": "craftverse:item:end_stone_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:end_stone_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:exposed_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:exposed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:exposed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:exposed_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:exposed_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:granite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:granite", "count": 1 },
+          { "item": "craftverse:item:granite", "count": 1 },
+          { "item": "craftverse:item:granite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:granite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:gray_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:gray_concrete", "count": 1 },
+          { "item": "craftverse:item:gray_concrete", "count": 1 },
+          { "item": "craftverse:item:gray_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:gray_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:gray_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:gray_wool", "count": 1 },
+          { "item": "craftverse:item:gray_wool", "count": 1 },
+          { "item": "craftverse:item:gray_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:gray_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:green_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:green_concrete", "count": 1 },
+          { "item": "craftverse:item:green_concrete", "count": 1 },
+          { "item": "craftverse:item:green_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:green_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:green_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:green_wool", "count": 1 },
+          { "item": "craftverse:item:green_wool", "count": 1 },
+          { "item": "craftverse:item:green_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:green_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:jungle_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:jungle_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:light_blue_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:light_blue_concrete", "count": 1 },
+          { "item": "craftverse:item:light_blue_concrete", "count": 1 },
+          { "item": "craftverse:item:light_blue_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:light_blue_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:light_blue_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:light_blue_wool", "count": 1 },
+          { "item": "craftverse:item:light_blue_wool", "count": 1 },
+          { "item": "craftverse:item:light_blue_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:light_blue_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:light_gray_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:light_gray_concrete", "count": 1 },
+          { "item": "craftverse:item:light_gray_concrete", "count": 1 },
+          { "item": "craftverse:item:light_gray_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:light_gray_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:light_gray_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:light_gray_wool", "count": 1 },
+          { "item": "craftverse:item:light_gray_wool", "count": 1 },
+          { "item": "craftverse:item:light_gray_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:light_gray_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:lime_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:lime_concrete", "count": 1 },
+          { "item": "craftverse:item:lime_concrete", "count": 1 },
+          { "item": "craftverse:item:lime_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:lime_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:lime_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:lime_wool", "count": 1 },
+          { "item": "craftverse:item:lime_wool", "count": 1 },
+          { "item": "craftverse:item:lime_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:lime_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:magenta_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:magenta_concrete", "count": 1 },
+          { "item": "craftverse:item:magenta_concrete", "count": 1 },
+          { "item": "craftverse:item:magenta_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:magenta_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:magenta_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:magenta_wool", "count": 1 },
+          { "item": "craftverse:item:magenta_wool", "count": 1 },
+          { "item": "craftverse:item:magenta_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:magenta_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:mangrove_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mangrove_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:mossy_cobblestone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mossy_cobblestone", "count": 1 },
+          { "item": "craftverse:item:mossy_cobblestone", "count": 1 },
+          { "item": "craftverse:item:mossy_cobblestone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mossy_cobblestone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:mossy_stone_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mossy_stone_bricks", "count": 1 },
+          { "item": "craftverse:item:mossy_stone_bricks", "count": 1 },
+          { "item": "craftverse:item:mossy_stone_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mossy_stone_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:mud_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mud_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:nether_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:nether_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:oak_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:oak_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:orange_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:orange_concrete", "count": 1 },
+          { "item": "craftverse:item:orange_concrete", "count": 1 },
+          { "item": "craftverse:item:orange_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:orange_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:orange_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:orange_wool", "count": 1 },
+          { "item": "craftverse:item:orange_wool", "count": 1 },
+          { "item": "craftverse:item:orange_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:orange_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:oxidized_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:oxidized_cut_copper", "count": 1 },
+          { "item": "craftverse:item:oxidized_cut_copper", "count": 1 },
+          { "item": "craftverse:item:oxidized_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:oxidized_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:packed_ice_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:packed_ice_bricks", "count": 1 },
+          { "item": "craftverse:item:packed_ice_bricks", "count": 1 },
+          { "item": "craftverse:item:packed_ice_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:packed_ice_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:pale_oak_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pale_oak_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:pink_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pink_concrete", "count": 1 },
+          { "item": "craftverse:item:pink_concrete", "count": 1 },
+          { "item": "craftverse:item:pink_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pink_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:pink_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pink_wool", "count": 1 },
+          { "item": "craftverse:item:pink_wool", "count": 1 },
+          { "item": "craftverse:item:pink_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pink_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_andesite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_andesite", "count": 1 },
+          { "item": "craftverse:item:polished_andesite", "count": 1 },
+          { "item": "craftverse:item:polished_andesite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_andesite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_blackstone_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_blackstone_bricks", "count": 1 },
+          { "item": "craftverse:item:polished_blackstone_bricks", "count": 1 },
+          { "item": "craftverse:item:polished_blackstone_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_blackstone_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_blackstone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_blackstone", "count": 1 },
+          { "item": "craftverse:item:polished_blackstone", "count": 1 },
+          { "item": "craftverse:item:polished_blackstone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_blackstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_calcite_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_calcite_bricks", "count": 1 },
+          { "item": "craftverse:item:polished_calcite_bricks", "count": 1 },
+          { "item": "craftverse:item:polished_calcite_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_calcite_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_calcite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_calcite", "count": 1 },
+          { "item": "craftverse:item:polished_calcite", "count": 1 },
+          { "item": "craftverse:item:polished_calcite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_calcite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_cinnabar_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 },
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 },
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_cinnabar_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_deepslate_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_deepslate", "count": 1 },
+          { "item": "craftverse:item:polished_deepslate", "count": 1 },
+          { "item": "craftverse:item:polished_deepslate", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_deepslate_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_diorite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_diorite", "count": 1 },
+          { "item": "craftverse:item:polished_diorite", "count": 1 },
+          { "item": "craftverse:item:polished_diorite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_diorite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_granite_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_granite", "count": 1 },
+          { "item": "craftverse:item:polished_granite", "count": 1 },
+          { "item": "craftverse:item:polished_granite", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_granite_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_sulfur_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_sulfur", "count": 1 },
+          { "item": "craftverse:item:polished_sulfur", "count": 1 },
+          { "item": "craftverse:item:polished_sulfur", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_sulfur_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:polished_tuff_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_tuff", "count": 1 },
+          { "item": "craftverse:item:polished_tuff", "count": 1 },
+          { "item": "craftverse:item:polished_tuff", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_tuff_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:poplar_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:poplar_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:prismarine_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:prismarine_bricks", "count": 1 },
+          { "item": "craftverse:item:prismarine_bricks", "count": 1 },
+          { "item": "craftverse:item:prismarine_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:prismarine_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:prismarine_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:prismarine", "count": 1 },
+          { "item": "craftverse:item:prismarine", "count": 1 },
+          { "item": "craftverse:item:prismarine", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:prismarine_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:purple_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:purple_concrete", "count": 1 },
+          { "item": "craftverse:item:purple_concrete", "count": 1 },
+          { "item": "craftverse:item:purple_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:purple_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:purple_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:purple_wool", "count": 1 },
+          { "item": "craftverse:item:purple_wool", "count": 1 },
+          { "item": "craftverse:item:purple_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:purple_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:purpur_slab",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:purpur_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:purpur_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:purpur_slab_materials", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:purpur_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:quartz_slab",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:quartz_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:quartz_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:quartz_slab_materials", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:quartz_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:red_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:red_concrete", "count": 1 },
+          { "item": "craftverse:item:red_concrete", "count": 1 },
+          { "item": "craftverse:item:red_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:red_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:red_nether_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:red_nether_bricks", "count": 1 },
+          { "item": "craftverse:item:red_nether_bricks", "count": 1 },
+          { "item": "craftverse:item:red_nether_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:red_nether_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:red_sandstone_slab",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:red_sandstone_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:red_sandstone_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:red_sandstone_slab_materials", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:red_sandstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:red_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:red_wool", "count": 1 },
+          { "item": "craftverse:item:red_wool", "count": 1 },
+          { "item": "craftverse:item:red_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:red_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:resin_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:resin_bricks", "count": 1 },
+          { "item": "craftverse:item:resin_bricks", "count": 1 },
+          { "item": "craftverse:item:resin_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:resin_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:sandstone_slab",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:sandstone_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:sandstone_slab_materials", "count": 1 },
+          { "tag": "craftverse:tag:sandstone_slab_materials", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:sandstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:smooth_quartz_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:smooth_quartz", "count": 1 },
+          { "item": "craftverse:item:smooth_quartz", "count": 1 },
+          { "item": "craftverse:item:smooth_quartz", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:smooth_quartz_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:smooth_red_sandstone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:smooth_red_sandstone", "count": 1 },
+          { "item": "craftverse:item:smooth_red_sandstone", "count": 1 },
+          { "item": "craftverse:item:smooth_red_sandstone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:smooth_red_sandstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:smooth_sandstone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:smooth_sandstone", "count": 1 },
+          { "item": "craftverse:item:smooth_sandstone", "count": 1 },
+          { "item": "craftverse:item:smooth_sandstone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:smooth_sandstone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:smooth_stone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:smooth_stone", "count": 1 },
+          { "item": "craftverse:item:smooth_stone", "count": 1 },
+          { "item": "craftverse:item:smooth_stone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:smooth_stone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:snow_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:snow_bricks", "count": 1 },
+          { "item": "craftverse:item:snow_bricks", "count": 1 },
+          { "item": "craftverse:item:snow_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:snow_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:spruce_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:spruce_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:stone_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:stone_bricks", "count": 1 },
+          { "item": "craftverse:item:stone_bricks", "count": 1 },
+          { "item": "craftverse:item:stone_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:stone_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:stone_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:stone", "count": 1 },
+          { "item": "craftverse:item:stone", "count": 1 },
+          { "item": "craftverse:item:stone", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:stone_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:sulfur_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sulfur_bricks", "count": 1 },
+          { "item": "craftverse:item:sulfur_bricks", "count": 1 },
+          { "item": "craftverse:item:sulfur_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:sulfur_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:sulfur_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:sulfur_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:tuff_brick_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:tuff_bricks", "count": 1 },
+          { "item": "craftverse:item:tuff_bricks", "count": 1 },
+          { "item": "craftverse:item:tuff_bricks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:tuff_brick_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:tuff_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:tuff", "count": 1 },
+          { "item": "craftverse:item:tuff", "count": 1 },
+          { "item": "craftverse:item:tuff", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:tuff_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:warped_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:warped_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_exposed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_exposed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_exposed_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_oxidized_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_oxidized_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_oxidized_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_weathered_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_weathered_cut_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_weathered_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:weathered_cut_copper_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:weathered_cut_copper", "count": 1 },
+          { "item": "craftverse:item:weathered_cut_copper", "count": 1 },
+          { "item": "craftverse:item:weathered_cut_copper", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:weathered_cut_copper_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:white_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:white_concrete", "count": 1 },
+          { "item": "craftverse:item:white_concrete", "count": 1 },
+          { "item": "craftverse:item:white_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:white_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:white_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:white_wool", "count": 1 },
+          { "item": "craftverse:item:white_wool", "count": 1 },
+          { "item": "craftverse:item:white_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:white_wool_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:yellow_concrete_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:yellow_concrete", "count": 1 },
+          { "item": "craftverse:item:yellow_concrete", "count": 1 },
+          { "item": "craftverse:item:yellow_concrete", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:yellow_concrete_slab", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:yellow_wool_slab",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:yellow_wool", "count": 1 },
+          { "item": "craftverse:item:yellow_wool", "count": 1 },
+          { "item": "craftverse:item:yellow_wool", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:yellow_wool_slab", "count": 6 }
     }
   ],
   "stations": [
@@ -12085,6 +13890,874 @@
       {
         "id": "craftverse:loot_table:crafting_table",
         "drops": [{ "stack": { "item": "craftverse:item:crafting_table", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:andesite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:andesite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:andesite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:andesite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_mosaic_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_mosaic_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_mosaic_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_mosaic_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:black_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:black_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:black_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:black_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:black_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:black_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:black_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:black_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blackstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:blackstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blackstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:blackstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brown_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:brown_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brown_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:brown_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brown_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:brown_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brown_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:brown_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:calcite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:calcite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:calcite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:calcite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cinnabar_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cinnabar_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cinnabar_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cinnabar_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cinnabar_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cinnabar_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cinnabar_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cinnabar_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cobbled_deepslate_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cobbled_deepslate_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cobbled_deepslate_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cobbled_deepslate_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cobblestone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cobblestone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cobblestone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cobblestone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_copper_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_copper_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_copper_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_copper_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_red_sandstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_red_sandstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_red_sandstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_red_sandstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_sandstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_sandstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_sandstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_sandstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cyan_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cyan_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cyan_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cyan_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cyan_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:cyan_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cyan_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:cyan_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_prismarine_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_prismarine_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_prismarine_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_prismarine_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_tile_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_tile_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_tile_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_tile_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:diorite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:diorite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:diorite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:diorite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:end_stone_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:end_stone_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:end_stone_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:end_stone_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_cut_copper_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_cut_copper_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_cut_copper_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_cut_copper_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:granite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:granite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:granite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:granite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gray_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:gray_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gray_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:gray_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gray_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:gray_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gray_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:gray_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:green_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:green_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:green_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:green_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:green_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:green_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:green_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:green_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_blue_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:light_blue_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_blue_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:light_blue_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_blue_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:light_blue_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_blue_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:light_blue_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_gray_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:light_gray_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_gray_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:light_gray_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_gray_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:light_gray_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_gray_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:light_gray_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lime_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:lime_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lime_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:lime_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lime_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:lime_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lime_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:lime_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:magenta_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:magenta_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:magenta_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:magenta_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:magenta_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:magenta_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:magenta_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:magenta_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mossy_cobblestone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:mossy_cobblestone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mossy_cobblestone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:mossy_cobblestone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mossy_stone_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:mossy_stone_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mossy_stone_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:mossy_stone_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mud_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:mud_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mud_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:mud_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:nether_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:nether_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:nether_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:nether_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oak_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:oak_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oak_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:oak_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:orange_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:orange_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:orange_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:orange_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:orange_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:orange_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:orange_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:orange_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_cut_copper_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_cut_copper_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_cut_copper_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_cut_copper_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:packed_ice_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:packed_ice_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:packed_ice_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:packed_ice_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:petrified_oak_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:petrified_oak_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:petrified_oak_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:petrified_oak_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pink_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:pink_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pink_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:pink_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pink_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:pink_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pink_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:pink_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_andesite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_andesite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_andesite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_andesite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_blackstone_brick_slab",
+        "drops": [
+          { "stack": { "item": "craftverse:item:polished_blackstone_brick_slab", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:polished_blackstone_brick_slab_double",
+        "drops": [
+          { "stack": { "item": "craftverse:item:polished_blackstone_brick_slab", "count": 2 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:polished_blackstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_blackstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_blackstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_blackstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_calcite_brick_slab",
+        "drops": [
+          { "stack": { "item": "craftverse:item:polished_calcite_brick_slab", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:polished_calcite_brick_slab_double",
+        "drops": [
+          { "stack": { "item": "craftverse:item:polished_calcite_brick_slab", "count": 2 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:polished_calcite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_calcite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_calcite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_calcite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_cinnabar_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_cinnabar_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_cinnabar_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_cinnabar_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_deepslate_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_deepslate_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_deepslate_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_deepslate_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_diorite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_diorite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_diorite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_diorite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_granite_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_granite_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_granite_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_granite_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_sulfur_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_sulfur_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_sulfur_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_sulfur_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_tuff_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_tuff_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:polished_tuff_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:polished_tuff_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:prismarine_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:prismarine_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:prismarine_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:prismarine_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:prismarine_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:prismarine_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:prismarine_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:prismarine_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purple_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:purple_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purple_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:purple_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purple_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:purple_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purple_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:purple_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purpur_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:purpur_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purpur_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:purpur_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:quartz_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:quartz_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:quartz_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:quartz_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:red_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:red_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_nether_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:red_nether_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_nether_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:red_nether_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_sandstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:red_sandstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_sandstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:red_sandstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:red_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:red_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:resin_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:resin_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:resin_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:resin_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sandstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:sandstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sandstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:sandstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_quartz_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_quartz_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_quartz_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_quartz_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_red_sandstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_red_sandstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_red_sandstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_red_sandstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_sandstone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_sandstone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_sandstone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_sandstone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_stone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_stone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_stone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_stone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:snow_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:snow_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:snow_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:snow_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:spruce_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:spruce_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:spruce_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:spruce_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stone_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:stone_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stone_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:stone_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stone_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:stone_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stone_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:stone_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sulfur_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:sulfur_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sulfur_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:sulfur_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sulfur_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:sulfur_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sulfur_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:sulfur_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:tuff_brick_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:tuff_brick_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:tuff_brick_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:tuff_brick_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:tuff_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:tuff_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:tuff_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:tuff_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_cut_copper_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_cut_copper_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_cut_copper_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_cut_copper_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_cut_copper_slab",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_cut_copper_slab", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_cut_copper_slab_double",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_cut_copper_slab", "count": 2 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_cut_copper_slab",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_cut_copper_slab", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_cut_copper_slab_double",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_cut_copper_slab", "count": 2 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_cut_copper_slab",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_cut_copper_slab", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_cut_copper_slab_double",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_cut_copper_slab", "count": 2 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_cut_copper_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_cut_copper_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_cut_copper_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_cut_copper_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:white_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:white_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:white_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:white_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:white_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:white_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:white_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:white_wool_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:yellow_concrete_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:yellow_concrete_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:yellow_concrete_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:yellow_concrete_slab", "count": 2 } }]
+      },
+      {
+        "id": "craftverse:loot_table:yellow_wool_slab",
+        "drops": [{ "stack": { "item": "craftverse:item:yellow_wool_slab", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:yellow_wool_slab_double",
+        "drops": [{ "stack": { "item": "craftverse:item:yellow_wool_slab", "count": 2 } }]
       }
     ],
     "harvest": [
@@ -12919,6 +15592,1414 @@
         "unqualifiedTicks": 350,
         "tickSteps": 3,
         "table": "craftverse:loot_table:furnace",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:acacia_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:acacia_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:acacia_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:andesite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:andesite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:andesite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:bamboo_mosaic_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:bamboo_mosaic_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:bamboo_mosaic_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:bamboo_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:bamboo_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:bamboo_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:birch_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:birch_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:birch_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:black_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:black_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:black_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:black_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:black_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:black_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:blackstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:blackstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:blackstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:blue_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:blue_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:blue_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:blue_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:blue_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:blue_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:brown_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:brown_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:brown_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:brown_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:brown_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:brown_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:calcite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 15,
+        "tickSteps": 3,
+        "unqualifiedTicks": 50,
+        "table": "craftverse:loot_table:calcite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:calcite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cherry_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cherry_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cherry_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cinnabar_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:cinnabar_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cinnabar_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cinnabar_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:cinnabar_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cinnabar_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cobbled_deepslate_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 105,
+        "tickSteps": 3,
+        "unqualifiedTicks": 350,
+        "table": "craftverse:loot_table:cobbled_deepslate_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cobbled_deepslate_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cobblestone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:cobblestone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cobblestone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:crimson_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:crimson_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:crimson_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cut_red_sandstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:cut_red_sandstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cut_red_sandstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cut_sandstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:cut_sandstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cut_sandstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cyan_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:cyan_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cyan_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cyan_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cyan_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:cyan_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_oak_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:dark_oak_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:dark_oak_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_prismarine_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:dark_prismarine_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:dark_prismarine_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:deepslate_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 105,
+        "tickSteps": 3,
+        "unqualifiedTicks": 350,
+        "table": "craftverse:loot_table:deepslate_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:deepslate_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:deepslate_tile_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 105,
+        "tickSteps": 3,
+        "unqualifiedTicks": 350,
+        "table": "craftverse:loot_table:deepslate_tile_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:deepslate_tile_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:diorite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:diorite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:diorite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:end_stone_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:end_stone_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:end_stone_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:exposed_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:exposed_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:exposed_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:granite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:granite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:granite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:gray_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:gray_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:gray_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:gray_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:gray_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:gray_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:green_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:green_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:green_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:green_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:green_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:green_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:jungle_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:jungle_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:jungle_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:light_blue_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:light_blue_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:light_blue_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:light_blue_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:light_blue_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:light_blue_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:light_gray_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:light_gray_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:light_gray_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:light_gray_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:light_gray_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:light_gray_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:lime_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:lime_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:lime_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:lime_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:lime_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:lime_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:magenta_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:magenta_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:magenta_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:magenta_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:magenta_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:magenta_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mangrove_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:mangrove_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:mangrove_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mossy_cobblestone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:mossy_cobblestone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:mossy_cobblestone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mossy_stone_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:mossy_stone_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:mossy_stone_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mud_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:mud_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:mud_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:nether_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:nether_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:nether_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oak_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:oak_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:oak_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:orange_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:orange_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:orange_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:orange_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:orange_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:orange_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oxidized_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:oxidized_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:oxidized_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:packed_ice_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 15,
+        "tickSteps": 3,
+        "unqualifiedTicks": 50,
+        "table": "craftverse:loot_table:packed_ice_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:packed_ice_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pale_oak_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:pale_oak_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:pale_oak_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:petrified_oak_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:petrified_oak_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:petrified_oak_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pink_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:pink_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:pink_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pink_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:pink_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:pink_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_andesite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:polished_andesite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_andesite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_blackstone_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:polished_blackstone_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_blackstone_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_blackstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:polished_blackstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_blackstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_calcite_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:polished_calcite_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_calcite_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_calcite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:polished_calcite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_calcite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_cinnabar_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:polished_cinnabar_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_cinnabar_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_deepslate_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 105,
+        "tickSteps": 3,
+        "unqualifiedTicks": 350,
+        "table": "craftverse:loot_table:polished_deepslate_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_deepslate_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_diorite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:polished_diorite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_diorite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_granite_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:polished_granite_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_granite_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_sulfur_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:polished_sulfur_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_sulfur_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:polished_tuff_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:polished_tuff_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:polished_tuff_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:poplar_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:poplar_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:poplar_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:prismarine_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:prismarine_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:prismarine_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:prismarine_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:prismarine_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:prismarine_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:purple_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:purple_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:purple_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:purple_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:purple_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:purple_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:purpur_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:purpur_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:purpur_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:quartz_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:quartz_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:quartz_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:red_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:red_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:red_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:red_nether_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:red_nether_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:red_nether_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:red_sandstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:red_sandstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:red_sandstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:red_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:red_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:red_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:resin_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:resin_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:resin_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:sandstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:sandstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:sandstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:smooth_quartz_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:smooth_quartz_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:smooth_quartz_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:smooth_red_sandstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:smooth_red_sandstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:smooth_red_sandstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:smooth_sandstone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:smooth_sandstone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:smooth_sandstone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:smooth_stone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:smooth_stone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:smooth_stone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:snow_brick_slab",
+        "kind": "craftverse:tool_kind:shovel",
+        "level": 1,
+        "ticks": 6,
+        "tickSteps": 3,
+        "unqualifiedTicks": 20,
+        "table": "craftverse:loot_table:snow_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:snow_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:spruce_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:spruce_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:spruce_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stone_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:stone_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:stone_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stone_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:stone_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:stone_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:sulfur_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:sulfur_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:sulfur_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:sulfur_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "tickSteps": 3,
+        "unqualifiedTicks": 200,
+        "table": "craftverse:loot_table:sulfur_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:sulfur_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:tuff_brick_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:tuff_brick_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:tuff_brick_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:tuff_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "tickSteps": 3,
+        "unqualifiedTicks": 150,
+        "table": "craftverse:loot_table:tuff_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:tuff_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:warped_slab",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:warped_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:warped_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:waxed_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:waxed_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:waxed_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:waxed_exposed_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:waxed_exposed_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:waxed_oxidized_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:waxed_oxidized_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:waxed_weathered_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:waxed_weathered_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:weathered_cut_copper_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "tickSteps": 3,
+        "unqualifiedTicks": 300,
+        "table": "craftverse:loot_table:weathered_cut_copper_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:weathered_cut_copper_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:white_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:white_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:white_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:white_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:white_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:white_wool_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:yellow_concrete_slab",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 54,
+        "tickSteps": 3,
+        "unqualifiedTicks": 180,
+        "table": "craftverse:loot_table:yellow_concrete_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:yellow_concrete_slab_double"
+        },
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:yellow_wool_slab",
+        "ticks": 24,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:yellow_wool_slab",
+        "stateTable": {
+          "when": { "type": "double" },
+          "table": "craftverse:loot_table:yellow_wool_slab_double"
+        },
         "worldDrop": true
       }
     ],

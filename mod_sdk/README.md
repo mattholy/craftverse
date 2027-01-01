@@ -180,7 +180,7 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 
 | model | 必要属性与行为 |
 | --- | --- |
-| slab | `type` 取 bottom、top、double，同 ID 的两半可叠合 |
+| slab | `type` 取 bottom、top、double，命中下半的顶面、上半的底面或经空隙对准相邻面时，同种半块可叠合。用 [stateTable](survival.md#采集) 声明双层掉落 |
 | stairs | `facing` 取 north、east、south、west，`half` 取 bottom、top，同层邻接决定内外角 |
 | fence、wall、pane | 按四邻同类和实心方块拼接，栅栏和墙碰撞高 1.5 格 |
 | gate | 四向 facing，横向连接栅栏和墙 |

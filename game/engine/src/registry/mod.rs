@@ -239,6 +239,7 @@ impl Registry {
 }
 
 mod definition;
+pub(crate) use definition::properties;
 pub use definition::{
     BlockDefinition, MaterialQueue, Medium, Model, Properties, ResolvedBlock, StateRef,
 };

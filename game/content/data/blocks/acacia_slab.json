@@ -4,7 +4,7 @@
   "definition": {
     "model": "slab",
     "color": [172, 93, 62],
-    "queue": "cutout",
+    "queue": "opaque",
     "collision": "full",
     "initial": {
       "type": "bottom"

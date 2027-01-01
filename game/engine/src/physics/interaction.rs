@@ -91,7 +91,10 @@ impl Actor {
                 {
                     return Err(Rejection::WrongTarget);
                 }
-                if !merge && world.get(b).map_err(read_error)?.is_some() {
+                if !merge
+                    && let Some(old) = world.get(b).map_err(read_error)?
+                    && !shapes.completes_half(old, v)
+                {
                     return Err(Rejection::Occupied);
                 }
                 (b, Some(v))

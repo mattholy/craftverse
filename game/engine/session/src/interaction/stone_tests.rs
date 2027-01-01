@@ -262,12 +262,19 @@ fn addon_can_craft_a_silk_tool_for_the_base_packages_stone() {
     assert!(p.inventory_action(r#"{"recipe":"bay:recipe:collector"}"#));
     assert!(p.inventory_action(r#""craft""#));
     let pick = slot(&p, "collector");
-    let slate = "craftverse:block:deepslate".to_owned().try_into().unwrap();
+    let slate = p
+        .rules
+        .catalog
+        .item("craftverse:item:deepslate")
+        .unwrap()
+        .places
+        .as_ref()
+        .unwrap();
     for natural in [true, false] {
         let rule = p
             .rules
             .catalog
-            .harvest(&slate, &p.items.backpack[pick], natural)
+            .harvest(slate, &p.items.backpack[pick], natural)
             .unwrap();
         assert!(rule.drops([0, 0, 0]).map(|s| (s.item, s.count.get())).eq([(
             "craftverse:item:deepslate".to_owned().try_into().unwrap(),

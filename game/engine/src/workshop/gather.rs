@@ -1,5 +1,6 @@
 //! A block owner defines what breaks it. Other packs can supply compatible tools.
 use super::*;
+use crate::registry::Properties;
 use std::num::NonZeroU8;
 
 #[derive(Default, Deserialize)]
@@ -59,6 +60,23 @@ struct Rule {
     table: StableId,
     natural: Option<StableId>,
     silk_table: Option<StableId>,
+    state_table: Option<StateTable>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StateTable {
+    #[serde(deserialize_with = "crate::registry::properties")]
+    when: Properties,
+    table: StableId,
+}
+
+impl StateTable {
+    fn matches(&self, properties: &Properties) -> bool {
+        self.when
+            .iter()
+            .all(|(key, value)| properties.get(key) == Some(value))
+    }
 }
 
 impl Rule {
@@ -133,9 +151,9 @@ impl Workshop {
         })
     }
 
-    pub fn harvest(&self, id: &StableId, held: &Slot, natural: bool) -> Option<Harvest<'_>> {
+    pub fn harvest(&self, state: &StateRef, held: &Slot, natural: bool) -> Option<Harvest<'_>> {
         let book = &self.gather;
-        let rule = book.rules.get(id)?;
+        let rule = book.rules.get(&state.id)?;
         let tool = held.as_ref().and_then(|s| book.tools.get(&s.item));
         let matching = tool.filter(|t| Some(&t.kind) == rule.kind.as_ref());
         let speed = matching.map_or(1, |t| {
@@ -152,6 +170,12 @@ impl Workshop {
                 .as_ref()
                 .filter(|_| matching.is_some_and(|t| t.silk_touch))
                 .or_else(|| rule.natural.as_ref().filter(|_| natural))
+                .or_else(|| {
+                    rule.state_table
+                        .as_ref()
+                        .filter(|branch| branch.matches(&state.properties))
+                        .map(|branch| &branch.table)
+                })
                 .unwrap_or(&rule.table);
             (rule.ticks, Some(&book.tables[id]))
         };
@@ -242,7 +266,14 @@ impl Workshop {
                 !self.gather.rules.contains_key(&r.block)
                     && registry
                         .block(r.block.as_str())
-                        .is_some_and(|b| b.definition.is_some())
+                        .and_then(|b| b.definition.as_ref())
+                        .is_some_and(|def| {
+                            r.state_table.as_ref().is_none_or(|branch| {
+                                !branch.when.is_empty()
+                                    && table(&branch.table)
+                                    && def.states().keys().any(|props| branch.matches(props))
+                            })
+                        })
                     && table(&r.table)
                     && r.natural.as_ref().is_none_or(table)
                     && r.silk_table

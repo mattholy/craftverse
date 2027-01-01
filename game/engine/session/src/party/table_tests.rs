@@ -289,6 +289,15 @@ fn remote_table_requires_the_aimed_target_and_only_accepts_panel_gestures() {
         assert!(patch(&mut p, A)["panel"].is_null());
     }
     let view = open(&mut p, A);
+    assert_eq!(
+        view["recipes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entry| entry["id"].as_str().unwrap().ends_with("_slab"))
+            .count(),
+        105
+    );
     let recipe = view["recipes"]
         .as_array()
         .unwrap()
@@ -459,4 +468,37 @@ fn two_guests_cannot_strip_the_same_log_twice() {
         Some(1)
     );
     assert!(p.sim.drops.is_empty());
+}
+
+#[test]
+fn competing_slab_placements_charge_only_the_first_guest() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:save:shared"));
+    let slab = json!([{"item":"craftverse:item:oak_slab","count":1}]);
+    p.items.backpack = serde_json::from_value(slab.clone()).unwrap();
+    let request = p.request_edit(0., -1.1, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&request), "ok");
+    let pitch = -0.94;
+    let at = p.pick(0., pitch).unwrap().block;
+    assert_eq!(p.block_name(at.0).unwrap().name(), "oak_slab");
+    assert_eq!(p.pick(0., pitch).unwrap().normal, [0, 1, 0]);
+    for key in [A, B] {
+        assert!(p.admit("shared", key, "1", "", true));
+        let guest = p.party.get_mut(key).unwrap();
+        guest.items.backpack = serde_json::from_value(slab.clone()).unwrap();
+        guest.pitch = pitch;
+    }
+    let action = json!({"edit":{"place":true,"item":"0","target":p.target(0.,pitch)}});
+    assert!(p.set_member_build(B, "1", false));
+    submit(&mut p, B, action.clone(), "denied");
+    assert!(p.set_member_build(B, "1", true));
+    let receipt = submit(&mut p, A, action.clone(), "ok");
+    assert_eq!(p.order(A, "1", &receipt), "ok");
+    submit(&mut p, B, action, "stale");
+    assert!(p.world.get(at).unwrap().unwrap().opaque);
+    assert!(p.party[A].items.backpack[0].is_none());
+    assert_eq!(
+        p.party[B].items.backpack[0].as_ref().unwrap().count.get(),
+        1
+    );
 }

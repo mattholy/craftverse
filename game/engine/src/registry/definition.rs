@@ -57,7 +57,7 @@ fn token<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::E
     T::deserialize(de::value::StringDeserializer::new(String::deserialize(d)?))
 }
 
-fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Properties, D::Error> {
+pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Properties, D::Error> {
     struct Read;
     impl<'de> de::Visitor<'de> for Read {
         type Value = Properties;

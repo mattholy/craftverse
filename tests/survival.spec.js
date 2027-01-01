@@ -133,7 +133,7 @@ async function gatherAboveTable(page, canvas, x, y, z, logs) {
   await page.mouse.click(640, 400, { button: 'right' })
 }
 
-async function stripStump(page, canvas, panel, reopen) {
+async function makeSprucePlanks(panel) {
   const bar = panel.locator('[data-panel-group="bar"] .slot')
   const take = panel.locator('.output button')
   await bar.first().click()
@@ -141,6 +141,54 @@ async function stripStump(page, canvas, panel, reopen) {
   await expect(take).toHaveAccessibleName('合成 云杉木板 × 4')
   await take.click({ modifiers: ['Shift'] })
   await panel.locator('.recipe-toggle').click()
+  return { bar, take }
+}
+
+async function recoverSlabs(page, canvas, panel, reopen) {
+  const { bar, take } = await makeSprucePlanks(panel)
+  await panel.locator('.recipe-book input[type=search]').fill('云杉木台阶')
+  await panel
+    .locator('.recipe-book .results')
+    .getByRole('button', { name: '云杉木台阶', exact: true })
+    .click()
+  await expect(take).toHaveAccessibleName('合成 云杉木台阶 × 6')
+  await take.click({ modifiers: ['Shift'] })
+  await expect(bar.nth(1)).toHaveAttribute('title', '云杉木台阶 × 6')
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.keyboard.press('2')
+  await expect(page.locator('.hands strong')).toHaveText('云杉木台阶')
+  await digBlock(page, canvas, 5)
+  await expect(canvas).toHaveAttribute('data-target', '-2023,116,-1016,0,1,0')
+  const count = page.locator('.hands span[aria-current=true] b')
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(count).toHaveText('5')
+  // Aim at the exposed upper face of the half block on the stump.
+  await look(page, -96)
+  await expect(canvas).toHaveAttribute('data-target', '-2023,117,-1016,0,1,0')
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(count).toHaveText('4')
+  // Both angles hit the same side of the double slab. Wait for the turn
+  // to be sampled before pausing, then verify that it survived the save.
+  const originalPitch = () =>
+    expect
+      .poll(() => canvas.evaluate((el) => Number(el.dataset.view.split(',')[1])))
+      .toBeCloseTo(-0.48, 4)
+  await look(page, 96)
+  await originalPitch()
+  await expect(canvas).toHaveAttribute('data-target', '-2023,117,-1016,-1,0,0')
+  await reopen()
+  await originalPitch()
+  await canvas.click()
+  await page.keyboard.press('2')
+  await expect(count).toHaveText('4')
+  await digBlock(page, canvas, 1)
+  await expect(count).toHaveText('6', { timeout: 10000 })
+  await expect(canvas).toHaveAttribute('data-target', '-2023,116,-1016,0,1,0')
+}
+
+async function stripStump(page, canvas, panel, reopen) {
+  const { bar, take } = await makeSprucePlanks(panel)
   for (const name of ['木棍', '木斧']) {
     await panel.locator('.recipe-book input[type=search]').fill(name)
     await panel.locator('.recipe-book .results').getByRole('button', { name, exact: true }).click()
@@ -534,6 +582,7 @@ test.describe('survival wood', () => {
   // Keep the same CSS layout while reducing raster work on software WebGPU.
   test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
   for (const [seed, x, y, z, species, goal] of [
+    ['785', -2023, 117, -1016, '云杉', 'a reloaded double slab'],
     ['785', -2023, 117, -1016, '云杉', 'a stripped log'],
     ['785', -2023, 117, -1016, '云杉', 'a recovered chest'],
     ['8522', -1764, 34, -1016, '橡木', 'smelted stone in storage'],
@@ -614,6 +663,7 @@ test.describe('survival wood', () => {
       if (spruce) {
         await canvas.click()
         await gatherAboveTable(page, canvas, x, y, z, 2)
+        if (goal === 'a reloaded double slab') return recoverSlabs(page, canvas, panel, reopen)
         if (goal === 'a stripped log') return stripStump(page, canvas, panel, reopen)
         await craftChest(page, panel, pad)
         await page.keyboard.press('e')

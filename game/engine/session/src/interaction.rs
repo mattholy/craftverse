@@ -134,12 +134,23 @@ impl Play {
             }
             serde_json::json!({"place":place,"slot":index,"held":self.items.backpack.get(index)})
         };
+        // A placement through a half block can also change the adjacent
+        // chunk. Invalidate the intent if that destination changed meanwhile.
+        let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
+        let adjacent_revision = if place && ChunkPos::from(next) != ChunkPos::from(hit.block) {
+            self.world
+                .chunk(next.into())
+                .ok()
+                .map(|c| c.revision().to_string())
+        } else {
+            None
+        };
         Some(serde_json::json!({
           "version":1,"epoch":self.epoch,"request":self.input.serial,
           "world":self.input.world.as_ref()?,"instance":self.instance,"actor":format!("local:entity:p{}",self.epoch),
           "position":hit.block.0,"face":hit.normal,"target":state,
           "revision":self.world.chunk(hit.block.into()).ok()?.revision().to_string(),
-          "command":command
+          "adjacentRevision":adjacent_revision, "command":command
         }).to_string())
     }
 }
@@ -247,8 +258,17 @@ fn intents_are_scoped_and_single_use() {
     );
     let before = p.target(0., -0.48);
     for field in [
-        "actor", "instance", "world", "command", "position", "target", "revision", "epoch", "face",
+        "actor",
+        "instance",
+        "world",
+        "command",
+        "position",
+        "target",
+        "revision",
+        "epoch",
+        "face",
         "request",
+        "adjacentRevision",
     ] {
         let mut forged: Value = serde_json::from_str(&e).unwrap();
         forged[field] = json!("other:world:fake");
@@ -331,7 +351,8 @@ impl Play {
             let target = self.pick(yaw, pitch).unwrap().block;
             let revision = self.world.chunk(target.into()).unwrap().revision();
             let voxel = self.world.get(target).unwrap().unwrap();
-            let id = &self.materials.entries[voxel.id.index() as usize].state.id;
+            let state = &self.materials.entries[voxel.id.index() as usize].state;
+            let id = &state.id;
             if let Some(c) = &self.game.crop
                 && id == &c.plant
             {
@@ -355,7 +376,7 @@ impl Play {
                 .journal
                 .get(&target.into())
                 .is_some_and(|cells| cells.contains_key(&target));
-            let Some(rule) = self.rules.catalog.harvest(id, &bag[slot], natural) else {
+            let Some(rule) = self.rules.catalog.harvest(state, &bag[slot], natural) else {
                 return "denied";
             };
             let elapsed = previous
@@ -508,7 +529,8 @@ fn nether_ores_require_a_pick_and_stay_mined_after_reopening() {
     )
     .unwrap();
     for (material, id) in &p.sampler().unwrap().definition().materials {
-        let rule = p.rules.catalog.harvest(id, &p.items.backpack[0], true);
+        let state = &p.materials.entries[p.materials.initial[id]].state;
+        let rule = p.rules.catalog.harvest(state, &p.items.backpack[0], true);
         assert_eq!(
             rule.is_some(),
             !matches!(material, Material::Bedrock | Material::Lava),

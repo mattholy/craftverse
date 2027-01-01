@@ -406,6 +406,12 @@ impl Play {
                 {
                     return (hit.block, double);
                 }
+                // A ray through the empty half may hit the block behind it.
+                if let Ok(Some(old)) = self.world.get(next)
+                    && self.shapes.completes_half(old, double)
+                {
+                    return (next, double);
+                }
                 state
                     .properties
                     .insert("type".into(), if upper() { "top" } else { "bottom" }.into());
@@ -517,7 +523,7 @@ mod model_tests {
     use super::*;
     use serde_json::{Value, json};
 
-    fn platform(p: &mut Play) -> [i64; 3] {
+    pub(super) fn platform(p: &mut Play) -> [i64; 3] {
         while p.stream() {}
         let Block([x, y, z]) = p.actor.body.origin().0;
         let y = y + 30;
@@ -565,7 +571,7 @@ mod model_tests {
         assert_eq!(elevations, BTreeSet::from([0, 512, 1024]));
     }
 
-    fn slab_pack() -> Value {
+    pub(super) fn slab_pack() -> Value {
         let mut pack = ecology::tests::selection();
         let files = &mut pack["packages"][0]["files"];
         let key = "data/blocks/salt_brick.json";
@@ -665,3 +671,6 @@ mod model_tests {
         assert_eq!(shape(&restored), Shape::Full);
     }
 }
+
+#[cfg(test)]
+mod slab_tests;

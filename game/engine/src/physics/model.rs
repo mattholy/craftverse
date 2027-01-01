@@ -222,8 +222,11 @@ impl Shapes {
             solid,
         )
     }
-    pub fn merges(&self, current: Voxel, next: Voxel, normal: i64) -> bool {
+    pub fn completes_half(&self, current: Voxel, next: Voxel) -> bool {
         self.doubles.get(&current.id) == Some(&next.id)
+    }
+    pub fn merges(&self, current: Voxel, next: Voxel, normal: i64) -> bool {
+        self.completes_half(current, next)
             && matches!(
                 (self.visual(current), normal),
                 (Shape::LowerSlab, 1) | (Shape::UpperSlab, -1)

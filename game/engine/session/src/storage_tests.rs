@@ -268,3 +268,23 @@ fn quick_transfer_leaves_overflow_and_invalid_storage_records_cannot_load() {
     }
     assert_eq!(p.region("simulation").unwrap(), saved);
 }
+
+#[test]
+fn a_double_slab_obstructs_a_chest_but_a_single_half_does_not() {
+    let (mut p, at) = setup();
+    let above = flow::around(at.0)[5];
+    for layer in ["bottom", "top", "double"] {
+        let id = p
+            .materials
+            .entries
+            .iter()
+            .position(|entry| {
+                entry.state.id.name() == "oak_slab" && entry.state.properties["type"] == layer
+            })
+            .unwrap();
+        put(&mut p, above, Some(id));
+        let expected = if layer == "double" { "rejected" } else { "ok" };
+        assert_eq!(p.command(p.epoch(), USE), expected);
+        p.close_panel();
+    }
+}

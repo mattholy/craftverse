@@ -210,14 +210,14 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
         let item = workshop::stack(&id, 1);
         let mut axe = workshop::stack("craftverse:item:wooden_axe", 1);
         axe.as_mut().unwrap().durability = Some(59);
-        let faster = book.harvest(&block.id, &axe, false).unwrap();
+        let faster = book.harvest(block, &axe, false).unwrap();
         assert_eq!(
             (faster.ticks, faster.wear),
             (if ticks == 225 { 114 } else { 90 }, 1),
             "{name}"
         );
         for natural in [true, false] {
-            let rule = book.harvest(&block.id, &None, natural).unwrap();
+            let rule = book.harvest(block, &None, natural).unwrap();
             assert!(rule.world_drop, "{name}");
             assert_eq!((rule.ticks, rule.wear), (ticks, 0), "{name}");
             assert!(rule.drops([0, 0, 0]).eq(item.iter().cloned()), "{name}");
@@ -391,11 +391,16 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
         ("cobbled_deepslate", "cobbled_deepslate", 1050, 159, 81),
         ("furnace", "furnace", 1050, 159, 81),
     ] {
-        let id = format!("craftverse:block:{block}").try_into().unwrap();
+        let state = book
+            .item(&format!("craftverse:item:{block}"))
+            .unwrap()
+            .places
+            .as_ref()
+            .unwrap();
         let expected = workshop::stack(&format!("craftverse:item:{drop}"), 1);
         for natural in [false, true] {
             for (held, ticks) in [(&wooden, wood_steps), (&pick, pick_steps)] {
-                let rule = book.harvest(&id, held, natural).unwrap();
+                let rule = book.harvest(state, held, natural).unwrap();
                 assert!(rule.world_drop && rule.qualified(), "{block}");
                 assert_eq!((rule.ticks, rule.wear), (ticks, 1), "{block}");
                 assert!(
@@ -404,7 +409,7 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
                 );
             }
             for (held, wear) in [(&None, 0), (&shovel, 1)] {
-                let rule = book.harvest(&id, held, natural).unwrap();
+                let rule = book.harvest(state, held, natural).unwrap();
                 assert_eq!((rule.ticks, rule.wear), (hand_steps, wear), "{block}");
                 assert!(!rule.qualified());
                 assert!(rule.drops([1, 2, 3]).next().is_none());
@@ -842,6 +847,119 @@ fn wooden_axe_accepts_mixed_planks_in_either_mirror_and_column() {
             assert_eq!(axe.item.as_str(), "craftverse:item:wooden_axe");
             assert_eq!(axe.durability, Some(59));
             assert!(grid.iter().all(Option::is_none));
+        }
+    }
+}
+
+#[test]
+fn slab_recipes_use_one_full_row_and_yield_six() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let item = |name: &str| workshop::stack(&format!("craftverse:item:{name}"), 1);
+    let empty = std::array::from_fn(|_| None);
+    let recipes = serde_json::to_value(table.recipe_book(&empty, &[])).unwrap();
+    let slabs = recipes
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| {
+            r["output"]["item"]
+                .as_str()?
+                .strip_prefix("craftverse:item:")?
+                .strip_suffix("_slab")
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(slabs.len(), 105);
+    assert!(!slabs.contains("petrified_oak"));
+    for name in slabs {
+        let source = match name {
+            "quartz" | "purpur" => format!("{name}_block"),
+            n if n.ends_with("brick") || n == "deepslate_tile" => format!("{n}s"),
+            n if book.item(&format!("craftverse:item:{n}_planks")).is_some() => {
+                format!("{n}_planks")
+            }
+            n => n.to_owned(),
+        };
+        let output = workshop::stack(&format!("craftverse:item:{name}_slab"), 6);
+        for row in 0..3 {
+            let mut grid = empty.clone();
+            grid[row * 3..row * 3 + 3].fill(item(&source));
+            assert_eq!(table.preview(&grid), output.as_ref(), "{name} row {row}");
+            let mut bag = [None];
+            assert!(table.craft(&mut grid, &mut bag));
+            assert_eq!(bag[0], output);
+            assert_eq!(grid, empty);
+        }
+    }
+    for (a, b, c, output) in [
+        (
+            "quartz_block",
+            "quartz_pillar",
+            "chiseled_quartz_block",
+            "quartz",
+        ),
+        ("purpur_block", "purpur_pillar", "purpur_block", "purpur"),
+        ("sandstone", "chiseled_sandstone", "sandstone", "sandstone"),
+        (
+            "red_sandstone",
+            "chiseled_red_sandstone",
+            "red_sandstone",
+            "red_sandstone",
+        ),
+    ] {
+        let mut grid = empty.clone();
+        grid[..3].clone_from_slice(&[item(a), item(b), item(c)]);
+        assert_eq!(
+            table.preview(&grid).unwrap().item.name(),
+            format!("{output}_slab")
+        );
+    }
+    let mut grid = empty;
+    grid[..3].fill(item("oak_planks"));
+    grid[1] = item("spruce_planks");
+    assert!(table.preview(&grid).is_none());
+    grid.swap(1, 3);
+    assert!(table.preview(&grid).is_none());
+}
+
+#[test]
+fn double_slab_loot_requires_a_suitable_tool_and_costs_one_use() {
+    let (book, _) = craftverse_content::default_workshop();
+    for (name, kind, ticks, qualified) in [
+        ("oak", None, 180, true),
+        ("oak", Some("wooden_axe"), 90, true),
+        ("red_wool", None, 72, true),
+        ("stone", None, 600, false),
+        ("sandstone", Some("wooden_pickaxe"), 90, true),
+        ("mud_brick", Some("wooden_pickaxe"), 69, true),
+        ("petrified_oak", Some("wooden_axe"), 600, false),
+        ("petrified_oak", Some("wooden_pickaxe"), 90, true),
+        ("snow_brick", Some("wooden_pickaxe"), 60, false),
+        ("snow_brick", Some("spade"), 9, true),
+        ("cut_copper", Some("wooden_pickaxe"), 450, false),
+        ("cut_copper", Some("pick"), 69, true),
+    ] {
+        let item = format!("craftverse:item:{name}_slab");
+        let mut state = book.item(&item).unwrap().places.clone().unwrap();
+        let held = kind.and_then(|k| workshop::stack(&format!("craftverse:item:{k}"), 1));
+        for (layer, n) in [("bottom", 1), ("top", 1), ("double", 2)] {
+            state.properties.insert("type".into(), layer.into());
+            let rule = book.harvest(&state, &held, false).unwrap();
+            assert_eq!(
+                (rule.ticks, rule.qualified(), rule.wear),
+                (ticks, qualified, u16::from(kind.is_some())),
+                "{name}"
+            );
+            let expected = if qualified {
+                workshop::stack(&item, n)
+            } else {
+                None
+            };
+            assert!(rule.drops([0; 3]).eq(expected), "{name} {layer}");
         }
     }
 }
