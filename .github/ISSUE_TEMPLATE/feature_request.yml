@@ -1,0 +1,55 @@
+name: 新功能需求 · Feature request
+description: 描述你想在 Craftverse 中实现的功能和使用场景。Tell us what you’d like to do in Craftverse and why.
+title: '[Feature] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有需求。每个 Issue 只提一个功能。内容公开可见，请勿上传存档、角色备份、密钥、邀请链接或登录凭据。
+        Search existing requests first and suggest one feature per issue. Posts are public. Never share saves, character backups, keys, invite links or credentials.
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及范围 / Area
+      multiple: true
+      options:
+        - 客户端、界面或操作 / Client, interface or controls
+        - 单人游戏或基础玩法 / Single player or core gameplay
+        - 多人游戏或好友房间 / Multiplayer or friend rooms
+        - 世界、存档或角色 / Worlds, saves or characters
+        - 独立服务器或管理面板 / Dedicated server or admin panel
+        - 模组、资源包或 Mod SDK / Mods, resource packs or Mod SDK
+        - 体素引擎 / Voxel engine
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与问题 / Use case and problem
+      description: 你在什么情况下想做什么？目前遇到了什么困难？What are you trying to do, and what gets in the way?
+      placeholder: |
+        例如，我经常切换几个测试世界，每次都要在很长的列表里找它们。
+        For example, I switch between a few test worlds and have to find them in a long list each time.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的功能 / Proposed feature
+      description: 你希望怎样使用这个功能？操作后应该看到什么结果？How would you use this feature, and what should happen?
+      placeholder: |
+        例如，我想把常用世界置顶，下次打开世界列表时仍能在顶部看到它们。
+        For example, I’d like to pin worlds so they stay at the top when I reopen the list.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案 / Alternatives
+      description: 你现在是怎么解决的？还有哪些不足？What workarounds have you tried, and where do they fall short?
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充说明 / Additional context
+      description: 可附相关 Issue、草图或已脱敏的截图。Feel free to include related issues, sketches or redacted screenshots.
