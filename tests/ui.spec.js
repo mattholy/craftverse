@@ -356,6 +356,7 @@ test('install, configure, use and remove an independently built backpack', async
   await openInventory()
   expect(await columns()).toBe(7)
   await expect(inventory.locator('.cell').nth(9)).toHaveAccessibleName(/云杉原木 × 12/)
+  await page.screenshot({ path: 'dist/p19/backpack.png' })
   await exit(page)
   await settings(page)
   await button('模组').click()

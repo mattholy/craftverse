@@ -106,8 +106,8 @@ it('bounds the archive before reading and limits decoded UI documents before par
   await expect(localPack(file)).rejects.toThrow('packageSize')
   expect(read).not.toHaveBeenCalled()
   const large = archive({
-    'manifest.cv.json': JSON.stringify(lagoon['manifest.json']),
-    'ui/theme.json': ' '.repeat(limit) + JSON.stringify(lagoon['ui/theme.json']),
+    ...(await unpack(exportPack(lagoon))),
+    'resources/ui/theme.json': ' '.repeat(limit) + JSON.stringify(lagoon['ui/theme.json']),
   })
   await expect(localPack(new File([large], 'large.cvpack'))).rejects.toThrow('cv:uiInvalid')
 })
@@ -228,4 +228,14 @@ it('validates visibility and column targets and can hide a HUD-only mod', async 
     fields: [{ ...field, type: 'integer', target: 'backpack.columns', min: 5, max: 9, default: 6 }],
   })
   expect(() => fromDocuments(raw)).toThrow()
+})
+
+it('requires a decodable icon before installing a package and frees the decoded bitmap', async () => {
+  const file = new File([exportPack(trail)], 'trail.cvpack')
+  const close = vi.fn()
+  const decode = vi.fn().mockRejectedValueOnce(new Error('decode')).mockResolvedValue({ close })
+  vi.stubGlobal('createImageBitmap', decode)
+  await expect(localPack(file)).rejects.toThrow('packageInvalid')
+  await expect(localPack(file)).resolves.toMatchObject(trail)
+  expect(close).toHaveBeenCalledOnce()
 })

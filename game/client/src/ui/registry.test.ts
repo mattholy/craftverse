@@ -120,3 +120,22 @@ it('grants required roles independently of namespace and releases them on close'
   r.clear()
   expect(r.list('inventory')).toEqual([])
 })
+
+it('owns a globally named UI separately from its panels and releases both on uninstall', () => {
+  const r = new UiRegistry()
+  const ui = 'my-pack:ui:backpack'
+  const surface = (id: string, name: string) =>
+    JSON.stringify({ format: 1, id, panels: [{ ...base, id: 'my-pack:panel:' + name }] })
+  const owner = grant('my-pack')
+  expect(() => r.register(surface('other:ui:backpack', 'first'), owner)).toThrow('cv:uiDenied')
+  expect(() => r.register(surface('my-pack:panel:backpack', 'first'), owner)).toThrow(
+    'cv:uiInvalid',
+  )
+  r.register(surface(ui, 'first'), owner)
+  expect(() => r.register(surface(ui, 'second'), owner)).toThrow('cv:uiConflict')
+  expect(r.list('inventory').map((p) => [p.ui, p.id])).toEqual([[ui, 'my-pack:panel:first']])
+  r.remove('my-pack')
+  expect(r.list('inventory')).toHaveLength(0)
+  r.register(surface(ui, 'second'), owner)
+  expect(r.list('inventory')[0]?.ui).toBe(ui)
+})

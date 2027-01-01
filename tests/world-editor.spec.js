@@ -3,7 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { cvpack } from '../scripts/cvpack-fixture.mjs'
 import { openPause, openWorldList, selectWorld, start } from './play-helpers.js'
 
-test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
+test.use({
+  launchOptions: {
+    channel: process.env.CV_EDGE ? 'msedge' : 'chromium',
+    args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
+  },
+})
 
 for (const locale of ['en-US', 'fr-FR']) {
   test('world configuration and creation share tabs ' + locale, async ({ browser, baseURL }) => {
@@ -28,10 +33,12 @@ for (const locale of ['en-US', 'fr-FR']) {
     await selectWorld(page, 'River')
     await button(en ? 'Manage' : '管理').click()
     await expect(button(en ? 'Export world' : '导出世界')).toBeVisible()
+    if (!en) await page.screenshot({ path: 'dist/p19/world-management.png' })
     await button(en ? 'World configuration' : '世界配置').click()
     await expect(page.getByLabel(en ? 'Seed' : '种子')).toHaveValue('11831194018420276491')
     await expect(page.getByLabel(en ? 'Seed' : '种子')).not.toBeEditable()
     await expect(page.getByLabel(en ? 'Start at night' : '从夜晚开始')).toHaveCount(0)
+    if (!en) await page.screenshot({ path: 'dist/p19/world-editor.png' })
     await page.getByLabel(en ? 'World name' : '世界名称').fill('Discard')
     await button(en ? 'Cancel' : '取消').click()
     await expect(page.getByRole('listitem')).toContainText('River')

@@ -1,6 +1,6 @@
 // Shared by the panel and multiplayer client. Only known SDK payloads are
 // downloaded and neither site sends credentials. Each caller checks the data.
-import { unpack } from './archive.ts'
+import { png, unpack } from './archive.ts'
 export type Files = Record<string, string>
 export const maxBytes = 8 * 1024 * 1024
 export const maxFiles = 2048
@@ -30,6 +30,21 @@ async function archive(bytes: Uint8Array): Promise<Files> {
   )
     throw invalid()
 
+  // The V1 payloads currently support exactly one PNG. Verify the bounded
+  // header and checksums before asking the browser to decode the compressed pixels.
+  const images = Object.keys(files).filter((path) => path.endsWith('.png'))
+  if (images.length !== 1) throw invalid()
+  const icon = files[images[0]!]!
+  if (!png(icon)) throw invalid()
+  if (typeof globalThis.createImageBitmap === 'function') {
+    const data = Uint8Array.from(atob(icon), (byte) => byte.charCodeAt(0))
+    const image = await globalThis
+      .createImageBitmap(new Blob([data], { type: 'image/png' }))
+      .catch(() => {
+        throw invalid()
+      })
+    image.close()
+  }
   return files
 }
 
