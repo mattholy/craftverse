@@ -185,6 +185,21 @@ it('toggles sprint, crouch and crawl on separate edges, not every frame', () => 
   expect(c.buttons(false)).toBe(0)
 })
 
+it('retains short gamepad taps until the next physics step, once only', () => {
+  const c = new Controls()
+  c.sample(pad([], 0))
+  c.sample(pad([]))
+  expect(c.buttons(false)).toBe(1)
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([], 1), true)
+  c.sample(pad([]), true)
+  expect(c.buttons(false)).toBe(2)
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([], 0))
+  c.suspend()
+  expect(c.buttons(false)).toBe(0)
+})
+
 it('requires two jump edges within 300 ms on the same controller to toggle flight', () => {
   const c = new Controls()
   const tap = (time: number) => {

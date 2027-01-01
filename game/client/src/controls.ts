@@ -52,9 +52,14 @@ export class Controls {
   rise = false
   descend = false
   sprint = false
-  // Play.step_input uses the same flag bits on the authority.
+  // At high refresh rates a tap can begin and end between two 60 Hz steps.
+  private taps = 0
+  // Play.step_input consumes these flags once per physics step.
   buttons(flight: boolean) {
+    const taps = this.taps
+    this.taps = 0
     return (
+      taps |
       Number(this.rise) |
       (Number(this.descend) << 1) |
       (Number(flight) << 2) |
@@ -65,6 +70,7 @@ export class Controls {
   private lastJump = -Infinity
   private toggle = false
   private jump(now: number) {
+    this.taps |= 1
     this.crawling = false
     if (now - this.lastJump <= 300) {
       this.toggle = true
@@ -85,6 +91,7 @@ export class Controls {
   private padActive = false
 
   private releaseDesktop() {
+    this.taps = 0
     this.rise = this.descend = this.sprint = this.crouched = false
     this.lastJump = -Infinity
     this.held.clear()
@@ -156,6 +163,7 @@ export class Controls {
   sample(pad?: Pad | null, flying = false, now = performance.now()): Input {
     this.shortcut = undefined
     if (flying) this.crawling = this.crouched = false
+    else this.taps &= ~2
     if (pad?.connected && pad.mapping === 'standard') {
       if (this.padIndex !== undefined && this.padIndex !== pad.index) this.reset()
       this.padIndex = pad.index
@@ -197,6 +205,7 @@ export class Controls {
           this.sprint = this.crouched = false
         }
         this.rise = down('jump')
+        if (flying && down('crouch', edges)) this.taps |= 2
         this.descend = flying ? down('crouch') : this.crouched
         if (down('dig', edges)) this.edits.push(false)
         if (down('place', edges)) this.edits.push(true)
