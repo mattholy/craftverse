@@ -45,7 +45,7 @@ function enter(next: World) {
 }
 const notice = ref<'menu.quit' | 'menu.friends'>()
 const characters = shallowRef<Character[]>([])
-const active = shallowRef<Character>()
+const active = shallowRef<Character & { profile: import('./identity/art').Profile }>()
 const loaded = ref(false)
 let request = 0
 async function refreshCharacters() {
@@ -53,7 +53,7 @@ async function refreshCharacters() {
   const result = await loadIdentities().catch(() => undefined)
   if (request !== id) return
   characters.value = result?.list.map(describe) ?? []
-  active.value = result?.active && describe(result.active)
+  active.value = result?.active && { ...describe(result.active), profile: result.active.profile }
   loaded.value = true
   if (!active.value && (screen.value === 'single' || screen.value === 'multi'))
     screen.value = 'home'

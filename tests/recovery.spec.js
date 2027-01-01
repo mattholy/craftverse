@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openWorldList, openPause, start, simulateLock, selectWorld } from './play-helpers.js'
+import { openPause, start, simulateLock, selectWorld } from './play-helpers.js'
 test.use({
   serviceWorkers: 'block',
   launchOptions: process.env.CV_EDGE
@@ -85,59 +85,6 @@ test('no persistence and quota denial still allow emergency export, retry and ro
   await button(page, '进入').click()
   await expect(page.locator('.hotbar [aria-current=true]')).toHaveText('8')
 })
-test('refuses an external world when a destination record is corrupt', async ({ page }) => {
-  await page.addInitScript(() => {
-    globalThis.showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle('folder', { create: true })
-  })
-  await page.goto('./')
-  await openWorldList(page)
-  await page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory()
-    const dir = await globalThis.showDirectoryPicker()
-    const write = async (folder, name, data) => {
-      const out = await (await folder.getFileHandle(name, { create: true })).createWritable()
-      await out.write(data)
-      await out.close()
-    }
-    const id = crypto.randomUUID()
-    const key = 'surface/0/0'
-    const value = '[]'
-    const hash = Array.from(
-      new Uint8Array(
-        await crypto.subtle.digest(
-          'SHA-256',
-          new TextEncoder().encode(JSON.stringify([id, key, value])),
-        ),
-      ),
-      (n) => n.toString(16).padStart(2, '0'),
-    ).join('')
-    const file = 'craftverse-' + id + '-' + hash + '.dat'
-    await write(dir, file, value)
-    await write(root, file, 'corrupt')
-    await write(
-      dir,
-      'craftverse-' + id + '.json',
-      JSON.stringify({
-        version: 2,
-        id,
-        name: 'Hill',
-        seed: '42',
-        mode: 'creative',
-        night: false,
-        save: { revision: 1, recipe: '1', records: { [key]: hash } },
-      }),
-    )
-  })
-  await button(page, '连接目录').click()
-  await selectWorld(page)
-  await button(page, '管理').click()
-  await button(page, '复制并切换到本站').click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  await page.getByRole('dialog').locator('[data-back]').click()
-  await expect(button(page, '进入')).toBeDisabled()
-  await expect(page.locator('li')).toContainText('只读')
-})
 // Pause a real OPFS writer after write() but before close(). Closing the tab
 // destroys its Worker, including the stream holding the unpublished candidate.
 for (const suffix of ['.dat', '.pending', '.json']) {
@@ -181,6 +128,7 @@ prototype.createWritable=async function(...args){
     await selectWorld(next)
     await button(next, '进入').click()
     await expect(next.locator('.hotbar [aria-current=true]')).toHaveText('8', { timeout: 15000 })
+    await openPause(next)
     await close(next)
     await selectWorld(next)
     await expect(button(next, '管理')).toBeVisible()

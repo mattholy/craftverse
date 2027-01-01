@@ -109,43 +109,6 @@ test('a busy world cannot be deleted and a failure to remove the head preserves 
   await expect(page.getByRole('alert')).toContainText('无法写入')
   expect(await files(page)).toEqual(before)
 })
-
-test('disconnecting a read-only folder preserves its files and allows reattachment', async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    globalThis.showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle('external', { create: true })
-  })
-  await page.goto('./')
-  await openWorldList(page)
-  await page.evaluate(async () => {
-    const dir = await globalThis.showDirectoryPicker()
-    const id = crypto.randomUUID()
-    const file = await dir.getFileHandle('craftverse-' + id + '.json', { create: true })
-    const writer = await file.createWritable()
-    await writer.write(
-      JSON.stringify({
-        version: 1,
-        id,
-        name: 'Outside',
-        seed: '42',
-        mode: 'creative',
-        night: false,
-      }),
-    )
-    await writer.close()
-  })
-  await button(page, '连接目录').click()
-  await selectWorld(page, 'Outside')
-  await expect(button(page, '删除世界')).toHaveCount(0)
-  await button(page, '断开连接').click()
-  await button(page, '确认断开').click()
-  await expect(page.getByText('还没有本地世界。')).toBeVisible()
-  await button(page, '连接目录').click()
-  await expect(page.getByRole('listitem')).toContainText('Outside')
-})
-
 test.describe('saved world revisions', () => {
   test('a stale confirmation cannot delete progress saved in another tab', async ({
     page,

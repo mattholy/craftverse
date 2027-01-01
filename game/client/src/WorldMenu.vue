@@ -2,33 +2,26 @@
 import GameDialog from './GameDialog.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watchEffect } from 'vue'
 import { failure, type Message, t } from './i18n'
+import SkinPreview from './identity/SkinPreview.vue'
+import type { Profile } from './identity/art'
 import LastCharacter from './identity/LastCharacter.vue'
 import type { Character } from './identity/visits'
 import WorldImport from './WorldImport.vue'
 import WorldTools from './WorldTools.vue'
 import CreateWorld from './CreateWorld.vue'
-import { pick, attach, listWorlds, removeWorld, type World } from './worlds'
+import { listWorlds, removeWorld, type World } from './worlds'
 
 const emit = defineEmits<{ enter: [world: World]; close: [] }>()
-const props = defineProps<{ ready: boolean; characters: Character[]; active: Character }>()
+const props = defineProps<{
+  ready: boolean
+  characters: Character[]
+  active: Character & { profile: Profile }
+}>()
 const importing = ref(false)
 const selected = shallowRef<World>()
 const worlds = shallowRef<World[]>([])
-const blocked = shallowRef(new Set<string>())
 const problem = ref<Message>()
 const busy = ref(false)
-async function connect() {
-  problem.value = undefined
-  busy.value = true
-  try {
-    await attach()
-    await list()
-  } catch (e) {
-    if (!(e instanceof DOMException && e.name === 'AbortError')) problem.value = failure(e)
-  } finally {
-    busy.value = false
-  }
-}
 const skipped = ref(0)
 const creating = ref(false)
 const query = ref('')
@@ -66,8 +59,7 @@ async function remove() {
   }
 }
 function enter(world = current.value) {
-  if (world && !world.folder && props.ready && gpu.value === 'available' && !busy.value)
-    emit('enter', world)
+  if (world && props.ready && gpu.value === 'available' && !busy.value) emit('enter', world)
 }
 async function close(id?: string) {
   problem.value = undefined
@@ -120,7 +112,6 @@ async function list() {
     const result = await listWorlds()
     revisions = result.revisions
     worlds.value = result.list
-    blocked.value = result.blocked
     skipped.value = result.skipped
     listing.value = 'loaded'
   } catch {
@@ -148,16 +139,20 @@ onUnmounted(() => {
   />
   <WorldImport v-else-if="importing" @close="close" />
   <div v-else class="shelf browser-menu" ref="page" tabindex="-1" @keydown.esc="emit('close')">
-    <h2>{{ t('menu.choose') }}</h2>
-    <small class="current-character">{{
-      t('menu.activeCharacter', { name: active.name, code: active.fingerprint })
-    }}</small>
-    <input
-      type="search"
-      :aria-label="t('menu.search')"
-      v-model="query"
-      @input="choice = undefined"
-    />
+    <div class="world-heading">
+      <h2>{{ t('menu.choose') }}</h2>
+      <input
+        type="search"
+        :aria-label="t('menu.search')"
+        :placeholder="t('menu.search')"
+        v-model="query"
+        @input="choice = undefined"
+      />
+      <div class="current-character" :aria-label="t('identity.current')" role="group">
+        <SkinPreview :profile="active.profile" />
+        <span :title="active.name">{{ active.name }}</span>
+      </div>
+    </div>
     <div class="entries" aria-live="polite">
       <template v-if="listing === 'failed'">
         <p>{{ t('menu.readError') }}</p>
@@ -180,13 +175,11 @@ onUnmounted(() => {
               <small>{{
                 t('menu.summary', { mode: t(`menu.${world.mode}`), seed: world.seed })
               }}</small>
-              <small>{{ t(world.folder ? 'menu.readonly' : 'menu.site') }}</small>
               <LastCharacter
                 :destination="{ world: world.id }"
                 :characters="characters"
                 :active="active"
               />
-              <small v-if="blocked.has(world.id)">{{ t('errors.permission') }}</small>
             </span>
           </button>
         </li>
@@ -200,14 +193,11 @@ onUnmounted(() => {
         <button class="quiet" @click="check">{{ t('menu.check') }}</button>
       </template>
       <p v-else-if="gpu === 'checking'">{{ t('diagnostics.checking') }}</p>
-      <small class="storage-warning">{{ t('menu.backupWarning') }}</small>
     </div>
+    <small class="storage-warning">{{ t('menu.backupWarning') }}</small>
     <div class="menu-buttons">
       <div>
-        <button
-          :disabled="!current || !!current.folder || !ready || gpu !== 'available'"
-          @click="enter()"
-        >
+        <button :disabled="!current || !ready || gpu !== 'available'" @click="enter()">
           {{ t('menu.enter') }}
         </button>
         <button :disabled="busy || listing !== 'loaded'" @click="creating = true">
@@ -219,13 +209,10 @@ onUnmounted(() => {
           {{ t('menu.manage') }}
         </button>
         <button class="quiet" :disabled="!current" @click="target = current">
-          {{ t(current?.folder ? 'menu.detach' : 'menu.delete') }}
+          {{ t('menu.delete') }}
         </button>
         <button class="quiet" :disabled="busy || listing !== 'loaded'" @click="importing = true">
           {{ t('menu.import') }}
-        </button>
-        <button class="quiet" v-if="pick" :disabled="busy || listing !== 'loaded'" @click="connect">
-          {{ t('menu.attachShort') }}
         </button>
         <button class="quiet" data-back @click="emit('close')">{{ t('app.back') }}</button>
       </div>
@@ -233,9 +220,9 @@ onUnmounted(() => {
     <WorldTools v-if="selected" :world="selected" @close="close()" />
     <GameDialog
       v-if="target"
-      :title="t(target.folder ? 'menu.detach' : 'menu.delete')"
-      :message="t(target.folder ? 'menu.detachNote' : 'menu.deleteNote', { name: target.name })"
-      :confirm="t(target.folder ? 'menu.confirmDetach' : 'menu.confirmDelete')"
+      :title="t('menu.delete')"
+      :message="t('menu.deleteNote', { name: target.name })"
+      :confirm="t('menu.confirmDelete')"
       :busy="busy"
       @close="target = undefined"
       @confirm="remove"
@@ -243,10 +230,6 @@ onUnmounted(() => {
   </div>
 </template>
 <style>
-.shelf .storage-warning {
-  margin-top: 18px;
-  line-height: 1.5;
-}
 .shelf li button {
   float: right;
   margin-left: 10px;
@@ -331,15 +314,49 @@ fieldset {
   font-size: calc(9 * var(--unit));
   font-weight: 400;
 }
-.shelf.browser-menu .current-character {
-  margin: 0 auto calc(5 * var(--unit));
+.world-heading {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr min(58%, calc(200 * var(--unit))) 1fr;
+  align-items: center;
+}
+.world-heading :is(h2, input) {
+  grid-column: 2;
+}
+.world-heading .current-character {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  min-width: 0;
   max-width: 94%;
-  overflow-wrap: anywhere;
+  padding-right: 4%;
   font-size: calc(8 * var(--unit));
-  color: #fff;
+}
+.current-character span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-heading .skin-preview {
+  width: calc(27 * var(--unit));
+  height: calc(44 * var(--unit));
+  --zoom: tan(atan2(var(--unit), 3.6px));
+  flex: none;
+}
+@media (max-width: 620px) {
+  .world-heading .current-character {
+    flex-direction: column;
+    font-size: 13px;
+  }
+  .world-heading .skin-preview {
+    height: 60px;
+    --zoom: 0.39;
+  }
 }
 .shelf.browser-menu input[type='search'] {
-  width: var(--menu-width);
+  width: 100%;
   height: calc(20 * var(--unit));
   margin-bottom: calc(6 * var(--unit));
   border: 2px solid #aaa;
@@ -370,10 +387,16 @@ fieldset {
   flex: none;
   width: min(94%, calc(308 * var(--unit)));
 }
-.entries .storage-warning {
-  margin-top: auto;
-  padding-top: 12px;
+.browser-menu .storage-warning {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  color: #ffe297;
+  font-size: calc(7.5 * var(--unit));
+  padding: calc(4 * var(--unit));
   text-wrap: balance;
+  background: #080911a6;
+  line-height: 1.4;
 }
 .entries ul {
   max-height: none;
@@ -387,7 +410,8 @@ fieldset {
 .shelf .entries .world-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  line-height: 1.25;
+  gap: calc(4 * var(--unit));
   text-align: left;
   margin: 0;
   width: 100%;
@@ -405,7 +429,7 @@ fieldset {
 }
 .world-row i {
   flex: none;
-  width: calc(32 * var(--unit));
+  width: calc(3.5em + 4px);
   aspect-ratio: 1;
   background: var(--pack-unknown, url('./mill.png')) center/cover;
 }

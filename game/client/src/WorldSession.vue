@@ -654,9 +654,8 @@ async function load() {
     memory = runtime.memory
     signal.throwIfAborted()
     stage.value = 'world'
-    if (!props.world.folder) void persist().then((ok) => (protectedStorage.value = ok))
+    void persist().then((ok) => (protectedStorage.value = ok))
     await occupy(props.world, signal)
-    if (props.world.folder) throw new Error('cv:worldRead')
     await assertLocation(props.world)
     const storage = await readWorld(props.world)
     const active = await loadIdentities().then(

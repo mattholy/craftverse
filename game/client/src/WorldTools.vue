@@ -5,7 +5,7 @@ import { i18n, t, failure, type Message } from './i18n'
 import { rescue } from './transfer'
 import { spaceError } from './quota'
 import { history, rollback, type Revision } from './storage'
-import { copyToSite, pick, reselect, occupy, readWorld, type World } from './worlds'
+import { occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
 const points = shallowRef<Awaited<ReturnType<typeof history>>>([])
@@ -48,7 +48,7 @@ async function refresh() {
   currentTime.value = savedAt
   source = dir
   head.value = save
-  if (!props.world.folder) points.value = await history(dir, props.world, save)
+  points.value = await history(dir, props.world, save)
 }
 async function recover(n: number) {
   const lease = new AbortController()
@@ -61,20 +61,11 @@ async function recover(n: number) {
     lease.abort()
   }
 }
-async function move() {
-  await copyToSite(props.world)
-  emit('close')
-}
-async function authorize() {
-  await reselect(props.world)
-  emit('close')
-}
 onMounted(() => run(refresh))
 </script>
 <template>
   <GameDialog :title="world.name" :busy="busy" @close="emit('close')">
     <div class="world-tools">
-      <p v-if="world.folder">{{ t('menu.risk') }}</p>
       <template v-if="head">
         <div class="revision current">
           <time :datetime="new Date(currentTime).toISOString()">{{
@@ -92,13 +83,7 @@ onMounted(() => run(refresh))
             {{ t('menu.restore', { n: save.revision }) }}
           </button>
         </div>
-        <button v-if="world.folder" :disabled="busy" @click="run(move)">
-          {{ t('menu.toSite') }}
-        </button>
       </template>
-      <button v-if="world.folder && pick" :disabled="busy" @click="run(authorize)">
-        {{ t('menu.reselect') }}
-      </button>
       <button v-if="head" class="export" :disabled="busy" @click="run(download)">
         {{ t('menu.export') }}
       </button>

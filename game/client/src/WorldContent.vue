@@ -17,8 +17,7 @@ async function load() {
   state.value = 'loading'
   try {
     const { list } = await listWorlds()
-    // External folders are read-only and cannot be played in place.
-    worlds.value = list.filter((w) => !w.folder)
+    worlds.value = list
     if (!target.value) targetId.value = worlds.value.length === 1 ? worlds.value[0]!.id : ''
     state.value = 'ready'
   } catch {

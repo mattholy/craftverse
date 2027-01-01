@@ -13,8 +13,11 @@ for (const [locale, empty, retry] of [
     )
     await page.goto('./')
     await openWorldList(page)
-    await expect(page.locator('.current-character')).toContainText(
-      locale === 'en-US' ? 'Current character: River' : '当前角色：River',
+    await expect(page.locator('.current-character')).toHaveText('River')
+    await expect(page.locator('.current-character .skin-preview')).toBeVisible()
+    await expect(page.getByRole('searchbox')).toHaveAttribute(
+      'placeholder',
+      locale === 'en-US' ? 'Search by world name' : '搜索世界名称',
     )
     await expect(page.locator('.shelf')).toContainText(empty)
     const check = page.getByRole('button', { name: retry })
