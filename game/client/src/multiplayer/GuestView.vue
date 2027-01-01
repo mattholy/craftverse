@@ -20,6 +20,7 @@ const movement = [
   settings.jump,
   settings.sprint,
   settings.crouch,
+  settings.crawl,
 ]
 const keys = new Set<string>()
 const paused = ref(false)
@@ -44,8 +45,15 @@ let timer = 0
 function key(e: KeyboardEvent) {
   if (!movement.includes(binding(e.code))) return
   e.preventDefault()
-  if (e.type === 'keydown') keys.add(e.code)
-  else keys.delete(e.code)
+  if (e.code === settings.crawl) {
+    if (e.type === 'keydown' && !e.repeat) {
+      if (!keys.delete(e.code)) keys.add(e.code)
+    }
+  } else if (e.type === 'keydown') {
+    if ([settings.jump, settings.sprint, settings.crouch].includes(binding(e.code)))
+      keys.delete(settings.crawl)
+    keys.add(e.code)
+  } else keys.delete(e.code)
 }
 function turn(e: PointerEvent) {
   if (e.buttons !== 1) return

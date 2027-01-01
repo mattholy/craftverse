@@ -22,7 +22,7 @@ function delta(value: number) {
 
 // Poll once per simulation tick. Keyboard and mouse share one held state.
 export class Controls {
-  constructor(private settings: Settings = defaults) {}
+  constructor(public settings: Settings = defaults) {}
   private axis(value = 0) {
     return Math.abs(value) <= this.settings.deadzone / 100
       ? 0
@@ -39,9 +39,13 @@ export class Controls {
 
   cycle = 0
   inventory = false
-  private tools = 0
+  crafting = false
+  shortcut?: 'perspective' | 'drop' | 'emote' | 'chat'
+  private previousButtons = 0
+  private crouched = false
+  // A toggled posture survives menu entry and input device changes.
+  crawling = false
   private edits: boolean[] = []
-  private trigger = 0
   takeEdits() {
     return this.edits.splice(0)
   }
@@ -54,12 +58,19 @@ export class Controls {
       Number(this.rise) |
       (Number(this.descend) << 1) |
       (Number(flight) << 2) |
-      (Number(this.sprint) << 3)
+      (Number(this.sprint) << 3) |
+      (Number(this.crawling) << 4)
     )
   }
   private lastJump = -Infinity
   private toggle = false
-  private pressed = false
+  private jump(now: number) {
+    this.crawling = false
+    if (now - this.lastJump <= 300) {
+      this.toggle = true
+      this.lastJump = -Infinity
+    } else this.lastJump = now
+  }
   takeFlight() {
     const value = this.toggle
     this.toggle = false
@@ -74,18 +85,18 @@ export class Controls {
   private padActive = false
 
   private releaseDesktop() {
-    this.rise = this.descend = this.sprint = false
+    this.rise = this.descend = this.sprint = this.crouched = false
     this.lastJump = -Infinity
     this.held.clear()
     this.dx = this.dy = 0
   }
 
   reset() {
-    this.tools = this.cycle = 0
-    this.inventory = false
+    this.previousButtons = this.cycle = 0
+    this.inventory = this.crafting = false
+    this.shortcut = undefined
     this.edits = []
-    this.trigger = 0
-    this.pressed = this.toggle = false
+    this.toggle = false
     this.releaseDesktop()
     this.waitForRelease ||= this.padActive
     this.padActive = false
@@ -105,13 +116,19 @@ export class Controls {
   key(code: string, down: boolean, now = performance.now()) {
     if (this.settings.mouse && (code === 'Mouse0' || code === 'Mouse2'))
       code = code === 'Mouse0' ? 'Mouse2' : 'Mouse0'
-    if ([this.settings.jump, this.settings.sprint, this.settings.crouch].includes(binding(code))) {
+    if (
+      [
+        this.settings.jump,
+        this.settings.sprint,
+        this.settings.crouch,
+        this.settings.crawl,
+      ].includes(binding(code))
+    ) {
       this.desktop()
-      if (down && code === this.settings.jump && !this.held.has(code)) {
-        if (now - this.lastJump <= 300) {
-          this.toggle = true
-          this.lastJump = -Infinity
-        } else this.lastJump = now
+      if (down && !this.held.has(code)) {
+        if (code === this.settings.jump) this.jump(now)
+        else if (code === this.settings.crawl) this.crawling = !this.crawling
+        else this.crawling = false
       }
       if (down) this.held.add(code)
       else this.held.delete(code)
@@ -136,61 +153,58 @@ export class Controls {
     this.dy += y
   }
 
-  sample(pad?: Pad | null): Input {
+  sample(pad?: Pad | null, flying = false, now = performance.now()): Input {
+    this.shortcut = undefined
+    if (flying) this.crawling = this.crouched = false
     if (pad?.connected && pad.mapping === 'standard') {
       if (this.padIndex !== undefined && this.padIndex !== pad.index) this.reset()
       this.padIndex = pad.index
       const movement: Pair = [this.axis(pad.axes[0]), this.axis(-(pad.axes[1] ?? 0))]
       const look: Pair = this.look(this.axis(pad.axes[2]), this.axis(pad.axes[3]))
-      const down = (action: PadAction) =>
-        !!pad.buttons[physicalButton(this.settings, this.settings.padBindings[action])]?.pressed
-      const dig = down('dig')
-      const place = down('place')
-      const rise = down('jump')
-      const descend = down('crouch')
-      const sprint = down('sprint')
-      const flight = down('flight')
-      const tools =
-        Number(down('previous')) + 2 * Number(down('next')) + 4 * Number(down('inventory'))
-      const pressed = tools & ~this.tools
-      this.tools = tools
-      if (!this.waitForRelease) {
-        if (pressed & 1) this.cycle--
-        if (pressed & 2) this.cycle++
-        if (pressed & 4) this.inventory = true
+      let buttons = 0
+      for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) buttons |= 1 << i
+      const edges = buttons & ~this.previousButtons
+      this.previousButtons = buttons
+      const down = (action: PadAction, mask = buttons) => {
+        const code = physicalButton(this.settings, this.settings.padBindings[action])
+        return code >= 0 && !!(mask & (1 << code))
       }
-      this.padActive =
-        !!tools ||
-        rise ||
-        descend ||
-        sprint ||
-        flight ||
-        movement.some(Boolean) ||
-        look.some(Boolean) ||
-        dig ||
-        place
-      if (!this.padActive) {
-        this.waitForRelease = false
-        if (this.source === 'gamepad') this.sprint = this.rise = this.descend = false
-      }
-      if (flight && !this.pressed && !this.waitForRelease) this.toggle = true
-      const mask = Number(dig) + 2 * Number(place)
-      if (!this.waitForRelease) {
-        if (mask & ~this.trigger & 1) this.edits.push(false)
-        if (mask & ~this.trigger & 2) this.edits.push(true)
-      }
-      this.trigger = mask
-      this.pressed = flight
-      if (this.padActive && !this.waitForRelease) {
-        this.releaseDesktop()
-        this.sprint = sprint
-        this.rise = rise
-        this.descend = descend
+      this.padActive = !!buttons || movement.some(Boolean) || look.some(Boolean)
+      if (!this.padActive) this.waitForRelease = false
+      if (!this.waitForRelease && (this.padActive || this.source === 'gamepad')) {
+        if (this.source !== 'gamepad') this.releaseDesktop()
         this.source = 'gamepad'
-        return { movement, look, dig, place }
+        if (down('previous', edges)) this.cycle--
+        if (down('next', edges)) this.cycle++
+        if (down('inventory', edges)) this.inventory = true
+        if (down('craft', edges)) this.crafting = true
+        for (const action of ['perspective', 'drop', 'emote', 'chat'] as const)
+          if (down(action, edges)) {
+            this.shortcut = action
+            break
+          }
+        if (down('jump', edges)) this.jump(now)
+        if (down('sprint', edges)) {
+          this.sprint = !this.sprint
+          this.crouched = this.crawling = false
+        }
+        if (!flying && down('crouch', edges)) {
+          this.crouched = !this.crouched
+          this.sprint = this.crawling = false
+        }
+        if (!flying && down('crawl', edges)) {
+          this.crawling = !this.crawling
+          this.sprint = this.crouched = false
+        }
+        this.rise = down('jump')
+        this.descend = flying ? down('crouch') : this.crouched
+        if (down('dig', edges)) this.edits.push(false)
+        if (down('place', edges)) this.edits.push(true)
+        return { movement, look, dig: down('dig'), place: down('place') }
       }
     } else {
       if (this.source === 'gamepad') this.reset()
+      this.previousButtons = 0
       this.padIndex = undefined
       this.padActive = false
       this.waitForRelease = false

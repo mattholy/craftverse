@@ -49,6 +49,10 @@ pub(super) struct BodySpec {
     pub crouch_speed: Option<u8>,
     #[serde(rename = "crouchHeight")]
     crouch_height: Option<i32>,
+    #[serde(rename = "crawlHeight")]
+    crawl_height: Option<i32>,
+    #[serde(rename = "crawlSpeed")]
+    crawl_speed: Option<u8>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -81,12 +85,21 @@ pub(super) struct Game {
     pub actor: BodySpec,
 }
 impl BodySpec {
-    pub fn height_for(&self, crouch: bool) -> i32 {
-        if crouch {
-            self.crouch_height.unwrap_or((self.height * 5 / 6).max(2))
-        } else {
-            self.height
+    pub fn height_for(&self, posture: Posture) -> i32 {
+        match posture {
+            Posture::Stand => self.height,
+            Posture::Crouch => self.crouch_height.unwrap_or((self.height * 5 / 6).max(2)),
+            Posture::Crawl => self
+                .crawl_height
+                .unwrap_or_else(|| self.height_for(Posture::Crouch).min(614)),
         }
+    }
+    pub fn crouch_speed(&self) -> u8 {
+        self.crouch_speed.unwrap_or(32)
+    }
+    pub fn crawl_speed(&self) -> u8 {
+        self.crawl_speed
+            .unwrap_or_else(|| self.crouch_speed().min(16))
     }
     pub fn eye_for(&self, height: i32) -> i32 {
         (self.eye * height / self.height).max(1)
@@ -206,7 +219,9 @@ impl Game {
             && (1..=512).contains(&a.half)
             && (2..=4096).contains(&a.height)
             && (1..a.height).contains(&a.eye)
-            && (2..=a.height).contains(&a.height_for(true))
+            && (2..=a.height).contains(&a.height_for(Posture::Crouch))
+            && (2..=a.height_for(Posture::Crouch).min(UNIT)).contains(&a.height_for(Posture::Crawl))
+            && (1..=a.crouch_speed()).contains(&a.crawl_speed())
             && a.sprint_speed.is_none_or(|v| (79..=210).contains(&v))
             && a.crouch_speed.is_none_or(|v| (1..78).contains(&v))
             && (0.1..=32.).contains(&a.reach)

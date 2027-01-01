@@ -58,3 +58,31 @@ export async function openPause(page) {
   if (!(await session.isVisible())) await page.keyboard.press('Escape')
   await expect(session).toBeVisible()
 }
+
+export async function dualSense(page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => [
+        {
+          connected: true,
+          index: 0,
+          id: 'DualSense Wireless Controller',
+          mapping: 'standard',
+          axes: [globalThis.padKey === 'left' ? -1 : 0, globalThis.padKey === 'up' ? -1 : 0, 0, 0],
+          buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: globalThis.padKey === i })),
+        },
+      ],
+    })
+  })
+  return (...keys) =>
+    page.evaluate(async (keys) => {
+      // Each transition has to be visible to at least one poll.
+      const frame = () => new Promise((r) => globalThis.requestAnimationFrame(r))
+      for (const key of keys) {
+        globalThis.padKey = key
+        await frame()
+        globalThis.padKey = -1
+        await frame()
+      }
+    }, keys)
+}

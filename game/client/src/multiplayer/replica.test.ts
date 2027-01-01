@@ -27,6 +27,7 @@ test('absolute poses survive gaps and reordering without using client coordinate
       jump: false,
       sprint: true,
       crouch: false,
+      crawl: false,
       yaw: 1,
       pitch: 0,
     })

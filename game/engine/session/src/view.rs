@@ -1,3 +1,5 @@
+mod camera;
+pub use camera::Avatar;
 mod horizon;
 mod occlusion;
 use super::*;

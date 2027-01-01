@@ -18,6 +18,8 @@ struct Body {
     offset: [i32; 3],
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     crouched: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    crawling: bool,
     flying: bool,
     grounded: bool,
     vertical: i32,
@@ -107,7 +109,8 @@ impl Play {
             atlas: self.atlas.clone(),
             base: base.0,
             offset,
-            crouched: self.actor.body.size()[1] < self.game.actor.height,
+            crouched: self.current_posture() == Posture::Crouch,
+            crawling: self.current_posture() == Posture::Crawl,
             flying: self.flying,
             grounded: self.grounded,
             vertical: self.vertical,
@@ -211,7 +214,15 @@ impl Play {
         let Some(target) = self.destination(id) else {
             return false;
         };
-        let height = self.game.actor.height_for(player.crouched);
+        let height = self
+            .game
+            .actor
+            .height_for(match (player.crouched, player.crawling) {
+                (true, true) => return false,
+                (true, false) => Posture::Crouch,
+                (false, true) => Posture::Crawl,
+                (false, false) => Posture::Stand,
+            });
         let head = player.base[1] + i64::from((player.offset[1] + height - 1) / UNIT);
         if !target.bounds.heights().contains(&player.base[1])
             || !target.bounds.heights().contains(&head)

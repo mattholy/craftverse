@@ -30,8 +30,10 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
     return
   }
   if (horizontal && current instanceof HTMLSelectElement) {
-    const next = current.selectedIndex + step
-    if (current.options[next] && !current.options[next].disabled) current.selectedIndex = next
+    let next = current.selectedIndex + step
+    while (current.options[next]?.disabled) next += step
+    if (!current.options[next]) return
+    current.selectedIndex = next
     current.dispatchEvent(new Event('change', { bubbles: true }))
   } else if (horizontal && current instanceof HTMLInputElement && current.type === 'range') {
     current.stepUp(step)
@@ -45,17 +47,18 @@ export function useGamepad(settings: Ref<Settings>) {
   let frame = 0
   // A held stick must not swallow a new pause or confirm press.
   let held = 0
-  let packageButtons = 0
+  let lastDirection = ''
+  let repeatAt = 0
   // Use the same physical device for navigation, gameplay and glyphs.
   const controller = shallowRef<Gamepad>()
   provide(controllerKey, controller)
   function reset() {
     usingPad.value = false
-    packageButtons = 65535
-    held = 63
+    held = 0xffff
+    lastDirection = ''
     controller.value = undefined
   }
-  function poll() {
+  function poll(now: number) {
     frame = requestAnimationFrame(poll)
     if (document.hidden || !document.hasFocus()) return
     let pads
@@ -86,61 +89,79 @@ export function useGamepad(settings: Ref<Settings>) {
     const vertical = down(12) ? -1 : down(13) ? 1 : direction(pad.axes[1] ?? 0)
     const horizontal = down(14) ? -1 : down(15) ? 1 : direction(pad.axes[0] ?? 0)
     const { confirm } = settings.value
-    const buttons = (down(0) ? 1 : 0) | (down(1) ? 2 : 0) | (down(9) ? 4 : 0)
-    const active =
-      buttons | (vertical || horizontal ? 8 : 0) | (down(2) ? 16 : 0) | (down(3) ? 32 : 0)
-    const extra = [8, 11, 12, 13, 14, 15].reduce((mask, i) => mask | (down(i) ? 1 << i : 0), 0)
-    const edge = extra & ~packageButtons
-    packageButtons = extra
-    if (edge && !(buttons & 6) && document.querySelector('.session[data-paused="false"]')) {
-      const action = new CustomEvent('cv-pad', {
-        detail: String(31 - Math.clz32(edge)),
-        cancelable: true,
-      })
-      if (!window.dispatchEvent(action)) {
-        held = active
-        usingPad.value = true
-        return
-      }
-    }
+    let active = 0
+    for (let i = 0; i < 16; i++) if (down(i)) active |= 1 << i
     const pressed = active & ~held
+    const hit = (index: number) => !!(pressed & (1 << index))
     held = active
-    if (!pressed) {
-      if (moving) usingPad.value = true
+    if (moving) usingPad.value = true
+
+    // Treat each direction as an edge. Sticks can change direction without
+    // passing through a neutral frame. Only navigation may auto-repeat.
+    const code = vertical
+      ? vertical > 0
+        ? 'ArrowDown'
+        : 'ArrowUp'
+      : horizontal
+        ? horizontal > 0
+          ? 'ArrowRight'
+          : 'ArrowLeft'
+        : ''
+    const move = !!code && (code !== lastDirection || now >= repeatAt)
+    if (move) repeatAt = now + (code === lastDirection ? 115 : 380)
+    lastDirection = code
+    if (!pressed && !move) return
+
+    const dialog = topDialog()
+    const playing =
+      !dialog && document.querySelector('.session[data-stage="playing"][data-paused="false"]')
+    if (playing) {
+      // Face buttons belong to gameplay here, including the menu Back key.
+      // Do not scroll a newly opened menu with a held movement stick.
+      repeatAt = Infinity
+      const extra = [8, 11, 12, 13, 14, 15].find(hit)
+      if (hit(9)) window.dispatchEvent(new Event('cv-pause'))
+      else if (extra !== undefined) {
+        window.dispatchEvent(
+          new CustomEvent('cv-pad', {
+            detail: String(extra),
+            cancelable: true,
+          }),
+        )
+      }
       return
     }
-    usingPad.value = true
-    if (pressed & (4 | (1 << (1 - confirm)))) {
-      const cancel = topDialog()?.querySelector<HTMLElement>('[data-back]')
+    if (hit(9) || hit(1 - confirm)) {
+      const cancel = dialog?.querySelector<HTMLElement>('[data-back]')
       if (cancel) cancel.click()
-      else if (document.querySelector('dialog[open]')) location.hash = '/'
+      else if (dialog) location.hash = '/'
       else if (document.querySelector('.session:not(.configuring)'))
         window.dispatchEvent(new Event('cv-pause'))
       else document.querySelector<HTMLElement>('[data-back]')?.click()
-    } else if (!document.querySelector('.session[data-stage="playing"][data-paused="false"]')) {
-      const slot = document.querySelector<HTMLElement>('.inventory [data-slot]:focus')
-      if (slot && pressed & 48) {
-        slot.dispatchEvent(
-          new MouseEvent(pressed & 32 ? 'click' : 'contextmenu', {
-            shiftKey: !!(pressed & 32),
-            bubbles: true,
-          }),
-        )
-        return
-      }
-      if (!(pressed & (8 | (1 << confirm)))) return
-      const current = document.querySelector<HTMLElement>('.inventory :focus')
-      if (current && vertical && !(pressed & (1 << confirm))) {
-        current.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            code: vertical > 0 ? 'ArrowDown' : 'ArrowUp',
-            bubbles: true,
-          }),
-        )
-        return
-      }
-      navigate(vertical || horizontal, !!horizontal, !!(pressed & (1 << confirm)))
+      return
     }
+    const activate = hit(confirm)
+    const inventory = !dialog && document.querySelector<HTMLElement>('.session .inventory')
+    if (inventory) {
+      const shoulder = [4, 5, 6, 7].find(hit)
+      if (shoulder !== undefined && inventory.matches('.creative-browser')) {
+        inventory.dispatchEvent(new CustomEvent('cv-catalog', { detail: shoulder }))
+        return
+      }
+      const focused = inventory.querySelector<HTMLElement>(':focus')
+      const item = focused ?? inventory.querySelector<HTMLElement>('[data-slot], [data-choice]')
+      if (!item) return
+      if (!focused) item.focus()
+      if (activate) item.click()
+      else if (hit(3) && item.matches('[data-slot], [data-choice]'))
+        item.dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }))
+      else if (hit(2) && item.matches('[data-slot]'))
+        item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+      else if (move && focused)
+        item.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }))
+      return
+    }
+    if (move || activate) navigate(vertical || horizontal, !vertical && !!horizontal, activate)
   }
   onMounted(() => {
     const options = { signal: life.signal }

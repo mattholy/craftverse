@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import KeyGuide from './KeyGuide.vue'
+import { installAvatar } from './avatar'
 import GameDialog from './GameDialog.vue'
 import ChatPanel from './multiplayer/ChatPanel.vue'
 import { Chat } from './multiplayer/chat'
@@ -95,6 +96,52 @@ const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
 const blockPanel = shallowRef<BlockPanelView>()
+const inventoryMode = ref<'personal' | 'craft' | 'default'>('default')
+const perspective = ref(0)
+const quickPanel = ref<'emote' | 'chat'>()
+const emotes = ['wave', 'nod', 'cheer', 'shake'] as const
+const gestures = ['👋', '👍', '🙌', '🙅']
+const gesture = ref<number>()
+let hideGesture = 0
+const localChat = new Chat()
+localChat.send = (text) => localChat.receive({ name: props.character.name, id: '0', text })
+const chat = computed(() => shared.value?.chat ?? localChat)
+function showQuick(kind: 'emote' | 'chat') {
+  pause()
+  quickPanel.value = kind
+  nextTick(() =>
+    document
+      .querySelector<HTMLElement>(kind === 'chat' ? 'dialog .chat input' : 'dialog .emotes button')
+      ?.focus(),
+  )
+}
+function performEmote(index: number) {
+  scene?.emote(index)
+  chat.value.send?.(gestures[index]!)
+  gesture.value = index
+  hideGesture = performance.now() + 2200
+  resume()
+}
+function dropOne() {
+  if (!host || mode.value === 'spectator') return
+  if (creative) {
+    if (slots.value[selected.value] !== -1) choose(-1)
+    return
+  }
+  if (!held.value) return
+  const ok =
+    host.command(
+      host.epoch(),
+      JSON.stringify({ throw: { from: ['backpack', selected.value], one: true } }),
+    ) === 'ok'
+  if (ok) {
+    saves?.mark()
+    refresh()
+  } else {
+    notice.value = msg('survival.rejected')
+    until = performance.now() + 1200
+  }
+}
 const hidden = ref(false)
 const horizon = shallowRef({
   requested: 0,
@@ -145,6 +192,7 @@ function revive() {
   if (!host || exiting.value) return
   unsafe.value = host.command(host.epoch(), '"respawn"') !== 'ok'
   if (unsafe.value) return
+  controls.crawling = false
   saves?.mark()
   refresh()
   resume()
@@ -268,8 +316,9 @@ function cycle(delta: number) {
   const count = creative ? 9 : hands.value.length
   selected.value = (selected.value + count + (delta % count)) % count
 }
-function openInventory() {
+function openInventory(mode: 'personal' | 'craft' | 'default' = 'default') {
   if (paused.value) return
+  inventoryMode.value = mode
   pause()
   refresh()
   if (!dead.value) inventory.value = true
@@ -281,7 +330,7 @@ function select(slot: number) {
 function choose(id: number, slot = selected.value) {
   select(slot)
   slots.value[selected.value] = id
-  if (!ui.tabs.length) resume()
+  if (inventory.value && !ui.tabs.length) resume()
 }
 const configuring = ref(false)
 let extra: PackAction[] = []
@@ -323,6 +372,7 @@ function configure(settings: Settings) {
   extra = pack.actions
 }
 function applySettings(value: Settings) {
+  controls.settings = value
   const previous = props.settings
   const before = activeVideo(previous)
   const after = activeVideo(value)
@@ -409,6 +459,10 @@ function shortcut(e: KeyboardEvent) {
     until = performance.now() + 1200
     return
   }
+  if (e.code === 'KeyQ' && !controlKeys.some((k) => props.settings[k] === e.code)) {
+    e.preventDefault()
+    dropOne()
+  }
   if (e.code === 'F3') {
     e.preventDefault()
     showStats.value = !showStats.value
@@ -493,11 +547,24 @@ function tick(now: number) {
   frames.display()
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
-  const { look, movement, dig } = controls.sample(controller.value)
-  if (controls.inventory) {
-    openInventory()
+  const { look, movement, dig } = controls.sample(controller.value, flying.value, now)
+  if (controls.inventory || controls.crafting) {
+    openInventory(controls.inventory ? 'personal' : 'craft')
     return
   }
+  switch (controls.shortcut) {
+    case 'emote':
+    case 'chat':
+      showQuick(controls.shortcut)
+      return
+    case 'drop':
+      dropOne()
+      break
+    case 'perspective':
+      perspective.value = (perspective.value + 1) % 3
+      break
+  }
+  if (now > hideGesture) gesture.value = undefined
   if (controls.cycle) {
     cycle(controls.cycle)
     controls.cycle = 0
@@ -521,7 +588,7 @@ function tick(now: number) {
       notice.value = undefined
     }
   }
-  flight ||= controls.takeFlight()
+  if (controls.takeFlight() && creative) flight = true
   while (host && remainder >= 1) {
     if (host.step_input(yaw, movement[0], movement[1], controls.buttons(flight))) saves?.mark()
     if (!creative && dig && released) interact(false)
@@ -573,6 +640,7 @@ function resume() {
     paused.value = true
     return
   }
+  quickPanel.value = undefined
   inventory.value = false
   paused.value = false
   sound?.start()
@@ -610,6 +678,7 @@ function release() {
   scene = undefined
 }
 function fail(e: unknown) {
+  quickPanel.value = undefined
   panel.value = undefined
   confirmHardcore.value = false
   stopSharing()
@@ -645,6 +714,8 @@ function draw() {
     const target = host.target(yaw, pitch)
     el.dataset.target = target.join(',')
     el.dataset.edits = String(edits)
+    scene.perspective(perspective.value)
+    el.dataset.perspective = String(perspective.value)
     const result = scene.first_person(w, h, host, target, yaw, pitch)
     const range = host.distance_stats()
     el.dataset.horizon = range.join(',')
@@ -686,6 +757,7 @@ function draw() {
 }
 watch(saveStatus, (status) => {
   if (status === 'failed') {
+    quickPanel.value = undefined
     panel.value = undefined
     confirmHardcore.value = false
     configuring.value = false
@@ -773,6 +845,7 @@ async function load() {
     const next = await gpu.open_play(canvas.value!)
     if (signal.aborted) return next.free()
     scene = next
+    installAvatar(scene, active.profile)
     if (__RENDER_PROBE__) {
       const probe = sessionStorage.getItem('drawProbe') ?? '0'
       scene.probe(Number(probe))
@@ -815,6 +888,7 @@ async function load() {
     )
       throw new Error('cv:worldRead')
     if (saved) {
+      controls.crawling = JSON.parse(host.player()).crawling === true
       yaw = saved.yaw
       pitch = saved.pitch
       slots.value = saved.slots
@@ -1042,7 +1116,7 @@ onBeforeUnmount(() => {
     }}</small>
   </StatusStrip>
   <div
-    v-show="paused || error || stage !== 'playing'"
+    v-show="!quickPanel && (paused || error || stage !== 'playing')"
     class="session overlay"
     :class="{ expanded: inventory || !!blockPanel, configuring }"
     :style="inventory || blockPanel ? theme.style : undefined"
@@ -1067,7 +1141,9 @@ onBeforeUnmount(() => {
             {{
               t(usingPad ? 'settings.padGame' : 'settings.keysGame', {
                 menu: padNames[9]!,
-                flight: padName('flight'),
+                crawl: usingPad
+                  ? padName('crawl') || t('settings.unbound')
+                  : keyName(settings.crawl),
                 jump: usingPad ? padName('jump') : keyName(settings.jump),
                 crouch: usingPad ? padName('crouch') : keyName(settings.crouch),
                 sprint: usingPad ? padName('sprint') : keyName(settings.sprint),
@@ -1114,6 +1190,8 @@ onBeforeUnmount(() => {
     <Inventory
       v-else-if="inventory && host"
       ref="bag"
+      :start-personal="inventoryMode === 'personal'"
+      :start-crafting="inventoryMode === 'craft'"
       :settings="settings"
       :host="host"
       :ui="ui"
@@ -1196,6 +1274,20 @@ onBeforeUnmount(() => {
       </button>
     </template>
   </div>
+  <output v-if="gesture !== undefined && !paused && !hidden" class="gesture"
+    >{{ gestures[gesture] }} {{ t(`emotes.${emotes[gesture]!}`) }}</output
+  >
+  <GameDialog v-if="quickPanel" :title="t(`padActions.${quickPanel}`)" @close="resume">
+    <div v-if="quickPanel === 'emote'" class="emotes">
+      <button v-for="(action, index) in emotes" :key="action" @click="performEmote(index)">
+        {{ gestures[index] }} {{ t(`emotes.${action}`) }}
+      </button>
+    </div>
+    <template v-else>
+      <small v-if="!shared">{{ t('online.localChat') }}</small>
+      <ChatPanel :chat="chat" />
+    </template>
+  </GameDialog>
   <GameDialog v-if="panel === 'world'" :title="t('settings.world')" @close="panel = undefined">
     <div class="pause-options">
       <WorldActions v-if="host" :host="host" :label="ui.dimension" @change="worldChanged" />
@@ -1390,6 +1482,21 @@ onBeforeUnmount(() => {
   height: 74%;
 }
 
+.emotes {
+  display: grid;
+  gap: calc(3 * var(--unit));
+}
+.gesture {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.4em 0.8em;
+  background: #101321dd;
+  color: white;
+  font-size: clamp(16px, 3vh, 30px);
+  pointer-events: none;
+}
 .night {
   filter: brightness(0.55) hue-rotate(18deg);
 }

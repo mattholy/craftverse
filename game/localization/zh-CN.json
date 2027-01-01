@@ -208,7 +208,8 @@
     "gift": "选择要转交的物品",
     "give": "给一个",
     "stack": "{item} × {count}",
-    "empty": "空槽"
+    "empty": "空槽",
+    "localChat": "单人游戏消息仅在本次游玩中可见。"
   },
   "errors": {
     "joinIdentity": "无法解锁当前角色，请检查本地口令。",
@@ -396,7 +397,13 @@
     "bag": "物品栏",
     "menu": "菜单",
     "leftMouse": "鼠标左键",
-    "rightMouse": "鼠标右键"
+    "rightMouse": "鼠标右键",
+    "craft": "合成与目录",
+    "crawl": "趴下",
+    "doubleJump": "双击切换飞行",
+    "tab": "切换分类",
+    "slot": "选择快捷格",
+    "stack": "取整组"
   },
   "packs": {
     "backpack": "{name}（替换背包布局）",
@@ -522,14 +529,16 @@
     "reset": "恢复默认",
     "error": "设置已生效，但浏览器无法保存。请检查站点存储权限。",
     "conflict": "按键冲突，请换一个未占用的按键。",
-    "padGame": "左摇杆移动 · 右摇杆转向 · {jump} 跳跃或上升 · {crouch} 下蹲或下降 · {sprint} 疾跑 · {flight} 切换创造飞行 · {menu} 打开菜单",
-    "keysGame": "点击画面转向 · {sprint} 奔跑 · {crouch} 下蹲或下降 · {jump} 跳跃或上升，创造模式双击切换飞行 · Esc 打开菜单",
+    "padGame": "左摇杆移动 · 右摇杆转向 · {jump} 跳跃或上升，创造模式双击切换飞行 · {crouch} 切换下蹲，飞行时按住下降 · {sprint} 切换疾跑 · {crawl} 趴下或起身 · {menu} 打开菜单",
+    "keysGame": "点击画面转向 · {sprint} 奔跑 · {crouch} 下蹲或下降 · {crawl} 趴下或起身 · {jump} 跳跃或上升，创造模式双击切换飞行 · Esc 打开菜单",
     "resume": "继续",
     "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。",
     "theme": "游戏界面主题",
     "standard": "默认 · Craftverse",
     "pine": "松林 · pine",
-    "resetPad": "重置手柄按键"
+    "resetPad": "重置手柄按键",
+    "crawl": "趴下 / 起身",
+    "doubleJump": "创造模式下，双击 {key} 切换飞行。"
   },
   "identity": {
     "gpg": "GPG · {fingerprint}",
@@ -684,13 +693,24 @@
   },
   "padActions": {
     "jump": "跳跃与上升",
-    "crouch": "潜行与下降",
-    "sprint": "疾跑",
+    "crouch": "切换下蹲 / 下降",
+    "sprint": "切换疾跑",
     "inventory": "手柄背包",
-    "flight": "切换飞行",
     "previous": "上一格",
     "next": "下一格",
     "dig": "破坏",
-    "place": "放置"
+    "place": "放置",
+    "crawl": "切换趴下",
+    "craft": "合成与目录",
+    "perspective": "切换视角",
+    "drop": "丢弃物品",
+    "emote": "表情动作",
+    "chat": "聊天"
+  },
+  "emotes": {
+    "wave": "挥手",
+    "nod": "点头",
+    "cheer": "欢呼",
+    "shake": "摇头"
   }
 }

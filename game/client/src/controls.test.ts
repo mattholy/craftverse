@@ -146,38 +146,100 @@ it('keeps both modifier sides independent, honors remaps and clears gait on susp
   expect(custom.buttons(false)).toBe(10)
 })
 
-it('uses the remapped buttons for play, including edges, held inputs and guide names', () => {
+it('toggles sprint, crouch and crawl on separate edges, not every frame', () => {
+  const c = new Controls()
+  c.sample(pad([], 10))
+  c.sample(pad([], 10))
+  c.sample(pad([]))
+  expect(c.buttons(false)).toBe(8)
+  c.sample(pad([], 10))
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([], 1))
+  c.sample(pad([]))
+  expect(c.buttons(false)).toBe(2)
+  c.sample(pad([], 1))
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([], 11))
+  c.sample(pad([]))
+  expect(c.buttons(false)).toBe(16)
+  c.sample(pad([], 1))
+  expect(c.buttons(false)).toBe(2)
+  c.sample(pad([], 1), true)
+  expect(c.buttons(false)).toBe(2)
+  c.sample(pad([]), true)
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([], 10))
+  c.suspend()
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([], 10))
+  expect(c.buttons(false)).toBe(0)
+  c.key('KeyZ', true)
+  c.key('KeyZ', false)
+  expect(c.buttons(false)).toBe(16)
+  c.suspend()
+  c.sample(pad([]))
+  c.sample(pad([], 12))
+  c.sample(pad([]))
+  expect(c.buttons(false)).toBe(16)
+  c.key('KeyZ', true)
+  expect(c.buttons(false)).toBe(0)
+})
+
+it('requires two jump edges within 300 ms on the same controller to toggle flight', () => {
+  const c = new Controls()
+  const tap = (time: number) => {
+    c.sample(pad([], 0), false, time)
+    c.sample(pad([]), false, time + 1)
+  }
+  tap(10)
+  tap(311)
+  expect(c.takeFlight()).toBe(false)
+  tap(611)
+  expect(c.takeFlight()).toBe(true)
+  expect(c.takeFlight()).toBe(false)
+  tap(700)
+  c.sample(null)
+  tap(750)
+  expect(c.takeFlight()).toBe(false)
+  c.suspend()
+  c.sample(pad([]))
+  tap(800)
+  expect(c.takeFlight()).toBe(false)
+})
+
+it('uses physical game bindings independently of menu confirm, including shortcut edges', () => {
   const s = {
     ...defaults,
     confirm: 1,
     swap: true,
     padBindings: {
+      ...padDefaults,
       jump: 12,
-      crouch: 13,
-      flight: 0,
-      sprint: 10,
+      perspective: 0,
       inventory: 14,
+      emote: 3,
       previous: 15,
+      chat: 4,
       next: 8,
-      dig: 3,
       place: 7,
+      dig: 6,
     },
   }
   expect(valid(s)).toBe(true)
   const c = new Controls(s)
-  expect(physicalButton(s, s.padBindings.flight)).toBe(1)
+  expect(physicalButton(s, s.padBindings.perspective)).toBe(0)
   expect(physicalButton(s, s.padBindings.place)).toBe(6)
-  c.sample(pad([], 12, 10, 14, 15, 1))
+  c.sample(pad([], 12, 10, 14, 15, 0))
   expect(c.buttons(false)).toBe(9)
   expect(c.inventory).toBe(true)
   expect(c.cycle).toBe(-1)
-  expect(c.takeFlight()).toBe(true)
+  expect(c.shortcut).toBe('perspective')
   c.inventory = false
-  c.sample(pad([], 14, 15, 1))
-  expect(c.takeFlight()).toBe(false)
+  c.sample(pad([], 14, 15, 0))
+  expect(c.shortcut).toBeUndefined()
   expect(c.inventory).toBe(false)
   expect(c.cycle).toBe(-1)
-  expect(c.sample(pad([], 3, 8, 13)).dig).toBe(true)
+  expect(c.sample(pad([], 7, 8, 1)).dig).toBe(true)
   expect(c.cycle).toBe(0)
   expect(c.buttons(false)).toBe(2)
   expect(c.sample(pad([], 6, 10)).place).toBe(true)

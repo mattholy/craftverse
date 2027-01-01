@@ -10,6 +10,7 @@ import type { UiHost, Stack, View, Recipe } from './ui/host'
 import type { Group } from './ui/registry'
 import type { Play } from './generated/gpu.js'
 import { t } from './i18n'
+import { moveInventoryFocus } from './inventoryFocus'
 
 type SlotGroup = Group | 'armor' | 'offhand'
 type Address = [SlotGroup, number]
@@ -26,6 +27,8 @@ const props = defineProps<{
   icons: Record<string, string>
   palette: readonly string[]
   usingPad: boolean
+  startPersonal?: boolean
+  startCrafting?: boolean
   settings: Settings
 }>()
 const emit = defineEmits<{
@@ -102,7 +105,15 @@ function refreshBook() {
 function toggleBook() {
   bookOpen.value = !bookOpen.value
   ghost.value = undefined
-  if (bookOpen.value) refreshBook()
+  if (bookOpen.value) {
+    refreshBook()
+    if (props.usingPad)
+      nextTick(() => {
+        const recipe = root.value?.querySelector<HTMLElement>('.results button')
+        const first = recipe ?? root.value?.querySelector<HTMLElement>('.grid [data-slot]')
+        first?.focus()
+      })
+  }
 }
 function pickRecipe(recipe: Recipe) {
   if (recipe.available) run({ recipe: recipe.id })
@@ -126,7 +137,7 @@ function description(stack: Stack | null) {
     ? t('bag.stack', params)
     : t('bag.tool', { ...params, value: stack.durability })
 }
-const personal = ref(false)
+const personal = ref(!!props.startPersonal && props.creative && !!props.ui.tabs.length)
 function openBag(item?: string) {
   if (item && !run({ palette: item })) return
   personal.value = true
@@ -141,6 +152,14 @@ function run(action: unknown) {
   if (!held.value) source.value = undefined
   props.ui.updateCapacity(view.value.items.backpack)
   emit('change')
+  // A successful craft, pickup or drop may remove or disable its own button.
+  if (props.usingPad)
+    nextTick(() => {
+      if (root.value && !root.value.contains(document.activeElement))
+        root.value
+          .querySelector<HTMLElement>(action === 'craft' ? '.grid [data-slot]' : '[data-slot]')
+          ?.focus()
+    })
   return true
 }
 function settle() {
@@ -274,20 +293,10 @@ function key(e: KeyboardEvent) {
   }
   if (e.code.startsWith('Arrow') && !(e.target instanceof HTMLInputElement && e.isTrusted)) {
     e.stopPropagation()
-    const horizontal = e.code === 'ArrowLeft' || e.code === 'ArrowRight'
-    const buttons = Array.from(root.value!.querySelectorAll<HTMLElement>('button:enabled,input'))
-    const current = e.target as HTMLElement
-    const index = buttons.indexOf(current)
-    const step = e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1
-    const y = current.getBoundingClientRect().top
-    for (let n = 1; n < buttons.length; n++) {
-      const next = buttons[(index + n * step + buttons.length) % buttons.length]!
-      if (horizontal || next.getBoundingClientRect().top !== y) {
-        next.focus()
-        break
-      }
-    }
     e.preventDefault()
+    if (e.target === document.body || e.target === root.value)
+      root.value.querySelector<HTMLElement>('[data-slot]')?.focus()
+    else moveInventoryFocus(root.value, e.target as HTMLElement, e.code)
     return
   }
   if (e.target instanceof HTMLInputElement) return
@@ -300,8 +309,17 @@ function key(e: KeyboardEvent) {
   e.preventDefault()
 }
 onMounted(() => {
-  if (sheet && !props.usingPad) root.value?.focus()
-  else nextTick(() => root.value?.querySelector<HTMLElement>('[data-slot]')?.focus())
+  if (props.startCrafting && sheet) toggleBook()
+  else if (sheet && !props.usingPad) root.value?.focus()
+  else
+    nextTick(() => {
+      if (!root.value) return
+      const preferred = props.startCrafting ? '.grid [data-slot]' : '.backpack [data-slot]'
+      const first =
+        root.value.querySelector<HTMLElement>(preferred) ??
+        root.value.querySelector<HTMLElement>('[data-slot]')
+      first?.focus()
+    })
   window.addEventListener(
     'mousemove',
     (e) => {
@@ -347,7 +365,14 @@ onMounted(() => {
     to="body"
     v-if="usingPad && settings.guide && (sheet || (creative && ui.tabs.length && !personal))"
   >
-    <KeyGuide class="bag-hints" :settings="settings" pad menu :inventory="sheet" />
+    <KeyGuide
+      class="bag-hints"
+      :settings="settings"
+      pad
+      menu
+      :inventory="sheet"
+      :catalog="!sheet"
+    />
   </Teleport>
   <CreativeCatalog
     v-if="creative && ui.tabs.length && !personal"
@@ -360,12 +385,14 @@ onMounted(() => {
     :using-pad="usingPad"
     @choose="(id, slot) => emit('choose', id, slot)"
     @bag="openBag"
+    @select="emit('select', $event)"
   />
   <div
     v-else
     class="inventory"
     ref="root"
     :class="{
+      'pad-input': usingPad,
       compact: !sheet && !ui.portable,
       creative: creative && !ui.tabs.length,
       'survival-sheet': sheet,
@@ -797,6 +824,7 @@ input {
   background: #514963;
   box-shadow: inset 0 0 0 3px var(--cv-accent, #fff3a1);
 }
+.inventory.pad-input :deep(:focus),
 .inventory .cell:focus-visible {
   outline: 3px solid #ffe58a;
   outline-offset: -3px;
@@ -1094,6 +1122,7 @@ input {
   background: #ffffff75;
   pointer-events: none;
 }
+.survival-sheet.pad-input :deep(:focus),
 .survival-sheet .cell:focus-visible {
   outline: 1px solid white;
   outline-offset: -1px;

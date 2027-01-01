@@ -42,6 +42,7 @@ import {
   padFamilies,
   padActions,
   padChoices,
+  optionalPad,
   physicalButton,
   padDefaults,
   type PadAction,
@@ -113,7 +114,10 @@ function rebind(action: PadAction, event: Event) {
   const bindings = draft.value.padBindings
   const code = Number((event.target as HTMLSelectElement).value)
   const other = padActions.find((a) => bindings[a] === code)
-  if (other) bindings[other] = bindings[action]
+  if (other && code !== -1) {
+    if (bindings[action] === -1 && !optionalPad.has(other)) return
+    bindings[other] = bindings[action]
+  }
   bindings[action] = code
 }
 function resetPad() {
@@ -259,18 +263,33 @@ watch(
         <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
         <label v-for="action in padActions" :key="action">
           {{ t(`padActions.${action}`) }}
-          <InputGlyph aria-hidden="true" :pad="family" :name="padName(action)" />
+          <InputGlyph
+            v-if="draft.padBindings[action] >= 0"
+            aria-hidden="true"
+            :pad="family"
+            :name="padName(action)"
+          />
           <select
-            class="icon-select"
+            :class="{ 'icon-select': draft.padBindings[action] >= 0 }"
             :value="draft.padBindings[action]"
             @change="rebind(action, $event)"
           >
-            <option v-for="code in padChoices" :key="code" :value="code">
+            <option v-if="optionalPad.has(action)" :value="-1">{{ t('settings.unbound') }}</option>
+            <option
+              v-for="code in padChoices"
+              :key="code"
+              :value="code"
+              :disabled="
+                draft.padBindings[action] === -1 &&
+                padActions.some((a) => !optionalPad.has(a) && draft.padBindings[a] === code)
+              "
+            >
               {{ padNames[physicalButton(draft, code)] }}
             </option>
           </select>
         </label>
-        <button type="button" @click="resetPad">{{ t('settings.resetPad') }}</button>
+        <small class="wide">{{ t('settings.doubleJump', { key: padName('jump') }) }}</small>
+        <button class="wide" type="button" @click="resetPad">{{ t('settings.resetPad') }}</button>
         <template v-if="actions?.length">
           <h3>{{ t('settings.bindings') }}</h3>
           <template v-for="a in actions" :key="a.id">

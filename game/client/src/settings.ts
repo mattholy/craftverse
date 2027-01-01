@@ -29,25 +29,30 @@ export function renderSize(limit: number, width: number, height: number, dpr: nu
   return [Math.round(width * ratio), Math.round(height * ratio)] as const
 }
 
-// Logical button 0 follows menu confirmation. Back and Menu stay reserved.
+// Gameplay uses physical positions. Menu confirmation and back are UI-only.
 export const padDefaults = {
   jump: 0,
-  crouch: 10,
-  sprint: 11,
-  flight: 3,
+  crouch: 1,
+  sprint: 10,
+  crawl: 11,
+  craft: 2,
+  inventory: 3,
   dig: 7,
   place: 6,
   previous: 4,
   next: 5,
-  inventory: 2,
+  perspective: 12,
+  drop: 13,
+  emote: 14,
+  chat: 15,
 }
 export type PadAction = keyof typeof padDefaults
 export const padActions = Object.keys(padDefaults) as PadAction[]
-export const padChoices = [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]
+export const optionalPad = new Set<PadAction>(['crawl', 'perspective', 'drop', 'emote', 'chat'])
+export const padChoices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]
 export const padFamilies = ['xbox', 'playstation', 'switch'] as const
 export type PadFamily = (typeof padFamilies)[number]
 export function physicalButton(settings: Settings, code: number) {
-  if (code === 0) return settings.confirm
   if (settings.swap && (code === 6 || code === 7)) return 13 - code
   return code
 }
@@ -67,6 +72,7 @@ export const defaults = {
   jump: 'Space',
   sprint: 'Shift',
   crouch: 'Control',
+  crawl: 'KeyZ',
   bindings: {} as Record<string, { key: string; pad: string }>,
   theme: 'default' as 'default' | 'pine',
   forward: 'KeyW',
@@ -84,7 +90,7 @@ export const defaults = {
 export type Settings = typeof defaults
 export const directions = ['forward', 'left', 'back', 'right'] as const
 export const settingsKey = 'craftverse.settings.1'
-export const controls = [...directions, 'inventory', 'jump', 'sprint', 'crouch'] as const
+export const controls = [...directions, 'inventory', 'jump', 'sprint', 'crouch', 'crawl'] as const
 export const modifiers = ['Shift', 'Control']
 export function binding(code: string) {
   return code.replace(/^(Shift|Control)(Left|Right)$/, '$1')
@@ -111,7 +117,10 @@ export function valid(s: Settings, active: string[] = []) {
   const keys = controls.map((k) => s[k])
   if (!s.bindings || typeof s.bindings !== 'object' || Array.isArray(s.bindings)) return false
   if (!s.padBindings || typeof s.padBindings !== 'object') return false
-  const buttons = padActions.map((action) => s.padBindings[action])
+  const buttons = padActions.flatMap((action) => {
+    const code = s.padBindings[action]
+    return code === -1 && optionalPad.has(action) ? [] : [code]
+  })
   if (
     !buttons.every((code) => padChoices.includes(code)) ||
     new Set(buttons).size !== buttons.length
@@ -165,6 +174,44 @@ export function valid(s: Settings, active: string[] = []) {
     typeof s.invert === 'boolean'
   )
 }
+// Upgrade the original nine-button layout once. Custom assignments take
+// precedence over new defaults, including existing extension shortcuts.
+function upgradeBindings(s: Settings, old: Partial<Settings['padBindings']>) {
+  const legacy = { ...padDefaults, inventory: 2, crouch: 10, sprint: 11 }
+  const occupied = new Set(
+    Object.values(s.bindings)
+      .filter((b) => padCodes.includes(b?.pad))
+      .map((b) => Number(b.pad)),
+  )
+  const result = { ...padDefaults }
+  const pending: PadAction[] = []
+  for (const action of padActions) {
+    const code = old[action]
+    if (
+      code !== undefined &&
+      code !== legacy[action] &&
+      padChoices.includes(code) &&
+      !occupied.has(code)
+    ) {
+      result[action] = code
+      occupied.add(code)
+    } else pending.push(action)
+  }
+  // Migrate required actions before optional shortcuts when mods use the D-pad.
+  for (const optional of [false, true]) {
+    const missing: PadAction[] = []
+    for (const action of pending) {
+      if (optionalPad.has(action) !== optional) continue
+      if (occupied.has(result[action])) missing.push(action)
+      else occupied.add(result[action])
+    }
+    for (const action of missing) {
+      result[action] = padChoices.find((n) => !occupied.has(n)) ?? -1
+      occupied.add(result[action])
+    }
+  }
+  return result
+}
 export function preferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(settingsKey) ?? 'null')
@@ -172,15 +219,21 @@ export function preferences() {
       // Earlier versions stored manual overrides alongside the active preset.
       const { distance, budget, ...rest } = stored
       const migrated: Settings = { ...defaults, ...rest }
-      if (!valid(migrated)) return { ...defaults }
-      // R3 used to be available for extension actions. Preserve existing assignments.
-      if (!rest.padBindings) {
-        const bound = new Set(Object.values(migrated.bindings).map((b) => b?.pad))
-        if (bound.has('11')) {
-          const spare = padCodes.find((code) => !bound.has(code))
-          if (spare) migrated.padBindings = { ...padDefaults, sprint: Number(spare) }
-        }
+      if (!rest.padBindings || 'flight' in rest.padBindings)
+        migrated.padBindings = upgradeBindings(migrated, rest.padBindings ?? {})
+      if (!rest.crawl) {
+        const taken = new Set([
+          ...controls.filter((k) => k !== 'crawl').map((k) => migrated[k]),
+          ...Object.values(migrated.bindings).map((b) => b?.key),
+        ])
+        migrated.crawl =
+          [
+            defaults.crawl,
+            'KeyC',
+            ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', (k) => 'Key' + k),
+          ].find((k) => !taken.has(k) && !Object.hasOwn(shortcuts, k)) ?? defaults.crawl
       }
+      if (!valid(migrated)) return { ...defaults }
       if (distance !== undefined || budget !== undefined) {
         const base = activeVideo(migrated)
         const video = {

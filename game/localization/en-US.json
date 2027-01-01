@@ -208,7 +208,8 @@
     "gift": "Choose an item to give",
     "give": "Give one",
     "stack": "{item} × {count}",
-    "empty": "Empty"
+    "empty": "Empty",
+    "localChat": "These messages are visible only in this single-player session."
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",
@@ -396,7 +397,13 @@
     "bag": "Inventory",
     "menu": "Menu",
     "leftMouse": "Left mouse button",
-    "rightMouse": "Right mouse button"
+    "rightMouse": "Right mouse button",
+    "craft": "Craft / catalog",
+    "crawl": "Crawl",
+    "doubleJump": "Double-tap to fly",
+    "tab": "Categories",
+    "slot": "Select slot",
+    "stack": "Take stack"
   },
   "packs": {
     "backpack": "{name} (replace backpack layout)",
@@ -522,14 +529,16 @@
     "reset": "Defaults",
     "error": "Settings applied for this session only. Check site storage permissions.",
     "conflict": "Binding conflict. Choose an unused button.",
-    "padGame": "Left stick to move · Right stick to look · {jump} to jump or ascend · {crouch} to crouch or descend · {sprint} to sprint · {flight} for creative flight · {menu} for menu",
-    "keysGame": "Click to look · {sprint} to sprint · {crouch} to crouch or descend · {jump} to jump or ascend, double-tap for creative flight · Esc for menu",
+    "padGame": "Left stick to move · Right stick to look · {jump} to jump or ascend, double-tap for creative flight · {crouch} to toggle crouch or hold to descend · {sprint} to toggle sprint · {crawl} to crawl or stand · {menu} for menu",
+    "keysGame": "Click to look · {sprint} to sprint · {crouch} to crouch or descend · {crawl} to crawl or stand · {jump} to jump or ascend, double-tap for creative flight · Esc for menu",
     "resume": "Resume",
     "lockError": "Mouse capture failed. Click the world again or use a controller.",
     "theme": "Game interface theme",
     "standard": "Default · Craftverse",
     "pine": "Pine · pine",
-    "resetPad": "Reset gamepad buttons"
+    "resetPad": "Reset gamepad buttons",
+    "crawl": "Crawl / stand",
+    "doubleJump": "In Creative, double-tap {key} to toggle flight."
   },
   "identity": {
     "gpg": "GPG · {fingerprint}",
@@ -684,13 +693,24 @@
   },
   "padActions": {
     "jump": "Jump / ascend",
-    "crouch": "Crouch / descend",
-    "sprint": "Sprint",
+    "crouch": "Toggle crouch / descend",
+    "sprint": "Toggle sprint",
     "inventory": "Inventory",
-    "flight": "Toggle flight",
     "previous": "Previous slot",
     "next": "Next slot",
     "dig": "Break",
-    "place": "Place"
+    "place": "Place",
+    "crawl": "Toggle crawl",
+    "craft": "Craft / catalog",
+    "perspective": "Change perspective",
+    "drop": "Drop item",
+    "emote": "Emotes",
+    "chat": "Chat"
+  },
+  "emotes": {
+    "wave": "Wave",
+    "nod": "Nod",
+    "cheer": "Cheer",
+    "shake": "Shake head"
   }
 }

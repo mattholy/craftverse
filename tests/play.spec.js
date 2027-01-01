@@ -1,5 +1,12 @@
 import { resumeAtSummit } from './world-fixtures.js'
-import { openPause, start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
+import {
+  dualSense,
+  openPause,
+  start,
+  simulateLock,
+  openWorldList,
+  selectWorld,
+} from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({
   launchOptions: {
@@ -469,4 +476,79 @@ test('only the multiplayer switch keeps the world ticking behind the game menu',
   const stopped = await clock()
   await page.evaluate(() => new Promise((r) => setTimeout(r, 250)))
   expect(await clock()).toBe(stopped)
+})
+
+test('DualSense separates posture, flight and directional shortcuts from menus', async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  const press = await dualSense(page)
+  const canvas = await start(page)
+  const session = page.locator('.session')
+  const y = async () => Number((await canvas.getAttribute('data-eye')).split(',')[1])
+  await press(-1)
+  const standing = await y()
+  await press(1)
+  await expect(session).toHaveAttribute('data-paused', 'false')
+  await expect.poll(y).toBeLessThan(standing)
+  const crouched = await y()
+  await press(1)
+  await expect.poll(y).toBe(standing)
+  await press(11)
+  await expect.poll(y).toBeLessThan(crouched)
+  await press(11)
+  await expect.poll(y).toBe(standing)
+  await page.keyboard.press('z')
+  await press(-1)
+  await expect.poll(y).toBeLessThan(crouched)
+  await page.keyboard.press('z')
+  await press(-1)
+  await expect.poll(y).toBe(standing)
+  const selected = page.locator('.hotbar [aria-current=true] .cube')
+  await expect(selected).toHaveCount(1)
+  await press(13)
+  await expect(selected).toHaveCount(0)
+  for (const view of [1, 2, 0]) {
+    await press(12)
+    await expect(canvas).toHaveAttribute('data-perspective', String(view))
+    if (view) await page.screenshot({ path: 'dist/ui/controller-view-' + view + '.png' })
+  }
+  await press(14)
+  await expect(page.locator('.emotes button').first()).toBeFocused()
+  await press(0)
+  await expect(page.locator('.emotes')).toHaveCount(0)
+  await press(15)
+  const chat = page.locator('dialog .chat')
+  await expect(chat.locator('input')).toBeFocused()
+  await expect(chat).toContainText('👋')
+  await chat.locator('input').fill('hello')
+  await page.keyboard.press('Enter')
+  await expect(chat).toContainText('hello')
+  await press(1)
+  await expect(session).toHaveAttribute('data-paused', 'false')
+  await press(9)
+  await expect(session).toHaveAttribute('data-paused', 'true')
+  await press(1)
+  await expect(session).toHaveAttribute('data-paused', 'false')
+  // Model four 60 Hz samples even on software GPUs with slow wall-clock frames.
+  await page.evaluate(async () => {
+    const raf = globalThis.requestAnimationFrame
+    let time = performance.now()
+    globalThis.requestAnimationFrame = (cb) => raf(() => cb(time))
+    try {
+      for (const key of [-1, 0, -1, 0, -1]) {
+        globalThis.padKey = key
+        time += 17
+        await new Promise((resolve) => raf(resolve))
+      }
+    } finally {
+      globalThis.requestAnimationFrame = raf
+    }
+  })
+  await expect(canvas).toHaveAttribute('data-flying', 'true')
+  await press(0)
+  const high = await y()
+  await press(1)
+  await expect.poll(y).toBeLessThan(high)
+  await expect(session).toHaveAttribute('data-paused', 'false')
 })

@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { h, nextTick, ref } from 'vue'
 import { useGamepad } from './gamepad'
 import { i18n, msg, selectLocale } from './i18n'
-import { activeVideo, defaults, preferences, renderSize, settingsKey } from './settings'
+import { activeVideo, defaults, preferences, renderSize, settingsKey, valid } from './settings'
 import SettingsPanel, { horizonStatus } from './SettingsPanel.vue'
 
 afterEach(() => {
@@ -196,4 +196,51 @@ it('switches from Cine to Custom, adjusts resolution and returns with a controll
   await press(1)
   expect(wrapper.find('.categories').exists()).toBe(true)
   wrapper.unmount()
+})
+
+it('upgrades the original gamepad layout without losing custom keys or reserving mod buttons twice', () => {
+  const legacy = {
+    jump: 0,
+    crouch: 10,
+    sprint: 11,
+    flight: 3,
+    inventory: 2,
+    dig: 7,
+    place: 6,
+    previous: 4,
+    next: 5,
+  }
+  localStorage.setItem(
+    settingsKey,
+    JSON.stringify({ padBindings: legacy, padStyle: 'playstation', sprint: 'KeyZ' }),
+  )
+  expect(preferences()).toMatchObject({
+    padBindings: defaults.padBindings,
+    padStyle: 'playstation',
+    sprint: 'KeyZ',
+    crawl: 'KeyC',
+  })
+  localStorage.setItem(
+    settingsKey,
+    JSON.stringify({
+      padBindings: { ...legacy, jump: 12 },
+      bindings: { mod: { pad: '11', key: '' } },
+    }),
+  )
+  const s = preferences()
+  expect(s.padBindings.jump).toBe(12)
+  expect(Object.values(s.padBindings)).not.toContain(11)
+  expect(s.bindings.mod?.pad).toBe('11')
+  const occupied = ['8', '11', '12', '13', '14', '15']
+  localStorage.setItem(
+    settingsKey,
+    JSON.stringify({
+      padBindings: { ...legacy, sprint: 3, flight: 11 },
+      bindings: Object.fromEntries(occupied.map((pad) => [pad, { pad, key: '' }])),
+    }),
+  )
+  const crowded = preferences()
+  expect(crowded.padBindings.sprint).toBe(3)
+  expect(crowded.padBindings.chat).toBe(-1)
+  expect(valid(crowded, occupied)).toBe(true)
 })

@@ -249,6 +249,8 @@ struct Drive {
     #[serde(default)]
     crouch: bool,
     #[serde(default)]
+    crawl: bool,
+    #[serde(default)]
     sprint: bool,
 }
 impl Play {
@@ -332,7 +334,7 @@ impl Play {
                         f32::from(d.right) * scale,
                         f32::from(d.forward) * scale,
                         if held {
-                            buttons(d.jump, d.crouch, false, d.sprint)
+                            buttons(d.jump, d.crouch, false, d.sprint, d.crawl)
                         } else {
                             0
                         },
@@ -963,7 +965,15 @@ fn guest_gait_is_authoritative_and_expires() {
     drive["forward"] = 0.into();
     assert!(p.drive(key, "1", &drive.to_string()));
     p.party_tick(false);
-    assert!(p.member(key, |p, _| p.eye()).unwrap()[1] < start[1]);
+    let crouched = p.member(key, |p, _| p.eye()).unwrap();
+    assert!(crouched[1] < start[1]);
+    drive["seq"] = 3.into();
+    drive["crawl"] = 1.into();
+    assert!(!p.drive(key, "1", &drive.to_string()));
+    drive["crawl"] = true.into();
+    assert!(p.drive(key, "1", &drive.to_string()));
+    p.party_tick(false);
+    assert!(p.member(key, |p, _| p.eye()).unwrap()[1] < crouched[1]);
     assert_eq!(p.eye(), start);
     p.clock = 7;
     p.party_tick(false);

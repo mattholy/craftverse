@@ -587,16 +587,21 @@ impl Play {
         descend: bool,
         toggle: bool,
     ) -> bool {
-        self.step_input(yaw, right, forward, buttons(rise, descend, toggle, false))
+        self.step_input(
+            yaw,
+            right,
+            forward,
+            buttons(rise, descend, toggle, false, false),
+        )
     }
 
-    /// Held jump/ascend, crouch/descend, flight toggle edge and sprint, respectively.
+    /// Held jump/ascend, crouch/descend, flight toggle edge, sprint and crawl, respectively.
     pub fn step_input(&mut self, yaw: f32, right: f32, forward: f32, input: u8) -> bool {
         let rise = input & RISE != 0;
         let descend = input & LOWER != 0;
         let toggle = input & FLIGHT != 0;
         let sprint = input & SPRINT != 0;
-        if input & !(RISE | LOWER | FLIGHT | SPRINT) != 0
+        if input & !(RISE | LOWER | FLIGHT | SPRINT | CRAWL) != 0
             || self.dead()
             || self.epoch == 0
             || ![yaw, right, forward].into_iter().all(f32::is_finite)
@@ -613,17 +618,28 @@ impl Play {
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if observing {
             self.flying = true;
-        } else if toggle && self.creative {
+        } else if toggle
+            && self.creative
+            && (self.flying || self.posture(Posture::Stand) != Posture::Crawl)
+        {
             self.flying = !self.flying;
             self.vertical = 0;
         }
         let wet = self.submerged(0);
-        let crouched = self.posture(descend && !self.flying && !wet);
+        let posture = self.posture(if self.flying || wet {
+            Posture::Stand
+        } else if input & CRAWL != 0 {
+            Posture::Crawl
+        } else if descend {
+            Posture::Crouch
+        } else {
+            Posture::Stand
+        });
         self.vertical = if self.flying {
             (rise as i32 - descend as i32) * 160
         } else if wet {
             if rise { 68 } else { -24 }
-        } else if rise && self.grounded {
+        } else if rise && self.grounded && posture != Posture::Crawl {
             119
         } else {
             (self.vertical - 5).max(-640)
@@ -632,8 +648,10 @@ impl Play {
             210.
         } else if wet {
             48.
-        } else if crouched {
-            f32::from(self.game.actor.crouch_speed.unwrap_or(32))
+        } else if posture == Posture::Crawl {
+            f32::from(self.game.actor.crawl_speed())
+        } else if posture == Posture::Crouch {
+            f32::from(self.game.actor.crouch_speed())
         } else if sprint && !self.exhausted() {
             f32::from(self.game.actor.sprint_speed.unwrap_or(110))
         } else {
@@ -683,37 +701,57 @@ const RISE: u8 = 1;
 const LOWER: u8 = 2;
 const FLIGHT: u8 = 4;
 const SPRINT: u8 = 8;
+const CRAWL: u8 = 16;
 
-fn buttons(rise: bool, lower: bool, flight: bool, sprint: bool) -> u8 {
+fn buttons(rise: bool, lower: bool, flight: bool, sprint: bool, crawl: bool) -> u8 {
     ((rise as u8) * RISE)
         | ((lower as u8) * LOWER)
         | ((flight as u8) * FLIGHT)
         | ((sprint as u8) * SPRINT)
+        | ((crawl as u8) * CRAWL)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Posture {
+    Stand,
+    Crouch,
+    Crawl,
 }
 
 impl Play {
-    fn posture(&mut self, crouch: bool) -> bool {
+    fn current_posture(&self) -> Posture {
+        let height = self.actor.body.size()[1];
+        if height < self.game.actor.height_for(Posture::Crouch) {
+            Posture::Crawl
+        } else if height < self.game.actor.height {
+            Posture::Crouch
+        } else {
+            Posture::Stand
+        }
+    }
+
+    fn posture(&mut self, requested: Posture) -> Posture {
         let spec = &self.game.actor;
-        let height = spec.height_for(crouch);
+        let height = spec.height_for(requested);
         let current = self.actor.body;
         if current.size()[1] != height {
             let (feet, offset) = current.origin();
             let Ok(body) = Aabb::new(feet, offset, [2 * spec.half, height, 2 * spec.half]) else {
-                return current.size()[1] < spec.height;
+                return self.current_posture();
             };
             // Never expand into a ceiling or an unloaded cell.
-            if !crouch
+            if height > current.size()[1]
                 && !self
                     .space()
                     .overlaps(body)
                     .is_ok_and(|hits| hits.is_empty())
             {
-                return true;
+                return self.current_posture();
             }
             self.actor.body = body;
             self.actor.eye_height = spec.eye_for(height);
         }
-        crouch
+        requested
     }
 }
 
@@ -780,9 +818,84 @@ mod tests {
             .set(roof, Some(p.voxel(p.materials.build[1].1)))
             .unwrap();
         assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
-        assert!(p.posture(false));
+        assert_eq!(p.posture(Posture::Stand), Posture::Crouch);
         p.world.set(roof, None).unwrap();
-        assert!(!p.posture(false));
+        assert_eq!(p.posture(Posture::Stand), Posture::Stand);
+    }
+
+    #[test]
+    fn crawl_through_one_block_tunnel_and_restore_under_roof() {
+        let mut p = Play::new(42, true);
+        let x = p.home.0 * SIDE + 4;
+        let y = p.spawn_point.0[1] + 10;
+        let z = p.home.1 * SIDE + 4;
+        let solid = p.voxel(p.materials.build[1].1);
+        let cells = p.window.journal.entry(p.home).or_default();
+        for dx in 0..5 {
+            cells.insert(Block([x + dx, y - 1, z]), Some(solid));
+            cells.insert(Block([x + dx, y, z]), None);
+            cells.insert(
+                Block([x + dx, y + 1, z]),
+                (1..=2).contains(&dx).then_some(solid),
+            );
+        }
+        p.actor.body = p.game.actor.body(Block([x, y, z])).unwrap();
+        p.rebuild();
+        for _ in 0..32 {
+            p.step_input(0., 0., 100., LOWER);
+        }
+        assert!(p.eye()[0] < (x + 1) as f32);
+        let before = p.eye()[0];
+        for _ in 0..64 {
+            p.step_input(0., 0., 100., CRAWL | RISE | LOWER | SPRINT);
+        }
+        assert_eq!(p.eye()[0], before + 1.);
+        assert!(p.eye()[1] < (y + 1) as f32);
+        assert_eq!(p.actor.body.size()[1], 614);
+        let mut q = Play::new(42, true);
+        p.dirty.insert((p.instance.clone(), p.home));
+        for key in p.take_regions() {
+            assert!(q.restore_region(&key, &p.region(&key).unwrap()));
+        }
+        let mut invalid: serde_json::Value = serde_json::from_str(&p.player()).unwrap();
+        invalid["crouched"] = true.into();
+        assert!(!q.restore_player(&invalid.to_string()));
+        assert!(q.restore_player(&p.player()));
+        assert_eq!(q.eye(), p.eye());
+        for flags in [LOWER, 0, RISE, FLIGHT | RISE] {
+            q.step_input(0., 0., 0., flags);
+            assert!(!q.flying());
+            assert_eq!(q.current_posture(), Posture::Crawl);
+            assert_eq!(q.eye(), p.eye());
+        }
+        for _ in 0..110 {
+            q.step_input(0., 0., 100., 0);
+            assert!(q.space().overlaps(q.actor.body).unwrap().is_empty());
+        }
+        assert!(q.eye()[0] > (x + 3) as f32);
+        assert_eq!(q.current_posture(), Posture::Stand);
+    }
+
+    #[test]
+    fn crawl_dimensions_and_speed_are_root_pack_settings() {
+        let mut selection = ecology::tests::selection();
+        let mut open = |height: i32, speed: i32| {
+            let package = &mut selection["packages"][0];
+            let mut game: serde_json::Value =
+                serde_json::from_str(package["game"].as_str().unwrap()).unwrap();
+            game["actor"]["crawlHeight"] = height.into();
+            game["actor"]["crawlSpeed"] = speed.into();
+            package["game"] = game.to_string().into();
+            Play::open(42, false, &selection.to_string())
+        };
+        assert!(open(1025, 10).is_none());
+        assert!(open(700, 33).is_none());
+        let mut p = open(700, 10).unwrap();
+        let start = p.eye();
+        p.step_input(0., 0., 100., CRAWL);
+        assert_eq!(p.actor.body.size()[1], 700);
+        assert_eq!((p.eye()[0] - start[0]) * UNIT as f32, 10.);
+        assert!(p.eye()[1] < start[1]);
     }
 
     #[test]

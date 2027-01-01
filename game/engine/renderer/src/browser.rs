@@ -70,6 +70,8 @@ pub struct Scene {
     terrain: Option<(Buffer, u32)>,
     day: f32,
     horizon: [f32; 2],
+    perspective: u8,
+    avatar: Option<crate::avatar::Model>,
 }
 
 #[wasm_bindgen]
@@ -172,6 +174,8 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
         terrain: None,
         day: 1.,
         horizon: [0.; 2],
+        perspective: 0,
+        avatar: None,
     })
 }
 
@@ -411,6 +415,29 @@ impl Scene {
             self.path = path;
         }
     }
+    pub fn avatar(&mut self, faces: &[f32], rgba: &[u8]) -> Result<(), JsValue> {
+        if self.play_tiles.is_none() || faces.len() != 36 * 12 || rgba.len() != 64 * 64 * 4 {
+            return Err("cv:mesh".into());
+        }
+        self.avatar = Some(crate::avatar::Model::new(
+            &self.device,
+            &self.queue,
+            self.config.format,
+            &self.camera,
+            faces,
+            rgba,
+        ));
+        Ok(())
+    }
+    pub fn perspective(&mut self, view: u8) {
+        self.perspective = view % 3;
+    }
+    pub fn emote(&mut self, index: u8) {
+        if let Some(model) = &mut self.avatar {
+            model.emote(index);
+        }
+    }
+
     pub fn first_person(
         &mut self,
         width: u32,
@@ -423,6 +450,26 @@ impl Scene {
         let &[x, y, z] = world.eye().as_slice() else {
             return Err("cv:scene".into());
         };
+        let mut pose = craftverse_engine::mesh::Pose {
+            origin: [x, y, z],
+            yaw,
+            pitch,
+            fov_y: 70f32.to_radians(),
+            aspect: width as f32 / height as f32,
+            near: 0.04,
+            far: 4096.,
+        };
+        if let Some(model) = &mut self.avatar {
+            let avatar = if self.perspective == 0 {
+                None
+            } else {
+                world.third_person(&mut pose, self.perspective == 2)
+            };
+            model.update(&self.queue, avatar, yaw, pitch);
+        }
+        let [x, y, z] = pose.origin;
+        let yaw = pose.yaw;
+        let pitch = pose.pitch;
         let sky = world.atmosphere();
         let cloud_delta = world.cloud_height().map_or(0., |h| h as f32 - y);
         let (sunlight, _) = self.sunlight.as_ref().ok_or("cv:scene")?;
@@ -457,15 +504,6 @@ impl Scene {
         };
         self.queue
             .write_buffer(&self.camera, 48, bytemuck::cast_slice(&highlight));
-        let pose = craftverse_engine::mesh::Pose {
-            origin: [x, y, z],
-            yaw,
-            pitch,
-            fov_y: 70f32.to_radians(),
-            aspect: width as f32 / height as f32,
-            near: 0.04,
-            far: 4096.,
-        };
         world.probe(self.path);
         let frame = world.frame(pose, height);
         self.parts.retain(|&k, (buffer, ..)| {
@@ -738,6 +776,9 @@ impl Scene {
                             pass.draw(start..start + *vertices, 0..*count);
                         }
                     }
+                }
+                if let Some(model) = &self.avatar {
+                    model.draw(&mut pass);
                 }
             } else {
                 pass.set_pipeline(&self.sky);

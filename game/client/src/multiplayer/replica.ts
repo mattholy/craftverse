@@ -245,6 +245,7 @@ export class Replica {
         jump: keys.has(settings.jump),
         sprint: held(keys, settings.sprint),
         crouch: held(keys, settings.crouch),
+        crawl: held(keys, settings.crawl),
       }),
     )
   }

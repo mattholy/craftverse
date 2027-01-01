@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openPause, start, openWorldList, selectWorld } from './play-helpers.js'
+import { dualSense, openPause, start, openWorldList, selectWorld } from './play-helpers.js'
 
 test.use({
   launchOptions: {
@@ -128,51 +128,87 @@ test('creative drag fills stacks, previews overflow and leaves survival transfer
   await expect(hand).toBeVisible()
 })
 
-test('standard controller alone opens, transfers, splits, crafts and resumes', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'getGamepads', {
-      value: () => [
-        {
-          connected: true,
-          index: 0,
-          id: 'DualSense Wireless Controller',
-          mapping: 'standard',
-          axes: [0, 0, 0, 0],
-          buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: globalThis.padKey === i })),
-        },
-      ],
-    })
-  })
-  const press = (...keys) =>
-    page.evaluate(async (keys) => {
-      const frame = () =>
-        new Promise((r) =>
-          globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(r)),
-        )
-      for (const key of keys) {
-        globalThis.padKey = key
-        await frame()
-        globalThis.padKey = -1
-        await frame()
-      }
-    }, keys)
-  await start(page)
+test('standard controller opens crafting and personal inventory separately in survival', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const press = await dualSense(page)
+  await page.goto('./')
+  await openWorldList(page)
+  await page.getByText('新建世界').click()
+  await page.getByLabel('种子').fill('42')
+  await page.getByLabel('模式').selectOption('survival')
+  await page.getByText('创建', { exact: true }).click()
+  const session = page.locator('.session')
+  await expect(session).toHaveAttribute('data-stage', 'playing', { timeout: 15000 })
   await press(-1, 2)
+  await expect(page.locator('.inventory')).toBeVisible()
+  const choices = (await page.locator('.survival-sheet').count())
+    ? page.locator('.recipe-book .results button')
+    : page.locator('.grid .cell')
+  await expect(choices.first()).toBeFocused()
+  await press(15)
+  await expect(choices.nth(1)).toBeFocused()
+  await press(1, 3)
+  await expect(page.locator('.backpack .cell').first()).toBeFocused()
+  await expect(page.locator('.recipe-book')).toHaveCount(0)
+  await press(1)
+  await expect(session).toHaveAttribute('data-paused', 'false')
+  // Collect one block with R2, then drop it from the selected slot.
+  const count = page.locator('.hands [aria-current=true] b')
+  await page.evaluate(() => {
+    globalThis.padKey = 7
+  })
+  await expect(count).toHaveText('1', { timeout: 30000 })
+  await press(-1, 13)
+  await expect(count).toHaveCount(0)
+})
+
+test('standard controller alone opens, transfers, splits, crafts and resumes', async ({ page }) => {
+  test.setTimeout(120000)
+  const press = await dualSense(page)
+  await start(page)
+  await press(-1, 1)
+  await expect(page.locator('.session')).toHaveAttribute('data-paused', 'false')
+  await press(2)
+  const catalog = page.locator('.creative-browser')
+  const choices = catalog.locator('[data-choice]')
   await expect(page.locator('.bag-hints kbd[data-key="×"]')).toBeVisible()
-  await expect(page.locator('.personal-tab')).toBeFocused()
-  await press(0)
-  const first = page.locator('.backpack .cell').first()
+  await expect(choices.first()).toBeFocused()
+  await press(15, 13)
+  await expect(choices.nth(10)).toBeFocused()
+  await press('up', 'left')
+  await expect(choices.first()).toBeFocused()
+  await press(13, 13, 13, 13, 13)
+  await expect(catalog.getByRole('slider')).toHaveValue('1')
+  await expect(choices.nth(36)).toBeFocused()
+  await press(5)
+  await expect(catalog.locator('.tab').nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await press(4, 7, 0)
+  await expect(catalog.locator('[data-bar="1"]')).toHaveAccessibleName('橡木原木')
+  await press(1, 3)
+  const cells = page.locator('.backpack .cell')
+  const first = cells.first()
   await expect(first).toBeFocused()
   await expect(page.locator('.inventory .key-guide kbd')).toHaveText(['×', '□', '△', '○'])
   await press(15, 3)
-  await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/石头 × 8/)
-  await press(14, 2, 13, 13, 13, 13)
+  await expect(cells.nth(9)).toHaveAccessibleName(/石头 × 8/)
+  await expect(cells.nth(1)).toBeFocused()
+  await press(13)
+  await expect(cells.nth(10)).toBeFocused()
+  await press(12, 14, 0)
+  await expect(first).toBeFocused()
+  await expect(page.locator('.inventory .notice')).toContainText('云杉原木 × 12')
+  await press(0, 2)
+  await expect(first).toHaveAccessibleName(/云杉原木 × 6/)
+  // In the compact inventory the crafting grid sits above the backpack.
+  await press(15, 15, 15, 15, 12, 12)
   await expect(page.locator('.grid .cell').first()).toBeFocused()
-  await press(2, 13, 13)
+  await press(2, 15, 15)
   await expect(page.locator('.craft')).toBeFocused()
   await press(0)
   await expect(first).toHaveAccessibleName(/云杉原木 × 6/)
-  await expect(page.locator('.backpack .cell').nth(1)).toHaveAccessibleName(/木板 × 4/)
+  await expect(cells.nth(1)).toHaveAccessibleName(/木板 × 4/)
   await press(1)
   await expect(page.locator('.key-guide kbd[data-key="R2"]')).toBeVisible()
   await expect(page.locator('.session')).toHaveAttribute('data-paused', 'false')

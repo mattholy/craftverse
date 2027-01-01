@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { t } from './i18n'
+import { moveInventoryFocus } from './inventoryFocus'
 import type { UiHost } from './ui/host'
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [id: number, slot: number]
   bag: [item?: string]
+  select: [slot: number]
 }>()
 const root = ref<HTMLElement>()
 const search = ref<HTMLInputElement>()
@@ -87,9 +89,13 @@ function open(index: number) {
   query.value = ''
   row.value = 0
   if (index === 6) nextTick(() => search.value?.focus())
+  else if (props.usingPad) focusChoice(0)
 }
 function scroll(by: number) {
   row.value = Math.min(limit.value, Math.max(0, row.value + by))
+}
+function focusChoice(index: number) {
+  nextTick(() => root.value?.querySelectorAll<HTMLElement>('[data-choice]')[index]?.focus())
 }
 function pick(id: number, event: MouseEvent) {
   if (event.shiftKey || event.button === 1) emit('bag', props.palette[id])
@@ -97,9 +103,26 @@ function pick(id: number, event: MouseEvent) {
   else cursor.value = cursor.value === id ? undefined : id
 }
 function swap(i: number) {
+  if (props.usingPad) {
+    emit('select', i)
+    focusChoice(0)
+    return
+  }
   const old = props.hotbar[i]!
   emit('choose', cursor.value ?? -1, i)
   cursor.value = old >= 0 ? old : undefined
+}
+function shoulder(e: Event) {
+  const button = (e as CustomEvent<number>).detail
+  const step = button === 4 || button === 6 ? -1 : 1
+  if (button === 6 || button === 7) {
+    const count = props.hotbar.length
+    emit('select', (props.active + step + count) % count)
+  } else {
+    // The final, personal tab opens via confirm and has no items to browse.
+    const count = tabs.length - 1
+    open(tabs[(tabs.indexOf(current.value) + step + count) % count]!.index)
+  }
 }
 function key(e: KeyboardEvent) {
   if (!root.value || e.defaultPrevented || (e.repeat && e.code.startsWith('Digit'))) return
@@ -108,7 +131,12 @@ function key(e: KeyboardEvent) {
     (e.target as HTMLElement)
   const choice = button.dataset?.choice
   const slot = button.dataset?.bar
-  if (e.target === search.value && (choice === undefined || !/^Digit[1-9]$/.test(e.code))) return
+  if (
+    e.target === search.value &&
+    e.isTrusted &&
+    (choice === undefined || !/^Digit[1-9]$/.test(e.code))
+  )
+    return
   if (/^Digit[1-9]$/.test(e.code) && choice !== undefined) {
     emit('choose', Number(choice), Number(e.code.slice(-1)) - 1)
   } else if (e.code === 'KeyQ' && (slot !== undefined || cursor.value !== undefined)) {
@@ -116,25 +144,22 @@ function key(e: KeyboardEvent) {
     else emit('choose', -1, Number(slot))
   } else if (e.code === 'PageDown' || e.code === 'PageUp') {
     scroll(e.code === 'PageDown' ? 5 : -5)
-  } else if (e.code.startsWith('Arrow') && !(e.target instanceof HTMLInputElement)) {
-    const buttons = Array.from(root.value.querySelectorAll('button'))
-    const index = buttons.indexOf(e.target as HTMLButtonElement)
-    if (index < 0) {
-      root.value.querySelector<HTMLElement>('[data-choice]')?.focus()
-      e.preventDefault()
-      return
-    }
-    const step = e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1
-    const vertical = e.code === 'ArrowDown' || e.code === 'ArrowUp'
-    const start = buttons[index]?.getBoundingClientRect()
-    for (let i = 1; i <= buttons.length; i++) {
-      const next = buttons[(index + step * i + buttons.length) % buttons.length]!
-      if (!vertical || next.getBoundingClientRect().top !== start?.top) {
-        next.focus()
-        break
-      }
+  } else if (e.code.startsWith('Arrow')) {
+    const focused = e.target as HTMLElement
+    if (!root.value.contains(focused)) focusChoice(0)
+    else {
+      const index = Array.from(root.value.querySelectorAll<HTMLElement>('[data-choice]')).indexOf(
+        focused,
+      )
+      const down = e.code === 'ArrowDown' && index >= 36 && row.value < limit.value
+      const up = e.code === 'ArrowUp' && index >= 0 && index < 9 && row.value > 0
+      if (down || up) {
+        scroll(down ? 1 : -1)
+        focusChoice(Math.min(index, visible.value.length - 1))
+      } else moveInventoryFocus(root.value, focused, e.code)
     }
   } else return
+  e.stopPropagation()
   e.preventDefault()
 }
 function track(e: MouseEvent) {
@@ -142,9 +167,7 @@ function track(e: MouseEvent) {
 }
 onMounted(() => {
   // Leave the title clear until a pointer or navigation key targets a slot.
-  nextTick(() => {
-    if (props.usingPad) root.value?.querySelector<HTMLElement>('.personal-tab')?.focus()
-  })
+  if (props.usingPad) focusChoice(0)
   window.addEventListener('keydown', key)
   window.addEventListener('mousemove', track)
 })
@@ -156,6 +179,9 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="inventory creative-browser"
+    :class="{ 'pad-input': usingPad }"
+    @keydown="key"
+    @cv-catalog="shoulder"
     ref="root"
     @wheel.prevent.stop="scroll(Math.sign($event.deltaY))"
     @dragstart.prevent
@@ -210,6 +236,7 @@ onBeforeUnmount(() => {
           :key="i"
           class="cell"
           :data-bar="i"
+          :aria-pressed="i === active"
           :aria-label="label(id)"
           :data-tip="label(id)"
           @click="swap(i)"
@@ -293,6 +320,10 @@ onBeforeUnmount(() => {
 .bottom-tab i {
   bottom: 9px;
 }
+.creative-browser.pad-input [data-bar][aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #493907;
+}
+.creative-browser.pad-input button.cell:focus,
 .creative-browser button.cell:focus-visible {
   outline: 1px solid white;
   outline-offset: -2px;
@@ -366,6 +397,7 @@ h3 {
   z-index: 100;
   transform: translate(-50%, -50%) scale(2);
 }
+.pad-input button[data-tip]:focus:before,
 button[data-tip]:is(:hover, :focus-visible):before {
   content: attr(data-tip);
   position: absolute;

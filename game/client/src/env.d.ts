@@ -100,6 +100,9 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export interface Scene {
+    avatar(faces: Float32Array, rgba: Uint8Array): void
+    perspective(view: number): void
+    emote(index: number): void
     probe(path: number): void
     play_sky(rgba: Uint8Array): boolean
     play_tiles(host: Play, ids: string, rgba: Uint8Array): number

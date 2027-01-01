@@ -9,6 +9,7 @@ const props = defineProps<{
   settings: Settings
   menu?: boolean
   inventory?: boolean
+  catalog?: boolean
   pad?: boolean
   guest?: boolean
   locked?: boolean
@@ -22,6 +23,15 @@ const rows = computed(() => {
   const add = (action: string, ...keys: string[]) => hints.push({ action, keys })
   const names = padNames.value
   const confirm = names[s.confirm]!
+  if (props.catalog) {
+    add(t('guide.navigate'), 'dpad')
+    add(t('guide.tab'), names[4]!, names[5]!)
+    add(t('guide.slot'), names[6]!, names[7]!)
+    add(t('guide.confirm'), confirm)
+    add(t('guide.stack'), names[3]!)
+    add(t('guide.back'), names[1 - s.confirm]!)
+    return hints
+  }
   if (props.inventory) {
     add(t('guide.navigate'), 'dpad')
     add(t('guide.pickPlace'), confirm)
@@ -43,7 +53,9 @@ const rows = computed(() => {
   if (!flying) add(t('guide.sprint'), pad ? padName('sprint') : keyName(s.sprint))
   add(t(flying ? 'guide.descend' : 'guide.crouch'), pad ? padName('crouch') : keyName(s.crouch))
   add(t(flying ? 'guide.ascend' : 'guide.jump'), pad ? padName('jump') : keyName(s.jump))
-  if (creative) add(t('guide.flight'), pad ? padName('flight') : keyName(s.jump) + ' ×2')
+  if (!flying && (!pad || s.padBindings.crawl >= 0))
+    add(t('guide.crawl'), pad ? padName('crawl') : keyName(s.crawl))
+  if (creative) add(t('guide.doubleJump'), pad ? padName('jump') : keyName(s.jump))
   if (!guest) {
     const [dig, place] = pad
       ? [padName('dig'), padName('place')]
@@ -53,6 +65,11 @@ const rows = computed(() => {
     add(t('guide.dig'), dig!)
     add(t('guide.place'), place!)
     add(t('guide.bag'), pad ? padName('inventory') : keyName(s.inventory))
+    if (pad) {
+      add(t('guide.craft'), padName('craft'))
+      for (const action of ['perspective', 'drop', 'emote', 'chat'] as const)
+        if (s.padBindings[action] >= 0) add(t(`padActions.${action}`), padName(action))
+    }
   }
   add(t('guide.menu'), pad ? names[9]! : 'Esc')
   return hints
@@ -115,6 +132,10 @@ const rows = computed(() => {
     font-size: 11px;
     gap: 1px;
   }
+}
+.key-guide.pad:not(.menu) {
+  flex-wrap: wrap-reverse;
+  max-height: 76vh;
 }
 @media (max-height: 485px) {
   .key-guide:not(.menu, .guest) {
