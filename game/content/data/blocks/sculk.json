@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sculk",
+  "id": "craftverse:block:sculk",
   "name": "幽匿块",
   "definition": {
     "model": "cube",

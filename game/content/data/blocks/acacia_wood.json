@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_wood",
+  "id": "craftverse:block:acacia_wood",
   "name": "金合欢木",
   "definition": {
     "model": "cube",

@@ -4,7 +4,15 @@ test('absolute poses survive gaps and reordering without using client coordinate
   const game = new Replica()
   const pose = (tick: number) =>
     game.motion(
-      JSON.stringify({ tick, yaw: 1, pitch: 0, eye: [tick, 2, 3], peers: [], target: [] }),
+      JSON.stringify({
+        scope: 'example:world:a',
+        tick,
+        yaw: 1,
+        pitch: 0,
+        eye: [tick, 2, 3],
+        peers: [],
+        target: [],
+      }),
     )
   pose(2)
   pose(9)
@@ -30,15 +38,15 @@ test('delta gap waits for a full baseline; late scope cannot replace it', () => 
     )
   const patch = (scope: string, base: number, revision: number, tick: number) =>
     g.bulk(JSON.stringify({ scope, tick, revision, base, edits: [[0, 1, 2, revision]] }))
-  pose('a', 1)
-  patch('a', 0, 1, 1)
-  patch('a', 2, 3, 4)
+  pose('example:world:a', 1)
+  patch('example:world:a', 0, 1, 1)
+  patch('example:world:a', 2, 3, 4)
   expect(g.revision).toBe(1)
-  patch('a', 0, 9, 9)
+  patch('example:world:a', 0, 9, 9)
   expect(g.revision).toBe(9)
-  pose('b', 10)
-  patch('b', 0, 10, 10)
-  patch('a', 0, 11, 11)
+  pose('example:world:b', 10)
+  patch('example:world:b', 0, 10, 10)
+  patch('example:world:a', 0, 11, 11)
   expect(g.tiles.value.get('0,1,2')).toEqual([0, 1, 2, 10])
 })
 test('input round trip, late duplicates, gaps and recovery', () => {
@@ -47,7 +55,7 @@ test('input round trip, late duplicates, gaps and recovery', () => {
   const pose = (tick: number, time: number, ack: number) =>
     game.motion(
       JSON.stringify({
-        scope: 'a',
+        scope: 'example:world:a',
         tick,
         ack,
         yaw: 0,
@@ -78,7 +86,7 @@ test('early receipt never lets a second edit reuse the previous serial', () => {
   const motion = (tick: number, last: number) =>
     game.motion(
       JSON.stringify({
-        scope: 'a',
+        scope: 'example:world:a',
         tick,
         last,
         eye: [0, 0, 0],
@@ -101,4 +109,48 @@ test('early receipt never lets a second edit reuse the previous serial', () => {
   expect(game.pending.value).toBe(true)
   game.result('ok')
   expect(game.pending.value).toBe(false)
+})
+
+test('rejects wrong content types before publishing a world or inventory', () => {
+  const g = new Replica()
+  const pose = (scope: string) =>
+    g.motion(
+      JSON.stringify({
+        scope,
+        tick: 1,
+        eye: [0, 0, 0],
+        yaw: 0,
+        pitch: 0,
+        peers: [],
+        target: [],
+      }),
+    )
+  pose('aerie:dimension:reef')
+  expect(g.pose.value).toBeUndefined()
+  const scope = 'aerie:world:reef'
+  pose(scope)
+  const patch = {
+    scope,
+    revision: 1,
+    base: 0,
+    tick: 1,
+    edits: [],
+    block: 'aerie:item:reef',
+    travel: [scope],
+    bag: [{ item: 'aerie:item:reef', count: 2 }],
+  }
+  for (const bad of [
+    { block: 'aerie:block:reef' },
+    { travel: ['aerie:reef'] },
+    { bag: [{ item: 'aerie:block:reef', count: 2 }] },
+  ]) {
+    g.bulk(JSON.stringify({ ...patch, ...bad }))
+    expect(g.revision).toBe(0)
+    expect(g.bag.value).toEqual([])
+  }
+  g.bulk(JSON.stringify(patch))
+  expect(g.revision).toBe(1)
+  expect(g.travel.value).toEqual([scope])
+  expect(g.block).toBe(patch.block)
+  expect(g.bag.value).toEqual(patch.bag)
 })

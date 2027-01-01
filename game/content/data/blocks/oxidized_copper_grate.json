@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_copper_grate",
+  "id": "craftverse:block:oxidized_copper_grate",
   "name": "氧化的铜格栅",
   "definition": {
     "model": "cube",

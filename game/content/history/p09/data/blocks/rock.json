@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:rock",
+  "id": "craftverse:block:rock",
   "name": "岩石",
   "definition": {
     "model": "cube",

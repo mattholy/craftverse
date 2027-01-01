@@ -234,7 +234,7 @@ impl Play {
         for biome in recipe["biomes"].as_array_mut().unwrap() {
             assert!(biome["paint"]["structure"].is_null());
             if biome["habitat"] == "Land" {
-                biome["paint"]["structure"] = json!("craftverse:vault");
+                biome["paint"]["structure"] = json!("craftverse:structure:vault");
             }
         }
         let worldgen = recipe.to_string();

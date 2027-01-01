@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bee_nest",
+  "id": "craftverse:block:bee_nest",
   "name": "蜂巢",
   "definition": {
     "model": "cube",

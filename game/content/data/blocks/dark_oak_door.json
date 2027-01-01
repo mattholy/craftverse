@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_door",
+  "id": "craftverse:block:dark_oak_door",
   "name": "深色橡木门",
   "definition": {
     "model": "elements",

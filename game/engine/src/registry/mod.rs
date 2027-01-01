@@ -17,9 +17,11 @@ impl TryFrom<String> for StableId {
     type Error = String;
 
     fn try_from(value: String) -> Result<Self, String> {
-        if value
-            .split_once(':')
-            .is_some_and(|(ns, name)| valid_name(ns) && valid_name(name))
+        let mut parts = value.split(':');
+        if parts.next().is_some_and(valid_name)
+            && parts.next().is_some_and(|kind| Self::KINDS.contains(&kind))
+            && parts.next().is_some_and(valid_name)
+            && parts.next().is_none()
         {
             Ok(Self(value))
         } else {
@@ -29,6 +31,62 @@ impl TryFrom<String> for StableId {
 }
 
 impl StableId {
+    /// Content namespaces shared by package data, the live host and saves.
+    /// A reserved kind does not grant a package an implementation or capability.
+    pub const KINDS: &[&str] = &[
+        "world",
+        "item",
+        "block",
+        "entity",
+        "structure",
+        "structure_segment",
+        "particle",
+        "dimension",
+        "template",
+        "biome",
+        "vegetation",
+        "resource",
+        "save",
+        "tag",
+        "recipe",
+        "station",
+        "process",
+        "start",
+        "tool_kind",
+        "loot_table",
+        "attribute",
+        "effect",
+        "setting",
+        "panel",
+        "action",
+        "sound",
+        "hint",
+    ];
+
+    pub fn new(package: &str, kind: &str, name: &str) -> Result<Self, String> {
+        Self::try_from(format!("{package}:{kind}:{name}"))
+    }
+
+    pub fn package(&self) -> &str {
+        self.0.split_once(':').unwrap().0
+    }
+
+    pub fn kind(&self) -> &str {
+        self.0.split(':').nth(1).unwrap()
+    }
+
+    pub fn name(&self) -> &str {
+        self.0.rsplit_once(':').unwrap().1
+    }
+
+    pub fn require(self, expected: &str) -> Result<Self, String> {
+        if self.kind() == expected {
+            Ok(self)
+        } else {
+            Err(format!("expected {expected} ID, got {}", self.as_str()))
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -144,9 +202,11 @@ impl Registry {
                     block.id.as_str()
                 )));
             }
-            let (namespace, local) = block.id.as_str().split_once(':').unwrap();
             let basename = file.path.rsplit(['/', '\\']).next().unwrap();
-            if namespace != pack.id || basename.strip_suffix(".json") != Some(local) {
+            if block.id.package() != pack.id
+                || block.id.kind() != "block"
+                || basename.strip_suffix(".json") != Some(block.id.name())
+            {
                 return Err(error(&format!(
                     "{} does not match package {} and file name",
                     block.id.as_str(),
@@ -166,7 +226,7 @@ mod definition;
 pub use definition::{BlockDefinition, MaterialQueue, Model, Properties, ResolvedBlock, StateRef};
 
 mod palette;
-pub use palette::{Palette, RuntimeId, Slot};
+pub use palette::{Palette, PaletteError, RuntimeId, Slot};
 
 mod state;
 pub use state::{BlockState, Brightness, Facing};

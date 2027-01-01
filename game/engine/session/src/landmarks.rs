@@ -44,7 +44,13 @@ impl Game {
                         .all(|id| catalog.biome(id.as_str()).is_some())
             })
     }
-    pub fn references(&self) -> impl Iterator<Item = &StableId> {
+    pub fn grove_biomes(&self) -> impl Iterator<Item = &StableId> {
+        self.landmarks
+            .iter()
+            .filter_map(|r| r.cluster.as_ref())
+            .flat_map(|c| &c.biomes)
+    }
+    pub fn block_references(&self) -> impl Iterator<Item = &StableId> {
         let l = &self.layers;
         [&l.top, &l.base, &l.fill, &l.liquid]
             .into_iter()
@@ -64,7 +70,7 @@ impl Game {
     pub fn validate_materials(&self, initial: &BTreeMap<StableId, usize>) -> bool {
         let l = &self.layers;
         (0..=64).contains(&l.fill_depth)
-            && self.references().all(|id| initial.contains_key(id))
+            && self.block_references().all(|id| initial.contains_key(id))
             && self.landmarks.len() <= 128
             && self.landmarks.iter().all(|r| {
                 let selector = match (r.chunk, r.scatter, &r.cluster) {
@@ -291,7 +297,7 @@ mod tests {
                 let sample = d.surface(x * SIDE + 8, z * SIDE + 8).unwrap();
                 if !sample
                     .biome
-                    .is_some_and(|b| b.id.as_str() == "craftverse:grassland")
+                    .is_some_and(|b| b.id.as_str() == "craftverse:biome:grassland")
                 {
                     continue;
                 }
@@ -365,15 +371,15 @@ mod tests {
             ("variants", json!([[]])),
             (
                 "cluster",
-                json!({"scale":0,"salt":1,"attempts":1,"ground":"shoal:crust"}),
+                json!({"scale":0,"salt":1,"attempts":1,"ground":"shoal:block:crust"}),
             ),
             (
                 "cluster",
-                json!({"scale":32,"salt":1,"attempts":9,"ground":"shoal:crust"}),
+                json!({"scale":32,"salt":1,"attempts":9,"ground":"shoal:block:crust"}),
             ),
             (
                 "cluster",
-                json!({"scale":32,"salt":1,"attempts":1,"ground":"shoal:absent"}),
+                json!({"scale":32,"salt":1,"attempts":1,"ground":"shoal:block:absent"}),
             ),
         ] {
             root["landmarks"][0] = valid.clone();

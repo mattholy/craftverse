@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:calcite_stairs",
+  "id": "craftverse:block:calcite_stairs",
   "name": "方解石楼梯",
   "definition": {
     "model": "stairs",

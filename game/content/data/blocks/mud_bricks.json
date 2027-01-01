@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mud_bricks",
+  "id": "craftverse:block:mud_bricks",
   "name": "泥砖",
   "definition": {
     "model": "cube",

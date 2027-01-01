@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_hanging_sign",
+  "id": "craftverse:block:mangrove_hanging_sign",
   "name": "悬挂式红树木告示牌",
   "definition": {
     "model": "elements",

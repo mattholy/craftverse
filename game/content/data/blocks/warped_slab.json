@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_slab",
+  "id": "craftverse:block:warped_slab",
   "name": "诡异木台阶",
   "definition": {
     "model": "slab",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_fence_gate",
+  "id": "craftverse:block:jungle_fence_gate",
   "name": "丛林木栅栏门",
   "definition": {
     "model": "gate",

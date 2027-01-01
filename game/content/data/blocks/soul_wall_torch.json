@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:soul_wall_torch",
+  "id": "craftverse:block:soul_wall_torch",
   "name": "墙上的灵魂火把",
   "definition": {
     "model": "elements",

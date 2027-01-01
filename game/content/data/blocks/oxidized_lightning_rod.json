@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_lightning_rod",
+  "id": "craftverse:block:oxidized_lightning_rod",
   "name": "氧化的避雷针",
   "definition": {
     "model": "cube",

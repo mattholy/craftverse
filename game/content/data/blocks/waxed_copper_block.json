@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_copper_block",
+  "id": "craftverse:block:waxed_copper_block",
   "name": "涂蜡的铜块",
   "definition": {
     "model": "cube",

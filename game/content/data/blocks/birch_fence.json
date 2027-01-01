@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_fence",
+  "id": "craftverse:block:birch_fence",
   "name": "白桦木栅栏",
   "definition": {
     "model": "fence",

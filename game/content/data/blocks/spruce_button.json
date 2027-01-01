@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_button",
+  "id": "craftverse:block:spruce_button",
   "name": "云杉木按钮",
   "definition": {
     "model": "elements",

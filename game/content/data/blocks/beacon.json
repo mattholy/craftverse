@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:beacon",
+  "id": "craftverse:block:beacon",
   "name": "信标",
   "definition": {
     "model": "cube",

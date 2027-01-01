@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_gray_terracotta",
+  "id": "craftverse:block:light_gray_terracotta",
   "name": "淡灰色陶瓦",
   "definition": {
     "model": "cube",

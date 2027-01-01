@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:farmland",
+  "id": "craftverse:block:farmland",
   "name": "耕地",
   "definition": {
     "model": "elements",

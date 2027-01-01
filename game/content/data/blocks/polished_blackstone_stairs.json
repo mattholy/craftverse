@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:polished_blackstone_stairs",
+  "id": "craftverse:block:polished_blackstone_stairs",
   "name": "磨制黑石楼梯",
   "definition": {
     "model": "stairs",

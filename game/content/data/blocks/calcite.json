@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:calcite",
+  "id": "craftverse:block:calcite",
   "name": "方解石",
   "definition": {
     "model": "cube",

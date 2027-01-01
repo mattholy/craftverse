@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_oak_sapling",
+  "id": "craftverse:block:potted_oak_sapling",
   "name": "橡树树苗盆栽",
   "definition": {
     "model": "elements",

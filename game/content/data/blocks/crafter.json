@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:crafter",
+  "id": "craftverse:block:crafter",
   "name": "合成器",
   "definition": {
     "model": "cube",

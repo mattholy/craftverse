@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cake",
+  "id": "craftverse:block:cake",
   "name": "蛋糕",
   "definition": {
     "model": "elements",

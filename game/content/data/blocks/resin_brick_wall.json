@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:resin_brick_wall",
+  "id": "craftverse:block:resin_brick_wall",
   "name": "树脂砖墙",
   "definition": {
     "model": "wall",

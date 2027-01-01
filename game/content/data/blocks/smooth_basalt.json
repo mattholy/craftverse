@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_basalt",
+  "id": "craftverse:block:smooth_basalt",
   "name": "平滑玄武岩",
   "definition": {
     "model": "cube",

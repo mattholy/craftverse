@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:end_stone_brick_slab",
+  "id": "craftverse:block:end_stone_brick_slab",
   "name": "末地石砖台阶",
   "definition": {
     "model": "slab",

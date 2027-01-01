@@ -173,12 +173,15 @@ mod tests {
             {
                 device(&mut p, [x + i as i64, y + 6, z], id);
             }
-            let (feed, product) = if chest.as_str() == "shoal:crate" {
-                (vec!["shoal:salt", "shoal:salt"], "shoal:salt_brick")
+            let (feed, product) = if chest.as_str() == "shoal:block:crate" {
+                (
+                    vec!["shoal:item:salt", "shoal:item:salt"],
+                    "shoal:item:salt_brick",
+                )
             } else {
                 (
-                    vec!["craftverse:dirt", "craftverse:spruce_log"],
-                    "craftverse:bricks",
+                    vec!["craftverse:item:dirt", "craftverse:item:spruce_log"],
+                    "craftverse:item:bricks",
                 )
             };
             let t = p.sim.cycles.get_mut(&p.instance).unwrap();

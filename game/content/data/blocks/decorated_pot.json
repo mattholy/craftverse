@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:decorated_pot",
+  "id": "craftverse:block:decorated_pot",
   "name": "饰纹陶罐",
   "definition": {
     "model": "cube",

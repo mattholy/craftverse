@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_wart_block",
+  "id": "craftverse:block:warped_wart_block",
   "name": "诡异疣块",
   "definition": {
     "model": "cube",

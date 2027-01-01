@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:netherrack",
+  "id": "craftverse:block:netherrack",
   "name": "下界岩",
   "definition": {
     "model": "cube",

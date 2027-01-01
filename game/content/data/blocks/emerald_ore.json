@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:emerald_ore",
+  "id": "craftverse:block:emerald_ore",
   "name": "绿宝石矿石",
   "definition": {
     "model": "cube",

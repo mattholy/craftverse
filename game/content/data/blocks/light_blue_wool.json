@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_blue_wool",
+  "id": "craftverse:block:light_blue_wool",
   "name": "淡蓝色羊毛",
   "definition": {
     "model": "cube",

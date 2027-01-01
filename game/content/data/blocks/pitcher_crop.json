@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pitcher_crop",
+  "id": "craftverse:block:pitcher_crop",
   "name": "瓶子草植株",
   "definition": {
     "model": "cross",

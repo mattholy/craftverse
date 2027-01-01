@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:zombie_head",
+  "id": "craftverse:block:zombie_head",
   "name": "僵尸的头",
   "definition": {
     "model": "elements",

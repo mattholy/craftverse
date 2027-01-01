@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_poplar_log",
+  "id": "craftverse:block:stripped_poplar_log",
   "name": "去皮杨木原木",
   "definition": {
     "model": "cube",

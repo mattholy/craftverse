@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_planks",
+  "id": "craftverse:block:oak_planks",
   "name": "橡木木板",
   "definition": {
     "model": "cube",

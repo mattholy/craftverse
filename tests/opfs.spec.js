@@ -323,7 +323,10 @@ test('manual save restores both sides of a chunk seam, camera and custom hotbar'
     return result
   })
   expect(regions).toHaveLength(2)
-  expect(regions.map(([instance]) => instance)).toEqual(['craftverse:home', 'craftverse:home'])
+  expect(regions.map(([instance]) => instance)).toEqual([
+    'craftverse:world:overworld',
+    'craftverse:world:overworld',
+  ])
   for (const hit of hits)
     expect(regions.flatMap(([, edits]) => edits)).toContainEqual([
       hit.split(',').slice(0, 3).map(Number),
@@ -635,7 +638,7 @@ test('v12 survival keeps its workshop and pre-vitals rules after migration', asy
   const player = await localPlayer(page, saved)
   expect(player.workshop.life).toBeUndefined()
   expect(player.workshop.chest[0].durability).toBe(42)
-  expect(player.slots[7]).toBe('craftverse:slate')
+  expect(player.slots[7]).toBe('craftverse:item:slate')
   const pins = JSON.parse(readFileSync('tests/fixtures/save-packs.json'))
   expect(JSON.parse(saved.save.lock).packages.map((p) => p.digest)).toEqual([pins.P08])
   await page.reload()
@@ -692,13 +695,13 @@ test('frozen v12 workshop survives migration, OPFS reload and a second origin', 
     const restored = await header(other, name)
     expect(restored.id).toBe(world.id)
     const next = await localPlayer(other, restored)
-    expect(next.slots[7]).toBe('craftverse:slate')
+    expect(next.slots[7]).toBe('craftverse:item:slate')
     expect(next.selected).toBe(7)
     expect(JSON.parse(restored.save.lock).packages[0].digest).toMatch(/^[0-9a-f]{64}$/)
-    expect(JSON.parse(restored.save.recipe).instance).toBe('craftverse:home')
-    expect(next.workshop.kiln.slots).toEqual([{ item: 'craftverse:soil', count: 7 }, null])
+    expect(JSON.parse(restored.save.recipe).instance).toBe('craftverse:world:overworld')
+    expect(next.workshop.kiln.slots).toEqual([{ item: 'craftverse:item:soil', count: 7 }, null])
     expect(next.workshop.kiln.output).toBeNull()
-    expect(next.backpack[2]).toEqual({ item: 'craftverse:brick', count: 1 })
+    expect(next.backpack[2]).toEqual({ item: 'craftverse:item:brick', count: 1 })
     const target = await enter(other, name)
     await expect(target).toHaveAttribute('data-target', '-2037,100,-1016,-1,0,0')
     await expect(other.locator('.hotbar strong')).toHaveText('石板')
@@ -735,9 +738,9 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   const world = await header(page, 'Carry')
   const realm = probe('write', world.id, 0)
   const backpack = [
-    { item: 'craftverse:bricks', count: 33 },
+    { item: 'craftverse:item:bricks', count: 33 },
     null,
-    { item: 'craftverse:pick', count: 1, durability: 42 },
+    { item: 'craftverse:item:pick', count: 1, durability: 42 },
   ]
   await publishRealm(page, url, world, realm.toString('base64'), {
     ...(await localPlayer(page, world)),

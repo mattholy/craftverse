@@ -2,7 +2,9 @@
 
 纯数据 Mod 可在清单旁提供 `data/workshop.json`。见[独立海岸工坊](examples/salt-brick/data/workshop.json)和[依赖官方包的配方](examples/coast-addon/data/workshop.json)。目前通过宿主选择包和初始配置，玩家安装入口尚未开放。只通过方块静态检查不能证明工坊可用。
 
-文件包含 `format: 1` 和下列可省略的数组。每行的 `id` 都为本包命名空间下的稳定 ID。同类 ID 不得重复。只可显式引用本包或清单直接依赖的内容。先按依赖顺序登记，再冻结整个世界。坏定义、失效引用或歧义导致整批失败，旧世界保持不变。
+文件包含 `format: 1` 和下列可省略的数组。定义和引用都使用 `<package>:<type>:<name>`，同包内同类名称不得重复。定义归本包所有。引用只可指向本包或清单直接依赖的内容。先按依赖顺序登记，再冻结整个世界。缺失类型、类型不匹配、失效引用或歧义导致整批失败，旧世界保持不变。
+
+数组 `items`、`tags`、`recipes`、`stations`、`processes`、`starts` 的 ID 类型依次为 `item`、`tag`、`recipe`、`station`、`process`、`start`。例如背包里的 `coast:item:salt_brick` 通过 `places.id` 引用 `coast:block:salt_brick`。这两个 ID 不能互换。物品和它所放置的方块可以使用不同的名称。
 
 | 数组 | 行中除 id 外的字段 |
 | --- | --- |

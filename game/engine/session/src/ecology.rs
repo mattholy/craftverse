@@ -195,8 +195,14 @@ pub(super) mod tests {
             .unwrap();
         let height = |p: &Play| p.column_data(p.sampler().as_ref(), point.0, point.1)[0];
         let y = height(&p);
-        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:clouds"}"#), "ok");
-        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:inlet"}"#), "ok");
+        assert_eq!(
+            p.command(p.epoch(), r#"{"travel":"shoal:world:clouds"}"#),
+            "ok"
+        );
+        assert_eq!(
+            p.command(p.epoch(), r#"{"travel":"shoal:world:inlet"}"#),
+            "ok"
+        );
         assert_eq!(height(&p), y);
         assert_eq!(height(&open(&selection()).unwrap()), y);
         for (idx, bad) in [(0, json!(65)), (0, json!(1.5)), (1, json!(16))] {
@@ -249,7 +255,11 @@ pub(super) mod tests {
                     .state
                     .id
                     .as_str(),
-                if steep { "shoal:crust" } else { "dune:ripple" }
+                if steep {
+                    "shoal:block:crust"
+                } else {
+                    "dune:block:ripple"
+                }
             );
             seen[steep as usize] = true;
             if seen == [true; 2] {
@@ -263,12 +273,18 @@ pub(super) mod tests {
     fn alternate_root_can_travel_without_official_instances() {
         let mut s = selection();
         let mut p = Play::open(42, true, &s.to_string()).unwrap();
-        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:clouds"}"#), "ok");
-        assert_eq!(p.instance(), "shoal:clouds");
-        assert_eq!(p.command(p.epoch(), r#"{"travel":"shoal:inlet"}"#), "ok");
+        assert_eq!(
+            p.command(p.epoch(), r#"{"travel":"shoal:world:clouds"}"#),
+            "ok"
+        );
+        assert_eq!(p.instance(), "shoal:world:clouds");
+        assert_eq!(
+            p.command(p.epoch(), r#"{"travel":"shoal:world:inlet"}"#),
+            "ok"
+        );
         let mut game: Value =
             serde_json::from_str(s["packages"][0]["game"].as_str().unwrap()).unwrap();
-        game["travel"][1] = json!("shoal:missing");
+        game["travel"][1] = json!("shoal:world:missing");
         s["packages"][0]["game"] = json!(game.to_string());
         assert!(Play::open(42, true, &s.to_string()).is_none());
     }
@@ -281,21 +297,21 @@ pub(super) mod tests {
         let paint = &mut pack["biomes"][0]["paint"];
         paint["ore"] = Value::Null;
         paint["structure"] = Value::Null;
-        paint["strata"] = json!([["shoal:salt_brick", 2], ["dune:ripple", 3]]);
+        paint["strata"] = json!([["shoal:block:salt_brick", 2], ["dune:block:ripple", 3]]);
         s["packages"][1]["files"][path] = json!(pack.to_string());
         let p = Play::open(42, true, &s.to_string()).unwrap();
         let paint = p
             .catalog
-            .biome("dune:ridge")
+            .biome("dune:biome:ridge")
             .unwrap()
             .paint
             .as_ref()
             .unwrap();
         let expected = |y: i64| {
             if y.rem_euclid(5) < 2 {
-                "shoal:salt_brick"
+                "shoal:block:salt_brick"
             } else {
-                "dune:ripple"
+                "dune:block:ripple"
             }
         };
         for y in -11..12 {
@@ -330,7 +346,7 @@ pub(super) mod tests {
                     assert_eq!(
                         id,
                         if y == h && !exposed {
-                            "dune:ripple"
+                            "dune:block:ripple"
                         } else {
                             expected(y)
                         }
@@ -340,9 +356,9 @@ pub(super) mod tests {
         }
         assert!((1..3 * SIDE as usize).contains(&steep));
         for invalid in [
-            json!([["shoal:absent", 2]]),
-            json!([["shoal:crust", 0]]),
-            json!(vec![("shoal:crust", 1); 17]),
+            json!([["shoal:block:absent", 2]]),
+            json!([["shoal:block:crust", 0]]),
+            json!(vec![("shoal:block:crust", 1); 17]),
         ] {
             pack["biomes"][0]["paint"]["strata"] = invalid;
             s["packages"][1]["files"][path] = json!(pack.to_string());
@@ -368,11 +384,11 @@ pub(super) mod tests {
                     .state
                     .id
                     .as_str(),
-                "dune:ripple"
+                "dune:block:ripple"
             );
-            assert!(a.bind_world("local:shore"));
+            assert!(a.bind_world("local:save:shore"));
             let e = a
-                .request_edit(0., -0.48, false, "shoal:salt_brick")
+                .request_edit(0., -0.48, false, "shoal:item:salt_brick")
                 .unwrap();
             assert_eq!(a.commit_edit(&e), "ok");
             assert_eq!(a.world.get(at).unwrap(), None);
@@ -381,13 +397,13 @@ pub(super) mod tests {
         let old: Value =
             serde_json::from_str(s["packages"][0]["files"][path].as_str().unwrap()).unwrap();
         for (pointer, value) in [
-            ("/biomes/0/paint/top", json!("dune:missing")),
+            ("/biomes/0/paint/top", json!("dune:block:missing")),
             ("/biomes/0/paint/ore/1", json!(0)),
-            ("/biomes/0/paint/steep/0", json!("dune:missing")),
+            ("/biomes/0/paint/steep/0", json!("dune:block:missing")),
             ("/biomes/0/paint/steep/1", json!(0)),
-            ("/biomes/0/paint/structure", json!("dune:no")),
+            ("/biomes/0/paint/structure", json!("dune:structure:no")),
             ("/structures/0/parts/0/1/1", json!(70)),
-            ("/structures/0/parts/0/2", json!("dune:missing")),
+            ("/structures/0/parts/0/2", json!("dune:block:missing")),
         ] {
             let mut bad = old.clone();
             *bad.pointer_mut(pointer).unwrap() = value;
@@ -406,7 +422,7 @@ fn fixed_biomes_generate_registered_layers() {
         ("woodland", -2790, -386, ["grass_block", "deepslate"]),
         ("snowplain", -11816, 21560, ["snow_block", "stone"]),
     ] {
-        let wanted = format!("craftverse:{name}");
+        let wanted = format!("craftverse:biome:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);
         assert!(
             d.surface(x, z)
@@ -436,7 +452,7 @@ fn fixed_biomes_generate_registered_layers() {
                             if let Some(v) = sections.get(&sect.0[1]).and_then(|s| s.get(local)) {
                                 seen[k] |=
                                     p.materials.entries[v.id.index() as usize].state.id.as_str()
-                                        == format!("craftverse:{}", expected[k]);
+                                        == format!("craftverse:block:{}", expected[k]);
                             }
                         }
                         if seen == [true; 2] {
@@ -518,7 +534,7 @@ fn vault_has_a_walkable_stair_and_one_persistent_cache() {
     let entry = Block([x - 4, y + 1, z]);
     p.actor.body = p.game.actor.body(entry).unwrap();
     while p.stream() {}
-    assert!(p.bind_world("local:explore"));
+    assert!(p.bind_world("local:save:explore"));
     for _ in 0..140 {
         let moving = p.actor.body.origin().0.0[0] < x;
         p.step(0., 0., if moving { 100. } else { 0. }, false, false, false);
@@ -721,11 +737,11 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
     .unwrap();
     game["spawn"] = json!("land");
     game["layers"]["caves"] = json!(true);
-    game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:flats"]);
+    game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:biome:flats"]);
     recipe["dimensions"][0]["wild"] = json!(true);
-    recipe["dimensions"][0]["veins"] = json!([{"salt":36,"block":"shoal:salt_brick","radius":3,"profile":[[-1024,1000],[2048,1000]]}]);
+    recipe["dimensions"][0]["veins"] = json!([{"salt":36,"block":"shoal:block:salt_brick","radius":3,"profile":[[-1024,1000],[2048,1000]]}]);
     recipe["biomes"][0]["paint"] =
-        json!({"top":"shoal:crust","understory":[["shoal:salt_brick",2]]});
+        json!({"top":"shoal:block:crust","understory":[["shoal:block:salt_brick",2]]});
     let open = |g: &Value, r: &Value| {
         let mut selection = s.clone();
         selection["packages"][0]["game"] = json!(g.to_string());
@@ -737,7 +753,7 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
         .materials
         .initial
         .iter()
-        .find(|(id, _)| id.as_str() == "shoal:salt_brick")
+        .find(|(id, _)| id.as_str() == "shoal:block:salt_brick")
         .unwrap()
         .1;
     let deep = p.sections_at(p.home, &p.columns(p.home), Some(-320));
@@ -748,7 +764,7 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
     for (field, value) in [
         ("radius", json!(4)),
         ("profile", json!([[0, 0], [0, 1]])),
-        ("block", json!("shoal:absent")),
+        ("block", json!("shoal:block:absent")),
         ("buried", json!(101)),
     ] {
         let mut bad = recipe.clone();
@@ -788,9 +804,9 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
     }
     assert_eq!(q.window.journal, p.window.journal);
     for invalid in [
-        json!([["shoal:missing", 2]]),
-        json!([["shoal:crust", 0]]),
-        json!(vec![("shoal:crust", 1); 9]),
+        json!([["shoal:block:missing", 2]]),
+        json!([["shoal:block:crust", 0]]),
+        json!(vec![("shoal:block:crust", 1); 9]),
     ] {
         let mut bad = recipe.clone();
         bad["biomes"][0]["paint"]["understory"] = invalid;
@@ -813,7 +829,7 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
         sparse["landmarks"][0]["cluster"]["density"] = n;
         assert!(open(&sparse, &recipe).is_none());
     }
-    game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:absent"]);
+    game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:biome:absent"]);
     assert!(open(&game, &recipe).is_none());
 }
 
@@ -857,7 +873,7 @@ fn mineral_lenses_reach_real_sections_and_follow_height() {
                             assert!(y >= 100)
                         }
                         seen.insert(
-                            id.trim_start_matches("craftverse:")
+                            id.trim_start_matches("craftverse:block:")
                                 .trim_start_matches("deepslate_"),
                         );
                         if u.rem_euclid(16) == 15 {
@@ -900,7 +916,7 @@ fn valley_cover_and_pale_oaks_reach_real_sections() {
         assert!(
             !matches!(
                 top,
-                "craftverse:calcite" | "craftverse:snow_block" | "craftverse:ice"
+                "craftverse:block:calcite" | "craftverse:block:snow_block" | "craftverse:block:ice"
             ),
             "{x},{z} {top}"
         );
@@ -914,13 +930,13 @@ fn valley_cover_and_pale_oaks_reach_real_sections() {
             .unwrap();
         Block(*xyz)
     };
-    let Block([x, _, z]) = witness("craftverse:salt_dunes");
+    let Block([x, _, z]) = witness("craftverse:biome:salt_dunes");
     let (u, v) = (-32..=32)
         .step_by(4)
         .flat_map(|i| (-32..=32).step_by(4).map(move |j| (x + i, z + j)))
         .find(|&(u, v)| {
             d.surface(u, v).unwrap().biome.is_some_and(|b| {
-                b.id.as_str() == "craftverse:salt_dunes"
+                b.id.as_str() == "craftverse:biome:salt_dunes"
                     && b.paint
                         .as_ref()
                         .unwrap()
@@ -929,21 +945,24 @@ fn valley_cover_and_pale_oaks_reach_real_sections() {
             })
         })
         .expect("exposed salt dune");
-    assert_eq!(surface(u, v).0, "craftverse:sandstone");
+    assert_eq!(surface(u, v).0, "craftverse:block:sandstone");
 
-    let ChunkPos(cx, cz) = witness("craftverse:ghostwood").into();
+    let ChunkPos(cx, cz) = witness("craftverse:biome:ghostwood").into();
     let root = (-6..=6)
         .flat_map(|i| (-6..=6).map(move |j| ChunkPos(cx + i, cz + j)))
         .flat_map(|pos| p.landmarks(pos))
         .find(|part| {
-            p.materials.entries[part.material].state.id.as_str() == "craftverse:pale_oak_log"
+            p.materials.entries[part.material].state.id.as_str() == "craftverse:block:pale_oak_log"
         })
         .expect("pale oak near ghostwood witness");
     let [x, y, z] = root.min;
     let sample = d.surface(x, z).unwrap();
-    assert_eq!(sample.biome.unwrap().id.as_str(), "craftverse:ghostwood");
+    assert_eq!(
+        sample.biome.unwrap().id.as_str(),
+        "craftverse:biome:ghostwood"
+    );
     assert_eq!(y, sample.at.0[1] + 1);
     let (soil, trunk) = surface(x, z);
-    assert_eq!(soil, "craftverse:pale_moss_block");
-    assert_eq!(trunk, Some("craftverse:pale_oak_log"));
+    assert_eq!(soil, "craftverse:block:pale_moss_block");
+    assert_eq!(trunk, Some("craftverse:block:pale_oak_log"));
 }

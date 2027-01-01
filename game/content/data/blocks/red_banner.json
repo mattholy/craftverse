@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_banner",
+  "id": "craftverse:block:red_banner",
   "name": "红色旗帜",
   "definition": {
     "model": "elements",

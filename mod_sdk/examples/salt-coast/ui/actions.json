@@ -1,1 +1,1 @@
-{"format": 1, "actions": [{"id": "coast:pack", "label": "action_pack", "intent": "inventory"}]}
+{"format": 1, "actions": [{"id": "coast:action:pack", "label": "action_pack", "intent": "inventory"}]}

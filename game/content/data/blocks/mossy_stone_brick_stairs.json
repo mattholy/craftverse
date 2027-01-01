@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mossy_stone_brick_stairs",
+  "id": "craftverse:block:mossy_stone_brick_stairs",
   "name": "苔石砖楼梯",
   "definition": {
     "model": "stairs",

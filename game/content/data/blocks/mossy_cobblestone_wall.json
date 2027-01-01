@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mossy_cobblestone_wall",
+  "id": "craftverse:block:mossy_cobblestone_wall",
   "name": "苔石墙",
   "definition": {
     "model": "wall",

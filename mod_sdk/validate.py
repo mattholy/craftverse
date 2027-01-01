@@ -81,7 +81,7 @@ def main(root):
         if not blocks:
             raise ValueError("noBlocks")
         for path in blocks:
-            check_block(read(path), f"{pack['id']}:{path.stem}")
+            check_block(read(path), f"{pack['id']}:block:{path.stem}")
     except ValidationError as error:
         sys.exit(json.dumps({"ok": False, "code": "schema", "path": str(path), "field": error.json_path}))
     except (OSError, json.JSONDecodeError, UnicodeError):

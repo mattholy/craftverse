@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_slab",
+  "id": "craftverse:block:cherry_slab",
   "name": "樱花木台阶",
   "definition": {
     "model": "slab",

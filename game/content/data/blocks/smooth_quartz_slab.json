@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_quartz_slab",
+  "id": "craftverse:block:smooth_quartz_slab",
   "name": "平滑石英台阶",
   "definition": {
     "model": "slab",

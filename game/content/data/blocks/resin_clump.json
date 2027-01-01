@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:resin_clump",
+  "id": "craftverse:block:resin_clump",
   "name": "树脂团",
   "definition": {
     "model": "elements",

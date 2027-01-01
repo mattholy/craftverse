@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:melon",
+  "id": "craftverse:block:melon",
   "name": "西瓜",
   "definition": {
     "model": "cube",

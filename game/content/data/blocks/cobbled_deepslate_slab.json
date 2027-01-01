@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobbled_deepslate_slab",
+  "id": "craftverse:block:cobbled_deepslate_slab",
   "name": "深板岩圆石台阶",
   "definition": {
     "model": "slab",

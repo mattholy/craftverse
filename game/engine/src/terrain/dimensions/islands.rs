@@ -282,10 +282,10 @@ mod tests {
     fn catalog(bounds: [i64; 2], plan: Option<Archipelago>) -> Result<Catalog, String> {
         let data = json!({
             "version": 1,
-            "dimensions": [{"id":"drift:sky", "algorithm":"Islands", "bounds":bounds, "archipelago":plan}],
-            "biomes": [{"id":"drift:crag","targets":["drift:sky"],"habitat":"Sky","weight":1}],
-            "templates": [{"id":"drift:map", "start":"drift:home",
-                "instances":[{"id":"drift:home","dimension":"drift:sky","salt":963}]}]
+            "dimensions": [{"id":"drift:dimension:sky", "algorithm":"Islands", "bounds":bounds, "archipelago":plan}],
+            "biomes": [{"id":"drift:biome:crag","targets":["drift:dimension:sky"],"habitat":"Sky","weight":1}],
+            "templates": [{"id":"drift:template:map", "start":"drift:world:home",
+                "instances":[{"id":"drift:world:home","dimension":"drift:dimension:sky","salt":963}]}]
         });
         Catalog::freeze([("drift", data.to_string().as_str())])
     }
@@ -327,9 +327,9 @@ mod tests {
 
     fn world(catalog: &Catalog, seed: u64) -> Realm<'_> {
         Realm::new(
-            "local:test".to_owned().try_into().unwrap(),
+            "local:save:test".to_owned().try_into().unwrap(),
             catalog,
-            "drift:map",
+            "drift:template:map",
             Generator::new(seed),
         )
         .unwrap()

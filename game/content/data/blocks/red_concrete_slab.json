@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_concrete_slab",
+  "id": "craftverse:block:red_concrete_slab",
   "name": "红色混凝土台阶",
   "definition": {
     "model": "slab",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:attached_pumpkin_stem",
+  "id": "craftverse:block:attached_pumpkin_stem",
   "name": "结果的南瓜茎",
   "definition": {
     "model": "cross",

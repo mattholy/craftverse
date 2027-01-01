@@ -1,5 +1,5 @@
 {
-  "id": "shoal:inverse",
+  "id": "shoal:block:inverse",
   "name": "红石火把",
   "definition": {
     "model": "cube",

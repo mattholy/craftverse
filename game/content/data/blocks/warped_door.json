@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_door",
+  "id": "craftverse:block:warped_door",
   "name": "诡异木门",
   "definition": {
     "model": "elements",

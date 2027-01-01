@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:target",
+  "id": "craftverse:block:target",
   "name": "标靶",
   "definition": {
     "model": "cube",

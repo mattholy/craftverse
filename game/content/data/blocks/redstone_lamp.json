@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:redstone_lamp",
+  "id": "craftverse:block:redstone_lamp",
   "name": "红石灯",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_log",
+  "id": "craftverse:block:birch_log",
   "name": "白桦原木",
   "definition": {
     "model": "cube",

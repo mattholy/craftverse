@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_copper_bulb",
+  "id": "craftverse:block:oxidized_copper_bulb",
   "name": "氧化的铜灯",
   "definition": {
     "model": "cube",

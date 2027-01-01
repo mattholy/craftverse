@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_emerald_ore",
+  "id": "craftverse:block:deepslate_emerald_ore",
   "name": "深层绿宝石矿石",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chipped_anvil",
+  "id": "craftverse:block:chipped_anvil",
   "name": "开裂的铁砧",
   "definition": {
     "model": "elements",

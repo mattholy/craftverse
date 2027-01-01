@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_log",
+  "id": "craftverse:block:mangrove_log",
   "name": "红树原木",
   "definition": {
     "model": "cube",

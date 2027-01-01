@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_cut_copper",
+  "id": "craftverse:block:oxidized_cut_copper",
   "name": "氧化的切制铜块",
   "definition": {
     "model": "cube",

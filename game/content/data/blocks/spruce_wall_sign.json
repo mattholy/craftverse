@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_wall_sign",
+  "id": "craftverse:block:spruce_wall_sign",
   "name": "墙上的云杉木告示牌",
   "definition": {
     "model": "elements",

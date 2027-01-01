@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:magenta_stained_glass_pane",
+  "id": "craftverse:block:magenta_stained_glass_pane",
   "name": "品红色染色玻璃板",
   "definition": {
     "model": "pane",

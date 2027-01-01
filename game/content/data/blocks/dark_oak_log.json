@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_log",
+  "id": "craftverse:block:dark_oak_log",
   "name": "深色橡木原木",
   "definition": {
     "model": "cube",

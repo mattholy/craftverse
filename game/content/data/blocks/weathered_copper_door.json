@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weathered_copper_door",
+  "id": "craftverse:block:weathered_copper_door",
   "name": "锈蚀的铜门",
   "definition": {
     "model": "elements",

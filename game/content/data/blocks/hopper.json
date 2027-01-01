@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:hopper",
+  "id": "craftverse:block:hopper",
   "name": "漏斗",
   "definition": {
     "model": "elements",

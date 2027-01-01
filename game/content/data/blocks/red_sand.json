@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_sand",
+  "id": "craftverse:block:red_sand",
   "name": "红沙",
   "definition": {
     "model": "cube",

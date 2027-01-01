@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_button",
+  "id": "craftverse:block:dark_oak_button",
   "name": "深色橡木按钮",
   "definition": {
     "model": "elements",

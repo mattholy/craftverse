@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:orange_stained_glass",
+  "id": "craftverse:block:orange_stained_glass",
   "name": "橙色染色玻璃",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_fence",
+  "id": "craftverse:block:acacia_fence",
   "name": "金合欢木栅栏",
   "definition": {
     "model": "fence",

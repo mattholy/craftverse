@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_poplar_sapling",
+  "id": "craftverse:block:potted_poplar_sapling",
   "name": "杨树树苗盆栽",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:piston",
+  "id": "craftverse:block:piston",
   "name": "活塞",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_wood",
+  "id": "craftverse:block:oak_wood",
   "name": "橡木",
   "definition": {
     "model": "cube",

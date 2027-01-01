@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:carved_pumpkin",
+  "id": "craftverse:block:carved_pumpkin",
   "name": "雕刻南瓜",
   "definition": {
     "model": "cube",

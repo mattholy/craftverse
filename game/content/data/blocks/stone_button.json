@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stone_button",
+  "id": "craftverse:block:stone_button",
   "name": "石头按钮",
   "definition": {
     "model": "elements",

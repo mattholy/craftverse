@@ -2,237 +2,237 @@
   "format": 1,
   "items": [
     {
-      "id": "craftverse:grass",
+      "id": "craftverse:item:grass",
       "limit": 64,
       "places": {
-        "id": "craftverse:grass",
+        "id": "craftverse:block:grass",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:rock",
+      "id": "craftverse:item:rock",
       "limit": 64,
       "places": {
-        "id": "craftverse:rock",
+        "id": "craftverse:block:rock",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:soil",
+      "id": "craftverse:item:soil",
       "limit": 64,
       "places": {
-        "id": "craftverse:soil",
+        "id": "craftverse:block:soil",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:sand",
+      "id": "craftverse:item:sand",
       "limit": 64,
       "places": {
-        "id": "craftverse:sand",
+        "id": "craftverse:block:sand",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:snow",
+      "id": "craftverse:item:snow",
       "limit": 64,
       "places": {
-        "id": "craftverse:snow",
+        "id": "craftverse:block:snow",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:cedar",
+      "id": "craftverse:item:cedar",
       "limit": 64,
       "places": {
-        "id": "craftverse:cedar",
+        "id": "craftverse:block:cedar",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:leaves",
+      "id": "craftverse:item:leaves",
       "limit": 64,
       "places": {
-        "id": "craftverse:leaves",
+        "id": "craftverse:block:leaves",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:brick",
+      "id": "craftverse:item:brick",
       "limit": 64,
       "places": {
-        "id": "craftverse:brick",
+        "id": "craftverse:block:brick",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:lamp",
+      "id": "craftverse:item:lamp",
       "limit": 64,
       "places": {
-        "id": "craftverse:lamp",
+        "id": "craftverse:block:lamp",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:slate",
+      "id": "craftverse:item:slate",
       "limit": 64,
       "places": {
-        "id": "craftverse:slate",
+        "id": "craftverse:block:slate",
         "properties": {
           "facing": "up"
         }
       }
     },
     {
-      "id": "craftverse:plank",
+      "id": "craftverse:item:plank",
       "limit": 64
     },
     {
-      "id": "craftverse:resin",
+      "id": "craftverse:item:resin",
       "limit": 64
     },
     {
-      "id": "craftverse:jar",
+      "id": "craftverse:item:jar",
       "limit": 64
     },
     {
-      "id": "craftverse:pick",
+      "id": "craftverse:item:pick",
       "limit": 1,
       "durability": 64
     }
   ],
   "tags": [
     {
-      "id": "craftverse:wood",
-      "items": ["craftverse:cedar", "craftverse:plank"]
+      "id": "craftverse:tag:wood",
+      "items": ["craftverse:item:cedar", "craftverse:item:plank"]
     },
     {
-      "id": "craftverse:kiln_fuel",
-      "items": ["craftverse:cedar", "craftverse:plank"]
+      "id": "craftverse:tag:kiln_fuel",
+      "items": ["craftverse:item:cedar", "craftverse:item:plank"]
     }
   ],
   "recipes": [
     {
-      "id": "craftverse:boards",
+      "id": "craftverse:recipe:boards",
       "pattern": {
         "any": [
           {
-            "item": "craftverse:cedar",
+            "item": "craftverse:item:cedar",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "craftverse:plank",
+        "item": "craftverse:item:plank",
         "count": 4
       }
     },
     {
-      "id": "craftverse:pick",
+      "id": "craftverse:recipe:pick",
       "pattern": {
         "fixed": [
           {
-            "item": "craftverse:rock",
+            "item": "craftverse:item:rock",
             "count": 2
           },
           null,
           {
-            "tag": "craftverse:wood",
+            "tag": "craftverse:tag:wood",
             "count": 1
           },
           null
         ]
       },
       "output": {
-        "item": "craftverse:pick",
+        "item": "craftverse:item:pick",
         "count": 1,
         "durability": 64
       }
     },
     {
-      "id": "craftverse:turf",
+      "id": "craftverse:recipe:turf",
       "pattern": {
         "any": [
           {
-            "item": "craftverse:soil",
+            "item": "craftverse:item:soil",
             "count": 2
           },
           {
-            "item": "craftverse:leaves",
+            "item": "craftverse:item:leaves",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "craftverse:grass",
+        "item": "craftverse:item:grass",
         "count": 2
       }
     },
     {
-      "id": "craftverse:lamp",
+      "id": "craftverse:recipe:lamp",
       "pattern": {
         "any": [
           {
-            "tag": "craftverse:wood",
+            "tag": "craftverse:tag:wood",
             "count": 1
           },
           {
-            "item": "craftverse:resin",
+            "item": "craftverse:item:resin",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "craftverse:lamp",
+        "item": "craftverse:item:lamp",
         "count": 1
       },
       "remainder": {
-        "item": "craftverse:jar",
+        "item": "craftverse:item:jar",
         "count": 1
       }
     }
   ],
   "stations": [
     {
-      "id": "craftverse:kiln",
+      "id": "craftverse:station:kiln",
       "slots": [64, 64],
       "output": 64
     }
   ],
   "processes": [
     {
-      "id": "craftverse:fire_brick",
-      "station": "craftverse:kiln",
+      "id": "craftverse:process:fire_brick",
+      "station": "craftverse:station:kiln",
       "inputs": [
         {
-          "item": "craftverse:soil",
+          "item": "craftverse:item:soil",
           "count": 1
         },
         {
-          "tag": "craftverse:kiln_fuel",
+          "tag": "craftverse:tag:kiln_fuel",
           "count": 1
         }
       ],
       "output": {
-        "item": "craftverse:brick",
+        "item": "craftverse:item:brick",
         "count": 1
       },
       "ticks": 180
@@ -240,41 +240,41 @@
   ],
   "starts": [
     {
-      "id": "craftverse:starter",
+      "id": "craftverse:start:starter",
       "capacity": 18,
       "items": [
         {
-          "item": "craftverse:cedar",
+          "item": "craftverse:item:cedar",
           "count": 12
         },
         {
-          "item": "craftverse:rock",
+          "item": "craftverse:item:rock",
           "count": 8
         },
         {
-          "item": "craftverse:soil",
+          "item": "craftverse:item:soil",
           "count": 8
         },
         {
-          "item": "craftverse:leaves",
+          "item": "craftverse:item:leaves",
           "count": 6
         },
         {
-          "item": "craftverse:pick",
+          "item": "craftverse:item:pick",
           "count": 1,
           "durability": 42
         },
         {
-          "item": "craftverse:pick",
+          "item": "craftverse:item:pick",
           "count": 1,
           "durability": 16
         },
         {
-          "item": "craftverse:resin",
+          "item": "craftverse:item:resin",
           "count": 3
         }
       ],
-      "station": "craftverse:kiln"
+      "station": "craftverse:station:kiln"
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:quartz_pillar",
+  "id": "craftverse:block:quartz_pillar",
   "name": "石英柱",
   "definition": {
     "model": "cube",

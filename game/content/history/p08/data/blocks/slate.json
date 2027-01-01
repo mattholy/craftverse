@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:slate",
+  "id": "craftverse:block:slate",
   "name": "石板",
   "definition": {
     "model": "cube",

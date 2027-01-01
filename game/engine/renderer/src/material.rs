@@ -61,18 +61,26 @@ impl Default for Materials {
     fn default() -> Self {
         let mut index = TextureIndex::default();
         index
-            .insert(key("lab:grass"), pattern([79, 143, 63], [93, 163, 76]))
-            .unwrap();
-        index
-            .insert(key("lab:stone"), pattern([124, 127, 136], [106, 109, 118]))
-            .unwrap();
-        index.insert(key("lab:ink"), solid([0, 0, 0, 255])).unwrap();
-        index
-            .insert(key("lab:chalk"), solid([255, 255, 255, 255]))
+            .insert(
+                key("lab:block:grass"),
+                pattern([79, 143, 63], [93, 163, 76]),
+            )
             .unwrap();
         index
             .insert(
-                key("lab:leaves"),
+                key("lab:block:stone"),
+                pattern([124, 127, 136], [106, 109, 118]),
+            )
+            .unwrap();
+        index
+            .insert(key("lab:block:ink"), solid([0, 0, 0, 255]))
+            .unwrap();
+        index
+            .insert(key("lab:block:chalk"), solid([255, 255, 255, 255]))
+            .unwrap();
+        index
+            .insert(
+                key("lab:block:leaves"),
                 tile(|x, y| {
                     if (x + 3 * y) % 7 < 2 {
                         [0, 0, 0, 0]
@@ -83,10 +91,10 @@ impl Default for Materials {
             )
             .unwrap();
         index
-            .insert(key("lab:glass"), solid([159, 216, 232, 115]))
+            .insert(key("lab:block:glass"), solid([159, 216, 232, 115]))
             .unwrap();
         index
-            .insert(key("lab:water"), solid([47, 111, 208, 190]))
+            .insert(key("lab:block:water"), solid([47, 111, 208, 190]))
             .unwrap();
 
         let mut quads = Vec::new();
@@ -106,29 +114,37 @@ impl Default for Materials {
                 0.,
                 0.,
                 z as f32,
-                if z % 2 == 0 { "lab:ink" } else { "lab:chalk" },
+                if z % 2 == 0 {
+                    "lab:block:ink"
+                } else {
+                    "lab:block:chalk"
+                },
                 Kind::Opaque,
             );
             add(
                 1.,
                 0.,
                 z as f32,
-                if z % 2 == 0 { "lab:chalk" } else { "lab:ink" },
+                if z % 2 == 0 {
+                    "lab:block:chalk"
+                } else {
+                    "lab:block:ink"
+                },
                 Kind::Opaque,
             );
         }
         // Sample cluster beside the strip. The placeholder block sits on the
         // +X edge so the close-up view faces it without occluders.
-        add(6., 0., 0., "lab:grass", Kind::Opaque);
-        add(6., 0., 2., "lab:stone", Kind::Opaque);
-        add(7., 0., 1., "lab:moss_brick", Kind::Opaque);
-        add(7., 0., 3., "lab:grass", Kind::Opaque);
+        add(6., 0., 0., "lab:block:grass", Kind::Opaque);
+        add(6., 0., 2., "lab:block:stone", Kind::Opaque);
+        add(7., 0., 1., "lab:block:moss_brick", Kind::Opaque);
+        add(7., 0., 3., "lab:block:grass", Kind::Opaque);
         // Overlap stack seen from +X: stone, water, glass and leaves share one
         // screen column so the three queues visibly composite.
-        add(7., 0., 5., "lab:stone", Kind::Opaque);
-        add(8., 0., 5., "lab:water", Kind::Translucent);
-        add(9., 0., 5., "lab:glass", Kind::Translucent);
-        add(10., 0., 5., "lab:leaves", Kind::Cutout);
+        add(7., 0., 5., "lab:block:stone", Kind::Opaque);
+        add(8., 0., 5., "lab:block:water", Kind::Translucent);
+        add(9., 0., 5., "lab:block:glass", Kind::Translucent);
+        add(10., 0., 5., "lab:block:leaves", Kind::Cutout);
         Self { index, quads }
     }
 }
@@ -229,9 +245,9 @@ mod tests {
     #[test]
     fn scene_names_keep_missing_placeholder_visible() {
         let materials = Materials::new();
-        assert_eq!(materials.missing(), "lab:moss_brick");
-        assert!(materials.keys().contains("lab:grass"));
-        assert!(!materials.keys().contains("lab:moss_brick"));
+        assert_eq!(materials.missing(), "lab:block:moss_brick");
+        assert!(materials.keys().contains("lab:block:grass"));
+        assert!(!materials.keys().contains("lab:block:moss_brick"));
         let rows = materials.instances(Kind::Opaque);
         for (row, quad) in rows
             .iter()
@@ -243,7 +259,7 @@ mod tests {
         let moss = materials
             .quads
             .iter()
-            .position(|quad| quad.name.as_str() == "lab:moss_brick")
+            .position(|quad| quad.name.as_str() == "lab:block:moss_brick")
             .unwrap();
         let opaque = materials
             .quads
@@ -274,9 +290,9 @@ mod tests {
         let before = materials.keys();
         let rows = materials.instances(Kind::Opaque);
         let orange = [224u8, 138, 44, 255].repeat((TILE * TILE) as usize);
-        let slot = materials.index.slot("lab:grass");
+        let slot = materials.index.slot("lab:block:grass");
         let candidate = materials
-            .replacing("lab:grass", TILE, TILE, &orange)
+            .replacing("lab:block:grass", TILE, TILE, &orange)
             .unwrap();
         assert_ne!(materials.index.texture(slot).rgba, orange);
         assert_eq!(candidate.index.texture(slot).rgba, orange);
@@ -284,15 +300,15 @@ mod tests {
         assert_eq!(materials.keys(), before);
         assert_eq!(materials.instances(Kind::Opaque), rows);
 
-        assert!(materials.replace("lab:grass", 4, 4, &orange).is_err());
+        assert!(materials.replace("lab:block:grass", 4, 4, &orange).is_err());
         assert!(
             materials
-                .replace("lab:grass", TILE, TILE, &[0, 0, 0])
+                .replace("lab:block:grass", TILE, TILE, &[0, 0, 0])
                 .is_err()
         );
         assert!(
             materials
-                .replace("lab:absent", TILE, TILE, &orange)
+                .replace("lab:block:absent", TILE, TILE, &orange)
                 .is_err()
         );
         assert_eq!(materials.keys(), before);

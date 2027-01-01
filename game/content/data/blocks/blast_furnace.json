@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blast_furnace",
+  "id": "craftverse:block:blast_furnace",
   "name": "高炉",
   "definition": {
     "model": "cube",

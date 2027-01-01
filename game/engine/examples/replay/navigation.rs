@@ -18,7 +18,7 @@ pub fn detour(out: &mut String) {
     world.begin_generation(&generation).unwrap();
     world.finish_generation(&generation).unwrap();
     let (_, ids) = Registry::default()
-        .palette(&[StableId::try_from("sample:tile".to_string()).unwrap()])
+        .palette(&[StableId::try_from("sample:block:tile".to_string()).unwrap()])
         .unwrap();
     let tile = Voxel {
         id: ids[0],

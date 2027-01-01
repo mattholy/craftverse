@@ -1,1 +1,1 @@
-{"id":"dune:ripple","name":"风纹砂","definition":{"model":"cube","color":[210,153,96],"queue":"opaque","collision":"full","initial":{},"states":[{"properties":{},"brightness":0}]}}
+{"id":"dune:block:ripple","name":"风纹砂","definition":{"model":"cube","color":[210,153,96],"queue":"opaque","collision":"full","initial":{},"states":[{"properties":{},"brightness":0}]}}

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:damaged_anvil",
+  "id": "craftverse:block:damaged_anvil",
   "name": "损坏的铁砧",
   "definition": {
     "model": "elements",

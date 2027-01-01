@@ -1,5 +1,5 @@
 {
-  "id": "shoal:strand",
+  "id": "shoal:block:strand",
   "name": "导丝",
   "definition": {
     "model": "cube",

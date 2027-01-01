@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_hanging_sign",
+  "id": "craftverse:block:oak_hanging_sign",
   "name": "悬挂式橡木告示牌",
   "definition": {
     "model": "elements",

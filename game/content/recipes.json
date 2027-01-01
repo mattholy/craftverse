@@ -1,39 +1,39 @@
 {
-  "tags": { "craftverse:wood": ["craftverse:spruce_log", "craftverse:plank"] },
+  "tags": { "craftverse:tag:wood": ["craftverse:item:spruce_log", "craftverse:item:plank"] },
   "recipes": [
     {
-      "pattern": { "any": [{ "item": "craftverse:spruce_log", "count": 1 }] },
-      "output": { "item": "craftverse:plank", "count": 4 }
+      "pattern": { "any": [{ "item": "craftverse:item:spruce_log", "count": 1 }] },
+      "output": { "item": "craftverse:item:plank", "count": 4 }
     },
     {
       "pattern": {
         "fixed": [
-          { "item": "craftverse:stone", "count": 2 },
+          { "item": "craftverse:item:stone", "count": 2 },
           null,
-          { "tag": "craftverse:wood", "count": 1 },
+          { "tag": "craftverse:tag:wood", "count": 1 },
           null
         ]
       },
-      "output": { "item": "craftverse:pick", "count": 1, "durability": 64 }
+      "output": { "item": "craftverse:item:pick", "count": 1, "durability": 64 }
     },
     {
       "pattern": {
         "any": [
-          { "item": "craftverse:dirt", "count": 2 },
-          { "item": "craftverse:oak_leaves", "count": 1 }
+          { "item": "craftverse:item:dirt", "count": 2 },
+          { "item": "craftverse:item:oak_leaves", "count": 1 }
         ]
       },
-      "output": { "item": "craftverse:grass_block", "count": 2 }
+      "output": { "item": "craftverse:item:grass_block", "count": 2 }
     },
     {
       "pattern": {
         "any": [
-          { "tag": "craftverse:wood", "count": 1 },
-          { "item": "craftverse:resin", "count": 1 }
+          { "tag": "craftverse:tag:wood", "count": 1 },
+          { "item": "craftverse:item:resin", "count": 1 }
         ]
       },
-      "output": { "item": "craftverse:glowstone", "count": 1 },
-      "remainder": { "item": "craftverse:jar", "count": 1 }
+      "output": { "item": "craftverse:item:glowstone", "count": 1 },
+      "remainder": { "item": "craftverse:item:jar", "count": 1 }
     }
   ]
 }

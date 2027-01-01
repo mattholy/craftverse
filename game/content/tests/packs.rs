@@ -62,12 +62,18 @@ fn world_failures_leave_the_whole_previous_selection_intact() {
         copy["spawn"][1] = y.into();
         invalid.push(vec![copy]);
     }
-    for (key, value) in [("start", "trail:missing"), ("id", "sage:hike")] {
+    for (key, value) in [
+        ("start", "trail:world:missing"),
+        ("id", "sage:template:hike"),
+    ] {
         let mut copy = template.clone();
         copy[key] = value.into();
         invalid.push(vec![copy]);
     }
-    for (key, value) in [("dimension", "sage:unknown"), ("id", "trail:home")] {
+    for (key, value) in [
+        ("dimension", "sage:dimension:unknown"),
+        ("id", "trail:world:home"),
+    ] {
         let mut copy = template.clone();
         copy["instances"][1][key] = value.into();
         invalid.push(vec![copy]);
@@ -116,19 +122,20 @@ fn world_archive_requires_the_same_mod_digests_after_reload() {
     let mut active = Active::default();
     active.activate(&library(), &roots()).unwrap();
     let lock = active.lock().clone();
-    let world = craftverse_engine::registry::StableId::try_from("demo:trek".to_owned()).unwrap();
+    let world =
+        craftverse_engine::registry::StableId::try_from("demo:save:trek".to_owned()).unwrap();
     let mut store = MemoryStore::default();
     {
         let mut session = Session::new(
             world.clone(),
             active.catalog(),
-            "trail:hike".to_owned().try_into().unwrap(),
+            "trail:template:hike".to_owned().try_into().unwrap(),
             Generator::new(42),
             lock.extensions(),
             |_| active.registry().palette(&[]).unwrap().0,
         )
         .unwrap();
-        session.get_mut("trail:ridge").unwrap().1.tick = 26;
+        session.get_mut("trail:world:ridge").unwrap().1.tick = 26;
         session.commit(&mut store, |_, _, _| Ok(None)).unwrap();
     }
     let mut reopened = Active::default();
@@ -157,7 +164,7 @@ fn world_archive_requires_the_same_mod_digests_after_reload() {
             |_, _, _| unreachable!(),
         )
         .unwrap();
-    assert_eq!(restored.get("trail:ridge").unwrap().1.tick, 26);
+    assert_eq!(restored.get("trail:world:ridge").unwrap().1.tick, 26);
 }
 
 #[test]
@@ -194,7 +201,7 @@ fn duplicate_world_definitions_and_zero_weights_roll_back() {
             Err(LoadError::World(_))
         ));
         assert_eq!(active.lock(), &old);
-        assert!(active.catalog().biome("sage:meadow").is_none());
+        assert!(active.catalog().biome("sage:biome:meadow").is_none());
         assert!(active.registry().manifest("sage").is_none());
     }
 }

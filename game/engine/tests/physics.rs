@@ -15,7 +15,7 @@ fn scene() -> (World, Shapes, [Voxel; 3]) {
             world.finish_generation(&generation).unwrap();
         }
     }
-    let names = ["solid", "slab", "mist"].map(|s| StableId::try_from(format!("test:{s}")).unwrap());
+    let names = ["solid", "slab", "mist"].map(|s| StableId::new("test", "block", s).unwrap());
     let (_, ids) = Registry::default().palette(&names).unwrap();
     let mut shapes = Shapes::default();
     shapes.bind(ids[1], Shape::LowerSlab);

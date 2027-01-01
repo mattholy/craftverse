@@ -1,1 +1,1 @@
-{"format":1,"sounds":{"coast:salt":2800},"events":{"place":"coast:salt"}}
+{"format":1,"sounds":{"coast:sound:salt":2800},"events":{"place":"coast:sound:salt"}}

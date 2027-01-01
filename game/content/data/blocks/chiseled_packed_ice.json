@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chiseled_packed_ice",
+  "id": "craftverse:block:chiseled_packed_ice",
   "name": "雕纹浮冰",
   "definition": {
     "model": "cube",

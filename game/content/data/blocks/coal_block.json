@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:coal_block",
+  "id": "craftverse:block:coal_block",
   "name": "煤炭块",
   "definition": {
     "model": "cube",

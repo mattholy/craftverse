@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:enchanting_table",
+  "id": "craftverse:block:enchanting_table",
   "name": "附魔台",
   "definition": {
     "model": "elements",

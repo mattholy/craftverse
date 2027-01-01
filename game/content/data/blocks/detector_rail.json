@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:detector_rail",
+  "id": "craftverse:block:detector_rail",
   "name": "探测铁轨",
   "definition": {
     "model": "elements",

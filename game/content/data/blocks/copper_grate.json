@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_grate",
+  "id": "craftverse:block:copper_grate",
   "name": "铜格栅",
   "definition": {
     "model": "cube",

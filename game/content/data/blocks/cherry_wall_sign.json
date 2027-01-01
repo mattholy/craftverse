@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_wall_sign",
+  "id": "craftverse:block:cherry_wall_sign",
   "name": "墙上的樱花木告示牌",
   "definition": {
     "model": "elements",

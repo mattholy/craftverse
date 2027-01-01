@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_fence_gate",
+  "id": "craftverse:block:birch_fence_gate",
   "name": "白桦木栅栏门",
   "definition": {
     "model": "gate",

@@ -11,7 +11,7 @@ const ROOF: Block = Block([8, 10, 8]);
 const CENTER: Block = Block([8, 6, 8]);
 
 fn stone() -> Voxel {
-    let name = StableId::try_from("test:stone".to_string()).unwrap();
+    let name = StableId::try_from("test:block:stone".to_string()).unwrap();
     let (_, ids) = Registry::default().palette(&[name]).unwrap();
     Voxel {
         id: ids[0],

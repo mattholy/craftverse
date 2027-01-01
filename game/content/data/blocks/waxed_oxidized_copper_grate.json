@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_oxidized_copper_grate",
+  "id": "craftverse:block:waxed_oxidized_copper_grate",
   "name": "涂蜡的氧化铜格栅",
   "definition": {
     "model": "cube",

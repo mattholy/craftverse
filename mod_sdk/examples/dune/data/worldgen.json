@@ -5,31 +5,31 @@
   ],
   "biomes": [
     {
-      "id": "dune:ridge",
+      "id": "dune:biome:ridge",
       "targets": [
-        "shoal:shore"
+        "shoal:dimension:shore"
       ],
       "habitat": "Any",
       "weight": 1,
       "priority": 5,
       "paint": {
-        "top": "dune:ripple",
-        "steep": ["shoal:crust", 75],
+        "top": "dune:block:ripple",
+        "steep": ["shoal:block:crust", 75],
         "plant": [
-          "shoal:salt_brick",
+          "shoal:block:salt_brick",
           29
         ],
         "ore": [
-          "shoal:salt_brick",
+          "shoal:block:salt_brick",
           3
         ],
-        "structure": "dune:spire"
+        "structure": "dune:structure:spire"
       }
     }
   ],
   "structures": [
     {
-      "id": "dune:spire",
+      "id": "dune:structure:spire",
       "parts": [
         [
           [
@@ -42,7 +42,7 @@
             4,
             1
           ],
-          "dune:ripple"
+          "dune:block:ripple"
         ],
         [
           [
@@ -55,7 +55,7 @@
             1,
             1
           ],
-          "shoal:crust"
+          "shoal:block:crust"
         ]
       ]
     }

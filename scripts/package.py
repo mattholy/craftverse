@@ -50,14 +50,14 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     stage = Path(tmp) / "stage"
     stage.mkdir()
     if sdk:
-        for entry in ["AGENTS.md", "README.md", "workshop.md", "game.md", "validate.py", "validate_ui.py"]:
+        for entry in ["AGENTS.md", "README.md", "workshop.md", "survival.md", "simulation.md", "game.md", "validate.py", "validate_ui.py"]:
             shutil.copy(root / "mod_sdk" / entry, stage)
         (stage / "examples").mkdir(exist_ok=True)
         shutil.copy(root / "mod_sdk/examples/manifests.json", stage / "examples")
         (stage / "examples/bell").mkdir()
         for entry in ["manifest.json", "main.wat"]:
             shutil.copy(root / "mod_sdk/examples/bell" / entry, stage / "examples/bell")
-        for entry in ["schemas", "examples/wind-brick", "examples/salt-brick", "examples/coast-addon", "examples/bay", "examples/salt-coast", "examples/trail", "examples/pine"]:
+        for entry in ["schemas", "examples/aerie", "examples/wind-brick", "examples/salt-brick", "examples/coast-addon", "examples/bay", "examples/salt-coast", "examples/trail", "examples/pine"]:
             for path in (root / "mod_sdk" / entry).rglob("*.json"):
                 output = stage / path.relative_to(root / "mod_sdk")
                 output.parent.mkdir(parents=True, exist_ok=True)
@@ -78,7 +78,8 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
             assert (unpacked / "examples/bell" / entry).read_bytes() == (root / "mod_sdk/examples/bell" / entry).read_bytes()
         for example in ("wind-brick", "salt-brick", "bay", "salt-coast"):
             subprocess.run([sys.executable, "validate.py", "examples/" + example], cwd=unpacked, check=True)
-        for entry in ("workshop.md", "examples/salt-brick/data/workshop.json",
+        for entry in ("workshop.md", "schemas/content-id.schema.json", "examples/aerie/manifest.json",
+                      "examples/aerie/data/worldgen.json", "examples/salt-brick/data/workshop.json",
                       "examples/coast-addon/manifest.json", "examples/coast-addon/data/workshop.json"):
             assert (unpacked / entry).read_bytes() == (root / "mod_sdk" / entry).read_bytes()
         check_block_cases(unpacked)
@@ -87,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
             assert json.loads(result) == {"ok": True, "id": "coast" if example == "salt-coast" else example}
         panels = unpacked / "examples/trail/ui/panels.json"
         invalid = json.loads(panels.read_text())
-        invalid["panels"][0]["id"] = "other:welcome"
+        invalid["panels"][0]["id"] = "other:panel:welcome"
         panels.write_text(json.dumps(invalid))
         rejected = subprocess.run([sys.executable, "validate_ui.py", "examples/trail"],
                                   cwd=unpacked, capture_output=True, text=True)

@@ -10,7 +10,7 @@ it('rejects overflow instead of accumulating promises and aborts waiting fallbac
   const module = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))
   const pool = new TerrainPool(module, 0)
   const job = {
-    instance: 'craftverse:home',
+    instance: 'craftverse:world:overworld',
     seed: 42n,
     x: 0n,
     y: 0n,

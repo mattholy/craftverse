@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_brick_slab",
+  "id": "craftverse:block:deepslate_brick_slab",
   "name": "深板岩砖台阶",
   "definition": {
     "model": "slab",

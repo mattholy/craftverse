@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:diamond_ore",
+  "id": "craftverse:block:diamond_ore",
   "name": "钻石矿石",
   "definition": {
     "model": "cube",

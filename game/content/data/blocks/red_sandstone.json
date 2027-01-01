@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_sandstone",
+  "id": "craftverse:block:red_sandstone",
   "name": "红砂岩",
   "definition": {
     "model": "cube",

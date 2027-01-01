@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lime_stained_glass_pane",
+  "id": "craftverse:block:lime_stained_glass_pane",
   "name": "黄绿色染色玻璃板",
   "definition": {
     "model": "pane",

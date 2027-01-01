@@ -30,14 +30,18 @@ fn host() -> (Active, Catalog, StableId) {
         "test",
         r#"{
         "version":1,
-        "dimensions":[{"id":"test:empty","algorithm":"Empty","bounds":[-64,128]}],
-        "templates":[{"id":"test:standard","start":"test:home","instances":[
-            {"id":"test:home","dimension":"test:empty","salt":0}
+        "dimensions":[{"id":"test:dimension:empty","algorithm":"Empty","bounds":[-64,128]}],
+        "templates":[{"id":"test:template:standard","start":"test:world:home","instances":[
+            {"id":"test:world:home","dimension":"test:dimension:empty","salt":0}
         ]}]
     }"#,
     )])
     .unwrap();
-    (active, catalog, "test:world".to_owned().try_into().unwrap())
+    (
+        active,
+        catalog,
+        "test:save:world".to_owned().try_into().unwrap(),
+    )
 }
 
 pub fn save(value: u8) -> Vec<u8> {
@@ -45,7 +49,7 @@ pub fn save(value: u8) -> Vec<u8> {
     let mut live = Session::new(
         world.clone(),
         &catalog,
-        "test:standard".to_owned().try_into().unwrap(),
+        "test:template:standard".to_owned().try_into().unwrap(),
         Generator::new(42),
         active.lock().extensions(),
         |_| active.registry().palette(&[]).unwrap().0,

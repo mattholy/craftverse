@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:rail",
+  "id": "craftverse:block:rail",
   "name": "铁轨",
   "definition": {
     "model": "elements",

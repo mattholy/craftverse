@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:skeleton_skull",
+  "id": "craftverse:block:skeleton_skull",
   "name": "骷髅头颅",
   "definition": {
     "model": "elements",

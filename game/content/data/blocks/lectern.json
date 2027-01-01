@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lectern",
+  "id": "craftverse:block:lectern",
   "name": "讲台",
   "definition": {
     "model": "elements",

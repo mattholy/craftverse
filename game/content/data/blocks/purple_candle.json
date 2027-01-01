@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:purple_candle",
+  "id": "craftverse:block:purple_candle",
   "name": "紫色蜡烛",
   "definition": {
     "model": "elements",

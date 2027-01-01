@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sulfur_bricks",
+  "id": "craftverse:block:sulfur_bricks",
   "name": "硫黄砖",
   "definition": {
     "model": "cube",

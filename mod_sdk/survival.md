@@ -4,7 +4,7 @@
 
 ## 采集
 
-以下数组放在 gathering 对象内。
+以下数组放在 gathering 对象内。工具类别的 ID 类型为 `tool_kind`，掉落表使用 `loot_table`。采集目标使用 `block`，工具和掉落物使用 `item`。例如 `craftverse:block:stone` 的掉落表 `craftverse:loot_table:stone` 可产出 `craftverse:item:stone`。
 
 - toolKinds 声明稳定 ID，tools 每项给本包耐久物品 item 指定 kind 和 level（1–255）。其他包可以制作同类工具。
 - tables 每项含 id 和 1–16 条 drops。每条提供合法 stack，可选 min 为 1 到 stack.count，宿主按坐标确定闭区间内的数量。每条都结算。固定产量省略 min。
@@ -15,7 +15,7 @@
 
 ## 生命与环境
 
-在 workshop 的 attributes 数组声明 {id,max,initial}，上限和初值为 1–65535，初值不超过上限，最低为 0。starts 的可选 life 选择 health，可选 stamina、hunger、air，各绑定不同的属性 ID。创造模式和省略 life 的角色不运行结算。
+在 workshop 的 attributes 数组声明 {id,max,initial}，上限和初值为 1–65535，初值不超过上限，最低为 0。属性使用 `attribute` 类型，持续效果使用 `effect` 类型。starts 的可选 life 选择 health，可选 stamina、hunger、air，各绑定不同的属性 ID。创造模式和省略 life 的角色不运行结算。
 
 - stamina 选择 {id,interval}。每 interval 步持续移动消耗一点，静止恢复一点，耗尽减速。
 - hunger 和 air 选择 {id,interval,damage,period}。分别按全程、眼睛浸入根包液体的连续步数消耗。离水立即回满氧气。耗尽后每 period 步扣 damage 点生命。
@@ -28,7 +28,7 @@
 - effects 数组的每条定义含 id、attribute、bonus、ticks（1–65535）、layers（1–16）。foods 可以附带 effect，此时 restore 允许空表。再次进食增加一层并刷新整组倒计时，满层只刷新，完全相同时不消耗。dispel 传完整效果 ID 移除整组。包不能伪造持续时间或叠层。
 - 加成只影响属性上限。每次从基础值、装备和各层计算，按 65535 截顶，卸下、到期或驱散时当前值同步限幅。单角色最多 16 种效果。保存装备原栈、效果 ID、层数和剩余步数。载入核验来源和上限，拒绝失效的状态。
 
-附加包 [mist](examples/mist/data/workshop.json) 用 craftverse:earth 标签中的方块制作雾盐片，进食获得浮沫。mistReverse 反转目录顺序，回放比对两次叠加、驱散、重复驱散和仅剩一步时的状态。shoal 可穿戴潮凿增加氧气上限，食用盐晶获得潜潮。包内 effect_ 加效果短名提供显示名称。
+附加包 [mist](examples/mist/data/workshop.json) 用 `craftverse:tag:earth` 标签中的物品制作雾盐片，进食获得浮沫。mistReverse 反转目录顺序，回放比对两次叠加、驱散、重复驱散和仅剩一步时的状态。shoal 可穿戴潮凿增加氧气上限，食用盐晶获得潜潮。包内 effect_ 加效果短名提供显示名称。
 
 ## 重生和成长
 

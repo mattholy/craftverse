@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:wall_torch",
+  "id": "craftverse:block:wall_torch",
   "name": "墙上的火把",
   "definition": {
     "model": "elements",

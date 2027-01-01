@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bookshelf",
+  "id": "craftverse:block:bookshelf",
   "name": "书架",
   "definition": {
     "model": "cube",

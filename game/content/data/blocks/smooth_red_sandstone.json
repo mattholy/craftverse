@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_red_sandstone",
+  "id": "craftverse:block:smooth_red_sandstone",
   "name": "平滑红砂岩",
   "definition": {
     "model": "cube",

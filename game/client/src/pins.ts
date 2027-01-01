@@ -1,3 +1,5 @@
+import { isPackageId } from './contentId'
+
 // This is the serialized packs::Lock. Never serialize host library entries,
 // access grants, credentials or file handles along with package pins.
 export interface Dependency {
@@ -26,6 +28,7 @@ export function pinned(raw: string | undefined): Dependency[] {
     if (
       Object.keys(entry).length !== 5 ||
       !portableLabel(id) ||
+      !isPackageId(id) ||
       !portableLabel(version) ||
       !portableLabel(source) ||
       !portableLabel(digest) ||

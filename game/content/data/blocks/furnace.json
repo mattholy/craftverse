@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:furnace",
+  "id": "craftverse:block:furnace",
   "name": "熔炉",
   "definition": {
     "model": "cube",

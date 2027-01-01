@@ -1,5 +1,5 @@
 {
-  "id": "coast:crust",
+  "id": "coast:block:crust",
   "name": "盐壳",
   "definition": {
     "model": "cube",

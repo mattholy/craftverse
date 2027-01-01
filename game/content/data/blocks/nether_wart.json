@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_wart",
+  "id": "craftverse:block:nether_wart",
   "name": "下界疣",
   "definition": {
     "model": "cross",

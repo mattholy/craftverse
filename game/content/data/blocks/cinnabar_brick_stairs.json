@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cinnabar_brick_stairs",
+  "id": "craftverse:block:cinnabar_brick_stairs",
   "name": "朱砂砖楼梯",
   "definition": {
     "model": "stairs",

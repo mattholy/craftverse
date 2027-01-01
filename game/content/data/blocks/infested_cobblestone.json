@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:infested_cobblestone",
+  "id": "craftverse:block:infested_cobblestone",
   "name": "虫蚀圆石",
   "definition": {
     "model": "cube",

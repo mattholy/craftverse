@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:redstone_block",
+  "id": "craftverse:block:redstone_block",
   "name": "红石块",
   "definition": {
     "model": "cube",

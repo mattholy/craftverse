@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_stairs",
+  "id": "craftverse:block:spruce_stairs",
   "name": "云杉木楼梯",
   "definition": {
     "model": "stairs",

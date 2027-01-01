@@ -96,9 +96,16 @@ fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Properties, D::Error> {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StateRef {
+    #[serde(deserialize_with = "block_id")]
     pub id: StableId,
     #[serde(deserialize_with = "properties")]
     pub properties: Properties,
+}
+
+fn block_id<'de, D: Deserializer<'de>>(d: D) -> Result<StableId, D::Error> {
+    StableId::deserialize(d)?
+        .require("block")
+        .map_err(de::Error::custom)
 }
 
 #[derive(Debug, Deserialize)]

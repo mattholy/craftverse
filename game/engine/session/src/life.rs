@@ -271,7 +271,9 @@ impl Play {
 #[test]
 fn hunger_food_air_landing_and_checkpoint_boundaries() {
     let mut p = Play::new(42, false);
-    let hp = |p: &Play| p.items.workshop.life.as_ref().unwrap().values["craftverse:heart"].value;
+    let hp = |p: &Play| {
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:attribute:heart"].value
+    };
     let step = |p: &mut Play, air, down, landed| {
         p.items
             .workshop
@@ -300,7 +302,7 @@ fn hunger_food_air_landing_and_checkpoint_boundaries() {
     assert_eq!(hp(&p), 16);
     step(&mut p, false, 0, false);
     assert_eq!(
-        p.items.workshop.life.as_ref().unwrap().values["craftverse:breath"].value,
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:attribute:breath"].value,
         10
     );
     assert!(p.restore_items(&checkpoint));
@@ -310,15 +312,16 @@ fn hunger_food_air_landing_and_checkpoint_boundaries() {
         step(&mut p, false, 0, false)
     }
     assert_eq!(
-        p.items.workshop.life.as_ref().unwrap().values["craftverse:satiety"].value,
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:attribute:satiety"].value,
         0
     );
     assert!(hp(&p) < 16);
     p.items.backpack.resize(1, None);
-    p.items.backpack[0] = serde_json::from_str(r#"{"item":"craftverse:bulb","count":16}"#).unwrap();
+    p.items.backpack[0] =
+        serde_json::from_str(r#"{"item":"craftverse:item:bulb","count":16}"#).unwrap();
     assert!(p.inventory_action(r#"{"eat":0}"#));
     assert_eq!(
-        p.items.workshop.life.as_ref().unwrap().values["craftverse:satiety"].value,
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:attribute:satiety"].value,
         4
     );
     while p.inventory_action(r#"{"eat":0}"#) {}
@@ -336,7 +339,7 @@ fn hunger_food_air_landing_and_checkpoint_boundaries() {
     }
     assert!(!p.exhausted());
     assert!(!p.inventory_view().contains("stamina"));
-    assert!(!p.items().contains("craftverse:energy"));
+    assert!(!p.items().contains("craftverse:attribute:energy"));
     for _ in 0..30 {
         step(&mut p, false, 0, true)
     }
@@ -421,7 +424,7 @@ fn equipment_and_effect_sources_are_not_baked_into_saves() {
         .unwrap()
     };
     p.items.backpack = serde_json::from_str(
-        r#"[{"item":"craftverse:sash","count":1},{"item":"craftverse:bulb","count":4}]"#,
+        r#"[{"item":"craftverse:item:sash","count":1},{"item":"craftverse:item:bulb","count":4}]"#,
     )
     .unwrap();
     assert!(!p.inventory_action(r#"{"equip":1}"#));
@@ -434,15 +437,15 @@ fn equipment_and_effect_sources_are_not_baked_into_saves() {
     assert!(!p.inventory_action(r#"{"eat":1}"#));
     let save = p.items();
     let mut q = legacy::p10(false);
-    assert!(!q.restore_items(&save.replace("craftverse:wind", "craftverse:missing")));
+    assert!(!q.restore_items(&save.replace("craftverse:effect:wind", "craftverse:effect:missing")));
     assert!(!q.restore_items(&save.replace("\"layers\":2", "\"layers\":3")));
     assert!(!q.restore_items(&save.replace("\"remaining\":1800", "\"remaining\":0")));
     for _ in 0..2 {
         assert!(q.restore_items(&save));
         assert_eq!(cap(&q), 32)
     }
-    assert!(q.inventory_action(r#"{"dispel":"craftverse:wind"}"#));
-    assert!(!q.inventory_action(r#"{"dispel":"craftverse:wind"}"#));
+    assert!(q.inventory_action(r#"{"dispel":"craftverse:effect:wind"}"#));
+    assert!(!q.inventory_action(r#"{"dispel":"craftverse:effect:wind"}"#));
     assert_eq!(cap(&q), 26);
     assert!(q.inventory_action(r#""unequip""#));
     assert_eq!(cap(&q), 20);
@@ -506,10 +509,12 @@ impl Play {
 fn combat_gear_reduces_incoming_damage() {
     let mut p = Play::new(42, false);
     p.hurt(4);
-    let hp = |p: &Play| p.items.workshop.life.as_ref().unwrap().values["craftverse:heart"].value;
+    let hp = |p: &Play| {
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:attribute:heart"].value
+    };
     let after = hp(&p);
     p.items.workshop.life.as_mut().unwrap().gear =
-        Some(serde_json::from_str(r#"{"item":"craftverse:sash","count":1}"#).unwrap());
+        Some(serde_json::from_str(r#"{"item":"craftverse:item:sash","count":1}"#).unwrap());
     p.hurt(4);
     assert_eq!(hp(&p), after - 2);
 }

@@ -82,13 +82,13 @@ impl Layers {
                     "assets/textures.json" => {
                         let tiles: BTreeMap<StableId, Tile> = file.parse().map_err(|_| error())?;
                         for (id, tile) in tiles {
-                            if tile.width.max(tile.height) > 4096 {
+                            if id.kind() != "block" || tile.width.max(tile.height) > 4096 {
                                 return Err(error());
                             }
                             let texture = Texture::new(tile.width, tile.height, tile.rgba)
                                 .map_err(|_| error())?;
                             if base {
-                                if !owns(&pack.id, &id) {
+                                if id.package() != pack.id {
                                     return Err(error());
                                 }
                                 layers
@@ -108,7 +108,7 @@ impl Layers {
                         let settings: BTreeMap<StableId, Value> =
                             file.parse().map_err(|_| error())?;
                         for (id, value) in settings {
-                            if base && !owns(&pack.id, &id) {
+                            if id.kind() != "setting" || (base && id.package() != pack.id) {
                                 return Err(error());
                             }
                             if !layers.set(id, value, Origin::Pack(pack.id.clone()), base) {
@@ -151,10 +151,4 @@ impl Layers {
         self.settings.insert(id, (value, origin));
         true
     }
-}
-
-fn owns(pack: &str, id: &StableId) -> bool {
-    id.as_str()
-        .split_once(':')
-        .is_some_and(|(ns, _)| ns == pack)
 }

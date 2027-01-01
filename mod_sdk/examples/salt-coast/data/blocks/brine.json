@@ -1,5 +1,5 @@
 {
-  "id": "coast:brine",
+  "id": "coast:block:brine",
   "name": "盐水",
   "definition": {
     "model": "cube",

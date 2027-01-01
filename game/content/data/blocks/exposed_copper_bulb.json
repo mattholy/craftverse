@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:exposed_copper_bulb",
+  "id": "craftverse:block:exposed_copper_bulb",
   "name": "斑驳的铜灯",
   "definition": {
     "model": "cube",

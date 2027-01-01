@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_mosaic_slab",
+  "id": "craftverse:block:bamboo_mosaic_slab",
   "name": "竹马赛克台阶",
   "definition": {
     "model": "slab",

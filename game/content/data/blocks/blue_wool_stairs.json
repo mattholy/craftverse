@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blue_wool_stairs",
+  "id": "craftverse:block:blue_wool_stairs",
   "name": "蓝色羊毛楼梯",
   "definition": {
     "model": "stairs",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:orange_poplar_leaves",
+  "id": "craftverse:block:orange_poplar_leaves",
   "name": "橙色杨树树叶",
   "definition": {
     "model": "cube",

@@ -4,7 +4,7 @@ use std::f32::consts::PI;
 
 fn climb(seed: u64) {
     let mut p = Play::new(seed, true);
-    assert!(p.bind_world("local:ascent"));
+    assert!(p.bind_world("local:save:ascent"));
     let g = p.generator;
     let [x, z] = (0..8).find_map(|i| g.range_plan(i, 0)).unwrap().summit;
     let summit = g.column(x, z).height;

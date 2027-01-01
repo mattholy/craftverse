@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:slime_block",
+  "id": "craftverse:block:slime_block",
   "name": "黏液块",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lightning_rod",
+  "id": "craftverse:block:lightning_rod",
   "name": "避雷针",
   "definition": {
     "model": "elements",

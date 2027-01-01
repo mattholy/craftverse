@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:end_portal",
+  "id": "craftverse:block:end_portal",
   "name": "末地传送门",
   "definition": {
     "model": "cube",

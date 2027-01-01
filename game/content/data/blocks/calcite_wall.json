@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:calcite_wall",
+  "id": "craftverse:block:calcite_wall",
   "name": "方解石墙",
   "definition": {
     "model": "wall",

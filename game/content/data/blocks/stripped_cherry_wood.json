@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_cherry_wood",
+  "id": "craftverse:block:stripped_cherry_wood",
   "name": "去皮樱花木",
   "definition": {
     "model": "cube",

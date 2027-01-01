@@ -2,7 +2,7 @@
   "format": 1,
   "panels": [
     {
-      "id": "coast:satchel",
+      "id": "coast:panel:satchel",
       "target": "inventory",
       "title": "backpack",
       "children": [
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "id": "coast:crate",
+      "id": "coast:panel:crate",
       "target": "inventory",
       "title": "chest",
       "children": [
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "id": "coast:bench",
+      "id": "coast:panel:bench",
       "target": "inventory",
       "title": "grid",
       "children": [
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "id": "coast:press",
+      "id": "coast:panel:press",
       "target": "container",
       "title": "press",
       "children": [

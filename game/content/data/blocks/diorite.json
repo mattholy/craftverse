@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:diorite",
+  "id": "craftverse:block:diorite",
   "name": "闪长岩",
   "definition": {
     "model": "cube",

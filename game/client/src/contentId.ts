@@ -1,0 +1,46 @@
+export const contentKinds = [
+  'world',
+  'item',
+  'block',
+  'entity',
+  'structure',
+  'structure_segment',
+  'particle',
+  'dimension',
+  'template',
+  'biome',
+  'vegetation',
+  'resource',
+  'save',
+  'tag',
+  'recipe',
+  'station',
+  'process',
+  'start',
+  'tool_kind',
+  'loot_table',
+  'attribute',
+  'effect',
+  'setting',
+  'panel',
+  'action',
+  'sound',
+  'hint',
+] as const
+export type ContentKind = (typeof contentKinds)[number]
+
+// Match the host's package:type:name IDs at browser input boundaries. The
+// caller selects the expected type before looking up a name or a resource.
+export function contentName(id: unknown, type: ContentKind, owner?: string): string | undefined {
+  if (typeof id !== 'string' || !contentKinds.includes(type)) return
+  const parts = /^([a-z][a-z0-9_]*):([a-z_]+):([a-z][a-z0-9_]*)$/.exec(id)
+  if (!parts || parts[2] !== type || (owner !== undefined && owner !== parts[1])) return
+  const name = parts[3]!
+  if ((type === 'action' || type === 'sound') && name.length > 48) return
+  if (type === 'item' && (parts[1]!.length > 64 || name.length > 64)) return
+  return name
+}
+
+export function isPackageId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z][a-z0-9_]*$/.test(value)
+}

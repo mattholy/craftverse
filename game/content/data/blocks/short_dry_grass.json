@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:short_dry_grass",
+  "id": "craftverse:block:short_dry_grass",
   "name": "矮枯草丛",
   "definition": {
     "model": "cross",

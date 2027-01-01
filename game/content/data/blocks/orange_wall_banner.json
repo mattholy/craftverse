@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:orange_wall_banner",
+  "id": "craftverse:block:orange_wall_banner",
   "name": "墙上的橙色旗帜",
   "definition": {
     "model": "elements",

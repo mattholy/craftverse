@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cauldron",
+  "id": "craftverse:block:cauldron",
   "name": "炼药锅",
   "definition": {
     "model": "elements",

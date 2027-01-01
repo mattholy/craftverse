@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_bricks",
+  "id": "craftverse:block:deepslate_bricks",
   "name": "深板岩砖",
   "definition": {
     "model": "cube",

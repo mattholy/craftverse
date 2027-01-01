@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_mushroom_block",
+  "id": "craftverse:block:red_mushroom_block",
   "name": "红色蘑菇方块",
   "definition": {
     "model": "cube",

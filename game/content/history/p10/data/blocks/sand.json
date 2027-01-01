@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sand",
+  "id": "craftverse:block:sand",
   "name": "沙子",
   "definition": {
     "model": "cube",

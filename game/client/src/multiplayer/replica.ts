@@ -1,5 +1,6 @@
 import { Chat } from './chat'
 import { shallowRef } from 'vue'
+import { contentName } from '../contentId'
 export type Point = [number, number, number]
 export type Pose = {
   tick: number
@@ -62,11 +63,20 @@ export class Replica {
   bulk(data: string) {
     const packet = JSON.parse(data)
     const { scope, base, revision, tick, edits } = packet
+    // "block" is the host's selected placeable inventory item, not a state.
+    const { bag, travel, block, creative, mobs, devices, weather, kiln, far } = packet
     if (
+      !this.scope ||
       scope !== this.scope ||
       tick < this.since ||
       revision <= this.revision ||
       (base && base !== this.revision) ||
+      (block != null && !contentName(block, 'item')) ||
+      (travel !== undefined &&
+        (!Array.isArray(travel) || !travel.every((id) => contentName(id, 'world')))) ||
+      (bag !== undefined &&
+        (!Array.isArray(bag) ||
+          !bag.every((slot) => slot === null || contentName(slot?.item, 'item')))) ||
       !Array.isArray(edits) ||
       edits.length > 10000
     )
@@ -90,7 +100,6 @@ export class Replica {
       }
       this.checksum.value = expected
     }
-    const { bag, travel, block, creative, mobs, devices, weather, kiln, far } = packet
     if (Array.isArray(far) && far.length <= 289) this.far.value = far
     this.mobs.value = mobs ?? []
     this.devices.value = devices ?? []
@@ -140,6 +149,7 @@ export class Replica {
     if (typeof packet !== 'string' || packet.length > 2048) return
     const p: Pose = JSON.parse(packet)
     if (
+      !contentName(p.scope, 'world') ||
       !Number.isSafeInteger(p.tick) ||
       p.tick <= (this.pose.value?.tick ?? -1) ||
       p.eye?.length !== 3 ||

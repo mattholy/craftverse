@@ -1,8 +1,9 @@
 {
   "version": 1,
+  "worlds": [{ "id": "aerie:world:reef", "dimension": "aerie:dimension:drift", "salt": 42 }],
   "dimensions": [
     {
-      "id": "aerie:drift",
+      "id": "aerie:dimension:drift",
       "algorithm": "Islands",
       "bounds": [-96, 224],
       "archipelago": {
@@ -16,8 +17,8 @@
   ],
   "biomes": [
     {
-      "id": "aerie:reef",
-      "targets": ["aerie:drift"],
+      "id": "aerie:biome:reef",
+      "targets": ["aerie:dimension:drift"],
       "habitat": "Sky",
       "weight": 1,
       "surface": "Rock"

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:fire",
+  "id": "craftverse:block:fire",
   "name": "火",
   "definition": {
     "model": "cross",

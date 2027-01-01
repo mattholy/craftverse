@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:diorite_slab",
+  "id": "craftverse:block:diorite_slab",
   "name": "闪长岩台阶",
   "definition": {
     "model": "slab",

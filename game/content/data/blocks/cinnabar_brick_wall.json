@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cinnabar_brick_wall",
+  "id": "craftverse:block:cinnabar_brick_wall",
   "name": "朱砂砖墙",
   "definition": {
     "model": "wall",

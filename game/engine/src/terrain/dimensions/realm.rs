@@ -46,6 +46,7 @@ impl<'a> Realm<'a> {
         template: &str,
         base: Generator,
     ) -> Result<Self, String> {
+        let world = world.require("save")?;
         let recipe = catalog.template(template).ok_or("unknown template")?;
         let mut realm = Self {
             instances: BTreeMap::new(),
@@ -153,7 +154,7 @@ impl Catalog {
             generator,
             rules: kind.biomes.iter().map(|id| &self.biomes[id]).collect(),
             scope: Scope {
-                world: "local:session".to_owned().try_into().ok()?,
+                world: "local:save:session".to_owned().try_into().ok()?,
                 instance: spec.id.clone(),
             },
             storage: World::new(WorldBounds::new(min, end)?),

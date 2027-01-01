@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:azalea_leaves",
+  "id": "craftverse:block:azalea_leaves",
   "name": "杜鹃树叶",
   "definition": {
     "model": "cube",

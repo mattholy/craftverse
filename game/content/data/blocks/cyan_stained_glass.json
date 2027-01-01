@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cyan_stained_glass",
+  "id": "craftverse:block:cyan_stained_glass",
   "name": "青色染色玻璃",
   "definition": {
     "model": "cube",

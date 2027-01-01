@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_button",
+  "id": "craftverse:block:jungle_button",
   "name": "丛林木按钮",
   "definition": {
     "model": "elements",

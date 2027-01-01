@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weathered_copper",
+  "id": "craftverse:block:weathered_copper",
   "name": "锈蚀的铜块",
   "definition": {
     "model": "cube",

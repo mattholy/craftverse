@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:polished_sulfur_wall",
+  "id": "craftverse:block:polished_sulfur_wall",
   "name": "磨制硫黄墙",
   "definition": {
     "model": "wall",

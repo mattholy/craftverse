@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:prismarine_brick_slab",
+  "id": "craftverse:block:prismarine_brick_slab",
   "name": "海晶石砖台阶",
   "definition": {
     "model": "slab",

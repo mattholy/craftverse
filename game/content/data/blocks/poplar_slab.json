@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_slab",
+  "id": "craftverse:block:poplar_slab",
   "name": "杨木台阶",
   "definition": {
     "model": "slab",

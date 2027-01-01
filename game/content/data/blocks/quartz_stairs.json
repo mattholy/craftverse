@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:quartz_stairs",
+  "id": "craftverse:block:quartz_stairs",
   "name": "石英楼梯",
   "definition": {
     "model": "stairs",

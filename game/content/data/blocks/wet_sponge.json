@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:wet_sponge",
+  "id": "craftverse:block:wet_sponge",
   "name": "湿海绵",
   "definition": {
     "model": "cube",

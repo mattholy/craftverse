@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:end_stone_bricks",
+  "id": "craftverse:block:end_stone_bricks",
   "name": "末地石砖",
   "definition": {
     "model": "cube",

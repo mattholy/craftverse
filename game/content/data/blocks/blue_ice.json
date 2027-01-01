@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blue_ice",
+  "id": "craftverse:block:blue_ice",
   "name": "蓝冰",
   "definition": {
     "model": "cube",

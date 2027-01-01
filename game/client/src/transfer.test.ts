@@ -75,6 +75,7 @@ it('preserves the engine lock verbatim and refuses paths and authority fields', 
   const header = JSON.parse(await envelope(world, save, 'migration', pinned(save.lock)))
   expect(JSON.parse(header.head).save.lock).toBe(save.lock)
   expect(header.packages[0].namespace).toBe('bell')
+  expect(() => pinned(lock({ ...owner, id: 'bell:world:lagoon' }))).toThrow('cv:archive')
   expect(() => pinned(lock({ ...owner, source: '/Users/private' }))).toThrow()
   expect(() => pinned(lock({ ...owner, admin: true }))).toThrow()
 })

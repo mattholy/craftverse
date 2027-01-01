@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_tulip",
+  "id": "craftverse:block:red_tulip",
   "name": "红色郁金香",
   "definition": {
     "model": "cross",

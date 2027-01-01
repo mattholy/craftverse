@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_brick_wall",
+  "id": "craftverse:block:deepslate_brick_wall",
   "name": "深板岩砖墙",
   "definition": {
     "model": "wall",

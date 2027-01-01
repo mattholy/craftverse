@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weeping_vines_plant",
+  "id": "craftverse:block:weeping_vines_plant",
   "name": "垂泪藤植株",
   "definition": {
     "model": "cross",

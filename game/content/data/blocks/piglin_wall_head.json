@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:piglin_wall_head",
+  "id": "craftverse:block:piglin_wall_head",
   "name": "墙上的猪灵的头",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_leaves",
+  "id": "craftverse:block:oak_leaves",
   "name": "橡树树叶",
   "definition": {
     "model": "cube",

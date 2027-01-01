@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:structure_block",
+  "id": "craftverse:block:structure_block",
   "name": "结构方块",
   "definition": {
     "model": "cube",

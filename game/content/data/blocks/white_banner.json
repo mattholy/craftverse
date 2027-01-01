@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:white_banner",
+  "id": "craftverse:block:white_banner",
   "name": "白色旗帜",
   "definition": {
     "model": "elements",

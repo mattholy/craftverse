@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blackstone_wall",
+  "id": "craftverse:block:blackstone_wall",
   "name": "黑石墙",
   "definition": {
     "model": "wall",

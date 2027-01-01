@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_door",
+  "id": "craftverse:block:spruce_door",
   "name": "云杉木门",
   "definition": {
     "model": "elements",

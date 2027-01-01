@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:end_stone_brick_stairs",
+  "id": "craftverse:block:end_stone_brick_stairs",
   "name": "末地石砖楼梯",
   "definition": {
     "model": "stairs",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lamp",
+  "id": "craftverse:block:lamp",
   "name": "灯",
   "definition": {
     "model": "cube",

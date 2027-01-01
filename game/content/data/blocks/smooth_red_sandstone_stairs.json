@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_red_sandstone_stairs",
+  "id": "craftverse:block:smooth_red_sandstone_stairs",
   "name": "平滑红砂岩楼梯",
   "definition": {
     "model": "stairs",

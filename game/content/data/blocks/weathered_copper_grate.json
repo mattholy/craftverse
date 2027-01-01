@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weathered_copper_grate",
+  "id": "craftverse:block:weathered_copper_grate",
   "name": "锈蚀的铜格栅",
   "definition": {
     "model": "cube",

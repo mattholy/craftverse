@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:calibrated_sculk_sensor",
+  "id": "craftverse:block:calibrated_sculk_sensor",
   "name": "校频幽匿感测体",
   "definition": {
     "model": "elements",

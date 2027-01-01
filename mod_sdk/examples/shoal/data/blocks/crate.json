@@ -1,5 +1,5 @@
 {
-  "id": "shoal:crate",
+  "id": "shoal:block:crate",
   "name": "箱子",
   "definition": {
     "model": "cube",

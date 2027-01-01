@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:diamond_block",
+  "id": "craftverse:block:diamond_block",
   "name": "钻石块",
   "definition": {
     "model": "cube",

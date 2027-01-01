@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tuff_bricks",
+  "id": "craftverse:block:tuff_bricks",
   "name": "凝灰岩砖",
   "definition": {
     "model": "cube",

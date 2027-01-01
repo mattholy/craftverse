@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_wood",
+  "id": "craftverse:block:spruce_wood",
   "name": "云杉木",
   "definition": {
     "model": "cube",

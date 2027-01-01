@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_fence",
+  "id": "craftverse:block:cherry_fence",
   "name": "樱花木栅栏",
   "definition": {
     "model": "fence",

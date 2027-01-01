@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:rooted_dirt",
+  "id": "craftverse:block:rooted_dirt",
   "name": "缠根泥土",
   "definition": {
     "model": "cube",

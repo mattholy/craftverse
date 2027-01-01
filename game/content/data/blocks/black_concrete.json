@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:black_concrete",
+  "id": "craftverse:block:black_concrete",
   "name": "黑色混凝土",
   "definition": {
     "model": "cube",

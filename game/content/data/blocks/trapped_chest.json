@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:trapped_chest",
+  "id": "craftverse:block:trapped_chest",
   "name": "陷阱箱",
   "definition": {
     "model": "elements",

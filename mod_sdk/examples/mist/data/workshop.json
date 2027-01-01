@@ -2,10 +2,10 @@
   "format": 1,
   "items": [
     {
-      "id": "mist:brick",
+      "id": "mist:item:brick",
       "limit": 16,
       "places": {
-        "id": "mist:brick",
+        "id": "mist:block:brick",
         "properties": {
           "facing": "east",
           "finish": "polished"
@@ -13,85 +13,85 @@
       }
     },
     {
-      "id": "mist:crisp",
+      "id": "mist:item:crisp",
       "limit": 8
     },
     {
-      "id": "mist:fork",
+      "id": "mist:item:fork",
       "limit": 1,
       "durability": 12
     }
   ],
   "recipes": [
     {
-      "id": "mist:polish",
+      "id": "mist:recipe:polish",
       "pattern": {
         "any": [
           {
-            "tag": "craftverse:earth",
+            "tag": "craftverse:tag:earth",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "mist:crisp",
+        "item": "mist:item:crisp",
         "count": 4
       }
     },
     {
-      "id": "mist:fork",
+      "id": "mist:recipe:fork",
       "pattern": {
         "any": [
           {
-            "item": "mist:crisp",
+            "item": "mist:item:crisp",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "mist:fork",
+        "item": "mist:item:fork",
         "count": 1,
         "durability": 12
       }
     },
     {
-      "id": "mist:brick",
+      "id": "mist:recipe:brick",
       "pattern": {
         "any": [
           {
-            "item": "mist:crisp",
+            "item": "mist:item:crisp",
             "count": 1
           },
           {
-            "item": "craftverse:bulb",
+            "item": "craftverse:item:bulb",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "mist:brick",
+        "item": "mist:item:brick",
         "count": 1
       }
     }
   ],
   "gathering": {
     "toolKinds": [
-      "mist:mining"
+      "mist:tool_kind:mining"
     ],
     "tools": [
       {
-        "item": "mist:fork",
-        "kind": "mist:mining",
+        "item": "mist:item:fork",
+        "kind": "mist:tool_kind:mining",
         "level": 2
       }
     ],
     "tables": [
       {
-        "id": "mist:brick",
+        "id": "mist:loot_table:brick",
         "drops": [
           {
             "stack": {
-              "item": "mist:crisp",
+              "item": "mist:item:crisp",
               "count": 1
             }
           }
@@ -100,18 +100,18 @@
     ],
     "harvest": [
       {
-        "block": "mist:brick",
-        "kind": "mist:mining",
+        "block": "mist:block:brick",
+        "kind": "mist:tool_kind:mining",
         "ticks": 9,
-        "table": "mist:brick",
+        "table": "mist:loot_table:brick",
         "level": 2
       }
     ]
   },
   "effects": [
     {
-      "id": "mist:foam",
-      "attribute": "craftverse:breath",
+      "id": "mist:effect:foam",
+      "attribute": "craftverse:attribute:breath",
       "bonus": 4,
       "ticks": 180,
       "layers": 2
@@ -119,15 +119,15 @@
   ],
   "foods": [
     {
-      "item": "mist:crisp",
+      "item": "mist:item:crisp",
       "restore": {},
-      "effect": "mist:foam"
+      "effect": "mist:effect:foam"
     }
   ],
   "equipment": [
     {
-      "item": "mist:fork",
-      "attribute": "craftverse:breath",
+      "item": "mist:item:fork",
+      "attribute": "craftverse:attribute:breath",
       "bonus": 2
     }
   ]

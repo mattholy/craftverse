@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:powered_rail",
+  "id": "craftverse:block:powered_rail",
   "name": "动力铁轨",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pink_stained_glass_pane",
+  "id": "craftverse:block:pink_stained_glass_pane",
   "name": "粉红色染色玻璃板",
   "definition": {
     "model": "pane",

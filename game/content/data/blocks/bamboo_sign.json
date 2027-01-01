@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_sign",
+  "id": "craftverse:block:bamboo_sign",
   "name": "竹告示牌",
   "definition": {
     "model": "elements",

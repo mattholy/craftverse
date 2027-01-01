@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tall_seagrass",
+  "id": "craftverse:block:tall_seagrass",
   "name": "高海草",
   "definition": {
     "model": "cross",

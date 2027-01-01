@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:clay",
+  "id": "craftverse:block:clay",
   "name": "黏土",
   "definition": {
     "model": "cube",

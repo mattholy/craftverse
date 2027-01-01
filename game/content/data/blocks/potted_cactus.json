@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_cactus",
+  "id": "craftverse:block:potted_cactus",
   "name": "仙人掌盆栽",
   "definition": {
     "model": "elements",

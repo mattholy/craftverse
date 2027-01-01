@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_stairs",
+  "id": "craftverse:block:poplar_stairs",
   "name": "杨木楼梯",
   "definition": {
     "model": "stairs",

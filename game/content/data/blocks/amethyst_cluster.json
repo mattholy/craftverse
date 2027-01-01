@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:amethyst_cluster",
+  "id": "craftverse:block:amethyst_cluster",
   "name": "紫水晶簇",
   "definition": {
     "model": "cross",

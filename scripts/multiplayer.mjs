@@ -252,13 +252,13 @@ try {
   console.log('Both clients reconstructed the host surface and transferred an item')
   await walk(form)
   async function travel(form, to) {
-    const name = 'craftverse:' + to
+    const name = 'craftverse:world:' + to
     await form.getByRole('button', { name, exact: true }).click({ timeout: 16000 })
     await expect(form.locator('.replica')).toHaveAttribute('data-scope', name, { timeout: 12000 })
     await expect(form.locator('canvas')).toHaveAttribute('data-tiles', /^[1-9]/, { timeout: 12000 })
   }
-  await travel(other.form, 'below')
-  await expect(form.locator('.replica')).toHaveAttribute('data-scope', 'craftverse:home')
+  await travel(other.form, 'nether')
+  await expect(form.locator('.replica')).toHaveAttribute('data-scope', 'craftverse:world:overworld')
   const duplicate = await page.context().newPage()
   await duplicate.goto(origin + '/')
   await duplicate.getByRole('button', { name: '多人游戏' }).click()
@@ -280,7 +280,10 @@ try {
   await expect(peers).toHaveCount(1)
   await joinServer(other.form)
   await expect(peers).toHaveCount(2)
-  await expect(other.form.locator('.replica')).toHaveAttribute('data-scope', 'craftverse:below')
+  await expect(other.form.locator('.replica')).toHaveAttribute(
+    'data-scope',
+    'craftverse:world:nether',
+  )
   await other.form.getByRole('button', { name: 'Leave server' }).click()
   await expect(peers).toHaveCount(1)
   await form.getByRole('button', { name: '离开服务器' }).click()
@@ -369,16 +372,16 @@ try {
   await chat(guest, page)
   await dig(guest)
   await walk(guest)
-  await travel(guest, 'beyond')
+  await travel(guest, 'end')
   const roomPose = guest.locator('.replica')
   await expect(roomPose).toHaveAttribute('data-last', '2')
-  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:beyond')
+  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
   await guest.getByRole('button', { name: 'Leave room' }).click()
   await expect(roomPose).toHaveCount(0)
   await joinRoom()
   await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(roomPose).toHaveAttribute('data-last', '2')
-  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:beyond')
+  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
   const route = await guest.locator('output').innerText()
   const lanes = await page.evaluate(() => globalThis.lanes)
   for (const name of ['control', 'chunks', 'motion']) {
@@ -406,7 +409,7 @@ try {
   invitation = await code.innerText()
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
-  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:beyond')
+  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
   await expect(roomPose).toHaveAttribute('data-last', '2')
   await expect(guest.getByRole('button', { name: 'Dig' })).toHaveCount(0)
   await page.evaluate(() => {
@@ -440,7 +443,7 @@ try {
     await guestProfile('coast')
     await joinRoom()
     await admit.getByText('允许建造').click({ timeout: 20000 })
-    await expect(roomPose).toHaveAttribute('data-scope', 'coast:inlet')
+    await expect(roomPose).toHaveAttribute('data-scope', 'coast:world:inlet')
     await expect(guest.locator('canvas')).toHaveAttribute('data-tiles', /^[1-9]/)
   }
   await coastRoom(page)

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light",
+  "id": "craftverse:block:light",
   "name": "光源方块",
   "definition": {
     "model": "cube",

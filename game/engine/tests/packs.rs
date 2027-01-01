@@ -133,7 +133,12 @@ fn failed_stages_keep_old_registry_and_selection() {
     );
     let assert_preserved = |active: &Active| {
         assert_eq!(active.lock(), &old);
-        assert!(active.registry().block("workshop:wind_brick").is_some());
+        assert!(
+            active
+                .registry()
+                .block("workshop:block:wind_brick")
+                .is_some()
+        );
         assert!(active.registry().manifest("b").is_none());
     };
     let mut attempt = |lib: &[Package<'_>]| {
@@ -173,7 +178,12 @@ fn failed_stages_keep_old_registry_and_selection() {
     );
     assert_preserved(&active);
     active.activate(&[], &roots(&[])).unwrap();
-    assert!(active.registry().block("workshop:wind_brick").is_none());
+    assert!(
+        active
+            .registry()
+            .block("workshop:block:wind_brick")
+            .is_none()
+    );
     let update = WIND.replace("0.1.0", "0.2.0");
     active
         .restore(&[with_files(WIND, &[BRICK]), package(&update)], &old)
@@ -183,14 +193,14 @@ fn failed_stages_keep_old_registry_and_selection() {
 
 use craftverse_engine::packs::{Origin, Profile};
 
-const KEY: &str = "workshop:wind_brick";
+const KEY: &str = "workshop:block:wind_brick";
 const TILE: Source = Source {
     path: "assets/textures.json",
-    json: r#"{"workshop:wind_brick":{"width":1,"height":1,"rgba":[1,0,0,255]}}"#,
+    json: r#"{"workshop:block:wind_brick":{"width":1,"height":1,"rgba":[1,0,0,255]}}"#,
 };
 const SETTING: Source = Source {
     path: "config.json",
-    json: r#"{"workshop:volume":3}"#,
+    json: r#"{"workshop:setting:volume":3}"#,
 };
 const SEA: &str = r#"{"format":1,"type":"resource","id":"sea","name":"Sea","version":"1.0.0","dependencies":{"workshop":"*"}}"#;
 const KIT: &str = r#"{"format":1,"type":"modpack","id":"kit","name":"Kit","version":"1.0.0","dependencies":{"sea":"*"}}"#;
@@ -213,7 +223,7 @@ fn profile_priorities_and_unload_reveal_real_pixels_and_origins() {
         ..TILE
     }];
     let kit = [Source {
-        json: r#"{"workshop:volume":7}"#,
+        json: r#"{"workshop:setting:volume":7}"#,
         ..SETTING
     }];
     let lib = [
@@ -237,7 +247,7 @@ fn profile_priorities_and_unload_reveal_real_pixels_and_origins() {
             [pixel, 0, 0, 255]
         );
         assert_eq!(
-            active.layers().setting("workshop:volume"),
+            active.layers().setting("workshop:setting:volume"),
             Some(&(setting.into(), origin))
         );
         assert!(active.registry().block(KEY).is_some());
@@ -253,9 +263,10 @@ fn profile_priorities_and_unload_reveal_real_pixels_and_origins() {
     assert_eq!(active.layers().shader(), Some(("glow", FX.json)));
     let lock = active.lock().clone();
     profile.priority.reverse();
-    profile
-        .settings
-        .insert("workshop:volume".to_string().try_into().unwrap(), 9.into());
+    profile.settings.insert(
+        "workshop:setting:volume".to_string().try_into().unwrap(),
+        9.into(),
+    );
     active.restore_with(&lib, &lock, &profile).unwrap();
     check(&active, 2, &["workshop", "blue", "sea"], 9, Origin::User);
     active.activate(&lib, &roots(&["workshop"])).unwrap();
@@ -279,7 +290,7 @@ fn invalid_overlays_and_executable_modpacks_cannot_publish() {
     let other = GLOW.replace("glow", "other");
     let bad = Source { json: "{}", ..FX };
     let broken = Source {
-        json: r#"{"workshop:wind_brick":{"width":2,"height":1,"rgba":[1,2,3,4]}}"#,
+        json: r#"{"workshop:block:wind_brick":{"width":2,"height":1,"rgba":[1,2,3,4]}}"#,
         ..TILE
     };
     for result in [
@@ -311,7 +322,7 @@ fn invalid_overlays_and_executable_modpacks_cannot_publish() {
                 with_files(
                     KIT,
                     &[Source {
-                        json: r#"{"workshop:volume":"bad"}"#,
+                        json: r#"{"workshop:setting:volume":"bad"}"#,
                         ..SETTING
                     }],
                 ),

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sulfur_brick_slab",
+  "id": "craftverse:block:sulfur_brick_slab",
   "name": "硫黄砖台阶",
   "definition": {
     "model": "slab",

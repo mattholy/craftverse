@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_red_sandstone_slab",
+  "id": "craftverse:block:smooth_red_sandstone_slab",
   "name": "平滑红砂岩台阶",
   "definition": {
     "model": "slab",

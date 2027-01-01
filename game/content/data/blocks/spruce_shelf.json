@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_shelf",
+  "id": "craftverse:block:spruce_shelf",
   "name": "云杉木展示架",
   "definition": {
     "model": "elements",

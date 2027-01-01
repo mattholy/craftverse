@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cactus_flower",
+  "id": "craftverse:block:cactus_flower",
   "name": "仙人掌花",
   "definition": {
     "model": "cross",

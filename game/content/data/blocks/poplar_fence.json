@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_fence",
+  "id": "craftverse:block:poplar_fence",
   "name": "杨木栅栏",
   "definition": {
     "model": "fence",

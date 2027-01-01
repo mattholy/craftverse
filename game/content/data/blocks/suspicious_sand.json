@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:suspicious_sand",
+  "id": "craftverse:block:suspicious_sand",
   "name": "可疑的沙子",
   "definition": {
     "model": "cube",

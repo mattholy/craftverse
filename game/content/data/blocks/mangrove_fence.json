@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_fence",
+  "id": "craftverse:block:mangrove_fence",
   "name": "红树木栅栏",
   "definition": {
     "model": "fence",

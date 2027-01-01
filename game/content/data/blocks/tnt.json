@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tnt",
+  "id": "craftverse:block:tnt",
   "name": "TNT",
   "definition": {
     "model": "cube",

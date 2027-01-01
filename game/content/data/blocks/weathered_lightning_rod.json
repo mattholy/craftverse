@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weathered_lightning_rod",
+  "id": "craftverse:block:weathered_lightning_rod",
   "name": "锈蚀的避雷针",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cave_vines",
+  "id": "craftverse:block:cave_vines",
   "name": "洞穴藤蔓",
   "definition": {
     "model": "cross",

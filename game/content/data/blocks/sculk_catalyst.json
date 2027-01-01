@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sculk_catalyst",
+  "id": "craftverse:block:sculk_catalyst",
   "name": "幽匿催发体",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_tile_wall",
+  "id": "craftverse:block:deepslate_tile_wall",
   "name": "深板岩瓦墙",
   "definition": {
     "model": "wall",

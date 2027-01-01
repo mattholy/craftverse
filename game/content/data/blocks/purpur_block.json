@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:purpur_block",
+  "id": "craftverse:block:purpur_block",
   "name": "紫珀块",
   "definition": {
     "model": "cube",

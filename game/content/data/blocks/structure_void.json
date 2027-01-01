@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:structure_void",
+  "id": "craftverse:block:structure_void",
   "name": "结构空位",
   "definition": {
     "model": "cube",

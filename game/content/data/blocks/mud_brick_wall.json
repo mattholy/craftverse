@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mud_brick_wall",
+  "id": "craftverse:block:mud_brick_wall",
   "name": "泥砖墙",
   "definition": {
     "model": "wall",

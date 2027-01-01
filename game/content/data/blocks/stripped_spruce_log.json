@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_spruce_log",
+  "id": "craftverse:block:stripped_spruce_log",
   "name": "去皮云杉原木",
   "definition": {
     "model": "cube",

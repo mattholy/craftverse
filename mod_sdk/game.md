@@ -10,7 +10,7 @@
 
 ## 地表与外观
 
-在 data/worldgen.json 的 Terrain 维度中可设置整数 `foothills`（0–64，单位为格）。它控制低地丘陵和山坡褶皱的起伏幅度，0 或省略表示关闭。强度随侵蚀场、海岸、河谷和主山系过渡，出生位置不参与高度计算。启用时陆地的温度和群系变化场也会加入局部扰动。该选项在其他维度必须为 0 或省略。越界、非整数或维度不匹配会拒绝加载。见 shoal:shore 示例。
+在 data/worldgen.json 的 Terrain 维度中可设置整数 `foothills`（0–64，单位为格）。它控制低地丘陵和山坡褶皱的起伏幅度，0 或省略表示关闭。强度随侵蚀场、海岸、河谷和主山系过渡，出生位置不参与高度计算。启用时陆地的温度和群系变化场也会加入局部扰动。该选项在其他维度必须为 0 或省略。越界、非整数或维度不匹配会拒绝加载。见 shoal:dimension:shore 示例。
 
 起始维度可以使用 Terrain、Cavern 或 Islands。模板选择起始实例，实例 salt 与种子异或。build 数组给出创造物品的优先顺序，其他带 places 的物品按稳定 ID 追加。放置先尝试将 facing 调整到目标面，若组合未声明则保留 places 的完整状态。网格颜色、发光和碰撞均从方块声明取得。
 
@@ -39,7 +39,7 @@ layers 指定 top、fill、base 和 liquid 的方块 ID，fillDepth 为表土厚
 
 ## 附加包回归
 
-仓库样例 examples/bay 在独立目录声明 bay:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:bricks 分别存储。
+仓库样例 examples/bay 在独立目录声明 bay:block:brick、bay:item:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:item:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:block:bricks 分别存储。
 
 在仓库根目录运行以下命令。配置只用于受信样例，正式构建不带测试配置。
 
@@ -64,7 +64,7 @@ examples/salt-coast 是从 salt-brick 复制出的完整独立样例，两者共
 
 开启 `wild` 后，裸岩露头会使局部陡坡判定阈值在声明值的 78%–122% 内连续变化，普通陆地交界处的湿度和群系变体也会有小尺度变化。两者均由种子和坐标决定。
 
-在 Terrain 维度的地表规则里可选填 `paint.steep`，值为 `[方块 ID, 最小坡度百分比]`。坡度必须是 1–65535 的整数，100 表示水平每米升高一米。用 X、Z 两轴各前后 4 格取整前的自然地面高度做中心差分（海域取海平面），取坡度向量的长度。达标的干地使用此方块覆盖 top，并跳过该列的 plant。水下、洞穴和其他维度不使用该规则。矿物、结构、地形高度与已有编辑不变。无效数值、未注册或越权的方块引用会拒绝加载。见 dune:ridge 示例。
+在 Terrain 维度的地表规则里可选填 `paint.steep`，值为 `[方块 ID, 最小坡度百分比]`。坡度必须是 1–65535 的整数，100 表示水平每米升高一米。用 X、Z 两轴各前后 4 格取整前的自然地面高度做中心差分（海域取海平面），取坡度向量的长度。达标的干地使用此方块覆盖 top，并跳过该列的 plant。水下、洞穴和其他维度不使用该规则。矿物、结构、地形高度与已有编辑不变。无效数值、未注册或越权的方块引用会拒绝加载。见 dune:biome:ridge 示例。
 
 structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 ID 或 null]，null 表示挖空。以稳定候选点为中心，水平两轴都在 [-3,3] 内，高度偏移在 [-32,31] 内，最多 32 段、合计最多 2048 格。整个目录最多 128 个结构。引用缺失、重复、越界或超过预算时拒绝整组包。无 paint 的旧包沿用原生成规则。含绑定的世界分别保存采样算法和设置、世界配方版本、包锁及内容摘要。
 
@@ -74,13 +74,15 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 - Cavern 必填 `lava_level`，距下界至少 100 格，距排他上界至少 240 格，不能开启降水。可填 `"vaults": {"scale": 360, "tiers": 4, "crust": 5}`。水平尺度为 64–2048 格，洞层数为 1–8，海面以上每层至少预留 48 格。顶部和底部的基岩最大厚度为 1–16 格。缺省时按海面以上高度的四分之一取水平尺度（96–512），每 360 格取一层（1–8），最大基岩厚度为 5。
 - Islands 可填 `"archipelago": {"center_y": 0, "radius": 256, "void_radius": 960, "spacing": 480, "heights": [-310, 325]}`。原点地表高度为 center_y。主岛半径参数为 32–4096 格，外围岛起始半径至少为其 1.5 倍，岛群间距参数为 96–8192 格。heights 是外围岛的基准高程区间，允许两端相同，真实表面会随地形起伏。基准高程和中心高度都要为下方留出 4 格、上方留出 2 格。缺省用高度区间的中点和约 20%–80% 高度带，三个水平参数依次为 192、768、384。
-- 两类维度可设置 `materials`，例如 `[["Bedrock","shoal:crust"],["CavernRock","shoal:salt_brick"],["Lava","shoal:brine"]]`。每对是材料名和本包或直接依赖的方块 ID，材料名不可重复。洞穴使用 Bedrock、CavernRock、Basalt、Lava，浮岛使用 Starstone，群系可另选 surface。主地表的 paint.top 优先，其余依次查维度材料、根包 layers.surfaces，最后回退到根包的 base（岩体）、liquid（岩浆）或 top（表面）。两端的天然基岩几何受到挖掘保护，即使映射为其他方块也不改变。
+- 两类维度可设置 `materials`，例如 `[["Bedrock","shoal:block:crust"],["CavernRock","shoal:block:salt_brick"],["Lava","shoal:block:brine"]]`。每对是材料名和本包或直接依赖的方块 ID，材料名不可重复。洞穴使用 Bedrock、CavernRock、Basalt、Lava，浮岛使用 Starstone，群系可另选 surface。主地表的 paint.top 优先，其余依次查维度材料、根包 layers.surfaces，最后回退到根包的 base（岩体）、liquid（岩浆）或 top（表面）。两端的天然基岩几何受到挖掘保护，即使映射为其他方块也不改变。
 
-[云礁样例](examples/aerie/data/worldgen.json) 提供一个高 320 格的独立浮岛维度。要在官方模板中使用它，根包清单在 dependencies 中加入 `"aerie": "=0.1.0"`，模板的 instances 添加 `{"id":"craftverse:clouds","dimension":"aerie:drift","salt":42}`，根包的 travel 加入 `"craftverse:clouds"`。默认游戏不启用此样例。运行 `cargo test --release -p craftverse-session window::relief` 可复现进入云礁、挖掘、存档重开、返回，以及不加载官方包时从 shoal 浮岛和洞穴分别开局的用例。
+世界通过 `package:world:name` 引用，每条世界记录指定维度配方 `dimension` 和种子盐 `salt`。包可在 data/worldgen.json 顶层的 `worlds` 数组中声明可复用世界。模板在 `imports` 数组中列出要导入的完整世界 ID。内联 `instances` 只能声明模板所属包的世界。宿主先收集声明再解析导入，同一模板内的重复 ID、伪造命名空间、缺失依赖和未声明的导入都会导致加载失败。
+
+[云礁样例](examples/aerie/data/worldgen.json) 在 `worlds` 中声明 `{"id":"aerie:world:reef","dimension":"aerie:dimension:drift","salt":42}`。要在官方模板中使用它，根包清单在 dependencies 中加入 `"aerie": "=0.1.0"`，模板添加 `"imports":["aerie:world:reef"]`，根包的 travel 加入 `"aerie:world:reef"`。默认游戏不启用此样例。运行 `cargo test --release -p craftverse-session window::relief` 可复现进入云礁、挖掘、存档重开、返回，以及不加载官方包时从 shoal 浮岛和洞穴分别开局的用例。
 
 ### 模板内旅行（实验）
 
-根包可在 game.json 声明 `"travel": ["shoal:reef", "shoal:sky"]`。列表含起始实例，不能重复，其他实例须指向同一模板的 Terrain、Cavern 或 Islands。缺省关闭。地图只能请求已声明的目标 ID，不能指定坐标。宿主按世界种子和实例盐生成落点，记住每名玩家上次离开的位置与活动步数，暂停离开的区域。首次进入找不到安全平台或返回点附近无净空时拒绝，原区域不变。行囊随人，掉落实体和地图按实例隔离。扩展包不能越权修改根包的可达列表。
+根包可在 game.json 声明 `"travel": ["shoal:world:inlet", "shoal:world:clouds"]`。列表含起始实例，不能重复，其他实例须指向同一模板的 Terrain、Cavern 或 Islands。缺省关闭。地图只能请求已声明的目标 ID，不能指定坐标。宿主按世界种子和实例盐生成落点，记住每名玩家上次离开的位置与活动步数，暂停离开的区域。首次进入找不到安全平台或返回点附近无净空时拒绝，原区域不变。行囊随人，掉落实体和地图按实例隔离。扩展包不能越权修改根包的可达列表。
 
 陆地、深界地板和浮岛表面使用相同的 paint。河湖和海洋可用 top 指定水面覆盖，ore 落在床面下方两格，未指定覆盖沿用根包流体。根包可在 layers 中启用 caves，在玩家附近按高度分段生成地下空腔，洞穴 paint.top 指定洞底衬层。洞穴不生成地表植被和结构。layers.surfaces 中的 Lava 决定有熔岩面的维度用哪种方块填充，缺省沿用 liquid。未开启 caves 时地表以下同样完整填到底部。旧字段 `layers.depth` 已失效，生成和挖掘均以维度边界为准。深层采用单一材料压缩存储，随玩家移动在附近展开矿脉、洞壁和地下水细节。
 
@@ -88,16 +90,16 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 ### 客户端合成音效（实验）
 
-受信包可在 `ui/sounds.json` 中声明 `{"format":1,"sounds":{"island:click":1450},"events":{"place":"island:click"}}`。声音 ID 只接受本包命名空间和小写本地名。值是噪声滤波截止频率（80 到 8000 整数 Hz），包不能执行脚本、请求 URL 或提高主音量。事件可选 step、place、wind。世界锁内包按低到高优先级应用，后者覆盖前者，缺失或非法引用跳过，无匹配时使用宿主合成音。切换世界重新解析，旧音源销毁。浏览器禁止自动播放时需先与页面交互。参照 bay 和 salt-coast，运行 `pnpm test:packages`。
+受信包可在 `ui/sounds.json` 中声明 `{"format":1,"sounds":{"island:sound:click":1450},"events":{"place":"island:sound:click"}}`。声音 ID 只接受本包命名空间和小写本地名。值是噪声滤波截止频率（80 到 8000 整数 Hz），包不能执行脚本、请求 URL 或提高主音量。事件可选 step、place、wind。世界锁内包按低到高优先级应用，后者覆盖前者，缺失或非法引用跳过，无匹配时使用宿主合成音。切换世界重新解析，旧音源销毁。浏览器禁止自动播放时需先与页面交互。参照 bay 和 salt-coast，运行 `pnpm test:packages`。
 
 ### 受限动作（实验）
 
-受信包可在 `ui/actions.json` 声明 `{"format":1,"actions":[{"id":"coast:pack","label":"action_pack","intent":"inventory"}]}`。每包最多 8 个，文件最多 4096 个字符。本地化标签按包内语言表查找。只允许请求 inventory（打开背包）或 hud（切换显示），无任意命令、读档或键盘监听权限。名称越界、重复 ID、标签缺失或未知意图将停用整组。仅限当前世界锁内的包，按键默认为空。玩家在暂停设置中分配字母、中键、手柄标准键并保存，清空绑定即可撤销，冲突时拒绝保存。绑定存在本机，退出世界后移除动作。参考 bay、salt-coast 的动作和双语标签。
+受信包可在 `ui/actions.json` 声明 `{"format":1,"actions":[{"id":"coast:action:pack","label":"action_pack","intent":"inventory"}]}`。每包最多 8 个，文件最多 4096 个字符。本地化标签按包内语言表查找。只允许请求 inventory（打开背包）或 hud（切换显示），无任意命令、读档或键盘监听权限。名称越界、重复 ID、标签缺失或未知意图将停用整组。仅限当前世界锁内的包，按键默认为空。玩家在暂停设置中分配字母、中键、手柄标准键并保存，清空绑定即可撤销，冲突时拒绝保存。绑定存在本机，退出世界后移除动作。参考 bay、salt-coast 的动作和双语标签。
 
 ### 创造物品栏分类（受信根包实验接口）
 
 根包可提供 `ui/creative.json` 对象，其中 `tabs` 数组声明 1 到 10 个分类。可选的 `icons` 对象用 `all`、`search` 和 `personal` 指定导航图标的物品 ID。每个分类形如
-`{"label":"tab_stone","icon":"coast:salt_brick","items":["coast:salt_brick"]}`。
+`{"label":"tab_stone","icon":"coast:item:salt_brick","items":["coast:item:salt_brick"]}`。
 `label` 引用包内本地化键，图标与条目使用完整物品 ID。每组最多 1024 项。仅显示当前宿主允许放置的物品，空组隐藏。全部和搜索页包含附加包条目。声明不会授予任何物品或操作权限。
 格式错误或缺少标签时拒绝挂载，附加包不能替换分类。不声明时保留紧凑目录。
 
@@ -109,7 +111,7 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 在 `wild` 陆地上，群系 `temperature` 与当地气温共用同一高度修正，单位为 0.1°C。寒冷低地也能命中 `Land`，而 `Alpine` 只表示在林线与常年雪线之间，不保证低于冰点。需要冰雪时可用 `"temperature": [-1000, 0]` 限定低温候选，并提供较低优先级的无雪地表。
 
-群系 `paint` 可选 `"understory": [["mygame:fern", 4], ["mygame:bloom", 9]]`，最多 8 项，分母为 1–65535 的整数。仅在干燥且未替换为陡坡材质的地面上，按世界坐标形成斑块，按声明顺序尝试，首个命中占用一格。`plant` 有优先权。未注册、未声明依赖的引用和无效分母拒绝加载。
+群系 `paint` 可选 `"understory": [["mygame:block:fern", 4], ["mygame:block:bloom", 9]]`，最多 8 项，分母为 1–65535 的整数。仅在干燥且未替换为陡坡材质的地面上，按世界坐标形成斑块，按声明顺序尝试，首个命中占用一格。`plant` 有优先权。未注册、未声明依赖的引用和无效分母拒绝加载。
 
 `landmarks[].cluster.density` 是可选的整数百分比，范围 0–100，缺省为 100。它将每个候选通过局部密度筛选的概率乘以对应比例。0 关闭该组，不阻止后续规则匹配。非整数和越界值会使会话创建失败。用 `cargo test -p craftverse-session independent_groves` 验证独立根包的稀疏和禁用行为。
 
@@ -125,7 +127,7 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 ```json
 {
-  "top": "example:gravel",
+  "top": "example:block:gravel",
   "marine": [
     {
       "salt": 7,
@@ -133,11 +135,11 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
       "temperature": [40, 190],
       "scale": 16,
       "threshold": 34,
-      "bed": "example:sand",
+      "bed": "example:block:sand",
       "growth": {
         "density": 30,
         "height": [2, 8],
-        "species": [["example:stem", "example:tip"]]
+        "species": [["example:block:stem", "example:block:tip"]]
       }
     }
   ]
@@ -150,6 +152,6 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 ### 地表岩层
 
-起始 Terrain 维度的干地群系可以在 `paint.strata` 声明按绝对高度分布的岩层，例如 `[["mygame:shale", 8], ["mygame:chalk", 2]]`。从 Y=0 开始向上循环，负高度沿用同一周期。平地保留 `top`，达到 `steep` 阈值的坡面露出对应高度的层，表土下 24 格内的填充也沿用这套岩层。实际加载深度受根包地表层设置限制。矿体、空腔、洞底覆盖物和已保存的玩家修改优先。水下不适用。
+起始 Terrain 维度的干地群系可以在 `paint.strata` 声明按绝对高度分布的岩层，例如 `[["mygame:block:shale", 8], ["mygame:block:chalk", 2]]`。从 Y=0 开始向上循环，负高度沿用同一周期。平地保留 `top`，达到 `steep` 阈值的坡面露出对应高度的层，表土下 24 格内的填充也沿用这套岩层。实际加载深度受根包地表层设置限制。矿体、空腔、洞底覆盖物和已保存的玩家修改优先。水下不适用。
 
 省略或空数组表示沿用默认地层。最多 16 段，每段厚度为 1–65535 的整数。越界、缺少定义或未声明依赖的方块引用在打开包时拒绝。

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:crying_obsidian",
+  "id": "craftverse:block:crying_obsidian",
   "name": "哭泣的黑曜石",
   "definition": {
     "model": "cube",

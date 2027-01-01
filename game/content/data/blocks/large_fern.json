@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:large_fern",
+  "id": "craftverse:block:large_fern",
   "name": "大型蕨",
   "definition": {
     "model": "cross",

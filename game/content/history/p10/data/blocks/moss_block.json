@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:moss_block",
+  "id": "craftverse:block:moss_block",
   "name": "苔藓块",
   "definition": {
     "model": "cube",

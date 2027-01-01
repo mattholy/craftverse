@@ -1,5 +1,5 @@
 {
-  "id": "shoal:crust",
+  "id": "shoal:block:crust",
   "name": "盐壳",
   "definition": {
     "model": "cube",

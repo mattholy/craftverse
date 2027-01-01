@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cut_copper",
+  "id": "craftverse:block:cut_copper",
   "name": "切制铜块",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:scaffolding",
+  "id": "craftverse:block:scaffolding",
   "name": "脚手架",
   "definition": {
     "model": "cube",

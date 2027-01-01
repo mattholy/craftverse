@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bubble_column",
+  "id": "craftverse:block:bubble_column",
   "name": "气泡柱",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:packed_ice",
+  "id": "craftverse:block:packed_ice",
   "name": "浮冰",
   "definition": {
     "model": "cube",

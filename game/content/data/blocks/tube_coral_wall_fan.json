@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tube_coral_wall_fan",
+  "id": "craftverse:block:tube_coral_wall_fan",
   "name": "墙上的管珊瑚扇",
   "definition": {
     "model": "cross",

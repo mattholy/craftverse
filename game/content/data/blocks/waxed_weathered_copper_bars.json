@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_weathered_copper_bars",
+  "id": "craftverse:block:waxed_weathered_copper_bars",
   "name": "涂蜡的锈蚀铜栏杆",
   "definition": {
     "model": "pane",

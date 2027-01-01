@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_poplar_wood",
+  "id": "craftverse:block:stripped_poplar_wood",
   "name": "去皮杨木",
   "definition": {
     "model": "cube",

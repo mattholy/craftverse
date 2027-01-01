@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_slab",
+  "id": "craftverse:block:jungle_slab",
   "name": "丛林木台阶",
   "definition": {
     "model": "slab",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_mosaic_stairs",
+  "id": "craftverse:block:bamboo_mosaic_stairs",
   "name": "竹马赛克楼梯",
   "definition": {
     "model": "stairs",

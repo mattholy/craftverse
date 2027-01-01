@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:trial_spawner",
+  "id": "craftverse:block:trial_spawner",
   "name": "试炼刷怪笼",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brown_wool_slab",
+  "id": "craftverse:block:brown_wool_slab",
   "name": "棕色羊毛台阶",
   "definition": {
     "model": "slab",

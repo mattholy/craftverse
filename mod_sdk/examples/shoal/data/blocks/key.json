@@ -1,5 +1,5 @@
 {
-  "id": "shoal:key",
+  "id": "shoal:block:key",
   "name": "潮键",
   "definition": {
     "model": "cube",

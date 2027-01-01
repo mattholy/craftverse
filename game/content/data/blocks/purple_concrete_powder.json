@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:purple_concrete_powder",
+  "id": "craftverse:block:purple_concrete_powder",
   "name": "紫色混凝土粉末",
   "definition": {
     "model": "cube",

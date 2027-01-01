@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:soul_torch",
+  "id": "craftverse:block:soul_torch",
   "name": "灵魂火把",
   "definition": {
     "model": "elements",

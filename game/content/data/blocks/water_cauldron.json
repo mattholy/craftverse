@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:water_cauldron",
+  "id": "craftverse:block:water_cauldron",
   "name": "装有水的炼药锅",
   "definition": {
     "model": "elements",

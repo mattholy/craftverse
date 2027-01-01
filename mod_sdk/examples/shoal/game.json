@@ -1,6 +1,6 @@
 {
-  "start": "shoal:starter",
-  "template": "shoal:lagoon",
+  "start": "shoal:start:starter",
+  "template": "shoal:template:lagoon",
   "spawn": "template",
   "modes": [
     "creative",
@@ -13,27 +13,27 @@
     "reach": 5
   },
   "build": [
-    "shoal:salt_brick"
+    "shoal:item:salt_brick"
   ],
   "landmarks": [
     {
-      "cluster": { "salt": 91, "scale": 64, "attempts": 2, "ground": "shoal:crust" },
-      "parts": [[[0, 0, 0], [2, 2, 1], "shoal:crust"]]
+      "cluster": { "salt": 91, "scale": 64, "attempts": 2, "ground": "shoal:block:crust" },
+      "parts": [[[0, 0, 0], [2, 2, 1], "shoal:block:crust"]]
     }
   ],
   "layers": {
-    "top": "shoal:crust",
-    "liquid": "shoal:brine",
-    "fill": "shoal:crust",
-    "base": "shoal:crust",
+    "top": "shoal:block:crust",
+    "liquid": "shoal:block:brine",
+    "fill": "shoal:block:crust",
+    "base": "shoal:block:crust",
     "depth": 6,
     "fillDepth": 1,
     "surfaces": []
   },
-  "returnGate": "shoal:salt_brick",
+  "returnGate": "shoal:block:salt_brick",
   "travel": [
-    "shoal:inlet",
-    "shoal:clouds"
+    "shoal:world:inlet",
+    "shoal:world:clouds"
   ],
   "climate": {
     "day": 1800,
@@ -45,30 +45,30 @@
     "interval": 12
   },
   "fire": {
-    "source": "shoal:salt_brick",
+    "source": "shoal:block:salt_brick",
     "fuel": [
-      "shoal:crust"
+      "shoal:block:crust"
     ],
-    "quench": "shoal:brine",
+    "quench": "shoal:block:brine",
     "rain": false,
     "interval": 60
   },
   "crop": {
-    "plant": "shoal:carrots",
+    "plant": "shoal:block:carrots",
     "stages": [
       "0",
       "1",
       "2"
     ],
-    "soil": "shoal:crust",
-    "water": "shoal:brine",
+    "soil": "shoal:block:crust",
+    "water": "shoal:block:brine",
     "interval": 180,
     "seed": {
-      "item": "shoal:carrots_seeds",
+      "item": "shoal:item:carrots_seeds",
       "count": 1
     },
     "yield": {
-      "item": "shoal:carrots",
+      "item": "shoal:item:carrots",
       "count": 2
     },
     "colors": [
@@ -91,8 +91,8 @@
   },
   "fauna": [
     {
-      "id": "shoal:limpet",
-      "ground": "shoal:crust",
+      "id": "shoal:entity:limpet",
+      "ground": "shoal:block:crust",
       "light": [
         30,
         100
@@ -101,7 +101,7 @@
       "hp": 6,
       "color": 14003579,
       "drop": {
-        "item": "shoal:salt",
+        "item": "shoal:item:salt",
         "count": 1
       },
       "mind": "flee",
@@ -109,15 +109,15 @@
       "stride": 60,
       "care": {
         "food": {
-          "item": "shoal:carrots",
+          "item": "shoal:item:carrots",
           "count": 1
         },
         "price": {
-          "item": "shoal:salt",
+          "item": "shoal:item:salt",
           "count": 2
         },
         "goods": {
-          "item": "shoal:salt_brick",
+          "item": "shoal:item:salt_brick",
           "count": 1
         },
         "stock": 4,
@@ -126,8 +126,8 @@
       "attack": 0
     },
     {
-      "id": "shoal:reef_guard",
-      "ground": "shoal:crust",
+      "id": "shoal:entity:reef_guard",
+      "ground": "shoal:block:crust",
       "light": [
         0,
         100
@@ -136,7 +136,7 @@
       "hp": 12,
       "color": 3759218,
       "drop": {
-        "item": "shoal:salt_brick",
+        "item": "shoal:item:salt_brick",
         "count": 4
       },
       "mind": "chase",
@@ -145,7 +145,7 @@
       "attack": 2,
       "trial": {
         "cost": {
-          "item": "shoal:carrots",
+          "item": "shoal:item:carrots",
           "count": 1
         },
         "threshold": 9,
@@ -159,32 +159,32 @@
     "shot": 4,
     "cooldown": 24,
     "ammo": {
-      "item": "shoal:salt",
+      "item": "shoal:item:salt",
       "count": 1
     },
     "guard": 2
   },
   "circuit": {
-    "button": "shoal:key",
-    "wire": "shoal:strand",
-    "door": "shoal:sluice",
-    "lamp": "shoal:beacon",
+    "button": "shoal:block:key",
+    "wire": "shoal:block:strand",
+    "door": "shoal:block:sluice",
+    "lamp": "shoal:block:beacon",
     "pulse": 90,
-    "lever": "shoal:latch",
-    "relay": "shoal:delay",
-    "inverter": "shoal:inverse",
+    "lever": "shoal:block:latch",
+    "relay": "shoal:block:delay",
+    "inverter": "shoal:block:inverse",
     "delay": 6,
-    "storage": "shoal:crate",
-    "hopper": "shoal:duct",
+    "storage": "shoal:block:crate",
+    "hopper": "shoal:block:duct",
     "interval": 12,
-    "machine": "shoal:compactor",
+    "machine": "shoal:block:compactor",
     "onUse": {
-      "shoal:key": "pulse",
-      "shoal:latch": "toggle",
-      "shoal:delay": "rotate",
-      "shoal:inverse": "rotate",
-      "shoal:duct": "rotate",
-      "shoal:compactor": "rotate"
+      "shoal:block:key": "pulse",
+      "shoal:block:latch": "toggle",
+      "shoal:block:delay": "rotate",
+      "shoal:block:inverse": "rotate",
+      "shoal:block:duct": "rotate",
+      "shoal:block:compactor": "rotate"
     }
   },
   "policies": [

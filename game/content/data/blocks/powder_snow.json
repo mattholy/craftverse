@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:powder_snow",
+  "id": "craftverse:block:powder_snow",
   "name": "细雪",
   "definition": {
     "model": "cube",

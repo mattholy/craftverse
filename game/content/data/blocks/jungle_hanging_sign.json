@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_hanging_sign",
+  "id": "craftverse:block:jungle_hanging_sign",
   "name": "悬挂式丛林木告示牌",
   "definition": {
     "model": "elements",

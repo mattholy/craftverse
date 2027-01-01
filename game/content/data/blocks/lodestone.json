@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lodestone",
+  "id": "craftverse:block:lodestone",
   "name": "磁石",
   "definition": {
     "model": "cube",

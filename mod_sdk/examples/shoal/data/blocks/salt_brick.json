@@ -1,5 +1,5 @@
 {
-  "id": "shoal:salt_brick",
+  "id": "shoal:block:salt_brick",
   "name": "海盐砖",
   "definition": {
     "model": "cube",

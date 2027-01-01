@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blue_bed",
+  "id": "craftverse:block:blue_bed",
   "name": "蓝色床",
   "definition": {
     "model": "elements",

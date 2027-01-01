@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:orange_stained_glass_pane",
+  "id": "craftverse:block:orange_stained_glass_pane",
   "name": "橙色染色玻璃板",
   "definition": {
     "model": "pane",

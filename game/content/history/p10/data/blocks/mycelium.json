@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mycelium",
+  "id": "craftverse:block:mycelium",
   "name": "菌丝体",
   "definition": {
     "model": "cube",

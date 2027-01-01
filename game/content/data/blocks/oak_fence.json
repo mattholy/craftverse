@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_fence",
+  "id": "craftverse:block:oak_fence",
   "name": "橡木栅栏",
   "definition": {
     "model": "fence",

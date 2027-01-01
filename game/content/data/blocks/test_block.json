@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:test_block",
+  "id": "craftverse:block:test_block",
   "name": "测试方块",
   "definition": {
     "model": "cube",

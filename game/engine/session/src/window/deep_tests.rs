@@ -13,7 +13,7 @@ fn descend(p: &mut Play, start: Block, distance: i64) -> Block {
     p.actor.body = p.game.actor.body(start).unwrap();
     p.rebuild();
     assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
-    assert!(p.bind_world("local:shaft"));
+    assert!(p.bind_world("local:save:shaft"));
     let [x, y, z] = start.0;
     for depth in 1..=distance {
         let floor = Block([x, y - depth, z]);
@@ -115,7 +115,7 @@ fn natural_cave_floor_can_be_mined_across_multiple_geological_windows() {
     let mut q = reload(p, Play::new(42, true));
     assert_eq!(q.world.get(next).unwrap(), Some(before));
     assert_eq!(q.pick(0., -1.56).unwrap().block, next);
-    assert!(q.bind_world("local:shaft"));
+    assert!(q.bind_world("local:save:shaft"));
     dig(&mut q, next, -1.56);
     q.actor.body = q.game.actor.body(start).unwrap();
     assert!(q.stream());

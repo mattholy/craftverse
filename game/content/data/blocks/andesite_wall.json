@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:andesite_wall",
+  "id": "craftverse:block:andesite_wall",
   "name": "安山岩墙",
   "definition": {
     "model": "wall",

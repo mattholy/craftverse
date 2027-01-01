@@ -1,1 +1,1 @@
-{"format":1,"sounds":{"bay:shell":1750},"events":{"place":"bay:shell"}}
+{"format":1,"sounds":{"bay:sound:shell":1750},"events":{"place":"bay:sound:shell"}}

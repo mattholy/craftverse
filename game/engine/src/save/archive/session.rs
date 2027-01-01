@@ -138,7 +138,7 @@ impl<'a> Session<'a> {
                     to
                 }
                 Reference::Map { id, center } => {
-                    if !maps.insert(id) {
+                    if id.kind() != "item" || !maps.insert(id) {
                         return Err(Error::Invalid);
                     }
                     center

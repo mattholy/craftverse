@@ -56,7 +56,7 @@ impl Play {
             return;
         }
         let scope = Scope {
-            world: "local:session".to_string().try_into().unwrap(),
+            world: "local:save:session".to_string().try_into().unwrap(),
             instance: self.instance.clone(),
         };
         // Each job holds a compact 16x16 surface recipe, not a full stack of empty sections.

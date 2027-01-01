@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_planks",
+  "id": "craftverse:block:cherry_planks",
   "name": "樱花木板",
   "definition": {
     "model": "cube",

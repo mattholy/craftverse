@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_dead_bush",
+  "id": "craftverse:block:potted_dead_bush",
   "name": "枯萎的灌木盆栽",
   "definition": {
     "model": "elements",

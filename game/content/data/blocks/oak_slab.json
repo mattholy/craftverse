@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_slab",
+  "id": "craftverse:block:oak_slab",
   "name": "橡木台阶",
   "definition": {
     "model": "slab",

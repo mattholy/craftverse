@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:fletching_table",
+  "id": "craftverse:block:fletching_table",
   "name": "制箭台",
   "definition": {
     "model": "cube",

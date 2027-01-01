@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:loom",
+  "id": "craftverse:block:loom",
   "name": "织布机",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:end_gateway",
+  "id": "craftverse:block:end_gateway",
   "name": "末地折跃门",
   "definition": {
     "model": "cube",

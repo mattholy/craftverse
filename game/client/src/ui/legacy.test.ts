@@ -9,17 +9,17 @@ it('retains the UI 1 workshop bindings and reversible Trail override', async () 
   expect(ui.problem).toBeUndefined()
   const { registry } = ui
   expect(registry.list('inventory').map((panel) => panel.id)).toEqual([
-    'trail:pack',
-    'craftverse:chest',
-    'craftverse:grid',
+    'trail:panel:pack',
+    'craftverse:panel:chest',
+    'craftverse:panel:grid',
   ])
   registry.remove('trail')
   const panels = [...registry.list('inventory'), ...registry.list('container')]
   expect(panels.map((p) => p.id)).toEqual([
-    'craftverse:backpack',
-    'craftverse:chest',
-    'craftverse:grid',
-    'craftverse:kiln',
+    'craftverse:panel:backpack',
+    'craftverse:panel:chest',
+    'craftverse:panel:grid',
+    'craftverse:panel:kiln',
   ])
   const widgets = panels.flatMap((panel) => panel.children)
   expect(widgets.flatMap((w) => (w.type === 'slots' ? [[w.group, w.columns]] : []))).toEqual([

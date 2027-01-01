@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:vault",
+  "id": "craftverse:block:vault",
   "name": "宝库",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lever",
+  "id": "craftverse:block:lever",
   "name": "拉杆",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:prismarine",
+  "id": "craftverse:block:prismarine",
   "name": "海晶石",
   "definition": {
     "model": "cube",

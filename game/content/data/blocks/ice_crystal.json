@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:ice_crystal",
+  "id": "craftverse:block:ice_crystal",
   "name": "冰晶",
   "definition": {
     "model": "cross",

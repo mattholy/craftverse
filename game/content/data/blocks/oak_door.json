@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_door",
+  "id": "craftverse:block:oak_door",
   "name": "橡木门",
   "definition": {
     "model": "elements",

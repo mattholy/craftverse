@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cinnabar_bricks",
+  "id": "craftverse:block:cinnabar_bricks",
   "name": "朱砂砖",
   "definition": {
     "model": "cube",

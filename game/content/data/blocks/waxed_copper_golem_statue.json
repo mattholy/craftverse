@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_copper_golem_statue",
+  "id": "craftverse:block:waxed_copper_golem_statue",
   "name": "涂蜡的铜傀儡像",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_planks",
+  "id": "craftverse:block:spruce_planks",
   "name": "云杉木板",
   "definition": {
     "model": "cube",

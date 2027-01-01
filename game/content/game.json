@@ -1,37 +1,37 @@
 {
-  "start": "craftverse:starter",
-  "template": "craftverse:standard",
-  "returnGate": "craftverse:glowstone",
-  "travel": ["craftverse:home", "craftverse:below", "craftverse:beyond"],
+  "start": "craftverse:start:starter",
+  "template": "craftverse:template:standard",
+  "returnGate": "craftverse:block:glowstone",
+  "travel": ["craftverse:world:overworld", "craftverse:world:nether", "craftverse:world:end"],
   "spawn": "land",
   "modes": ["creative", "survival"],
   "actor": { "half": 307, "height": 1843, "eye": 1659, "reach": 6 },
   "build": [
-    "craftverse:grass_block",
-    "craftverse:stone",
-    "craftverse:dirt",
-    "craftverse:sand",
-    "craftverse:snow_block",
-    "craftverse:spruce_log",
-    "craftverse:oak_leaves",
-    "craftverse:bricks",
-    "craftverse:glowstone",
-    "craftverse:deepslate"
+    "craftverse:item:grass_block",
+    "craftverse:item:stone",
+    "craftverse:item:dirt",
+    "craftverse:item:sand",
+    "craftverse:item:snow_block",
+    "craftverse:item:spruce_log",
+    "craftverse:item:oak_leaves",
+    "craftverse:item:bricks",
+    "craftverse:item:glowstone",
+    "craftverse:item:deepslate"
   ],
   "layers": {
-    "top": "craftverse:grass_block",
-    "liquid": "craftverse:water",
-    "fill": "craftverse:dirt",
-    "base": "craftverse:stone",
+    "top": "craftverse:block:grass_block",
+    "liquid": "craftverse:block:water",
+    "fill": "craftverse:block:dirt",
+    "base": "craftverse:block:stone",
     "fillDepth": 3,
     "surfaces": [
-      ["Snow", "craftverse:snow_block"],
-      ["Ice", "craftverse:snow_block"],
-      ["Rock", "craftverse:stone"],
-      ["Gravel", "craftverse:stone"],
-      ["Sand", "craftverse:sand"],
-      ["RedStone", "craftverse:red_sandstone"],
-      ["Lava", "craftverse:lava"]
+      ["Snow", "craftverse:block:snow_block"],
+      ["Ice", "craftverse:block:snow_block"],
+      ["Rock", "craftverse:block:stone"],
+      ["Gravel", "craftverse:block:stone"],
+      ["Sand", "craftverse:block:sand"],
+      ["RedStone", "craftverse:block:red_sandstone"],
+      ["Lava", "craftverse:block:lava"]
     ],
     "caves": true
   },
@@ -41,53 +41,53 @@
         "salt": 78,
         "scale": 125,
         "attempts": 2,
-        "ground": "craftverse:grass_block",
+        "ground": "craftverse:block:grass_block",
         "biomes": [
-          "craftverse:grassland",
-          "craftverse:sunfield",
-          "craftverse:upland",
-          "craftverse:lightwell"
+          "craftverse:biome:grassland",
+          "craftverse:biome:sunfield",
+          "craftverse:biome:upland",
+          "craftverse:biome:lightwell"
         ],
         "density": 20
       },
       "parts": [
-        [[-2, 3, -1], [4, 2, 3], "craftverse:oak_leaves"],
-        [[-1, 3, -2], [3, 2, 5], "craftverse:oak_leaves"],
-        [[-1, 5, -1], [2, 1, 2], "craftverse:oak_leaves"],
-        [[1, 2, 0], [2, 2, 2], "craftverse:oak_leaves"],
-        [[0, 0, 0], [1, 4, 1], "craftverse:oak_log"]
+        [[-2, 3, -1], [4, 2, 3], "craftverse:block:oak_leaves"],
+        [[-1, 3, -2], [3, 2, 5], "craftverse:block:oak_leaves"],
+        [[-1, 5, -1], [2, 1, 2], "craftverse:block:oak_leaves"],
+        [[1, 2, 0], [2, 2, 2], "craftverse:block:oak_leaves"],
+        [[0, 0, 0], [1, 4, 1], "craftverse:block:oak_log"]
       ],
       "variants": [
         [
-          [[-2, 5, -2], [5, 3, 5], "craftverse:oak_leaves"],
-          [[-1, 7, -1], [4, 2, 3], "craftverse:oak_leaves"],
-          [[-1, 8, -1], [2, 2, 2], "craftverse:oak_leaves"],
-          [[-4, 4, -1], [3, 2, 3], "craftverse:oak_leaves"],
-          [[-3, 6, 0], [2, 1, 3], "craftverse:oak_leaves"],
-          [[2, 4, 0], [2, 3, 3], "craftverse:oak_leaves"],
-          [[0, 5, -4], [3, 2, 3], "craftverse:oak_leaves"],
-          [[0, 0, 0], [1, 8, 1], "craftverse:oak_log"],
-          [[-3, 4, 0], [3, 1, 1], "craftverse:oak_log"],
-          [[1, 5, 0], [2, 1, 1], "craftverse:oak_log"],
-          [[0, 5, -2], [1, 1, 2], "craftverse:oak_log"]
+          [[-2, 5, -2], [5, 3, 5], "craftverse:block:oak_leaves"],
+          [[-1, 7, -1], [4, 2, 3], "craftverse:block:oak_leaves"],
+          [[-1, 8, -1], [2, 2, 2], "craftverse:block:oak_leaves"],
+          [[-4, 4, -1], [3, 2, 3], "craftverse:block:oak_leaves"],
+          [[-3, 6, 0], [2, 1, 3], "craftverse:block:oak_leaves"],
+          [[2, 4, 0], [2, 3, 3], "craftverse:block:oak_leaves"],
+          [[0, 5, -4], [3, 2, 3], "craftverse:block:oak_leaves"],
+          [[0, 0, 0], [1, 8, 1], "craftverse:block:oak_log"],
+          [[-3, 4, 0], [3, 1, 1], "craftverse:block:oak_log"],
+          [[1, 5, 0], [2, 1, 1], "craftverse:block:oak_log"],
+          [[0, 5, -2], [1, 1, 2], "craftverse:block:oak_log"]
         ],
         [
-          [[-2, 1, -1], [3, 2, 3], "craftverse:flowering_azalea_leaves"],
-          [[-1, 2, -2], [3, 2, 3], "craftverse:flowering_azalea_leaves"],
-          [[1, 1, -1], [2, 2, 3], "craftverse:flowering_azalea_leaves"],
-          [[0, 3, 0], [2, 1, 2], "craftverse:flowering_azalea_leaves"],
-          [[0, 0, 0], [1, 3, 1], "craftverse:oak_log"]
+          [[-2, 1, -1], [3, 2, 3], "craftverse:block:flowering_azalea_leaves"],
+          [[-1, 2, -2], [3, 2, 3], "craftverse:block:flowering_azalea_leaves"],
+          [[1, 1, -1], [2, 2, 3], "craftverse:block:flowering_azalea_leaves"],
+          [[0, 3, 0], [2, 1, 2], "craftverse:block:flowering_azalea_leaves"],
+          [[0, 0, 0], [1, 3, 1], "craftverse:block:oak_log"]
         ],
         [
-          [[-2, 4, -2], [4, 3, 4], "craftverse:oak_leaves"],
-          [[-1, 7, -2], [2, 1, 3], "craftverse:oak_leaves"],
-          [[-3, 4, -1], [2, 2, 4], "craftverse:oak_leaves"],
-          [[1, 3, 0], [3, 2, 3], "craftverse:oak_leaves"],
-          [[1, 5, 0], [2, 1, 2], "craftverse:oak_leaves"],
-          [[-1, 3, 1], [3, 2, 2], "craftverse:oak_leaves"],
-          [[0, 0, 0], [1, 6, 1], "craftverse:oak_log"],
-          [[1, 3, 0], [2, 1, 1], "craftverse:oak_log"],
-          [[-2, 4, 0], [2, 1, 1], "craftverse:oak_log"]
+          [[-2, 4, -2], [4, 3, 4], "craftverse:block:oak_leaves"],
+          [[-1, 7, -2], [2, 1, 3], "craftverse:block:oak_leaves"],
+          [[-3, 4, -1], [2, 2, 4], "craftverse:block:oak_leaves"],
+          [[1, 3, 0], [3, 2, 3], "craftverse:block:oak_leaves"],
+          [[1, 5, 0], [2, 1, 2], "craftverse:block:oak_leaves"],
+          [[-1, 3, 1], [3, 2, 2], "craftverse:block:oak_leaves"],
+          [[0, 0, 0], [1, 6, 1], "craftverse:block:oak_log"],
+          [[1, 3, 0], [2, 1, 1], "craftverse:block:oak_log"],
+          [[-2, 4, 0], [2, 1, 1], "craftverse:block:oak_log"]
         ]
       ]
     },
@@ -96,50 +96,50 @@
         "salt": 79,
         "scale": 67,
         "attempts": 7,
-        "ground": "craftverse:grass_block",
-        "biomes": ["craftverse:woodland"]
+        "ground": "craftverse:block:grass_block",
+        "biomes": ["craftverse:biome:woodland"]
       },
       "parts": [
-        [[-1, 5, -2], [4, 3, 4], "craftverse:oak_leaves"],
-        [[0, 8, -1], [3, 1, 2], "craftverse:oak_leaves"],
-        [[-2, 5, -3], [4, 2, 2], "craftverse:oak_leaves"],
-        [[-2, 4, 1], [3, 2, 3], "craftverse:oak_leaves"],
-        [[-1, 6, 1], [2, 1, 2], "craftverse:oak_leaves"],
-        [[-2, 4, -1], [2, 2, 3], "craftverse:oak_leaves"],
-        [[0, 0, 0], [1, 7, 1], "craftverse:oak_log"],
-        [[0, 4, 1], [1, 1, 2], "craftverse:oak_log"],
-        [[0, 5, -2], [1, 1, 2], "craftverse:oak_log"]
+        [[-1, 5, -2], [4, 3, 4], "craftverse:block:oak_leaves"],
+        [[0, 8, -1], [3, 1, 2], "craftverse:block:oak_leaves"],
+        [[-2, 5, -3], [4, 2, 2], "craftverse:block:oak_leaves"],
+        [[-2, 4, 1], [3, 2, 3], "craftverse:block:oak_leaves"],
+        [[-1, 6, 1], [2, 1, 2], "craftverse:block:oak_leaves"],
+        [[-2, 4, -1], [2, 2, 3], "craftverse:block:oak_leaves"],
+        [[0, 0, 0], [1, 7, 1], "craftverse:block:oak_log"],
+        [[0, 4, 1], [1, 1, 2], "craftverse:block:oak_log"],
+        [[0, 5, -2], [1, 1, 2], "craftverse:block:oak_log"]
       ],
       "variants": [
         [
-          [[-2, 5, -2], [5, 2, 5], "craftverse:oak_leaves"],
-          [[-1, 4, -3], [3, 2, 4], "craftverse:oak_leaves"],
-          [[2, 4, -1], [2, 2, 3], "craftverse:oak_leaves"],
-          [[-2, 3, 0], [3, 3, 3], "craftverse:oak_leaves"],
-          [[-2, 7, -1], [4, 2, 3], "craftverse:oak_leaves"],
-          [[0, 9, 0], [1, 1, 2], "craftverse:oak_leaves"],
-          [[0, 0, 0], [1, 7, 1], "craftverse:oak_log"],
-          [[0, 4, 1], [1, 1, 2], "craftverse:oak_log"]
+          [[-2, 5, -2], [5, 2, 5], "craftverse:block:oak_leaves"],
+          [[-1, 4, -3], [3, 2, 4], "craftverse:block:oak_leaves"],
+          [[2, 4, -1], [2, 2, 3], "craftverse:block:oak_leaves"],
+          [[-2, 3, 0], [3, 3, 3], "craftverse:block:oak_leaves"],
+          [[-2, 7, -1], [4, 2, 3], "craftverse:block:oak_leaves"],
+          [[0, 9, 0], [1, 1, 2], "craftverse:block:oak_leaves"],
+          [[0, 0, 0], [1, 7, 1], "craftverse:block:oak_log"],
+          [[0, 4, 1], [1, 1, 2], "craftverse:block:oak_log"]
         ],
         [
-          [[-2, 6, -2], [5, 3, 5], "craftverse:oak_leaves"],
-          [[-1, 9, -1], [3, 1, 3], "craftverse:oak_leaves"],
-          [[1, 7, -3], [2, 2, 3], "craftverse:oak_leaves"],
-          [[-3, 5, -1], [2, 2, 3], "craftverse:oak_leaves"],
-          [[-1, 4, -3], [3, 2, 3], "craftverse:oak_leaves"],
-          [[1, 4, 1], [3, 2, 3], "craftverse:oak_leaves"],
-          [[0, 0, 0], [1, 9, 1], "craftverse:oak_log"],
-          [[1, 5, 0], [2, 1, 1], "craftverse:oak_log"],
-          [[0, 4, -2], [1, 1, 2], "craftverse:oak_log"]
+          [[-2, 6, -2], [5, 3, 5], "craftverse:block:oak_leaves"],
+          [[-1, 9, -1], [3, 1, 3], "craftverse:block:oak_leaves"],
+          [[1, 7, -3], [2, 2, 3], "craftverse:block:oak_leaves"],
+          [[-3, 5, -1], [2, 2, 3], "craftverse:block:oak_leaves"],
+          [[-1, 4, -3], [3, 2, 3], "craftverse:block:oak_leaves"],
+          [[1, 4, 1], [3, 2, 3], "craftverse:block:oak_leaves"],
+          [[0, 0, 0], [1, 9, 1], "craftverse:block:oak_log"],
+          [[1, 5, 0], [2, 1, 1], "craftverse:block:oak_log"],
+          [[0, 4, -2], [1, 1, 2], "craftverse:block:oak_log"]
         ],
         [
-          [[-1, 4, -1], [3, 4, 3], "craftverse:birch_leaves"],
-          [[-2, 5, -1], [1, 2, 2], "craftverse:birch_leaves"],
-          [[-1, 5, 2], [2, 2, 1], "craftverse:birch_leaves"],
-          [[2, 4, 0], [1, 2, 2], "craftverse:birch_leaves"],
-          [[-1, 7, -2], [2, 2, 3], "craftverse:birch_leaves"],
-          [[0, 8, -1], [1, 2, 2], "craftverse:birch_leaves"],
-          [[0, 0, 0], [1, 7, 1], "craftverse:birch_log"]
+          [[-1, 4, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+          [[-2, 5, -1], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[-1, 5, 2], [2, 2, 1], "craftverse:block:birch_leaves"],
+          [[2, 4, 0], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[-1, 7, -2], [2, 2, 3], "craftverse:block:birch_leaves"],
+          [[0, 8, -1], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 0, 0], [1, 7, 1], "craftverse:block:birch_log"]
         ]
       ]
     },
@@ -148,41 +148,41 @@
         "salt": 80,
         "scale": 58,
         "attempts": 8,
-        "ground": "craftverse:grass_block",
-        "biomes": ["craftverse:silverwood"]
+        "ground": "craftverse:block:grass_block",
+        "biomes": ["craftverse:biome:silverwood"]
       },
       "parts": [
-        [[-1, 4, -1], [3, 4, 3], "craftverse:birch_leaves"],
-        [[0, 5, -2], [2, 2, 1], "craftverse:birch_leaves"],
-        [[-2, 5, -1], [1, 2, 2], "craftverse:birch_leaves"],
-        [[-1, 4, 2], [2, 2, 1], "craftverse:birch_leaves"],
-        [[0, 7, -1], [3, 2, 2], "craftverse:birch_leaves"],
-        [[0, 8, 0], [2, 2, 1], "craftverse:birch_leaves"],
-        [[0, 0, 0], [1, 7, 1], "craftverse:birch_log"]
+        [[-1, 4, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+        [[0, 5, -2], [2, 2, 1], "craftverse:block:birch_leaves"],
+        [[-2, 5, -1], [1, 2, 2], "craftverse:block:birch_leaves"],
+        [[-1, 4, 2], [2, 2, 1], "craftverse:block:birch_leaves"],
+        [[0, 7, -1], [3, 2, 2], "craftverse:block:birch_leaves"],
+        [[0, 8, 0], [2, 2, 1], "craftverse:block:birch_leaves"],
+        [[0, 0, 0], [1, 7, 1], "craftverse:block:birch_log"]
       ],
       "variants": [
         [
-          [[-1, 6, -1], [3, 4, 3], "craftverse:birch_leaves"],
-          [[-2, 6, -2], [2, 2, 3], "craftverse:birch_leaves"],
-          [[0, 5, 1], [2, 2, 2], "craftverse:birch_leaves"],
-          [[-1, 9, -1], [2, 2, 2], "craftverse:birch_leaves"],
-          [[2, 7, -1], [1, 2, 2], "craftverse:birch_leaves"],
-          [[0, 10, 0], [1, 2, 1], "craftverse:birch_leaves"],
-          [[0, 0, 0], [1, 9, 1], "craftverse:birch_log"]
+          [[-1, 6, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+          [[-2, 6, -2], [2, 2, 3], "craftverse:block:birch_leaves"],
+          [[0, 5, 1], [2, 2, 2], "craftverse:block:birch_leaves"],
+          [[-1, 9, -1], [2, 2, 2], "craftverse:block:birch_leaves"],
+          [[2, 7, -1], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 10, 0], [1, 2, 1], "craftverse:block:birch_leaves"],
+          [[0, 0, 0], [1, 9, 1], "craftverse:block:birch_log"]
         ],
         [
-          [[-1, 3, -1], [3, 4, 3], "craftverse:birch_leaves"],
-          [[-1, 5, -2], [3, 2, 1], "craftverse:birch_leaves"],
-          [[2, 3, 0], [1, 2, 2], "craftverse:birch_leaves"],
-          [[-1, 7, 0], [2, 2, 2], "craftverse:birch_leaves"],
-          [[0, 0, 0], [1, 6, 1], "craftverse:birch_log"]
+          [[-1, 3, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+          [[-1, 5, -2], [3, 2, 1], "craftverse:block:birch_leaves"],
+          [[2, 3, 0], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[-1, 7, 0], [2, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 0, 0], [1, 6, 1], "craftverse:block:birch_log"]
         ],
         [
-          [[-1, 4, -1], [4, 2, 3], "craftverse:oak_leaves"],
-          [[-1, 4, -2], [3, 2, 5], "craftverse:oak_leaves"],
-          [[0, 6, 0], [2, 1, 2], "craftverse:oak_leaves"],
-          [[-2, 3, -1], [2, 2, 2], "craftverse:oak_leaves"],
-          [[0, 0, 0], [1, 5, 1], "craftverse:oak_log"]
+          [[-1, 4, -1], [4, 2, 3], "craftverse:block:oak_leaves"],
+          [[-1, 4, -2], [3, 2, 5], "craftverse:block:oak_leaves"],
+          [[0, 6, 0], [2, 1, 2], "craftverse:block:oak_leaves"],
+          [[-2, 3, -1], [2, 2, 2], "craftverse:block:oak_leaves"],
+          [[0, 0, 0], [1, 5, 1], "craftverse:block:oak_log"]
         ]
       ]
     },
@@ -191,43 +191,43 @@
         "salt": 95,
         "scale": 89,
         "attempts": 8,
-        "ground": "craftverse:grass_block",
-        "biomes": ["craftverse:tall_silverwood"]
+        "ground": "craftverse:block:grass_block",
+        "biomes": ["craftverse:biome:tall_silverwood"]
       },
       "parts": [
-        [[-1, 6, -1], [3, 5, 3], "craftverse:birch_leaves"],
-        [[-1, 8, -2], [2, 3, 2], "craftverse:birch_leaves"],
-        [[0, 6, 2], [2, 2, 1], "craftverse:birch_leaves"],
-        [[-2, 5, 0], [1, 2, 2], "craftverse:birch_leaves"],
-        [[1, 7, -1], [2, 2, 2], "craftverse:birch_leaves"],
-        [[0, 11, -1], [2, 2, 2], "craftverse:birch_leaves"],
-        [[0, 0, 0], [1, 10, 1], "craftverse:birch_log"]
+        [[-1, 6, -1], [3, 5, 3], "craftverse:block:birch_leaves"],
+        [[-1, 8, -2], [2, 3, 2], "craftverse:block:birch_leaves"],
+        [[0, 6, 2], [2, 2, 1], "craftverse:block:birch_leaves"],
+        [[-2, 5, 0], [1, 2, 2], "craftverse:block:birch_leaves"],
+        [[1, 7, -1], [2, 2, 2], "craftverse:block:birch_leaves"],
+        [[0, 11, -1], [2, 2, 2], "craftverse:block:birch_leaves"],
+        [[0, 0, 0], [1, 10, 1], "craftverse:block:birch_log"]
       ],
       "variants": [
         [
-          [[-1, 11, -1], [3, 4, 3], "craftverse:birch_leaves"],
-          [[1, 11, 0], [2, 2, 3], "craftverse:birch_leaves"],
-          [[-1, 10, -2], [2, 2, 2], "craftverse:birch_leaves"],
-          [[0, 14, 0], [2, 2, 2], "craftverse:birch_leaves"],
-          [[-2, 12, 0], [1, 2, 2], "craftverse:birch_leaves"],
-          [[0, 15, 0], [1, 2, 1], "craftverse:birch_leaves"],
-          [[0, 0, 0], [1, 14, 1], "craftverse:birch_log"]
+          [[-1, 11, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+          [[1, 11, 0], [2, 2, 3], "craftverse:block:birch_leaves"],
+          [[-1, 10, -2], [2, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 14, 0], [2, 2, 2], "craftverse:block:birch_leaves"],
+          [[-2, 12, 0], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 15, 0], [1, 2, 1], "craftverse:block:birch_leaves"],
+          [[0, 0, 0], [1, 14, 1], "craftverse:block:birch_log"]
         ],
         [
-          [[-1, 8, -1], [3, 4, 3], "craftverse:birch_leaves"],
-          [[-1, 9, 2], [2, 2, 1], "craftverse:birch_leaves"],
-          [[2, 9, 0], [1, 2, 2], "craftverse:birch_leaves"],
-          [[0, 8, -2], [2, 2, 1], "craftverse:birch_leaves"],
-          [[-2, 11, 0], [3, 2, 2], "craftverse:birch_leaves"],
-          [[-1, 12, 0], [2, 2, 1], "craftverse:birch_leaves"],
-          [[0, 0, 0], [1, 11, 1], "craftverse:birch_log"]
+          [[-1, 8, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+          [[-1, 9, 2], [2, 2, 1], "craftverse:block:birch_leaves"],
+          [[2, 9, 0], [1, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 8, -2], [2, 2, 1], "craftverse:block:birch_leaves"],
+          [[-2, 11, 0], [3, 2, 2], "craftverse:block:birch_leaves"],
+          [[-1, 12, 0], [2, 2, 1], "craftverse:block:birch_leaves"],
+          [[0, 0, 0], [1, 11, 1], "craftverse:block:birch_log"]
         ],
         [
-          [[-1, 6, -1], [3, 4, 3], "craftverse:birch_leaves"],
-          [[2, 8, -1], [1, 2, 3], "craftverse:birch_leaves"],
-          [[-1, 6, 2], [2, 2, 1], "craftverse:birch_leaves"],
-          [[-1, 10, -1], [2, 2, 2], "craftverse:birch_leaves"],
-          [[0, 0, 0], [1, 9, 1], "craftverse:birch_log"]
+          [[-1, 6, -1], [3, 4, 3], "craftverse:block:birch_leaves"],
+          [[2, 8, -1], [1, 2, 3], "craftverse:block:birch_leaves"],
+          [[-1, 6, 2], [2, 2, 1], "craftverse:block:birch_leaves"],
+          [[-1, 10, -1], [2, 2, 2], "craftverse:block:birch_leaves"],
+          [[0, 0, 0], [1, 9, 1], "craftverse:block:birch_log"]
         ]
       ]
     },
@@ -236,54 +236,54 @@
         "salt": 81,
         "scale": 71,
         "attempts": 6,
-        "ground": "craftverse:grass_block",
-        "biomes": ["craftverse:rose_grove", "craftverse:blossom"]
+        "ground": "craftverse:block:grass_block",
+        "biomes": ["craftverse:biome:rose_grove", "craftverse:biome:blossom"]
       },
       "parts": [
-        [[-3, 3, -2], [3, 3, 4], "craftverse:cherry_leaves"],
-        [[-2, 6, -1], [3, 1, 3], "craftverse:cherry_leaves"],
-        [[-1, 4, -2], [5, 2, 5], "craftverse:cherry_leaves"],
-        [[3, 3, 0], [2, 2, 2], "craftverse:cherry_leaves"],
-        [[1, 5, -1], [3, 2, 3], "craftverse:cherry_leaves"],
-        [[-2, 2, -2], [1, 2, 2], "craftverse:cherry_leaves"],
-        [[0, 3, 2], [2, 2, 2], "craftverse:cherry_leaves"],
-        [[0, 0, 0], [1, 5, 1], "craftverse:cherry_log"],
-        [[-2, 3, 0], [2, 1, 1], "craftverse:cherry_log"],
-        [[1, 4, 0], [2, 1, 1], "craftverse:cherry_log"]
+        [[-3, 3, -2], [3, 3, 4], "craftverse:block:cherry_leaves"],
+        [[-2, 6, -1], [3, 1, 3], "craftverse:block:cherry_leaves"],
+        [[-1, 4, -2], [5, 2, 5], "craftverse:block:cherry_leaves"],
+        [[3, 3, 0], [2, 2, 2], "craftverse:block:cherry_leaves"],
+        [[1, 5, -1], [3, 2, 3], "craftverse:block:cherry_leaves"],
+        [[-2, 2, -2], [1, 2, 2], "craftverse:block:cherry_leaves"],
+        [[0, 3, 2], [2, 2, 2], "craftverse:block:cherry_leaves"],
+        [[0, 0, 0], [1, 5, 1], "craftverse:block:cherry_log"],
+        [[-2, 3, 0], [2, 1, 1], "craftverse:block:cherry_log"],
+        [[1, 4, 0], [2, 1, 1], "craftverse:block:cherry_log"]
       ],
       "variants": [
         [
-          [[-1, 5, -3], [4, 2, 6], "craftverse:cherry_leaves"],
-          [[-2, 6, -2], [4, 2, 4], "craftverse:cherry_leaves"],
-          [[0, 7, -1], [2, 2, 3], "craftverse:cherry_leaves"],
-          [[-3, 4, 0], [3, 2, 4], "craftverse:cherry_leaves"],
-          [[2, 4, -2], [2, 3, 3], "craftverse:cherry_leaves"],
-          [[-3, 3, 2], [1, 2, 2], "craftverse:cherry_leaves"],
-          [[1, 3, -3], [2, 2, 1], "craftverse:cherry_leaves"],
-          [[0, 0, 0], [1, 7, 1], "craftverse:cherry_log"],
-          [[-2, 4, 0], [2, 1, 1], "craftverse:cherry_log"],
-          [[0, 5, -2], [1, 1, 2], "craftverse:cherry_log"]
+          [[-1, 5, -3], [4, 2, 6], "craftverse:block:cherry_leaves"],
+          [[-2, 6, -2], [4, 2, 4], "craftverse:block:cherry_leaves"],
+          [[0, 7, -1], [2, 2, 3], "craftverse:block:cherry_leaves"],
+          [[-3, 4, 0], [3, 2, 4], "craftverse:block:cherry_leaves"],
+          [[2, 4, -2], [2, 3, 3], "craftverse:block:cherry_leaves"],
+          [[-3, 3, 2], [1, 2, 2], "craftverse:block:cherry_leaves"],
+          [[1, 3, -3], [2, 2, 1], "craftverse:block:cherry_leaves"],
+          [[0, 0, 0], [1, 7, 1], "craftverse:block:cherry_log"],
+          [[-2, 4, 0], [2, 1, 1], "craftverse:block:cherry_log"],
+          [[0, 5, -2], [1, 1, 2], "craftverse:block:cherry_log"]
         ],
         [
-          [[-2, 3, -1], [5, 2, 4], "craftverse:cherry_leaves"],
-          [[-1, 2, -2], [3, 2, 2], "craftverse:cherry_leaves"],
-          [[-2, 4, -1], [3, 2, 2], "craftverse:cherry_leaves"],
-          [[-3, 2, 0], [2, 2, 2], "craftverse:cherry_leaves"],
-          [[2, 2, 1], [1, 2, 2], "craftverse:cherry_leaves"],
-          [[0, 0, 0], [1, 4, 1], "craftverse:cherry_log"],
-          [[-1, 2, 0], [1, 1, 1], "craftverse:cherry_log"]
+          [[-2, 3, -1], [5, 2, 4], "craftverse:block:cherry_leaves"],
+          [[-1, 2, -2], [3, 2, 2], "craftverse:block:cherry_leaves"],
+          [[-2, 4, -1], [3, 2, 2], "craftverse:block:cherry_leaves"],
+          [[-3, 2, 0], [2, 2, 2], "craftverse:block:cherry_leaves"],
+          [[2, 2, 1], [1, 2, 2], "craftverse:block:cherry_leaves"],
+          [[0, 0, 0], [1, 4, 1], "craftverse:block:cherry_log"],
+          [[-1, 2, 0], [1, 1, 1], "craftverse:block:cherry_log"]
         ],
         [
-          [[-2, 4, -2], [4, 3, 5], "craftverse:cherry_leaves"],
-          [[-1, 6, -1], [3, 2, 3], "craftverse:cherry_leaves"],
-          [[0, 3, -4], [3, 3, 3], "craftverse:cherry_leaves"],
-          [[-2, 3, 2], [3, 2, 3], "craftverse:cherry_leaves"],
-          [[-3, 2, 2], [2, 2, 2], "craftverse:cherry_leaves"],
-          [[-3, 4, -1], [2, 2, 3], "craftverse:cherry_leaves"],
-          [[2, 2, -3], [1, 2, 1], "craftverse:cherry_leaves"],
-          [[0, 0, 0], [1, 6, 1], "craftverse:cherry_log"],
-          [[0, 4, -2], [1, 1, 2], "craftverse:cherry_log"],
-          [[0, 3, 1], [1, 1, 3], "craftverse:cherry_log"]
+          [[-2, 4, -2], [4, 3, 5], "craftverse:block:cherry_leaves"],
+          [[-1, 6, -1], [3, 2, 3], "craftverse:block:cherry_leaves"],
+          [[0, 3, -4], [3, 3, 3], "craftverse:block:cherry_leaves"],
+          [[-2, 3, 2], [3, 2, 3], "craftverse:block:cherry_leaves"],
+          [[-3, 2, 2], [2, 2, 2], "craftverse:block:cherry_leaves"],
+          [[-3, 4, -1], [2, 2, 3], "craftverse:block:cherry_leaves"],
+          [[2, 2, -3], [1, 2, 1], "craftverse:block:cherry_leaves"],
+          [[0, 0, 0], [1, 6, 1], "craftverse:block:cherry_log"],
+          [[0, 4, -2], [1, 1, 2], "craftverse:block:cherry_log"],
+          [[0, 3, 1], [1, 1, 3], "craftverse:block:cherry_log"]
         ]
       ]
     },
@@ -292,50 +292,50 @@
         "salt": 82,
         "scale": 91,
         "attempts": 7,
-        "ground": "craftverse:moss_block",
-        "biomes": ["craftverse:shade"]
+        "ground": "craftverse:block:moss_block",
+        "biomes": ["craftverse:biome:shade"]
       },
       "parts": [
-        [[-2, 6, -2], [6, 4, 6], "craftverse:dark_oak_leaves"],
-        [[-1, 10, -2], [4, 1, 5], "craftverse:dark_oak_leaves"],
-        [[-4, 5, -1], [3, 3, 4], "craftverse:dark_oak_leaves"],
-        [[2, 5, -3], [3, 3, 3], "craftverse:dark_oak_leaves"],
-        [[0, 4, 3], [3, 3, 2], "craftverse:dark_oak_leaves"],
-        [[-2, 7, -3], [4, 2, 1], "craftverse:dark_oak_leaves"],
-        [[0, 0, 0], [2, 9, 2], "craftverse:dark_oak_log"],
-        [[-2, 5, 0], [2, 1, 1], "craftverse:dark_oak_log"],
-        [[1, 5, 2], [1, 1, 2], "craftverse:dark_oak_log"]
+        [[-2, 6, -2], [6, 4, 6], "craftverse:block:dark_oak_leaves"],
+        [[-1, 10, -2], [4, 1, 5], "craftverse:block:dark_oak_leaves"],
+        [[-4, 5, -1], [3, 3, 4], "craftverse:block:dark_oak_leaves"],
+        [[2, 5, -3], [3, 3, 3], "craftverse:block:dark_oak_leaves"],
+        [[0, 4, 3], [3, 3, 2], "craftverse:block:dark_oak_leaves"],
+        [[-2, 7, -3], [4, 2, 1], "craftverse:block:dark_oak_leaves"],
+        [[0, 0, 0], [2, 9, 2], "craftverse:block:dark_oak_log"],
+        [[-2, 5, 0], [2, 1, 1], "craftverse:block:dark_oak_log"],
+        [[1, 5, 2], [1, 1, 2], "craftverse:block:dark_oak_log"]
       ],
       "variants": [
         [
-          [[-2, 4, -1], [5, 3, 4], "craftverse:dark_oak_leaves"],
-          [[-1, 5, -3], [4, 2, 4], "craftverse:dark_oak_leaves"],
-          [[-3, 3, 0], [2, 2, 3], "craftverse:dark_oak_leaves"],
-          [[1, 4, 2], [3, 2, 2], "craftverse:dark_oak_leaves"],
-          [[-1, 7, -1], [4, 1, 3], "craftverse:dark_oak_leaves"],
-          [[0, 0, 0], [2, 6, 2], "craftverse:dark_oak_log"],
-          [[-2, 3, 0], [2, 1, 1], "craftverse:dark_oak_log"]
+          [[-2, 4, -1], [5, 3, 4], "craftverse:block:dark_oak_leaves"],
+          [[-1, 5, -3], [4, 2, 4], "craftverse:block:dark_oak_leaves"],
+          [[-3, 3, 0], [2, 2, 3], "craftverse:block:dark_oak_leaves"],
+          [[1, 4, 2], [3, 2, 2], "craftverse:block:dark_oak_leaves"],
+          [[-1, 7, -1], [4, 1, 3], "craftverse:block:dark_oak_leaves"],
+          [[0, 0, 0], [2, 6, 2], "craftverse:block:dark_oak_log"],
+          [[-2, 3, 0], [2, 1, 1], "craftverse:block:dark_oak_log"]
         ],
         [
-          [[-2, 7, -2], [6, 4, 6], "craftverse:dark_oak_leaves"],
-          [[-2, 10, -1], [5, 2, 4], "craftverse:dark_oak_leaves"],
-          [[-3, 5, 0], [3, 4, 3], "craftverse:dark_oak_leaves"],
-          [[1, 6, -4], [3, 3, 3], "craftverse:dark_oak_leaves"],
-          [[3, 7, -1], [2, 3, 3], "craftverse:dark_oak_leaves"],
-          [[-1, 12, 0], [3, 1, 3], "craftverse:dark_oak_leaves"],
-          [[0, 0, 0], [2, 11, 2], "craftverse:dark_oak_log"],
-          [[-2, 6, 0], [2, 1, 1], "craftverse:dark_oak_log"],
-          [[1, 7, -2], [1, 1, 2], "craftverse:dark_oak_log"]
+          [[-2, 7, -2], [6, 4, 6], "craftverse:block:dark_oak_leaves"],
+          [[-2, 10, -1], [5, 2, 4], "craftverse:block:dark_oak_leaves"],
+          [[-3, 5, 0], [3, 4, 3], "craftverse:block:dark_oak_leaves"],
+          [[1, 6, -4], [3, 3, 3], "craftverse:block:dark_oak_leaves"],
+          [[3, 7, -1], [2, 3, 3], "craftverse:block:dark_oak_leaves"],
+          [[-1, 12, 0], [3, 1, 3], "craftverse:block:dark_oak_leaves"],
+          [[0, 0, 0], [2, 11, 2], "craftverse:block:dark_oak_log"],
+          [[-2, 6, 0], [2, 1, 1], "craftverse:block:dark_oak_log"],
+          [[1, 7, -2], [1, 1, 2], "craftverse:block:dark_oak_log"]
         ],
         [
-          [[-2, 6, -2], [5, 2, 5], "craftverse:oak_leaves"],
-          [[-1, 5, 0], [3, 2, 4], "craftverse:oak_leaves"],
-          [[-3, 5, -1], [2, 2, 3], "craftverse:oak_leaves"],
-          [[0, 4, -2], [3, 3, 3], "craftverse:oak_leaves"],
-          [[-1, 8, -1], [4, 2, 3], "craftverse:oak_leaves"],
-          [[0, 10, -1], [1, 1, 2], "craftverse:oak_leaves"],
-          [[0, 0, 0], [1, 8, 1], "craftverse:oak_log"],
-          [[0, 5, -2], [1, 1, 2], "craftverse:oak_log"]
+          [[-2, 6, -2], [5, 2, 5], "craftverse:block:oak_leaves"],
+          [[-1, 5, 0], [3, 2, 4], "craftverse:block:oak_leaves"],
+          [[-3, 5, -1], [2, 2, 3], "craftverse:block:oak_leaves"],
+          [[0, 4, -2], [3, 3, 3], "craftverse:block:oak_leaves"],
+          [[-1, 8, -1], [4, 2, 3], "craftverse:block:oak_leaves"],
+          [[0, 10, -1], [1, 1, 2], "craftverse:block:oak_leaves"],
+          [[0, 0, 0], [1, 8, 1], "craftverse:block:oak_log"],
+          [[0, 5, -2], [1, 1, 2], "craftverse:block:oak_log"]
         ]
       ]
     },
@@ -344,48 +344,48 @@
         "salt": 83,
         "scale": 82,
         "attempts": 7,
-        "ground": "craftverse:pale_moss_block",
-        "biomes": ["craftverse:ghostwood"]
+        "ground": "craftverse:block:pale_moss_block",
+        "biomes": ["craftverse:biome:ghostwood"]
       },
       "parts": [
-        [[-2, 5, -1], [5, 3, 4], "craftverse:pale_oak_leaves"],
-        [[-1, 7, -2], [3, 2, 4], "craftverse:pale_oak_leaves"],
-        [[-3, 4, 0], [2, 2, 3], "craftverse:pale_oak_leaves"],
-        [[1, 4, -3], [3, 3, 3], "craftverse:pale_oak_leaves"],
-        [[-3, 2, 1], [1, 2, 1], "craftverse:pale_oak_leaves"],
-        [[2, 2, -3], [1, 2, 1], "craftverse:pale_oak_leaves"],
-        [[0, 0, 0], [1, 7, 1], "craftverse:pale_oak_log"],
-        [[-2, 4, 0], [2, 1, 1], "craftverse:pale_oak_log"],
-        [[0, 5, -2], [1, 1, 2], "craftverse:pale_oak_log"]
+        [[-2, 5, -1], [5, 3, 4], "craftverse:block:pale_oak_leaves"],
+        [[-1, 7, -2], [3, 2, 4], "craftverse:block:pale_oak_leaves"],
+        [[-3, 4, 0], [2, 2, 3], "craftverse:block:pale_oak_leaves"],
+        [[1, 4, -3], [3, 3, 3], "craftverse:block:pale_oak_leaves"],
+        [[-3, 2, 1], [1, 2, 1], "craftverse:block:pale_oak_leaves"],
+        [[2, 2, -3], [1, 2, 1], "craftverse:block:pale_oak_leaves"],
+        [[0, 0, 0], [1, 7, 1], "craftverse:block:pale_oak_log"],
+        [[-2, 4, 0], [2, 1, 1], "craftverse:block:pale_oak_log"],
+        [[0, 5, -2], [1, 1, 2], "craftverse:block:pale_oak_log"]
       ],
       "variants": [
         [
-          [[-2, 6, -2], [6, 3, 6], "craftverse:pale_oak_leaves"],
-          [[-1, 9, -1], [4, 1, 4], "craftverse:pale_oak_leaves"],
-          [[-3, 4, -1], [2, 4, 3], "craftverse:pale_oak_leaves"],
-          [[2, 4, 3], [2, 3, 2], "craftverse:pale_oak_leaves"],
-          [[-1, 3, -2], [1, 3, 1], "craftverse:pale_oak_leaves"],
-          [[0, 5, -4], [3, 3, 3], "craftverse:pale_oak_leaves"],
-          [[0, 0, 0], [2, 9, 2], "craftverse:pale_oak_log"],
-          [[1, 6, -2], [1, 1, 2], "craftverse:pale_oak_log"]
+          [[-2, 6, -2], [6, 3, 6], "craftverse:block:pale_oak_leaves"],
+          [[-1, 9, -1], [4, 1, 4], "craftverse:block:pale_oak_leaves"],
+          [[-3, 4, -1], [2, 4, 3], "craftverse:block:pale_oak_leaves"],
+          [[2, 4, 3], [2, 3, 2], "craftverse:block:pale_oak_leaves"],
+          [[-1, 3, -2], [1, 3, 1], "craftverse:block:pale_oak_leaves"],
+          [[0, 5, -4], [3, 3, 3], "craftverse:block:pale_oak_leaves"],
+          [[0, 0, 0], [2, 9, 2], "craftverse:block:pale_oak_log"],
+          [[1, 6, -2], [1, 1, 2], "craftverse:block:pale_oak_log"]
         ],
         [
-          [[-2, 3, -2], [4, 2, 4], "craftverse:pale_oak_leaves"],
-          [[-1, 5, -1], [3, 2, 4], "craftverse:pale_oak_leaves"],
-          [[-3, 2, 1], [2, 2, 2], "craftverse:pale_oak_leaves"],
-          [[1, 2, -2], [2, 2, 2], "craftverse:pale_oak_leaves"],
-          [[0, 0, 0], [1, 5, 1], "craftverse:pale_oak_log"]
+          [[-2, 3, -2], [4, 2, 4], "craftverse:block:pale_oak_leaves"],
+          [[-1, 5, -1], [3, 2, 4], "craftverse:block:pale_oak_leaves"],
+          [[-3, 2, 1], [2, 2, 2], "craftverse:block:pale_oak_leaves"],
+          [[1, 2, -2], [2, 2, 2], "craftverse:block:pale_oak_leaves"],
+          [[0, 0, 0], [1, 5, 1], "craftverse:block:pale_oak_log"]
         ],
         [
-          [[-1, 9, -2], [4, 3, 5], "craftverse:pale_oak_leaves"],
-          [[-2, 11, -1], [4, 2, 3], "craftverse:pale_oak_leaves"],
-          [[0, 8, 2], [3, 2, 2], "craftverse:pale_oak_leaves"],
-          [[-3, 8, -3], [3, 3, 3], "craftverse:pale_oak_leaves"],
-          [[1, 6, 3], [1, 2, 1], "craftverse:pale_oak_leaves"],
-          [[-3, 6, -2], [1, 2, 1], "craftverse:pale_oak_leaves"],
-          [[0, 0, 0], [1, 11, 1], "craftverse:pale_oak_log"],
-          [[0, 8, 1], [1, 1, 2], "craftverse:pale_oak_log"],
-          [[-2, 9, 0], [2, 1, 1], "craftverse:pale_oak_log"]
+          [[-1, 9, -2], [4, 3, 5], "craftverse:block:pale_oak_leaves"],
+          [[-2, 11, -1], [4, 2, 3], "craftverse:block:pale_oak_leaves"],
+          [[0, 8, 2], [3, 2, 2], "craftverse:block:pale_oak_leaves"],
+          [[-3, 8, -3], [3, 3, 3], "craftverse:block:pale_oak_leaves"],
+          [[1, 6, 3], [1, 2, 1], "craftverse:block:pale_oak_leaves"],
+          [[-3, 6, -2], [1, 2, 1], "craftverse:block:pale_oak_leaves"],
+          [[0, 0, 0], [1, 11, 1], "craftverse:block:pale_oak_log"],
+          [[0, 8, 1], [1, 1, 2], "craftverse:block:pale_oak_log"],
+          [[-2, 9, 0], [2, 1, 1], "craftverse:block:pale_oak_log"]
         ]
       ]
     },
@@ -394,54 +394,54 @@
         "salt": 84,
         "scale": 81,
         "attempts": 6,
-        "ground": "craftverse:podzol",
-        "biomes": ["craftverse:needlewood", "craftverse:wind_forest"]
+        "ground": "craftverse:block:podzol",
+        "biomes": ["craftverse:biome:needlewood", "craftverse:biome:wind_forest"]
       },
       "parts": [
-        [[-2, 3, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 3, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-1, 4, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-        [[-2, 5, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 5, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-1, 6, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 8, 0], [3, 1, 1], "craftverse:spruce_leaves"],
-        [[0, 8, -1], [1, 1, 3], "craftverse:spruce_leaves"],
-        [[0, 9, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-        [[0, 0, 0], [1, 9, 1], "craftverse:spruce_log"]
+        [[-2, 3, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 3, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-1, 4, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-2, 5, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 5, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-1, 6, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 8, 0], [3, 1, 1], "craftverse:block:spruce_leaves"],
+        [[0, 8, -1], [1, 1, 3], "craftverse:block:spruce_leaves"],
+        [[0, 9, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+        [[0, 0, 0], [1, 9, 1], "craftverse:block:spruce_log"]
       ],
       "variants": [
         [
-          [[-3, 3, -1], [7, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 3, -3], [3, 1, 7], "craftverse:spruce_leaves"],
-          [[-1, 4, -1], [3, 2, 3], "craftverse:spruce_leaves"],
-          [[-2, 6, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 6, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 7, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 9, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 9, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 11, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 11, 1], "craftverse:spruce_log"]
+          [[-3, 3, -1], [7, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 3, -3], [3, 1, 7], "craftverse:block:spruce_leaves"],
+          [[-1, 4, -1], [3, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 6, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 6, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 7, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 9, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 9, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 11, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 11, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-2, 2, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 2, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 3, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 5, 0], [3, 1, 1], "craftverse:spruce_leaves"],
-          [[0, 5, -1], [1, 1, 3], "craftverse:spruce_leaves"],
-          [[0, 6, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 6, 1], "craftverse:spruce_log"]
+          [[-2, 2, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 2, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 3, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 5, 0], [3, 1, 1], "craftverse:block:spruce_leaves"],
+          [[0, 5, -1], [1, 1, 3], "craftverse:block:spruce_leaves"],
+          [[0, 6, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 6, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-2, 5, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 5, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 6, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 8, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 8, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 9, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 11, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 11, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 13, 0], [1, 1, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 13, 1], "craftverse:spruce_log"]
+          [[-2, 5, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 5, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 6, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 8, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 8, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 9, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 11, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 11, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 13, 0], [1, 1, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 13, 1], "craftverse:block:spruce_log"]
         ]
       ]
     },
@@ -450,68 +450,68 @@
         "salt": 85,
         "scale": 108,
         "attempts": 4,
-        "ground": "craftverse:podzol",
-        "biomes": ["craftverse:elder_fir", "craftverse:cloudgrove"]
+        "ground": "craftverse:block:podzol",
+        "biomes": ["craftverse:biome:elder_fir", "craftverse:biome:cloudgrove"]
       },
       "parts": [
-        [[-3, 5, -2], [7, 1, 5], "craftverse:spruce_leaves"],
-        [[-2, 5, -3], [5, 1, 7], "craftverse:spruce_leaves"],
-        [[-2, 6, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 6, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-3, 9, -1], [7, 2, 3], "craftverse:spruce_leaves"],
-        [[-1, 9, -3], [3, 2, 7], "craftverse:spruce_leaves"],
-        [[-1, 11, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-        [[-2, 13, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 13, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-1, 14, -1], [3, 2, 3], "craftverse:spruce_leaves"],
-        [[-1, 17, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-        [[0, 17, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-        [[0, 19, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-        [[0, 0, 0], [1, 19, 1], "craftverse:spruce_log"]
+        [[-3, 5, -2], [7, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-2, 5, -3], [5, 1, 7], "craftverse:block:spruce_leaves"],
+        [[-2, 6, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 6, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-3, 9, -1], [7, 2, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 9, -3], [3, 2, 7], "craftverse:block:spruce_leaves"],
+        [[-1, 11, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-2, 13, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 13, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-1, 14, -1], [3, 2, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 17, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+        [[0, 17, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+        [[0, 19, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+        [[0, 0, 0], [1, 19, 1], "craftverse:block:spruce_log"]
       ],
       "variants": [
         [
-          [[-3, 3, -1], [7, 2, 3], "craftverse:spruce_leaves"],
-          [[-1, 3, -3], [3, 2, 7], "craftverse:spruce_leaves"],
-          [[-1, 5, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 7, -1], [5, 2, 3], "craftverse:spruce_leaves"],
-          [[-1, 7, -2], [3, 2, 5], "craftverse:spruce_leaves"],
-          [[-1, 9, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 11, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 11, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 12, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 14, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 14, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 16, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 16, 1], "craftverse:spruce_log"]
+          [[-3, 3, -1], [7, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 3, -3], [3, 2, 7], "craftverse:block:spruce_leaves"],
+          [[-1, 5, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 7, -1], [5, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 7, -2], [3, 2, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 9, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 11, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 11, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 12, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 14, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 14, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 16, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 16, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-3, 6, -1], [8, 3, 4], "craftverse:spruce_leaves"],
-          [[-1, 6, -3], [4, 3, 8], "craftverse:spruce_leaves"],
-          [[-2, 8, -1], [5, 2, 3], "craftverse:spruce_leaves"],
-          [[-1, 8, -2], [3, 2, 5], "craftverse:spruce_leaves"],
-          [[-3, 12, -1], [7, 2, 3], "craftverse:spruce_leaves"],
-          [[-1, 12, -3], [3, 2, 7], "craftverse:spruce_leaves"],
-          [[-1, 14, -1], [4, 2, 4], "craftverse:spruce_leaves"],
-          [[-2, 17, -1], [5, 2, 3], "craftverse:spruce_leaves"],
-          [[-1, 17, -2], [3, 2, 5], "craftverse:spruce_leaves"],
-          [[-1, 19, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 21, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 21, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 23, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [2, 23, 2], "craftverse:spruce_log"]
+          [[-3, 6, -1], [8, 3, 4], "craftverse:block:spruce_leaves"],
+          [[-1, 6, -3], [4, 3, 8], "craftverse:block:spruce_leaves"],
+          [[-2, 8, -1], [5, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 8, -2], [3, 2, 5], "craftverse:block:spruce_leaves"],
+          [[-3, 12, -1], [7, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 12, -3], [3, 2, 7], "craftverse:block:spruce_leaves"],
+          [[-1, 14, -1], [4, 2, 4], "craftverse:block:spruce_leaves"],
+          [[-2, 17, -1], [5, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 17, -2], [3, 2, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 19, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 21, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 21, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 23, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [2, 23, 2], "craftverse:block:spruce_log"]
         ],
         [
-          [[-3, 4, -1], [7, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 4, -3], [3, 1, 7], "craftverse:spruce_leaves"],
-          [[-1, 5, -1], [3, 2, 3], "craftverse:spruce_leaves"],
-          [[-2, 7, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 7, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 8, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 10, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 10, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 12, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 12, 1], "craftverse:spruce_log"]
+          [[-3, 4, -1], [7, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 4, -3], [3, 1, 7], "craftverse:block:spruce_leaves"],
+          [[-1, 5, -1], [3, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 7, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 7, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 8, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 10, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 10, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 12, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 12, 1], "craftverse:block:spruce_log"]
         ]
       ]
     },
@@ -520,57 +520,57 @@
         "salt": 96,
         "scale": 103,
         "attempts": 6,
-        "ground": "craftverse:podzol",
-        "biomes": ["craftverse:elder_pine"]
+        "ground": "craftverse:block:podzol",
+        "biomes": ["craftverse:biome:elder_pine"]
       },
       "parts": [
-        [[-3, 9, -1], [7, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 9, -3], [3, 1, 7], "craftverse:spruce_leaves"],
-        [[-2, 10, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 10, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-1, 11, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-        [[-2, 13, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 13, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-1, 14, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-        [[0, 15, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-        [[0, 0, 0], [1, 15, 1], "craftverse:spruce_log"]
+        [[-3, 9, -1], [7, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 9, -3], [3, 1, 7], "craftverse:block:spruce_leaves"],
+        [[-2, 10, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 10, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-1, 11, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-2, 13, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 13, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-1, 14, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+        [[0, 15, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+        [[0, 0, 0], [1, 15, 1], "craftverse:block:spruce_log"]
       ],
       "variants": [
         [
-          [[-3, 10, -1], [4, 2, 3], "craftverse:spruce_leaves"],
-          [[-2, 11, -2], [2, 1, 4], "craftverse:spruce_leaves"],
-          [[-3, 12, -1], [7, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 12, -3], [3, 1, 7], "craftverse:spruce_leaves"],
-          [[-2, 13, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 13, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 15, -1], [3, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 17, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 17, 1], "craftverse:spruce_log"],
-          [[-2, 10, 0], [2, 1, 1], "craftverse:spruce_log"]
+          [[-3, 10, -1], [4, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 11, -2], [2, 1, 4], "craftverse:block:spruce_leaves"],
+          [[-3, 12, -1], [7, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 12, -3], [3, 1, 7], "craftverse:block:spruce_leaves"],
+          [[-2, 13, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 13, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 15, -1], [3, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 17, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 17, 1], "craftverse:block:spruce_log"],
+          [[-2, 10, 0], [2, 1, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-3, 9, -1], [7, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 9, -3], [3, 1, 7], "craftverse:spruce_leaves"],
-          [[-1, 10, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 12, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 12, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 13, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 15, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 15, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 17, 0], [1, 1, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 17, 1], "craftverse:spruce_log"]
+          [[-3, 9, -1], [7, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 9, -3], [3, 1, 7], "craftverse:block:spruce_leaves"],
+          [[-1, 10, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 12, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 12, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 13, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 15, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 15, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 17, 0], [1, 1, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 17, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-3, 16, -2], [7, 1, 5], "craftverse:spruce_leaves"],
-          [[-2, 16, -3], [5, 1, 7], "craftverse:spruce_leaves"],
-          [[-2, 17, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 17, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 18, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 20, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 20, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 21, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[0, 22, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 22, 1], "craftverse:spruce_log"]
+          [[-3, 16, -2], [7, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-2, 16, -3], [5, 1, 7], "craftverse:block:spruce_leaves"],
+          [[-2, 17, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 17, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 18, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 20, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 20, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 21, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[0, 22, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 22, 1], "craftverse:block:spruce_log"]
         ]
       ]
     },
@@ -579,55 +579,55 @@
         "salt": 86,
         "scale": 72,
         "attempts": 6,
-        "ground": "craftverse:snow_block",
-        "biomes": ["craftverse:frostpine"],
+        "ground": "craftverse:block:snow_block",
+        "biomes": ["craftverse:biome:frostpine"],
         "density": 73
       },
       "parts": [
-        [[-2, 3, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 3, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-        [[-1, 4, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-        [[-1, 6, 0], [3, 1, 1], "craftverse:spruce_leaves"],
-        [[0, 6, -1], [1, 1, 3], "craftverse:spruce_leaves"],
-        [[0, 7, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-        [[0, 0, 0], [1, 7, 1], "craftverse:spruce_log"]
+        [[-2, 3, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 3, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+        [[-1, 4, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+        [[-1, 6, 0], [3, 1, 1], "craftverse:block:spruce_leaves"],
+        [[0, 6, -1], [1, 1, 3], "craftverse:block:spruce_leaves"],
+        [[0, 7, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+        [[0, 0, 0], [1, 7, 1], "craftverse:block:spruce_log"]
       ],
       "variants": [
         [
-          [[-2, 5, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 5, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 6, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 7, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 7, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 8, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 10, 0], [3, 1, 1], "craftverse:spruce_leaves"],
-          [[0, 10, -1], [1, 1, 3], "craftverse:spruce_leaves"],
-          [[0, 11, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 11, 1], "craftverse:spruce_log"]
+          [[-2, 5, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 5, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 6, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 7, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 7, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 8, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 10, 0], [3, 1, 1], "craftverse:block:spruce_leaves"],
+          [[0, 10, -1], [1, 1, 3], "craftverse:block:spruce_leaves"],
+          [[0, 11, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 11, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-3, 6, -1], [7, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 6, -3], [3, 1, 7], "craftverse:spruce_leaves"],
-          [[-1, 7, -1], [3, 2, 3], "craftverse:spruce_leaves"],
-          [[-2, 9, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 9, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 10, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 12, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 12, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 14, 0], [1, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 14, 1], "craftverse:spruce_log"]
+          [[-3, 6, -1], [7, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 6, -3], [3, 1, 7], "craftverse:block:spruce_leaves"],
+          [[-1, 7, -1], [3, 2, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 9, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 9, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 10, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 12, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 12, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 14, 0], [1, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 14, 1], "craftverse:block:spruce_log"]
         ],
         [
-          [[-2, 3, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 3, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 4, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-2, 6, -1], [5, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 6, -2], [3, 1, 5], "craftverse:spruce_leaves"],
-          [[-1, 7, -1], [3, 1, 3], "craftverse:spruce_leaves"],
-          [[-1, 9, 0], [3, 2, 1], "craftverse:spruce_leaves"],
-          [[0, 9, -1], [1, 2, 3], "craftverse:spruce_leaves"],
-          [[0, 11, 0], [1, 1, 1], "craftverse:spruce_leaves"],
-          [[0, 0, 0], [1, 11, 1], "craftverse:spruce_log"]
+          [[-2, 3, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 3, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 4, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-2, 6, -1], [5, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 6, -2], [3, 1, 5], "craftverse:block:spruce_leaves"],
+          [[-1, 7, -1], [3, 1, 3], "craftverse:block:spruce_leaves"],
+          [[-1, 9, 0], [3, 2, 1], "craftverse:block:spruce_leaves"],
+          [[0, 9, -1], [1, 2, 3], "craftverse:block:spruce_leaves"],
+          [[0, 11, 0], [1, 1, 1], "craftverse:block:spruce_leaves"],
+          [[0, 0, 0], [1, 11, 1], "craftverse:block:spruce_log"]
         ]
       ]
     },
@@ -636,54 +636,54 @@
         "salt": 87,
         "scale": 91,
         "attempts": 4,
-        "ground": "craftverse:grass_block",
-        "biomes": ["craftverse:savanna"],
+        "ground": "craftverse:block:grass_block",
+        "biomes": ["craftverse:biome:savanna"],
         "density": 70
       },
       "parts": [
-        [[0, 6, -1], [5, 1, 3], "craftverse:acacia_leaves"],
-        [[1, 6, -2], [3, 1, 5], "craftverse:acacia_leaves"],
-        [[-1, 7, -1], [5, 1, 3], "craftverse:acacia_leaves"],
-        [[-4, 4, -1], [4, 1, 3], "craftverse:acacia_leaves"],
-        [[-3, 5, 0], [2, 1, 2], "craftverse:acacia_leaves"],
-        [[0, 0, 0], [1, 4, 1], "craftverse:acacia_log"],
-        [[1, 3, 0], [2, 1, 1], "craftverse:acacia_log"],
-        [[2, 4, 0], [1, 2, 1], "craftverse:acacia_log"],
-        [[-2, 2, 0], [2, 1, 1], "craftverse:acacia_log"],
-        [[-2, 3, 0], [1, 1, 1], "craftverse:acacia_log"]
+        [[0, 6, -1], [5, 1, 3], "craftverse:block:acacia_leaves"],
+        [[1, 6, -2], [3, 1, 5], "craftverse:block:acacia_leaves"],
+        [[-1, 7, -1], [5, 1, 3], "craftverse:block:acacia_leaves"],
+        [[-4, 4, -1], [4, 1, 3], "craftverse:block:acacia_leaves"],
+        [[-3, 5, 0], [2, 1, 2], "craftverse:block:acacia_leaves"],
+        [[0, 0, 0], [1, 4, 1], "craftverse:block:acacia_log"],
+        [[1, 3, 0], [2, 1, 1], "craftverse:block:acacia_log"],
+        [[2, 4, 0], [1, 2, 1], "craftverse:block:acacia_log"],
+        [[-2, 2, 0], [2, 1, 1], "craftverse:block:acacia_log"],
+        [[-2, 3, 0], [1, 1, 1], "craftverse:block:acacia_log"]
       ],
       "variants": [
         [
-          [[-3, 5, -2], [7, 1, 4], "craftverse:acacia_leaves"],
-          [[-2, 5, -3], [5, 1, 6], "craftverse:acacia_leaves"],
-          [[-1, 6, -2], [4, 1, 3], "craftverse:acacia_leaves"],
-          [[-3, 4, -2], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 3, 1], "craftverse:acacia_log"],
-          [[0, 2, -1], [1, 1, 1], "craftverse:acacia_log"],
-          [[0, 3, -1], [1, 2, 1], "craftverse:acacia_log"]
+          [[-3, 5, -2], [7, 1, 4], "craftverse:block:acacia_leaves"],
+          [[-2, 5, -3], [5, 1, 6], "craftverse:block:acacia_leaves"],
+          [[-1, 6, -2], [4, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-3, 4, -2], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 3, 1], "craftverse:block:acacia_log"],
+          [[0, 2, -1], [1, 1, 1], "craftverse:block:acacia_log"],
+          [[0, 3, -1], [1, 2, 1], "craftverse:block:acacia_log"]
         ],
         [
-          [[-3, 7, 1], [7, 1, 3], "craftverse:acacia_leaves"],
-          [[-1, 7, -1], [3, 1, 7], "craftverse:acacia_leaves"],
-          [[-1, 8, 0], [4, 1, 4], "craftverse:acacia_leaves"],
-          [[-2, 5, -4], [4, 1, 3], "craftverse:acacia_leaves"],
-          [[-1, 6, -4], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 5, 1], "craftverse:acacia_log"],
-          [[0, 4, 1], [1, 1, 2], "craftverse:acacia_log"],
-          [[0, 5, 2], [1, 2, 1], "craftverse:acacia_log"],
-          [[0, 3, -3], [1, 1, 3], "craftverse:acacia_log"],
-          [[0, 4, -3], [1, 1, 1], "craftverse:acacia_log"]
+          [[-3, 7, 1], [7, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-1, 7, -1], [3, 1, 7], "craftverse:block:acacia_leaves"],
+          [[-1, 8, 0], [4, 1, 4], "craftverse:block:acacia_leaves"],
+          [[-2, 5, -4], [4, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-1, 6, -4], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 5, 1], "craftverse:block:acacia_log"],
+          [[0, 4, 1], [1, 1, 2], "craftverse:block:acacia_log"],
+          [[0, 5, 2], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[0, 3, -3], [1, 1, 3], "craftverse:block:acacia_log"],
+          [[0, 4, -3], [1, 1, 1], "craftverse:block:acacia_log"]
         ],
         [
-          [[-5, 8, -1], [7, 1, 3], "craftverse:acacia_leaves"],
-          [[-3, 8, -3], [3, 1, 7], "craftverse:acacia_leaves"],
-          [[-4, 9, -1], [4, 1, 3], "craftverse:acacia_leaves"],
-          [[1, 5, -1], [4, 1, 4], "craftverse:acacia_leaves"],
-          [[2, 6, 0], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 6, 1], "craftverse:acacia_log"],
-          [[-2, 5, 0], [2, 1, 1], "craftverse:acacia_log"],
-          [[-2, 6, 0], [1, 2, 1], "craftverse:acacia_log"],
-          [[1, 4, 0], [2, 1, 1], "craftverse:acacia_log"]
+          [[-5, 8, -1], [7, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-3, 8, -3], [3, 1, 7], "craftverse:block:acacia_leaves"],
+          [[-4, 9, -1], [4, 1, 3], "craftverse:block:acacia_leaves"],
+          [[1, 5, -1], [4, 1, 4], "craftverse:block:acacia_leaves"],
+          [[2, 6, 0], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 6, 1], "craftverse:block:acacia_log"],
+          [[-2, 5, 0], [2, 1, 1], "craftverse:block:acacia_log"],
+          [[-2, 6, 0], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[1, 4, 0], [2, 1, 1], "craftverse:block:acacia_log"]
         ]
       ]
     },
@@ -692,48 +692,48 @@
         "salt": 88,
         "scale": 98,
         "attempts": 4,
-        "ground": "craftverse:podzol",
-        "biomes": ["craftverse:high_savanna", "craftverse:thorn_scab"],
+        "ground": "craftverse:block:podzol",
+        "biomes": ["craftverse:biome:high_savanna", "craftverse:biome:thorn_scab"],
         "density": 53
       },
       "parts": [
-        [[-1, 2, -1], [4, 1, 3], "craftverse:acacia_leaves"],
-        [[0, 3, -1], [2, 1, 2], "craftverse:acacia_leaves"],
-        [[-2, 1, 0], [2, 1, 2], "craftverse:acacia_leaves"],
-        [[0, 0, 0], [1, 3, 1], "craftverse:acacia_log"]
+        [[-1, 2, -1], [4, 1, 3], "craftverse:block:acacia_leaves"],
+        [[0, 3, -1], [2, 1, 2], "craftverse:block:acacia_leaves"],
+        [[-2, 1, 0], [2, 1, 2], "craftverse:block:acacia_leaves"],
+        [[0, 0, 0], [1, 3, 1], "craftverse:block:acacia_log"]
       ],
       "variants": [
         [
-          [[-4, 5, -1], [5, 1, 3], "craftverse:acacia_leaves"],
-          [[-3, 5, -2], [3, 1, 5], "craftverse:acacia_leaves"],
-          [[-3, 6, -1], [5, 1, 3], "craftverse:acacia_leaves"],
-          [[1, 3, -1], [4, 1, 3], "craftverse:acacia_leaves"],
-          [[2, 4, -1], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 3, 1], "craftverse:acacia_log"],
-          [[-2, 2, 0], [2, 1, 1], "craftverse:acacia_log"],
-          [[-2, 3, 0], [1, 2, 1], "craftverse:acacia_log"],
-          [[1, 1, 0], [2, 1, 1], "craftverse:acacia_log"],
-          [[2, 2, 0], [1, 1, 1], "craftverse:acacia_log"]
+          [[-4, 5, -1], [5, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-3, 5, -2], [3, 1, 5], "craftverse:block:acacia_leaves"],
+          [[-3, 6, -1], [5, 1, 3], "craftverse:block:acacia_leaves"],
+          [[1, 3, -1], [4, 1, 3], "craftverse:block:acacia_leaves"],
+          [[2, 4, -1], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 3, 1], "craftverse:block:acacia_log"],
+          [[-2, 2, 0], [2, 1, 1], "craftverse:block:acacia_log"],
+          [[-2, 3, 0], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[1, 1, 0], [2, 1, 1], "craftverse:block:acacia_log"],
+          [[2, 2, 0], [1, 1, 1], "craftverse:block:acacia_log"]
         ],
         [
-          [[-1, 5, -3], [4, 1, 7], "craftverse:acacia_leaves"],
-          [[-2, 5, -2], [6, 1, 5], "craftverse:acacia_leaves"],
-          [[0, 6, -1], [3, 1, 4], "craftverse:acacia_leaves"],
-          [[1, 4, -3], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 3, 1], "craftverse:acacia_log"],
-          [[1, 2, 0], [1, 1, 1], "craftverse:acacia_log"],
-          [[1, 3, 0], [1, 2, 1], "craftverse:acacia_log"]
+          [[-1, 5, -3], [4, 1, 7], "craftverse:block:acacia_leaves"],
+          [[-2, 5, -2], [6, 1, 5], "craftverse:block:acacia_leaves"],
+          [[0, 6, -1], [3, 1, 4], "craftverse:block:acacia_leaves"],
+          [[1, 4, -3], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 3, 1], "craftverse:block:acacia_log"],
+          [[1, 2, 0], [1, 1, 1], "craftverse:block:acacia_log"],
+          [[1, 3, 0], [1, 2, 1], "craftverse:block:acacia_log"]
         ],
         [
-          [[-1, 7, -5], [3, 1, 7], "craftverse:acacia_leaves"],
-          [[-3, 7, -3], [7, 1, 3], "craftverse:acacia_leaves"],
-          [[-1, 8, -4], [3, 1, 4], "craftverse:acacia_leaves"],
-          [[-2, 4, 1], [4, 1, 4], "craftverse:acacia_leaves"],
-          [[-1, 5, 2], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 5, 1], "craftverse:acacia_log"],
-          [[0, 4, -2], [1, 1, 2], "craftverse:acacia_log"],
-          [[0, 5, -2], [1, 2, 1], "craftverse:acacia_log"],
-          [[0, 3, 1], [1, 1, 2], "craftverse:acacia_log"]
+          [[-1, 7, -5], [3, 1, 7], "craftverse:block:acacia_leaves"],
+          [[-3, 7, -3], [7, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-1, 8, -4], [3, 1, 4], "craftverse:block:acacia_leaves"],
+          [[-2, 4, 1], [4, 1, 4], "craftverse:block:acacia_leaves"],
+          [[-1, 5, 2], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 5, 1], "craftverse:block:acacia_log"],
+          [[0, 4, -2], [1, 1, 2], "craftverse:block:acacia_log"],
+          [[0, 5, -2], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[0, 3, 1], [1, 1, 2], "craftverse:block:acacia_log"]
         ]
       ]
     },
@@ -742,49 +742,49 @@
         "salt": 89,
         "scale": 129,
         "attempts": 4,
-        "ground": "craftverse:red_sandstone",
-        "biomes": ["craftverse:mesa_grove"],
+        "ground": "craftverse:block:red_sandstone",
+        "biomes": ["craftverse:biome:mesa_grove"],
         "density": 47
       },
       "parts": [
-        [[-1, 2, -1], [3, 1, 4], "craftverse:acacia_leaves"],
-        [[0, 3, 0], [2, 1, 2], "craftverse:acacia_leaves"],
-        [[-1, 1, -2], [2, 1, 2], "craftverse:acacia_leaves"],
-        [[0, 0, 0], [1, 3, 1], "craftverse:acacia_log"]
+        [[-1, 2, -1], [3, 1, 4], "craftverse:block:acacia_leaves"],
+        [[0, 3, 0], [2, 1, 2], "craftverse:block:acacia_leaves"],
+        [[-1, 1, -2], [2, 1, 2], "craftverse:block:acacia_leaves"],
+        [[0, 0, 0], [1, 3, 1], "craftverse:block:acacia_log"]
       ],
       "variants": [
         [
-          [[-2, 4, -3], [4, 1, 7], "craftverse:acacia_leaves"],
-          [[-3, 4, -2], [6, 1, 5], "craftverse:acacia_leaves"],
-          [[-2, 5, -2], [3, 1, 4], "craftverse:acacia_leaves"],
-          [[-2, 3, 2], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 2, 1], "craftverse:acacia_log"],
-          [[-1, 1, 0], [1, 1, 1], "craftverse:acacia_log"],
-          [[-1, 2, 0], [1, 2, 1], "craftverse:acacia_log"]
+          [[-2, 4, -3], [4, 1, 7], "craftverse:block:acacia_leaves"],
+          [[-3, 4, -2], [6, 1, 5], "craftverse:block:acacia_leaves"],
+          [[-2, 5, -2], [3, 1, 4], "craftverse:block:acacia_leaves"],
+          [[-2, 3, 2], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[-1, 1, 0], [1, 1, 1], "craftverse:block:acacia_log"],
+          [[-1, 2, 0], [1, 2, 1], "craftverse:block:acacia_log"]
         ],
         [
-          [[-3, 6, -3], [7, 1, 3], "craftverse:acacia_leaves"],
-          [[-1, 6, -5], [3, 1, 7], "craftverse:acacia_leaves"],
-          [[-2, 7, -3], [4, 1, 4], "craftverse:acacia_leaves"],
-          [[-1, 4, 2], [4, 1, 3], "craftverse:acacia_leaves"],
-          [[0, 5, 3], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 4, 1], "craftverse:acacia_log"],
-          [[0, 3, -2], [1, 1, 2], "craftverse:acacia_log"],
-          [[0, 4, -2], [1, 2, 1], "craftverse:acacia_log"],
-          [[0, 2, 1], [1, 1, 3], "craftverse:acacia_log"],
-          [[0, 3, 3], [1, 1, 1], "craftverse:acacia_log"]
+          [[-3, 6, -3], [7, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-1, 6, -5], [3, 1, 7], "craftverse:block:acacia_leaves"],
+          [[-2, 7, -3], [4, 1, 4], "craftverse:block:acacia_leaves"],
+          [[-1, 4, 2], [4, 1, 3], "craftverse:block:acacia_leaves"],
+          [[0, 5, 3], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 4, 1], "craftverse:block:acacia_log"],
+          [[0, 3, -2], [1, 1, 2], "craftverse:block:acacia_log"],
+          [[0, 4, -2], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[0, 2, 1], [1, 1, 3], "craftverse:block:acacia_log"],
+          [[0, 3, 3], [1, 1, 1], "craftverse:block:acacia_log"]
         ],
         [
-          [[-1, 6, -4], [3, 1, 5], "craftverse:acacia_leaves"],
-          [[-2, 6, -3], [5, 1, 3], "craftverse:acacia_leaves"],
-          [[-1, 7, -3], [3, 1, 5], "craftverse:acacia_leaves"],
-          [[-1, 4, 1], [3, 1, 4], "craftverse:acacia_leaves"],
-          [[0, 5, 2], [2, 1, 2], "craftverse:acacia_leaves"],
-          [[0, 0, 0], [1, 4, 1], "craftverse:acacia_log"],
-          [[0, 3, -2], [1, 1, 2], "craftverse:acacia_log"],
-          [[0, 4, -2], [1, 2, 1], "craftverse:acacia_log"],
-          [[0, 2, 1], [1, 1, 2], "craftverse:acacia_log"],
-          [[0, 3, 2], [1, 1, 1], "craftverse:acacia_log"]
+          [[-1, 6, -4], [3, 1, 5], "craftverse:block:acacia_leaves"],
+          [[-2, 6, -3], [5, 1, 3], "craftverse:block:acacia_leaves"],
+          [[-1, 7, -3], [3, 1, 5], "craftverse:block:acacia_leaves"],
+          [[-1, 4, 1], [3, 1, 4], "craftverse:block:acacia_leaves"],
+          [[0, 5, 2], [2, 1, 2], "craftverse:block:acacia_leaves"],
+          [[0, 0, 0], [1, 4, 1], "craftverse:block:acacia_log"],
+          [[0, 3, -2], [1, 1, 2], "craftverse:block:acacia_log"],
+          [[0, 4, -2], [1, 2, 1], "craftverse:block:acacia_log"],
+          [[0, 2, 1], [1, 1, 2], "craftverse:block:acacia_log"],
+          [[0, 3, 2], [1, 1, 1], "craftverse:block:acacia_log"]
         ]
       ]
     },
@@ -793,56 +793,56 @@
         "salt": 90,
         "scale": 75,
         "attempts": 5,
-        "ground": "craftverse:moss_block",
-        "biomes": ["craftverse:rainforest"]
+        "ground": "craftverse:block:moss_block",
+        "biomes": ["craftverse:biome:rainforest"]
       },
       "parts": [
-        [[-3, 14, -2], [8, 3, 6], "craftverse:jungle_leaves"],
-        [[-2, 14, -3], [6, 3, 8], "craftverse:jungle_leaves"],
-        [[-2, 17, -1], [6, 2, 4], "craftverse:jungle_leaves"],
-        [[2, 10, 0], [3, 2, 4], "craftverse:jungle_leaves"],
-        [[-4, 12, -2], [4, 2, 4], "craftverse:jungle_leaves"],
-        [[-3, 13, -1], [3, 2, 4], "craftverse:jungle_leaves"],
-        [[1, 11, -4], [3, 3, 3], "craftverse:jungle_leaves"],
-        [[0, 0, 0], [2, 16, 2], "craftverse:jungle_log"],
-        [[2, 10, 1], [2, 1, 1], "craftverse:jungle_log"],
-        [[-2, 12, 0], [2, 1, 1], "craftverse:jungle_log"],
-        [[1, 11, -2], [1, 1, 2], "craftverse:jungle_log"]
+        [[-3, 14, -2], [8, 3, 6], "craftverse:block:jungle_leaves"],
+        [[-2, 14, -3], [6, 3, 8], "craftverse:block:jungle_leaves"],
+        [[-2, 17, -1], [6, 2, 4], "craftverse:block:jungle_leaves"],
+        [[2, 10, 0], [3, 2, 4], "craftverse:block:jungle_leaves"],
+        [[-4, 12, -2], [4, 2, 4], "craftverse:block:jungle_leaves"],
+        [[-3, 13, -1], [3, 2, 4], "craftverse:block:jungle_leaves"],
+        [[1, 11, -4], [3, 3, 3], "craftverse:block:jungle_leaves"],
+        [[0, 0, 0], [2, 16, 2], "craftverse:block:jungle_log"],
+        [[2, 10, 1], [2, 1, 1], "craftverse:block:jungle_log"],
+        [[-2, 12, 0], [2, 1, 1], "craftverse:block:jungle_log"],
+        [[1, 11, -2], [1, 1, 2], "craftverse:block:jungle_log"]
       ],
       "variants": [
         [
-          [[-2, 11, -2], [5, 3, 6], "craftverse:jungle_leaves"],
-          [[-1, 14, -1], [4, 1, 4], "craftverse:jungle_leaves"],
-          [[-3, 10, -1], [2, 3, 4], "craftverse:jungle_leaves"],
-          [[0, 7, -3], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[1, 9, -1], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[-1, 8, -2], [2, 2, 2], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 13, 1], "craftverse:jungle_log"],
-          [[0, 7, -2], [1, 1, 2], "craftverse:jungle_log"],
-          [[1, 9, 0], [2, 1, 1], "craftverse:jungle_log"]
+          [[-2, 11, -2], [5, 3, 6], "craftverse:block:jungle_leaves"],
+          [[-1, 14, -1], [4, 1, 4], "craftverse:block:jungle_leaves"],
+          [[-3, 10, -1], [2, 3, 4], "craftverse:block:jungle_leaves"],
+          [[0, 7, -3], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[1, 9, -1], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-1, 8, -2], [2, 2, 2], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 13, 1], "craftverse:block:jungle_log"],
+          [[0, 7, -2], [1, 1, 2], "craftverse:block:jungle_log"],
+          [[1, 9, 0], [2, 1, 1], "craftverse:block:jungle_log"]
         ],
         [
-          [[-2, 7, -2], [5, 3, 5], "craftverse:jungle_leaves"],
-          [[-1, 10, -1], [3, 1, 4], "craftverse:jungle_leaves"],
-          [[-3, 6, -2], [2, 2, 3], "craftverse:jungle_leaves"],
-          [[1, 5, 0], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[-2, 4, 1], [2, 2, 2], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 9, 1], "craftverse:jungle_log"],
-          [[1, 5, 0], [2, 1, 1], "craftverse:jungle_log"],
-          [[-1, 4, 0], [1, 1, 2], "craftverse:jungle_log"]
+          [[-2, 7, -2], [5, 3, 5], "craftverse:block:jungle_leaves"],
+          [[-1, 10, -1], [3, 1, 4], "craftverse:block:jungle_leaves"],
+          [[-3, 6, -2], [2, 2, 3], "craftverse:block:jungle_leaves"],
+          [[1, 5, 0], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-2, 4, 1], [2, 2, 2], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 9, 1], "craftverse:block:jungle_log"],
+          [[1, 5, 0], [2, 1, 1], "craftverse:block:jungle_log"],
+          [[-1, 4, 0], [1, 1, 2], "craftverse:block:jungle_log"]
         ],
         [
-          [[-2, 21, -4], [6, 3, 8], "craftverse:jungle_leaves"],
-          [[-3, 21, -3], [8, 3, 6], "craftverse:jungle_leaves"],
-          [[-1, 24, -3], [4, 2, 6], "craftverse:jungle_leaves"],
-          [[0, 17, -4], [4, 2, 3], "craftverse:jungle_leaves"],
-          [[-2, 19, 1], [4, 2, 4], "craftverse:jungle_leaves"],
-          [[-1, 20, 1], [4, 2, 3], "craftverse:jungle_leaves"],
-          [[-4, 18, -3], [3, 3, 3], "craftverse:jungle_leaves"],
-          [[0, 0, -1], [2, 23, 2], "craftverse:jungle_log"],
-          [[1, 17, -3], [1, 1, 2], "craftverse:jungle_log"],
-          [[0, 19, 1], [1, 1, 2], "craftverse:jungle_log"],
-          [[-2, 18, -1], [2, 1, 1], "craftverse:jungle_log"]
+          [[-2, 21, -4], [6, 3, 8], "craftverse:block:jungle_leaves"],
+          [[-3, 21, -3], [8, 3, 6], "craftverse:block:jungle_leaves"],
+          [[-1, 24, -3], [4, 2, 6], "craftverse:block:jungle_leaves"],
+          [[0, 17, -4], [4, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-2, 19, 1], [4, 2, 4], "craftverse:block:jungle_leaves"],
+          [[-1, 20, 1], [4, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-4, 18, -3], [3, 3, 3], "craftverse:block:jungle_leaves"],
+          [[0, 0, -1], [2, 23, 2], "craftverse:block:jungle_log"],
+          [[1, 17, -3], [1, 1, 2], "craftverse:block:jungle_log"],
+          [[0, 19, 1], [1, 1, 2], "craftverse:block:jungle_log"],
+          [[-2, 18, -1], [2, 1, 1], "craftverse:block:jungle_log"]
         ]
       ]
     },
@@ -851,46 +851,46 @@
         "salt": 91,
         "scale": 58,
         "attempts": 7,
-        "ground": "craftverse:grass_block",
-        "biomes": ["craftverse:jungle_edge"]
+        "ground": "craftverse:block:grass_block",
+        "biomes": ["craftverse:biome:jungle_edge"]
       },
       "parts": [
-        [[-1, 5, -2], [4, 3, 4], "craftverse:jungle_leaves"],
-        [[-2, 5, -1], [4, 2, 4], "craftverse:jungle_leaves"],
-        [[0, 8, -1], [2, 1, 2], "craftverse:jungle_leaves"],
-        [[-3, 3, 0], [3, 2, 3], "craftverse:jungle_leaves"],
-        [[0, 0, 0], [1, 7, 1], "craftverse:jungle_log"],
-        [[-2, 3, 0], [2, 1, 1], "craftverse:jungle_log"]
+        [[-1, 5, -2], [4, 3, 4], "craftverse:block:jungle_leaves"],
+        [[-2, 5, -1], [4, 2, 4], "craftverse:block:jungle_leaves"],
+        [[0, 8, -1], [2, 1, 2], "craftverse:block:jungle_leaves"],
+        [[-3, 3, 0], [3, 2, 3], "craftverse:block:jungle_leaves"],
+        [[0, 0, 0], [1, 7, 1], "craftverse:block:jungle_log"],
+        [[-2, 3, 0], [2, 1, 1], "craftverse:block:jungle_log"]
       ],
       "variants": [
         [
-          [[-2, 6, -2], [5, 3, 5], "craftverse:jungle_leaves"],
-          [[-1, 9, -2], [3, 1, 4], "craftverse:jungle_leaves"],
-          [[2, 5, 0], [2, 2, 3], "craftverse:jungle_leaves"],
-          [[-3, 4, -2], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[1, 3, -2], [2, 2, 2], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 8, 1], "craftverse:jungle_log"],
-          [[-2, 4, 0], [2, 1, 1], "craftverse:jungle_log"],
-          [[1, 3, -1], [1, 1, 2], "craftverse:jungle_log"]
+          [[-2, 6, -2], [5, 3, 5], "craftverse:block:jungle_leaves"],
+          [[-1, 9, -2], [3, 1, 4], "craftverse:block:jungle_leaves"],
+          [[2, 5, 0], [2, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-3, 4, -2], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[1, 3, -2], [2, 2, 2], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 8, 1], "craftverse:block:jungle_log"],
+          [[-2, 4, 0], [2, 1, 1], "craftverse:block:jungle_log"],
+          [[1, 3, -1], [1, 1, 2], "craftverse:block:jungle_log"]
         ],
         [
-          [[-3, 8, -2], [6, 3, 5], "craftverse:jungle_leaves"],
-          [[-2, 11, -1], [4, 1, 4], "craftverse:jungle_leaves"],
-          [[-2, 7, -3], [4, 3, 2], "craftverse:jungle_leaves"],
-          [[1, 4, 0], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[-1, 6, 1], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[1, 5, -1], [2, 2, 2], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 10, 1], "craftverse:jungle_log"],
-          [[1, 4, 0], [2, 1, 1], "craftverse:jungle_log"],
-          [[0, 6, 1], [1, 1, 2], "craftverse:jungle_log"]
+          [[-3, 8, -2], [6, 3, 5], "craftverse:block:jungle_leaves"],
+          [[-2, 11, -1], [4, 1, 4], "craftverse:block:jungle_leaves"],
+          [[-2, 7, -3], [4, 3, 2], "craftverse:block:jungle_leaves"],
+          [[1, 4, 0], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-1, 6, 1], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[1, 5, -1], [2, 2, 2], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 10, 1], "craftverse:block:jungle_log"],
+          [[1, 4, 0], [2, 1, 1], "craftverse:block:jungle_log"],
+          [[0, 6, 1], [1, 1, 2], "craftverse:block:jungle_log"]
         ],
         [
-          [[-2, 3, -2], [4, 3, 4], "craftverse:jungle_leaves"],
-          [[-1, 3, -1], [4, 2, 4], "craftverse:jungle_leaves"],
-          [[-1, 6, -1], [2, 1, 2], "craftverse:jungle_leaves"],
-          [[0, 1, 1], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 5, 1], "craftverse:jungle_log"],
-          [[0, 1, 1], [1, 1, 2], "craftverse:jungle_log"]
+          [[-2, 3, -2], [4, 3, 4], "craftverse:block:jungle_leaves"],
+          [[-1, 3, -1], [4, 2, 4], "craftverse:block:jungle_leaves"],
+          [[-1, 6, -1], [2, 1, 2], "craftverse:block:jungle_leaves"],
+          [[0, 1, 1], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 5, 1], "craftverse:block:jungle_log"],
+          [[0, 1, 1], [1, 1, 2], "craftverse:block:jungle_log"]
         ]
       ]
     },
@@ -899,14 +899,14 @@
         "salt": 92,
         "scale": 68,
         "attempts": 8,
-        "ground": "craftverse:moss_block",
-        "biomes": ["craftverse:cane_forest"]
+        "ground": "craftverse:block:moss_block",
+        "biomes": ["craftverse:biome:cane_forest"]
       },
-      "parts": [[[0, 0, 0], [1, 5, 1], "craftverse:bamboo"]],
+      "parts": [[[0, 0, 0], [1, 5, 1], "craftverse:block:bamboo"]],
       "variants": [
-        [[[0, 0, 0], [1, 7, 1], "craftverse:bamboo"]],
-        [[[0, 0, 0], [1, 11, 1], "craftverse:bamboo"]],
-        [[[0, 0, 0], [1, 14, 1], "craftverse:bamboo"]]
+        [[[0, 0, 0], [1, 7, 1], "craftverse:block:bamboo"]],
+        [[[0, 0, 0], [1, 11, 1], "craftverse:block:bamboo"]],
+        [[[0, 0, 0], [1, 14, 1], "craftverse:block:bamboo"]]
       ]
     },
     {
@@ -914,48 +914,48 @@
         "salt": 97,
         "scale": 91,
         "attempts": 7,
-        "ground": "craftverse:moss_block",
-        "biomes": ["craftverse:cane_forest"]
+        "ground": "craftverse:block:moss_block",
+        "biomes": ["craftverse:biome:cane_forest"]
       },
       "parts": [
-        [[-2, 7, -2], [5, 3, 5], "craftverse:jungle_leaves"],
-        [[-2, 10, -1], [4, 1, 3], "craftverse:jungle_leaves"],
-        [[0, 6, -3], [3, 2, 2], "craftverse:jungle_leaves"],
-        [[-2, 5, 1], [3, 2, 3], "craftverse:jungle_leaves"],
-        [[-2, 4, -2], [2, 2, 2], "craftverse:jungle_leaves"],
-        [[0, 0, 0], [1, 9, 1], "craftverse:jungle_log"],
-        [[0, 5, 1], [1, 1, 2], "craftverse:jungle_log"],
-        [[-1, 4, -1], [2, 1, 1], "craftverse:jungle_log"]
+        [[-2, 7, -2], [5, 3, 5], "craftverse:block:jungle_leaves"],
+        [[-2, 10, -1], [4, 1, 3], "craftverse:block:jungle_leaves"],
+        [[0, 6, -3], [3, 2, 2], "craftverse:block:jungle_leaves"],
+        [[-2, 5, 1], [3, 2, 3], "craftverse:block:jungle_leaves"],
+        [[-2, 4, -2], [2, 2, 2], "craftverse:block:jungle_leaves"],
+        [[0, 0, 0], [1, 9, 1], "craftverse:block:jungle_log"],
+        [[0, 5, 1], [1, 1, 2], "craftverse:block:jungle_log"],
+        [[-1, 4, -1], [2, 1, 1], "craftverse:block:jungle_log"]
       ],
       "variants": [
         [
-          [[-1, 7, -2], [4, 3, 4], "craftverse:jungle_leaves"],
-          [[-2, 7, -1], [4, 2, 4], "craftverse:jungle_leaves"],
-          [[0, 10, -1], [2, 1, 2], "craftverse:jungle_leaves"],
-          [[-3, 5, 0], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 9, 1], "craftverse:jungle_log"],
-          [[-2, 5, 0], [2, 1, 1], "craftverse:jungle_log"]
+          [[-1, 7, -2], [4, 3, 4], "craftverse:block:jungle_leaves"],
+          [[-2, 7, -1], [4, 2, 4], "craftverse:block:jungle_leaves"],
+          [[0, 10, -1], [2, 1, 2], "craftverse:block:jungle_leaves"],
+          [[-3, 5, 0], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 9, 1], "craftverse:block:jungle_log"],
+          [[-2, 5, 0], [2, 1, 1], "craftverse:block:jungle_log"]
         ],
         [
-          [[-2, 10, -3], [5, 3, 6], "craftverse:jungle_leaves"],
-          [[-2, 13, -2], [4, 1, 4], "craftverse:jungle_leaves"],
-          [[2, 9, -2], [2, 3, 4], "craftverse:jungle_leaves"],
-          [[-2, 6, 1], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[-3, 8, -1], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[0, 7, 1], [2, 2, 2], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 12, 1], "craftverse:jungle_log"],
-          [[0, 6, 1], [1, 1, 2], "craftverse:jungle_log"],
-          [[-2, 8, 0], [2, 1, 1], "craftverse:jungle_log"]
+          [[-2, 10, -3], [5, 3, 6], "craftverse:block:jungle_leaves"],
+          [[-2, 13, -2], [4, 1, 4], "craftverse:block:jungle_leaves"],
+          [[2, 9, -2], [2, 3, 4], "craftverse:block:jungle_leaves"],
+          [[-2, 6, 1], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-3, 8, -1], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[0, 7, 1], [2, 2, 2], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 12, 1], "craftverse:block:jungle_log"],
+          [[0, 6, 1], [1, 1, 2], "craftverse:block:jungle_log"],
+          [[-2, 8, 0], [2, 1, 1], "craftverse:block:jungle_log"]
         ],
         [
-          [[-2, 9, -2], [5, 3, 5], "craftverse:jungle_leaves"],
-          [[-1, 12, -1], [3, 1, 4], "craftverse:jungle_leaves"],
-          [[-3, 8, -2], [2, 2, 3], "craftverse:jungle_leaves"],
-          [[1, 7, 0], [3, 2, 3], "craftverse:jungle_leaves"],
-          [[-2, 6, 1], [2, 2, 2], "craftverse:jungle_leaves"],
-          [[0, 0, 0], [1, 11, 1], "craftverse:jungle_log"],
-          [[1, 7, 0], [2, 1, 1], "craftverse:jungle_log"],
-          [[-1, 6, 0], [1, 1, 2], "craftverse:jungle_log"]
+          [[-2, 9, -2], [5, 3, 5], "craftverse:block:jungle_leaves"],
+          [[-1, 12, -1], [3, 1, 4], "craftverse:block:jungle_leaves"],
+          [[-3, 8, -2], [2, 2, 3], "craftverse:block:jungle_leaves"],
+          [[1, 7, 0], [3, 2, 3], "craftverse:block:jungle_leaves"],
+          [[-2, 6, 1], [2, 2, 2], "craftverse:block:jungle_leaves"],
+          [[0, 0, 0], [1, 11, 1], "craftverse:block:jungle_log"],
+          [[1, 7, 0], [2, 1, 1], "craftverse:block:jungle_log"],
+          [[-1, 6, 0], [1, 1, 2], "craftverse:block:jungle_log"]
         ]
       ]
     },
@@ -964,52 +964,52 @@
         "salt": 93,
         "scale": 76,
         "attempts": 6,
-        "ground": "craftverse:moss_block",
-        "biomes": ["craftverse:marsh", "craftverse:tidal_grove"],
+        "ground": "craftverse:block:moss_block",
+        "biomes": ["craftverse:biome:marsh", "craftverse:biome:tidal_grove"],
         "density": 81
       },
       "parts": [
-        [[-2, 4, -2], [5, 3, 5], "craftverse:mangrove_leaves"],
-        [[-1, 7, -1], [3, 1, 4], "craftverse:mangrove_leaves"],
-        [[2, 3, 0], [2, 3, 2], "craftverse:mangrove_leaves"],
-        [[-3, 3, -1], [2, 2, 2], "craftverse:mangrove_leaves"],
-        [[0, 0, 0], [1, 6, 1], "craftverse:mangrove_log"],
-        [[1, 3, 0], [2, 1, 1], "craftverse:mangrove_log"],
-        [[-1, 0, 0], [1, 3, 1], "craftverse:mangrove_roots"],
-        [[0, 0, 1], [1, 2, 1], "craftverse:mangrove_roots"],
-        [[1, 0, -1], [1, 2, 2], "craftverse:mangrove_roots"]
+        [[-2, 4, -2], [5, 3, 5], "craftverse:block:mangrove_leaves"],
+        [[-1, 7, -1], [3, 1, 4], "craftverse:block:mangrove_leaves"],
+        [[2, 3, 0], [2, 3, 2], "craftverse:block:mangrove_leaves"],
+        [[-3, 3, -1], [2, 2, 2], "craftverse:block:mangrove_leaves"],
+        [[0, 0, 0], [1, 6, 1], "craftverse:block:mangrove_log"],
+        [[1, 3, 0], [2, 1, 1], "craftverse:block:mangrove_log"],
+        [[-1, 0, 0], [1, 3, 1], "craftverse:block:mangrove_roots"],
+        [[0, 0, 1], [1, 2, 1], "craftverse:block:mangrove_roots"],
+        [[1, 0, -1], [1, 2, 2], "craftverse:block:mangrove_roots"]
       ],
       "variants": [
         [
-          [[-2, 3, -2], [4, 3, 4], "craftverse:mangrove_leaves"],
-          [[0, 4, -1], [3, 2, 4], "craftverse:mangrove_leaves"],
-          [[0, 6, 0], [3, 1, 2], "craftverse:mangrove_leaves"],
-          [[-1, 2, -3], [2, 2, 2], "craftverse:mangrove_leaves"],
-          [[0, 0, 0], [1, 5, 1], "craftverse:mangrove_log"],
-          [[0, 0, -1], [1, 3, 1], "craftverse:mangrove_roots"],
-          [[-1, 0, 0], [1, 2, 1], "craftverse:mangrove_roots"],
-          [[0, 0, 1], [2, 2, 1], "craftverse:mangrove_roots"]
+          [[-2, 3, -2], [4, 3, 4], "craftverse:block:mangrove_leaves"],
+          [[0, 4, -1], [3, 2, 4], "craftverse:block:mangrove_leaves"],
+          [[0, 6, 0], [3, 1, 2], "craftverse:block:mangrove_leaves"],
+          [[-1, 2, -3], [2, 2, 2], "craftverse:block:mangrove_leaves"],
+          [[0, 0, 0], [1, 5, 1], "craftverse:block:mangrove_log"],
+          [[0, 0, -1], [1, 3, 1], "craftverse:block:mangrove_roots"],
+          [[-1, 0, 0], [1, 2, 1], "craftverse:block:mangrove_roots"],
+          [[0, 0, 1], [2, 2, 1], "craftverse:block:mangrove_roots"]
         ],
         [
-          [[-2, 6, -2], [5, 3, 5], "craftverse:mangrove_leaves"],
-          [[-1, 9, -2], [3, 1, 4], "craftverse:mangrove_leaves"],
-          [[-3, 5, -1], [2, 3, 2], "craftverse:mangrove_leaves"],
-          [[2, 5, 0], [2, 2, 2], "craftverse:mangrove_leaves"],
-          [[0, 0, 0], [1, 8, 1], "craftverse:mangrove_log"],
-          [[-2, 5, 0], [2, 1, 1], "craftverse:mangrove_log"],
-          [[1, 0, 0], [1, 3, 1], "craftverse:mangrove_roots"],
-          [[0, 0, -1], [1, 2, 1], "craftverse:mangrove_roots"],
-          [[-1, 0, 0], [1, 2, 2], "craftverse:mangrove_roots"]
+          [[-2, 6, -2], [5, 3, 5], "craftverse:block:mangrove_leaves"],
+          [[-1, 9, -2], [3, 1, 4], "craftverse:block:mangrove_leaves"],
+          [[-3, 5, -1], [2, 3, 2], "craftverse:block:mangrove_leaves"],
+          [[2, 5, 0], [2, 2, 2], "craftverse:block:mangrove_leaves"],
+          [[0, 0, 0], [1, 8, 1], "craftverse:block:mangrove_log"],
+          [[-2, 5, 0], [2, 1, 1], "craftverse:block:mangrove_log"],
+          [[1, 0, 0], [1, 3, 1], "craftverse:block:mangrove_roots"],
+          [[0, 0, -1], [1, 2, 1], "craftverse:block:mangrove_roots"],
+          [[-1, 0, 0], [1, 2, 2], "craftverse:block:mangrove_roots"]
         ],
         [
-          [[-1, 5, -1], [4, 3, 4], "craftverse:mangrove_leaves"],
-          [[-2, 6, -2], [3, 2, 4], "craftverse:mangrove_leaves"],
-          [[-2, 8, -1], [3, 1, 2], "craftverse:mangrove_leaves"],
-          [[0, 4, 2], [2, 2, 2], "craftverse:mangrove_leaves"],
-          [[0, 0, 0], [1, 7, 1], "craftverse:mangrove_log"],
-          [[0, 0, 1], [1, 3, 1], "craftverse:mangrove_roots"],
-          [[1, 0, 0], [1, 2, 1], "craftverse:mangrove_roots"],
-          [[-1, 0, -1], [2, 2, 1], "craftverse:mangrove_roots"]
+          [[-1, 5, -1], [4, 3, 4], "craftverse:block:mangrove_leaves"],
+          [[-2, 6, -2], [3, 2, 4], "craftverse:block:mangrove_leaves"],
+          [[-2, 8, -1], [3, 1, 2], "craftverse:block:mangrove_leaves"],
+          [[0, 4, 2], [2, 2, 2], "craftverse:block:mangrove_leaves"],
+          [[0, 0, 0], [1, 7, 1], "craftverse:block:mangrove_log"],
+          [[0, 0, 1], [1, 3, 1], "craftverse:block:mangrove_roots"],
+          [[1, 0, 0], [1, 2, 1], "craftverse:block:mangrove_roots"],
+          [[-1, 0, -1], [2, 2, 1], "craftverse:block:mangrove_roots"]
         ]
       ]
     },
@@ -1019,13 +1019,13 @@
         "scale": 103,
         "attempts": 3,
         "density": 41,
-        "ground": "craftverse:sand",
-        "biomes": ["craftverse:dunes"]
+        "ground": "craftverse:block:sand",
+        "biomes": ["craftverse:biome:dunes"]
       },
-      "parts": [[[0, 0, 0], [1, 2, 1], "craftverse:cactus"]],
+      "parts": [[[0, 0, 0], [1, 2, 1], "craftverse:block:cactus"]],
       "variants": [
-        [[[0, 0, 0], [1, 3, 1], "craftverse:cactus"]],
-        [[[0, 0, 0], [1, 4, 1], "craftverse:cactus"]]
+        [[[0, 0, 0], [1, 3, 1], "craftverse:block:cactus"]],
+        [[[0, 0, 0], [1, 4, 1], "craftverse:block:cactus"]]
       ]
     },
     {
@@ -1033,34 +1033,34 @@
         "salt": 98,
         "scale": 89,
         "attempts": 4,
-        "ground": "craftverse:mycelium",
-        "biomes": ["craftverse:spore_isle", "craftverse:spore_shore"],
+        "ground": "craftverse:block:mycelium",
+        "biomes": ["craftverse:biome:spore_isle", "craftverse:biome:spore_shore"],
         "density": 69
       },
       "parts": [
-        [[-2, 4, -1], [5, 2, 3], "craftverse:red_mushroom_block"],
-        [[-1, 4, -2], [3, 2, 5], "craftverse:red_mushroom_block"],
-        [[-1, 6, -1], [3, 1, 3], "craftverse:red_mushroom_block"],
-        [[0, 0, 0], [1, 5, 1], "craftverse:mushroom_stem"]
+        [[-2, 4, -1], [5, 2, 3], "craftverse:block:red_mushroom_block"],
+        [[-1, 4, -2], [3, 2, 5], "craftverse:block:red_mushroom_block"],
+        [[-1, 6, -1], [3, 1, 3], "craftverse:block:red_mushroom_block"],
+        [[0, 0, 0], [1, 5, 1], "craftverse:block:mushroom_stem"]
       ],
       "variants": [
         [
-          [[-3, 7, -2], [7, 1, 5], "craftverse:brown_mushroom_block"],
-          [[-2, 7, -3], [5, 1, 7], "craftverse:brown_mushroom_block"],
-          [[0, 0, 0], [1, 7, 1], "craftverse:mushroom_stem"]
+          [[-3, 7, -2], [7, 1, 5], "craftverse:block:brown_mushroom_block"],
+          [[-2, 7, -3], [5, 1, 7], "craftverse:block:brown_mushroom_block"],
+          [[0, 0, 0], [1, 7, 1], "craftverse:block:mushroom_stem"]
         ],
         [
-          [[-2, 3, -1], [5, 1, 3], "craftverse:brown_mushroom_block"],
-          [[-1, 3, -2], [3, 1, 5], "craftverse:brown_mushroom_block"],
-          [[0, 0, 0], [1, 3, 1], "craftverse:mushroom_stem"]
+          [[-2, 3, -1], [5, 1, 3], "craftverse:block:brown_mushroom_block"],
+          [[-1, 3, -2], [3, 1, 5], "craftverse:block:brown_mushroom_block"],
+          [[0, 0, 0], [1, 3, 1], "craftverse:block:mushroom_stem"]
         ],
         [
-          [[-3, 7, -1], [7, 2, 3], "craftverse:red_mushroom_block"],
-          [[-1, 7, -3], [3, 2, 7], "craftverse:red_mushroom_block"],
-          [[-2, 9, -1], [5, 1, 3], "craftverse:red_mushroom_block"],
-          [[-1, 9, -2], [3, 1, 5], "craftverse:red_mushroom_block"],
-          [[-1, 10, -1], [3, 1, 3], "craftverse:red_mushroom_block"],
-          [[0, 0, 0], [1, 9, 1], "craftverse:mushroom_stem"]
+          [[-3, 7, -1], [7, 2, 3], "craftverse:block:red_mushroom_block"],
+          [[-1, 7, -3], [3, 2, 7], "craftverse:block:red_mushroom_block"],
+          [[-2, 9, -1], [5, 1, 3], "craftverse:block:red_mushroom_block"],
+          [[-1, 9, -2], [3, 1, 5], "craftverse:block:red_mushroom_block"],
+          [[-1, 10, -1], [3, 1, 3], "craftverse:block:red_mushroom_block"],
+          [[0, 0, 0], [1, 9, 1], "craftverse:block:mushroom_stem"]
         ]
       ]
     }
@@ -1068,20 +1068,20 @@
   "climate": { "day": 36000, "cloud_y": 1976, "weather": 5400, "rain": 26 },
   "fluid": { "volume": 8, "interval": 12 },
   "fire": {
-    "source": "craftverse:lava",
-    "fuel": ["craftverse:spruce_log", "craftverse:oak_leaves"],
-    "quench": "craftverse:water",
+    "source": "craftverse:block:lava",
+    "fuel": ["craftverse:block:spruce_log", "craftverse:block:oak_leaves"],
+    "quench": "craftverse:block:water",
     "rain": true,
     "interval": 90
   },
   "crop": {
-    "plant": "craftverse:wheat",
+    "plant": "craftverse:block:wheat",
     "stages": ["0", "1", "2", "3"],
-    "soil": "craftverse:dirt",
-    "water": "craftverse:water",
+    "soil": "craftverse:block:dirt",
+    "water": "craftverse:block:water",
     "interval": 180,
-    "seed": { "item": "craftverse:wheat_seeds", "count": 1 },
-    "yield": { "item": "craftverse:wheat", "count": 2 },
+    "seed": { "item": "craftverse:item:wheat_seeds", "count": 1 },
+    "yield": { "item": "craftverse:item:wheat", "count": 2 },
     "colors": [
       [99, 157, 75],
       [120, 179, 54],
@@ -1091,52 +1091,52 @@
   },
   "fauna": [
     {
-      "id": "craftverse:grazer",
-      "ground": "craftverse:grass_block",
+      "id": "craftverse:entity:grazer",
+      "ground": "craftverse:block:grass_block",
       "light": [30, 100],
       "cap": 3,
       "hp": 6,
       "color": 14003579,
-      "drop": { "item": "craftverse:bulb", "count": 1 },
+      "drop": { "item": "craftverse:item:bulb", "count": 1 },
       "mind": "flee",
       "sense": 2,
       "stride": 36,
       "care": {
-        "food": { "item": "craftverse:wheat", "count": 1 },
-        "price": { "item": "craftverse:stone", "count": 2 },
-        "goods": { "item": "craftverse:bulb", "count": 1 },
+        "food": { "item": "craftverse:item:wheat", "count": 1 },
+        "price": { "item": "craftverse:item:stone", "count": 2 },
+        "goods": { "item": "craftverse:item:bulb", "count": 1 },
         "stock": 4,
         "wait": 180
       },
       "attack": 0
     },
     {
-      "id": "craftverse:prowler",
-      "ground": "craftverse:grass_block",
+      "id": "craftverse:entity:prowler",
+      "ground": "craftverse:block:grass_block",
       "light": [0, 29],
       "cap": 2,
       "hp": 9,
       "color": 7885186,
-      "drop": { "item": "craftverse:resin", "count": 1 },
+      "drop": { "item": "craftverse:item:resin", "count": 1 },
       "mind": "chase",
       "sense": 10,
       "stride": 36,
       "attack": 3
     },
     {
-      "id": "craftverse:amber_guard",
-      "ground": "craftverse:grass_block",
+      "id": "craftverse:entity:amber_guard",
+      "ground": "craftverse:block:grass_block",
       "light": [0, 100],
       "cap": 1,
       "hp": 12,
       "color": 3759218,
-      "drop": { "item": "craftverse:resin", "count": 4 },
+      "drop": { "item": "craftverse:item:resin", "count": 4 },
       "mind": "chase",
       "sense": 16,
       "stride": 48,
       "attack": 2,
       "trial": {
-        "cost": { "item": "craftverse:wheat", "count": 1 },
+        "cost": { "item": "craftverse:item:wheat", "count": 1 },
         "threshold": 6,
         "rage": 4,
         "tint": 14575170
@@ -1147,30 +1147,30 @@
     "melee": 3,
     "shot": 4,
     "cooldown": 24,
-    "ammo": { "item": "craftverse:stone", "count": 1 },
+    "ammo": { "item": "craftverse:item:stone", "count": 1 },
     "guard": 2
   },
   "circuit": {
-    "button": "craftverse:stone_button",
-    "wire": "craftverse:redstone_wire",
-    "door": "craftverse:oak_door",
-    "lamp": "craftverse:redstone_lamp",
+    "button": "craftverse:block:stone_button",
+    "wire": "craftverse:block:redstone_wire",
+    "door": "craftverse:block:oak_door",
+    "lamp": "craftverse:block:redstone_lamp",
     "pulse": 90,
-    "lever": "craftverse:lever",
-    "relay": "craftverse:repeater",
-    "inverter": "craftverse:redstone_torch",
+    "lever": "craftverse:block:lever",
+    "relay": "craftverse:block:repeater",
+    "inverter": "craftverse:block:redstone_torch",
     "delay": 6,
-    "storage": "craftverse:chest",
-    "hopper": "craftverse:hopper",
+    "storage": "craftverse:block:chest",
+    "hopper": "craftverse:block:hopper",
     "interval": 12,
-    "machine": "craftverse:furnace",
+    "machine": "craftverse:block:furnace",
     "onUse": {
-      "craftverse:stone_button": "pulse",
-      "craftverse:lever": "toggle",
-      "craftverse:repeater": "rotate",
-      "craftverse:redstone_torch": "rotate",
-      "craftverse:hopper": "rotate",
-      "craftverse:furnace": "rotate"
+      "craftverse:block:stone_button": "pulse",
+      "craftverse:block:lever": "toggle",
+      "craftverse:block:repeater": "rotate",
+      "craftverse:block:redstone_torch": "rotate",
+      "craftverse:block:hopper": "rotate",
+      "craftverse:block:furnace": "rotate"
     }
   },
   "policies": [

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_trapdoor",
+  "id": "craftverse:block:mangrove_trapdoor",
   "name": "红树木活板门",
   "definition": {
     "model": "elements",

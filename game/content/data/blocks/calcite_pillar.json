@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:calcite_pillar",
+  "id": "craftverse:block:calcite_pillar",
   "name": "方解石柱",
   "definition": {
     "model": "cube",

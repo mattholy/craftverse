@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_leaves",
+  "id": "craftverse:block:jungle_leaves",
   "name": "丛林树叶",
   "definition": {
     "model": "cube",

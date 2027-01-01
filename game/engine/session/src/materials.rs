@@ -283,7 +283,7 @@ fn remapped_state_drives_place_collision_and_emission() {
         .materials
         .build
         .iter()
-        .position(|(id, _)| id.as_str() == "craftverse:glowstone")
+        .position(|(id, _)| id.as_str() == "craftverse:item:glowstone")
         .unwrap();
     assert_ne!(i, 8);
     assert!(!p.edit(0., -0.48, true, usize::MAX));
@@ -304,14 +304,17 @@ fn tiles_only_affect_the_render_palette() {
     let mut p = Play::new(42, true);
     let before = (p.player(), p.items(), p.colors(), p.map_view());
     let id = p.materials.entries[0].state.id.as_str().to_owned();
-    assert_eq!(p.bind_tiles(&["unrelated:missing".into(), id.clone()]), 1);
+    assert_eq!(
+        p.bind_tiles(&["unrelated:block:missing".into(), id.clone()]),
+        1
+    );
     for entry in &p.materials.entries {
         let tile = if entry.state.id.as_str() == id { 2 } else { 0 };
         assert_eq!(entry.render(), u64::from(entry.rgb) | (tile << 24));
     }
     assert_eq!(p.bind_tiles(&vec![id.clone(); 1366]), 0);
     assert_eq!(p.materials.entries[0].tile, 2);
-    let mut names = vec!["other:rock".to_owned(); 299];
+    let mut names = vec!["other:block:rock".to_owned(); 299];
     names.push(id);
     assert_eq!(p.bind_tiles(&names), 1);
     assert_eq!(p.materials.entries[0].render() >> 24, 300);
@@ -351,7 +354,7 @@ mod model_tests {
             .materials
             .build
             .iter()
-            .position(|(id, _)| id.as_str() == "craftverse:oak_stairs")
+            .position(|(id, _)| id.as_str() == "craftverse:item:oak_stairs")
             .unwrap();
         let pos = Block([x + 2, y, z]);
         assert!(p.edit(0., -0.68, true, index));
@@ -383,7 +386,7 @@ mod model_tests {
         let mut pack = ecology::tests::selection();
         let files = &mut pack["packages"][0]["files"];
         let key = "data/blocks/salt_brick.json";
-        let id = "shoal:salt_brick";
+        let id = "shoal:item:salt_brick";
         let mut block: Value = serde_json::from_str(files[key].as_str().unwrap()).unwrap();
         let def = &mut block["definition"];
         def["model"] = json!("slab");
@@ -405,7 +408,7 @@ mod model_tests {
         files["data/workshop.json"] = json!(book.to_string());
         let open = || Play::open(42, true, &pack.to_string()).unwrap();
         let mut p = open();
-        assert!(p.bind_world("local:slabs"));
+        assert!(p.bind_world("local:save:slabs"));
         let [x, y, z] = platform(&mut p);
         let pos = Block([x + 2, y, z]);
         let place = |p: &mut Play, pitch| {

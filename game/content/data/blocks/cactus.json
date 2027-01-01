@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cactus",
+  "id": "craftverse:block:cactus",
   "name": "仙人掌",
   "definition": {
     "model": "cube",

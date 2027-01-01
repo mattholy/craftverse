@@ -15,7 +15,7 @@ it('detaches the previous workshop before a queued button can send another comma
   const detach = ui.attach({
     read: () =>
       ({
-        items: { workshop: { kiln: { output: { item: 'craftverse:brick', count: 1 } } } },
+        items: { workshop: { kiln: { output: { item: 'craftverse:item:brick', count: 1 } } } },
         progress: 52,
       }) as View,
     describe: () => 'brick',
@@ -43,7 +43,7 @@ it('renders package labels as text, including fallback, and never as HTML', asyn
       format: 1,
       panels: [
         {
-          id: 'test:demo',
+          id: 'test:panel:demo',
           target: 'menu',
           title: 'welcome',
           children: [{ type: 'text', label: 'welcome' }],
@@ -66,7 +66,11 @@ it('renders package labels as text, including fallback, and never as HTML', asyn
 })
 
 it('lets independent roots define localized tabs and refuses malformed or add-on overrides', () => {
-  const group = { label: 'stone', icon: 'coast:salt', items: ['coast:salt', 'coast:salt'] }
+  const group = {
+    label: 'stone',
+    icon: 'coast:item:salt',
+    items: ['coast:item:salt', 'coast:item:salt'],
+  }
   const root = {
     manifest: '{"id":"coast"}',
     zh: '{"stone":"海盐"}',
@@ -76,17 +80,32 @@ it('lets independent roots define localized tabs and refuses malformed or add-on
   const profile = { root: 'coast', roots: { coast: '*' }, packages: [root] }
   const view = packageView(profile)
   expect(view.tabs[0]!.label()).toBe('海盐')
-  expect(view.tabs[0]!.items).toEqual(['coast:salt'])
+  expect(view.tabs[0]!.items).toEqual(['coast:item:salt'])
   expect(() => packageView({ ...profile, root: 'another' })).toThrow('cv:uiDenied')
   for (const bad of [
     '{',
     '{}',
     JSON.stringify({ tabs: [{ ...group, label: 'absent' }] }),
     JSON.stringify({ tabs: [{ ...group, items: ['../a'] }] }),
+    JSON.stringify({ tabs: [{ ...group, items: ['coast:block:salt'] }] }),
+    JSON.stringify({ tabs: [{ ...group, icon: 'coast:salt' }] }),
     JSON.stringify({ tabs: Array(11).fill(group) }),
   ]) {
     expect(() => packageView({ ...profile, packages: [{ ...root, creative: bad }] })).toThrow(
       'cv:uiInvalid',
     )
   }
+})
+
+it('looks up a shared local name by both package and content type', () => {
+  const root = {
+    manifest: '{"id":"aerie"}',
+    digest: 'aerie',
+    zh: JSON.stringify({ dimension_reef: '云礁', item_reef: '礁石', effect_reef: '浮力' }),
+  }
+  const view = packageView({ root: 'aerie', roots: { aerie: '*' }, packages: [root] })
+  expect(view.dimension('aerie:world:reef')).toBe('云礁')
+  expect(view.name('aerie:item:reef')).toBe('礁石')
+  expect(view.effect('aerie:effect:reef')).toBe('浮力')
+  expect(view.dimension('aerie:dimension:reef')).toBe('aerie:dimension:reef')
 })

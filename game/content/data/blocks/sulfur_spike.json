@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sulfur_spike",
+  "id": "craftverse:block:sulfur_spike",
   "name": "硫黄尖锥",
   "definition": {
     "model": "cube",

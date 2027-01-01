@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:netherite_block",
+  "id": "craftverse:block:netherite_block",
   "name": "下界合金块",
   "definition": {
     "model": "cube",

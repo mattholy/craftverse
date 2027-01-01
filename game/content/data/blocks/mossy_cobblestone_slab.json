@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mossy_cobblestone_slab",
+  "id": "craftverse:block:mossy_cobblestone_slab",
   "name": "苔石台阶",
   "definition": {
     "model": "slab",

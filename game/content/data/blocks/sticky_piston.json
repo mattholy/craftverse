@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sticky_piston",
+  "id": "craftverse:block:sticky_piston",
   "name": "黏性活塞",
   "definition": {
     "model": "cube",

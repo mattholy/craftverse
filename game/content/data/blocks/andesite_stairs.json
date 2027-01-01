@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:andesite_stairs",
+  "id": "craftverse:block:andesite_stairs",
   "name": "安山岩楼梯",
   "definition": {
     "model": "stairs",

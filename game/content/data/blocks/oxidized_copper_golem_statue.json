@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_copper_golem_statue",
+  "id": "craftverse:block:oxidized_copper_golem_statue",
   "name": "氧化的铜傀儡像",
   "definition": {
     "model": "cube",

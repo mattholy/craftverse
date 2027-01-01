@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:granite_stairs",
+  "id": "craftverse:block:granite_stairs",
   "name": "花岗岩楼梯",
   "definition": {
     "model": "stairs",

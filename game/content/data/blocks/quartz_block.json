@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:quartz_block",
+  "id": "craftverse:block:quartz_block",
   "name": "石英块",
   "definition": {
     "model": "cube",

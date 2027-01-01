@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:green_terracotta",
+  "id": "craftverse:block:green_terracotta",
   "name": "绿色陶瓦",
   "definition": {
     "model": "cube",

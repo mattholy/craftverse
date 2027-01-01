@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:exposed_copper_golem_statue",
+  "id": "craftverse:block:exposed_copper_golem_statue",
   "name": "斑驳的铜傀儡像",
   "definition": {
     "model": "cube",

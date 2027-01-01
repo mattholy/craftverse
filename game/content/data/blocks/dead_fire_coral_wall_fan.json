@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dead_fire_coral_wall_fan",
+  "id": "craftverse:block:dead_fire_coral_wall_fan",
   "name": "墙上的失活火珊瑚扇",
   "definition": {
     "model": "cross",

@@ -2,12 +2,12 @@
   "version": 1,
   "templates": [
     {
-      "id": "trail:hike",
-      "start": "trail:ridge",
+      "id": "trail:template:hike",
+      "start": "trail:world:ridge",
       "spawn": [-7200, 58, -16000],
       "instances": [
-        { "id": "trail:home", "dimension": "craftverse:surface", "salt": 0 },
-        { "id": "trail:ridge", "dimension": "sage:uplands", "salt": 0 }
+        { "id": "trail:world:home", "dimension": "craftverse:dimension:surface", "salt": 0 },
+        { "id": "trail:world:ridge", "dimension": "sage:dimension:uplands", "salt": 0 }
       ]
     }
   ]

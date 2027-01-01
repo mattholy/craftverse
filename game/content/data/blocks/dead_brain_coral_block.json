@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dead_brain_coral_block",
+  "id": "craftverse:block:dead_brain_coral_block",
   "name": "失活的脑纹珊瑚块",
   "definition": {
     "model": "cube",

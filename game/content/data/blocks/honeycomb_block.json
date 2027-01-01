@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:honeycomb_block",
+  "id": "craftverse:block:honeycomb_block",
   "name": "蜜脾块",
   "definition": {
     "model": "cube",

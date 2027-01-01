@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sea_lantern",
+  "id": "craftverse:block:sea_lantern",
   "name": "海晶灯",
   "definition": {
     "model": "cube",

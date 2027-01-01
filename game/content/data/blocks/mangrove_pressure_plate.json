@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_pressure_plate",
+  "id": "craftverse:block:mangrove_pressure_plate",
   "name": "红树木压力板",
   "definition": {
     "model": "elements",

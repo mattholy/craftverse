@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:green_concrete_powder",
+  "id": "craftverse:block:green_concrete_powder",
   "name": "绿色混凝土粉末",
   "definition": {
     "model": "cube",

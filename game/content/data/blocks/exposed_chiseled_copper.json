@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:exposed_chiseled_copper",
+  "id": "craftverse:block:exposed_chiseled_copper",
   "name": "斑驳的雕纹铜块",
   "definition": {
     "model": "cube",

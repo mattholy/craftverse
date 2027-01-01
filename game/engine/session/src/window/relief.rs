@@ -108,7 +108,7 @@ mod tests {
         game["travel"]
             .as_array_mut()
             .unwrap()
-            .push(json!("shoal:abyss"));
+            .push(json!("shoal:world:abyss"));
         package["game"] = json!(game.to_string());
         let file = &mut package["files"]["data/worldgen.json"];
         let mut recipes: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
@@ -116,22 +116,22 @@ mod tests {
         t["start"] = json!(start);
         t.as_object_mut().unwrap().remove("spawn");
         t["instances"].as_array_mut().unwrap().push(json!({
-            "id":"shoal:abyss","dimension":"shoal:caves","salt":182
+            "id":"shoal:world:abyss","dimension":"shoal:dimension:caves","salt":182
         }));
         recipes["dimensions"][1] = json!({
-            "id":"shoal:sky","algorithm":"Islands","bounds":[-100,192],
+            "id":"shoal:dimension:sky","algorithm":"Islands","bounds":[-100,192],
             "archipelago":{"center_y":42,"radius":65,"void_radius":155,"spacing":128,"heights":[-50,135]},
-            "materials":[["Starstone","shoal:crust"]]
+            "materials":[["Starstone","shoal:block:crust"]]
         });
         recipes["dimensions"].as_array_mut().unwrap().push(json!({
-            "id":"shoal:caves","algorithm":"Cavern","bounds":[-144,374],"lava_level":-35,
+            "id":"shoal:dimension:caves","algorithm":"Cavern","bounds":[-144,374],"lava_level":-35,
             "vaults":{"scale":122,"tiers":2,"crust":3},
-            "materials":[["Bedrock","shoal:salt_brick"],["CavernRock","shoal:crust"],["Lava","shoal:brine"]]
+            "materials":[["Bedrock","shoal:block:salt_brick"],["CavernRock","shoal:block:crust"],["Lava","shoal:block:brine"]]
         }));
         recipes["biomes"][0]["targets"]
             .as_array_mut()
             .unwrap()
-            .push(json!("shoal:caves"));
+            .push(json!("shoal:dimension:caves"));
         *file = json!(recipes.to_string());
         s
     }
@@ -151,12 +151,7 @@ mod tests {
         manifest["dependencies"] = json!({"aerie":"=0.1.0"});
         let path = "data/worldgen.json";
         let mut recipe: Value = serde_json::from_str(files[path]).unwrap();
-        recipe["templates"][0]["instances"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({
-                "id":"craftverse:clouds", "dimension":"aerie:drift", "salt":42
-            }));
+        recipe["templates"][0]["imports"] = json!(["aerie:world:reef"]);
         let world = recipe.to_string();
         files.insert(path, &world);
         let mut game: Value =
@@ -164,7 +159,7 @@ mod tests {
         game["travel"]
             .as_array_mut()
             .unwrap()
-            .push(json!("craftverse:clouds"));
+            .push(json!("aerie:world:reef"));
         let mut s = json!({"root":"craftverse","roots":{"craftverse":"*"},"packages":[
             {"manifest":manifest.to_string(),"digest":root.digest,"files":files,"game":game.to_string()},
             {"manifest":include_str!("../../../../../mod_sdk/examples/aerie/manifest.json"),"digest":"addon",
@@ -173,7 +168,7 @@ mod tests {
         let selection = s.to_string();
         let open = || Play::open(42, true, &selection).unwrap();
         let mut p = open();
-        go(&mut p, "craftverse:clouds");
+        go(&mut p, "aerie:world:reef");
         assert_eq!(p.spawn_point, Block([0, 32, 0]));
         assert_eq!(p.bounds.heights(), -96..224);
         let target = p.pick(0., -1.56).unwrap().block;
@@ -183,9 +178,9 @@ mod tests {
             assert!(q.restore_region(&key, &p.region(&key).unwrap()));
         }
         assert!(q.restore_player(&p.player()));
-        assert_eq!(q.instance(), "craftverse:clouds");
+        assert_eq!(q.instance(), "aerie:world:reef");
         assert_eq!(q.world.get(target).unwrap(), None);
-        go(&mut q, "craftverse:home");
+        go(&mut q, "craftverse:world:overworld");
         assert_eq!(q.bounds.heights(), -1024..3072);
         s["packages"].as_array_mut().unwrap().pop();
         assert!(Play::open(42, true, &s.to_string()).is_none());
@@ -194,8 +189,8 @@ mod tests {
     #[test]
     fn independent_root_starts_in_either_profile_edits_and_reloads_in_the_other() {
         for (start, next) in [
-            ("shoal:clouds", "shoal:abyss"),
-            ("shoal:abyss", "shoal:clouds"),
+            ("shoal:world:clouds", "shoal:world:abyss"),
+            ("shoal:world:abyss", "shoal:world:clouds"),
         ] {
             let selection = custom(start).to_string();
             let open = || Play::open(42, true, &selection).unwrap();
@@ -204,7 +199,7 @@ mod tests {
             assert!(!p.package_lock().contains("craftverse"));
             assert!(!p.recipe().contains("craftverse"));
             let here = p.spawn_point;
-            if start == "shoal:clouds" {
+            if start == "shoal:world:clouds" {
                 assert_eq!(here, Block([0, 43, 0]));
             } else {
                 let [x, _, z] = here.0;
@@ -212,7 +207,7 @@ mod tests {
                     let v = p.world.get(Block([x, y, z])).unwrap().unwrap();
                     assert_eq!(
                         p.materials.entries[v.id.index() as usize].state.id.as_str(),
-                        "shoal:salt_brick"
+                        "shoal:block:salt_brick"
                     );
                 }
             }
@@ -229,7 +224,7 @@ mod tests {
             go(&mut q, start);
             while q.stream() {}
             assert!(q.world.get(target).unwrap().is_none());
-            go(&mut q, "shoal:inlet");
+            go(&mut q, "shoal:world:inlet");
             assert!(q.is_terrain());
             assert_eq!(q.generator, q.generator.with_foothills(24).unwrap());
         }
@@ -243,17 +238,24 @@ mod tests {
             (
                 1,
                 "materials",
-                json!([["Starstone", "shoal:crust"], ["Starstone", "shoal:crust"]]),
+                json!([
+                    ["Starstone", "shoal:block:crust"],
+                    ["Starstone", "shoal:block:crust"]
+                ]),
             ),
-            (2, "materials", json!([["Bedrock", "dune:ripple"]])),
-            (2, "materials", json!([["Bedrock", "shoal:no_such_block"]])),
+            (2, "materials", json!([["Bedrock", "dune:block:ripple"]])),
+            (
+                2,
+                "materials",
+                json!([["Bedrock", "shoal:block:no_such_block"]]),
+            ),
             (
                 2,
                 "archipelago",
                 json!({"center_y":42,"radius":65,"void_radius":155,"spacing":128,"heights":[0,10]}),
             ),
         ] {
-            let mut s = custom("shoal:clouds");
+            let mut s = custom("shoal:world:clouds");
             let file = &mut s["packages"][0]["files"]["data/worldgen.json"];
             let mut rules: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
             rules["dimensions"][i][k] = v;
@@ -266,9 +268,9 @@ mod tests {
     fn live_columns_match_every_elevation_including_seals_void_and_falls() {
         let mut p = Play::new(2027, true);
         for (id, x, z) in [
-            ("craftverse:below", -1960, -1912),
-            ("craftverse:beyond", 0, 0),
-            ("craftverse:beyond", 510, -19),
+            ("craftverse:world:nether", -1960, -1912),
+            ("craftverse:world:end", 0, 0),
+            ("craftverse:world:end", 510, -19),
         ] {
             let target = p.destination(&id.to_owned().try_into().unwrap()).unwrap();
             p.change_instance(target);

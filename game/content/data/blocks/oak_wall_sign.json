@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_wall_sign",
+  "id": "craftverse:block:oak_wall_sign",
   "name": "墙上的橡木告示牌",
   "definition": {
     "model": "elements",

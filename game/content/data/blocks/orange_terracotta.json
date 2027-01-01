@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:orange_terracotta",
+  "id": "craftverse:block:orange_terracotta",
   "name": "橙色陶瓦",
   "definition": {
     "model": "cube",

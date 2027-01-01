@@ -56,7 +56,7 @@ export class Horizon {
         const x = tile[0]!,
           z = tile[1]!
         const data = await pool.run({
-          instance: 'craftverse:home',
+          instance: 'craftverse:world:overworld',
           seed: 42n,
           kind: 'horizon',
           x: BigInt(x),

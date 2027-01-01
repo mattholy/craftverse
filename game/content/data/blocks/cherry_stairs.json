@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_stairs",
+  "id": "craftverse:block:cherry_stairs",
   "name": "樱花木楼梯",
   "definition": {
     "model": "stairs",

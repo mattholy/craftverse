@@ -12,7 +12,7 @@ fn trace() -> Vec<(u64, Event<char>)> {
     world.begin_generation(&generation).unwrap();
     world.finish_generation(&generation).unwrap();
     let (_, ids) = Registry::default()
-        .palette(&[StableId::try_from("test:post".to_string()).unwrap()])
+        .palette(&[StableId::try_from("test:block:post".to_string()).unwrap()])
         .unwrap();
     let stone = Some(Voxel {
         id: ids[0],

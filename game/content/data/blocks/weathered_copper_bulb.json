@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weathered_copper_bulb",
+  "id": "craftverse:block:weathered_copper_bulb",
   "name": "锈蚀的铜灯",
   "definition": {
     "model": "cube",

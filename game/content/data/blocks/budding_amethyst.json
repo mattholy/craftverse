@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:budding_amethyst",
+  "id": "craftverse:block:budding_amethyst",
   "name": "紫水晶母岩",
   "definition": {
     "model": "cube",

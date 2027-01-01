@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:snow_brick_slab",
+  "id": "craftverse:block:snow_brick_slab",
   "name": "雪砖台阶",
   "definition": {
     "model": "slab",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:magenta_stained_glass",
+  "id": "craftverse:block:magenta_stained_glass",
   "name": "品红色染色玻璃",
   "definition": {
     "model": "cube",

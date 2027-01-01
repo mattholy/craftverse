@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_spruce_wood",
+  "id": "craftverse:block:stripped_spruce_wood",
   "name": "去皮云杉木",
   "definition": {
     "model": "cube",

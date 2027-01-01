@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:snow_bricks",
+  "id": "craftverse:block:snow_bricks",
   "name": "雪砖",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:fire_coral",
+  "id": "craftverse:block:fire_coral",
   "name": "火珊瑚",
   "definition": {
     "model": "cross",

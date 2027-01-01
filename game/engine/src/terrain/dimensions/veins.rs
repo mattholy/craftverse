@@ -30,10 +30,16 @@ impl DimensionType {
             && self
                 .highlands
                 .is_none_or(|h| h.valid() && inside(i64::from(h.ceiling)))
-            && self.deep.as_ref().is_none_or(|(y, _)| inside(*y))
+            && self
+                .deep
+                .as_ref()
+                .is_none_or(|(y, id)| inside(*y) && id.kind() == "block")
+            && self.materials.iter().all(|(_, id)| id.kind() == "block")
             && self.veins.len() <= 32
             && self.veins.iter().all(|v| {
-                salts.insert(v.salt)
+                v.block.kind() == "block"
+                    && v.deep_block.as_ref().is_none_or(|id| id.kind() == "block")
+                    && salts.insert(v.salt)
                     && (1..=3).contains(&v.radius)
                     && v.buried <= 100
                     && (v.deep_block.is_none() || self.deep.is_some())

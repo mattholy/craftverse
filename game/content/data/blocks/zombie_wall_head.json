@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:zombie_wall_head",
+  "id": "craftverse:block:zombie_wall_head",
   "name": "墙上的僵尸的头",
   "definition": {
     "model": "elements",

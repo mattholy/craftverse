@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_gray_concrete_powder",
+  "id": "craftverse:block:light_gray_concrete_powder",
   "name": "淡灰色混凝土粉末",
   "definition": {
     "model": "cube",

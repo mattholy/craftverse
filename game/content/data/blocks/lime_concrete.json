@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lime_concrete",
+  "id": "craftverse:block:lime_concrete",
   "name": "黄绿色混凝土",
   "definition": {
     "model": "cube",

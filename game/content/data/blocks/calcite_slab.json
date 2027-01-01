@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:calcite_slab",
+  "id": "craftverse:block:calcite_slab",
   "name": "方解石台阶",
   "definition": {
     "model": "slab",

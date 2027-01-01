@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:iron_door",
+  "id": "craftverse:block:iron_door",
   "name": "铁门",
   "definition": {
     "model": "elements",

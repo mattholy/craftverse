@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:infested_mossy_stone_bricks",
+  "id": "craftverse:block:infested_mossy_stone_bricks",
   "name": "虫蚀苔石砖",
   "definition": {
     "model": "cube",

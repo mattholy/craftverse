@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_hanging_sign",
+  "id": "craftverse:block:poplar_hanging_sign",
   "name": "悬挂式杨木告示牌",
   "definition": {
     "model": "elements",

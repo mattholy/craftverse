@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:iron_trapdoor",
+  "id": "craftverse:block:iron_trapdoor",
   "name": "铁活板门",
   "definition": {
     "model": "elements",

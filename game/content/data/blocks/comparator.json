@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:comparator",
+  "id": "craftverse:block:comparator",
   "name": "红石比较器",
   "definition": {
     "model": "elements",

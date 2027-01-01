@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_block",
+  "id": "craftverse:block:copper_block",
   "name": "铜块",
   "definition": {
     "model": "cube",

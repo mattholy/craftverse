@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:soul_sand",
+  "id": "craftverse:block:soul_sand",
   "name": "灵魂沙",
   "definition": {
     "model": "cube",

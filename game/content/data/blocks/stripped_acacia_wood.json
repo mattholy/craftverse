@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_acacia_wood",
+  "id": "craftverse:block:stripped_acacia_wood",
   "name": "去皮金合欢木",
   "definition": {
     "model": "cube",

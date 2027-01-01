@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:horn_coral_block",
+  "id": "craftverse:block:horn_coral_block",
   "name": "鹿角珊瑚块",
   "definition": {
     "model": "cube",

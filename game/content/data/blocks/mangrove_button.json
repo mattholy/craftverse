@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_button",
+  "id": "craftverse:block:mangrove_button",
   "name": "红树木按钮",
   "definition": {
     "model": "elements",

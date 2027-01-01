@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_quartz_ore",
+  "id": "craftverse:block:nether_quartz_ore",
   "name": "下界石英矿石",
   "definition": {
     "model": "cube",

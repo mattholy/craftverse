@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bell",
+  "id": "craftverse:block:bell",
   "name": "钟",
   "definition": {
     "model": "cube",

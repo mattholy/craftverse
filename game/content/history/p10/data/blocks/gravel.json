@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:gravel",
+  "id": "craftverse:block:gravel",
   "name": "砂砾",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:crimson_wall_sign",
+  "id": "craftverse:block:crimson_wall_sign",
   "name": "墙上的绯红木告示牌",
   "definition": {
     "model": "elements",

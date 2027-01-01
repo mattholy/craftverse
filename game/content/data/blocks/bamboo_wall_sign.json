@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_wall_sign",
+  "id": "craftverse:block:bamboo_wall_sign",
   "name": "墙上的竹告示牌",
   "definition": {
     "model": "elements",

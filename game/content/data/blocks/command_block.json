@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:command_block",
+  "id": "craftverse:block:command_block",
   "name": "命令方块",
   "definition": {
     "model": "cube",

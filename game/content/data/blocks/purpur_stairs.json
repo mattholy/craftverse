@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:purpur_stairs",
+  "id": "craftverse:block:purpur_stairs",
   "name": "紫珀楼梯",
   "definition": {
     "model": "stairs",

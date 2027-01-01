@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:ender_chest",
+  "id": "craftverse:block:ender_chest",
   "name": "末影箱",
   "definition": {
     "model": "elements",

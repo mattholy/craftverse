@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sunflower",
+  "id": "craftverse:block:sunflower",
   "name": "向日葵",
   "definition": {
     "model": "cross",

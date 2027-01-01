@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:packed_ice_brick_wall",
+  "id": "craftverse:block:packed_ice_brick_wall",
   "name": "浮冰砖墙",
   "definition": {
     "model": "wall",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:polished_granite",
+  "id": "craftverse:block:polished_granite",
   "name": "磨制花岗岩",
   "definition": {
     "model": "cube",

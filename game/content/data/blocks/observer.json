@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:observer",
+  "id": "craftverse:block:observer",
   "name": "侦测器",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:weathered_cut_copper_stairs",
+  "id": "craftverse:block:weathered_cut_copper_stairs",
   "name": "锈蚀的切制铜楼梯",
   "definition": {
     "model": "stairs",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_brick_wall",
+  "id": "craftverse:block:nether_brick_wall",
   "name": "下界砖墙",
   "definition": {
     "model": "wall",

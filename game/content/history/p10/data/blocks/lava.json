@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lava",
+  "id": "craftverse:block:lava",
   "name": "熔岩",
   "definition": {
     "model": "cube",

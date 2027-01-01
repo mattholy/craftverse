@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:green_concrete_slab",
+  "id": "craftverse:block:green_concrete_slab",
   "name": "绿色混凝土台阶",
   "definition": {
     "model": "slab",

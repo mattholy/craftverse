@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_chiseled_copper",
+  "id": "craftverse:block:oxidized_chiseled_copper",
   "name": "氧化的雕纹铜块",
   "definition": {
     "model": "cube",

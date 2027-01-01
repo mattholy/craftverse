@@ -64,12 +64,12 @@ pub struct Manifest {
 #[serde(deny_unknown_fields)]
 struct LegacyManifest {
     format: u32,
-    world: StableId,
+    world: String,
     revision: u64,
     generator: serde_json::Value,
     extensions: Vec<Extension>,
     tick: u64,
-    palette: Vec<StableId>,
+    palette: Vec<String>,
 }
 
 /// The host selects the original template and its primary instance for v1.
@@ -83,9 +83,15 @@ impl LegacyManifest {
         if self.format != 1 {
             return Err(Error::UnknownFormat(self.format));
         }
+        // Only the version-one manifest used untyped names. Its fields supply
+        // the missing kind without guessing from the currently loaded packs.
+        let legacy = |s: &str, kind| {
+            let (owner, name) = s.split_once(':').ok_or(Error::Invalid)?;
+            StableId::new(owner, kind, name).map_err(|_| Error::Invalid)
+        };
         Ok(Manifest {
             format: FORMAT,
-            world: self.world,
+            world: legacy(&self.world, "save")?,
             revision: self.revision,
             template: home.template,
             generator: self.generator,
@@ -93,7 +99,11 @@ impl LegacyManifest {
             dimensions: vec![DimensionInfo {
                 instance: home.instance,
                 tick: self.tick,
-                palette: self.palette,
+                palette: self
+                    .palette
+                    .iter()
+                    .map(|v| legacy(v, "block"))
+                    .collect::<Result<_, _>>()?,
             }],
         })
     }
@@ -132,9 +142,13 @@ impl Manifest {
         self.generator()?;
         let mut ids = BTreeSet::new();
         if self.revision == 0
+            || self.world.kind() != "save"
+            || self.template.kind() != "template"
             || self.dimensions.is_empty()
             || self.dimensions.iter().any(|d| {
-                !ids.insert(&d.instance)
+                d.instance.kind() != "world"
+                    || !ids.insert(&d.instance)
+                    || d.palette.iter().any(|id| id.kind() != "block")
                     || d.palette.iter().collect::<BTreeSet<_>>().len() != d.palette.len()
             })
         {
@@ -145,7 +159,7 @@ impl Manifest {
             if !packages.insert(&ext.namespace)
                 || ext.version.trim().is_empty()
                 || ext.digest.trim().is_empty()
-                || StableId::try_from(format!("{}:package", ext.namespace)).is_err()
+                || !crate::registry::valid_name(&ext.namespace)
             {
                 return Err(Error::Invalid);
             }

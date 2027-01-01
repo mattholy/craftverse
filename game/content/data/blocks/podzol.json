@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:podzol",
+  "id": "craftverse:block:podzol",
   "name": "灰化土",
   "definition": {
     "model": "cube",

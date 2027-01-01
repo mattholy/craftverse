@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_copper_ore",
+  "id": "craftverse:block:deepslate_copper_ore",
   "name": "深层铜矿石",
   "definition": {
     "model": "cube",

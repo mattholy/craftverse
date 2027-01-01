@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_brick_stairs",
+  "id": "craftverse:block:nether_brick_stairs",
   "name": "下界砖楼梯",
   "definition": {
     "model": "stairs",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sniffer_egg",
+  "id": "craftverse:block:sniffer_egg",
   "name": "嗅探兽蛋",
   "definition": {
     "model": "cube",

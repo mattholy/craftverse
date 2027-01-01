@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_quartz",
+  "id": "craftverse:block:smooth_quartz",
   "name": "平滑石英块",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chiseled_sandstone",
+  "id": "craftverse:block:chiseled_sandstone",
   "name": "雕纹砂岩",
   "definition": {
     "model": "cube",

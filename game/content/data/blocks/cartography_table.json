@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cartography_table",
+  "id": "craftverse:block:cartography_table",
   "name": "制图台",
   "definition": {
     "model": "cube",

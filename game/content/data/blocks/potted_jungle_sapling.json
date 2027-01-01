@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_jungle_sapling",
+  "id": "craftverse:block:potted_jungle_sapling",
   "name": "丛林树苗盆栽",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:snow",
+  "id": "craftverse:block:snow",
   "name": "雪",
   "definition": {
     "model": "elements",

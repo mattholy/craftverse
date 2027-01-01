@@ -1,3 +1,5 @@
+import { contentName } from '../contentId'
+
 export interface Job {
   instance: string
   seed: bigint
@@ -19,6 +21,7 @@ export function generator(module: WebAssembly.Module) {
   return (job: Job) => {
     const name = encoder.encode(job.instance)
     if (
+      !contentName(job.instance, 'world') ||
       name.length > 256 ||
       job.seed !== BigInt.asUintN(64, job.seed) ||
       [job.x, job.y, job.z].some((n) => BigInt.asIntN(64, n) !== n)

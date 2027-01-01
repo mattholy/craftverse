@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_planks",
+  "id": "craftverse:block:mangrove_planks",
   "name": "红树木板",
   "definition": {
     "model": "cube",

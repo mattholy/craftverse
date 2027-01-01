@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cinnabar",
+  "id": "craftverse:block:cinnabar",
   "name": "朱砂",
   "definition": {
     "model": "cube",

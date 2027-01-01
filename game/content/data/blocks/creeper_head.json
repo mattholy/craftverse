@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:creeper_head",
+  "id": "craftverse:block:creeper_head",
   "name": "苦力怕的头",
   "definition": {
     "model": "elements",

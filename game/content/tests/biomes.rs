@@ -8,9 +8,9 @@ use craftverse_engine::{
 };
 fn world(c: &Catalog) -> Realm<'_> {
     Realm::new(
-        "save:one".to_string().try_into().unwrap(),
+        "test:save:one".to_string().try_into().unwrap(),
         c,
-        "craftverse:standard",
+        "craftverse:template:standard",
         Generator::new(42),
     )
     .unwrap()
@@ -19,7 +19,7 @@ fn world(c: &Catalog) -> Realm<'_> {
 fn vertical_habitats_and_surface_agree() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let floor = d.surface(36000, 0).unwrap();
     assert_eq!(floor.environment.habitat, Habitat::Seafloor);
     let fine = d.sample(floor.at).unwrap();
@@ -47,7 +47,7 @@ fn adjacent_vertical_sections_match_single_cells() {
         world::Voxel,
     };
     let names: Vec<_> = (0..64)
-        .map(|i| StableId::try_from(format!("test:m{i}")).unwrap())
+        .map(|i| StableId::try_from(format!("test:block:m{i}")).unwrap())
         .collect();
     let (_, ids) = Registry::default().palette(&names).unwrap();
     let map = |m: Material| Voxel {
@@ -57,7 +57,7 @@ fn adjacent_vertical_sections_match_single_cells() {
     };
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     for sy in [-39, -40, -41, -42] {
         let section = Section([2250, sy, 0]);
         let data = d.section(section, map).unwrap();
@@ -77,7 +77,7 @@ fn adjacent_vertical_sections_match_single_cells() {
 fn temperate_cold_and_mountains() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let mut missing = std::collections::BTreeSet::from([
         "grassland",
         "sunfield",
@@ -109,7 +109,7 @@ fn temperate_cold_and_mountains() {
         for x in (-16000..16000).step_by(160) {
             let s = d.surface(x, z).unwrap();
             if let Some(b) = s.biome {
-                let id = b.id.as_str().split_once(':').unwrap().1;
+                let id = b.id.name();
                 if missing.remove(id) {
                     assert_eq!(s.material, b.surface);
                     assert_eq!(d.sample(s.at).unwrap().biome.unwrap().id, b.id);
@@ -131,13 +131,13 @@ fn snow_and_ice_require_cold_surface_air_in_the_standard_overworld() {
     let mut snow = [0; 2];
     for seed in [42, 43, 44] {
         let world = Realm::new(
-            "save:thermal".to_owned().try_into().unwrap(),
+            "test:save:thermal".to_owned().try_into().unwrap(),
             &catalog,
-            "craftverse:standard",
+            "craftverse:template:standard",
             Generator::new(seed),
         )
         .unwrap();
-        let d = world.get("craftverse:home").unwrap();
+        let d = world.get("craftverse:world:overworld").unwrap();
         let settings = d.definition();
         let g = Generator::new(seed)
             .with_wild(settings.wild)
@@ -158,12 +158,12 @@ fn snow_and_ice_require_cold_surface_air_in_the_standard_overworld() {
                 assert!(c.climate.tree_line < c.climate.snow_line);
                 land += 1;
                 let top = biome.paint.as_ref().unwrap().top.as_str();
-                if matches!(top, "craftverse:snow_block" | "craftverse:ice") {
+                if matches!(top, "craftverse:block:snow_block" | "craftverse:block:ice") {
                     assert!(e.temperature <= 0, "{seed} {:?} {e:?} {top}", s.at);
                     snow[usize::from(c.height >= c.climate.tree_line)] += 1;
                 }
                 if e.habitat == Habitat::Land {
-                    assert_ne!(top, "craftverse:calcite");
+                    assert_ne!(top, "craftverse:block:calcite");
                 }
             }
         }
@@ -176,7 +176,7 @@ fn snow_and_ice_require_cold_surface_air_in_the_standard_overworld() {
 fn registered_surface_follows_the_natural_mountain_profile() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let g = Generator::new(42)
         .with_wild(d.definition().wild)
         .with_foothills(d.definition().foothills)
@@ -195,7 +195,7 @@ fn registered_surface_follows_the_natural_mountain_profile() {
 fn dry_tropical_and_island() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let mut missing = std::collections::BTreeSet::from([
         "dunes",
         "salt_dunes",
@@ -214,7 +214,7 @@ fn dry_tropical_and_island() {
         for x in (-16000..36600).step_by(160) {
             let s = d.surface(x, z).unwrap();
             if let Some(b) = s.biome {
-                let id = b.id.as_str().split_once(':').unwrap().1;
+                let id = b.id.name();
                 if missing.remove(id) {
                     assert_eq!(s.material, b.surface);
                     assert_eq!(d.sample(s.at).unwrap().biome.unwrap().id, b.id);
@@ -233,7 +233,7 @@ fn dry_tropical_and_island() {
 fn terrace_strata_and_surface_transition() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let mut profile = Vec::new();
     for x in -6664..=-6472 {
         let s = d.surface(x, -17861).unwrap();
@@ -254,7 +254,7 @@ fn waterfront_and_thermal_zones() {
     use craftverse_engine::terrain::Channel;
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let mut missing = std::collections::BTreeSet::from([
         "ice_run",
         "run",
@@ -287,7 +287,7 @@ fn waterfront_and_thermal_zones() {
         let at = Block([x, col.water.unwrap_or(col.height), z]);
         let s = d.sample(at).unwrap();
         let b = s.biome.unwrap();
-        let id = b.id.as_str().split_once(':').unwrap().1;
+        let id = b.id.name();
         if missing.remove(id) {
             println!("{} {:?} {:?}", id, s.at, s.material);
             assert_eq!(s.material, b.surface);
@@ -322,7 +322,7 @@ fn waterfront_and_thermal_zones() {
 fn cave_lining_follows_cavity_not_column() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let mut missing =
         std::collections::BTreeSet::from(["sulfur", "hush", "rime", "fern", "stonelace"]);
     for x in (0..1024).step_by(17) {
@@ -339,7 +339,7 @@ fn cave_lining_follows_cavity_not_column() {
             }
             assert_ne!(b.id, top.biome.unwrap().id);
             assert!(s.material.is_none() && s.environment.depth >= 8);
-            let id = b.id.as_str().split_once(':').unwrap().1;
+            let id = b.id.name();
             if missing.remove(id) {
                 println!("{id} {:?} {:?}", s.at, s.environment);
             }
@@ -355,7 +355,7 @@ fn cave_lining_follows_cavity_not_column() {
 fn depths_have_a_roof_lava_shelves_and_dry_entry() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:below").unwrap();
+    let d = w.get("craftverse:world:nether").unwrap();
     assert!(!d.definition().precipitation);
     let mut missing =
         std::collections::BTreeSet::from(["basalt", "emberwood", "ash", "sediment", "azurewood"]);
@@ -363,7 +363,7 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
     for x in (-4096..4096).step_by(16) {
         let s = d.surface(x, 0).unwrap();
         let b = s.biome.unwrap();
-        let id = b.id.as_str().split_once(':').unwrap().1;
+        let id = b.id.name();
         if s.at.0[1] > 0 && missing.remove(id) {
             println!("{} {:?}", id, s.at);
         }
@@ -396,13 +396,13 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
 fn islands_have_void_gaps_and_a_safe_core() {
     let c = catalog();
     let w = world(&c);
-    let d = w.get("craftverse:beyond").unwrap();
+    let d = w.get("craftverse:world:end").unwrap();
     let mut missing =
         std::collections::BTreeSet::from(["core", "satellite", "high_table", "apron", "rim"]);
     for x in (-8192..8192).step_by(8) {
         if let Some(s) = d.surface(x, 0) {
             let b = s.biome.unwrap();
-            let id = b.id.as_str().split_once(':').unwrap().1;
+            let id = b.id.name();
             if missing.remove(id) {
                 println!("{} {:?}", id, s.at);
             }
@@ -421,7 +421,7 @@ fn islands_have_void_gaps_and_a_safe_core() {
     println!("frontier entry {at:?}");
     assert_eq!(
         d.sample(at).unwrap().biome.unwrap().id.as_str(),
-        "craftverse:core"
+        "craftverse:biome:core"
     );
 }
 
@@ -429,18 +429,18 @@ fn islands_have_void_gaps_and_a_safe_core() {
 fn blank_preset_is_separate() {
     let c = catalog();
     let w = Realm::new(
-        "save:blank".to_string().try_into().unwrap(),
+        "test:save:blank".to_string().try_into().unwrap(),
         &c,
-        "craftverse:blank",
+        "craftverse:template:blank",
         Generator::new(42),
     )
     .unwrap();
-    let d = w.get("craftverse:canvas").unwrap();
+    let d = w.get("craftverse:world:canvas").unwrap();
     assert!(d.safe_entry().is_none());
     for y in -256..1024 {
         let s = d.sample(Block([0, y, 0])).unwrap();
         assert!(s.material.is_none());
-        assert_eq!(s.biome.unwrap().id.as_str(), "craftverse:blank");
+        assert_eq!(s.biome.unwrap().id.as_str(), "craftverse:biome:blank");
     }
 }
 
@@ -448,13 +448,13 @@ fn blank_preset_is_separate() {
 fn cold_ridge_has_connected_snow_and_exposed_crags() {
     let c = catalog();
     let w = Realm::new(
-        "local:ridge".to_string().try_into().unwrap(),
+        "local:save:ridge".to_string().try_into().unwrap(),
         &c,
-        "craftverse:standard",
+        "craftverse:template:standard",
         Generator::new(2027),
     )
     .unwrap();
-    let d = w.get("craftverse:home").unwrap();
+    let d = w.get("craftverse:world:overworld").unwrap();
     let settings = d.definition();
     let g = Generator::new(2027)
         .with_wild(settings.wild)
@@ -471,7 +471,7 @@ fn cold_ridge_has_connected_snow_and_exposed_crags() {
             let ice = s.at.0[1] >= 1400
                 && matches!(
                     p.steep_top(&g, x, z).unwrap_or(&p.top).as_str(),
-                    "craftverse:snow_block" | "craftverse:ice"
+                    "craftverse:block:snow_block" | "craftverse:block:ice"
                 );
             if ice {
                 assert!(s.environment.temperature <= 0);

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cedar",
+  "id": "craftverse:block:cedar",
   "name": "雪松木",
   "definition": {
     "model": "cube",

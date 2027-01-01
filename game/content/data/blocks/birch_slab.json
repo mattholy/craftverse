@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_slab",
+  "id": "craftverse:block:birch_slab",
   "name": "白桦木台阶",
   "definition": {
     "model": "slab",

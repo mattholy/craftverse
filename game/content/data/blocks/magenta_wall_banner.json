@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:magenta_wall_banner",
+  "id": "craftverse:block:magenta_wall_banner",
   "name": "墙上的品红色旗帜",
   "definition": {
     "model": "elements",

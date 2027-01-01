@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_weathered_cut_copper",
+  "id": "craftverse:block:waxed_weathered_cut_copper",
   "name": "涂蜡的锈蚀切制铜块",
   "definition": {
     "model": "cube",

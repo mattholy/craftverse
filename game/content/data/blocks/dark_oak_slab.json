@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_slab",
+  "id": "craftverse:block:dark_oak_slab",
   "name": "深色橡木台阶",
   "definition": {
     "model": "slab",

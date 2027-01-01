@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blackstone",
+  "id": "craftverse:block:blackstone",
   "name": "黑石",
   "definition": {
     "model": "cube",

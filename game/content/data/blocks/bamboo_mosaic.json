@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_mosaic",
+  "id": "craftverse:block:bamboo_mosaic",
   "name": "竹马赛克",
   "definition": {
     "model": "cube",

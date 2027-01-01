@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lapis_ore",
+  "id": "craftverse:block:lapis_ore",
   "name": "青金石矿石",
   "definition": {
     "model": "cube",

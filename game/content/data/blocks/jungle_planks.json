@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_planks",
+  "id": "craftverse:block:jungle_planks",
   "name": "丛林木板",
   "definition": {
     "model": "cube",

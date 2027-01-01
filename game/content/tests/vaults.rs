@@ -10,7 +10,7 @@ use serde_json::json;
 
 fn world<'a>(catalog: &'a Catalog, template: &str, seed: u64) -> Realm<'a> {
     Realm::new(
-        "save:tunnels".to_string().try_into().unwrap(),
+        "test:save:tunnels".to_string().try_into().unwrap(),
         catalog,
         template,
         Generator::new(seed),
@@ -21,8 +21,8 @@ fn world<'a>(catalog: &'a Catalog, template: &str, seed: u64) -> Realm<'a> {
 #[test]
 fn sealed_boundaries_open_vaults_and_lava_falls_agree_with_point_queries() {
     let catalog = catalog();
-    let w = world(&catalog, "craftverse:standard", 2027);
-    let d = w.get("craftverse:below").unwrap();
+    let w = world(&catalog, "craftverse:template:standard", 2027);
+    let d = w.get("craftverse:world:nether").unwrap();
     let [min, end] = d.definition().bounds;
     assert_eq!([min, end], [-512, 1536]);
     assert_eq!(d.definition().lava_level, Some(0));
@@ -87,10 +87,10 @@ fn sealed_boundaries_open_vaults_and_lava_falls_agree_with_point_queries() {
 fn cavern_recipes_scale_and_translate_without_official_content() {
     let mut pack = json!({
         "version":1,
-        "dimensions":[{"id":"reef:deep","algorithm":"Cavern","bounds":[-100,384],"lava_level":0}],
-        "biomes":[{"id":"reef:rock","habitat":"Cavern","weight":1,"targets":["reef:deep"]}],
-        "templates":[{"id":"reef:world","start":"reef:trench","instances":[
-            {"id":"reef:trench","dimension":"reef:deep","salt":8}
+        "dimensions":[{"id":"reef:dimension:deep","algorithm":"Cavern","bounds":[-100,384],"lava_level":0}],
+        "biomes":[{"id":"reef:biome:rock","habitat":"Cavern","weight":1,"targets":["reef:dimension:deep"]}],
+        "templates":[{"id":"reef:template:world","start":"reef:world:trench","instances":[
+            {"id":"reef:world:trench","dimension":"reef:dimension:deep","salt":8}
         ]}]
     });
     let load = |pack: &serde_json::Value| Catalog::freeze([("reef", pack.to_string().as_str())]);
@@ -100,8 +100,8 @@ fn cavern_recipes_scale_and_translate_without_official_content() {
     params["lava_level"] = json!(200);
     params["vaults"] = json!({"scale":96,"tiers":1,"crust":5});
     let shifted = load(&pack).unwrap();
-    let a = world(&defaults, "reef:world", 73);
-    let b = world(&shifted, "reef:world", 73);
+    let a = world(&defaults, "reef:template:world", 73);
+    let b = world(&shifted, "reef:template:world", 73);
     let records = |w: &Realm<'_>, offset: i64| {
         (0..128)
             .flat_map(|i| {
@@ -115,11 +115,11 @@ fn cavern_recipes_scale_and_translate_without_official_content() {
     assert_eq!(records(&a, 0), records(&b, 200));
     pack["dimensions"][0]["vaults"] = json!({"scale":64,"tiers":8,"crust":16});
     let tight = load(&pack).unwrap();
-    let c = world(&tight, "reef:world", 73);
+    let c = world(&tight, "reef:template:world", 73);
     assert_ne!(records(&a, 0), records(&c, 200));
     assert_ne!(
         records(&a, 0),
-        records(&world(&defaults, "reef:world", 74), 0)
+        records(&world(&defaults, "reef:template:world", 74), 0)
     );
     for (key, value) in [
         ("scale", 63),

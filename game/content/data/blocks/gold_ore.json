@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:gold_ore",
+  "id": "craftverse:block:gold_ore",
   "name": "金矿石",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_lantern",
+  "id": "craftverse:block:copper_lantern",
   "name": "铜灯笼",
   "definition": {
     "model": "cube",

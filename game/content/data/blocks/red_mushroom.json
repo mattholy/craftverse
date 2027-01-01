@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_mushroom",
+  "id": "craftverse:block:red_mushroom",
   "name": "红色蘑菇",
   "definition": {
     "model": "cross",

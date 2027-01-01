@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dirt_path",
+  "id": "craftverse:block:dirt_path",
   "name": "土径",
   "definition": {
     "model": "elements",

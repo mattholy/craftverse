@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jigsaw",
+  "id": "craftverse:block:jigsaw",
   "name": "拼图方块",
   "definition": {
     "model": "cube",

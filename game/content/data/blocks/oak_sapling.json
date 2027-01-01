@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_sapling",
+  "id": "craftverse:block:oak_sapling",
   "name": "橡树树苗",
   "definition": {
     "model": "cross",

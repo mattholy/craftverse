@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:infested_deepslate",
+  "id": "craftverse:block:infested_deepslate",
   "name": "虫蚀深板岩",
   "definition": {
     "model": "cube",

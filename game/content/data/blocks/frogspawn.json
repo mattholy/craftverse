@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:frogspawn",
+  "id": "craftverse:block:frogspawn",
   "name": "青蛙卵",
   "definition": {
     "model": "elements",

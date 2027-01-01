@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:prismarine_wall",
+  "id": "craftverse:block:prismarine_wall",
   "name": "海晶石墙",
   "definition": {
     "model": "wall",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smithing_table",
+  "id": "craftverse:block:smithing_table",
   "name": "锻造台",
   "definition": {
     "model": "cube",

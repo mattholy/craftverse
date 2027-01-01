@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tuff_stairs",
+  "id": "craftverse:block:tuff_stairs",
   "name": "凝灰岩楼梯",
   "definition": {
     "model": "stairs",

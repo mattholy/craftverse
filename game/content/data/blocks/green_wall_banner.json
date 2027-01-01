@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:green_wall_banner",
+  "id": "craftverse:block:green_wall_banner",
   "name": "墙上的绿色旗帜",
   "definition": {
     "model": "elements",

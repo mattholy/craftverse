@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sulfur_brick_wall",
+  "id": "craftverse:block:sulfur_brick_wall",
   "name": "硫黄砖墙",
   "definition": {
     "model": "wall",

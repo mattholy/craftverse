@@ -6,8 +6,8 @@ type OldEdit = ([i64; 3], Option<(String, BlockState)>);
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn legacy_recipe(&self) -> Option<String> {
-        (self.game.template.as_str() == "craftverse:standard"
-            && self.instance.as_str() == "craftverse:home"
+        (self.game.template.as_str() == "craftverse:template:standard"
+            && self.instance.as_str() == "craftverse:world:overworld"
             && self.lock.packages.len() == 1)
             .then(|| self.generator.manifest().unwrap())
     }
@@ -36,7 +36,7 @@ impl Play {
                     return None;
                 }
                 let state = StateRef {
-                    id: format!("craftverse:{name}").try_into().ok()?,
+                    id: StableId::new("craftverse", "block", &name).ok()?,
                     properties: BTreeMap::from([(
                         "facing".into(),
                         serde_json::to_value(old.facing).ok()?.as_str()?.into(),

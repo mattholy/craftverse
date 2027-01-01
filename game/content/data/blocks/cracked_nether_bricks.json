@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cracked_nether_bricks",
+  "id": "craftverse:block:cracked_nether_bricks",
   "name": "裂纹下界砖块",
   "definition": {
     "model": "cube",

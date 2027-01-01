@@ -24,7 +24,7 @@ pub(super) struct Member {
     spent: Option<u32>,
     baseline: Baseline,
     drive: Drive,
-    slots: Value,
+    slots: [Option<StableId>; 9],
     selected: u8,
     pub(super) session: String,
 }
@@ -139,7 +139,7 @@ impl Play {
                 spent: None,
                 baseline: Baseline::default(),
                 drive: Drive::default(),
-                slots: json!(vec![Value::Null; 9]),
+                slots: Default::default(),
                 selected: 0,
                 session: session.into(),
             },
@@ -150,9 +150,14 @@ impl Play {
                     let v = serde_json::from_str::<Value>(saved).ok()?;
                     m.yaw = v["yaw"].as_f64()? as f32;
                     m.pitch = v["pitch"].as_f64()? as f32;
-                    m.slots = v["slots"].clone();
+                    m.slots = serde_json::from_value(v["slots"].clone()).ok()?;
                     m.selected = v["selected"].as_u64()?.try_into().ok()?;
-                    (m.yaw.is_finite()
+                    (usize::from(m.selected) < m.slots.len()
+                        && m.slots
+                            .iter()
+                            .flatten()
+                            .all(|slot| p.materials.build.iter().any(|(item, _)| slot == item))
+                        && m.yaw.is_finite()
                         && m.pitch.is_finite()
                         && p.restore_player(v["body"].as_str()?)
                         && p.restore_items(
@@ -700,7 +705,7 @@ fn authorized_surface() {
     assert!(p.mask_materials(material.as_str()));
     assert_eq!(p.exposed(None)[&hit.0], 0x777777);
     assert_eq!(p.exposed(Some(hit))[&hit.0], before[&hit.0]);
-    assert!(!p.mask_materials("bad:absent"));
+    assert!(!p.mask_materials("bad:block:absent"));
     assert!(!p.skyline().is_empty());
     let buried = [hit.0[0], hit.0[1] - 10, hit.0[2]];
     assert!(!before.contains_key(&buried));
@@ -746,7 +751,10 @@ fn concurrent_travel() {
     let a = "player/anna";
     let b = "player/ben";
     let home = p.instance();
-    for (key, id, dest) in [(a, "1", "craftverse:below"), (b, "2", "craftverse:beyond")] {
+    for (key, id, dest) in [
+        (a, "1", "craftverse:world:nether"),
+        (b, "2", "craftverse:world:end"),
+    ] {
         assert!(p.admit("test", key, id, "", true));
         let travel = json!({"n":1,"tick":0,"scope":home,"action":{"game":{"travel":dest}}});
         assert_eq!(p.order(key, id, &travel.to_string()), "ok");
@@ -755,7 +763,10 @@ fn concurrent_travel() {
     for _ in 0..3 {
         p.party_tick(false);
     }
-    for (key, id, dest) in [(a, "1", "craftverse:below"), (b, "2", "craftverse:beyond")] {
+    for (key, id, dest) in [
+        (a, "1", "craftverse:world:nether"),
+        (b, "2", "craftverse:world:end"),
+    ] {
         let pose = serde_json::from_str::<Value>(&p.pose_for(key, id, 0.).unwrap()).unwrap();
         assert_eq!(pose["scope"], dest);
         assert_eq!(pose["peers"], json!([]));
@@ -790,4 +801,28 @@ fn input_window_rejects_future_and_recovers() {
     p.clock = 14;
     assert!(!p.drive(key, "1", &drive(100, 0)));
     assert!(p.drive(key, "1", &drive(101, 14)));
+}
+
+#[test]
+fn member_slots_restore_only_placeable_items() {
+    let mut p = Play::new(42, true);
+    let key = "player/builder";
+    assert!(p.admit("room", key, "1", "", true));
+    let records: Value = serde_json::from_str(&p.party_records()).unwrap();
+    let mut saved: Value = serde_json::from_str(records[key].as_str().unwrap()).unwrap();
+    let mut q = Play::new(42, true);
+    for id in [
+        "craftverse:block:stone",
+        "craftverse:stone",
+        "craftverse:item:missing",
+    ] {
+        saved["slots"][0] = json!(id);
+        assert!(!q.admit("room", key, "2", &saved.to_string(), true));
+    }
+    saved["slots"][0] = json!("craftverse:item:stone");
+    assert!(q.admit("room", key, "2", &saved.to_string(), true));
+    assert_eq!(
+        q.party[key].slots[0].as_ref().unwrap().as_str(),
+        "craftverse:item:stone"
+    );
 }

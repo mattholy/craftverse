@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_wood",
+  "id": "craftverse:block:poplar_wood",
   "name": "杨木",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_stairs",
+  "id": "craftverse:block:warped_stairs",
   "name": "诡异木楼梯",
   "definition": {
     "model": "stairs",

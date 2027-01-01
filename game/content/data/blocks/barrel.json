@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:barrel",
+  "id": "craftverse:block:barrel",
   "name": "木桶",
   "definition": {
     "model": "cube",

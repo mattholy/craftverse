@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spawner",
+  "id": "craftverse:block:spawner",
   "name": "刷怪笼",
   "definition": {
     "model": "cube",

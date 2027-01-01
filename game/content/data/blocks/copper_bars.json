@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_bars",
+  "id": "craftverse:block:copper_bars",
   "name": "铜栏杆",
   "definition": {
     "model": "pane",

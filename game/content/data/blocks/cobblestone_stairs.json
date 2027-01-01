@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobblestone_stairs",
+  "id": "craftverse:block:cobblestone_stairs",
   "name": "圆石楼梯",
   "definition": {
     "model": "stairs",

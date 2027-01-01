@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sponge",
+  "id": "craftverse:block:sponge",
   "name": "海绵",
   "definition": {
     "model": "cube",

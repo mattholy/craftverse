@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:flowering_azalea_leaves",
+  "id": "craftverse:block:flowering_azalea_leaves",
   "name": "盛开的杜鹃树叶",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:gray_stained_glass_pane",
+  "id": "craftverse:block:gray_stained_glass_pane",
   "name": "灰色染色玻璃板",
   "definition": {
     "model": "pane",

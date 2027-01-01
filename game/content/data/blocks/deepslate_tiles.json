@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_tiles",
+  "id": "craftverse:block:deepslate_tiles",
   "name": "深板岩瓦",
   "definition": {
     "model": "cube",

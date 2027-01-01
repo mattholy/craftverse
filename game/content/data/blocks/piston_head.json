@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:piston_head",
+  "id": "craftverse:block:piston_head",
   "name": "活塞头",
   "definition": {
     "model": "cube",

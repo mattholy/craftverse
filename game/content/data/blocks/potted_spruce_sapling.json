@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_spruce_sapling",
+  "id": "craftverse:block:potted_spruce_sapling",
   "name": "云杉树苗盆栽",
   "definition": {
     "model": "elements",

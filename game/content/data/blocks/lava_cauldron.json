@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lava_cauldron",
+  "id": "craftverse:block:lava_cauldron",
   "name": "装有熔岩的炼药锅",
   "definition": {
     "model": "elements",

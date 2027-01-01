@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:glass",
+  "id": "craftverse:block:glass",
   "name": "玻璃",
   "definition": {
     "model": "cube",

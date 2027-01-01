@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:repeater",
+  "id": "craftverse:block:repeater",
   "name": "红石中继器",
   "definition": {
     "model": "elements",

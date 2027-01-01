@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lime_concrete_stairs",
+  "id": "craftverse:block:lime_concrete_stairs",
   "name": "黄绿色混凝土楼梯",
   "definition": {
     "model": "stairs",

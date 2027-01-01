@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:muddy_mangrove_roots",
+  "id": "craftverse:block:muddy_mangrove_roots",
   "name": "沾泥的红树根",
   "definition": {
     "model": "cube",

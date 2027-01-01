@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chiseled_stone_bricks",
+  "id": "craftverse:block:chiseled_stone_bricks",
   "name": "雕纹石砖",
   "definition": {
     "model": "cube",

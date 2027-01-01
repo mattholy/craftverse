@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:basalt",
+  "id": "craftverse:block:basalt",
   "name": "玄武岩",
   "definition": {
     "model": "cube",

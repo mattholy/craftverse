@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_button",
+  "id": "craftverse:block:oak_button",
   "name": "橡木按钮",
   "definition": {
     "model": "elements",

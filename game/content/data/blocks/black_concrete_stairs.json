@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:black_concrete_stairs",
+  "id": "craftverse:block:black_concrete_stairs",
   "name": "黑色混凝土楼梯",
   "definition": {
     "model": "stairs",

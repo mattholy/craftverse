@@ -725,12 +725,12 @@ mod tests {
     #[test]
     fn book_fills_from_grid_and_split_stacks_without_creating_missing_materials() {
         let mut p = Play::new(42, false);
-        let cmd = r#"{"recipe":"craftverse:crafting_table"}"#;
+        let cmd = r#"{"recipe":"craftverse:recipe:crafting_table"}"#;
         p.items.backpack = vec![stack("oak_planks", 1), stack("crimson_planks", 1)];
         p.items.workshop.grid[3] = stack("crimson_planks", 1);
         let before = p.items();
         assert!(!p.inventory_action(cmd));
-        assert!(!p.inventory_action(r#"{"recipe":"missing:table"}"#));
+        assert!(!p.inventory_action(r#"{"recipe":"missing:recipe:table"}"#));
         assert_eq!(p.items(), before);
         p.items.backpack.push(stack("crimson_planks", 1));
         assert!(p.inventory_action(cmd));
@@ -774,20 +774,20 @@ mod tests {
         let pack = ecology::tests::selection();
         let mut p = Play::open(42, false, &pack.to_string()).unwrap();
         p.items.backpack = serde_json::from_str(
-            r#"[{"item":"shoal:salt","count":1},{"item":"shoal:salt","count":2}]"#,
+            r#"[{"item":"shoal:item:salt","count":1},{"item":"shoal:item:salt","count":2}]"#,
         )
         .unwrap();
         let epoch = p.epoch();
         let book: serde_json::Value =
             serde_json::from_str(&p.command(epoch, r#""recipe_book""#)).unwrap();
-        assert_eq!(book[0]["id"], "shoal:pack");
+        assert_eq!(book[0]["id"], "shoal:recipe:pack");
         assert_eq!(book[0]["available"], true);
-        let recipe = r#"{"recipe":"shoal:pack"}"#;
+        let recipe = r#"{"recipe":"shoal:recipe:pack"}"#;
         assert_eq!(p.command(0, recipe), "stale");
         assert_eq!(p.command(epoch, recipe), "ok");
         assert_eq!(p.command(epoch, r#""craft""#), "ok");
         let after = p.items();
-        assert!(after.contains("shoal:salt_brick") && after.contains("shoal:wrap"));
+        assert!(after.contains("shoal:item:salt_brick") && after.contains("shoal:item:wrap"));
         assert_eq!(p.command(epoch, recipe), "rejected");
         assert_eq!(p.items(), after);
     }
@@ -850,7 +850,7 @@ mod tests {
         assert_eq!(q.items.workshop.cursor, stack("stone", 3));
         let fill =
             r#"{"spread":{"slots":[["backpack",9],["backpack",10]],"right":false,"fill":true}}"#;
-        let palette = r#"{"palette":"craftverse:stone"}"#;
+        let palette = r#"{"palette":"craftverse:item:stone"}"#;
         let state = q.items();
         assert!(!q.inventory_action(fill));
         assert!(!q.inventory_action(palette));
@@ -859,7 +859,7 @@ mod tests {
         assert!(p.inventory_action(fill));
         assert_eq!(p.items.backpack[9], stack("spruce_log", 1));
         assert_eq!(p.items.backpack[10], p.items.workshop.cursor);
-        assert!(!p.inventory_action(r#"{"palette":"missing:item"}"#));
+        assert!(!p.inventory_action(r#"{"palette":"missing:item:item"}"#));
     }
     #[test]
     fn inventory_without_personal_storage_rejects_hidden_transfers() {
@@ -905,7 +905,7 @@ mod tests {
     }
     fn stack(name: &str, n: u16) -> Slot {
         Some(Stack {
-            item: format!("craftverse:{name}").try_into().unwrap(),
+            item: format!("craftverse:item:{name}").try_into().unwrap(),
             count: n.try_into().unwrap(),
             durability: None,
         })
@@ -1010,8 +1010,8 @@ mod tests {
         assert!(!next.rules.processor().step(&mut next.items.workshop.kiln));
         for invalid in [
             saved.replace("\"elapsed\":179", "\"elapsed\":180"),
-            saved.replace("craftverse:brick", "craftverse:soil"),
-            saved.replace("craftverse:plank", "craftverse:rock"),
+            saved.replace("craftverse:item:brick", "craftverse:item:soil"),
+            saved.replace("craftverse:item:plank", "craftverse:item:rock"),
         ] {
             assert!(!next.restore_items(&invalid));
         }
@@ -1042,7 +1042,7 @@ mod tests {
                 }]
             });
             let p = Play::open(42, false, &selection.to_string()).unwrap();
-            assert_eq!(p.instance(), "coast:inlet");
+            assert_eq!(p.instance(), "coast:world:inlet");
             assert!(p.landmarks(ChunkPos(p.home.0 + 3, p.home.1)).is_empty());
             p
         };
@@ -1071,9 +1071,12 @@ mod tests {
         );
         assert!(q.inventory_action(r#""craft""#));
         let bag = &q.items.backpack;
-        assert_eq!(bag[1].as_ref().unwrap().item.as_str(), "coast:salt_brick");
+        assert_eq!(
+            bag[1].as_ref().unwrap().item.as_str(),
+            "coast:item:salt_brick"
+        );
         assert_eq!(bag[1].as_ref().unwrap().count.get(), 2);
-        assert_eq!(bag[0].as_ref().unwrap().item.as_str(), "coast:wrap");
+        assert_eq!(bag[0].as_ref().unwrap().item.as_str(), "coast:item:wrap");
         let mut default = Play::new(42, false);
         assert!(!default.restore_items(&q.items()));
     }

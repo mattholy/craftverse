@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:note_block",
+  "id": "craftverse:block:note_block",
   "name": "音符盒",
   "definition": {
     "model": "cube",

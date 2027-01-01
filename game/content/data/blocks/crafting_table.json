@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:crafting_table",
+  "id": "craftverse:block:crafting_table",
   "name": "工作台",
   "definition": {
     "model": "cube",

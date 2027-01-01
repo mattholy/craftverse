@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_sign",
+  "id": "craftverse:block:birch_sign",
   "name": "白桦木告示牌",
   "definition": {
     "model": "elements",

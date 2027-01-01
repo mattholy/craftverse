@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_log",
+  "id": "craftverse:block:spruce_log",
   "name": "云杉原木",
   "definition": {
     "model": "cube",

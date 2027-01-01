@@ -6,12 +6,19 @@ use std::num::NonZeroU16;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stack {
+    #[serde(deserialize_with = "item_id")]
     pub item: StableId,
     pub count: NonZeroU16,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub durability: Option<u16>,
 }
 pub type Slot = Option<Stack>;
+
+fn item_id<'de, D: serde::Deserializer<'de>>(input: D) -> Result<StableId, D::Error> {
+    StableId::deserialize(input)?
+        .require("item")
+        .map_err(serde::de::Error::custom)
+}
 
 impl Stack {
     pub fn matches(&self, other: &Self) -> bool {
@@ -97,7 +104,7 @@ mod tests {
     use super::*;
     fn stack(n: u16, durability: Option<u16>) -> Slot {
         Some(Stack {
-            item: "test:tool".to_owned().try_into().unwrap(),
+            item: "test:item:tool".to_owned().try_into().unwrap(),
             count: n.try_into().unwrap(),
             durability,
         })
@@ -125,6 +132,17 @@ mod tests {
     }
 
     #[test]
+    fn stacks_do_not_accept_block_or_untyped_ids() {
+        for wrong in ["test:block:tool", "test:tool", "test:entity:tool"] {
+            let stack = serde_json::json!({"item":wrong, "count":1});
+            assert!(serde_json::from_value::<Stack>(stack).is_err());
+        }
+        let actual =
+            serde_json::from_str::<Stack>(r#"{"item":"test:item:tool","count":1}"#).unwrap();
+        assert_eq!(Some(actual), stack(1, None));
+    }
+
+    #[test]
     fn durability_is_part_of_stack_identity() {
         let mut tool = stack(1, Some(42));
         let mut other = stack(1, Some(41));
@@ -136,7 +154,7 @@ mod tests {
         assert_eq!(tool, None);
         assert_eq!(take(&mut other, 2), None);
         assert_eq!(other, stack(1, Some(41)));
-        assert!(serde_json::from_str::<Stack>(r#"{"item":"a:b","count":0}"#).is_err());
+        assert!(serde_json::from_str::<Stack>(r#"{"item":"a:item:b","count":0}"#).is_err());
     }
 
     #[test]

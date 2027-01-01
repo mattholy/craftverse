@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_planks",
+  "id": "craftverse:block:bamboo_planks",
   "name": "竹板",
   "definition": {
     "model": "cube",

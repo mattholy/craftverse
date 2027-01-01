@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:crimson_fence",
+  "id": "craftverse:block:crimson_fence",
   "name": "绯红木栅栏",
   "definition": {
     "model": "fence",

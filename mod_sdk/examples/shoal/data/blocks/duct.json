@@ -1,5 +1,5 @@
 {
-  "id": "shoal:duct",
+  "id": "shoal:block:duct",
   "name": "漏斗",
   "definition": {
     "model": "cube",

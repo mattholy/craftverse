@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:packed_mud",
+  "id": "craftverse:block:packed_mud",
   "name": "泥坯",
   "definition": {
     "model": "cube",

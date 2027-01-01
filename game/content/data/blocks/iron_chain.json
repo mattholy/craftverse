@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:iron_chain",
+  "id": "craftverse:block:iron_chain",
   "name": "铁链",
   "definition": {
     "model": "elements",

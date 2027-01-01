@@ -25,7 +25,7 @@ for (const path of globSync('game/client/src/**/*.{vue,ts}')) {
   assert.doesNotMatch(code, retired, path)
   // The two seed probes are laboratory fixtures. Only the old hotbar decoder maps old names.
   if (path.endsWith('TerrainLab.vue') || path.endsWith('streaming/horizon.ts')) continue
-  assert.doesNotMatch(code.replace("].map((id) => 'craftverse:' + id)", ']'), privileged, path)
+  assert.doesNotMatch(code.replace("].map((id) => 'craftverse:item:' + id)", ']'), privileged, path)
 }
 assert.doesNotMatch(source('TODO.md'), retired)
 for (const target of ['wasm32-unknown-unknown', undefined]) {

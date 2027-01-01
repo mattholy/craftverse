@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:diorite_wall",
+  "id": "craftverse:block:diorite_wall",
   "name": "闪长岩墙",
   "definition": {
     "model": "wall",

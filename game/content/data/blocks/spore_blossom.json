@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spore_blossom",
+  "id": "craftverse:block:spore_blossom",
   "name": "孢子花",
   "definition": {
     "model": "cross",

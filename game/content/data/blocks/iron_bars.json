@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:iron_bars",
+  "id": "craftverse:block:iron_bars",
   "name": "铁栏杆",
   "definition": {
     "model": "pane",

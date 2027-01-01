@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_portal",
+  "id": "craftverse:block:nether_portal",
   "name": "下界传送门",
   "definition": {
     "model": "elements",

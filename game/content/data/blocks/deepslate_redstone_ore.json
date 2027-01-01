@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_redstone_ore",
+  "id": "craftverse:block:deepslate_redstone_ore",
   "name": "深层红石矿石",
   "definition": {
     "model": "cube",

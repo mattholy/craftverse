@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_nether_brick_slab",
+  "id": "craftverse:block:red_nether_brick_slab",
   "name": "红色下界砖台阶",
   "definition": {
     "model": "slab",

@@ -47,8 +47,8 @@ use craftverse_engine::{
 fn key(x: i64, layer: Layer) -> Key {
     Key {
         scope: Scope {
-            world: "test:save".to_string().try_into().unwrap(),
-            instance: "test:home".to_string().try_into().unwrap(),
+            world: "test:save:save".to_string().try_into().unwrap(),
+            instance: "test:world:home".to_string().try_into().unwrap(),
         },
         pos: ChunkPos(x, 0),
         layer,
@@ -218,13 +218,13 @@ fn shared_interest_survives_only_until_the_last_listener_leaves() {
         },
         2,
     );
-    s.update(1, Some(window("test:a"))).unwrap();
-    s.update(2, Some(window("test:b"))).unwrap();
-    s.update(3, Some(window("test:a"))).unwrap();
+    s.update(1, Some(window("test:world:a"))).unwrap();
+    s.update(2, Some(window("test:world:b"))).unwrap();
+    s.update(3, Some(window("test:world:a"))).unwrap();
     assert_eq!(s.active().len(), 2);
     assert_eq!(s.deferred(), 4);
     assert_eq!(
-        s.update(1, Some(window("test:c"))),
+        s.update(1, Some(window("test:world:c"))),
         Err(Capacity::Simulation)
     );
     let mut keys = Vec::new();
@@ -236,8 +236,14 @@ fn shared_interest_survives_only_until_the_last_listener_leaves() {
     s.update(1, None).unwrap();
     for k in &keys {
         assert!(s.get(1, k).is_none());
-        assert_eq!(s.get(3, k).is_some(), k.scope.instance.as_str() == "test:a");
-        assert_eq!(s.get(2, k).is_some(), k.scope.instance.as_str() == "test:b");
+        assert_eq!(
+            s.get(3, k).is_some(),
+            k.scope.instance.as_str() == "test:world:a"
+        );
+        assert_eq!(
+            s.get(2, k).is_some(),
+            k.scope.instance.as_str() == "test:world:b"
+        );
     }
     assert_eq!(s.stats().ready, 6);
     s.update(2, None).unwrap();
@@ -257,10 +263,10 @@ fn repeated_transfers_reject_all_three_stale_payload_types() {
         2,
     );
     for n in 0..64 {
-        s.update(1, Some(window("test:a"))).unwrap();
+        s.update(1, Some(window("test:world:a"))).unwrap();
         let old: Vec<_> = (0..3).map(|_| s.dispatch().unwrap()).collect();
-        s.update(1, Some(window("test:b"))).unwrap();
-        s.update(1, Some(window("test:a"))).unwrap();
+        s.update(1, Some(window("test:world:b"))).unwrap();
+        s.update(1, Some(window("test:world:a"))).unwrap();
         for _ in 0..3 {
             let t = s.dispatch().unwrap();
             assert!(s.finish(t, Box::new([n])));
@@ -288,9 +294,9 @@ fn edits_and_worker_failure_refresh_only_the_changed_dimension() {
         },
         2,
     );
-    let scope = window("test:a").scope().clone();
-    s.update(1, Some(window("test:a"))).unwrap();
-    s.update(2, Some(window("test:b"))).unwrap();
+    let scope = window("test:world:a").scope().clone();
+    s.update(1, Some(window("test:world:a"))).unwrap();
+    s.update(2, Some(window("test:world:b"))).unwrap();
     let mut old = vec![];
     while let Some(t) = s.dispatch() {
         if t.key().scope == scope {
@@ -356,7 +362,7 @@ fn a_tiny_queue_preserves_far_demand_when_a_second_player_moves() {
             heading: [1, 0],
         }
         .window(
-            window("test:b").scope().clone(),
+            window("test:world:b").scope().clone(),
             0,
             Radii {
                 simulation: None,
@@ -481,7 +487,7 @@ fn abandoned_and_failed_jobs_stop_until_explicit_retry_or_new_input() {
         streaming::LoadFailure,
         world::{Commit, Revision},
     };
-    let win = window("test:a");
+    let win = window("test:world:a");
     let mut s = Subscriptions::new(Budget::default(), 1);
     let scope = win.scope().clone();
     s.update(0, Some(win)).unwrap();
@@ -501,7 +507,7 @@ fn abandoned_and_failed_jobs_stop_until_explicit_retry_or_new_input() {
     assert_eq!(retries, 2);
     assert_eq!(s.failures()[&k], LoadFailure::AttemptsExhausted);
     assert_eq!(s.stats().ready, 2);
-    s.update(0, Some(window("test:a"))).unwrap();
+    s.update(0, Some(window("test:world:a"))).unwrap();
     assert!(s.dispatch().is_none());
     assert!(s.retry(&k));
     assert!(!s.retry(&k));
@@ -585,8 +591,8 @@ fn mesh_budget_covers_a_fully_unmerged_translucent_section() {
     };
     let ids = Registry::default()
         .palette(&[
-            "test:a".to_string().try_into().unwrap(),
-            "test:b".to_string().try_into().unwrap(),
+            "test:block:a".to_string().try_into().unwrap(),
+            "test:block:b".to_string().try_into().unwrap(),
         ])
         .unwrap()
         .1;

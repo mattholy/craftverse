@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:yellow_glazed_terracotta",
+  "id": "craftverse:block:yellow_glazed_terracotta",
   "name": "黄色带釉陶瓦",
   "definition": {
     "model": "cube",

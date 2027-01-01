@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:campfire",
+  "id": "craftverse:block:campfire",
   "name": "营火",
   "definition": {
     "model": "elements",

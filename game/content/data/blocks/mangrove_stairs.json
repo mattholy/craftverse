@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_stairs",
+  "id": "craftverse:block:mangrove_stairs",
   "name": "红树木楼梯",
   "definition": {
     "model": "stairs",

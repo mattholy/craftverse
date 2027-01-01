@@ -21,14 +21,30 @@
 | 实验性 Mod ABI 1 | 钟示例覆盖受限信号、调度与私有状态接口。 | 不能修改任意方块或运行浏览器脚本。浏览器引擎 ABI 与 Mod ABI 分别升级。 |
 | 世界、物品与工坊 | 引擎已有世界配方注册测试，游戏可使用物品栏与合成格。 | 还没有可供作者完整替换玩法的安装入口。物品、标签、配方、初始物资与设备见[工坊数据草案](workshop.md)。地表分层与有界地标见[根包声明](game.md)。 |
 
+### 内容 ID
+
+[内容 ID 的通用 Schema](schemas/content-id.schema.json) 校验包名、类型和本地名。各字段还须校验预期类型、依赖和目标是否存在。包名沿用清单的 id。依赖表仍用包名。内容引用必须包含两枚半角冒号，类型须与所在字段一致。普通加载入口拒绝旧两段名、未知类型和多余字段。
+
+| 类型 | 示例和用途 |
+| --- | --- |
+| world | `craftverse:world:overworld`、`craftverse:world:nether`、`craftverse:world:end`，用于旅行、区块和状态隔离。扩展包能声明 [aerie:world:reef](examples/aerie/data/worldgen.json)。 |
+| item | `craftverse:item:stone`，用于物品栏、配方和掉落。 |
+| block | `craftverse:block:stone`，用于方块状态、材质、世界编辑和物品 places。 |
+| entity | `craftverse:entity:grazer`，标识实体种类。个体仍由宿主分配运行时编号。 |
+| structure | 自然生成的建筑或其它结构。默认世界尚未启用建筑生成。 |
+| structure_segment | 预留给由方块和实体组成的结构组件。尚无组件加载接口。 |
+| particle | 预留给粒子定义。当前没有粒子渲染接口。 |
+
+已有配方类型包括 `dimension`、`template`、`biome`、`vegetation`、`resource`。工坊和生存采用 `tag`、`recipe`、`station`、`process`、`start`、`tool_kind`、`loot_table`、`attribute`、`effect`。客户端和设置使用 `panel`、`action`、`sound`、`hint`、`setting`。宿主使用 `save` 区分存档范围，同一世界 ID 可以出现在不同存档中。未来的世界渲染配置以完整 `world` ID 为绑定目标，当前不接受额外渲染字段。
+
 ### 组合与引用规则
 
 下列规则用于统一加载和后续迁移。制作包时只写现有 Schema 接受的字段。不要把世界配置、锁文件或宿主授权写进清单。
 
 1. **选择包。** 根包是世界配置主动选用的普通包。默认游戏选择 `craftverse`，独立玩法可完全不选它。清单 1 的 `dependencies` 全部必需，`*` 表示任意兼容版本。当前没有可选依赖字段。可选联动应拆成单独的包，由用户选择是否启用，联动包明确依赖双方。
-2. **标识内容。** 以内容类别和完整 `包ID:本地名` 引用。两段都以小写英文字母开头，后续允许小写英文字母、数字和下划线。显示名可翻译，不能用来查找内容。同名异包可以并存。同名方块和物品属于不同类别，放置关系须显式声明。运行时编号不得跨世界或直接充当存档 ID。
-3. **解析引用。** 依赖先于使用者。若配方引用 `craftverse:spruce_log`，声明 `"dependencies": {"craftverse": "=0.1.0"}` 并检查该版本是否提供对应类别的定义。不得依赖恰好已加载的其他包。循环依赖、互斥版本、同包同版本的歧义来源、同类重复定义、跨命名空间冒写和失效引用均拒绝，失败不替换原世界目录。
-4. **选择模板。** 世界选择完整模板 ID，模板指定起始实例，实例引用维度类型。官方标准模板为 `craftverse:standard`，从 `craftverse:home` 进入 `craftverse:surface`。新世界缺少模板、起始实例或维度时停止创建，不能自动补回官方包。旧世界保持原有依赖。
+2. **标识内容。** 以完整 `<package>:<type>:<name>` 引用。三段都以小写英文字母开头，后续允许小写英文字母、数字和下划线。显示名可翻译，不能用来查找内容。同名异包可以并存。同名方块和物品属于不同类别，放置关系须显式声明。运行时编号不得跨世界或直接充当存档 ID。
+3. **解析引用。** 依赖先于使用者。若配方引用 `craftverse:item:spruce_log`，声明 `"dependencies": {"craftverse": "=0.1.0"}` 并检查该版本是否提供对应类别的定义。不得依赖恰好已加载的其他包。循环依赖、互斥版本、同包同版本的歧义来源、同类重复定义、跨命名空间冒写和失效引用均拒绝，失败不替换原世界目录。
+4. **选择模板。** 世界选择完整模板 ID，模板指定起始实例，实例引用维度类型。官方标准模板为 `craftverse:template:standard`，从 `craftverse:world:overworld` 进入 `craftverse:dimension:surface`。新世界缺少模板、起始实例或维度时停止创建，不能自动补回官方包。旧世界保持原有依赖。
 5. **限制覆盖。** 普通 Mod 不能靠加载顺序重定义他包玩法。资源包只替换已有资源，按优先级从低到高应用，停用后恢复下层。整合包只能组合依赖和覆盖允许的同类型配置。UI 替换须单独获准。安装、启用和授予脚本能力是三个独立决定。
 6. **执行操作。** 客户端只提交意图。世界宿主负责身份、角色权限、距离、槽位、材料及输出空间检查。无效请求不扣料、不发奖。内置来源、包名、面板 ID 和包排序都不能授予权限。
 7. **重开世界。** 分别记录包版本、内容摘要、来源、引擎版本、生成器版本和保存格式。定义的状态与稳定 ID 一起恢复。缺少必要包、摘要不符、状态未知或生成器不兼容时保护原档，补齐依赖或显式迁移后再恢复写入。授权不随存档转移。
@@ -48,7 +64,7 @@
 
 在包含本目录的工作区打开 Codex。也可以把本目录单独交给其他编程助手，指定 [AGENTS.md](AGENTS.md) 为入口。下面的任务可以直接使用。
 
-> 阅读 SDK 的 AGENTS.md 和 README.md。以 examples/wind-brick 为模板，在 SDK 根目录下新建 my-mod/，包 ID 用 coast，显示名为海岸工坊，添加一个名为海盐砖的方块 coast:salt_brick。保留原示例，在新目录上运行文档中的静态检查，报告生成的文件和结果。
+> 阅读 SDK 的 AGENTS.md 和 README.md。以 examples/wind-brick 为模板，在 SDK 根目录下新建 my-mod/，包 ID 用 coast，显示名为海岸工坊，添加一个名为海盐砖的方块 coast:block:salt_brick。保留原示例，在新目录上运行文档中的静态检查，报告生成的文件和结果。
 
 ## 手动制作
 
@@ -57,9 +73,9 @@
 | 文件 | 示例 | 修改规则 |
 | --- | --- | --- |
 | [manifest.json](examples/wind-brick/manifest.json) | `workshop` | 设置包 ID、显示名和版本，保留格式版本与类型。见[清单 Schema](schemas/manifest.schema.json) |
-| [data/blocks/wind_brick.json](examples/wind-brick/data/blocks/wind_brick.json) | `workshop:wind_brick` | 冒号前与包 ID 一致，冒号后与文件名去掉 .json 后一致。见[方块 Schema](schemas/block.schema.json) |
+| [data/blocks/wind_brick.json](examples/wind-brick/data/blocks/wind_brick.json) | `workshop:block:wind_brick` | 第一段与包 ID 一致，中间段为 block，末段与文件名去掉 .json 后一致。见[方块 Schema](schemas/block.schema.json) |
 
-例如 `coast:salt_brick` 对应 `data/blocks/salt_brick.json`。这个最小示例只定义方块身份和名称。它不包含纹理、发光或信号逻辑。
+例如 `coast:block:salt_brick` 对应 `data/blocks/salt_brick.json`。这个最小示例只定义方块身份和名称。它不包含纹理、发光或信号逻辑。
 
 ## 方块定义与静态检查
 
@@ -146,7 +162,7 @@ cp -R examples/trail my-ui
 | `slots` | `bind`、`columns` | 按原顺序排列获准访问的物品格，每行 1 至 9 格，交易仍由游戏处理 |
 | `button` | `label`、`action` | 请求宿主执行本包在该区域获准的操作，点击时再次检查可用性 |
 
-同一面板不能重复绑定同组格子。默认追加面板。只有宿主另行允许时，`inventory` 面板可以用 `"replace": "craftverse:backpack"` 替换背包布局，且必须保留一组背包格。一个目标同时只接受一个替换，冲突时拒绝后来的整份定义。停用后恢复原布局，物品仍归当前角色。
+同一面板不能重复绑定同组格子。默认追加面板。只有宿主另行允许时，`inventory` 面板可以用 `"replace": "craftverse:panel:backpack"` 替换背包布局，且必须保留一组背包格。一个目标同时只接受一个替换，冲突时拒绝后来的整份定义。停用后恢复原布局，物品仍归当前角色。
 
 宿主逐包、逐区域提供数据和操作。文件里写入绑定名不会创建能力。其他包不能自动继承示例权限。这里没有 DOM、脚本、任意 CSS、任意 URL、身份管理、授权对话框或存档操作接口。界面授权独立于 WASM ABI 1。
 
@@ -171,4 +187,4 @@ cp -R examples/trail my-ui
 
 楼梯、台阶和栅栏门须声明全部方向或层次组合。非法坐标、缺少组合或把 elements 数组用于其他模型会使包加载失败。连接由宿主按邻格求值，存档只记录声明的状态。模型不自动添加机关、掉落、作物生长等玩法。
 
-运行 `cargo test -p craftverse-session --lib materials::model_tests` 可复验独立根包。在不加载官方包的情况下，测试仅修改 `shoal:salt_brick` 的定义和物品放置状态，经过宿主放置两次、合并台阶、保存区域并重新载入。
+运行 `cargo test -p craftverse-session --lib materials::model_tests` 可复验独立根包。在不加载官方包的情况下，测试仅修改 `shoal:block:salt_brick` 的定义和物品放置状态，经过宿主放置两次、合并台阶、保存区域并重新载入。

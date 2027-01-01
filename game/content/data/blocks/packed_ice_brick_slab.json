@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:packed_ice_brick_slab",
+  "id": "craftverse:block:packed_ice_brick_slab",
   "name": "浮冰砖台阶",
   "definition": {
     "model": "slab",

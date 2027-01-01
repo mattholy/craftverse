@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tuff_brick_wall",
+  "id": "craftverse:block:tuff_brick_wall",
   "name": "凝灰岩砖墙",
   "definition": {
     "model": "wall",

@@ -23,20 +23,20 @@ fn solid(r: u8, g: u8, b: u8) -> Texture {
 #[test]
 fn missing_names_resolve_to_the_placeholder_default() {
     let mut index = TextureIndex::default();
-    assert_eq!(index.slot("lab:absent"), TextureSlot::DEFAULT);
-    assert!(index.is_missing("lab:absent"));
+    assert_eq!(index.slot("lab:block:absent"), TextureSlot::DEFAULT);
+    assert!(index.is_missing("lab:block:absent"));
     assert_eq!(
         index.texture(TextureSlot::DEFAULT),
         &Texture::placeholder(),
         "slot 0 is the placeholder"
     );
-    let stone = name("lab:stone");
+    let stone = name("lab:block:stone");
     let slot = index.insert(stone.clone(), solid(120, 120, 120)).unwrap();
-    assert_eq!(index.slot("lab:stone"), slot);
-    assert!(!index.is_missing("lab:stone"));
+    assert_eq!(index.slot("lab:block:stone"), slot);
+    assert!(!index.is_missing("lab:block:stone"));
     assert_eq!(
-        index.unresolved([&stone, &name("lab:absent")]),
-        vec![&name("lab:absent")]
+        index.unresolved([&stone, &name("lab:block:absent")]),
+        vec![&name("lab:block:absent")]
     );
 }
 
@@ -60,19 +60,19 @@ fn replacing_one_texture_keeps_names_and_slots() {
     let mut registry = Registry::default();
     registry.register(PACK, &[BRICK]).unwrap();
     let (palette, _) = registry.palette(&[]).unwrap();
-    let id = palette.id("workshop:wind_brick").unwrap();
+    let id = palette.id("workshop:block:wind_brick").unwrap();
 
     let mut index = TextureIndex::default();
-    let brick = name("workshop:wind_brick");
+    let brick = name("workshop:block:wind_brick");
     let slot = index.insert(brick.clone(), solid(1, 2, 3)).unwrap();
 
     let old = index
-        .replace("workshop:wind_brick", solid(9, 8, 7))
+        .replace("workshop:block:wind_brick", solid(9, 8, 7))
         .unwrap();
     assert_eq!(old, solid(1, 2, 3));
 
     assert_eq!(index.names(), std::slice::from_ref(&brick));
-    assert_eq!(index.slot("workshop:wind_brick"), slot);
+    assert_eq!(index.slot("workshop:block:wind_brick"), slot);
     assert_eq!(index.texture(slot), &solid(9, 8, 7));
     assert!(index.unresolved([&brick]).is_empty());
 
@@ -80,25 +80,25 @@ fn replacing_one_texture_keeps_names_and_slots() {
         Some(Slot::Present(block)) => assert_eq!(block.name, "风鸣砖"),
         other => panic!("block identity is independent of texture pixels: {other:?}"),
     }
-    assert_eq!(palette.id("workshop:wind_brick"), Some(id));
+    assert_eq!(palette.id("workshop:block:wind_brick"), Some(id));
     assert_eq!(palette.names(), std::slice::from_ref(&brick));
 }
 
 #[test]
 fn failed_replacements_leave_the_index_untouched() {
     let mut index = TextureIndex::default();
-    let stone = name("lab:stone");
+    let stone = name("lab:block:stone");
     let slot = index.insert(stone.clone(), solid(120, 120, 120)).unwrap();
     assert_eq!(
         index.insert(stone.clone(), solid(1, 1, 1)),
-        Err(IndexError::Duplicate("lab:stone".to_owned()))
+        Err(IndexError::Duplicate("lab:block:stone".to_owned()))
     );
     assert_eq!(
-        index.replace("lab:absent", solid(1, 1, 1)),
-        Err(IndexError::Unknown("lab:absent".to_owned()))
+        index.replace("lab:block:absent", solid(1, 1, 1)),
+        Err(IndexError::Unknown("lab:block:absent".to_owned()))
     );
     assert_eq!(index.names(), std::slice::from_ref(&stone));
-    assert_eq!(index.slot("lab:stone"), slot);
+    assert_eq!(index.slot("lab:block:stone"), slot);
     assert_eq!(index.texture(slot), &solid(120, 120, 120));
 }
 

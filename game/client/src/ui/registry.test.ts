@@ -2,13 +2,18 @@ import { it, expect, vi } from 'vitest'
 import { UiRegistry, type Grant } from './registry'
 
 const slots = { type: 'slots', bind: 'bag', columns: 6 }
-const base = { id: 'craftverse:backpack', target: 'inventory', title: 'name', children: [slots] }
+const base = {
+  id: 'craftverse:panel:backpack',
+  target: 'inventory',
+  title: 'name',
+  children: [slots],
+}
 const doc = (...panels: unknown[]) => JSON.stringify({ format: 1, panels })
 const grant = (owner: string): Grant => ({
   owner,
   targets: { inventory: { labels: { name: () => owner }, slots: { bag: 'backpack' } } },
 })
-const override = { ...base, id: 'coast:pocket', replace: base.id }
+const override = { ...base, id: 'coast:panel:pocket', replace: base.id }
 
 it('checks package scope, host authority and conflicts before exposing a replacement', () => {
   const r = new UiRegistry()
@@ -21,7 +26,10 @@ it('checks package scope, host authority and conflicts before exposing a replace
   r.register(doc(override), allowed)
   expect(r.list('inventory').map((p) => p.title())).toEqual(['coast'])
   expect(() =>
-    r.register(doc({ ...override, id: 'dune:other' }), { ...grant('dune'), replaceBackpack: true }),
+    r.register(doc({ ...override, id: 'dune:panel:other' }), {
+      ...grant('dune'),
+      replaceBackpack: true,
+    }),
   ).toThrow('cv:uiConflict')
   r.remove('coast')
   expect(r.list('inventory').map((p) => p.id)).toEqual([base.id])
@@ -30,11 +38,13 @@ it('checks package scope, host authority and conflicts before exposing a replace
 
 it('rejects markup, extra fields, invalid points, excessive UI and ungranted ports atomically', () => {
   const r = new UiRegistry()
-  const panel = { ...base, id: 'coast:one' }
+  const panel = { ...base, id: 'coast:panel:one' }
   for (const bad of [
     { target: 'identity' },
     { target: 'menu' },
-    { id: 'other:one' },
+    { id: 'other:panel:one' },
+    { id: 'coast:one' },
+    { id: 'coast:action:one' },
     { id: panel.id },
     { title: 'constructor' },
     { children: [{ type: 'html', html: '<b>' }] },
@@ -45,10 +55,10 @@ it('rejects markup, extra fields, invalid points, excessive UI and ungranted por
     { children: [{ type: 'text', label: 'user.secret' }] },
     { children: [slots, slots] },
     { children: Array(13).fill(slots) },
-    { replace: 'craftverse:identity' },
+    { replace: 'craftverse:panel:identity' },
   ]) {
     expect(() =>
-      r.register(doc(panel, { ...panel, id: 'coast:two', ...bad }), grant('coast')),
+      r.register(doc(panel, { ...panel, id: 'coast:panel:two', ...bad }), grant('coast')),
     ).toThrow()
     expect(r.list('inventory')).toHaveLength(0)
   }
@@ -67,7 +77,7 @@ it('reads live data and checks action availability again at dispatch', () => {
   }
   const panel = {
     ...base,
-    id: 'coast:meter',
+    id: 'coast:panel:meter',
     target: 'container',
     children: [
       { type: 'progress', label: 'name', bind: 'amount' },
@@ -90,7 +100,7 @@ it('reads live data and checks action availability again at dispatch', () => {
   button.press()
   expect(run).toHaveBeenCalledTimes(1)
   expect(() =>
-    r.register(doc({ ...panel, id: 'coast:bad', target: 'hud' }), {
+    r.register(doc({ ...panel, id: 'coast:panel:bad', target: 'hud' }), {
       owner: 'coast',
       targets: { hud: ports },
     }),
@@ -102,7 +112,7 @@ it('grants required roles independently of namespace and releases them on close'
   r.register(doc(base), grant('craftverse'))
   expect(r.list('inventory')[0]!.role).toBeUndefined()
   r.remove('craftverse')
-  const root = { ...base, id: 'isle:satchel' }
+  const root = { ...base, id: 'isle:panel:satchel' }
   r.register(doc(root), { ...grant('isle'), required: true })
   expect(() => r.remove('isle')).toThrow('cv:uiDenied')
   r.register(doc(override), { ...grant('coast'), replaceBackpack: true })

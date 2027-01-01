@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:resin_block",
+  "id": "craftverse:block:resin_block",
   "name": "树脂块",
   "definition": {
     "model": "cube",

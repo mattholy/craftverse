@@ -40,7 +40,11 @@ for (const [group, cases] of Object.entries(samples)) {
 }
 function checkBlock(file, block, owner) {
   assert(validBlock(block), ajv.errorsText(validBlock.errors))
-  assert.equal(block.id, owner + ':' + basename(file, '.json'), 'namespace or filename mismatch')
+  assert.equal(
+    block.id,
+    owner + ':block:' + basename(file, '.json'),
+    'namespace or filename mismatch',
+  )
 }
 let blockCount = 0
 for (const root of ['mod_sdk/examples/wind-brick', 'mod_sdk/examples/salt-brick', 'game/content']) {
@@ -52,7 +56,7 @@ for (const root of ['mod_sdk/examples/wind-brick', 'mod_sdk/examples/salt-brick'
     const block = json(file)
     checkBlock(file, block, pack.id)
     assert.throws(
-      () => checkBlock(file, { ...block, id: 'wrong:' + basename(file, '.json') }, pack.id),
+      () => checkBlock(file, { ...block, id: 'wrong:block:' + basename(file, '.json') }, pack.id),
       /namespace/,
     )
     blockCount++

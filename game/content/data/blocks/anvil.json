@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:anvil",
+  "id": "craftverse:block:anvil",
   "name": "铁砧",
   "definition": {
     "model": "elements",

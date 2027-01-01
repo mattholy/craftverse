@@ -1,5 +1,5 @@
 {
-  "id": "shoal:sluice",
+  "id": "shoal:block:sluice",
   "name": "水闸",
   "definition": {
     "model": "cube",

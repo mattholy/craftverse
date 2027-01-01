@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_sign",
+  "id": "craftverse:block:poplar_sign",
   "name": "杨木告示牌",
   "definition": {
     "model": "elements",

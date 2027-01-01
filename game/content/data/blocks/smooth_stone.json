@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_stone",
+  "id": "craftverse:block:smooth_stone",
   "name": "平滑石头",
   "definition": {
     "model": "cube",

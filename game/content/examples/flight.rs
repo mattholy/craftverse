@@ -12,13 +12,13 @@ fn main() {
     let realtime = std::env::args().any(|s| s == "--realtime");
     let catalog = craftverse_content::catalog();
     let realm = Realm::new(
-        "lab:flight".to_string().try_into().unwrap(),
+        "lab:save:flight".to_string().try_into().unwrap(),
         &catalog,
-        "craftverse:standard",
+        "craftverse:template:standard",
         Generator::new(42),
     )
     .unwrap();
-    let d = realm.get("craftverse:home").unwrap();
+    let d = realm.get("craftverse:world:overworld").unwrap();
     let scope = d.scope().clone();
     let budget = Budget {
         queued: 12,

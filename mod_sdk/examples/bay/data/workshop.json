@@ -2,21 +2,21 @@
   "format": 1,
   "items": [
     {
-      "id": "bay:brick",
+      "id": "bay:item:brick",
       "limit": 16,
-      "places": { "id": "bay:brick", "properties": { "facing": "east", "finish": "polished" } }
+      "places": { "id": "bay:block:brick", "properties": { "facing": "east", "finish": "polished" } }
     }
   ],
   "recipes": [
     {
-      "id": "bay:polish",
+      "id": "bay:recipe:polish",
       "pattern": {
         "any": [
-          { "item": "craftverse:stone", "count": 1 },
-          { "item": "craftverse:dirt", "count": 1 }
+          { "item": "craftverse:item:stone", "count": 1 },
+          { "item": "craftverse:item:dirt", "count": 1 }
         ]
       },
-      "output": { "item": "bay:brick", "count": 1 }
+      "output": { "item": "bay:item:brick", "count": 1 }
     }
   ]
 }

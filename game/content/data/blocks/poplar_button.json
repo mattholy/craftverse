@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_button",
+  "id": "craftverse:block:poplar_button",
   "name": "杨木按钮",
   "definition": {
     "model": "elements",

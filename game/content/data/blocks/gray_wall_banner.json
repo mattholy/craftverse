@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:gray_wall_banner",
+  "id": "craftverse:block:gray_wall_banner",
   "name": "墙上的灰色旗帜",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cut_sandstone",
+  "id": "craftverse:block:cut_sandstone",
   "name": "切制砂岩",
   "definition": {
     "model": "cube",

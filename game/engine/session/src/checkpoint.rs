@@ -67,7 +67,7 @@ impl Play {
         let Ok(archive) = Archive::read(bytes, &self.catalog, &installed) else {
             return false;
         };
-        let key = format!("local:w{}", world.replace('-', ""));
+        let key = format!("local:save:w{}", world.replace('-', ""));
         archive.manifest().world.as_str() == key
             && archive.manifest().template == self.game.template
             && archive.manifest().generator() == Ok(self.start_generator)
@@ -85,7 +85,7 @@ impl Play {
         if !self.check_realm(source, lock, bytes) {
             return None;
         }
-        let id = |s: &str| StableId::try_from(format!("local:w{}", s.replace('-', ""))).ok();
+        let id = |s: &str| StableId::try_from(format!("local:save:w{}", s.replace('-', ""))).ok();
         craftverse_engine::save::Archive::portable(
             bytes,
             &self.catalog,

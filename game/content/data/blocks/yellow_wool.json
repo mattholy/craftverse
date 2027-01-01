@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:yellow_wool",
+  "id": "craftverse:block:yellow_wool",
   "name": "黄色羊毛",
   "definition": {
     "model": "cube",

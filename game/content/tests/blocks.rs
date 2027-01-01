@@ -54,7 +54,7 @@ fn sdk_cases_and_failed_replacements_leave_the_entire_previous_selection_intact(
         );
         assert_eq!(active.lock(), &prior);
         assert_eq!(active.catalog().manifest(), catalog);
-        assert!(active.registry().block("coast:salt_brick").is_none());
+        assert!(active.registry().block("coast:block:salt_brick").is_none());
     }
     assert!(
         active
@@ -81,7 +81,7 @@ fn sdk_cases_and_failed_replacements_leave_the_entire_previous_selection_intact(
     );
     assert_eq!(active.lock(), &prior);
     assert_eq!(active.catalog().manifest(), catalog);
-    assert!(active.registry().block("coast:salt_brick").is_none());
+    assert!(active.registry().block("coast:block:salt_brick").is_none());
 }
 
 #[test]
@@ -97,24 +97,29 @@ fn staged_errors_do_not_change_live_catalog() {
     let before = active.lock().clone();
     let mut bad = vec![
         ("/items/0/limit", json!(0)),
-        ("/items/0/id", json!("other:salt")),
+        ("/items/0/id", json!("other:item:salt")),
+        ("/items/1/places/id", json!("coast:item:salt_brick")),
+        ("/recipes/0/output/item", json!("coast:block:salt_brick")),
+        ("/recipes/0/id", json!("coast:process:pack")),
+        ("/processes/0/id", json!("coast:recipe:press_salt")),
+        ("/starts/0/id", json!("coast:world:starter")),
         ("/items/1/places/properties/facing", json!("north")),
-        ("/items/1/places/id", json!("coast:absent")),
-        ("/tags/0/items/0", json!("coast:absent")),
-        ("/recipes/0/pattern/any/0/tag", json!("coast:absent")),
+        ("/items/1/places/id", json!("coast:block:absent")),
+        ("/tags/0/items/0", json!("coast:item:absent")),
+        ("/recipes/0/pattern/any/0/tag", json!("coast:tag:absent")),
         ("/recipes/0/pattern/any/0/count", json!(9)),
         ("/recipes/0/pattern/any", json!([])),
         ("/recipes/0/output/count", json!(5)),
         ("/recipes/0/remainder/count", json!(3)),
         (
             "/recipes/0/output",
-            json!({"item":"coast:salt_brick","count":1,"durability":1}),
+            json!({"item":"coast:item:salt_brick","count":1,"durability":1}),
         ),
         ("/stations/0/slots", json!([1])),
         ("/processes/0/ticks", json!(0)),
-        ("/processes/0/station", json!("coast:absent")),
+        ("/processes/0/station", json!("coast:station:absent")),
         ("/processes/0/output/count", json!(3)),
-        ("/starts/0/items/0/item", json!("craftverse:stone")),
+        ("/starts/0/items/0/item", json!("craftverse:item:stone")),
         ("/starts/0/items/0/count", json!(9)),
         ("/starts/0/capacity", json!(257)),
     ];
@@ -133,12 +138,12 @@ fn staged_errors_do_not_change_live_catalog() {
         copy[section] = list;
         bad.push(("", copy));
     }
-    for section in ["recipes", "processes"] {
+    for (section, kind) in [("recipes", "recipe"), ("processes", "process")] {
         let mut conflicting = valid[section][0].clone();
-        conflicting["id"] = json!("coast:alternative");
+        conflicting["id"] = json!(format!("coast:{kind}:alternative"));
         if section == "recipes" {
             conflicting["pattern"] =
-                json!({"fixed":[null,null,{"item":"coast:salt","count":1},null]});
+                json!({"fixed":[null,null,{"item":"coast:item:salt","count":1},null]});
         }
         let mut copy = valid.clone();
         copy[section].as_array_mut().unwrap().push(conflicting);
@@ -160,8 +165,13 @@ fn staged_errors_do_not_change_live_catalog() {
             "{path}: {data} {result:?}"
         );
         assert_eq!(active.lock(), &before);
-        assert!(active.workshop().item("coast:salt").is_none());
-        assert!(active.workshop().start("craftverse:starter").is_some());
+        assert!(active.workshop().item("coast:item:salt").is_none());
+        assert!(
+            active
+                .workshop()
+                .start("craftverse:start:starter")
+                .is_some()
+        );
     }
     assert!(
         active
@@ -192,4 +202,46 @@ fn staged_errors_do_not_change_live_catalog() {
         );
     }
     assert_eq!(active.lock(), &before);
+}
+
+#[test]
+fn definitions_cannot_claim_another_kind_even_if_unreferenced() {
+    let mut active = Active::default();
+    let data = json!({
+        "format": 1,
+        "items": [{"id":"coast:item:salt","limit":8},{"id":"coast:item:other","limit":8}],
+        "tags": [{"id":"coast:tag:salt","items":["coast:item:salt"]}],
+        "attributes": [{"id":"coast:attribute:salt","initial":1,"max":3},{"id":"coast:attribute:other","initial":1,"max":3}],
+        "effects": [{"id":"coast:effect:salt","attribute":"coast:attribute:salt","bonus":1,"ticks":3,"layers":1}],
+        "gathering": {
+            "toolKinds": ["coast:tool_kind:salt"],
+            "tables": [{"id":"coast:loot_table:salt","drops":[{"stack":{"item":"coast:item:salt","count":1}}]}]
+        },
+        "stations": [{"id":"coast:station:salt","slots":[4],"output":4}]
+    });
+    let mut load = |value: &Value| {
+        let json = value.to_string();
+        let files = [Source {
+            json: &json,
+            ..PRESS
+        }];
+        active.activate(&[coast(&files)], &select("coast"))
+    };
+    load(&data).unwrap();
+    for path in [
+        "/items/1/id",
+        "/tags/0/id",
+        "/attributes/1/id",
+        "/effects/0/id",
+        "/gathering/toolKinds/0",
+        "/gathering/tables/0/id",
+        "/stations/0/id",
+    ] {
+        let mut wrong = data.clone();
+        *wrong.pointer_mut(path).unwrap() = json!("coast:block:salt");
+        assert!(
+            matches!(load(&wrong), Err(LoadError::Workshop { .. })),
+            "{path}"
+        );
+    }
 }

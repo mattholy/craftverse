@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lantern",
+  "id": "craftverse:block:lantern",
   "name": "灯笼",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pale_moss_block",
+  "id": "craftverse:block:pale_moss_block",
   "name": "苍白苔藓块",
   "definition": {
     "model": "cube",

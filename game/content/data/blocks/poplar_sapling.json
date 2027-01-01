@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_sapling",
+  "id": "craftverse:block:poplar_sapling",
   "name": "杨树树苗",
   "definition": {
     "model": "cross",

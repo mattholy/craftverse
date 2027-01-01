@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mud_brick_stairs",
+  "id": "craftverse:block:mud_brick_stairs",
   "name": "泥砖楼梯",
   "definition": {
     "model": "stairs",

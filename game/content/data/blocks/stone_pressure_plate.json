@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stone_pressure_plate",
+  "id": "craftverse:block:stone_pressure_plate",
   "name": "石头压力板",
   "definition": {
     "model": "elements",

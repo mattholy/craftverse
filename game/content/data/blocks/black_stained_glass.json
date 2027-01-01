@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:black_stained_glass",
+  "id": "craftverse:block:black_stained_glass",
   "name": "黑色染色玻璃",
   "definition": {
     "model": "cube",

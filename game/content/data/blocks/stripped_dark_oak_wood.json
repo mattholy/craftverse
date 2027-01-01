@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_dark_oak_wood",
+  "id": "craftverse:block:stripped_dark_oak_wood",
   "name": "去皮深色橡木",
   "definition": {
     "model": "cube",

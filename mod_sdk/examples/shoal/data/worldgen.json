@@ -2,7 +2,7 @@
   "version": 1,
   "dimensions": [
     {
-      "id": "shoal:shore",
+      "id": "shoal:dimension:shore",
       "algorithm": "Terrain",
       "foothills": 24,
       "bounds": [
@@ -11,7 +11,7 @@
       ]
     },
     {
-      "id": "shoal:sky",
+      "id": "shoal:dimension:sky",
       "algorithm": "Islands",
       "bounds": [
         -256,
@@ -21,10 +21,10 @@
   ],
   "biomes": [
     {
-      "id": "shoal:flats",
+      "id": "shoal:biome:flats",
       "targets": [
-        "shoal:shore",
-        "shoal:sky"
+        "shoal:dimension:shore",
+        "shoal:dimension:sky"
       ],
       "habitat": "Any",
       "weight": 1
@@ -32,8 +32,8 @@
   ],
   "templates": [
     {
-      "id": "shoal:lagoon",
-      "start": "shoal:inlet",
+      "id": "shoal:template:lagoon",
+      "start": "shoal:world:inlet",
       "spawn": [
         -2040,
         101,
@@ -41,13 +41,13 @@
       ],
       "instances": [
         {
-          "id": "shoal:inlet",
-          "dimension": "shoal:shore",
+          "id": "shoal:world:inlet",
+          "dimension": "shoal:dimension:shore",
           "salt": 0
         },
         {
-          "id": "shoal:clouds",
-          "dimension": "shoal:sky",
+          "id": "shoal:world:clouds",
+          "dimension": "shoal:dimension:sky",
           "salt": 73
         }
       ]

@@ -1,5 +1,5 @@
 {
-  "id": "mist:brick",
+  "id": "mist:block:brick",
   "name": "雾灯砖",
   "definition": {
     "model": "cube",

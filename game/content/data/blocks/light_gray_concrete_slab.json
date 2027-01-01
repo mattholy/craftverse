@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_gray_concrete_slab",
+  "id": "craftverse:block:light_gray_concrete_slab",
   "name": "淡灰色混凝土台阶",
   "definition": {
     "model": "slab",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_lapis_ore",
+  "id": "craftverse:block:deepslate_lapis_ore",
   "name": "深层青金石矿石",
   "definition": {
     "model": "cube",

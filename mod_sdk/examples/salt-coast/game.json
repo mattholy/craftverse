@@ -1,6 +1,6 @@
 {
-  "start": "coast:starter",
-  "template": "coast:lagoon",
+  "start": "coast:start:starter",
+  "template": "coast:template:lagoon",
   "spawn": "template",
   "modes": [
     "creative",
@@ -13,13 +13,13 @@
     "reach": 5
   },
   "build": [
-    "coast:salt_brick"
+    "coast:item:salt_brick"
   ],
   "layers": {
-    "top": "coast:crust",
-    "liquid": "coast:brine",
-    "fill": "coast:crust",
-    "base": "coast:crust",
+    "top": "coast:block:crust",
+    "liquid": "coast:block:brine",
+    "fill": "coast:block:crust",
+    "base": "coast:block:crust",
     "depth": 6,
     "fillDepth": 1,
     "surfaces": []

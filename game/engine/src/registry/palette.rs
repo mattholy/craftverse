@@ -23,12 +23,18 @@ pub struct Palette<'a> {
     ids: BTreeMap<StableId, RuntimeId>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum PaletteError {
+    NotBlock(StableId),
+    TooManyBlocks,
+}
+
 impl Registry {
     /// Preserve a mapping for every saved slot, including absent definitions.
     pub fn palette(
         &self,
         saved: &[StableId],
-    ) -> Result<(Palette<'_>, Vec<RuntimeId>), std::num::TryFromIntError> {
+    ) -> Result<(Palette<'_>, Vec<RuntimeId>), PaletteError> {
         let mut palette = Palette {
             registry: self,
             names: Vec::new(),
@@ -46,11 +52,19 @@ impl Registry {
 }
 
 impl Palette<'_> {
-    fn intern(&mut self, name: &StableId) -> Result<RuntimeId, std::num::TryFromIntError> {
+    fn intern(&mut self, name: &StableId) -> Result<RuntimeId, PaletteError> {
+        if name.kind() != "block" {
+            return Err(PaletteError::NotBlock(name.clone()));
+        }
         if let Some(&id) = self.ids.get(name) {
             return Ok(id);
         }
-        let id = RuntimeId(self.names.len().try_into()?);
+        let id = RuntimeId(
+            self.names
+                .len()
+                .try_into()
+                .map_err(|_| PaletteError::TooManyBlocks)?,
+        );
         self.names.push(name.clone());
         self.ids.insert(name.clone(), id);
         Ok(id)
@@ -81,7 +95,7 @@ impl Registry {
     ) -> impl Iterator<Item = (RuntimeId, &Block, &super::Properties, super::Brightness)> {
         let mut blocks: Vec<_> = self.blocks.values().collect();
         blocks.sort_by_key(|(block, _)| {
-            let (owner, _) = block.id.as_str().split_once(':').unwrap();
+            let owner = block.id.package();
             order.get(owner).copied().unwrap_or(usize::MAX)
         });
         blocks

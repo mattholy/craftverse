@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mossy_cobblestone",
+  "id": "craftverse:block:mossy_cobblestone",
   "name": "苔石",
   "definition": {
     "model": "cube",

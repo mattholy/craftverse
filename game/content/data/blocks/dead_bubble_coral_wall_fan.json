@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dead_bubble_coral_wall_fan",
+  "id": "craftverse:block:dead_bubble_coral_wall_fan",
   "name": "墙上的失活气泡珊瑚扇",
   "definition": {
     "model": "cross",

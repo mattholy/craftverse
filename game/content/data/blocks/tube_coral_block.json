@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tube_coral_block",
+  "id": "craftverse:block:tube_coral_block",
   "name": "管珊瑚块",
   "definition": {
     "model": "cube",

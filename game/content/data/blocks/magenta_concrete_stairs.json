@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:magenta_concrete_stairs",
+  "id": "craftverse:block:magenta_concrete_stairs",
   "name": "品红色混凝土楼梯",
   "definition": {
     "model": "stairs",

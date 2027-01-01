@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_blue_banner",
+  "id": "craftverse:block:light_blue_banner",
   "name": "淡蓝色旗帜",
   "definition": {
     "model": "elements",

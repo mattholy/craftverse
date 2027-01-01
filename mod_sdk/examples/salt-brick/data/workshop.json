@@ -2,14 +2,14 @@
   "format": 1,
   "items": [
     {
-      "id": "coast:salt",
+      "id": "coast:item:salt",
       "limit": 8
     },
     {
-      "id": "coast:salt_brick",
+      "id": "coast:item:salt_brick",
       "limit": 4,
       "places": {
-        "id": "coast:salt_brick",
+        "id": "coast:block:salt_brick",
         "properties": {
           "facing": "east",
           "finish": "polished"
@@ -17,42 +17,42 @@
       }
     },
     {
-      "id": "coast:wrap",
+      "id": "coast:item:wrap",
       "limit": 2
     }
   ],
   "tags": [
     {
-      "id": "coast:crystals",
+      "id": "coast:tag:crystals",
       "items": [
-        "coast:salt"
+        "coast:item:salt"
       ]
     }
   ],
   "recipes": [
     {
-      "id": "coast:pack",
+      "id": "coast:recipe:pack",
       "pattern": {
         "any": [
           {
-            "tag": "coast:crystals",
+            "tag": "coast:tag:crystals",
             "count": 3
           }
         ]
       },
       "output": {
-        "item": "coast:salt_brick",
+        "item": "coast:item:salt_brick",
         "count": 1
       },
       "remainder": {
-        "item": "coast:wrap",
+        "item": "coast:item:wrap",
         "count": 1
       }
     }
   ],
   "stations": [
     {
-      "id": "coast:press",
+      "id": "coast:station:press",
       "slots": [
         6
       ],
@@ -61,32 +61,32 @@
   ],
   "processes": [
     {
-      "id": "coast:press_salt",
-      "station": "coast:press",
+      "id": "coast:process:press_salt",
+      "station": "coast:station:press",
       "inputs": [
         {
-          "item": "coast:salt",
+          "item": "coast:item:salt",
           "count": 2
         }
       ],
       "ticks": 3,
       "output": {
-        "item": "coast:salt_brick",
+        "item": "coast:item:salt_brick",
         "count": 1
       }
     }
   ],
   "starts": [
     {
-      "id": "coast:starter",
+      "id": "coast:start:starter",
       "capacity": 6,
       "items": [
         {
-          "item": "coast:salt",
+          "item": "coast:item:salt",
           "count": 8
         }
       ],
-      "station": "coast:press"
+      "station": "coast:station:press"
     }
   ]
 }

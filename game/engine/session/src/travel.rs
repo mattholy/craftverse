@@ -264,7 +264,7 @@ mod tests {
         }
         let home = p.eye();
         assert!(p.edit(0., -0.6, false, 0));
-        assert_eq!(go(&mut p, "craftverse:below"), "ok");
+        assert_eq!(go(&mut p, "craftverse:world:nether"), "ok");
         while p.stream() {}
         p.step(0., 0., 0., false, false, false);
         let below = p.eye();
@@ -282,20 +282,20 @@ mod tests {
         assert_eq!(q.eye(), below);
         assert_eq!(p.window.journal, q.window.journal);
         assert_eq!(q.journey.elapsed(&q.instance), 1);
-        assert_eq!(go(&mut q, "craftverse:home"), "ok");
+        assert_eq!(go(&mut q, "craftverse:world:overworld"), "ok");
         assert_eq!(q.eye(), home);
         assert_eq!(q.journey.elapsed(&q.instance), 5);
         assert_eq!(q.window.journal, p.away[&q.instance]);
         assert_eq!(q.items(), items);
-        assert_eq!(go(&mut q, "craftverse:beyond"), "ok");
-        assert_eq!(go(&mut q, "craftverse:below"), "ok");
+        assert_eq!(go(&mut q, "craftverse:world:end"), "ok");
+        assert_eq!(go(&mut q, "craftverse:world:nether"), "ok");
         assert_eq!(q.eye(), below);
     }
     #[test]
     fn rejected_destination_preserves_live_window() {
         let mut p = Play::new(42, false);
         let saved = (p.player(), p.items(), p.pressure());
-        let id: StableId = "craftverse:beyond".to_owned().try_into().unwrap();
+        let id: StableId = "craftverse:world:end".to_owned().try_into().unwrap();
         let [x, y, z] = p.destination(&id).unwrap().entry.0;
         let wall = Some(p.voxel(p.materials.build[0].1));
         for dx in -4..=4 {
@@ -312,7 +312,7 @@ mod tests {
             }
         }
         assert_eq!(go(&mut p, id.as_str()), "rejected");
-        assert_eq!(go(&mut p, "unknown:missing"), "rejected");
+        assert_eq!(go(&mut p, "unknown:world:missing"), "rejected");
         assert_eq!((p.player(), p.items(), p.pressure()), saved);
         assert!(p.pick(0., -0.6).is_some());
     }
@@ -321,7 +321,7 @@ mod tests {
 #[test]
 fn missing_return_gate_requires_explicit_entry_and_invalidates_old_intent() {
     let mut p = Play::new(42, true);
-    assert!(p.bind_world("local:gate"));
+    assert!(p.bind_world("local:save:gate"));
     let [x, y, z] = p.spawn_point.0;
     let gate = Block([x, y - 1, z]);
     let voxel = p.voxel(p.materials.initial[p.game.gate.as_ref().unwrap()]);
@@ -333,9 +333,9 @@ fn missing_return_gate_requires_explicit_entry_and_invalidates_old_intent() {
     p.rebuild();
     assert!(p.on_gate());
     let intent = p
-        .request_edit(0., -0.6, false, "craftverse:grass_block")
+        .request_edit(0., -0.6, false, "craftverse:item:grass_block")
         .unwrap();
-    let sky = r#"{"travel":"craftverse:beyond"}"#;
+    let sky = r#"{"travel":"craftverse:world:end"}"#;
     assert_eq!(p.command(p.epoch(), sky), "ok");
     assert_eq!(p.commit_edit(&intent), "stale");
     let mut q = Play::new(42, true);
@@ -344,12 +344,15 @@ fn missing_return_gate_requires_explicit_entry_and_invalidates_old_intent() {
     let before = (q.items(), q.player());
     // Another player removed the gate after departure.
     assert_eq!(
-        q.command(q.epoch(), r#"{"travel":"craftverse:home"}"#),
+        q.command(q.epoch(), r#"{"travel":"craftverse:world:overworld"}"#),
         "rejected"
     );
     assert_eq!((q.items(), q.player()), before);
     assert_eq!(
-        q.command(q.epoch(), r#"{"travel":"craftverse:home","entry":true}"#),
+        q.command(
+            q.epoch(),
+            r#"{"travel":"craftverse:world:overworld","entry":true}"#
+        ),
         "ok"
     );
     assert_eq!(q.instance, q.start_id);

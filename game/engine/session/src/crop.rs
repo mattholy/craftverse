@@ -177,7 +177,7 @@ fn dry_then_irrigated_plots_resume_across_the_chunk_boundary() {
 fn sow_and_harvest_through_authoritative_actions() {
     use flow::tests::*;
     let mut p = Play::new(42, false);
-    assert!(p.bind_world("local:farm"));
+    assert!(p.bind_world("local:save:farm"));
     // Aim at the top of the first planting block.
     let pitch = -0.89;
     assert_eq!(p.pick(0., pitch).unwrap().normal, [0, 1, 0]);

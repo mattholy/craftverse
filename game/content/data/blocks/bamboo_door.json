@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_door",
+  "id": "craftverse:block:bamboo_door",
   "name": "竹门",
   "definition": {
     "model": "elements",

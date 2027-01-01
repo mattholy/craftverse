@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobbled_deepslate_stairs",
+  "id": "craftverse:block:cobbled_deepslate_stairs",
   "name": "深板岩圆石楼梯",
   "definition": {
     "model": "stairs",

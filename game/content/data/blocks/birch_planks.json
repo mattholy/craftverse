@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_planks",
+  "id": "craftverse:block:birch_planks",
   "name": "白桦木板",
   "definition": {
     "model": "cube",

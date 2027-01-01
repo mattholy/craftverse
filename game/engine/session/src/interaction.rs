@@ -95,7 +95,7 @@ impl Play {
         };
         Some(serde_json::json!({
           "version":1,"epoch":self.epoch,"request":self.input.serial,
-          "world":self.input.world.as_ref()?,"instance":self.instance,"actor":format!("local:p{}",self.epoch),
+          "world":self.input.world.as_ref()?,"instance":self.instance,"actor":format!("local:entity:p{}",self.epoch),
           "position":hit.block.0,"face":hit.normal,"target":state,
           "revision":self.world.chunk(hit.block.into()).ok()?.revision().to_string(),
           "command":command
@@ -110,7 +110,9 @@ impl Play {
         if self.epoch == 0 || self.input.world.is_some() || world.len() > 96 {
             return false;
         }
-        self.input.world = StableId::try_from(world.to_owned()).ok();
+        self.input.world = StableId::try_from(world.to_owned())
+            .and_then(|id| id.require("save"))
+            .ok();
         self.input.world.is_some()
     }
     pub fn request_edit(
@@ -177,17 +179,37 @@ impl Play {
 fn intents_are_scoped_and_single_use() {
     use serde_json::{Value, json};
     let mut p = Play::new(42, true);
-    assert!(p.bind_world("local:one"));
-    assert!(!p.bind_world("local:two"));
-    let item = "craftverse:glowstone";
+    assert!(!p.bind_world("local:one"));
+    assert!(!p.bind_world("local:world:one"));
+    assert!(p.bind_world("local:save:one"));
+    assert!(!p.bind_world("local:save:two"));
+    let item = "craftverse:item:glowstone";
+    assert!(
+        p.request_edit(0., -0.48, true, "craftverse:block:glowstone")
+            .is_none()
+    );
+    assert!(
+        p.request_edit(0., -0.48, true, "craftverse:glowstone")
+            .is_none()
+    );
     let e = p.request_edit(0., -0.48, true, item).unwrap();
+    let payload: Value = serde_json::from_str(&e).unwrap();
+    assert_eq!(payload["command"]["place"], item);
+    assert_eq!(payload["instance"], "craftverse:world:overworld");
+    assert_eq!(payload["world"], "local:save:one");
+    assert!(
+        payload["target"]["id"]
+            .as_str()
+            .unwrap()
+            .starts_with("craftverse:block:")
+    );
     let before = p.target(0., -0.48);
     for field in [
         "actor", "instance", "world", "command", "position", "target", "revision", "epoch", "face",
         "request",
     ] {
         let mut forged: Value = serde_json::from_str(&e).unwrap();
-        forged[field] = json!("other:fake");
+        forged[field] = json!("other:world:fake");
         assert_eq!(p.commit_edit(&forged.to_string()), "stale");
         assert_eq!(p.target(0., -0.48), before);
         assert!(p.take_regions().is_empty());
@@ -199,7 +221,7 @@ fn intents_are_scoped_and_single_use() {
     p.world.set(hit.block, None).unwrap();
     assert_eq!(p.commit_edit(&stale), "stale");
     let mut other = Play::new(42, false);
-    assert!(other.bind_world("local:one"));
+    assert!(other.bind_world("local:save:one"));
     assert!(other.request_edit(0., -0.48, false, item).is_none());
     assert_eq!(other.commit_edit(&e), "stale");
 
@@ -308,7 +330,7 @@ impl Play {
 #[test]
 fn harvest_needs_consecutive_steps_and_full_payment() {
     let mut p = Play::new(42, false);
-    assert!(p.bind_world("local:one"));
+    assert!(p.bind_world("local:save:one"));
     let mine = |p: &mut Play, slot: &str| {
         let event = p.request_edit(0., -0.48, false, slot).unwrap();
         let outcome = p.commit_edit(&event);
@@ -367,7 +389,7 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
 #[test]
 fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     let mut p = Play::new(42, false);
-    assert!(p.bind_world("local:burrow"));
+    assert!(p.bind_world("local:save:burrow"));
     let Block([x, y, z]) = p.actor.body.origin().0;
     let tick = |p: &mut Play, jump| {
         p.step(0., 0., 0., jump, false, false);
@@ -407,7 +429,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         );
     }
     assert!(p.inventory_action(r#""craft""#));
-    assert_eq!(find(&p, "craftverse:spade"), "0");
+    assert_eq!(find(&p, "craftverse:item:spade"), "0");
     for i in 1..=3 {
         dig(&mut p, -1.56);
         for _ in 0..30 {
@@ -415,16 +437,16 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         }
         assert_eq!(p.actor.body.origin().0, Block([x, y - i, z]));
     }
-    let eat = format!(r#"{{"eat":{}}}"#, find(&p, "craftverse:bulb"));
+    let eat = format!(r#"{{"eat":{}}}"#, find(&p, "craftverse:item:bulb"));
     assert!(!p.inventory_action(&eat));
     let before = p.items();
     let invalid = p
-        .request_edit(0., 0., true, &find(&p, "craftverse:glowstone"))
+        .request_edit(0., 0., true, &find(&p, "craftverse:item:glowstone"))
         .unwrap();
     assert_eq!(p.commit_edit(&invalid), "rejected");
     assert_eq!(p.items(), before);
     tick(&mut p, false);
-    place(&mut p, 1.0, "craftverse:glowstone");
+    place(&mut p, 1.0, "craftverse:item:glowstone");
     assert_eq!(
         p.world
             .get(Block([x, y - 1, z]))
@@ -449,22 +471,24 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     }
     assert!(q.restore_items(&p.items()));
     assert!(q.restore_player(&p.player()));
-    assert!(q.bind_world("local:burrow"));
+    assert!(q.bind_world("local:save:burrow"));
     assert_eq!(p.items(), q.items());
     dig(&mut q, 1.4);
     assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 6);
     assert_eq!(
-        q.items.backpack[find(&q, "craftverse:glowstone").parse::<usize>().unwrap()]
-            .as_ref()
-            .unwrap()
-            .count
-            .get(),
+        q.items.backpack[find(&q, "craftverse:item:glowstone")
+            .parse::<usize>()
+            .unwrap()]
+        .as_ref()
+        .unwrap()
+        .count
+        .get(),
         1
     );
     for id in [
-        "craftverse:dirt",
-        "craftverse:dirt",
-        "craftverse:grass_block",
+        "craftverse:item:dirt",
+        "craftverse:item:dirt",
+        "craftverse:item:grass_block",
     ] {
         tick(&mut q, true);
         for _ in 0..18 {
@@ -490,8 +514,8 @@ fn independently_declared_triggers_never_grant_host_permissions() {
     assert!(Play::open(42, true, &selection.to_string()).is_none());
     let mut p = flow::tests::other();
     while p.stream() {}
-    p.bind_world("local:permissions");
-    let lever = "shoal:latch";
+    p.bind_world("local:save:permissions");
+    let lever = "shoal:item:latch";
     let pending = p.request_edit(0., -0.48, true, lever).unwrap();
     let denied = Permissions {
         dig: false,
@@ -537,11 +561,11 @@ fn independently_declared_triggers_never_grant_host_permissions() {
 #[test]
 fn empty_hand_only_digs_in_creative() {
     let mut p = Play::new(42, true);
-    assert!(p.bind_world("local:empty"));
+    assert!(p.bind_world("local:save:empty"));
     assert!(p.request_edit(0., -0.48, true, "").is_none());
     let dig = p.request_edit(0., -0.48, false, "").unwrap();
     assert_eq!(p.commit_edit(&dig), "ok");
     let mut survival = Play::new(42, false);
-    assert!(survival.bind_world("local:survival"));
+    assert!(survival.bind_world("local:save:survival"));
     assert!(survival.request_edit(0., -0.48, false, "").is_none());
 }

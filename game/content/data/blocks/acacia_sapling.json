@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_sapling",
+  "id": "craftverse:block:acacia_sapling",
   "name": "金合欢树苗",
   "definition": {
     "model": "cross",

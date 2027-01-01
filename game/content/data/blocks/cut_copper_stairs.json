@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cut_copper_stairs",
+  "id": "craftverse:block:cut_copper_stairs",
   "name": "切制铜楼梯",
   "definition": {
     "model": "stairs",

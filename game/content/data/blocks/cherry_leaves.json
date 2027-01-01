@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_leaves",
+  "id": "craftverse:block:cherry_leaves",
   "name": "樱花树叶",
   "definition": {
     "model": "cube",

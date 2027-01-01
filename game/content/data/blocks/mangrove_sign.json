@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_sign",
+  "id": "craftverse:block:mangrove_sign",
   "name": "红树木告示牌",
   "definition": {
     "model": "elements",

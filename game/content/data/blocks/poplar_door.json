@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_door",
+  "id": "craftverse:block:poplar_door",
   "name": "杨木门",
   "definition": {
     "model": "elements",

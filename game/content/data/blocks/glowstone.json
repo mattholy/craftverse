@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:glowstone",
+  "id": "craftverse:block:glowstone",
   "name": "荧石",
   "definition": {
     "model": "cube",

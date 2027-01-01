@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brick_slab",
+  "id": "craftverse:block:brick_slab",
   "name": "红砖台阶",
   "definition": {
     "model": "slab",

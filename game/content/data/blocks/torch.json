@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:torch",
+  "id": "craftverse:block:torch",
   "name": "火把",
   "definition": {
     "model": "elements",

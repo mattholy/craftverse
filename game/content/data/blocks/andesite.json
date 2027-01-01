@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:andesite",
+  "id": "craftverse:block:andesite",
   "name": "安山岩",
   "definition": {
     "model": "cube",

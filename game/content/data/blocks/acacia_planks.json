@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_planks",
+  "id": "craftverse:block:acacia_planks",
   "name": "金合欢木板",
   "definition": {
     "model": "cube",

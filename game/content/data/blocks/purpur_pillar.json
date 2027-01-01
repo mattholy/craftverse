@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:purpur_pillar",
+  "id": "craftverse:block:purpur_pillar",
   "name": "紫珀柱",
   "definition": {
     "model": "cube",

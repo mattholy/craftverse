@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bone_block",
+  "id": "craftverse:block:bone_block",
   "name": "骨块",
   "definition": {
     "model": "cube",

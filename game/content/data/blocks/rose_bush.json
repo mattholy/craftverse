@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:rose_bush",
+  "id": "craftverse:block:rose_bush",
   "name": "玫瑰丛",
   "definition": {
     "model": "cross",

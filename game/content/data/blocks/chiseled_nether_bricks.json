@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chiseled_nether_bricks",
+  "id": "craftverse:block:chiseled_nether_bricks",
   "name": "雕纹下界砖块",
   "definition": {
     "model": "cube",

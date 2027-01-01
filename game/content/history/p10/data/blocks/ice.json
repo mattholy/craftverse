@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:ice",
+  "id": "craftverse:block:ice",
   "name": "冰",
   "definition": {
     "model": "cube",

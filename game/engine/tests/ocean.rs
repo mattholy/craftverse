@@ -220,7 +220,7 @@ fn reversed_sections_match_independent_samples_at_both_mouths_and_shore() {
     };
     let g = Generator::new(42);
     let names: Vec<_> = (0..32)
-        .map(|n| StableId::try_from(format!("test:m{n}")).unwrap())
+        .map(|n| StableId::try_from(format!("test:block:m{n}")).unwrap())
         .collect();
     let (_, ids) = Registry::default().palette(&names).unwrap();
     let map = |m: Material| Voxel {

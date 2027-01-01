@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:polished_blackstone_brick_wall",
+  "id": "craftverse:block:polished_blackstone_brick_wall",
   "name": "磨制黑石砖墙",
   "definition": {
     "model": "wall",

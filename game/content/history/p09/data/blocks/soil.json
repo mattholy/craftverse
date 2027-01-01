@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:soil",
+  "id": "craftverse:block:soil",
   "name": "泥土",
   "definition": {
     "model": "cube",

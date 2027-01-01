@@ -21,6 +21,14 @@ pub struct Paint {
     marine: Vec<marine::Patch>,
 }
 impl Paint {
+    pub(super) fn valid_ids(&self) -> bool {
+        self.blocks().all(|id| id.kind() == "block")
+            && self
+                .structure
+                .as_ref()
+                .is_none_or(|id| id.kind() == "structure")
+    }
+
     /// Beds remain aligned across neighbouring columns and negative Y.
     pub fn stratum(&self, y: i64) -> Option<&StableId> {
         if self.strata.is_empty() {
@@ -76,7 +84,13 @@ pub struct Structure {
 }
 impl Structure {
     pub(crate) fn bounded(&self) -> bool {
-        (1..=32).contains(&self.parts.len())
+        self.id.kind() == "structure"
+            && (1..=32).contains(&self.parts.len())
+            && self
+                .parts
+                .iter()
+                .filter_map(|p| p.2.as_ref())
+                .all(|id| id.kind() == "block")
             && self.parts.iter().all(|(o, s, _)| {
                 [3, 32, 3].into_iter().enumerate().all(|(i, r)| {
                     (-r..=r).contains(&o[i]) && (1..=r - o[i] + i64::from(i != 1)).contains(&s[i])
@@ -99,12 +113,11 @@ impl Catalog {
     }
     pub(crate) fn validate_bindings(&self, registry: &Registry) -> Result<(), String> {
         let check = |owner: &StableId, id: &StableId| {
-            let ns = |s: &StableId| s.as_str().split_once(':').unwrap().0.to_owned();
-            let (a, b) = (ns(owner), ns(id));
+            let (a, b) = (owner.package(), id.package());
             a == b
                 || registry
-                    .manifest(&a)
-                    .is_some_and(|m| m.dependencies.contains_key(&b))
+                    .manifest(a)
+                    .is_some_and(|m| m.dependencies.contains_key(b))
         };
         let block = |owner: &StableId, id: &StableId| {
             check(owner, id)

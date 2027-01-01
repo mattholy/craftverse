@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_bamboo_block",
+  "id": "craftverse:block:stripped_bamboo_block",
   "name": "去皮竹块",
   "definition": {
     "model": "cube",

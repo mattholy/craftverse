@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_copper_bars",
+  "id": "craftverse:block:oxidized_copper_bars",
   "name": "氧化的铜栏杆",
   "definition": {
     "model": "pane",

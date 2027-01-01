@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lime_stained_glass",
+  "id": "craftverse:block:lime_stained_glass",
   "name": "黄绿色染色玻璃",
   "definition": {
     "model": "cube",

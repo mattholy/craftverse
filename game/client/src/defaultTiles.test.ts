@@ -15,16 +15,16 @@ describe('local base resource pack', () => {
     }
     try {
       expect(readPack(root)).toBeUndefined()
-      const blocks = { 'craftverse:loam': ['wall', 'moss', 'soil'] }
-      const items = { 'craftverse:tool': 'item/pickaxe' }
+      const blocks = { 'craftverse:block:loam': ['wall', 'moss', 'soil'] }
+      const items = { 'craftverse:item:tool': 'item/pickaxe' }
       const gui = { button: 'widget/button' }
       put('default/pack.mcmeta', { pack: { description: 'test' } })
       put('default/sources.json', { blocks, items, gui })
       put('../data/blocks/loam.json', {})
       put('../data/workshop.json', {
         items: [
-          { id: 'craftverse:tool' },
-          { id: 'craftverse:grass', places: { id: 'craftverse:loam' } },
+          { id: 'craftverse:item:tool' },
+          { id: 'craftverse:item:grass', places: { id: 'craftverse:block:loam' } },
         ],
       })
       const source = '.mc/assets/minecraft/textures/'
@@ -46,10 +46,12 @@ describe('local base resource pack', () => {
       put(source + 'block/wall.png.mcmeta', { animation: { frametime: 3 } })
       expect(preparePack(root)).toEqual({ blocks: 1, items: 2, gui: 1, images: 5, metadata: 1 })
       const pack = readPack(root)!
-      expect(pack.blocks['craftverse:loam']!.map(({ png }) => png)).toEqual(images.slice(0, 3))
+      expect(pack.blocks['craftverse:block:loam']!.map(({ png }) => png)).toEqual(
+        images.slice(0, 3),
+      )
       expect(pack.items).toEqual({
-        'craftverse:grass': 'craftverse:block/loam',
-        'craftverse:tool': images[3],
+        'craftverse:item:grass': 'craftverse:block/loam',
+        'craftverse:item:tool': images[3],
       })
       expect(pack.gui.button).toBe(images[4])
       expect(

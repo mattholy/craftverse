@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:green_concrete",
+  "id": "craftverse:block:green_concrete",
   "name": "绿色混凝土",
   "definition": {
     "model": "cube",

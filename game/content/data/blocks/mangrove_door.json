@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_door",
+  "id": "craftverse:block:mangrove_door",
   "name": "红树木门",
   "definition": {
     "model": "elements",

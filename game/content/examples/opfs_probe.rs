@@ -10,7 +10,11 @@ use craftverse_engine::{
 };
 use std::io::{Read, Write};
 
-const INSTANCES: [&str; 3] = ["craftverse:home", "craftverse:below", "craftverse:beyond"];
+const INSTANCES: [&str; 3] = [
+    "craftverse:world:overworld",
+    "craftverse:world:nether",
+    "craftverse:world:end",
+];
 const POS: ChunkPos = ChunkPos(-1, 2);
 const AT: Block = Block([-2, 7, 36]);
 
@@ -21,12 +25,15 @@ fn id(name: &str) -> StableId {
 fn main() {
     let mut args = std::env::args().skip(1);
     let mode = args.next().unwrap();
-    let key = id(&format!("local:w{}", args.next().unwrap().replace('-', "")));
+    let key = id(&format!(
+        "local:save:w{}",
+        args.next().unwrap().replace('-', "")
+    ));
     let slot: usize = args.next().unwrap().parse().unwrap();
     let catalog = craftverse_content::catalog();
     let registry = Registry::default();
     // The archive must carry the same terrain settings as the live start dimension.
-    let template = catalog.template("craftverse:standard").unwrap();
+    let template = catalog.template("craftverse:template:standard").unwrap();
     let start = template
         .instances
         .iter()
@@ -39,9 +46,9 @@ fn main() {
         .and_then(|g| g.with_highlands(surface.highlands))
         .unwrap();
     let code = |i: usize| (slot * INSTANCES.len() + i + 1) as i32;
-    let marker = |i| id(&format!("fixture:tile{}", code(i)));
+    let marker = |i| id(&format!("fixture:block:tile{}", code(i)));
     let body = |i| Aabb::new(Block([-2, 8, 36]), [code(i), 0, 0], [128; 3]).unwrap();
-    let names = [id("fixture:rock"), marker(0), marker(1), marker(2)];
+    let names = [id("fixture:block:rock"), marker(0), marker(1), marker(2)];
 
     let references = |instance: &str| {
         let dest = Destination {
@@ -56,7 +63,7 @@ fn main() {
                 to: dest.clone(),
             },
             Reference::Map {
-                id: id("fixture:map"),
+                id: id("fixture:item:map"),
                 center: dest,
             },
         ]
@@ -65,7 +72,7 @@ fn main() {
         let mut session = Session::new(
             key.clone(),
             &catalog,
-            id("craftverse:standard"),
+            id("craftverse:template:standard"),
             seed,
             vec![],
             |_| registry.palette(&names).unwrap().0,
@@ -101,7 +108,7 @@ fn main() {
             }
         }
         let mut store = MemoryStore::default();
-        session.references = references("fixture:missing");
+        session.references = references("fixture:world:missing");
         assert!(session.commit(&mut store, |_, _, _| Ok(None)).is_err());
         assert_eq!(session.revision(), 0);
         session.references = references(INSTANCES[1]);

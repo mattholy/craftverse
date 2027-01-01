@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oak_log",
+  "id": "craftverse:block:oak_log",
   "name": "橡木原木",
   "definition": {
     "model": "cube",

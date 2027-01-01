@@ -2,6 +2,8 @@
 
 首次正式 Release 前，开发构建无需兼容旧存档。更新内容、生成器或存档格式时，使用新世界验证交互、保存、退出和重开。下面的原型映射与旧档样本是历史实验记录。作者可用的接口见 [Mod SDK](../mod_sdk/README.md)。下列旧数字、文件布局和内部类型仅用于识别原型数据。
 
+当前构建使用 [三段式内容 ID](../mod_sdk/README.md#内容-id)。标准模板 `craftverse:template:standard` 下的世界 ID 为 `craftverse:world:overworld`、`craftverse:world:nether` 和 `craftverse:world:end`。以下两段式名称仅描述历史样本。新建世界后才能验证新包和依赖锁，不要直接改写旧存档中的字符串。
+
 ## 原型内容清单
 
 - 清单 1 的官方包为 `craftverse` 0.1.0。原型地表日志用短名称，玩家记录中的 `slots` 是九个方块编号，`selected` 是从零开始的槽位位置。只有识别为该旧版的记录才能使用下表。

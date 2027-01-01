@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:magma_block",
+  "id": "craftverse:block:magma_block",
   "name": "岩浆块",
   "definition": {
     "model": "cube",

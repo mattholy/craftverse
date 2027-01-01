@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_fence_gate",
+  "id": "craftverse:block:bamboo_fence_gate",
   "name": "竹栅栏门",
   "definition": {
     "model": "gate",

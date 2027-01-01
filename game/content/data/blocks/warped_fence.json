@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_fence",
+  "id": "craftverse:block:warped_fence",
   "name": "诡异木栅栏",
   "definition": {
     "model": "fence",

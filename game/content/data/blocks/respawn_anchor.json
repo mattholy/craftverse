@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:respawn_anchor",
+  "id": "craftverse:block:respawn_anchor",
   "name": "重生锚",
   "definition": {
     "model": "cube",

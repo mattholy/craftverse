@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chiseled_copper",
+  "id": "craftverse:block:chiseled_copper",
   "name": "雕纹铜块",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brown_mushroom",
+  "id": "craftverse:block:brown_mushroom",
   "name": "棕色蘑菇",
   "definition": {
     "model": "cross",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blue_orchid",
+  "id": "craftverse:block:blue_orchid",
   "name": "兰花",
   "definition": {
     "model": "cross",

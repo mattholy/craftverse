@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_log",
+  "id": "craftverse:block:acacia_log",
   "name": "金合欢原木",
   "definition": {
     "model": "cube",

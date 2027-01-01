@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:activator_rail",
+  "id": "craftverse:block:activator_rail",
   "name": "激活铁轨",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:turtle_egg",
+  "id": "craftverse:block:turtle_egg",
   "name": "海龟蛋",
   "definition": {
     "model": "elements",

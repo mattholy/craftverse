@@ -60,7 +60,8 @@ pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
         game.climate.is_some()
             && kinds.len() <= 8
             && kinds.iter().all(|k| {
-                ids.insert(&k.id)
+                k.id.kind() == "entity"
+                    && ids.insert(&k.id)
                     && k.trial.as_ref().is_none_or(|v| {
                         game.combat.is_some()
                             && k.care.is_none()
@@ -294,7 +295,7 @@ mod tests {
             let name = m.kind.clone();
             let bytes = p.region("simulation").unwrap();
             assert!(
-                p.decode_sim(&bytes.replace(name.as_str(), "lost:absent"))
+                p.decode_sim(&bytes.replace(name.as_str(), "lost:entity:absent"))
                     .is_none()
             );
             let mut q = reload(&mut p, make());

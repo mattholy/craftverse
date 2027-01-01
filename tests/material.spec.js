@@ -53,8 +53,8 @@ async function bands(page, region) {
 test('a missing texture renders the diagnostic placeholder close up', async ({ page }) => {
   await page.goto('./#/materials')
   await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
-  await expect(page.getByTestId('missing')).toContainText('lab:moss_brick')
-  await expect(page.getByTestId('keys')).not.toContainText('lab:moss_brick')
+  await expect(page.getByTestId('missing')).toContainText('lab:block:moss_brick')
+  await expect(page.getByTestId('keys')).not.toContainText('lab:block:moss_brick')
   await page.getByRole('button', { name: '近景' }).click()
   const region = { x0: 0.42, x1: 0.58, y0: 0.32, y1: 0.68 }
   await expect.poll(async () => (await bands(page, region)).counts.magenta).toBeGreaterThan(20)
@@ -68,7 +68,7 @@ test('replacing one texture keeps the texture index and block IDs stable', async
   await expect(page.getByRole('status').first()).toContainText('已呈现', { timeout: 20000 })
   const listing = page.getByTestId('keys')
   const before = await listing.textContent()
-  expect(before).toContain('lab:grass')
+  expect(before).toContain('lab:block:grass')
   const canvas = page.getByRole('dialog').locator('canvas')
   const shot = await canvas.screenshot()
   await page.getByRole('button', { name: '替换纹理' }).click()

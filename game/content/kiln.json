@@ -1,6 +1,6 @@
 {
-  "input": "craftverse:dirt",
-  "fuel": ["craftverse:spruce_log", "craftverse:plank"],
-  "output": { "item": "craftverse:bricks", "count": 1 },
+  "input": "craftverse:item:dirt",
+  "fuel": ["craftverse:item:spruce_log", "craftverse:item:plank"],
+  "output": { "item": "craftverse:item:bricks", "count": 1 },
   "ticks": 180
 }

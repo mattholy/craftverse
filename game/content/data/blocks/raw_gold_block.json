@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:raw_gold_block",
+  "id": "craftverse:block:raw_gold_block",
   "name": "粗金块",
   "definition": {
     "model": "cube",

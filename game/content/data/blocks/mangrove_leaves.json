@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_leaves",
+  "id": "craftverse:block:mangrove_leaves",
   "name": "红树树叶",
   "definition": {
     "model": "cube",

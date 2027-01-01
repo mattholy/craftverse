@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_wall_sign",
+  "id": "craftverse:block:birch_wall_sign",
   "name": "墙上的白桦木告示牌",
   "definition": {
     "model": "elements",

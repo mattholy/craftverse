@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cracked_stone_bricks",
+  "id": "craftverse:block:cracked_stone_bricks",
   "name": "裂纹石砖",
   "definition": {
     "model": "cube",

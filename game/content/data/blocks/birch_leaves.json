@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_leaves",
+  "id": "craftverse:block:birch_leaves",
   "name": "白桦树叶",
   "definition": {
     "model": "cube",

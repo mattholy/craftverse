@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_button",
+  "id": "craftverse:block:birch_button",
   "name": "白桦木按钮",
   "definition": {
     "model": "elements",

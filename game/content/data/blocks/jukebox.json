@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jukebox",
+  "id": "craftverse:block:jukebox",
   "name": "唱片机",
   "definition": {
     "model": "cube",

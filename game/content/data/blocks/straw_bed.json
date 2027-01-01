@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:straw_bed",
+  "id": "craftverse:block:straw_bed",
   "name": "麦秆床",
   "definition": {
     "model": "elements",

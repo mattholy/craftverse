@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:yellow_concrete",
+  "id": "craftverse:block:yellow_concrete",
   "name": "黄色混凝土",
   "definition": {
     "model": "cube",

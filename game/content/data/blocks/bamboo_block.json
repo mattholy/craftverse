@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_block",
+  "id": "craftverse:block:bamboo_block",
   "name": "竹块",
   "definition": {
     "model": "cube",

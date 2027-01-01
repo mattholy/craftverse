@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_sprouts",
+  "id": "craftverse:block:nether_sprouts",
   "name": "下界苗",
   "definition": {
     "model": "cross",

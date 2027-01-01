@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_fence_gate",
+  "id": "craftverse:block:acacia_fence_gate",
   "name": "金合欢木栅栏门",
   "definition": {
     "model": "gate",

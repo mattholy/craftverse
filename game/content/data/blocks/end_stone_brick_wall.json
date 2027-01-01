@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:end_stone_brick_wall",
+  "id": "craftverse:block:end_stone_brick_wall",
   "name": "末地石砖墙",
   "definition": {
     "model": "wall",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chiseled_bookshelf",
+  "id": "craftverse:block:chiseled_bookshelf",
   "name": "雕纹书架",
   "definition": {
     "model": "cube",

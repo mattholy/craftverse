@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_pressure_plate",
+  "id": "craftverse:block:spruce_pressure_plate",
   "name": "云杉木压力板",
   "definition": {
     "model": "elements",

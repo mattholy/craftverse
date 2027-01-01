@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_fence",
+  "id": "craftverse:block:dark_oak_fence",
   "name": "深色橡木栅栏",
   "definition": {
     "model": "fence",

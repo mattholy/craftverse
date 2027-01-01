@@ -63,12 +63,12 @@ mod tests {
             serde_json::from_str(s["packages"][0]["files"][path].as_str().unwrap()).unwrap();
         let patch = json!({
             "salt":1,"temperature":[-100,500],"depth":[1,1024],"scale":24,
-            "threshold":0,"bed":"shoal:salt_brick",
-            "growth":{"height":[32,32],"density":100,"species":[["shoal:crust","shoal:salt_brick"]]}
+            "threshold":0,"bed":"shoal:block:salt_brick",
+            "growth":{"height":[32,32],"density":100,"species":[["shoal:block:crust","shoal:block:salt_brick"]]}
         });
         recipe["biomes"].as_array_mut().unwrap().push(json!({
-            "id":"shoal:banks","targets":["shoal:shore"],"habitat":"Seafloor","weight":1,
-            "priority":2,"paint":{"top":"shoal:crust","marine":[patch]}
+            "id":"shoal:biome:banks","targets":["shoal:dimension:shore"],"habitat":"Seafloor","weight":1,
+            "priority":2,"paint":{"top":"shoal:block:crust","marine":[patch]}
         }));
         let open = |recipe: &Value| {
             let mut game = s.clone();
@@ -94,10 +94,10 @@ mod tests {
                 .and_then(|s| s.get(l))
                 .map(|v| p.materials.entries[v.id.index() as usize].state.id.as_str())
         };
-        assert_eq!(at(h), Some("shoal:salt_brick"));
-        assert_eq!(at(h + 1), Some("shoal:crust"));
-        assert_eq!(at(-1), Some("shoal:salt_brick"));
-        assert_eq!(at(0), Some("shoal:brine"));
+        assert_eq!(at(h), Some("shoal:block:salt_brick"));
+        assert_eq!(at(h + 1), Some("shoal:block:crust"));
+        assert_eq!(at(-1), Some("shoal:block:salt_brick"));
+        assert_eq!(at(0), Some("shoal:block:brine"));
         assert_eq!(at(1), None);
         let paint = d
             .surface(x, 0)
@@ -110,8 +110,8 @@ mod tests {
         assert!(paint.marine_growth(&p.generator, x, 0, 1, 150).is_none());
         assert!(paint.marine_growth(&p.generator, x, 0, 10, 501).is_none());
         for (path, bad) in [
-            ("bed", json!("shoal:missing")),
-            ("growth/species/0/1", json!("shoal:missing")),
+            ("bed", json!("shoal:block:missing")),
+            ("growth/species/0/1", json!("shoal:block:missing")),
             ("depth", json!([4, 3])),
             ("temperature", json!([24, 23])),
             ("scale", json!(0)),
@@ -183,7 +183,7 @@ mod tests {
                             assert_eq!(at(c.height + h), Some(tip));
                             assert_eq!(at(c.height + h + 1), Some(&p.game.layers.liquid));
                             flora.insert(tip.as_str().to_owned());
-                            if tip.as_str() == "craftverse:kelp" && h >= 3 {
+                            if tip.as_str() == "craftverse:block:kelp" && h >= 3 {
                                 kelp = Some(Block([x, c.height + 1, z]));
                             }
                         }
@@ -192,7 +192,7 @@ mod tests {
             }
         }
         assert!(beds.len() >= 2);
-        assert!(flora.contains("craftverse:seagrass"));
+        assert!(flora.contains("craftverse:block:seagrass"));
         assert!(flora.iter().any(|id| id.contains("coral")));
         let d = p.sampler().unwrap();
         for (reach, body) in [(0, WaterBody::River), (2000, WaterBody::Lake)] {
@@ -218,7 +218,7 @@ mod tests {
                 .state
                 .id
                 .as_str(),
-            "craftverse:kelp_plant"
+            "craftverse:block:kelp_plant"
         );
         // A water/kelp interface is internal. The sea/air surface must survive.
         let chunk = p.world.chunk(foot.into()).unwrap();

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cave_air",
+  "id": "craftverse:block:cave_air",
   "name": "洞穴空气",
   "definition": {
     "model": "cube",

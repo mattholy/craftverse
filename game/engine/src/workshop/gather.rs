@@ -106,20 +106,19 @@ impl Workshop {
         registry: &Registry,
         data: Gathering,
     ) -> Result<(), String> {
-        let own =
-            |id: &StableId| owner(id) == pack.id && id.as_str().split(':').all(|s| s.len() <= 64);
         for id in data.tool_kinds {
+            definition(pack, &id, "tool_kind")?;
             require(
-                own(&id) && self.gather.kinds.insert(id.clone()),
+                self.gather.kinds.insert(id.clone()),
                 "invalid tool kind",
                 &id,
             )?;
         }
         let kind = |id: &StableId| visible(pack, id) && self.gather.kinds.contains(id);
         for t in data.tools {
+            definition(pack, &t.item, "item")?;
             require(
-                own(&t.item)
-                    && kind(&t.kind)
+                kind(&t.kind)
                     && !self.gather.tools.contains_key(&t.item)
                     && self
                         .items
@@ -131,10 +130,9 @@ impl Workshop {
             self.gather.tools.insert(t.item.clone(), t);
         }
         for t in data.tables {
+            definition(pack, &t.id, "loot_table")?;
             require(
-                own(&t.id)
-                    && !self.gather.tables.contains_key(&t.id)
-                    && (1..=16).contains(&t.drops.len()),
+                !self.gather.tables.contains_key(&t.id) && (1..=16).contains(&t.drops.len()),
                 "invalid table",
                 &t.id,
             )?;
@@ -150,9 +148,9 @@ impl Workshop {
         }
         let table = |id: &StableId| visible(pack, id) && self.gather.tables.contains_key(id);
         for r in data.harvest {
+            definition(pack, &r.block, "block")?;
             require(
-                own(&r.block)
-                    && !self.gather.rules.contains_key(&r.block)
+                !self.gather.rules.contains_key(&r.block)
                     && registry
                         .block(r.block.as_str())
                         .is_some_and(|b| b.definition.is_some())

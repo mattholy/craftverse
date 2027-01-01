@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:polished_blackstone",
+  "id": "craftverse:block:polished_blackstone",
   "name": "磨制黑石",
   "definition": {
     "model": "cube",

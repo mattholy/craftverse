@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:prismarine_brick_stairs",
+  "id": "craftverse:block:prismarine_brick_stairs",
   "name": "海晶石砖楼梯",
   "definition": {
     "model": "stairs",

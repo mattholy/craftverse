@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:redstone_wire",
+  "id": "craftverse:block:redstone_wire",
   "name": "红石线",
   "definition": {
     "model": "elements",

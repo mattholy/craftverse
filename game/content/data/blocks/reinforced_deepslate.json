@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:reinforced_deepslate",
+  "id": "craftverse:block:reinforced_deepslate",
   "name": "强化深板岩",
   "definition": {
     "model": "cube",

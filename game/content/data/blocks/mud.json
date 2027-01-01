@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mud",
+  "id": "craftverse:block:mud",
   "name": "泥巴",
   "definition": {
     "model": "cube",

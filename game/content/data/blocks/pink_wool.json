@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pink_wool",
+  "id": "craftverse:block:pink_wool",
   "name": "粉红色羊毛",
   "definition": {
     "model": "cube",

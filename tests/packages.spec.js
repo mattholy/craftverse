@@ -128,13 +128,13 @@ for (const profile of ['bay', 'reverse'])
     await expect(page.locator('.craft')).toHaveText('合成 潮光砖 × 1')
     await page.locator('.craft').click()
     await expect(page.locator('.backpack .cell').nth(7)).toHaveAccessibleName(/潮光砖 × 1/)
-    await place(page, 'bay:brick', '潮光砖', 'rgb(65, 222, 209)')
+    await place(page, 'bay:item:brick', '潮光砖', 'rgb(65, 222, 209)')
     const world = await saved(page, profile)
     expect(world.region[1][0][1]).toEqual({
-      id: 'bay:brick',
+      id: 'bay:block:brick',
       properties: { facing: 'east', finish: 'polished' },
     })
-    expect(world.player.slots[0]).toBe('bay:brick')
+    expect(world.player.slots[0]).toBe('bay:item:brick')
     expect(world.player.backpack.slice(1, 3).map((s) => s.count)).toEqual([7, 7])
     await create(page, 'missing', true)
     await leave(page)
@@ -198,13 +198,13 @@ test('standalone coast builds, presses and reopens without the default game', as
   await expect(page.locator('.collect')).toHaveText('取出 海盐砖 × 1')
   await page.locator('.collect').click()
   await expect(page.locator('.collect')).toBeDisabled()
-  await place(page, 'coast:salt_brick', '海盐砖', 'rgb(184, 223, 228)')
+  await place(page, 'coast:item:salt_brick', '海盐砖', 'rgb(184, 223, 228)')
   const world = await saved(page, 'coast')
   expect(world.lock.packages.map((p) => p.id)).toEqual(['coast'])
-  expect(world.recipe.instance).toBe('coast:inlet')
-  expect(world.player.backpack[0]).toEqual({ item: 'coast:salt_brick', count: 2 })
+  expect(world.recipe.instance).toBe('coast:world:inlet')
+  expect(world.player.backpack[0]).toEqual({ item: 'coast:item:salt_brick', count: 2 })
   expect(world.region[1][0][1]).toEqual({
-    id: 'coast:salt_brick',
+    id: 'coast:block:salt_brick',
     properties: { facing: 'east', finish: 'polished' },
   })
   expect([...packs]).toEqual([world.lock.packages[0].digest])

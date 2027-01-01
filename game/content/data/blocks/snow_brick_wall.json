@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:snow_brick_wall",
+  "id": "craftverse:block:snow_brick_wall",
   "name": "雪砖墙",
   "definition": {
     "model": "wall",

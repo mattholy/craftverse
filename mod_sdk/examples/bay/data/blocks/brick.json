@@ -1,5 +1,5 @@
 {
-  "id": "bay:brick",
+  "id": "bay:block:brick",
   "name": "潮光砖",
   "definition": {
     "model": "cube",

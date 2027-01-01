@@ -18,15 +18,15 @@ fn atlas() -> String {
     let catalog = craftverse_content::catalog();
     let make = |template| {
         Realm::new(
-            "sample:atlas".to_string().try_into().unwrap(),
+            "sample:save:atlas".to_string().try_into().unwrap(),
             &catalog,
             template,
             Generator::new(42),
         )
         .unwrap()
     };
-    let standard = make("craftverse:standard");
-    let blank = make("craftverse:blank");
+    let standard = make("craftverse:template:standard");
+    let blank = make("craftverse:template:blank");
     let fixtures: Vec<(&str, &str, [i64; 3], &str)> =
         serde_json::from_str(include_str!("../tests/fixtures/atlas.json")).unwrap();
     let mut natural = BTreeSet::new();

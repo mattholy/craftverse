@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potted_bamboo",
+  "id": "craftverse:block:potted_bamboo",
   "name": "竹子盆栽",
   "definition": {
     "model": "elements",

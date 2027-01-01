@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bedrock",
+  "id": "craftverse:block:bedrock",
   "name": "基岩",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_pressure_plate",
+  "id": "craftverse:block:poplar_pressure_plate",
   "name": "杨木压力板",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chest",
+  "id": "craftverse:block:chest",
   "name": "箱子",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_leaves",
+  "id": "craftverse:block:dark_oak_leaves",
   "name": "深色橡树树叶",
   "definition": {
     "model": "cube",

@@ -108,7 +108,7 @@ fn map_is_personal_scoped_and_bounded() {
     assert_eq!(q.map_view(), p.map_view());
     assert!(q.atlas.seen.len() > 1);
     let mut bad: serde_json::Value = serde_json::from_str(&save).unwrap();
-    bad["atlas"]["marks"][0][0] = serde_json::json!("bad:other");
+    bad["atlas"]["marks"][0][0] = serde_json::json!("bad:world:other");
     assert!(!q.restore_player(&bad.to_string()));
     assert_eq!(q.player(), save);
 }

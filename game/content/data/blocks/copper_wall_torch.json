@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_wall_torch",
+  "id": "craftverse:block:copper_wall_torch",
   "name": "墙上的铜火把",
   "definition": {
     "model": "elements",

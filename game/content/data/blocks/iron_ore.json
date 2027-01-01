@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:iron_ore",
+  "id": "craftverse:block:iron_ore",
   "name": "铁矿石",
   "definition": {
     "model": "cube",

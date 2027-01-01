@@ -1,4 +1,5 @@
 import type { Play } from './generated/gpu.js'
+import { contentName } from './contentId'
 import { readRecord, type Revision } from './storage'
 import type { World } from './worlds'
 
@@ -14,8 +15,7 @@ function validPack(pack: Backpack) {
         stack === null ||
         (typeof stack === 'object' &&
           Object.keys(stack).every((k) => ['item', 'count', 'durability'].includes(k)) &&
-          typeof stack.item === 'string' &&
-          /^[a-z][a-z0-9_]{0,63}:[a-z][a-z0-9_]{0,63}$/.test(stack.item) &&
+          contentName(stack.item, 'item') !== undefined &&
           Number.isSafeInteger(stack.count) &&
           stack.count > 0 &&
           stack.count <= 65535 &&
@@ -111,7 +111,20 @@ const oldSlots = [
   'brick',
   'lamp',
   'slate',
-].map((id) => 'craftverse:' + id)
+].map((id) => 'craftverse:item:' + id)
+
+// Only the frozen, unlocked v12 profile used untyped inventory IDs. Convert
+// every stack, including kiln and dropped items, before the host validates it.
+function upgradeV12Items(items: Partial<PersonalItems>): Partial<PersonalItems> {
+  return JSON.parse(
+    JSON.stringify(items, (key, value) => {
+      if (key !== 'item') return value
+      if (typeof value !== 'string' || !/^craftverse:[a-z][a-z0-9_]{0,63}$/.test(value))
+        throw new Error('cv:worldRead')
+      return value.replace(':', ':item:')
+    }),
+  )
+}
 export function snapshot(host: Play, camera: Camera) {
   const directory: string[] = JSON.parse(host.directory())
   const slots = camera.slots.map((i) => {
@@ -126,6 +139,10 @@ export function validatePlayer(
   state: Omit<Camera, 'slots'> & { body: string; slots: unknown[] },
   legacy: boolean,
 ): Camera {
+  if (legacy && state.backpack !== undefined) {
+    const { backpack, workshop } = state
+    state = { ...state, ...upgradeV12Items({ backpack, workshop }) }
+  }
   if (
     Object.keys(state).some(
       (k) => !['yaw', 'pitch', 'slots', 'selected', 'backpack', 'workshop', 'body'].includes(k),

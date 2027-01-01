@@ -15,7 +15,7 @@ pub fn open(input: impl Read, seed: u64) -> Option<(Play, [u8; 66])> {
     {
         return None;
     }
-    play.bind_world("local:temporary")
+    play.bind_world("local:save:temporary")
         .then_some((play, catalog))
 }
 

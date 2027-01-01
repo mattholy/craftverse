@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobbled_deepslate",
+  "id": "craftverse:block:cobbled_deepslate",
   "name": "深板岩圆石",
   "definition": {
     "model": "cube",

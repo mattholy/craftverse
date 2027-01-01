@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_hanging_sign",
+  "id": "craftverse:block:dark_oak_hanging_sign",
   "name": "悬挂式深色橡木告示牌",
   "definition": {
     "model": "elements",

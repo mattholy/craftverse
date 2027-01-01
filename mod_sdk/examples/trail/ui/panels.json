@@ -2,13 +2,13 @@
   "format": 1,
   "panels": [
     {
-      "id": "trail:welcome",
+      "id": "trail:panel:welcome",
       "target": "menu",
       "title": "title",
       "children": [{ "type": "text", "label": "intro" }]
     },
     {
-      "id": "trail:meter",
+      "id": "trail:panel:meter",
       "target": "hud",
       "title": "title",
       "children": [
@@ -17,14 +17,14 @@
       ]
     },
     {
-      "id": "trail:pack",
+      "id": "trail:panel:pack",
       "target": "inventory",
-      "replace": "craftverse:backpack",
+      "replace": "craftverse:panel:backpack",
       "title": "pack",
       "children": [{ "type": "slots", "bind": "backpack", "columns": 5 }]
     },
     {
-      "id": "trail:help",
+      "id": "trail:panel:help",
       "target": "container",
       "title": "help",
       "children": [

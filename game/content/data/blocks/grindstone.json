@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:grindstone",
+  "id": "craftverse:block:grindstone",
   "name": "砂轮",
   "definition": {
     "model": "cube",

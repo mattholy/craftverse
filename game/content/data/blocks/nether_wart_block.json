@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_wart_block",
+  "id": "craftverse:block:nether_wart_block",
   "name": "下界疣块",
   "definition": {
     "model": "cube",

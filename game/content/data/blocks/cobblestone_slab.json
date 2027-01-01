@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobblestone_slab",
+  "id": "craftverse:block:cobblestone_slab",
   "name": "圆石台阶",
   "definition": {
     "model": "slab",

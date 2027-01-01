@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_gold_ore",
+  "id": "craftverse:block:deepslate_gold_ore",
   "name": "深层金矿石",
   "definition": {
     "model": "cube",

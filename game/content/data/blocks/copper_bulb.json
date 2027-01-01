@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_bulb",
+  "id": "craftverse:block:copper_bulb",
   "name": "铜灯",
   "definition": {
     "model": "cube",

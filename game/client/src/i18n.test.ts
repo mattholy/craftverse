@@ -33,6 +33,6 @@ it('formats quantities in the current language while keeping IDs intact', () => 
   for (const locale of ['zh-CN', 'en-US'] as const) {
     i18n.global.locale.value = locale
     expect(t('terrain.verified', { mode: msg('terrain.single'), count: 16384 })).toContain('16,384')
-    expect(t('material.replaced', { name: 'lab:grass' })).toContain('lab:grass')
+    expect(t('material.replaced', { name: 'lab:block:grass' })).toContain('lab:block:grass')
   }
 })

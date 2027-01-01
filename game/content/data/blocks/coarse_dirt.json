@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:coarse_dirt",
+  "id": "craftverse:block:coarse_dirt",
   "name": "砂土",
   "definition": {
     "model": "cube",

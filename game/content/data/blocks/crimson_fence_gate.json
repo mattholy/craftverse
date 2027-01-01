@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:crimson_fence_gate",
+  "id": "craftverse:block:crimson_fence_gate",
   "name": "绯红木栅栏门",
   "definition": {
     "model": "gate",

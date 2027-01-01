@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:player_wall_head",
+  "id": "craftverse:block:player_wall_head",
   "name": "墙上的玩家的头",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pointed_dripstone",
+  "id": "craftverse:block:pointed_dripstone",
   "name": "滴水石锥",
   "definition": {
     "model": "cross",

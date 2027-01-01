@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_sapling",
+  "id": "craftverse:block:spruce_sapling",
   "name": "云杉树苗",
   "definition": {
     "model": "cross",

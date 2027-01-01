@@ -2,38 +2,38 @@
   "format": 1,
   "recipes": [
     {
-      "id": "shore:brick",
+      "id": "shore:recipe:brick",
       "pattern": {
         "any": [
           {
-            "item": "craftverse:sand",
+            "item": "craftverse:item:sand",
             "count": 1
           },
           {
-            "item": "craftverse:dirt",
+            "item": "craftverse:item:dirt",
             "count": 1
           }
         ]
       },
       "output": {
-        "item": "coast:salt_brick",
+        "item": "coast:item:salt_brick",
         "count": 1
       }
     }
   ],
   "processes": [
     {
-      "id": "shore:press_sand",
-      "station": "coast:press",
+      "id": "shore:process:press_sand",
+      "station": "coast:station:press",
       "inputs": [
         {
-          "item": "craftverse:sand",
+          "item": "craftverse:item:sand",
           "count": 2
         }
       ],
       "ticks": 5,
       "output": {
-        "item": "coast:salt_brick",
+        "item": "coast:item:salt_brick",
         "count": 1
       }
     }

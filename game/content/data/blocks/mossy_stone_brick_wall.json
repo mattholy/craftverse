@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mossy_stone_brick_wall",
+  "id": "craftverse:block:mossy_stone_brick_wall",
   "name": "苔石砖墙",
   "definition": {
     "model": "wall",

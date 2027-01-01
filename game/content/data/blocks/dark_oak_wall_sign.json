@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_wall_sign",
+  "id": "craftverse:block:dark_oak_wall_sign",
   "name": "墙上的深色橡木告示牌",
   "definition": {
     "model": "elements",

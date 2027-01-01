@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_planks",
+  "id": "craftverse:block:warped_planks",
   "name": "诡异木板",
   "definition": {
     "model": "cube",

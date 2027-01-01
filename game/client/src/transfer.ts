@@ -1,4 +1,5 @@
 import { fileName, digest, parseSave, manifest, readRecord, type Revision } from './storage'
+import { isPackageId } from './contentId'
 import type { Play } from './generated/gpu.js'
 import url from './generated/gpu_bg.wasm?url'
 import { regionData, validatePlayer } from './checkpoint'
@@ -38,14 +39,13 @@ export function dependencies(value: string): Dependency[] {
   const doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(24)))
   const sources = new Map<string, string>()
   for (const { owner } of doc.mods ?? []) {
-    if (!portableLabel(owner.source)) throw new Error('cv:worldRead')
+    if (!isPackageId(owner.id) || !portableLabel(owner.source)) throw new Error('cv:worldRead')
     sources.set(owner.id, owner.source)
   }
   return doc.manifest.extensions.map(({ namespace, version, digest }: Dependency) => {
     if (
-      ![namespace, version, digest].every(
-        (s) => typeof s === 'string' && /^[a-zA-Z0-9_.:+-]+$/.test(s),
-      )
+      !isPackageId(namespace) ||
+      ![version, digest].every((s) => typeof s === 'string' && /^[a-zA-Z0-9_.:+-]+$/.test(s))
     )
       throw new Error('cv:worldRead')
     return { namespace, version, digest, source: sources.get(namespace) }

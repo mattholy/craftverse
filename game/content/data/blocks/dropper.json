@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dropper",
+  "id": "craftverse:block:dropper",
   "name": "投掷器",
   "definition": {
     "model": "cube",

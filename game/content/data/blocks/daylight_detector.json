@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:daylight_detector",
+  "id": "craftverse:block:daylight_detector",
   "name": "阳光探测器",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobblestone_wall",
+  "id": "craftverse:block:cobblestone_wall",
   "name": "圆石墙",
   "definition": {
     "model": "wall",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smoker",
+  "id": "craftverse:block:smoker",
   "name": "烟熏炉",
   "definition": {
     "model": "cube",

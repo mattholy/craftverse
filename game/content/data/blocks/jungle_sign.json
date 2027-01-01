@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_sign",
+  "id": "craftverse:block:jungle_sign",
   "name": "丛林木告示牌",
   "definition": {
     "model": "elements",

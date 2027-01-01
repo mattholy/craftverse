@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_sapling",
+  "id": "craftverse:block:dark_oak_sapling",
   "name": "深色橡树树苗",
   "definition": {
     "model": "cross",

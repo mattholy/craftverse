@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:hay_block",
+  "id": "craftverse:block:hay_block",
   "name": "干草捆",
   "definition": {
     "model": "cube",

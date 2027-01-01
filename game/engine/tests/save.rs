@@ -9,8 +9,8 @@ fn id(s: &str) -> StableId {
 }
 fn home() -> LegacyHome {
     LegacyHome {
-        template: id("craftverse:standard"),
-        instance: id("craftverse:home"),
+        template: id("craftverse:template:standard"),
+        instance: id("craftverse:world:overworld"),
     }
 }
 const LEGACY: &[u8] = include_bytes!("fixtures/save-v1.json");
@@ -18,11 +18,14 @@ const LEGACY: &[u8] = include_bytes!("fixtures/save-v1.json");
 #[test]
 fn single_dimension_fixture_retains_recipe_slots_and_full_width_clock() {
     let m = Manifest::read(LEGACY, home()).unwrap();
-    assert_eq!(m.world, id("test:old"));
+    assert_eq!(m.world, id("test:save:old"));
     assert_eq!(m.generator(), Ok(Generator::new(42)));
     assert_eq!(m.revision, 7);
     assert_eq!(m.dimensions[0].tick, (1 << 53) + 1);
-    assert_eq!(m.dimensions[0].palette, [id("test:rock"), id("test:glass")]);
+    assert_eq!(
+        m.dimensions[0].palette,
+        [id("test:block:rock"), id("test:block:glass")]
+    );
     assert_eq!(m.extensions[0].version, "1.2.0");
     let new = Manifest::new(
         m.world,
@@ -40,7 +43,7 @@ fn single_dimension_fixture_retains_recipe_slots_and_full_width_clock() {
 #[test]
 fn refuse_ambiguous_content_or_recipes() {
     let mut m = Manifest::read(LEGACY, home()).unwrap();
-    m.dimensions[0].palette.push(id("test:glass"));
+    m.dimensions[0].palette.push(id("test:block:glass"));
     assert_eq!(m.encode(), Err(Error::Invalid));
     m.dimensions[0].palette.pop();
     m.extensions.push(m.extensions[0].clone());
@@ -71,7 +74,7 @@ fn generating() -> (World, craftverse_engine::world::Generation) {
 #[test]
 fn sparse_and_dense_round_trip_and_measure() {
     use std::time::Instant;
-    let names = [id("test:rock"), id("test:glass")];
+    let names = [id("test:block:rock"), id("test:block:glass")];
     let (_, slots) = Registry::default().palette(&names).unwrap();
     let rock = Voxel {
         id: slots[0],
@@ -149,7 +152,7 @@ fn sparse_and_dense_round_trip_and_measure() {
 
 #[test]
 fn remap_slots_and_reject_wrong_base_before_publish() {
-    let names = [id("test:a"), id("test:b")];
+    let names = [id("test:block:a"), id("test:block:b")];
     let (_, slots) = Registry::default().palette(&names).unwrap();
     let v = |i: usize| Voxel {
         id: slots[i],
@@ -188,8 +191,8 @@ use craftverse_engine::save::{Fault, MemoryStore, Store, StoreError};
 #[test]
 fn failed_writes_do_not_advance_the_head_or_clear_dirty_chunks() {
     let mut store = MemoryStore::default();
-    let key = id("test:one");
-    let other = id("test:two");
+    let key = id("test:save:one");
+    let other = id("test:save:two");
     store.fail_next(Fault::AfterBytes(0));
     assert_eq!(store.commit(&key, 0, b"data"), Err(StoreError::WriteFailed));
     assert!(store.revisions(&key).unwrap().is_empty());
@@ -197,7 +200,7 @@ fn failed_writes_do_not_advance_the_head_or_clear_dirty_chunks() {
     assert_eq!(store.commit(&other, 0, b"independent"), Ok(1));
     let (mut w, generation) = generating();
     w.finish_generation(&generation).unwrap();
-    let (_, slots) = Registry::default().palette(&[id("test:a")]).unwrap();
+    let (_, slots) = Registry::default().palette(&[id("test:block:a")]).unwrap();
     w.set(
         Block([-1, 0, 32]),
         Some(Voxel {
@@ -242,10 +245,10 @@ fn catalog() -> Catalog {
         "test",
         r#"{
         "version":1,
-        "dimensions":[{"id":"test:empty","algorithm":"Empty","bounds":[-64,128]}],
-        "templates":[{"id":"test:standard","start":"test:home","instances":[
-            {"id":"test:away","dimension":"test:empty","salt":2},
-            {"id":"test:home","dimension":"test:empty","salt":0}
+        "dimensions":[{"id":"test:dimension:empty","algorithm":"Empty","bounds":[-64,128]}],
+        "templates":[{"id":"test:template:standard","start":"test:world:home","instances":[
+            {"id":"test:world:away","dimension":"test:dimension:empty","salt":2},
+            {"id":"test:world:home","dimension":"test:dimension:empty","salt":0}
         ]}]
     }"#,
     )])
@@ -268,11 +271,17 @@ fn migrate_to_separate_generation_and_diagnose_damaged_inputs() {
     let catalog = catalog();
     let (original, mut installed) = legacy_world();
     let mut store = MemoryStore::default();
-    let key = id("test:old");
+    let key = id("test:save:old");
     for n in 0..7 {
         store.commit(&key, n, &original).unwrap();
     }
-    let copy = Archive::migrate(&original, &catalog, id("test:standard"), &installed).unwrap();
+    let copy = Archive::migrate(
+        &original,
+        &catalog,
+        id("test:template:standard"),
+        &installed,
+    )
+    .unwrap();
     let mut bytes = copy.encode().unwrap();
     assert_eq!(copy.manifest().revision, 8);
     assert_eq!(store.commit(&key, 7, &bytes), Ok(8));
@@ -317,19 +326,20 @@ fn legacy_entities_and_edits_land_only_in_the_primary_instance() {
     let (old, installed) = legacy_world();
     let catalog = catalog();
     let registry = Registry::default();
-    let archive = Archive::migrate(&old, &catalog, id("test:standard"), &installed).unwrap();
+    let archive =
+        Archive::migrate(&old, &catalog, id("test:template:standard"), &installed).unwrap();
     let session = archive
         .restore(&catalog, &registry, |_, _, _| panic!("full image"))
         .unwrap();
-    let (home, state) = session.get("test:home").unwrap();
+    let (home, state) = session.get("test:world:home").unwrap();
     assert_eq!(state.tick, (1 << 53) + 1);
     let (actor, components) = state.entities.iter().next().unwrap();
     assert_eq!(actor.value(), 3);
     assert_eq!(components.velocity, [0, 0, 2]);
     let voxel = home.world().get(Block([-16, -16, 32])).unwrap().unwrap();
-    assert_eq!(Some(voxel.id), state.palette().id("test:glass"));
+    assert_eq!(Some(voxel.id), state.palette().id("test:block:glass"));
     assert_eq!(home.world().revision(POS), Some(4));
-    let (away, state) = session.get("test:away").unwrap();
+    let (away, state) = session.get("test:world:away").unwrap();
     assert_eq!(state.tick, 0);
     assert_eq!(state.entities.iter().count(), 0);
     assert_eq!(away.world().phase(POS), Phase::Unloaded);
@@ -340,16 +350,16 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
     let catalog = catalog();
     let registry = Registry::default();
     let mut store = MemoryStore::default();
-    let key = id("test:session");
+    let key = id("test:save:session");
     let mut live = Session::new(
         key.clone(),
         &catalog,
-        id("test:standard"),
+        id("test:template:standard"),
         Generator::new(42),
         vec![],
         |name| {
-            let mut names = [id("test:a"), id("test:b")];
-            if name.as_str() == "test:away" {
+            let mut names = [id("test:block:a"), id("test:block:b")];
+            if name.as_str() == "test:world:away" {
                 names.reverse();
             }
             registry.palette(&names).unwrap().0
@@ -357,7 +367,7 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
     )
     .unwrap();
     let at = Block([-1, 4, 33]);
-    for (name, tick) in [("test:home", 23), ("test:away", 46)] {
+    for (name, tick) in [("test:world:home", 23), ("test:world:away", 46)] {
         let (dim, state) = live.get_mut(name).unwrap();
         state.tick = tick;
         let world = dim.storage();
@@ -378,22 +388,22 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
     }
     let body = Aabb::new(at, [0; 3], [128; 3]).unwrap();
     let actor = live
-        .get_mut("test:home")
+        .get_mut("test:world:home")
         .unwrap()
         .1
         .entities
         .spawn(body)
         .unwrap();
     live.travel.push(Travel {
-        instance: id("test:home"),
+        instance: id("test:world:home"),
         entity: actor,
-        return_instance: id("test:away"),
+        return_instance: id("test:world:away"),
         return_block: [0, 1, 2],
         epoch: 9,
     });
     assert_eq!(
         live.commit(&mut store, |d, _, _| Ok((d.scope().instance.as_str()
-            == "test:home")
+            == "test:world:home")
             .then(Sections::new))),
         Ok(1)
     );
@@ -404,11 +414,11 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
             .restore(&catalog, &registry, |_, _, _| Ok(Sections::new()))
             .unwrap()
     };
-    let (home, state) = live.get_mut("test:home").unwrap();
+    let (home, state) = live.get_mut("test:world:home").unwrap();
     state.entities.despawn(actor).unwrap();
     home.storage().set(at, None).unwrap();
     state.tick += 1;
-    let (away, state) = live.get_mut("test:away").unwrap();
+    let (away, state) = live.get_mut("test:world:away").unwrap();
     away.storage().set(at, None).unwrap();
     state.tick += 2;
     let other = state.entities.spawn(body).unwrap();
@@ -417,9 +427,9 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
         Err(Error::Invalid)
     );
     live.travel[0] = Travel {
-        instance: id("test:away"),
+        instance: id("test:world:away"),
         entity: other,
-        return_instance: id("test:home"),
+        return_instance: id("test:world:home"),
         return_block: at.0,
         epoch: 10,
     };
@@ -432,8 +442,8 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
     let previous = recover(&store);
     assert_eq!(previous.travel[0].epoch, 9);
     for (name, tick, tile, actors) in [
-        ("test:home", 23, "test:a", 1),
-        ("test:away", 46, "test:b", 0),
+        ("test:world:home", 23, "test:block:a", 1),
+        ("test:world:away", 46, "test:block:b", 0),
     ] {
         let (dim, state) = previous.get(name).unwrap();
         assert_eq!(state.tick, tick);
@@ -445,13 +455,13 @@ fn transfers_and_edits_commit_together_or_not_at_all() {
         assert_eq!(live.get(name).unwrap().0.world().phase(POS), Phase::Dirty);
     }
     assert_eq!(live.commit(&mut store, |_, _, _| Ok(None)), Ok(2));
-    for name in ["test:home", "test:away"] {
+    for name in ["test:world:home", "test:world:away"] {
         live.get_mut(name).unwrap().0.storage().unload(POS).unwrap();
     }
     assert_eq!(live.commit(&mut store, |_, _, _| panic!("unloaded")), Ok(3));
     let current = recover(&store);
     assert_eq!(current.travel, live.travel);
-    for (name, tick, actors) in [("test:home", 24, 0), ("test:away", 48, 1)] {
+    for (name, tick, actors) in [("test:world:home", 24, 0), ("test:world:away", 48, 1)] {
         let (dim, state) = current.get(name).unwrap();
         assert_eq!(state.tick, tick);
         assert_eq!(state.entities.iter().count(), actors);
@@ -469,7 +479,7 @@ fn malformed_chunk_or_wrong_recipe_cannot_restore_a_partial_realm() {
     let archive = Archive::migrate(
         input.to_string().as_bytes(),
         &catalog,
-        id("test:standard"),
+        id("test:template:standard"),
         &installed,
     )
     .unwrap();
@@ -478,15 +488,16 @@ fn malformed_chunk_or_wrong_recipe_cannot_restore_a_partial_realm() {
         archive.restore(&catalog, &registry, |_, _, _| unreachable!()),
         Err(Error::Invalid)
     ));
-    let archive = Archive::migrate(&old, &catalog, id("test:standard"), &installed).unwrap();
+    let archive =
+        Archive::migrate(&old, &catalog, id("test:template:standard"), &installed).unwrap();
     let changed = Catalog::freeze([(
         "test",
         r#"{
         "version":2,
-        "dimensions":[{"id":"test:empty","algorithm":"Empty","bounds":[-64,128]}],
-        "templates":[{"id":"test:standard","start":"test:home","instances":[
-            {"id":"test:away","dimension":"test:empty","salt":3},
-            {"id":"test:home","dimension":"test:empty","salt":0}
+        "dimensions":[{"id":"test:dimension:empty","algorithm":"Empty","bounds":[-64,128]}],
+        "templates":[{"id":"test:template:standard","start":"test:world:home","instances":[
+            {"id":"test:world:away","dimension":"test:dimension:empty","salt":3},
+            {"id":"test:world:home","dimension":"test:dimension:empty","salt":0}
         ]}]
     }"#,
     )])

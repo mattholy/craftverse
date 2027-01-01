@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tripwire_hook",
+  "id": "craftverse:block:tripwire_hook",
   "name": "绊线钩",
   "definition": {
     "model": "cube",

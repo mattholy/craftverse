@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pink_stained_glass",
+  "id": "craftverse:block:pink_stained_glass",
   "name": "粉红色染色玻璃",
   "definition": {
     "model": "cube",

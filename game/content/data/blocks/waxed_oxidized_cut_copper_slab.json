@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_oxidized_cut_copper_slab",
+  "id": "craftverse:block:waxed_oxidized_cut_copper_slab",
   "name": "涂蜡的氧化切制铜台阶",
   "definition": {
     "model": "slab",

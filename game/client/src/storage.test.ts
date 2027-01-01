@@ -109,4 +109,7 @@ it('requires a character key for every personal record', () => {
     )
   expect(() => read('player/local')).toThrow('cv:worldRead')
   expect(() => read('player/' + 'A'.repeat(43))).not.toThrow()
+  expect(() => read('surface/-3/2/aerie:world:reef')).not.toThrow()
+  expect(() => read('surface/-3/2/aerie:reef')).toThrow('cv:worldRead')
+  expect(() => read('surface/-3/2/aerie:block:reef')).toThrow('cv:worldRead')
 })

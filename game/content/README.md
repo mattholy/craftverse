@@ -2,7 +2,7 @@
 
 [清单](manifest.json) 的包 ID 为 `craftverse`。目标是让官方内容与第三方 Mod 使用同一套公开接口。[工坊](data/workshop.json) 与方块、世界配方共用包加载器。原 [初始物资](starter.json)、[合成](recipes.json) 和[砖窑](kiln.json) 只供旧档比对。[开局配置](game.json)、[界面](ui.json)与包内翻译按[根包契约](../../mod_sdk/game.md)挂载。
 
-[工坊草案](../../mod_sdk/workshop.md) 按世界登记物品、放置状态、标签、合成、加工、工作站与开局配置。运行 `cargo test --locked -p craftverse-content --test blocks` 和 `pnpm test:replay` 对照官方、海岸单独运行、依赖双方的附加包与失败回滚。默认根包声明 `craftverse:starter`，安装和选择外部包尚未开放。
+[工坊草案](../../mod_sdk/workshop.md) 按世界登记物品、放置状态、标签、合成、加工、工作站与开局配置。运行 `cargo test --locked -p craftverse-content --test blocks` 和 `pnpm test:replay` 对照官方、海岸单独运行、依赖双方的附加包与失败回滚。默认根包声明 `craftverse:start:starter`，安装和选择外部包尚未开放。
 
 ## 方块目录
 
@@ -29,7 +29,7 @@
 
 当前方块目录对应 Java 版主表的 1,311 个 ID，未合并基岩版附表。创造目录按放置物品列出，空气、流体状态和部分依附方块没有独立物品。楼梯转角、台阶拼合和栅栏连接见[组合方块模型](../../mod_sdk/README.md#组合方块模型)。部分装饰和机关使用简化形状。注册条目不代表已实现全部状态、开关逻辑和生存掉落。
 
-方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:stone` 使用 `stone.png`，在包内命名为 `block/stone.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。模型由包内方块定义决定，侧、顶、底三面按每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 1365 组。空气类条目使用空映射。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
+方块映射可以写单个纹理名或按侧面、顶面、底面排列的数组。例如 `craftverse:block:stone` 使用 `stone.png`，在包内命名为 `block/stone.png`。箱子通过模型的 `craftverse_uv` 字段在显示时取实体图集的对应区域。模型由包内方块定义决定，侧、顶、底三面按每面 16 × 16 像素采样，动画条只显示第一帧，最多绑定 1365 组。空气类条目使用空映射。暂未实现完整 Java 版模型、群系染色或玩家安装资源包。
 
 物品优先使用独立图标，其余引用放置方块的模型。[创造分类](ui/creative.json) 按可放置物品 ID 排列，全部和搜索页直接读取当前宿主的目录。草顶、树叶和水的固定颜色由映射中的 `tints` 在预览时应用，PNG 字节不变。GUI 映射包括创造面板、分类标签、滚动条、菜单按钮、物品槽、快捷栏、选中框、准星与状态图标。映射不改玩法 ID、物品目录和存档。
 
@@ -70,23 +70,23 @@ use craftverse_engine::terrain::{Generator, dimensions::Realm};
 use craftverse_engine::coords::Block;
 
 let catalog = craftverse_content::catalog();
-let id = "save:demo".to_string().try_into().unwrap();
-let realm = Realm::new(id, &catalog, "craftverse:standard", Generator::new(42)).unwrap();
-let home = realm.get("craftverse:home").unwrap();
+let id = "local:save:demo".to_string().try_into().unwrap();
+let realm = Realm::new(id, &catalog, "craftverse:template:standard", Generator::new(42)).unwrap();
+let home = realm.get("craftverse:world:overworld").unwrap();
 let floor = home.surface(36000, 0).unwrap();
 assert_eq!(floor.at, Block([36000, -620, 0]));
 let water = home.sample(Block([36000, -1, 0])).unwrap();
 assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 ```
 
-| 实例                | 算法    | 垂直范围      | 采样语义                                   |
-| ------------------- | ------- | ------------- | ------------------------------------------ |
-| `craftverse:home`   | Terrain | [-1024, 3072) | 地表或海床，水体和洞穴按 XYZ 查询          |
-| `craftverse:below`  | Cavern  | [-512, 1536)  | 多层洞天，上下基岩，熔岩面 Y=0             |
-| `craftverse:beyond` | Islands | [-512, 512)   | 原点主岛地表 Y=0，外岛高低错落             |
-| `craftverse:canvas` | Empty   | [-256, 1024)  | 仅属于 `craftverse:blank` 模板，无自动落点 |
+| 实例                         | 算法    | 垂直范围      | 采样语义                                            |
+| ---------------------------- | ------- | ------------- | --------------------------------------------------- |
+| `craftverse:world:overworld` | Terrain | [-1024, 3072) | 地表或海床，水体和洞穴按 XYZ 查询                   |
+| `craftverse:world:nether`    | Cavern  | [-512, 1536)  | 多层洞天，上下基岩，熔岩面 Y=0                      |
+| `craftverse:world:end`       | Islands | [-512, 512)   | 原点主岛地表 Y=0，外岛高低错落                      |
+| `craftverse:world:canvas`    | Empty   | [-256, 1024)  | 仅属于 `craftverse:template:blank` 模板，无自动落点 |
 
-每个世界由宿主分配唯一 ID。同一模板可以声明多个同类型实例。实例的 `salt` 与基础种子异或，0 保留原始种子。用 `scope()` 获取世界及实例 ID，按此隔离区块、编辑和缓存。保存 `recipe()` 的完整 JSON，在加载区块前调用 `verify()` 检查作用域、生成参数和目录快照。版本或依赖不匹配时停止加载，保留原数据。当前仅测试内存区块和配方回放。
+每份存档由宿主分配唯一 ID。世界 ID 在模板内唯一，包内模板通过 world 实例引用 dimension 配方。同一模板可以声明多个同类型实例。实例的 `salt` 与基础种子异或，0 保留原始种子。用 `scope()` 获取世界及实例 ID，按此隔离区块、编辑和缓存。保存 `recipe()` 的完整 JSON，在加载区块前调用 `verify()` 检查作用域、生成参数和目录快照。版本或依赖不匹配时停止加载，保留原数据。当前仅测试内存区块和配方回放。
 
 ## 规则与扩展
 
@@ -108,7 +108,7 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 
 种子 42 的自然地貌样本（X、Y、Z）包括内海海床 (-2242, -5, -1218)、朝正 X 进入的天然洞口 (-2151, 9, -1397)、地下水面 (-2052, -21, -1004) 和向正 X 陡降的崖顶 (-1410, 45, -374)。
 
-默认世界没有群系绑定人造结构。测试用配方显式绑定 `craftverse:vault`，用于验证跨区块楼梯、开采、重载和远景一致性。独立玩法 dune 在风纹砂塔旁生成可用潮凿开采的盐壳。
+默认世界没有群系绑定人造结构。测试用配方显式绑定 `craftverse:structure:vault`，用于验证跨区块楼梯、开采、重载和远景一致性。独立玩法 dune 在风纹砂塔旁生成可用潮凿开采的盐壳。
 
 苍白林以苍白苔藓块为地表，盐沙丘使用砂岩。温带林地、湿林和针叶林分别使用草方块、苔藓或灰化土。林地的树根要求与地表绑定保持一致。地表冰雪要求当地气温不高于 0°C，陡坡可以露岩。低温平原也会出现积雪。运行 `cargo test --release -p craftverse-content snow_and_ice -- --nocapture` 检查三个种子。
 

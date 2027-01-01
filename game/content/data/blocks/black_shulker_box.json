@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:black_shulker_box",
+  "id": "craftverse:block:black_shulker_box",
   "name": "黑色潜影盒",
   "definition": {
     "model": "cube",

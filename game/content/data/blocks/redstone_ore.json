@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:redstone_ore",
+  "id": "craftverse:block:redstone_ore",
   "name": "红石矿石",
   "definition": {
     "model": "cube",

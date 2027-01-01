@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_sign",
+  "id": "craftverse:block:spruce_sign",
   "name": "云杉木告示牌",
   "definition": {
     "model": "elements",

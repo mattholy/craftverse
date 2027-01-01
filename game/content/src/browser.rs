@@ -32,9 +32,9 @@ pub extern "C" fn cv_generate(len: usize, seed: u64, x: i64, y: i64, z: i64, kin
     NAME.with_borrow(|buf| {
         let instance = std::str::from_utf8(buf.get(..len)?).ok()?;
         let realm = Realm::new(
-            "lab:sample".to_owned().try_into().ok()?,
+            "lab:save:sample".to_owned().try_into().ok()?,
             &CATALOG,
-            "craftverse:standard",
+            "craftverse:template:standard",
             Generator::new(seed),
         )
         .ok()?;
@@ -77,13 +77,17 @@ pub extern "C" fn cv_begin(center_x: i32, center_z: i32) -> usize {
             return 0;
         }
         let realm = Realm::new(
-            "lab:sample".to_owned().try_into().unwrap(),
+            "lab:save:sample".to_owned().try_into().unwrap(),
             &CATALOG,
-            "craftverse:standard",
+            "craftverse:template:standard",
             Generator::new(42),
         )
         .unwrap();
-        let scope = realm.get("craftverse:home").unwrap().scope().clone();
+        let scope = realm
+            .get("craftverse:world:overworld")
+            .unwrap()
+            .scope()
+            .clone();
         let view = View {
             center: ChunkPos(center_x.into(), center_z.into()),
             heading: [0, -1],

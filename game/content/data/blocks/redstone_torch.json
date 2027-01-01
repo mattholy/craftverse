@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:redstone_torch",
+  "id": "craftverse:block:redstone_torch",
   "name": "红石火把",
   "definition": {
     "model": "elements",

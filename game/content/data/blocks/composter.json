@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:composter",
+  "id": "craftverse:block:composter",
   "name": "堆肥桶",
   "definition": {
     "model": "elements",

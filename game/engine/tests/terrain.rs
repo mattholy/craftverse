@@ -10,7 +10,7 @@ fn section_samples_match_world_layers_on_both_sides_of_seams() {
     let g = Generator::new(42);
     let registry = Registry::default();
     let names: Vec<_> = (0..32)
-        .map(|i| StableId::try_from(format!("terrain:m{i}")).unwrap())
+        .map(|i| StableId::try_from(format!("terrain:block:m{i}")).unwrap())
         .collect();
     let (_, ids) = registry.palette(&names).unwrap();
     let map = |m: Material| Voxel {
@@ -125,7 +125,7 @@ fn four_chunk_structure_has_one_owner_and_order_independent_fragments() {
         ChunkPos(x, z - 1),
         ChunkPos(x - 1, z - 1),
     ];
-    let layout=serde_json::from_str(r#"{"id":"test:ruin","parts":[[[-3,0,-3],[7,1,7],"test:stone"],[[-3,1,-3],[1,4,1],"test:stone"],[[3,1,-3],[1,4,1],"test:stone"],[[-3,1,3],[1,4,1],"test:stone"],[[3,1,3],[1,4,1],"test:stone"]]}"#).unwrap();
+    let layout=serde_json::from_str(r#"{"id":"test:structure:ruin","parts":[[[-3,0,-3],[7,1,7],"test:block:stone"],[[-3,1,-3],[1,4,1],"test:block:stone"],[[3,1,-3],[1,4,1],"test:block:stone"],[[-3,1,3],[1,4,1],"test:block:stone"],[[3,1,3],[1,4,1],"test:block:stone"]]}"#).unwrap();
     let assemble = |order: [ChunkPos; 4]| {
         let mut cells = std::collections::BTreeMap::new();
         let mut owners = 0;
@@ -414,7 +414,7 @@ fn restored_recipe_populates_a_world_with_the_same_voxels() {
     let json = seed.manifest().unwrap();
     let registry = Registry::default();
     let names: Vec<_> = (0..32)
-        .map(|i| StableId::try_from(format!("terrain:m{i}")).unwrap())
+        .map(|i| StableId::try_from(format!("terrain:block:m{i}")).unwrap())
         .collect();
     let (_, ids) = registry.palette(&names).unwrap();
     let map = |m: Material| Voxel {

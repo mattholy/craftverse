@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobweb",
+  "id": "craftverse:block:cobweb",
   "name": "蜘蛛网",
   "definition": {
     "model": "cross",

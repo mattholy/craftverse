@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tinted_glass",
+  "id": "craftverse:block:tinted_glass",
   "name": "遮光玻璃",
   "definition": {
     "model": "cube",

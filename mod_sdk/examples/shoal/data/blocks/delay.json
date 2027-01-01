@@ -1,5 +1,5 @@
 {
-  "id": "shoal:delay",
+  "id": "shoal:block:delay",
   "name": "中继器",
   "definition": {
     "model": "cube",

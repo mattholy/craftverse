@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:grass",
+  "id": "craftverse:block:grass",
   "name": "草方块",
   "definition": {
     "model": "cube",

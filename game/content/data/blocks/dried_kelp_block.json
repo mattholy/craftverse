@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dried_kelp_block",
+  "id": "craftverse:block:dried_kelp_block",
   "name": "干海带块",
   "definition": {
     "model": "cube",

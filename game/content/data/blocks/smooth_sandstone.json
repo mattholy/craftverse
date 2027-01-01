@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_sandstone",
+  "id": "craftverse:block:smooth_sandstone",
   "name": "平滑砂岩",
   "definition": {
     "model": "cube",

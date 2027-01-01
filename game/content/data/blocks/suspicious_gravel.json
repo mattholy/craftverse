@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:suspicious_gravel",
+  "id": "craftverse:block:suspicious_gravel",
   "name": "可疑的沙砾",
   "definition": {
     "model": "cube",

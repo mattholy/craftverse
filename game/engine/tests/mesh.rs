@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 fn solid() -> Voxel {
     let registry = Registry::default();
-    let name = StableId::try_from(String::from("test:stone")).unwrap();
+    let name = StableId::try_from(String::from("test:block:stone")).unwrap();
     let (_, ids) = registry.palette(&[name]).unwrap();
     Voxel {
         id: ids[0],
@@ -23,7 +23,7 @@ fn solid() -> Voxel {
 
 fn materials(count: usize) -> Vec<RuntimeId> {
     let names: Vec<_> = (0..count)
-        .map(|i| StableId::try_from(format!("test:block_{i}")).unwrap())
+        .map(|i| StableId::try_from(format!("test:block:block_{i}")).unwrap())
         .collect();
     let registry = Registry::default();
     let (_, ids) = registry.palette(&names).unwrap();

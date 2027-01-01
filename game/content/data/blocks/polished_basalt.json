@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:polished_basalt",
+  "id": "craftverse:block:polished_basalt",
   "name": "磨制玄武岩",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_weighted_pressure_plate",
+  "id": "craftverse:block:light_weighted_pressure_plate",
   "name": "轻质测重压力板",
   "definition": {
     "model": "elements",

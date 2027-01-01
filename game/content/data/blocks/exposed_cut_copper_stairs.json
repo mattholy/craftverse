@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:exposed_cut_copper_stairs",
+  "id": "craftverse:block:exposed_cut_copper_stairs",
   "name": "斑驳的切制铜楼梯",
   "definition": {
     "model": "stairs",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cut_sandstone_slab",
+  "id": "craftverse:block:cut_sandstone_slab",
   "name": "切制砂岩台阶",
   "definition": {
     "model": "slab",

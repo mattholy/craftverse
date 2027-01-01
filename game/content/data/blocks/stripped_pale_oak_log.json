@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_pale_oak_log",
+  "id": "craftverse:block:stripped_pale_oak_log",
   "name": "去皮苍白橡木原木",
   "definition": {
     "model": "cube",

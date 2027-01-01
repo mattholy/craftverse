@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:water",
+  "id": "craftverse:block:water",
   "name": "水",
   "definition": {
     "model": "cube",

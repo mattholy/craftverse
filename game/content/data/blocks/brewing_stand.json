@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brewing_stand",
+  "id": "craftverse:block:brewing_stand",
   "name": "酿造台",
   "definition": {
     "model": "elements",

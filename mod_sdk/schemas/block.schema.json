@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["id", "name"],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*(?![\\s\\S])", "description": "包 ID 与方块本地名称用冒号分隔。" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*:block:[a-z][a-z0-9_]*(?![\\s\\S])", "description": "格式为 package:block:name，name 必须与文件名一致。" },
     "name": { "type": "string", "minLength": 1, "description": "方块的显示名称。" },
     "definition": {
       "type": "object",

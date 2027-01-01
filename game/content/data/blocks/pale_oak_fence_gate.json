@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pale_oak_fence_gate",
+  "id": "craftverse:block:pale_oak_fence_gate",
   "name": "苍白橡木栅栏门",
   "definition": {
     "model": "gate",

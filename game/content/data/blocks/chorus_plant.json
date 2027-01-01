@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chorus_plant",
+  "id": "craftverse:block:chorus_plant",
   "name": "紫颂植株",
   "definition": {
     "model": "cube",

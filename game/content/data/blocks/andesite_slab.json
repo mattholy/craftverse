@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:andesite_slab",
+  "id": "craftverse:block:andesite_slab",
   "name": "安山岩台阶",
   "definition": {
     "model": "slab",

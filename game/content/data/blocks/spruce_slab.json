@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_slab",
+  "id": "craftverse:block:spruce_slab",
   "name": "云杉木台阶",
   "definition": {
     "model": "slab",

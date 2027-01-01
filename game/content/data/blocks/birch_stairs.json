@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_stairs",
+  "id": "craftverse:block:birch_stairs",
   "name": "白桦木楼梯",
   "definition": {
     "model": "stairs",

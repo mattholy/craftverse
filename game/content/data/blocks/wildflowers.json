@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:wildflowers",
+  "id": "craftverse:block:wildflowers",
   "name": "野花簇",
   "definition": {
     "model": "elements",

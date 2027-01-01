@@ -100,12 +100,18 @@ pub struct Template {
     /// Optional feet position in the starting instance. Omit for host-selected spawns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spawn: Option<[i64; 3]>,
+    #[serde(default)]
     pub instances: Vec<Instance>,
+    /// Expanded into instances when freezing, after all providers are known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    imports: Vec<StableId>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Package {
+    #[serde(default)]
+    worlds: Vec<Instance>,
     #[serde(default)]
     structures: Vec<Structure>,
     version: u32,
@@ -155,8 +161,11 @@ impl Catalog {
     ) -> Result<Self, String> {
         let mut result = Self::default();
         let mut pending = BTreeMap::new();
+        let mut worlds = BTreeMap::new();
         for (ns, json, manifest) in sources {
-            StableId::try_from(format!("{ns}:package"))?;
+            if !crate::registry::valid_name(ns) {
+                return Err(format!("invalid package {ns}"));
+            }
             let pack: Package = serde_json::from_str(json).map_err(|e| format!("{ns}: {e}"))?;
             if let Some(manifest) = manifest {
                 // A coincidentally enabled package must not satisfy an undeclared reference.
@@ -171,7 +180,9 @@ impl Catalog {
                             .iter()
                             .flat_map(|t| t.instances.iter().map(|i| &i.dimension)),
                     )
-                    .map(|id| id.as_str().split_once(':').unwrap().0);
+                    .chain(pack.worlds.iter().map(|w| &w.dimension))
+                    .chain(pack.templates.iter().flat_map(|t| &t.imports))
+                    .map(StableId::package);
                 if pack.requires.iter().any(|dep| !declared(dep))
                     || foreign.into_iter().any(|dep| dep != ns && !declared(dep))
                 {
@@ -190,9 +201,9 @@ impl Catalog {
                 .0;
             let pack = pending.remove(ns).unwrap();
             result.versions.insert(ns.to_owned(), pack.version);
-            let owns = |id: &StableId| id.as_str().split_once(':').unwrap().0 == ns;
+            let owns = |id: &StableId, kind: &str| id.package() == ns && id.kind() == kind;
             for s in pack.structures {
-                if !owns(&s.id)
+                if !owns(&s.id, "structure")
                     || !s.bounded()
                     || result.structures.len() >= 128
                     || result.structures.insert(s.id.clone(), s).is_some()
@@ -201,7 +212,14 @@ impl Catalog {
                 }
             }
             for b in pack.biomes {
-                if !owns(&b.id)
+                if !owns(&b.id, "biome")
+                    || b.vegetation
+                        .as_ref()
+                        .is_some_and(|id| id.kind() != "vegetation")
+                    || b.resource
+                        .as_ref()
+                        .is_some_and(|id| id.kind() != "resource")
+                    || b.paint.as_ref().is_some_and(|p| !p.valid_ids())
                     || b.weight == 0
                     || [b.temperature, b.moisture, b.depth, b.elevation, b.variation]
                         .into_iter()
@@ -219,19 +237,21 @@ impl Catalog {
                     || d.foothills > 64
                     || ((d.wild || d.foothills > 0) && d.algorithm != Algorithm::Terrain)
                     || !d.valid_relief()
-                    || !owns(&d.id)
+                    || !owns(&d.id, "dimension")
                     || d.bounds[0] >= d.bounds[1]
                     || result.dimensions.insert(d.id.clone(), d).is_some()
                 {
                     return Err("invalid dimension".into());
                 }
             }
-            for mut t in pack.templates {
-                t.instances.sort_by(|a, b| a.id.cmp(&b.id));
-                if !owns(&t.id)
-                    || !t.instances.iter().all(|i| owns(&i.id))
-                    || t.instances.windows(2).any(|p| p[0].id == p[1].id)
-                    || !t.instances.iter().any(|i| i.id == t.start)
+            for world in pack.worlds {
+                if !owns(&world.id, "world") || worlds.insert(world.id.clone(), world).is_some() {
+                    return Err("invalid world".into());
+                }
+            }
+            for t in pack.templates {
+                if !owns(&t.id, "template")
+                    || !t.instances.iter().all(|i| owns(&i.id, "world"))
                     || result.templates.insert(t.id.clone(), t).is_some()
                 {
                     return Err("invalid template".into());
@@ -259,7 +279,31 @@ impl Catalog {
                 return Err(format!("missing biome in {}", d.id.as_str()));
             }
         }
-        for template in result.templates.values() {
+        if worlds
+            .values()
+            .any(|w| !result.dimensions.contains_key(&w.dimension))
+        {
+            return Err("invalid world dimension".into());
+        }
+        for template in result.templates.values_mut() {
+            if template
+                .instances
+                .iter()
+                .any(|i| worlds.contains_key(&i.id))
+            {
+                return Err("world shadows a declared provider".into());
+            }
+            for id in template.imports.drain(..) {
+                template
+                    .instances
+                    .push(worlds.get(&id).ok_or("unknown world")?.clone());
+            }
+            template.instances.sort_by(|a, b| a.id.cmp(&b.id));
+            if template.instances.windows(2).any(|p| p[0].id == p[1].id)
+                || !template.instances.iter().any(|i| i.id == template.start)
+            {
+                return Err("invalid template worlds".into());
+            }
             for instance in &template.instances {
                 let kind = result
                     .dimensions

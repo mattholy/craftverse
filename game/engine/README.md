@@ -76,7 +76,7 @@
 
 ## 内容注册表
 
-宿主将清单与方块文件的来源路径、JSON 文本作为 `registry::Source` 传给 `Registry::register`。每个包整体校验通过后才进入注册表。包 ID 与方块本地名都以小写英文字母开头，后续允许小写字母、数字和下划线。稳定名称形如 `craftverse:barrel`，本地名与文件名对应。清单格式版本和包版本分别校验。
+宿主将清单与方块文件的来源路径、JSON 文本作为 `registry::Source` 传给 `Registry::register`。每个包整体校验通过后才进入注册表。包 ID 与方块本地名都以小写英文字母开头，后续允许小写字母、数字和下划线。稳定名称形如 `craftverse:block:barrel`，本地名与文件名对应。清单格式版本和包版本分别校验。
 
 在仓库根目录运行 `cargo test --locked -p craftverse-engine --test registry`，可用 [SDK 最小注册样例](../../mod_sdk/examples/wind-brick/manifest.json) 验证引擎注册和错误路径。测试直接读取示例文件，默认世界不加载这个包。
 
@@ -90,7 +90,7 @@
 
 ### 跨包标签
 
-包注册完成后，宿主将标签定义一起传给 `resolve_tags`。例如 `{"id":"coast:bricks","members":["workshop:wind_brick","#coast:base"]}` 引用一个方块和另一个标签。定义的命名空间须已注册，引用允许先于目标出现。`ResolvedTags::members` 返回去重、按稳定名称排序的方块集合。缺失或循环引用会报告出错文件和从入口标签开始的依赖链。这是引擎接口，SDK 草案 1 暂未定义标签文件。
+包注册完成后，宿主将标签定义一起传给 `resolve_tags`。例如 `{"id":"coast:tag:bricks","members":["workshop:block:wind_brick","#coast:tag:base"]}` 引用一个方块和另一个标签。定义的命名空间须已注册，引用允许先于目标出现。`ResolvedTags::members` 返回去重、按稳定名称排序的方块集合。缺失或循环引用会报告出错文件和从入口标签开始的依赖链。这是引擎接口，SDK 草案 1 暂未定义标签文件。
 
 ## 世界分段存储
 

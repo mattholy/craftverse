@@ -9,13 +9,13 @@ use craftverse_engine::{
 fn uncached_ridge_shore_and_negative_tiles_match_fine_samples() {
     let c = craftverse_content::catalog();
     let mut w = Realm::new(
-        "test:far".to_string().try_into().unwrap(),
+        "test:save:far".to_string().try_into().unwrap(),
         &c,
-        "craftverse:standard",
+        "craftverse:template:standard",
         Generator::new(42),
     )
     .unwrap();
-    let d = w.get_mut("craftverse:home").unwrap();
+    let d = w.get_mut("craftverse:world:overworld").unwrap();
     let mut peak = (0, 0, 0);
     let mut ocean = false;
     for tx in [31, 32, 33, 70, -1, 0] {
@@ -57,9 +57,9 @@ fn independent_dimensions_share_workers_and_reclaim_real_payloads() {
     };
     let c = craftverse_content::catalog();
     let w = Realm::new(
-        "test:far".to_string().try_into().unwrap(),
+        "test:save:far".to_string().try_into().unwrap(),
         &c,
-        "craftverse:standard",
+        "craftverse:template:standard",
         Generator::new(42),
     )
     .unwrap();
@@ -90,10 +90,12 @@ fn independent_dimensions_share_workers_and_reclaim_real_payloads() {
         },
         0,
     );
-    s.update(1, Some(window("craftverse:home"))).unwrap();
-    s.update(2, Some(window("craftverse:below"))).unwrap();
+    s.update(1, Some(window("craftverse:world:overworld")))
+        .unwrap();
+    s.update(2, Some(window("craftverse:world:nether")))
+        .unwrap();
     assert_eq!(
-        s.update(3, Some(window("craftverse:beyond"))),
+        s.update(3, Some(window("craftverse:world:end"))),
         Err(Capacity::Bytes)
     );
     for turn in 0..8 {
@@ -119,7 +121,7 @@ fn independent_dimensions_share_workers_and_reclaim_real_payloads() {
         assert_eq!(s.stats().ready, 4);
         assert_eq!(s.stats().reserved_bytes, bytes);
         for (k, payload) in data {
-            let id = if k.scope.instance.as_str() == "craftverse:below" {
+            let id = if k.scope.instance.as_str() == "craftverse:world:nether" {
                 2
             } else {
                 1
@@ -130,9 +132,9 @@ fn independent_dimensions_share_workers_and_reclaim_real_payloads() {
         s.update(
             1,
             Some(window(if turn % 2 == 0 {
-                "craftverse:beyond"
+                "craftverse:world:end"
             } else {
-                "craftverse:home"
+                "craftverse:world:overworld"
             })),
         )
         .unwrap();

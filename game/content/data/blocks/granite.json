@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:granite",
+  "id": "craftverse:block:granite",
   "name": "花岗岩",
   "definition": {
     "model": "cube",

@@ -1,3 +1,5 @@
+import { contentName } from './contentId'
+
 type Cue = 'step' | 'place' | 'wind'
 export function sounds(layers: { owner: string; raw?: string }[]) {
   const cues = { step: 520, place: 920, wind: 310 }
@@ -8,12 +10,7 @@ export function sounds(layers: { owner: string; raw?: string }[]) {
       if (doc.format !== 1) continue
       for (const event of Object.keys(cues) as Cue[]) {
         const id = doc.events?.[event]
-        if (
-          typeof id !== 'string' ||
-          !id.startsWith(owner + ':') ||
-          !/^[a-z][a-z0-9_]{0,47}$/.test(id.slice(owner.length + 1))
-        )
-          continue
+        if (!contentName(id, 'sound', owner)) continue
         const hz = doc.sounds?.[id]
         if (Number.isInteger(hz) && hz >= 80 && hz <= 8000) cues[event] = hz
       }

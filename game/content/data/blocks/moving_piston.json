@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:moving_piston",
+  "id": "craftverse:block:moving_piston",
   "name": "移动的活塞",
   "definition": {
     "model": "cube",

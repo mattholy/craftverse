@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_diamond_ore",
+  "id": "craftverse:block:deepslate_diamond_ore",
   "name": "深层钻石矿石",
   "definition": {
     "model": "cube",

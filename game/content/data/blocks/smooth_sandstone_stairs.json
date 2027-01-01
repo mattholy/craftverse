@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:smooth_sandstone_stairs",
+  "id": "craftverse:block:smooth_sandstone_stairs",
   "name": "平滑砂岩楼梯",
   "definition": {
     "model": "stairs",

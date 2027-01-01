@@ -37,7 +37,7 @@ pub fn replay(output: &mut String) {
     let mut other = Active::default();
     other.activate(&[pack, base], &roots()).unwrap();
     assert_eq!(both.lock(), other.lock());
-    let missing = "coast:absent".to_string().try_into().unwrap();
+    let missing = "coast:block:absent".to_string().try_into().unwrap();
     let (palette, remap) = both
         .registry()
         .palette(std::slice::from_ref(&missing))
@@ -80,7 +80,7 @@ pub fn replay(output: &mut String) {
         }
     }
     assert_eq!(checked, 2749);
-    assert_eq!(palette.id("coast:absent"), Some(remap[0]));
+    assert_eq!(palette.id("coast:block:absent"), Some(remap[0]));
     assert!(
         palette
             .resolve_block(&StateRef {
@@ -90,7 +90,7 @@ pub fn replay(output: &mut String) {
             .is_none()
     );
     let mut state: StateRef = serde_json::from_str(
-        r#"{"id":"coast:salt_brick","properties":{"finish":"polished","facing":"east"}}"#,
+        r#"{"id":"coast:block:salt_brick","properties":{"finish":"polished","facing":"east"}}"#,
     )
     .unwrap();
     let salt = palette.resolve_block(&state).unwrap();
@@ -103,7 +103,7 @@ pub fn replay(output: &mut String) {
     assert!(palette.resolve_block(&state).is_none());
     let water = both
         .registry()
-        .block("craftverse:water")
+        .block("craftverse:block:water")
         .unwrap()
         .definition
         .as_ref()
@@ -111,7 +111,7 @@ pub fn replay(output: &mut String) {
     assert_eq!(water.collision, Shape::Empty);
     let lamp = both
         .registry()
-        .block("craftverse:glowstone")
+        .block("craftverse:block:glowstone")
         .unwrap()
         .definition
         .as_ref()
@@ -122,9 +122,14 @@ pub fn replay(output: &mut String) {
     other
         .activate(&[pack], &BTreeMap::from([("coast".into(), "*".into())]))
         .unwrap();
-    assert!(other.registry().block("craftverse:glowstone").is_none());
+    assert!(
+        other
+            .registry()
+            .block("craftverse:block:glowstone")
+            .is_none()
+    );
     let saved_lamp = StateRef {
-        id: "craftverse:glowstone".to_string().try_into().unwrap(),
+        id: "craftverse:block:glowstone".to_string().try_into().unwrap(),
         properties: lamp.initial.clone(),
     };
     other
@@ -139,5 +144,5 @@ pub fn replay(output: &mut String) {
     assert_ne!(original.id, remapped.id);
     assert_eq!(original.definition, remapped.definition);
     assert_eq!(original.brightness, remapped.brightness);
-    assert!(solo.id("coast:salt_brick").is_none());
+    assert!(solo.id("coast:block:salt_brick").is_none());
 }

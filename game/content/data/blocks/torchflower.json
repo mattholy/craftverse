@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:torchflower",
+  "id": "craftverse:block:torchflower",
   "name": "火把花",
   "definition": {
     "model": "cross",

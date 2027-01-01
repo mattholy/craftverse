@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:glass_pane",
+  "id": "craftverse:block:glass_pane",
   "name": "玻璃板",
   "definition": {
     "model": "pane",

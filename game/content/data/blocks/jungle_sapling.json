@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:jungle_sapling",
+  "id": "craftverse:block:jungle_sapling",
   "name": "丛林树苗",
   "definition": {
     "model": "cross",

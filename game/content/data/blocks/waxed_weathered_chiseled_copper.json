@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:waxed_weathered_chiseled_copper",
+  "id": "craftverse:block:waxed_weathered_chiseled_copper",
   "name": "涂蜡的锈蚀雕纹铜块",
   "definition": {
     "model": "cube",

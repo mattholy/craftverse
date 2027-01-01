@@ -1,5 +1,5 @@
 {
-  "id": "shoal:latch",
+  "id": "shoal:block:latch",
   "name": "拉杆",
   "definition": {
     "model": "cube",

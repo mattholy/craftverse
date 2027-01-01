@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:granite_wall",
+  "id": "craftverse:block:granite_wall",
   "name": "花岗岩墙",
   "definition": {
     "model": "wall",

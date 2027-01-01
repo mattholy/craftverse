@@ -364,7 +364,7 @@ test('stone button opens a two-cell door through two wire segments', async ({ pa
   ]) {
     await page.keyboard.press('e')
     await page.locator('.search-tab').click()
-    await page.getByRole('textbox').fill('craftverse:' + id)
+    await page.getByRole('textbox').fill('craftverse:item:' + id)
     await page.locator('.choices button').press('1')
     await page.keyboard.press('Escape')
     await canvas.click()

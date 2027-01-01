@@ -101,10 +101,10 @@ mod tests {
     #[test]
     fn per_root_restrictions_do_not_elevate_host_grants() {
         for (mut p, item, allow) in [
-            (other(), "shoal:key", true),
-            (Play::new(42, true), "craftverse:stone", false),
+            (other(), "shoal:item:key", true),
+            (Play::new(42, true), "craftverse:item:stone", false),
         ] {
-            assert!(p.bind_world("local:rules"));
+            assert!(p.bind_world("local:save:rules"));
             assert_eq!(mode(&mut p, "hardcore"), "rejected");
             assert_eq!(mode(&mut p, "adventure"), "ok");
             assert!(p.request_edit(0., -0.48, false, item).is_none());

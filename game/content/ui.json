@@ -2,7 +2,7 @@
   "format": 1,
   "panels": [
     {
-      "id": "craftverse:backpack",
+      "id": "craftverse:panel:backpack",
       "target": "inventory",
       "title": "backpack",
       "children": [
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "id": "craftverse:grid",
+      "id": "craftverse:panel:grid",
       "target": "inventory",
       "title": "grid",
       "children": [

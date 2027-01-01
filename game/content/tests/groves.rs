@@ -80,7 +80,7 @@ fn tree_variants_have_distinct_shapes_and_continuous_wood_from_the_root() {
         "tidal_grove",
     ] {
         assert!(
-            forests.contains(format!("craftverse:{id}").as_str()),
+            forests.contains(format!("craftverse:biome:{id}").as_str()),
             "{id}"
         );
     }

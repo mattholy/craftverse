@@ -1,5 +1,5 @@
 {
-  "id": "shoal:carrots",
+  "id": "shoal:block:carrots",
   "name": "胡萝卜",
   "definition": {
     "model": "cube",

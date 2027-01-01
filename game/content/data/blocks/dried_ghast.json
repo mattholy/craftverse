@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dried_ghast",
+  "id": "craftverse:block:dried_ghast",
   "name": "失水恶魂",
   "definition": {
     "model": "cube",

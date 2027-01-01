@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:gray_candle",
+  "id": "craftverse:block:gray_candle",
   "name": "灰色蜡烛",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:infested_stone",
+  "id": "craftverse:block:infested_stone",
   "name": "虫蚀石头",
   "definition": {
     "model": "cube",

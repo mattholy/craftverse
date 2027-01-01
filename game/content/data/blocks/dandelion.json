@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dandelion",
+  "id": "craftverse:block:dandelion",
   "name": "蒲公英",
   "definition": {
     "model": "cross",

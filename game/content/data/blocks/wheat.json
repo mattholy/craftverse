@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:wheat",
+  "id": "craftverse:block:wheat",
   "name": "小麦植株",
   "definition": {
     "model": "cross",

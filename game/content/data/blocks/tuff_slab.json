@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tuff_slab",
+  "id": "craftverse:block:tuff_slab",
   "name": "凝灰岩台阶",
   "definition": {
     "model": "slab",

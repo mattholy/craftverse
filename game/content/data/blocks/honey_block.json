@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:honey_block",
+  "id": "craftverse:block:honey_block",
   "name": "蜂蜜块",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:lime_wall_banner",
+  "id": "craftverse:block:lime_wall_banner",
   "name": "墙上的黄绿色旗帜",
   "definition": {
     "model": "elements",

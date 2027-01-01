@@ -15,7 +15,7 @@ fn local(index: usize) -> Local {
 
 fn materials(count: usize) -> Vec<Voxel> {
     let names: Vec<_> = (0..count)
-        .map(|i| StableId::try_from(format!("test:block_{i}")).unwrap())
+        .map(|i| StableId::try_from(format!("test:block:block_{i}")).unwrap())
         .collect();
     let registry = Registry::default();
     let (_, ids) = registry.palette(&names).unwrap();

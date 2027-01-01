@@ -1,5 +1,5 @@
 {
-  "id": "shoal:brine",
+  "id": "shoal:block:brine",
   "name": "盐水",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_shelf",
+  "id": "craftverse:block:mangrove_shelf",
   "name": "红树木展示架",
   "definition": {
     "model": "elements",

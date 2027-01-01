@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stonecutter",
+  "id": "craftverse:block:stonecutter",
   "name": "切石机",
   "definition": {
     "model": "elements",

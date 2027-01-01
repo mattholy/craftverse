@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:blue_stained_glass_pane",
+  "id": "craftverse:block:blue_stained_glass_pane",
   "name": "蓝色染色玻璃板",
   "definition": {
     "model": "pane",

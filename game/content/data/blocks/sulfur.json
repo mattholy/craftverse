@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sulfur",
+  "id": "craftverse:block:sulfur",
   "name": "硫黄",
   "definition": {
     "model": "cube",

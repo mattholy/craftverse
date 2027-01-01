@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dragon_wall_head",
+  "id": "craftverse:block:dragon_wall_head",
   "name": "墙上的龙首",
   "definition": {
     "model": "elements",

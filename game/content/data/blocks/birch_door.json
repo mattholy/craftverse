@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_door",
+  "id": "craftverse:block:birch_door",
   "name": "白桦木门",
   "definition": {
     "model": "elements",

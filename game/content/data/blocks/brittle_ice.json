@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brittle_ice",
+  "id": "craftverse:block:brittle_ice",
   "name": "脆冰",
   "definition": {
     "model": "cube",

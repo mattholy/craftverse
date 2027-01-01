@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_door",
+  "id": "craftverse:block:copper_door",
   "name": "铜门",
   "definition": {
     "model": "elements",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:kelp_plant",
+  "id": "craftverse:block:kelp_plant",
   "name": "海带植株",
   "definition": {
     "model": "cross",

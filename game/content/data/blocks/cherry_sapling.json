@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cherry_sapling",
+  "id": "craftverse:block:cherry_sapling",
   "name": "樱花树苗",
   "definition": {
     "model": "cross",

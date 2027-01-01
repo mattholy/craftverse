@@ -17,7 +17,7 @@ fn id(name: &str) -> StableId {
 
 fn base(dim: &Dimension<'_>, palette: &Palette<'_>, pos: ChunkPos) -> Sections {
     let rock = Voxel {
-        id: palette.id("sample:rock").unwrap(),
+        id: palette.id("sample:block:rock").unwrap(),
         opaque: true,
         state: None,
     };
@@ -27,16 +27,16 @@ fn base(dim: &Dimension<'_>, palette: &Palette<'_>, pos: ChunkPos) -> Sections {
 
 pub fn replay(catalog: &Catalog, output: &mut String) {
     let registry = Registry::default();
-    let key = id("sample:checkpoint");
+    let key = id("sample:save:checkpoint");
     let mut session = Session::new(
         key.clone(),
         catalog,
-        id("craftverse:standard"),
+        id("craftverse:template:standard"),
         Generator::new(42),
         vec![],
         |_| {
             registry
-                .palette(&[id("sample:rock"), id("sample:marker")])
+                .palette(&[id("sample:block:rock"), id("sample:block:marker")])
                 .unwrap()
                 .0
         },
@@ -45,15 +45,15 @@ pub fn replay(catalog: &Catalog, output: &mut String) {
     let pos = ChunkPos(-1, 2);
     let at = Block([-2, 7, 36]);
     let clocks = [
-        ("craftverse:home", 42),
-        ("craftverse:below", 12),
-        ("craftverse:beyond", 99),
+        ("craftverse:world:overworld", 42),
+        ("craftverse:world:nether", 12),
+        ("craftverse:world:end", 99),
     ];
     for (name, tick) in clocks {
         let (dim, state) = session.get_mut(name).unwrap();
         let terrain = base(dim, state.palette(), pos);
         let marker = Voxel {
-            id: state.palette().id("sample:marker").unwrap(),
+            id: state.palette().id("sample:block:marker").unwrap(),
             opaque: false,
             state: None,
         };
@@ -79,7 +79,7 @@ pub fn replay(catalog: &Catalog, output: &mut String) {
         assert_eq!(state.tick, tick);
         assert_eq!(
             dim.world().get(at).unwrap().unwrap().id,
-            state.palette().id("sample:marker").unwrap()
+            state.palette().id("sample:block:marker").unwrap()
         );
         writeln!(
             output,

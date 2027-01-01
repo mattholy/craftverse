@@ -1,5 +1,5 @@
 {
-  "id": "shoal:compactor",
+  "id": "shoal:block:compactor",
   "name": "压制机",
   "definition": {
     "model": "cube",

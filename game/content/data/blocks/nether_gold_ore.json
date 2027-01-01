@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:nether_gold_ore",
+  "id": "craftverse:block:nether_gold_ore",
   "name": "下界金矿石",
   "definition": {
     "model": "cube",

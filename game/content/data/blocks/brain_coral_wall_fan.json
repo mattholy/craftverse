@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brain_coral_wall_fan",
+  "id": "craftverse:block:brain_coral_wall_fan",
   "name": "墙上的脑纹珊瑚扇",
   "definition": {
     "model": "cross",

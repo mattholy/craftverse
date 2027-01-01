@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_jungle_log",
+  "id": "craftverse:block:stripped_jungle_log",
   "name": "去皮丛林原木",
   "definition": {
     "model": "cube",

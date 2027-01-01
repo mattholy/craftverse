@@ -1,4 +1,5 @@
 import type { Ports } from './ui/registry'
+import { contentName } from './contentId'
 export interface PackAction {
   id: string
   label: () => string
@@ -18,9 +19,7 @@ export function readActions(
     for (const item of data.actions) {
       const { id, label, intent } = item
       if (
-        typeof id !== 'string' ||
-        !id.startsWith(owner + ':') ||
-        !/^[a-z][a-z0-9_]{0,47}$/.test(id.slice(owner.length + 1)) ||
+        !contentName(id, 'action', owner) ||
         ids.has(id) ||
         typeof label !== 'string' ||
         !Object.hasOwn(labels, label) ||

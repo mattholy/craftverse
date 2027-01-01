@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:copper_torch",
+  "id": "craftverse:block:copper_torch",
   "name": "铜火把",
   "definition": {
     "model": "elements",

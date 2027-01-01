@@ -84,11 +84,18 @@ pub struct Workshop {
     starts: BTreeMap<StableId, Start>,
 }
 
-fn owner(id: &StableId) -> &str {
-    id.as_str().split_once(':').unwrap().0
+fn definition(pack: &Manifest, id: &StableId, kind: &str) -> Result<(), String> {
+    require(
+        id.package() == pack.id
+            && id.kind() == kind
+            && id.package().len() <= 64
+            && id.name().len() <= 64,
+        "invalid owner or type",
+        id,
+    )
 }
 fn visible(pack: &Manifest, id: &StableId) -> bool {
-    owner(id) == pack.id || pack.dependencies.contains_key(owner(id))
+    id.package() == pack.id || pack.dependencies.contains_key(id.package())
 }
 fn require(ok: bool, reason: &str, id: &StableId) -> Result<(), String> {
     if ok {
@@ -162,15 +169,8 @@ impl Workshop {
         if data.format != 1 {
             return Err("unknown workshop format".into());
         }
-        let own = |id: &StableId| {
-            require(
-                owner(id) == pack.id && id.as_str().split(':').all(|p| p.len() <= 64),
-                "invalid owner or id",
-                id,
-            )
-        };
         for item in data.items {
-            own(&item.id)?;
+            definition(pack, &item.id, "item")?;
             require(
                 !self.items.contains_key(&item.id)
                     && (item.durability.is_none() || item.limit.get() == 1),
@@ -191,7 +191,7 @@ impl Workshop {
             self.items.insert(item.id.clone(), item);
         }
         for tag in data.tags {
-            own(&tag.id)?;
+            definition(pack, &tag.id, "tag")?;
             let mut seen = BTreeSet::new();
             require(
                 !self.tags.contains_key(&tag.id)
@@ -206,7 +206,7 @@ impl Workshop {
         }
         self.add_gathering(pack, registry, data.gathering)?;
         for a in data.attributes {
-            own(&a.id)?;
+            definition(pack, &a.id, "attribute")?;
             require(
                 a.initial <= a.max && !self.attributes.contains_key(&a.id),
                 "invalid attribute",
@@ -216,7 +216,7 @@ impl Workshop {
         }
         let attribute = |id: &StableId| visible(pack, id) && self.attributes.contains_key(id);
         for e in data.equipment {
-            own(&e.item)?;
+            definition(pack, &e.item, "item")?;
             require(
                 attribute(&e.attribute)
                     && !self.equipment.contains_key(&e.item)
@@ -227,7 +227,7 @@ impl Workshop {
             self.equipment.insert(e.item.clone(), e);
         }
         for e in data.effects {
-            own(&e.id)?;
+            definition(pack, &e.id, "effect")?;
             require(
                 attribute(&e.attribute)
                     && !self.effects.contains_key(&e.id)
@@ -238,7 +238,7 @@ impl Workshop {
             self.effects.insert(e.id.clone(), e);
         }
         for f in data.foods {
-            own(&f.item)?;
+            definition(pack, &f.item, "item")?;
             require(
                 self.items.contains_key(&f.item)
                     && !self.foods.contains_key(&f.item)
@@ -255,7 +255,7 @@ impl Workshop {
             self.foods.insert(f.item.clone(), f);
         }
         for recipe in data.recipes {
-            own(&recipe.id)?;
+            definition(pack, &recipe.id, "recipe")?;
             let needs: Vec<_> = match &recipe.pattern {
                 Pattern::Fixed(rows) => rows.iter().flatten().collect(),
                 Pattern::Any(rows) => rows.iter().collect(),
@@ -278,7 +278,7 @@ impl Workshop {
             self.recipes.push(recipe);
         }
         for station in data.stations {
-            own(&station.id)?;
+            definition(pack, &station.id, "station")?;
             require(
                 !self.stations.contains_key(&station.id) && (1..=4).contains(&station.slots.len()),
                 "invalid station",
@@ -288,7 +288,7 @@ impl Workshop {
         }
         let mut ids = BTreeSet::new();
         for rule in data.processes {
-            own(&rule.id)?;
+            definition(pack, &rule.id, "process")?;
             require(
                 ids.insert(rule.id.clone()) && visible(pack, &rule.station),
                 "invalid process",
@@ -324,7 +324,7 @@ impl Workshop {
                 .push(rule);
         }
         for start in data.starts {
-            own(&start.id)?;
+            definition(pack, &start.id, "start")?;
             if let Some(life) = &start.life {
                 self.check_life(pack, life)?;
             }

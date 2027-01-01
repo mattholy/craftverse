@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_slab",
+  "id": "craftverse:block:acacia_slab",
   "name": "金合欢木台阶",
   "definition": {
     "model": "slab",

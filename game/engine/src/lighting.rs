@@ -407,7 +407,7 @@ mod tests {
     };
 
     fn voxel(opaque: bool, level: u8) -> Voxel {
-        let id = StableId::try_from("test:mineral".to_owned()).unwrap();
+        let id = StableId::try_from("test:block:mineral".to_owned()).unwrap();
         let (_, ids) = Registry::default().palette(&[id]).unwrap();
         Voxel {
             id: ids[0],

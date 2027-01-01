@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:soul_soil",
+  "id": "craftverse:block:soul_soil",
   "name": "灵魂土",
   "definition": {
     "model": "cube",

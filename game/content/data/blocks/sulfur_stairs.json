@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sulfur_stairs",
+  "id": "craftverse:block:sulfur_stairs",
   "name": "硫黄楼梯",
   "definition": {
     "model": "stairs",

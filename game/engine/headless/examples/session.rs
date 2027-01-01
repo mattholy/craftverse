@@ -12,7 +12,7 @@ fn main() {
         return;
     };
     let epoch = play.epoch();
-    assert!(play.bind_world("local:probe"));
+    assert!(play.bind_world("local:save:probe"));
     let outcomes: Vec<_> = input["actions"]
         .as_array()
         .unwrap()

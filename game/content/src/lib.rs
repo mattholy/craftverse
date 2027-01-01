@@ -33,5 +33,5 @@ pub fn default_workshop() -> (craftverse_engine::workshop::Workshop, &'static st
             &std::collections::BTreeMap::from([(OFFICIAL.0.into(), "*".into())]),
         )
         .expect("invalid built-in package");
-    (active.into_workshop(), "craftverse:starter")
+    (active.into_workshop(), "craftverse:start:starter")
 }

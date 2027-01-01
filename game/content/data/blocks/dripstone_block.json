@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dripstone_block",
+  "id": "craftverse:block:dripstone_block",
   "name": "滴水石块",
   "definition": {
     "model": "cube",

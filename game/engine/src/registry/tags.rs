@@ -32,7 +32,10 @@ impl Registry {
         for source in sources {
             let tag: Tag = source.parse()?;
             let error = |reason: String| RegistrationError::new(source.path, reason);
-            let namespace = tag.id.as_str().split_once(':').unwrap().0;
+            let namespace = tag.id.package();
+            if tag.id.kind() != "tag" {
+                return Err(error(format!("expected tag ID {}", tag.id.as_str())));
+            }
             if self.manifest(namespace).is_none() {
                 return Err(error(format!("unknown tag namespace {namespace}")));
             }
@@ -50,13 +53,17 @@ impl Registry {
             };
             for member in tag.members {
                 if let Some(name) = member.strip_prefix('#') {
-                    let id = StableId::try_from(name.to_owned()).map_err(error)?;
+                    let id = StableId::try_from(name.to_owned())
+                        .and_then(|id| id.require("tag"))
+                        .map_err(error)?;
                     referenced.insert(id.clone());
                     definition.children.push(id);
                 } else {
-                    definition
-                        .blocks
-                        .insert(StableId::try_from(member).map_err(error)?);
+                    definition.blocks.insert(
+                        StableId::try_from(member)
+                            .and_then(|id| id.require("block"))
+                            .map_err(error)?,
+                    );
                 }
             }
             definitions.insert(tag.id, definition);

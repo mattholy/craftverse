@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:stripped_birch_wood",
+  "id": "craftverse:block:stripped_birch_wood",
   "name": "去皮白桦木",
   "definition": {
     "model": "cube",

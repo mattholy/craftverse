@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:packed_ice_bricks",
+  "id": "craftverse:block:packed_ice_bricks",
   "name": "浮冰砖",
   "definition": {
     "model": "cube",

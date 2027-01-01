@@ -9,7 +9,7 @@ const profiles = library(process.cwd(), process.env.CV_GAME_CONFIG)
 const move = (i, j, group = 'grid') => ({
   move: { from: ['backpack', i], to: [group, j], one: true },
 })
-const bay = [move(1, 0), 'craft', move(2, 1), 'craft', { place: 'bay:brick' }]
+const bay = [move(1, 0), 'craft', move(2, 1), 'craft', { place: 'bay:item:brick' }]
 const coast = [
   { move: { from: ['backpack', 0], to: ['grid', 0], one: false } },
   'craft',
@@ -19,7 +19,7 @@ const coast = [
   { ticks: 3 },
   'collect',
   'collect',
-  { place: 'coast:salt_brick' },
+  { place: 'coast:item:salt_brick' },
 ]
 const shoal = [
   { ticks: 600 },
@@ -45,27 +45,27 @@ const mist = [
   ...Array(3).fill({ dig: '2' }),
   { eat: 0 },
   { eat: 0 },
-  { dispel: 'mist:foam' },
-  { dispel: 'mist:foam' },
+  { dispel: 'mist:effect:foam' },
+  { dispel: 'mist:effect:foam' },
   { eat: 0 },
   { ticks: 179 },
 ]
-const dune = [{ dig: 'shoal:salt_brick' }]
+const dune = [{ dig: 'shoal:item:salt_brick' }]
 const cases = { dune, duneReverse: dune, bay, reverse: bay, coast, shoal, mist, mistReverse: mist }
 const rejected = new Set(['missing'])
 if (profiles.shoal) {
   const broken = structuredClone(profiles.shoal)
   const files = broken.packages[0].files
   const book = JSON.parse(files['data/workshop.json'])
-  book.gathering.tables[0].drops[0].stack.item = 'shoal:missing'
+  book.gathering.tables[0].drops[0].stack.item = 'shoal:item:missing'
   files['data/workshop.json'] = JSON.stringify(book)
   profiles.missingDrop = broken
   rejected.add('missingDrop')
 }
 if (profiles.coast) {
   for (const [key, overrides] of Object.entries({
-    missingTemplate: { template: 'coast:absent' },
-    undeclared: { start: 'craftverse:starter' },
+    missingTemplate: { template: 'coast:template:absent' },
+    undeclared: { start: 'craftverse:start:starter' },
     forged: { admin: true },
     invalidMode: { modes: ['survival'] },
   })) {
@@ -103,7 +103,7 @@ for (const [name, selection] of Object.entries(profiles)) {
     continue
   }
   assert.ok(play, name)
-  assert.ok(play.bind_world('local:probe'))
+  assert.ok(play.bind_world('local:save:probe'))
   const epoch = play.epoch()
   const outcomes = actions.map((a) => {
     if (a.dig) {
@@ -147,7 +147,7 @@ for (const [name, selection] of Object.entries(profiles)) {
     const view = JSON.parse(play.inventory_view())
     assert.equal(view.items.backpack[2].durability, 11)
     assert.equal(view.items.workshop.life.xp, 1)
-    assert.equal(view.items.workshop.life.effects['mist:foam'].remaining, 1)
+    assert.equal(view.items.workshop.life.effects['mist:effect:foam'].remaining, 1)
     assert.equal(view.vitals.air[1], 14)
   } else if (actions === shoal) {
     assert.deepEqual(outcomes, [
@@ -164,19 +164,25 @@ for (const [name, selection] of Object.entries(profiles)) {
     ])
     const view = JSON.parse(play.inventory_view())
     assert.deepEqual(view.vitals, { health: [20, 20], air: [10, 10] })
-    assert.deepEqual(Object.keys(view.items.workshop.life.values), ['shoal:breath', 'shoal:heart'])
+    assert.deepEqual(Object.keys(view.items.workshop.life.values), [
+      'shoal:attribute:breath',
+      'shoal:attribute:heart',
+    ])
     assert.equal(JSON.parse(play.items()).backpack[0].durability, 7)
-    assert.equal(JSON.parse(play.items()).backpack[1].item, 'shoal:salt_brick')
+    assert.equal(JSON.parse(play.items()).backpack[1].item, 'shoal:item:salt_brick')
     assert.equal(regions.length, 2)
   } else if (actions === bay) {
     assert.deepEqual(outcomes, ['ok', 'rejected', 'ok', 'ok', 'ok'])
-    assert.deepEqual(JSON.parse(play.items()).backpack[7], { item: 'bay:brick', count: 1 })
+    assert.deepEqual(JSON.parse(play.items()).backpack[7], { item: 'bay:item:brick', count: 1 })
     assert.equal(JSON.parse(regions[0])[1][0][1].properties.finish, 'polished')
   } else if (actions === coast) {
     assert.deepEqual(outcomes, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'rejected', 'ok'])
-    assert.deepEqual(JSON.parse(play.items()).backpack[0], { item: 'coast:salt_brick', count: 2 })
-    assert.equal(play.instance(), 'coast:inlet')
-    assert.equal(JSON.parse(regions[0])[1][0][1].id, 'coast:salt_brick')
+    assert.deepEqual(JSON.parse(play.items()).backpack[0], {
+      item: 'coast:item:salt_brick',
+      count: 2,
+    })
+    assert.equal(play.instance(), 'coast:world:inlet')
+    assert.equal(JSON.parse(regions[0])[1][0][1].id, 'coast:block:salt_brick')
     assert.doesNotMatch(play.package_lock() + play.items() + play.recipe(), /craftverse/)
   } else if (!cases[name]) assert.deepEqual(outcomes, ['ok', 'rejected', 'rejected'])
   results.set(name, expected)

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cut_copper_slab",
+  "id": "craftverse:block:cut_copper_slab",
   "name": "切制铜台阶",
   "definition": {
     "model": "slab",

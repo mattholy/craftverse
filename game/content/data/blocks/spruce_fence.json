@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:spruce_fence",
+  "id": "craftverse:block:spruce_fence",
   "name": "云杉木栅栏",
   "definition": {
     "model": "fence",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:warped_wall_sign",
+  "id": "craftverse:block:warped_wall_sign",
   "name": "墙上的诡异木告示牌",
   "definition": {
     "model": "elements",

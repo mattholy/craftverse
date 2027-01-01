@@ -131,12 +131,7 @@ impl Play {
         let Some(c) = &self.game.circuit else {
             return false;
         };
-        let Some(package) = self
-            .lock
-            .packages
-            .iter()
-            .find(|p| Some(p.id.as_str()) == c.lamp.as_str().split_once(':').map(|x| x.0))
-        else {
+        let Some(package) = self.lock.packages.iter().find(|p| p.id == c.lamp.package()) else {
             return false;
         };
         let Ok(script) = PortScript::authorize(package, grant) else {
@@ -379,7 +374,15 @@ mod tests {
     }
     fn place(p: &mut Play, id: &StableId, x: i64, z: i64) {
         let (yaw, pitch) = angles(x as f32, z as f32, p.game.actor.eye as f32 / 1024.);
-        let event = p.request_edit(yaw, pitch, true, id.as_str()).unwrap();
+        let item = p
+            .materials
+            .build
+            .iter()
+            .find(|(_, i)| p.materials.entries[*i].state.id == *id)
+            .unwrap()
+            .0
+            .clone();
+        let event = p.request_edit(yaw, pitch, true, item.as_str()).unwrap();
         assert_eq!(p.commit_edit(&event), "ok", "{x} {z} {event}");
     }
     #[test]
@@ -387,7 +390,7 @@ mod tests {
         for make in [other as fn() -> Play, || Play::new(42, true)] {
             let mut p = make();
             while p.stream() {}
-            assert!(p.bind_world("local:signal"));
+            assert!(p.bind_world("local:save:signal"));
             let [x, y, z] = p.actor.body.origin().0.0;
             let g = p.materials.initial[&p.game.layers.top];
             for dx in 1..=4 {
@@ -409,7 +412,7 @@ mod tests {
                 .lock
                 .packages
                 .iter()
-                .find(|v| lamp.as_str().starts_with(&format!("{}:", v.id)))
+                .find(|v| v.id == lamp.package())
                 .unwrap()
                 .clone();
             let wasm = wat::parse_str(include_str!("../../../../mod_sdk/examples/shoal/port.wat"))
@@ -443,7 +446,7 @@ mod tests {
                 let cmd =
                     serde_json::json!({"verb":"use","slot":0,"yaw":yaw,"pitch":pitch}).to_string();
                 let mut forged: serde_json::Value = serde_json::from_str(&cmd).unwrap();
-                forged["instance"] = "other:elsewhere".into();
+                forged["instance"] = "other:world:elsewhere".into();
                 assert_eq!(p.command(p.epoch(), &forged.to_string()), "rejected");
                 assert_eq!(p.command(p.epoch(), &cmd), "ok");
                 assert_eq!(p.command(p.epoch(), &cmd), "rejected");
@@ -474,7 +477,7 @@ mod tests {
                 13
             );
             let mut p = reload(&mut p, make());
-            assert!(p.bind_world("local:signal"));
+            assert!(p.bind_world("local:save:signal"));
             let before = p.actor.body;
             let opening = Block([x + 2, y, z + 2]);
             p.actor.body = p.game.actor.body(opening).unwrap();
@@ -490,7 +493,7 @@ mod tests {
             tick(&mut p, 1);
             check(&p, true);
             let (yaw, pitch) = angles(2., 0., p.game.actor.eye as f32 / 1024. - 0.1);
-            let e = p.request_edit(yaw, pitch, false, wire.as_str()).unwrap();
+            let e = p.request_edit(yaw, pitch, false, "").unwrap();
             assert_eq!(p.commit_edit(&e), "ok");
             tick(&mut p, 1);
             check(&p, false);

@@ -83,7 +83,7 @@ async function compare() {
   checking.value = true
   try {
     const jobs = Array.from({ length: 4 }, (_, i) => ({
-      instance: 'craftverse:home',
+      instance: 'craftverse:world:overworld',
       seed: 42n,
       kind: 'section' as const,
       x: BigInt(i - 2),

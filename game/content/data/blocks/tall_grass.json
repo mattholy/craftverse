@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:tall_grass",
+  "id": "craftverse:block:tall_grass",
   "name": "高草丛",
   "definition": {
     "model": "cross",

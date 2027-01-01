@@ -1,4 +1,5 @@
 import { readActions, type PackAction } from './packActions'
+import { contentName } from './contentId'
 import type { Revision } from './storage'
 import { pinned } from './pins'
 import type { Play } from './generated/gpu.js'
@@ -96,10 +97,10 @@ export function packageView(
     const local = localizedLabels(JSON.parse(p.zh ?? '{}'), JSON.parse(p.en ?? '{}'))
     actions.push(...readActions(id, p.actions, local))
     for (const [key, text] of Object.entries(local)) {
-      if (key.startsWith('dimension_')) dimensions.set(id + ':' + key.slice(10), text)
-      if (key.startsWith('effect_')) effects.set(id + ':' + key.slice(7), text)
-      if (key.startsWith('item_')) names.set(id + ':' + key.slice(5), text)
-      if (key.startsWith('hint_')) hints[id + ':' + key] = text
+      if (key.startsWith('dimension_')) dimensions.set(id + ':world:' + key.slice(10), text)
+      if (key.startsWith('effect_')) effects.set(id + ':effect:' + key.slice(7), text)
+      if (key.startsWith('item_')) names.set(id + ':item:' + key.slice(5), text)
+      if (key.startsWith('hint_')) hints[id + ':hint:' + key] = text
     }
     if (id === profile.root) {
       raw = p.ui ?? ''
@@ -114,8 +115,7 @@ export function packageView(
         const groups = config?.tabs
         if (!Array.isArray(groups) || !groups.length || groups.length > 10)
           throw new Error('cv:uiInvalid')
-        const validId = (key: unknown) =>
-          typeof key === 'string' && /^[a-z][a-z0-9_]{0,63}:[a-z][a-z0-9_]{0,63}$/.test(key)
+        const validId = (key: unknown) => !!contentName(key, 'item')
         if (config.icons !== undefined) {
           if (
             !config.icons ||

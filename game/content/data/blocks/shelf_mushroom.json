@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:shelf_mushroom",
+  "id": "craftverse:block:shelf_mushroom",
   "name": "层孔菇",
   "definition": {
     "model": "cross",

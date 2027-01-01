@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dead_tube_coral_block",
+  "id": "craftverse:block:dead_tube_coral_block",
   "name": "失活的管珊瑚块",
   "definition": {
     "model": "cube",

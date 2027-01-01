@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:creeper_wall_head",
+  "id": "craftverse:block:creeper_wall_head",
   "name": "墙上的苦力怕的头",
   "definition": {
     "model": "elements",

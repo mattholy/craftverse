@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { Connect, Plugin } from 'vite'
+import { contentName } from './src/contentId.ts'
 
 const resources = resolve(import.meta.dirname, '../content/resources')
 type Rect = [number, number, number, number]
@@ -20,9 +21,16 @@ function pathName(value: string) {
   if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/.test(value)) throw new Error('Invalid resource: ' + value)
   return value
 }
-function local(id: string) {
+// Java model and texture files use namespaced resource paths. Keep those
+// paths separate from block and item identities in the source mapping.
+function resourcePath(id: string) {
   if (!id.startsWith('craftverse:')) throw new Error('Invalid namespace: ' + id)
-  return pathName(id.slice(11))
+  return pathName(id.slice('craftverse:'.length))
+}
+function local(id: string, type: 'block' | 'item') {
+  const name = contentName(id, type, 'craftverse')
+  if (!name) throw new Error('Invalid ' + type + ' ID: ' + id)
+  return name
 }
 function write(file: string, data: string | Buffer) {
   if (existsSync(file) && readFileSync(file).equals(Buffer.from(data))) return
@@ -45,7 +53,7 @@ export function preparePack(root = resources, missingOnly = false) {
   const blocks = readdirSync(resolve(root, '../data/blocks')).filter((f) => f.endsWith('.json'))
   if (
     blocks.length !== Object.keys(spec.blocks).length ||
-    blocks.some((f) => !Object.hasOwn(spec.blocks, 'craftverse:' + f.slice(0, -5)))
+    blocks.some((f) => !Object.hasOwn(spec.blocks, 'craftverse:block:' + f.slice(0, -5)))
   )
     throw new Error('Block mapping mismatch')
   let images = 0,
@@ -69,7 +77,7 @@ export function preparePack(root = resources, missingOnly = false) {
     files.set(resolve(target, file + '.json'), Buffer.from(JSON.stringify(data, null, 2) + '\n'))
   }
   for (const [id, value] of Object.entries(spec.blocks)) {
-    const name = local(id)
+    const name = local(id, 'block')
     const base = 'block/' + name
     const ref = 'craftverse:' + base
     if (value === null) {
@@ -116,7 +124,7 @@ export function preparePack(root = resources, missingOnly = false) {
     }
   }
   for (const { id, places } of items) {
-    const name = local(id)
+    const name = local(id, 'item')
     const sprite = spec.items[id]
     const base = 'item/' + name
     model('items/' + name, { model: { type: 'minecraft:model', model: 'craftverse:' + base } })
@@ -127,7 +135,7 @@ export function preparePack(root = resources, missingOnly = false) {
       })
     } else {
       if (!places || !spec.blocks[places.id]) throw new Error('Missing item: ' + id)
-      model('models/' + base, { parent: 'craftverse:block/' + local(places.id) })
+      model('models/' + base, { parent: 'craftverse:block/' + local(places.id, 'block') })
     }
   }
   if (spec.clouds) texture(spec.clouds, spec.clouds)
@@ -157,14 +165,14 @@ export function readPack(root = resources) {
   if (!existsSync(assets)) return
   if (!json(resolve(pack, 'pack.mcmeta')).pack) throw new Error('Invalid pack.mcmeta')
   const spec: Sources = json(resolve(pack, 'sources.json'))
-  const model = (ref: string) => json(resolve(assets, 'models', local(ref) + '.json'))
+  const model = (ref: string) => json(resolve(assets, 'models', resourcePath(ref) + '.json'))
   const png = (path: string) =>
     readFileSync(resolve(assets, 'textures', pathName(path) + '.png')).toString('base64')
   const blocks = Object.fromEntries(
     Object.keys(spec.blocks)
       .filter((id) => spec.blocks[id] !== null)
       .map((id) => {
-        const state = json(resolve(assets, 'blockstates', local(id) + '.json'))
+        const state = json(resolve(assets, 'blockstates', local(id, 'block') + '.json'))
         const { textures: t, craftverse_uv: uv } = model(
           state.variants[Object.keys(state.variants)[0]!].model,
         )
@@ -175,7 +183,7 @@ export function readPack(root = resources) {
           faces.map((ref, i) => {
             const name = Array.isArray(source) ? source[i] : source
             const tint = typeof name === 'string' ? spec.tints?.[name] : undefined
-            return { png: png(local(ref)), uv: uv?.[i], tint }
+            return { png: png(resourcePath(ref)), uv: uv?.[i], tint }
           }),
         ]
       }),
@@ -183,10 +191,10 @@ export function readPack(root = resources) {
   const items: Record<string, string> = {}
   const catalog: { id: string }[] = json(resolve(root, '../data/workshop.json')).items
   for (const { id } of catalog) {
-    const file = local(id) + '.json'
+    const file = local(id, 'item') + '.json'
     const ref = json(resolve(assets, 'items', file)).model.model
     const item = model(ref)
-    items[id] = item.textures ? png(local(item.textures.layer0)) : item.parent
+    items[id] = item.textures ? png(resourcePath(item.textures.layer0)) : item.parent
   }
   const gui = Object.fromEntries(
     Object.entries(spec.gui).map(([key, path]) => [key, png(guiPath(path))]),
@@ -208,7 +216,7 @@ export function defaultTiles(): Plugin {
       const spec: Sources = json(resolve(resources, 'default/sources.json'))
       const target = resolve(resources, 'default/assets/craftverse')
       const missingBlock = Object.keys(spec.blocks).some(
-        (id) => !existsSync(resolve(target, 'blockstates', local(id) + '.json')),
+        (id) => !existsSync(resolve(target, 'blockstates', local(id, 'block') + '.json')),
       )
       const missingGui = Object.values(spec.gui).some(
         (sprite) => !existsSync(resolve(target, 'textures', guiPath(sprite) + '.png')),

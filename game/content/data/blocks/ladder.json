@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:ladder",
+  "id": "craftverse:block:ladder",
   "name": "梯子",
   "definition": {
     "model": "elements",

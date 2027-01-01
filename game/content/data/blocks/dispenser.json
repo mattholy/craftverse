@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dispenser",
+  "id": "craftverse:block:dispenser",
   "name": "发射器",
   "definition": {
     "model": "cube",

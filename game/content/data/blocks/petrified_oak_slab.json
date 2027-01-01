@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:petrified_oak_slab",
+  "id": "craftverse:block:petrified_oak_slab",
   "name": "石化橡木台阶",
   "definition": {
     "model": "slab",

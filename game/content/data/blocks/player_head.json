@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:player_head",
+  "id": "craftverse:block:player_head",
   "name": "玩家的头",
   "definition": {
     "model": "elements",

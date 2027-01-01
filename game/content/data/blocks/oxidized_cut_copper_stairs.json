@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:oxidized_cut_copper_stairs",
+  "id": "craftverse:block:oxidized_cut_copper_stairs",
   "name": "氧化的切制铜楼梯",
   "definition": {
     "model": "stairs",

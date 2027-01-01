@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:purpur_slab",
+  "id": "craftverse:block:purpur_slab",
   "name": "紫珀台阶",
   "definition": {
     "model": "slab",

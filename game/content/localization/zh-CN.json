@@ -1,7 +1,7 @@
 {
-  "dimension_home": "主世界",
-  "dimension_below": "熔岩深界",
-  "dimension_beyond": "浮空边境",
+  "dimension_overworld": "主世界",
+  "dimension_nether": "熔岩深界",
+  "dimension_end": "浮空边境",
   "item_sand": "沙子",
   "item_plank": "木板",
   "item_resin": "树脂罐",

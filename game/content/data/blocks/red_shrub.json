@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_shrub",
+  "id": "craftverse:block:red_shrub",
   "name": "红灌木",
   "definition": {
     "model": "cross",

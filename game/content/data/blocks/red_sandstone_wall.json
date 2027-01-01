@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_sandstone_wall",
+  "id": "craftverse:block:red_sandstone_wall",
   "name": "红砂岩墙",
   "definition": {
     "model": "wall",

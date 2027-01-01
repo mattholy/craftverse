@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dragon_egg",
+  "id": "craftverse:block:dragon_egg",
   "name": "龙蛋",
   "definition": {
     "model": "cube",

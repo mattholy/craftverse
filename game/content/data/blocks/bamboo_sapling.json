@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:bamboo_sapling",
+  "id": "craftverse:block:bamboo_sapling",
   "name": "竹笋",
   "definition": {
     "model": "cross",

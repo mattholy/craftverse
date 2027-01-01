@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:shroomlight",
+  "id": "craftverse:block:shroomlight",
   "name": "菌光体",
   "definition": {
     "model": "cube",

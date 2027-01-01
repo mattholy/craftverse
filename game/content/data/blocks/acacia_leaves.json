@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_leaves",
+  "id": "craftverse:block:acacia_leaves",
   "name": "金合欢树叶",
   "definition": {
     "model": "cube",

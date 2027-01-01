@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pale_oak_leaves",
+  "id": "craftverse:block:pale_oak_leaves",
   "name": "苍白橡树树叶",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:flower_pot",
+  "id": "craftverse:block:flower_pot",
   "name": "花盆",
   "definition": {
     "model": "elements",

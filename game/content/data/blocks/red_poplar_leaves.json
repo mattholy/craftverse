@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_poplar_leaves",
+  "id": "craftverse:block:red_poplar_leaves",
   "name": "红色杨树树叶",
   "definition": {
     "model": "cube",

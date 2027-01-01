@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:chain_command_block",
+  "id": "craftverse:block:chain_command_block",
   "name": "连锁型命令方块",
   "definition": {
     "model": "cube",

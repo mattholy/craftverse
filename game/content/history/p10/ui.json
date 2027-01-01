@@ -2,19 +2,19 @@
   "format": 1,
   "panels": [
     {
-      "id": "craftverse:backpack",
+      "id": "craftverse:panel:backpack",
       "target": "inventory",
       "title": "backpack",
       "children": [{ "type": "slots", "bind": "backpack", "columns": 6 }]
     },
     {
-      "id": "craftverse:chest",
+      "id": "craftverse:panel:chest",
       "target": "inventory",
       "title": "chest",
       "children": [{ "type": "slots", "bind": "chest", "columns": 6 }]
     },
     {
-      "id": "craftverse:grid",
+      "id": "craftverse:panel:grid",
       "target": "inventory",
       "title": "grid",
       "children": [
@@ -28,7 +28,7 @@
       ]
     },
     {
-      "id": "craftverse:kiln",
+      "id": "craftverse:panel:kiln",
       "target": "container",
       "title": "kiln",
       "children": [

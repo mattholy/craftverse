@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:white_stained_glass",
+  "id": "craftverse:block:white_stained_glass",
   "name": "白色染色玻璃",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:yellow_poplar_leaves",
+  "id": "craftverse:block:yellow_poplar_leaves",
   "name": "黄色杨树树叶",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dark_oak_stairs",
+  "id": "craftverse:block:dark_oak_stairs",
   "name": "深色橡木楼梯",
   "definition": {
     "model": "stairs",

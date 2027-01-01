@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dead_bush",
+  "id": "craftverse:block:dead_bush",
   "name": "枯萎的灌木",
   "definition": {
     "model": "cross",

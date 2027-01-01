@@ -133,7 +133,7 @@ mod tests {
     fn retained_shoal_gear_and_milestone_survive_death_once() {
         assert!(shoal(5).is_none());
         let mut p = shoal(2).unwrap();
-        p.bind_world("local:sea");
+        p.bind_world("local:save:sea");
         let mine = |p: &mut Play, yaw| {
             for i in 1..=4 {
                 p.step(0., 0., 0., false, false, false);
@@ -145,7 +145,7 @@ mod tests {
         mine(&mut p, 0.);
         mine(&mut p, 1.57);
         let items = p.items();
-        assert!(items.contains("shoal:wrap"));
+        assert!(items.contains("shoal:item:wrap"));
         assert!(p.restore_items(&items));
         assert!(p.items.workshop.life.as_ref().unwrap().claimed);
         assert_eq!(p.items.workshop.life.as_ref().unwrap().xp, 2);
@@ -169,9 +169,9 @@ mod tests {
     #[test]
     fn unsafe_spawn_falls_back_or_refuses_without_losing_items() {
         let mut p = Play::new(42, false);
-        p.bind_world("local:land");
+        p.bind_world("local:save:land");
         p.items.backpack =
-            serde_json::from_str(r#"[{"item":"craftverse:dirt","count":2}]"#).unwrap();
+            serde_json::from_str(r#"[{"item":"craftverse:item:dirt","count":2}]"#).unwrap();
         lethal_fall(&mut p);
         let [x, y, z] = p.spawn_point.0;
         let liquid = Some(p.voxel(p.materials.liquid));
@@ -210,8 +210,9 @@ mod tests {
 #[test]
 fn island_void_death_reloads_and_recovers_stacks_only_once() {
     let mut p = Play::new(42, false);
-    p.items.backpack = serde_json::from_str(r#"[{"item":"craftverse:stone","count":3}]"#).unwrap();
-    let sky = r#"{"travel":"craftverse:beyond"}"#;
+    p.items.backpack =
+        serde_json::from_str(r#"[{"item":"craftverse:item:stone","count":3}]"#).unwrap();
+    let sky = r#"{"travel":"craftverse:world:end"}"#;
     assert_eq!(p.command(p.epoch(), sky), "ok");
     let bottom = p.bounds.heights().start;
     p.actor.body = p.game.actor.body(Block([374, bottom + 3, 0])).unwrap();
@@ -221,7 +222,7 @@ fn island_void_death_reloads_and_recovers_stacks_only_once() {
     }
     assert!(p.dead());
     assert_eq!(
-        p.command(p.epoch(), r#"{"travel":"craftverse:home"}"#),
+        p.command(p.epoch(), r#"{"travel":"craftverse:world:overworld"}"#),
         "rejected"
     );
     let mut q = Play::new(42, false);
@@ -229,9 +230,9 @@ fn island_void_death_reloads_and_recovers_stacks_only_once() {
     assert!(q.restore_items(&p.items()));
     assert!(q.respawn().is_some());
     assert!(q.respawn().is_none());
-    assert_eq!(q.instance(), "craftverse:beyond");
+    assert_eq!(q.instance(), "craftverse:world:end");
     assert_eq!(
-        q.command(q.epoch(), r#"{"travel":"craftverse:below"}"#),
+        q.command(q.epoch(), r#"{"travel":"craftverse:world:nether"}"#),
         "ok"
     );
     assert!(!q.inventory_action(r#"{"pickup":0}"#));

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:pumpkin",
+  "id": "craftverse:block:pumpkin",
   "name": "南瓜",
   "definition": {
     "model": "cube",

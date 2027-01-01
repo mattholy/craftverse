@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:ancient_debris",
+  "id": "craftverse:block:ancient_debris",
   "name": "远古残骸",
   "definition": {
     "model": "cube",

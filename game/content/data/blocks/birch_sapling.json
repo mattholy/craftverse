@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:birch_sapling",
+  "id": "craftverse:block:birch_sapling",
   "name": "白桦树苗",
   "definition": {
     "model": "cross",

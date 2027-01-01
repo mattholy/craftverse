@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:acacia_stairs",
+  "id": "craftverse:block:acacia_stairs",
   "name": "金合欢木楼梯",
   "definition": {
     "model": "stairs",

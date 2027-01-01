@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:light_gray_stained_glass",
+  "id": "craftverse:block:light_gray_stained_glass",
   "name": "淡灰色染色玻璃",
   "definition": {
     "model": "cube",

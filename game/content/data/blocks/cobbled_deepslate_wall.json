@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobbled_deepslate_wall",
+  "id": "craftverse:block:cobbled_deepslate_wall",
   "name": "深板岩圆石墙",
   "definition": {
     "model": "wall",

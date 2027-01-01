@@ -55,14 +55,14 @@ pub fn replay(output: &mut String) {
 fn sample(active: &Active) -> String {
     let mut output = String::new();
     let realm = Realm::new(
-        "demo:pack".to_owned().try_into().unwrap(),
+        "demo:save:pack".to_owned().try_into().unwrap(),
         active.catalog(),
-        "trail:hike",
+        "trail:template:hike",
         Generator::new(42),
     )
     .unwrap();
     let (start, spawn) = realm.start();
-    assert_eq!(start.definition().id.as_str(), "sage:uplands");
+    assert_eq!(start.definition().id.as_str(), "sage:dimension:uplands");
     assert_eq!(spawn, Some(Block([-7200, 58, -16000])));
     let Block([x, y, z]) = spawn.unwrap();
     assert!(
@@ -83,7 +83,7 @@ fn sample(active: &Active) -> String {
     )
     .unwrap();
 
-    let home = realm.get("trail:home").unwrap();
+    let home = realm.get("trail:world:home").unwrap();
     let mut counts = [0, 0];
     for x in (-16000..16000).step_by(192) {
         let sample = home.surface(x, z).unwrap();
@@ -92,8 +92,8 @@ fn sample(active: &Active) -> String {
         }
         let id = sample.biome.unwrap().id.as_str();
         let index = match id {
-            "sage:meadow" => 0,
-            "amber:steppe" => 1,
+            "sage:biome:meadow" => 0,
+            "amber:biome:steppe" => 1,
             _ => panic!("unexpected biome {id}"),
         };
         counts[index] += 1;

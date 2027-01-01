@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:beehive",
+  "id": "craftverse:block:beehive",
   "name": "蜂箱",
   "definition": {
     "model": "cube",

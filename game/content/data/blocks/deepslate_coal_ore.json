@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:deepslate_coal_ore",
+  "id": "craftverse:block:deepslate_coal_ore",
   "name": "深层煤矿石",
   "definition": {
     "model": "cube",

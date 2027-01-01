@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:poplar_planks",
+  "id": "craftverse:block:poplar_planks",
   "name": "杨木木板",
   "definition": {
     "model": "cube",

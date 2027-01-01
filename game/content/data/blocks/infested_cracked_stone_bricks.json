@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:infested_cracked_stone_bricks",
+  "id": "craftverse:block:infested_cracked_stone_bricks",
   "name": "虫蚀裂纹石砖",
   "definition": {
     "model": "cube",

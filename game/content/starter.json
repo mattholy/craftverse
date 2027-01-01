@@ -1,9 +1,9 @@
 [
-  { "item": "craftverse:spruce_log", "count": 12 },
-  { "item": "craftverse:stone", "count": 8 },
-  { "item": "craftverse:dirt", "count": 8 },
-  { "item": "craftverse:oak_leaves", "count": 6 },
-  { "item": "craftverse:pick", "count": 1, "durability": 42 },
-  { "item": "craftverse:pick", "count": 1, "durability": 16 },
-  { "item": "craftverse:resin", "count": 3 }
+  { "item": "craftverse:item:spruce_log", "count": 12 },
+  { "item": "craftverse:item:stone", "count": 8 },
+  { "item": "craftverse:item:dirt", "count": 8 },
+  { "item": "craftverse:item:oak_leaves", "count": 6 },
+  { "item": "craftverse:item:pick", "count": 1, "durability": 42 },
+  { "item": "craftverse:item:pick", "count": 1, "durability": 16 },
+  { "item": "craftverse:item:resin", "count": 3 }
 ]

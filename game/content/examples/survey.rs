@@ -7,7 +7,7 @@ use serde_json::json;
 
 fn generator(seed: u64) -> Generator {
     let catalog = craftverse_content::catalog();
-    let world = catalog.dimension("craftverse:surface").unwrap();
+    let world = catalog.dimension("craftverse:dimension:surface").unwrap();
     Generator::new(seed)
         .with_wild(world.wild)
         .with_foothills(world.foothills)

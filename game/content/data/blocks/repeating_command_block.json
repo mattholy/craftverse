@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:repeating_command_block",
+  "id": "craftverse:block:repeating_command_block",
   "name": "循环型命令方块",
   "definition": {
     "model": "cube",

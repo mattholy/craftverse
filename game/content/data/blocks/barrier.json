@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:barrier",
+  "id": "craftverse:block:barrier",
   "name": "屏障",
   "definition": {
     "model": "cube",

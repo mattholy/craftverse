@@ -692,7 +692,7 @@ async function load() {
     signal.throwIfAborted()
     if (
       !host.bind_actor(participant) ||
-      !host.bind_world('local:w' + props.world.id.replaceAll('-', ''))
+      !host.bind_world('local:save:w' + props.world.id.replaceAll('-', ''))
     )
       throw new Error('cv:worldRead')
     if (saved) {

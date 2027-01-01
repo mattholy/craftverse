@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:cobblestone",
+  "id": "craftverse:block:cobblestone",
   "name": "圆石",
   "definition": {
     "model": "cube",

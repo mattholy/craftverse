@@ -87,7 +87,7 @@ impl Courtyard {
             }
             put(x, h + 2, z, 0x74aa51);
         }
-        let name = StableId::try_from("lab:garden".to_string()).unwrap();
+        let name = StableId::try_from("lab:block:garden".to_string()).unwrap();
         let (_, ids) = Registry::default().palette(&[name]).unwrap();
         let mut data = SectionData::default();
         for (&block, &color) in &colors {

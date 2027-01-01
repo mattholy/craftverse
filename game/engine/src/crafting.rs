@@ -302,15 +302,16 @@ mod tests {
     use super::*;
     #[test]
     fn overlapping_tags_can_be_reassigned_but_slots_cannot_be_reused() {
-        let tags: Tags = serde_json::from_str(r#"{"a:wood":["a:log","a:board"]}"#).unwrap();
+        let tags: Tags =
+            serde_json::from_str(r#"{"a:tag:wood":["a:item:log","a:item:board"]}"#).unwrap();
         let pattern: Pattern = serde_json::from_str(
-            r#"{"any":[{"tag":"a:wood","count":1},{"item":"a:log","count":1}]}"#,
+            r#"{"any":[{"tag":"a:tag:wood","count":1},{"item":"a:item:log","count":1}]}"#,
         )
         .unwrap();
         let mut grid: Grid =
-            serde_json::from_str(r#"[{"item":"a:log","count":2},null,null,null]"#).unwrap();
+            serde_json::from_str(r#"[{"item":"a:item:log","count":2},null,null,null]"#).unwrap();
         assert!(pattern.costs(&grid, &tags).is_none());
-        grid[3] = serde_json::from_str(r#"{"item":"a:board","count":1}"#).unwrap();
+        grid[3] = serde_json::from_str(r#"{"item":"a:item:board","count":1}"#).unwrap();
         assert_eq!(pattern.costs(&grid, &tags), Some([1, 0, 0, 1]));
     }
 }

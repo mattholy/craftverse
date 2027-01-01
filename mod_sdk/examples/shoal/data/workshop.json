@@ -2,14 +2,14 @@
   "format": 1,
   "items": [
     {
-      "id": "shoal:salt",
+      "id": "shoal:item:salt",
       "limit": 8
     },
     {
-      "id": "shoal:salt_brick",
+      "id": "shoal:item:salt_brick",
       "limit": 4,
       "places": {
-        "id": "shoal:salt_brick",
+        "id": "shoal:block:salt_brick",
         "properties": {
           "facing": "east",
           "finish": "polished"
@@ -17,57 +17,57 @@
       }
     },
     {
-      "id": "shoal:wrap",
+      "id": "shoal:item:wrap",
       "limit": 2
     },
     {
-      "id": "shoal:chisel",
+      "id": "shoal:item:chisel",
       "limit": 1,
       "durability": 8
     },
     {
-      "id": "shoal:bucket",
+      "id": "shoal:item:bucket",
       "limit": 64,
       "places": {
-        "id": "shoal:brine",
+        "id": "shoal:block:brine",
         "properties": {}
       }
     },
     {
-      "id": "shoal:carrots_seeds",
+      "id": "shoal:item:carrots_seeds",
       "limit": 64,
       "places": {
-        "id": "shoal:carrots",
+        "id": "shoal:block:carrots",
         "properties": {
           "age": "0"
         }
       }
     },
     {
-      "id": "shoal:carrots",
+      "id": "shoal:item:carrots",
       "limit": 64
     },
     {
-      "id": "shoal:key",
+      "id": "shoal:item:key",
       "limit": 64,
       "places": {
-        "id": "shoal:key",
+        "id": "shoal:block:key",
         "properties": {}
       }
     },
     {
-      "id": "shoal:strand",
+      "id": "shoal:item:strand",
       "limit": 64,
       "places": {
-        "id": "shoal:strand",
+        "id": "shoal:block:strand",
         "properties": {}
       }
     },
     {
-      "id": "shoal:sluice",
+      "id": "shoal:item:sluice",
       "limit": 64,
       "places": {
-        "id": "shoal:sluice",
+        "id": "shoal:block:sluice",
         "properties": {
           "half": "lower",
           "open": "false"
@@ -75,96 +75,96 @@
       }
     },
     {
-      "id": "shoal:beacon",
+      "id": "shoal:item:beacon",
       "limit": 64,
       "places": {
-        "id": "shoal:beacon",
+        "id": "shoal:block:beacon",
         "properties": {
           "lit": "false"
         }
       }
     },
     {
-      "id": "shoal:latch",
+      "id": "shoal:item:latch",
       "limit": 64,
       "places": {
-        "id": "shoal:latch",
+        "id": "shoal:block:latch",
         "properties": {}
       }
     },
     {
-      "id": "shoal:delay",
+      "id": "shoal:item:delay",
       "limit": 64,
       "places": {
-        "id": "shoal:delay",
+        "id": "shoal:block:delay",
         "properties": {}
       }
     },
     {
-      "id": "shoal:inverse",
+      "id": "shoal:item:inverse",
       "limit": 64,
       "places": {
-        "id": "shoal:inverse",
+        "id": "shoal:block:inverse",
         "properties": {}
       }
     },
     {
-      "id": "shoal:crate",
+      "id": "shoal:item:crate",
       "limit": 64,
       "places": {
-        "id": "shoal:crate",
+        "id": "shoal:block:crate",
         "properties": {}
       }
     },
     {
-      "id": "shoal:duct",
+      "id": "shoal:item:duct",
       "limit": 64,
       "places": {
-        "id": "shoal:duct",
+        "id": "shoal:block:duct",
         "properties": {}
       }
     },
     {
-      "id": "shoal:compactor",
+      "id": "shoal:item:compactor",
       "limit": 64,
       "places": {
-        "id": "shoal:compactor",
+        "id": "shoal:block:compactor",
         "properties": {}
       }
     }
   ],
   "tags": [
     {
-      "id": "shoal:crystals",
+      "id": "shoal:tag:crystals",
       "items": [
-        "shoal:salt"
+        "shoal:item:salt"
       ]
     }
   ],
   "recipes": [
     {
-      "id": "shoal:pack",
+      "id": "shoal:recipe:pack",
       "pattern": {
         "any": [
           {
-            "tag": "shoal:crystals",
+            "tag": "shoal:tag:crystals",
             "count": 3
           }
         ]
       },
       "output": {
-        "item": "shoal:salt_brick",
+        "item": "shoal:item:salt_brick",
         "count": 1
       },
       "remainder": {
-        "item": "shoal:wrap",
+        "item": "shoal:item:wrap",
         "count": 1
       }
     }
   ],
   "stations": [
     {
-      "id": "shoal:press",
+      "id": "shoal:station:press",
       "slots": [
         6
       ],
@@ -173,37 +173,37 @@
   ],
   "processes": [
     {
-      "id": "shoal:press_salt",
-      "station": "shoal:press",
+      "id": "shoal:process:press_salt",
+      "station": "shoal:station:press",
       "inputs": [
         {
-          "item": "shoal:salt",
+          "item": "shoal:item:salt",
           "count": 2
         }
       ],
       "ticks": 3,
       "output": {
-        "item": "shoal:salt_brick",
+        "item": "shoal:item:salt_brick",
         "count": 1
       }
     }
   ],
   "starts": [
     {
-      "id": "shoal:starter",
+      "id": "shoal:start:starter",
       "capacity": 6,
       "items": [
         {
-          "item": "shoal:chisel",
+          "item": "shoal:item:chisel",
           "count": 1,
           "durability": 8
         }
       ],
-      "station": "shoal:press",
+      "station": "shoal:station:press",
       "life": {
-        "health": "shoal:heart",
+        "health": "shoal:attribute:heart",
         "air": {
-          "id": "shoal:breath",
+          "id": "shoal:attribute:breath",
           "interval": 60,
           "damage": 2,
           "period": 60
@@ -223,7 +223,7 @@
         "growth": {
           "threshold": 2,
           "reward": {
-            "item": "shoal:wrap",
+            "item": "shoal:item:wrap",
             "count": 1
           }
         }
@@ -232,143 +232,143 @@
   ],
   "gathering": {
     "toolKinds": [
-      "shoal:mining"
+      "shoal:tool_kind:mining"
     ],
     "tools": [
       {
-        "item": "shoal:chisel",
-        "kind": "shoal:mining",
+        "item": "shoal:item:chisel",
+        "kind": "shoal:tool_kind:mining",
         "level": 2
       }
     ],
     "tables": [
       {
-        "id": "shoal:crust",
+        "id": "shoal:loot_table:crust",
         "drops": [
           {
             "stack": {
-              "item": "shoal:salt",
+              "item": "shoal:item:salt",
               "count": 3
             }
           }
         ]
       },
       {
-        "id": "shoal:salt_brick",
+        "id": "shoal:loot_table:salt_brick",
         "drops": [
           {
             "stack": {
-              "item": "shoal:salt_brick",
+              "item": "shoal:item:salt_brick",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:key",
+        "id": "shoal:loot_table:key",
         "drops": [
           {
             "stack": {
-              "item": "shoal:key",
+              "item": "shoal:item:key",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:strand",
+        "id": "shoal:loot_table:strand",
         "drops": [
           {
             "stack": {
-              "item": "shoal:strand",
+              "item": "shoal:item:strand",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:sluice",
+        "id": "shoal:loot_table:sluice",
         "drops": [
           {
             "stack": {
-              "item": "shoal:sluice",
+              "item": "shoal:item:sluice",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:beacon",
+        "id": "shoal:loot_table:beacon",
         "drops": [
           {
             "stack": {
-              "item": "shoal:beacon",
+              "item": "shoal:item:beacon",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:latch",
+        "id": "shoal:loot_table:latch",
         "drops": [
           {
             "stack": {
-              "item": "shoal:latch",
+              "item": "shoal:item:latch",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:delay",
+        "id": "shoal:loot_table:delay",
         "drops": [
           {
             "stack": {
-              "item": "shoal:delay",
+              "item": "shoal:item:delay",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:inverse",
+        "id": "shoal:loot_table:inverse",
         "drops": [
           {
             "stack": {
-              "item": "shoal:inverse",
+              "item": "shoal:item:inverse",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:crate",
+        "id": "shoal:loot_table:crate",
         "drops": [
           {
             "stack": {
-              "item": "shoal:crate",
+              "item": "shoal:item:crate",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:duct",
+        "id": "shoal:loot_table:duct",
         "drops": [
           {
             "stack": {
-              "item": "shoal:duct",
+              "item": "shoal:item:duct",
               "count": 1
             }
           }
         ]
       },
       {
-        "id": "shoal:compactor",
+        "id": "shoal:loot_table:compactor",
         "drops": [
           {
             "stack": {
-              "item": "shoal:compactor",
+              "item": "shoal:item:compactor",
               "count": 1
             }
           }
@@ -377,87 +377,87 @@
     ],
     "harvest": [
       {
-        "block": "shoal:crust",
-        "kind": "shoal:mining",
+        "block": "shoal:block:crust",
+        "kind": "shoal:tool_kind:mining",
         "ticks": 12,
-        "table": "shoal:crust",
+        "table": "shoal:loot_table:crust",
         "level": 2
       },
       {
-        "block": "shoal:salt_brick",
-        "kind": "shoal:mining",
+        "block": "shoal:block:salt_brick",
+        "kind": "shoal:tool_kind:mining",
         "ticks": 15,
-        "table": "shoal:salt_brick",
+        "table": "shoal:loot_table:salt_brick",
         "level": 1
       },
       {
-        "block": "shoal:key",
+        "block": "shoal:block:key",
         "ticks": 12,
-        "table": "shoal:key"
+        "table": "shoal:loot_table:key"
       },
       {
-        "block": "shoal:strand",
+        "block": "shoal:block:strand",
         "ticks": 12,
-        "table": "shoal:strand"
+        "table": "shoal:loot_table:strand"
       },
       {
-        "block": "shoal:sluice",
+        "block": "shoal:block:sluice",
         "ticks": 12,
-        "table": "shoal:sluice"
+        "table": "shoal:loot_table:sluice"
       },
       {
-        "block": "shoal:beacon",
+        "block": "shoal:block:beacon",
         "ticks": 12,
-        "table": "shoal:beacon"
+        "table": "shoal:loot_table:beacon"
       },
       {
-        "block": "shoal:latch",
+        "block": "shoal:block:latch",
         "ticks": 12,
-        "table": "shoal:latch"
+        "table": "shoal:loot_table:latch"
       },
       {
-        "block": "shoal:delay",
+        "block": "shoal:block:delay",
         "ticks": 12,
-        "table": "shoal:delay"
+        "table": "shoal:loot_table:delay"
       },
       {
-        "block": "shoal:inverse",
+        "block": "shoal:block:inverse",
         "ticks": 12,
-        "table": "shoal:inverse"
+        "table": "shoal:loot_table:inverse"
       },
       {
-        "block": "shoal:crate",
+        "block": "shoal:block:crate",
         "ticks": 12,
-        "table": "shoal:crate"
+        "table": "shoal:loot_table:crate"
       },
       {
-        "block": "shoal:duct",
+        "block": "shoal:block:duct",
         "ticks": 12,
-        "table": "shoal:duct"
+        "table": "shoal:loot_table:duct"
       },
       {
-        "block": "shoal:compactor",
+        "block": "shoal:block:compactor",
         "ticks": 12,
-        "table": "shoal:compactor"
+        "table": "shoal:loot_table:compactor"
       }
     ]
   },
   "attributes": [
     {
-      "id": "shoal:heart",
+      "id": "shoal:attribute:heart",
       "max": 20,
       "initial": 20
     },
     {
-      "id": "shoal:breath",
+      "id": "shoal:attribute:breath",
       "max": 10,
       "initial": 10
     }
   ],
   "effects": [
     {
-      "id": "shoal:diver",
-      "attribute": "shoal:breath",
+      "id": "shoal:effect:diver",
+      "attribute": "shoal:attribute:breath",
       "bonus": 5,
       "ticks": 300,
       "layers": 2
@@ -465,15 +465,15 @@
   ],
   "foods": [
     {
-      "item": "shoal:salt",
+      "item": "shoal:item:salt",
       "restore": {},
-      "effect": "shoal:diver"
+      "effect": "shoal:effect:diver"
     }
   ],
   "equipment": [
     {
-      "item": "shoal:chisel",
-      "attribute": "shoal:breath",
+      "item": "shoal:item:chisel",
+      "attribute": "shoal:attribute:breath",
       "bonus": 2
     }
   ]

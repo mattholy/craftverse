@@ -74,12 +74,19 @@ fn v12_browser_export_restores_and_finishes_once() {
     assert!(!p.restore_region(key, edits));
     let upgraded = p.upgrade_region(edits).unwrap();
     assert!(!p.restore_region(key, &upgraded.replace("up", "sideways")));
-    assert!(!p.restore_region(key, &upgraded.replace("home", "other")));
+    assert!(!p.restore_region(key, &upgraded.replace("overworld", "other")));
     assert!(p.restore_region(key, &upgraded));
     assert_eq!(p.region(key), Some(upgraded));
     assert!(p.restore_player(player["body"].as_str().unwrap()));
     assert_eq!(p.target(0., -0.48), [-2037., 100., -1016., -1., 0., 0.]);
-    let items = json!({"backpack":player["backpack"],"workshop":player["workshop"]});
+    let raw = json!({"backpack":player["backpack"],"workshop":player["workshop"]});
+    assert!(!p.restore_items(&raw.to_string()));
+    // The v12 browser importer upgrades stack IDs before invoking the
+    // current host. Keep this historical binary unchanged.
+    let items = parse(
+        &raw.to_string()
+            .replace(r#""item":"craftverse:"#, r#""item":"craftverse:item:"#),
+    );
     assert!(p.restore_items(&items.to_string()));
     assert_eq!(parse(&p.items()), items);
     assert_eq!(items["workshop"]["kiln"]["elapsed"], 24);
@@ -99,11 +106,11 @@ fn v12_browser_export_restores_and_finishes_once() {
     let after = parse(&p.items());
     assert_eq!(
         after["backpack"][2],
-        json!({"item":"craftverse:brick","count":1})
+        json!({"item":"craftverse:item:brick","count":1})
     );
     assert_eq!(
         after["workshop"]["kiln"]["slots"],
-        json!([{"item":"craftverse:soil","count":7},null])
+        json!([{"item":"craftverse:item:soil","count":7},null])
     );
 }
 
@@ -128,13 +135,7 @@ fn v12_seed_42_preserves_landmarks_and_open_space() {
         let sections = p.sections(pos, &p.columns(pos));
         let cell = sections.get(&section.0[1]).and_then(|s| s.get(local));
         assert_eq!(
-            cell.map(|v| p.materials.entries[v.id.index() as usize]
-                .state
-                .id
-                .as_str()
-                .split_once(':')
-                .unwrap()
-                .1),
+            cell.map(|v| p.materials.entries[v.id.index() as usize].state.id.name()),
             expected,
             "{xyz:?}"
         );
@@ -166,8 +167,8 @@ fn package_order_changes_runtime_slots_but_not_the_journal() {
     assert_eq!(a.package_lock(), b.package_lock());
     assert_eq!(a.directory(), b.directory());
     assert_eq!(a.colors(), b.colors());
-    assert!(a.bind_world("local:test"));
-    let e = a.request_edit(0., -0.48, true, "bay:brick").unwrap();
+    assert!(a.bind_world("local:save:test"));
+    let e = a.request_edit(0., -0.48, true, "bay:item:brick").unwrap();
     assert_eq!(a.commit_edit(&e), "ok");
     let key = a.take_regions().pop().unwrap();
     let record = a.region(&key).unwrap();

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:potent_sulfur",
+  "id": "craftverse:block:potent_sulfur",
   "name": "烈性硫黄",
   "definition": {
     "model": "cube",

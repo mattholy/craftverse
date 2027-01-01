@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:dead_horn_coral_block",
+  "id": "craftverse:block:dead_horn_coral_block",
   "name": "失活的鹿角珊瑚块",
   "definition": {
     "model": "cube",

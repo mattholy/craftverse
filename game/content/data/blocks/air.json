@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:air",
+  "id": "craftverse:block:air",
   "name": "空气",
   "definition": {
     "model": "cube",

@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:mangrove_propagule",
+  "id": "craftverse:block:mangrove_propagule",
   "name": "红树胎生苗",
   "definition": {
     "model": "cube",

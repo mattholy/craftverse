@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:brain_coral",
+  "id": "craftverse:block:brain_coral",
   "name": "脑纹珊瑚",
   "definition": {
     "model": "cross",

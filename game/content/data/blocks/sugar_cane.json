@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:sugar_cane",
+  "id": "craftverse:block:sugar_cane",
   "name": "甘蔗",
   "definition": {
     "model": "cross",

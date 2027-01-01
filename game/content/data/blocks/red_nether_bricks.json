@@ -1,5 +1,5 @@
 {
-  "id": "craftverse:red_nether_bricks",
+  "id": "craftverse:block:red_nether_bricks",
   "name": "红色下界砖块",
   "definition": {
     "model": "cube",
