@@ -20,6 +20,7 @@ impl Play {
         let d = self.sampler().expect("playable dimension");
         let mut runs = BTreeMap::<i64, Vec<Run>>::new();
         let mut decor = Vec::new();
+        let mut garden = landmarks::cavern::Garden::new(self, &d, pos);
         for (i, col) in columns.as_chunks::<7>().0.iter().enumerate() {
             if col[0] == i32::MIN {
                 continue;
@@ -28,7 +29,7 @@ impl Play {
             let (x, z) = (pos.0 * SIDE + u, pos.1 * SIDE + v);
             let h = i64::from(col[0]);
             let mut plant = col[3] >= 0 && self.bounds.contains(Block([x, h + 1, z]));
-            d.visit_relief(x, z, |lo, hi, m| {
+            let mut emit = |lo: i64, hi: i64, m| {
                 if (lo..=hi).contains(&(h + 1)) {
                     plant = false;
                 }
@@ -38,11 +39,15 @@ impl Play {
                 {
                     decor.push((Block([x, h - 2, z]), col[4] as usize));
                 }
-                let value = if lo == h && hi == h {
-                    col[2] as usize
-                } else {
-                    self.relief_material(&d, m)
-                };
+                let mut value = self.relief_material(&d, m);
+                if hi == h && value != col[2] as usize {
+                    if lo == hi {
+                        value = col[2] as usize;
+                    } else {
+                        // A thin paint layer need not consume the whole rock band.
+                        decor.push((Block([x, h, z]), col[2] as usize));
+                    }
+                }
                 for sy in lo.div_euclid(SIDE)..=hi.div_euclid(SIDE) {
                     runs.entry(sy).or_default().push(Run {
                         x: u as u8,
@@ -52,7 +57,16 @@ impl Play {
                         material: value,
                     });
                 }
-            });
+            };
+            if let Some(garden) = &mut garden {
+                let column = d.cavern_column(x, z);
+                for (lo, hi, m) in column.spans() {
+                    emit(lo, hi, m);
+                }
+                garden.scatter(x, z, &column);
+            } else {
+                d.visit_relief(x, z, emit);
+            }
             if plant {
                 decor.push((Block([x, h + 1, z]), col[3] as usize));
             }
@@ -78,6 +92,9 @@ impl Play {
             };
             sections.insert(sy, data);
         }
+        if let Some(garden) = garden {
+            garden.finish(&mut sections);
+        }
         for (b, value) in decor {
             let (s, l) = b.split();
             sections
@@ -100,7 +117,7 @@ mod tests {
     use super::*;
     use serde_json::{Value, json};
 
-    fn custom(start: &str) -> Value {
+    pub(super) fn custom(start: &str) -> Value {
         let mut s = ecology::tests::selection();
         let package = &mut s["packages"][0];
         let mut game: Value = serde_json::from_str(package["game"].as_str().unwrap()).unwrap();
@@ -267,7 +284,23 @@ mod tests {
     #[test]
     fn live_columns_match_every_elevation_including_seals_void_and_falls() {
         let mut p = Play::new(2027, true);
+        let target = p
+            .destination(&"craftverse:world:nether".to_owned().try_into().unwrap())
+            .unwrap();
+        p.change_instance(target);
+        let vent = {
+            let d = p.sampler().unwrap();
+            (-192..192)
+                .flat_map(|x| (-192..192).map(move |z| (x, z)))
+                .find(|&(x, z)| {
+                    d.cavern_column(x, z)
+                        .spans()
+                        .any(|(lo, hi, m)| m == Material::Lava && hi > 0 && hi - lo > 12)
+                })
+                .expect("natural lava column")
+        };
         for (id, x, z) in [
+            ("craftverse:world:nether", vent.0, vent.1),
             ("craftverse:world:nether", -1960, -1912),
             ("craftverse:world:end", 0, 0),
             ("craftverse:world:end", 510, -19),
@@ -275,7 +308,13 @@ mod tests {
             let target = p.destination(&id.to_owned().try_into().unwrap()).unwrap();
             p.change_instance(target);
             let pos = ChunkPos::from(Block([x, 0, z]));
-            let data = p.sections(pos, &p.columns(pos));
+            let cols = p.columns(pos);
+            let live = p.sections(pos, &cols);
+            // Point queries describe the substrate. Compare the entire raw
+            // column and check that growth preserves every solid and liquid.
+            let features = std::mem::take(&mut p.game.cavern_features);
+            let data = p.sections(pos, &cols);
+            p.game.cavern_features = features;
             let d = p.sampler().unwrap();
             for y in p.bounds.heights() {
                 let at = Block([x, y, z]);
@@ -285,6 +324,13 @@ mod tests {
                     .unwrap()
                     .material
                     .map(|m| p.voxel(p.relief_material(&d, m)));
+                if expect.is_some() || p.algorithm == Algorithm::Islands {
+                    assert_eq!(
+                        live.get(&s.0[1]).and_then(|row| row.get(l)),
+                        expect,
+                        "live {id} {at:?}"
+                    );
+                }
                 assert_eq!(
                     data.get(&s.0[1]).and_then(|row| row.get(l)),
                     expect,
@@ -297,3 +343,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod cavern_tests;

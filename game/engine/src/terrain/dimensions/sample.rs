@@ -23,8 +23,18 @@ pub struct Sample<'a> {
     pub material: Option<Material>,
 }
 
+impl<'a> Sample<'a> {
+    /// Keep the actual substrate on bare outcrops and on patches of other
+    /// materials. The host uses the same paint for placement and plant roots.
+    pub fn surface_paint(&self) -> Option<&'a super::Paint> {
+        self.biome
+            .filter(|b| b.cavern.is_none() || self.material == b.surface)
+            .and_then(|b| b.paint.as_ref())
+    }
+}
+
 impl BiomeRule {
-    fn accepts(&self, e: Environment) -> bool {
+    pub(super) fn accepts(&self, e: Environment) -> bool {
         (self.habitat == Habitat::Any || self.habitat == e.habitat)
             && [
                 (self.temperature, e.temperature),
@@ -40,6 +50,9 @@ impl BiomeRule {
 
 impl<'a> Dimension<'a> {
     pub(super) fn select(&self, at: Block, e: Environment) -> Option<&'a BiomeRule> {
+        if e.habitat == Habitat::Cavern {
+            return self.select_cavern(at, e).0;
+        }
         let [x, y, z] = at.0;
         let matches = || self.rules.iter().copied().filter(|b| b.accepts(e));
         let mut best = matches().next()?;

@@ -77,7 +77,7 @@ impl Play {
             };
             bottom = base;
             let h = s.at.0[1];
-            let p = s.biome.and_then(|b| b.paint.as_ref());
+            let p = s.surface_paint();
             let top = p.map_or_else(
                 || self.relief_material(d, s.material.unwrap()),
                 |p| self.materials.initial[&p.top],

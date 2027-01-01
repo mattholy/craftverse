@@ -73,6 +73,8 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 每个 `dimensions` 条目独立声明 `algorithm` 与半开区间 `bounds: [最低 Y, 最高 Y + 1]`。可玩模板可以从 Terrain、Cavern 或 Islands 起步，或用不同实例盐复用同一配方。Empty 仅供采样。可选参数控制内置算法，不运行包提供的地形脚本。每个可玩维度的高度上限是 16384 格，端点的绝对值小于 2²⁹。超出预算、算法与参数不匹配、未知字段、无效区间和未声明依赖的方块均拒绝加载，无法找到安全地面时拒绝进入。
 
 - Cavern 必填 `lava_level`，距下界至少 100 格，距排他上界至少 240 格，不能开启降水。可填 `"vaults": {"scale": 360, "tiers": 4, "crust": 5}`。水平尺度为 64–2048 格，洞层数为 1–8，海面以上每层至少预留 48 格。顶部和底部的基岩最大厚度为 1–16 格。缺省时按海面以上高度的四分之一取水平尺度（96–512），每 360 格取一层（1–8），最大基岩厚度为 5。
+- Cavern 的群系可选填 `cavern`，如 `{"climate":[400,0,0],"form":"Grove"}`。温度、湿度目标在 −1000 到 1000 之间，偏移量在 0 到 1000 之间，三项必须为整数。先按原有区间和优先级筛选，将温度差、湿度差和偏移量的平方和最小者作为候选，完全平手时才按权重抽取。同优先级中无目标点的规则用作后备。仅接受 `habitat: "Cavern"` 且只可注入洞穴维度。
+- `form` 取 `Ridges`、`Valley`、`Grove` 或 `Columns`，分别代表岩脊、谷地、林地台地和柱状熔岩地貌。可选 `patch` 和 `shore` 为地表斑块和沿岸材料。维度的 `materials` 额外支持 Blackstone、SoulSoil 和 Magma。局部岩层和沿岸沉积物保留各自材料，`paint.top` 只覆盖主表层。高层平台使用相同地质规则。洞穴地形版本为 3。装饰配置见[洞穴植被与附着物](cavern.md)。
 - Islands 可填 `"archipelago": {"center_y": 0, "radius": 256, "void_radius": 960, "spacing": 480, "heights": [-310, 325]}`。原点地表高度为 center_y。主岛半径参数为 32–4096 格，外围岛起始半径至少为其 1.5 倍，岛群间距参数为 96–8192 格。heights 是外围岛的基准高程区间，允许两端相同，真实表面会随地形起伏。基准高程和中心高度都要为下方留出 4 格、上方留出 2 格。缺省用高度区间的中点和约 20%–80% 高度带，三个水平参数依次为 192、768、384。
 - 两类维度可设置 `materials`，例如 `[["Bedrock","shoal:block:crust"],["CavernRock","shoal:block:salt_brick"],["Lava","shoal:block:brine"]]`。每对是材料名和本包或直接依赖的方块 ID，材料名不可重复。洞穴使用 Bedrock、CavernRock、Basalt、Lava，浮岛使用 Starstone，群系可另选 surface。主地表的 paint.top 优先，其余依次查维度材料、根包 layers.surfaces，最后回退到根包的 base（岩体）、liquid（岩浆）或 top（表面）。两端的天然基岩几何受到挖掘保护，即使映射为其他方块也不改变。
 

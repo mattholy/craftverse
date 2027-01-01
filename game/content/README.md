@@ -112,6 +112,20 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 
 苍白林以苍白苔藓块为地表，盐沙丘使用砂岩。温带林地、湿林和针叶林分别使用草方块、苔藓或灰化土。林地的树根要求与地表绑定保持一致。地表冰雪要求当地气温不高于 0°C，陡坡可以露岩。低温平原也会出现积雪。运行 `cargo test --release -p craftverse-content snow_and_ice -- --nocapture` 检查三个种子。
 
+### 下界自然群系
+
+`craftverse:world:nether` 在 Y=0 附近生成有岩棚覆盖的熔岩海，向上延伸出多层空腔。不同的温度、湿度目标和偏移决定群系。官方配方在 [world.json](world.json)，可玩装饰在 [game.json](game.json)。每层按露出地面、洞顶位置和净空生成。上方与下方的基岩封层始终保留。当前地形版本为 3。
+
+| 群系名             | 代表性地形和植被                               |
+| ------------------ | ---------------------------------------------- |
+| `nether_wastes`    | 下界岩、沿岸沙砾与岩浆块、熔岩瀑               |
+| `crimson_forest`   | 绯红菌岩、巨型绯红菌、菌光体与垂泪藤           |
+| `warped_forest`    | 诡异菌岩、巨型诡异菌、下界苗与缠怨藤           |
+| `soul_sand_valley` | 灵魂沙、灵魂土、蓝色灵魂火与支撑洞顶的玄武岩柱 |
+| `basalt_deltas`    | 玄武岩和黑石交错的矮柱、熔岩洼地与岩浆块       |
+
+用 `cargo test --release -p craftverse-content --test vaults` 复验跨种子地质、上下封层与熔岩落点。用 `cargo test --release -p craftverse-session window::relief` 复验[独立包](../../mod_sdk/cavern.md)的跨区块菌盖、挖掘和重载。固定坐标来自[种子 42 的采样](tests/fixtures/atlas.json)。
+
 ### 高度和矿脉
 
 主世界共 4096 层，范围 [-1024, 3072)，海平面 Y=0。海平面以下占 1024 层，海平面及以上占 3072 层。山体在 Y=400 以上放大高差 45%，自然地表最高 Y=2576。种子 42 在 (16843, 5046) 的峰顶为 Y=2531。云层位置由根包 `climate.cloud_y` 指定。

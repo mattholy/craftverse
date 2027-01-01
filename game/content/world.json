@@ -122,7 +122,7 @@
       "algorithm": "Cavern",
       "bounds": [-512, 1536],
       "lava_level": 0,
-      "vaults": { "scale": 360, "tiers": 4, "crust": 5 },
+      "vaults": { "scale": 256, "tiers": 7, "crust": 5 },
       "materials": [
         ["Bedrock", "craftverse:block:bedrock"],
         ["CavernRock", "craftverse:block:netherrack"],
@@ -131,7 +131,11 @@
         ["EmberSoil", "craftverse:block:crimson_nylium"],
         ["BlueSoil", "craftverse:block:warped_nylium"],
         ["Ash", "craftverse:block:netherrack"],
-        ["SoulClay", "craftverse:block:soul_sand"]
+        ["SoulClay", "craftverse:block:soul_sand"],
+        ["SoulSoil", "craftverse:block:soul_soil"],
+        ["Blackstone", "craftverse:block:blackstone"],
+        ["Magma", "craftverse:block:magma_block"],
+        ["Gravel", "craftverse:block:gravel"]
       ]
     },
     {
@@ -1230,50 +1234,60 @@
       "paint": { "top": "craftverse:block:calcite" }
     },
     {
-      "id": "craftverse:biome:basalt",
+      "id": "craftverse:biome:basalt_deltas",
       "targets": ["craftverse:dimension:depths"],
       "habitat": "Cavern",
       "weight": 1,
-      "variation": [0, 199],
+      "cavern": {
+        "climate": [-500, 0, 175],
+        "form": "Columns",
+        "patch": "Blackstone",
+        "shore": "Magma"
+      },
       "surface": "Basalt",
       "paint": { "top": "craftverse:block:basalt" }
     },
     {
-      "id": "craftverse:biome:emberwood",
+      "id": "craftverse:biome:crimson_forest",
       "targets": ["craftverse:dimension:depths"],
       "habitat": "Cavern",
       "weight": 1,
-      "variation": [200, 399],
+      "cavern": { "climate": [400, 0, 0], "form": "Grove" },
       "surface": "EmberSoil",
-      "vegetation": "craftverse:vegetation:ember_fan",
+      "vegetation": "craftverse:vegetation:crimson_fungus",
       "paint": { "top": "craftverse:block:crimson_nylium" }
     },
     {
-      "id": "craftverse:biome:ash",
+      "id": "craftverse:biome:nether_wastes",
       "targets": ["craftverse:dimension:depths"],
       "habitat": "Cavern",
       "weight": 1,
-      "variation": [400, 599],
+      "cavern": { "climate": [0, 0, 0], "form": "Ridges", "patch": "Gravel", "shore": "Magma" },
       "surface": "Ash",
       "paint": { "top": "craftverse:block:netherrack" }
     },
     {
-      "id": "craftverse:biome:sediment",
+      "id": "craftverse:biome:soul_sand_valley",
       "targets": ["craftverse:dimension:depths"],
       "habitat": "Cavern",
       "weight": 1,
-      "variation": [600, 799],
+      "cavern": {
+        "climate": [0, -500, 0],
+        "form": "Valley",
+        "patch": "SoulSoil",
+        "shore": "Gravel"
+      },
       "surface": "SoulClay",
       "paint": { "top": "craftverse:block:soul_sand" }
     },
     {
-      "id": "craftverse:biome:azurewood",
+      "id": "craftverse:biome:warped_forest",
       "targets": ["craftverse:dimension:depths"],
       "habitat": "Cavern",
       "weight": 1,
-      "variation": [800, 1000],
+      "cavern": { "climate": [0, 500, 225], "form": "Grove" },
       "surface": "BlueSoil",
-      "vegetation": "craftverse:vegetation:blue_fan",
+      "vegetation": "craftverse:vegetation:warped_fungus",
       "paint": { "top": "craftverse:block:warped_nylium" }
     },
     {

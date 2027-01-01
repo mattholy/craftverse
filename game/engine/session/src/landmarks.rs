@@ -1,5 +1,7 @@
 //! The same bounded cuboids supply collision and distant silhouettes.
+pub(super) mod cavern;
 use super::*;
+pub(super) use cavern::CavernFeature;
 use craftverse_engine::terrain::dimensions::Dimension;
 use serde::Deserialize;
 
@@ -34,27 +36,31 @@ pub(super) struct BoxPart {
 }
 impl Game {
     pub fn valid_groves(&self, catalog: &Catalog) -> bool {
-        self.landmarks
-            .iter()
-            .filter_map(|r| r.cluster.as_ref())
-            .all(|c| {
-                c.biomes.len() <= 64
-                    && c.biomes
-                        .iter()
-                        .all(|id| catalog.biome(id.as_str()).is_some())
-            })
+        self.valid_cavern_features(catalog)
+            && self
+                .landmarks
+                .iter()
+                .filter_map(|r| r.cluster.as_ref())
+                .all(|c| {
+                    c.biomes.len() <= 64
+                        && c.biomes
+                            .iter()
+                            .all(|id| catalog.biome(id.as_str()).is_some())
+                })
     }
     pub fn grove_biomes(&self) -> impl Iterator<Item = &StableId> {
         self.landmarks
             .iter()
             .filter_map(|r| r.cluster.as_ref())
             .flat_map(|c| &c.biomes)
+            .chain(self.cavern_features.iter().map(|c| &c.biome))
     }
     pub fn block_references(&self) -> impl Iterator<Item = &StableId> {
         let l = &self.layers;
         [&l.top, &l.base, &l.fill, &l.liquid]
             .into_iter()
             .chain(&self.gate)
+            .chain(self.cavern_features.iter().flat_map(CavernFeature::blocks))
             .chain(self.circuit.iter().flat_map(|c| c.ids()))
             .chain(self.fauna.iter().flatten().map(|k| &k.ground))
             .chain(self.crop.iter().flat_map(|f| [&f.plant, &f.soil, &f.water]))

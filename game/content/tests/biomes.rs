@@ -357,18 +357,30 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
     let w = world(&c);
     let d = w.get("craftverse:world:nether").unwrap();
     assert!(!d.definition().precipitation);
-    let mut missing =
-        std::collections::BTreeSet::from(["basalt", "emberwood", "ash", "sediment", "azurewood"]);
+    let mut missing = std::collections::BTreeSet::from([
+        "basalt_deltas",
+        "crimson_forest",
+        "nether_wastes",
+        "soul_sand_valley",
+        "warped_forest",
+    ]);
     let (mut lava, mut shelf) = (false, false);
     for x in (-4096..4096).step_by(16) {
         let s = d.surface(x, 0).unwrap();
         let b = s.biome.unwrap();
         let id = b.id.name();
-        if s.at.0[1] > 0 && missing.remove(id) {
+        if s.at.0[1] > 0 && s.material == b.surface && missing.remove(id) {
             println!("{} {:?}", id, s.at);
         }
-        assert_eq!(s.material, b.surface);
         let material = |y| d.sample(Block([x, y, 0])).unwrap().material;
+        assert_eq!(s.material, material(s.at.0[1]));
+        let climate = b.cavern.unwrap();
+        assert!(
+            s.material == b.surface
+                || s.material == climate.patch
+                || s.material == climate.shore
+                || s.material == Some(Material::CavernRock)
+        );
         assert_eq!(material(-512), Some(Material::Bedrock));
         assert_eq!(material(1535), Some(Material::Bedrock));
         assert!(d.sample(Block([x, -513, 0])).is_none());

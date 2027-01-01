@@ -81,6 +81,13 @@ impl Dimension<'_> {
         let check = |x: i64, z: i64, y: i64| {
             (x - 1..=x + 1).all(|a| {
                 (z - 1..=z + 1).all(|b| {
+                    if self.kind.algorithm == Algorithm::Cavern {
+                        let c = self.cavern_column(a, b);
+                        return solid(c.material(y))
+                            && c.material(y) != Some(Material::Magma)
+                            && c.material(y + 1).is_none()
+                            && c.material(y + 2).is_none();
+                    }
                     let sample = |h| self.sample(Block([a, h, b]));
                     sample(y).is_some_and(|s| solid(s.material))
                         && [y + 1, y + 2]
@@ -89,7 +96,13 @@ impl Dimension<'_> {
                 })
             })
         };
+        // Prefer the first habitable gallery beside the sea. Keep a nearby
+        // shelf as a fallback when the origin lies over a broad basin.
+        let mut fallback = None;
         for r in 0i64..=32 {
+            if r > 8 && fallback.is_some() {
+                return fallback;
+            }
             for i in -r..=r {
                 for j in -r..=r {
                     if i.abs().max(j.abs()) != r {
@@ -99,12 +112,19 @@ impl Dimension<'_> {
                     if self.kind.algorithm == Algorithm::Cavern {
                         let c = self.cavern_column(x, z);
                         for (_, y, m) in c.spans() {
-                            if solid(Some(m))
+                            let low = y <= self.kind.lava_level? + 64;
+                            if (low || fallback.is_none())
+                                && solid(Some(m))
                                 && c.material(y + 1).is_none()
                                 && y + 2 < self.kind.bounds[1]
                                 && check(x, z, y)
                             {
-                                return Some(Block([x, y + 1, z]));
+                                let landing = Some(Block([x, y + 1, z]));
+                                if low || r >= 8 {
+                                    return landing;
+                                }
+                                fallback = landing;
+                                break;
                             }
                         }
                     } else if let Some(s) = self.surface(x, z)

@@ -30,11 +30,20 @@ fn sealed_boundaries_open_vaults_and_lava_falls_agree_with_point_queries() {
     let mut open = false;
     let mut stack = false;
     let mut sea = false;
+    // Locate a real vent rather than tying a whole world to one falling column.
+    let vent = (-192..192)
+        .flat_map(|x| (-192..192).map(move |z| (x, z)))
+        .find(|&(x, z)| {
+            d.cavern_column(x, z)
+                .spans()
+                .any(|(lo, hi, m)| m == Material::Lava && hi > 0 && hi - lo > 12)
+        })
+        .expect("natural fall");
     let mut fall = false;
     for (x, z) in (-4096..4096).step_by(8).map(|x| (x, -16)).chain([
         (i64::MIN, i64::MAX),
         (i64::MAX, i64::MIN),
-        (-1960, -1912),
+        vent,
     ]) {
         let c = d.cavern_column(x, z);
         let mut prev = min - 1;
@@ -79,7 +88,10 @@ fn sealed_boundaries_open_vaults_and_lava_falls_agree_with_point_queries() {
             assert_eq!(c.material(0), Some(Material::Lava));
         }
     }
-    assert!(open && stack && sea && fall);
+    assert!(
+        open && stack && sea && fall,
+        "open={open} stack={stack} sea={sea} fall={fall}"
+    );
     assert_eq!(thickness, [[true; 5]; 2]);
 }
 
@@ -135,5 +147,102 @@ fn cavern_recipes_scale_and_translate_without_official_content() {
         assert!(load(&bad).is_err(), "{key}={value}");
     }
     pack["dimensions"][0]["bounds"] = json!([100, 583]);
+    assert!(load(&pack).is_err());
+}
+
+#[test]
+fn climate_partitions_and_substrates_survive_seeds_and_vertical_sampling() {
+    use Material::*;
+    let catalog = catalog();
+    assert_eq!(catalog.relief_version(), 3);
+    let mut maps = vec![];
+    for seed in [42, 2027, 18733] {
+        let w = world(&catalog, "craftverse:template:standard", seed);
+        let d = w.get("craftverse:world:nether").unwrap();
+        let mut map = Vec::new();
+        let mut air = 0;
+        let mut columns = 0;
+        let mut marker = [false; 8];
+        for x in (-1792..1792).step_by(27) {
+            for z in (-1792..1792).step_by(29) {
+                let col = d.cavern_column(x, z);
+                let y = col.floor;
+                let s = d.cavern_at(Block([x, y, z]), &col);
+                let rule = s.biome.unwrap();
+                let e = s.environment;
+                let distance = |p: [i32; 3]| {
+                    (p[0] - e.temperature).pow(2) + (p[1] - e.moisture).pow(2) + p[2].pow(2)
+                };
+                let best = d
+                    .definition()
+                    .biomes
+                    .iter()
+                    .map(|id| distance(catalog.biome(id.as_str()).unwrap().cavern.unwrap().climate))
+                    .min()
+                    .unwrap();
+                assert_eq!(distance(rule.cavern.unwrap().climate), best);
+                map.push(rule.id.name());
+                if y < 0 {
+                    assert!(!matches!(s.material, Some(EmberSoil | BlueSoil)));
+                }
+                let h = y.max(0);
+                columns += 1;
+                if col.material(h + 1).is_none()
+                    && col
+                        .spans()
+                        .find(|s| s.0 > h)
+                        .is_some_and(|s| (12..=112).contains(&(s.0 - h)))
+                {
+                    air += 1;
+                }
+                for (lo, hi, m) in col.spans() {
+                    match (rule.id.name(), m) {
+                        ("basalt_deltas", Blackstone) => marker[0] = true,
+                        ("basalt_deltas", Magma) => marker[1] = true,
+                        ("crimson_forest", EmberSoil) if hi == y => marker[2] = true,
+                        ("warped_forest", BlueSoil) if hi == y => marker[3] = true,
+                        ("nether_wastes", Gravel) => marker[4] = true,
+                        ("soul_sand_valley", SoulSoil) => marker[5] = true,
+                        ("soul_sand_valley", SoulClay) => marker[6] = true,
+                        ("soul_sand_valley", Basalt)
+                            if lo == y + 1 && hi > lo + 3 && col.material(hi + 1).is_some() =>
+                        {
+                            marker[7] = true
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        assert!(air > columns / 3, "seed={seed} {air}/{columns}");
+        assert!(marker.into_iter().all(|v| v), "seed={seed} {marker:?}");
+        maps.push(map);
+    }
+    assert!(maps.windows(2).all(|pair| pair[0] != pair[1]));
+}
+
+#[test]
+fn cavern_climate_rejects_foreign_habitat_and_unsafe_layers() {
+    let mut pack = json!({
+        "version":1,
+        "dimensions":[{"id":"reef:dimension:crater","algorithm":"Cavern","bounds":[-100,384],"lava_level":0}],
+        "biomes":[{"id":"reef:biome:rock","habitat":"Cavern","weight":1,"targets":["reef:dimension:crater"],
+            "surface":"Basalt","cavern":{"climate":[100,400,10],"form":"Columns","patch":"Blackstone"}}]
+    });
+    let load = |pack: &serde_json::Value| Catalog::freeze([("reef", pack.to_string().as_str())]);
+    assert!(load(&pack).is_ok());
+    for (key, value) in [
+        ("climate", json!([1001, 0, 0])),
+        ("climate", json!([0, -1001, 0])),
+        ("climate", json!([0, 0, -1])),
+        ("form", json!("no_form")),
+        ("patch", json!("Bedrock")),
+        ("shore", json!("Lava")),
+    ] {
+        let mut bad = pack.clone();
+        bad["biomes"][0]["cavern"][key] = value;
+        assert!(load(&bad).is_err());
+    }
+    pack["biomes"][0]["habitat"] = json!("Land");
     assert!(load(&pack).is_err());
 }

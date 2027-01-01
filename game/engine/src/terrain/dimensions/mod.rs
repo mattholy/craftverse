@@ -36,6 +36,8 @@ pub enum Habitat {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BiomeRule {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cavern: Option<CavernBiome>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paint: Option<Paint>,
     pub id: StableId,
@@ -220,6 +222,8 @@ impl Catalog {
                         .as_ref()
                         .is_some_and(|id| id.kind() != "resource")
                     || b.paint.as_ref().is_some_and(|p| !p.valid_ids())
+                    || b.cavern
+                        .is_some_and(|c| b.habitat != Habitat::Cavern || !c.valid())
                     || b.weight == 0
                     || [b.temperature, b.moisture, b.depth, b.elevation, b.variation]
                         .into_iter()
@@ -269,11 +273,18 @@ impl Catalog {
             }
         }
         for d in result.dimensions.values() {
-            if matches!(d.algorithm, Algorithm::Islands | Algorithm::Cavern) {
-                result.relief_version = 2;
-            }
+            result.relief_version = result.relief_version.max(match d.algorithm {
+                Algorithm::Cavern => 3,
+                Algorithm::Islands => 2,
+                _ => 0,
+            });
             if d.biomes.len() > 256
-                || d.biomes.iter().any(|id| !result.biomes.contains_key(id))
+                || d.biomes.iter().any(|id| {
+                    result
+                        .biomes
+                        .get(id)
+                        .is_none_or(|b| b.cavern.is_some() && d.algorithm != Algorithm::Cavern)
+                })
                 || (d.algorithm != Algorithm::Empty && d.biomes.is_empty())
             {
                 return Err(format!("missing biome in {}", d.id.as_str()));
@@ -353,6 +364,6 @@ pub use sample::{Environment, Sample};
 
 mod cavern;
 mod relief;
-pub use cavern::{CavernColumn, Vaults};
+pub use cavern::{CavernBiome, CavernColumn, CavernForm, Vaults};
 pub use islands::Archipelago;
 mod islands;

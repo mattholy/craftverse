@@ -62,6 +62,8 @@ pub(super) struct Game {
     pub layers: materials::Layers,
     #[serde(default)]
     pub landmarks: Vec<landmarks::Landmark>,
+    #[serde(default, rename = "cavernFeatures")]
+    pub cavern_features: Vec<landmarks::CavernFeature>,
     pub start: StableId,
     pub template: StableId,
     #[serde(default)]

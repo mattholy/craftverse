@@ -35,6 +35,63 @@
     ],
     "caves": true
   },
+  "cavernFeatures": [
+    {
+      "biome": "craftverse:biome:crimson_forest",
+      "ground": ["craftverse:block:crimson_nylium"],
+      "canopy": {
+        "stem": "craftverse:block:crimson_stem",
+        "cap": "craftverse:block:nether_wart_block",
+        "light": "craftverse:block:shroomlight",
+        "density": 77,
+        "hanging": ["craftverse:block:weeping_vines_plant", "craftverse:block:weeping_vines"]
+      },
+      "cover": [
+        ["craftverse:block:crimson_roots", 5],
+        ["craftverse:block:crimson_fungus", 19],
+        ["craftverse:block:warped_fungus", 115]
+      ],
+      "ceiling": ["craftverse:block:glowstone", 18]
+    },
+    {
+      "biome": "craftverse:biome:warped_forest",
+      "ground": ["craftverse:block:warped_nylium"],
+      "canopy": {
+        "stem": "craftverse:block:warped_stem",
+        "cap": "craftverse:block:warped_wart_block",
+        "light": "craftverse:block:shroomlight",
+        "density": 71
+      },
+      "climbing": ["craftverse:block:twisting_vines_plant", "craftverse:block:twisting_vines"],
+      "cover": [
+        ["craftverse:block:warped_roots", 6],
+        ["craftverse:block:nether_sprouts", 9],
+        ["craftverse:block:warped_fungus", 24],
+        ["craftverse:block:crimson_fungus", 135]
+      ],
+      "ceiling": ["craftverse:block:glowstone", 18]
+    },
+    {
+      "biome": "craftverse:biome:soul_sand_valley",
+      "ground": ["craftverse:block:soul_sand", "craftverse:block:soul_soil"],
+      "cover": [["craftverse:block:soul_fire", 72]],
+      "ceiling": ["craftverse:block:glowstone", 24]
+    },
+    {
+      "biome": "craftverse:biome:nether_wastes",
+      "ground": ["craftverse:block:netherrack"],
+      "cover": [
+        ["craftverse:block:brown_mushroom", 98],
+        ["craftverse:block:red_mushroom", 233]
+      ],
+      "ceiling": ["craftverse:block:glowstone", 13]
+    },
+    {
+      "biome": "craftverse:biome:basalt_deltas",
+      "ground": ["craftverse:block:basalt", "craftverse:block:blackstone"],
+      "ceiling": ["craftverse:block:glowstone", 23]
+    }
+  ],
   "landmarks": [
     {
       "cluster": {
