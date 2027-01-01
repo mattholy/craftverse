@@ -323,11 +323,15 @@
   },
   "pausedWorld": {
     "content": "Active packs",
+    "search": "Search by name or ID",
+    "noSettings": "This pack has no custom settings.",
     "readOnly": "Read only. Choose Edit world → World configuration in the world list to make changes."
   },
   "worldEditor": {
     "title": "World configuration",
     "basic": "General",
+    "mods": "Mod settings",
+    "resources": "Resource pack settings",
     "version": "Version of {name}",
     "unavailable": "Unavailable in this version",
     "incompatible": "Disable unsupported content before switching versions."

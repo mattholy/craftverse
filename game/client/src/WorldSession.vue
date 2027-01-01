@@ -1596,12 +1596,17 @@ onBeforeUnmount(() => {
   margin: 0 6px;
 }
 .game-dialog.world-overview {
-  width: calc(328 * var(--unit));
+  width: calc(434 * var(--unit));
+}
+.world-overview :deep(.dialog-content) {
+  display: flex;
+  flex-direction: column;
 }
 .world-options {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.8em;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.65em;
 }
 .world-options label {
   display: flex;

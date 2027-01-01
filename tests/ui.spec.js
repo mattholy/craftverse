@@ -68,7 +68,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await page.setViewportSize({ width: 1440, height: 940 })
   test.setTimeout(90000)
   const button = (name) => page.getByRole('button', { name, exact: true })
-  const choices = page.getByRole('tab', { name: '模组', exact: true })
+  const choices = page.getByRole('tab', { name: '模组设置', exact: true })
   const welcome = page.locator('[data-panel="trail:panel:welcome"]')
   const trail = page.locator('.world-content [data-package=trail]')
   await page.goto('./')
@@ -123,7 +123,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   await openPause(page)
   await page.locator('.world-settings').click()
   await expect(page.locator('.readonly-packs')).toContainText('行囊助手')
-  await expect(page.locator('.readonly-packs :is(input,select,button)')).toHaveCount(0)
+  await expect(page.locator('.readonly-packs article :is(input,select,button)')).toHaveCount(0)
   await page.getByRole('dialog').locator('[data-back]').click()
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(welcome).toHaveCount(0)
@@ -275,11 +275,11 @@ test('manage local and GitHub packages, enable per world and clean up after unin
     await openWorldList(page)
     await button('新建世界').click()
     await page.getByLabel('种子').fill('42')
-    await page.getByRole('tab', { name: '模组', exact: true }).click()
+    await page.getByRole('tab', { name: '模组设置', exact: true }).click()
     const birch = page.locator('[data-package=birch] [data-action=add]')
     await expect(birch).toBeVisible()
     if (i === 1) await birch.click()
-    await page.getByRole('tab', { name: '资源包' }).click()
+    await page.getByRole('tab', { name: '资源包设置', exact: true }).click()
     const lagoon = page.locator('[data-package=lagoon] [data-action=add]')
     await expect(lagoon).toBeVisible()
     const builtin = page.locator('.world-content [data-builtin]')
@@ -319,7 +319,7 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   const editResources = async () => {
     await button('编辑世界').click()
     await button('世界配置').click()
-    await page.getByRole('tab', { name: '资源包' }).click()
+    await page.getByRole('tab', { name: '资源包设置', exact: true }).click()
     await expect(order.first()).toHaveAttribute('data-package', 'lagoon')
     await order.first().locator('[data-action=down]').click()
     await expect(order.first()).toHaveAttribute('data-package', 'clay')
@@ -338,9 +338,11 @@ test('manage local and GitHub packages, enable per world and clean up after unin
     ['材质包', 'lagoon'],
   ]) {
     await button(name).click()
-    await expect(page.locator('.readonly-packs')).toContainText(id)
+    const details = page.locator('.readonly-packs article')
+    await page.locator(`.readonly-packs [data-id="${id}"]`).click()
+    await expect(details).toHaveAttribute('data-package', id)
     await expect(
-      page.locator('.readonly-packs :is(input,select,button), .pack-manager'),
+      page.locator('.readonly-packs article :is(input,select,button), .pack-manager'),
     ).toHaveCount(0)
     await button('完成').click()
   }
@@ -439,7 +441,7 @@ test('install, configure, use and remove an independently built backpack', async
   await openWorldList(page)
   await button('新建世界').click()
   await page.getByLabel('种子').fill('42')
-  await tab('模组').click()
+  await tab('模组设置').click()
   const choice = page.locator('[data-kind="mods"] [data-package="backpack"]')
   if (previous) {
     const select = choice.locator('select')
@@ -450,6 +452,7 @@ test('install, configure, use and remove an independently built backpack', async
   }
   await choice.locator('[data-action=add]').click()
   await page.screenshot({ path: 'dist/p19-selection/transfer-mods.png' })
+  await expect(page.getByRole('tab')).toHaveText(['基础设置', '模组设置', '资源包设置', '随行背包'])
   await tab('随行背包').click()
   await page.getByRole('slider', { name: '每行格数' }).press('ArrowRight')
   await page.screenshot({ path: 'dist/p19/config.png' })
@@ -609,8 +612,8 @@ test('main menu checks a mixed package once and uninstalls both views together',
   await expect(badge).toHaveCount(0)
   await openWorldList(page)
   await button('新建世界').click()
-  const choices = page.getByRole('tab', { name: '模组', exact: true })
-  const resources = page.getByRole('tab', { name: '资源包', exact: true })
+  const choices = page.getByRole('tab', { name: '模组设置', exact: true })
+  const resources = page.getByRole('tab', { name: '资源包设置', exact: true })
   const mod = page.locator('[data-kind="mods"] [data-package="river-1"]')
   const theme = page.locator('[data-kind="textures"] [data-package="river-1"]')
   await choices.click()

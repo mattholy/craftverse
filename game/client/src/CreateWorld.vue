@@ -74,9 +74,9 @@ const pages = computed(() =>
 )
 const tabs = computed(() => [
   { key: 'base', title: t('worldEditor.basic') },
+  { key: 'mods', title: t('worldEditor.mods') },
+  { key: 'textures', title: t('worldEditor.resources') },
   ...pages.value.map((p) => ({ key: p.key, title: displayName(p.entry.files) })),
-  { key: 'mods', title: t('settings.mods') },
-  { key: 'textures', title: t('worldTransfer.resources') },
 ])
 const selected = computed(() => pages.value.find((p) => p.key === tab.value))
 
@@ -110,6 +110,12 @@ function moveTab(event: KeyboardEvent) {
         : (current + (event.key === 'ArrowLeft' ? -1 : 1) + all.length) % all.length
   tab.value = all[next]!.key
   form.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+}
+function scrollTabs(event: WheelEvent) {
+  const strip = event.currentTarget as HTMLElement
+  if (event.ctrlKey || event.deltaX || strip.scrollWidth <= strip.clientWidth) return
+  event.preventDefault()
+  strip.scrollLeft += event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1)
 }
 async function submit() {
   if (busy.value || resolvedSeed.value === undefined) return
@@ -153,6 +159,7 @@ onMounted(() => form.value?.focus())
       class="editor-tabs"
       role="tablist"
       :aria-label="t('worldEditor.title')"
+      @wheel="scrollTabs"
       @keydown.left.prevent="moveTab"
       @keydown.right.prevent="moveTab"
       @keydown.home.prevent="moveTab"
@@ -163,6 +170,7 @@ onMounted(() => form.value?.focus())
         :id="'editor-tab-' + index"
         :key="item.key"
         :data-kind="item.key"
+        :title="item.title"
         type="button"
         role="tab"
         class="quiet"
@@ -312,9 +320,10 @@ onMounted(() => form.value?.focus())
   grid-template-columns: minmax(0, 1fr);
   gap: calc(3 * var(--unit));
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .new-world fieldset label.toggle {
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   cursor: pointer;
 }
 .new-world fieldset input:not([type='checkbox']),

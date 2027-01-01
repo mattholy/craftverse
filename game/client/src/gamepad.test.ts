@@ -131,29 +131,64 @@ it('pages through read-only content and leaves it at either end', () => {
     { attachTo: document.body },
   )
   try {
-    const area = wrapper.get('.dialog-content').element
+    const area = wrapper.get('section').element
     const mode = wrapper.get('select').element
-    const packs = wrapper.get('section').element
     const back = wrapper.get('button').element
     Object.defineProperty(area, 'clientHeight', { value: 200 })
     Object.defineProperty(area, 'scrollHeight', { value: 480, configurable: true })
     mode.focus()
     tick(0)
     tick(10, 13)
-    expect(document.activeElement).toBe(packs)
+    expect(document.activeElement).toBe(area)
     tick(500, 13)
     expect(area.scrollTop).toBeGreaterThan(0)
     tick(650, 13)
     tick(800, 13)
     expect(document.activeElement).toBe(back)
     tick(900, 12)
-    expect(document.activeElement).toBe(packs)
+    expect(document.activeElement).toBe(area)
     area.scrollTop = 0
     tick(1400, 12)
     expect(document.activeElement).toBe(mode)
     Object.defineProperty(area, 'scrollHeight', { value: 200 })
     tick(1500, 13)
     expect(document.activeElement).toBe(back)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('moves between a selected row and long details without changing packages', () => {
+  const tick = gamepad()
+  const wrapper = mount(
+    {
+      setup() {
+        useGamepad(ref({ ...defaults }))
+        return () =>
+          h('dialog', { open: true }, [
+            h('div', { 'data-pad-panes': '' }, [
+              h('button', { role: 'option', 'aria-selected': 'true' }),
+              h('button', { role: 'option', 'aria-selected': 'false' }),
+              h('article', { tabindex: 0, 'data-pad-scroll': '' }),
+            ]),
+          ])
+      },
+    },
+    { attachTo: document.body },
+  )
+  try {
+    const row = wrapper.get('button').element
+    const details = wrapper.get('article').element
+    Object.defineProperty(details, 'clientHeight', { value: 160 })
+    Object.defineProperty(details, 'scrollHeight', { value: 900 })
+    row.focus()
+    tick(0)
+    tick(10, 15)
+    expect(document.activeElement).toBe(details)
+    tick(20, 13)
+    expect(details.scrollTop).toBeGreaterThan(0)
+    tick(30, 14)
+    expect(document.activeElement).toBe(row)
   } finally {
     wrapper.unmount()
   }

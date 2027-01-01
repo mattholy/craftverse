@@ -160,11 +160,12 @@ try {
   await page.getByLabel('世界名称', { exact: true }).fill('山林')
   await publicLabels()
   const basic = page.getByRole('tab', { name: '基础设置', exact: true })
-  const mods = page.getByRole('tab', { name: '模组', exact: true })
-  const resources = page.getByRole('tab', { name: '资源包', exact: true })
+  const mods = page.getByRole('tab', { name: '模组设置', exact: true })
+  const resources = page.getByRole('tab', { name: '资源包设置', exact: true })
   const stack = page.getByTestId('transfer-resources').getByTestId('pack-active')
   const shaders = page.getByTestId('transfer-shaders')
-  await expect(page.getByRole('tab')).toHaveCount(3)
+  const worldTabs = ['基础设置', '模组设置', '资源包设置']
+  await expect(page.getByRole('tab')).toHaveText(worldTabs)
   await expect(basic).toHaveAttribute('aria-selected', 'true')
   await basic.press('ArrowRight')
   await expect(mods).toBeFocused()
@@ -488,6 +489,7 @@ try {
       .locator('.slot')
       .filter({ has: page.getByRole('heading', { name, exact: true }) })
     await card.getByRole('button', { name: '编辑', exact: true }).click()
+    await expect(page.getByRole('tab')).toHaveText(worldTabs)
     await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(name)
     await expect(page.getByLabel('世界种子', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('radio')).toHaveCount(0)
@@ -944,6 +946,16 @@ try {
     ),
   )
   if (process.env.CV_CAPTURE) await mobile.screenshot({ path: 'dist/admin/mobile.png' })
+  await mobile.getByRole('button', { name: 'Navigation' }).click()
+  await mobile.locator('.n-drawer').getByText('Worlds', { exact: true }).click()
+  await mobile.getByRole('button', { name: 'Create world', exact: true }).click()
+  const editorTabs = mobile.getByRole('tab')
+  await expect(editorTabs).toHaveText(['General', 'Mod settings', 'Resource pack settings'])
+  assert.ok(
+    await editorTabs.evaluateAll((tabs) => tabs.every((el) => el.scrollWidth <= el.clientWidth)),
+  )
+  await mobile.keyboard.press('Escape')
+  await expect(editorTabs).toHaveCount(0)
   const remote = mobile.context().request
   const old = connection
   old.destroy()

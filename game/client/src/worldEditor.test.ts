@@ -8,6 +8,7 @@ import CreateWorld from './CreateWorld.vue'
 import { choosePack, chooseVersion, packChoices, publishWithPacks } from './worldEditor'
 import { configureWorld, create } from './worlds'
 import { empty } from './storage'
+import * as packs from './ui/packs'
 import {
   activeContent,
   activeResources,
@@ -99,7 +100,7 @@ it('renders only enabled sections of mixed packs and keeps hidden fields out of 
     props: { worlds: [world], original: world, revision: 1, checking: false, missing: false },
   })
   const tabs = () => editor.findAll('[role="tab"]')
-  const options = () => tabs()[1]!.trigger('click')
+  const options = () => tabs()[3]!.trigger('click')
   try {
     expect(tabs()).toHaveLength(3)
     await editor.get(mods).trigger('click')
@@ -124,6 +125,45 @@ it('renders only enabled sections of mixed packs and keeps hidden fields out of 
     const draft = vi.mocked(configureWorld).mock.calls[0]![3]!
     expect(draft.entries[0]!.settings).toEqual({ [world.id]: { glow: 67 }, [other]: { glow: 7 } })
     expect(activeContent(world.id, draft.entries)).toMatchObject({ bloom: 0.67, mods: [] })
+  } finally {
+    editor.unmount()
+  }
+})
+
+it('keeps the first three tabs stable and reaches the last custom page with overflow', async () => {
+  const entries = Array.from({ length: 8 }, (_, i) => {
+    const entry = mixed('mod_' + i)
+    entry.worlds.push(world.id)
+    return entry
+  })
+  localStorage.setItem(libraryKey, JSON.stringify(entries))
+  const editor = mount(CreateWorld, {
+    attachTo: document.body,
+    props: { worlds: [world], original: world, revision: 1, checking: false, missing: false },
+  })
+  try {
+    const strip = editor.get('[role="tablist"]')
+    const tabs = strip.findAll('[role="tab"]')
+    expect(tabs.map((tab) => tab.attributes('data-kind'))).toEqual([
+      'base',
+      'mods',
+      'textures',
+      ...entries.map((_, i) => 'mod_' + i + '@1.0.0'),
+    ])
+    Object.defineProperty(strip.element, 'scrollWidth', { value: 1200 })
+    await strip.trigger('wheel', { deltaY: 120 })
+    expect(strip.element.scrollLeft).toBe(120)
+    await strip.trigger('wheel', { deltaY: 100, ctrlKey: true })
+    expect(strip.element.scrollLeft).toBe(120)
+    await tabs[0]!.trigger('keydown', { key: 'End' })
+    const last = tabs.at(-1)!
+    expect(document.activeElement).toBe(last.element)
+    expect(last.attributes('aria-selected')).toBe('true')
+    expect(editor.get('[role="tabpanel"]').attributes('aria-labelledby')).toBe(
+      last.attributes('id'),
+    )
+    await last.trigger('keydown', { key: 'Home' })
+    expect(document.activeElement).toBe(tabs[0]!.element)
   } finally {
     editor.unmount()
   }
@@ -175,12 +215,12 @@ it('groups versions by ID, keeps the active selection and discards switches on c
     await editor.get(mods).trigger('click')
     expect(editor.get<HTMLSelectElement>(modRow + ' select').element.value).toBe('10.0.0')
     expect(editor.find(modRow + ' [data-action=remove]').exists()).toBe(true)
-    await tabs()[1]!.trigger('click')
+    await tabs()[3]!.trigger('click')
     expect(editor.get<HTMLInputElement>('input[type=range]').element.value).toBe('78')
     await editor.get('input[type=range]').setValue('88')
     await editor.get(mods).trigger('click')
     await editor.get(modRow + ' select').setValue('2.0.0')
-    await tabs()[1]!.trigger('click')
+    await tabs()[3]!.trigger('click')
     expect(editor.get<HTMLInputElement>('input[type=range]').element.value).toBe('26')
     await editor.get('[data-back]').trigger('click')
     expect(editor.emitted('close')).toHaveLength(1)
@@ -415,7 +455,47 @@ it('notifies only after the committed change and keeps config-only saves silent'
   }
 })
 
-it('reads the active part of a mixed package without exposing any mutation control', () => {
+it('resolves a full page of settings only for the selected mod', async () => {
+  const entries = Array.from({ length: 20 }, (_, index) => {
+    const entry = mixed('panel_' + index)
+    entry.worlds.push(world.id)
+    return entry
+  })
+  // Exercise the view at the 16-field schema limit independently of how many
+  // unique targets the current host exposes to a real package.
+  const controls = vi.spyOn(packs, 'fields').mockReturnValue(
+    Array.from({ length: 16 }, (_, index) => ({
+      key: 'field_' + index,
+      label: { 'zh-CN': '设置 ' + index, 'en-US': 'Setting ' + index },
+      type: 'integer' as const,
+      default: 0,
+      target: 'backpack.columns' as const,
+    })),
+  )
+  const read = vi
+    .spyOn(packs, 'values')
+    .mockImplementation((entry) =>
+      Object.fromEntries(
+        Array.from({ length: 16 }, (_, i) => ['field_' + i, entry === entries[0] ? i : i + 1]),
+      ),
+    )
+  const paused = mount(WorldContent, { props: { world: world.id, entries } })
+  try {
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(paused.findAll('dt')).toHaveLength(16)
+    expect(paused.get('dd:last-child').text()).toBe('15')
+    await paused.get('[data-id="panel_19"]').trigger('click')
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(paused.findAll('dt')).toHaveLength(16)
+    expect(paused.get('dd:last-child').text()).toBe('16')
+  } finally {
+    paused.unmount()
+    controls.mockRestore()
+    read.mockRestore()
+  }
+})
+
+it('reads the active part of a mixed package without exposing any mutation control', async () => {
   const entry = mixed()
   entry.textures!.push(world.id)
   entry.settings![world.id] = { glow: 63, meter: false }
@@ -424,14 +504,20 @@ it('reads the active part of a mixed package without exposing any mutation contr
   sky.resourceOrder = { [world.id]: 1 }
   const paused = mount(WorldContent, { props: { world: world.id, entries: [entry, sky] } })
   try {
-    expect(paused.find('[data-kind="mods"] [data-package]').exists()).toBe(false)
-    const rows = paused.findAll('[data-kind="textures"] article')
-    expect(rows.map((row) => row.attributes('data-package'))).toEqual(['test', 'sky', undefined])
-    expect(rows[2]!.attributes('data-builtin')).toBeDefined()
+    const rows = paused.findAll('[role="option"]')
+    expect(rows.map((row) => row.attributes('data-id'))).toEqual(['test', 'sky', ''])
     expect(rows[0]!.get('img').attributes('src')).toContain('data:image/png;base64,')
-    expect(paused.get('[data-kind="textures"] dd').text()).toBe('63')
+    expect(paused.get('dd').text()).toBe('63')
     expect(paused.findAll('dt')).toHaveLength(1)
-    expect(paused.find('input, button, select, textarea, [contenteditable]').exists()).toBe(false)
+    expect(
+      paused.get('article').find('input, button, select, textarea, [contenteditable]').exists(),
+    ).toBe(false)
+    await rows[1]!.trigger('click')
+    expect(paused.get('article').attributes('data-package')).toBe('sky')
+    expect(paused.find('dt').exists()).toBe(false)
+    await paused.get('[data-kind="mods"]').trigger('click')
+    expect(paused.find('[data-package]').exists()).toBe(false)
+    expect(paused.findAll('[role="option"]')).toHaveLength(0)
   } finally {
     paused.unmount()
   }

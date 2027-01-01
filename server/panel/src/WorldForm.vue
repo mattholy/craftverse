@@ -373,6 +373,12 @@ async function submit() {
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 16px;
 }
+.n-form :deep([role='tab']) {
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 .n-form :deep([role='tab']:focus-visible) {
   outline: 2px solid #167153;
   outline-offset: -2px;

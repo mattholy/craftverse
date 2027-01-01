@@ -323,11 +323,15 @@
   },
   "pausedWorld": {
     "content": "已启用的内容",
+    "search": "搜索包名或 ID",
+    "noSettings": "这个包没有自定义设置。",
     "readOnly": "只读。请在世界列表的「编辑世界 → 世界配置」中修改。"
   },
   "worldEditor": {
     "title": "世界配置",
     "basic": "基础设置",
+    "mods": "模组设置",
+    "resources": "资源包设置",
     "version": "{name} 的版本",
     "unavailable": "此版本不含该内容",
     "incompatible": "切换版本前，请先停用目标版本不支持的内容。"

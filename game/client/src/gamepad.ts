@@ -6,25 +6,20 @@ function topDialog() {
   return Array.from(document.querySelectorAll('dialog[open]')).at(-1)
 }
 
-// A read-only panel has no buttons to focus as it scrolls out of view.
-// Let the D-pad page through its menu before moving on to the next control.
-function scrollArea(el: HTMLElement) {
-  return el.hasAttribute('data-pad-scroll')
-    ? el.closest<HTMLElement>('.dialog-content, .entries')
-    : null
-}
 function navigate(step: number, horizontal: boolean, activate: boolean) {
   const root = topDialog() ?? document.querySelector('.session,main')
   if (!root) return
+  const current = document.activeElement as HTMLElement
   const widgets = Array.from(
     root.querySelectorAll<HTMLElement>(
       ':is(button:enabled, a[href], select:enabled, input:enabled, [data-pad-scroll][tabindex="0"])',
     ),
   ).filter((el) => {
-    const area = scrollArea(el)
-    return el.getClientRects().length && (!area || area.scrollHeight > area.clientHeight)
+    return (
+      el.getClientRects().length &&
+      (el === current || !el.hasAttribute('data-pad-scroll') || el.scrollHeight > el.clientHeight)
+    )
   })
-  const current = document.activeElement as HTMLElement
   const index = widgets.indexOf(current)
   if (index < 0) {
     // Start on Resume in pause, or the first control (including sliders) in settings.
@@ -40,11 +35,28 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
     current.click()
     return
   }
-  const area = scrollArea(current)
-  if (!horizontal && area) {
-    const limit = area.scrollHeight - area.clientHeight
-    if (step > 0 ? area.scrollTop < limit - 1 : area.scrollTop > 1) {
-      area.scrollTop += step * Math.round(area.clientHeight * 0.7)
+  // Go directly between the active row and its detail pane, even in long lists.
+  const panes = current.closest('[data-pad-panes]')
+  if (panes && horizontal) {
+    const target = panes.querySelector<HTMLElement>(
+      step > 0 ? '[data-pad-scroll]' : '[role=option][aria-selected=true]',
+    )
+    if (
+      target &&
+      (step > 0 ? current.matches('[role=option]') : current.hasAttribute('data-pad-scroll'))
+    ) {
+      target.focus()
+      return
+    }
+  }
+  if (!horizontal && current.hasAttribute('data-pad-scroll')) {
+    const limit = current.scrollHeight - current.clientHeight
+    if (step > 0 ? current.scrollTop < limit - 1 : current.scrollTop > 1) {
+      current.scrollTop += step * Math.round(current.clientHeight * 0.7)
+      return
+    }
+    if (step < 0 && panes) {
+      panes.querySelector<HTMLElement>('[role=option][aria-selected=true]')?.focus()
       return
     }
   }
@@ -59,10 +71,9 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
     current.dispatchEvent(new Event('input', { bubbles: true }))
   } else {
     const next = widgets[(index + step + widgets.length) % widgets.length]
-    const destination = next && scrollArea(next)
-    if (destination) {
+    if (next?.hasAttribute('data-pad-scroll')) {
       next.focus({ preventScroll: true })
-      destination.scrollTop = step > 0 ? 0 : destination.scrollHeight
+      next.scrollTop = step > 0 ? 0 : next.scrollHeight
     } else next?.focus()
   }
 }
