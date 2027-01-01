@@ -10,6 +10,7 @@ struct Cluster {
     salt: u32,
     scale: u16,
     attempts: u8,
+    density: Option<u8>,
     ground: StableId,
     #[serde(default)]
     biomes: Vec<StableId>,
@@ -74,6 +75,7 @@ impl Game {
                     (None, None, Some(c)) => {
                         (16..=512).contains(&c.scale)
                             && (1..=8).contains(&c.attempts)
+                            && c.density.is_none_or(|n| n <= 100)
                             && r.variants.len() <= 3
                             && r.shapes().all(|shape| {
                                 !shape.is_empty() && shape.len() * usize::from(c.attempts) <= 64
@@ -133,7 +135,12 @@ impl Play {
                 // Cull incompatible groves once per chunk before trying
                 // individual anchors. Each accepted anchor is checked again.
                 let domain = 0xC100_0000_0000_0000 | u64::from(c.salt) << 8;
-                let density = self.generator.patch_density(domain, x, z, c.scale);
+                let density = self.generator.patch_density(domain, x, z, c.scale)
+                    * f64::from(c.density.unwrap_or(100))
+                    / 100.;
+                if density == 0. {
+                    continue;
+                }
                 let mut occupied: Vec<[i64; 4]> = Vec::new();
                 for i in 1..=c.attempts {
                     let random = self.generator.draw(domain + u64::from(i), pos.0, pos.1);
@@ -252,6 +259,38 @@ impl Play {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    #[test]
+    fn grassland_has_clearings_and_varied_trees() {
+        let p = Play::new(42, true);
+        let d = p.sampler().unwrap();
+        let mut total = 0;
+        let mut open = 0;
+        let mut heights = BTreeSet::new();
+        for x in 150..270 {
+            for z in -722..-618 {
+                let sample = d.surface(x * SIDE + 8, z * SIDE + 8).unwrap();
+                if !sample
+                    .biome
+                    .is_some_and(|b| b.id.as_str() == "craftverse:grassland")
+                {
+                    continue;
+                }
+                total += 1;
+                let parts = p.landmarks(ChunkPos(x, z));
+                if parts.is_empty() {
+                    open += 1;
+                }
+                for part in parts {
+                    if part.size[0] == 1 && part.size[2] == 1 {
+                        heights.insert(part.size[1]);
+                    }
+                }
+            }
+        }
+        eprintln!("grassland chunks={total} clear={open} trunk heights={heights:?}");
+        assert!(total > 100 && open * 4 > total * 3 && open < total && heights.len() >= 3);
+    }
 
     #[test]
     fn clusters_repeat_without_chunk_center_rows_and_reach_real_voxels() {

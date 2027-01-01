@@ -182,6 +182,17 @@ fn model_patches(
         out.push(p);
     }
 }
+// A sampled plant keeps its actual material and one-block footprint.
+fn ground_cover(out: &mut Vec<Patch>, at: [i64; 3], entry: &materials::Entry) {
+    if entry.geometry == Shape::Cross {
+        let mut q = patch(at, Face::PosX, [1; 2], entry.render());
+        q[3] += 17. * 16384.;
+        out.push(q);
+    } else {
+        cuboid(out, at, [1; 3], entry.render());
+    }
+}
+
 // A distant box occupies one instance, including its hidden faces. Negative
 // codes distinguish boxes from exact quads. The shader expands only the three
 // camera-facing sides. Store the top block Y for height and silhouette checks.
@@ -382,13 +393,18 @@ impl Play {
                     continue;
                 }
                 let top = i64::from(col[1]);
-                low = low.min(top);
+                let depth = if self.instance == self.start_id {
+                    65.max(top + 1)
+                } else {
+                    65
+                };
+                low = low.min(top - depth + 1);
                 high = high.max(top + 1);
                 let m = if col[1] > col[0] { col[6] } else { col[2] };
                 cuboid(
                     &mut out,
-                    [x, top - 64, z],
-                    [sample, 65, sample],
+                    [x, top - depth + 1, z],
+                    [sample, depth, sample],
                     self.materials.entries[m as usize].render(),
                 );
                 // A sampled plant is one voxel, never an entire terrain footprint.
@@ -396,13 +412,7 @@ impl Play {
                     high = high.max(top + 2);
                     let at = Block([x + sample / 2, top + 1, z + sample / 2]);
                     let entry = &self.materials.entries[col[3] as usize];
-                    if entry.geometry == Shape::Cross {
-                        let mut q = patch(at.0, Face::PosX, [1; 2], entry.render());
-                        q[3] += 17. * 16384.;
-                        out.push(q);
-                    } else {
-                        cuboid(&mut out, at.0, [1; 3], entry.render());
-                    }
+                    ground_cover(&mut out, at.0, entry);
                 }
             }
         }
@@ -445,7 +455,7 @@ impl Play {
         (
             Tile {
                 step,
-                min: (low - 64) as f32,
+                min: low as f32,
                 max: high as f32,
             },
             out,

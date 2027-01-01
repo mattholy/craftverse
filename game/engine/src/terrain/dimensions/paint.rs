@@ -21,7 +21,13 @@ impl Paint {
         let (block, percent) = self.steep.as_ref()?;
         let dx = g.ground_height(x.saturating_add(4), z) - g.ground_height(x.saturating_sub(4), z);
         let dz = g.ground_height(x, z.saturating_add(4)) - g.ground_height(x, z.saturating_sub(4));
-        ((dx * dx + dz * dz) * 10000. >= (8. * f64::from(percent.get())).powi(2)).then_some(block)
+        // Vary the exposed rock boundary over small outcrops in wild terrain.
+        let mut limit = 8. * f64::from(percent.get());
+        if g.wild {
+            limit *=
+                1. + 0.32 * (g.field(1320, x, z, 18) - 0.5) + 0.12 * (g.field(1321, x, z, 5) - 0.5);
+        }
+        ((dx * dx + dz * dz) * 10000. >= limit * limit).then_some(block)
     }
 
     fn blocks(&self) -> impl Iterator<Item = &StableId> {

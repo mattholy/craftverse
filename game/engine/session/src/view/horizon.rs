@@ -69,12 +69,16 @@ impl Play {
     fn proxy(&self, c: Cell, detail: i64) -> Vec<Patch> {
         if c.side == 1 {
             let p = ChunkPos(c.x, c.z);
-            if self.window.journal.contains_key(&p) || !self.fragments(p).is_empty() {
-                return self.distant(p, 1).1;
-            }
-            if detail < 4 {
-                return self.distant(p, 16).1;
-            }
+            // At the seam share the whole per-block path, including plant
+            // models, shadows and tree anchors. Edited chunks stay exact.
+            let step = if self.window.journal.contains_key(&p) {
+                1
+            } else if detail == 4 {
+                0
+            } else {
+                16
+            };
+            return self.distant(p, step).1;
         }
         let span = c.side * SIDE;
         let x = c.x * SIDE;
@@ -85,13 +89,14 @@ impl Play {
         // Sample one real column per footprint. Every cap is horizontal and
         // the walls have integer coordinates even across different LODs.
         let divisions = match detail {
-            4 if c.side <= 2 || self.horizon_budget >= 32 * 1024 * 1024 => 16,
+            4 if c.side == 2 || self.horizon_budget >= 32 * 1024 * 1024 => 16,
             4 => 8,
             3 => 4,
             _ => 2,
         };
         let step = span / divisions;
-        let depth = (step * 6).clamp(96, 4096);
+        let min_depth = (step * 6).clamp(96, 4096);
+        let mut plants = Vec::new();
         for i in 0..divisions {
             let mut last = None;
             for j in 0..divisions {
@@ -111,6 +116,20 @@ impl Play {
                 let material = self.materials.entries
                     [if col[1] > col[0] { col[6] } else { col[2] } as usize]
                     .render();
+                // Depth must cover the adjoining lower sample even at a
+                // tier boundary on a cliff. Do not bridge floating islands.
+                let depth = if self.instance == self.start_id {
+                    min_depth.max(top + 1)
+                } else {
+                    min_depth
+                };
+                if detail == 4 && step <= 2 && col[3] >= 0 {
+                    ground_cover(
+                        &mut plants,
+                        [u, top + 1, v],
+                        &self.materials.entries[col[3] as usize],
+                    );
+                }
                 // Merge runs only when both the material and elevation match.
                 if let Some((h, m, start)) = last
                     && (top, material) == (h, m)
@@ -133,6 +152,8 @@ impl Play {
                 }
             }
         }
+        // Keep the run merger independent of scatter order.
+        out.append(&mut plants);
         // Preserve the real silhouettes beyond the single-chunk ring. Select
         // fewer source chunks per footprint as their screen coverage shrinks.
         let dense = detail == 4 && self.horizon_budget >= 32 * 1024 * 1024;
@@ -400,6 +421,47 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn near_horizon_preserves_plant_positions_and_seals_cliffs() {
+        let p = Play::new(42, true);
+        let plants = |mesh: Vec<Patch>| {
+            mesh.into_iter()
+                .filter(|q| q[3] >= 17. * 16384.)
+                .collect::<Vec<_>>()
+        };
+        let mut seen = 0;
+        for i in 0..4 {
+            let pos = ChunkPos(213 + i, -669);
+            if !p.fragments(pos).is_empty() {
+                continue;
+            }
+            let near = plants(p.distant(pos, 0).1);
+            let far = plants(p.proxy(
+                Cell {
+                    x: pos.0,
+                    z: pos.1,
+                    side: 1,
+                },
+                4,
+            ));
+            seen += near.len();
+            assert_eq!(near, far);
+        }
+        assert!(seen > 0);
+        let high = p.proxy(
+            Cell {
+                x: 1052,
+                z: 315,
+                side: 1,
+            },
+            4,
+        );
+        assert!(high.iter().any(|q| q[1] > 2400. && q[8] > 2400.));
+        for q in high.iter().filter(|q| q[8] > 64.) {
+            assert!(q[1] + 1. <= q[8]);
+        }
+    }
+
     #[test]
     fn stepped_columns_cover_the_footprint_and_respect_budget() {
         let mut p = Play::new(42, true);

@@ -5,6 +5,7 @@ const REGION: i64 = 10240;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RangePlan {
     pub(super) percent: i64,
+    pub(super) drainage: Option<u64>,
     pub summit: [i64; 2],
     pub rise: i64,
     pub spur: i64,
@@ -62,6 +63,7 @@ impl Generator {
                 return None;
             }
             return Some(RangePlan {
+                drainage: Some(self.draw(1300, i, j)),
                 percent,
                 summit,
                 rise: 1450 + ((bits >> 24) % 401) as i64,
@@ -81,6 +83,7 @@ impl Generator {
             return None;
         }
         Some(RangePlan {
+            drainage: None,
             percent,
             summit,
             rise: 1450 + ((bits >> 24) % 401) as i64,

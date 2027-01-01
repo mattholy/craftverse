@@ -140,6 +140,13 @@ impl<'a> Dimension<'a> {
             e.temperature = (g.volume(520, at.0) * 440.0 - 130.0) as i32 - e.elevation / 5;
             e.moisture = (g.volume(521, at.0) * 1000.0) as i32;
         }
+        // Small sheltered and exposed patches soften long straight biome
+        // boundaries without changing the actual elevation or subsurface.
+        if g.wild && habitat == Habitat::Land && y == c.height {
+            let edge = (g.field(1322, x, z, 24) - 0.5) + 0.48 * (g.field(1323, x, z, 7) - 0.5);
+            e.moisture = (e.moisture + (edge * 90.).round() as i32).clamp(0, 1000);
+            e.variation = (e.variation + (edge * 56.).round() as i32).clamp(0, 1000);
+        }
         if habitat == Habitat::Land && c.height < 400 {
             if g.foothills > 0 {
                 // Shift climate boundaries at two scales without changing bed

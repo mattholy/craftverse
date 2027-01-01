@@ -82,13 +82,19 @@ pub fn mip_chain(base: &Texture) -> Vec<Texture> {
                 for sy in y0..y1 {
                     for sx in x0..x1 {
                         let at = ((sy * src.width + sx) * 4) as usize;
-                        for (c, channel) in src.rgba[at..at + 4].iter().enumerate() {
-                            sum[c] += u32::from(*channel);
+                        // Transparent texels carry no colour into the mip. Store
+                        // straight RGBA again so cutouts keep their original hue.
+                        let opacity = u32::from(src.rgba[at + 3]);
+                        for (c, channel) in src.rgba[at..at + 3].iter().enumerate() {
+                            sum[c] += u32::from(*channel) * opacity;
                         }
+                        sum[3] += opacity;
                         count += 1;
                     }
                 }
-                rgba.extend(sum.map(|s| (s / count) as u8));
+                let alpha = sum[3];
+                rgba.extend(sum[..3].iter().map(|s| (s / alpha.max(1)) as u8));
+                rgba.push((alpha / count) as u8);
             }
         }
         levels.push(Texture::new(width, height, rgba).unwrap());

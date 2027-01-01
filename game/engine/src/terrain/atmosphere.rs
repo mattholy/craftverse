@@ -36,7 +36,10 @@ impl Generator {
                 let z = j.saturating_mul(STEP);
                 let coast = self.shoreline(x, z);
                 let ocean = coast.inland < 0.;
-                let water = ocean || self.ranges(x, z).any(|p| p.bank(x, z).distance < 64.);
+                let water = ocean
+                    || self
+                        .ranges(x, z)
+                        .any(|p| p.near_river(x, z) && p.bank(x, z).distance < 64.);
                 let height = if ocean {
                     0.
                 } else {

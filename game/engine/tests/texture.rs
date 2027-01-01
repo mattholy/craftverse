@@ -168,3 +168,20 @@ fn mip_averages_stay_inside_one_tile() {
         }
     }
 }
+
+#[test]
+fn transparent_borders_preserve_leaf_hue_in_distant_tiles() {
+    let leaf = Texture::new(
+        2,
+        2,
+        [
+            [124u8, 210, 54, 255],
+            [0, 0, 0, 0],
+            [255, 0, 255, 0],
+            [0, 0, 0, 0],
+        ]
+        .concat(),
+    )
+    .unwrap();
+    assert_eq!(mip_chain(&leaf)[1].rgba, [124, 210, 54, 63]);
+}

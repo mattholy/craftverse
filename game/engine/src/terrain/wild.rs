@@ -26,9 +26,11 @@ impl Generator {
         for plan in self.ranges(x, z) {
             let [a, b] = plan.summit;
             let distance = ((x - a) as f64).hypot((z - b) as f64) * 100. / plan.percent as f64;
-            shore = shore
-                .max(960. - distance)
-                .max(216. - plan.bank(x, z).distance);
+            shore = shore.max(960. - distance);
+            if plan.near_river(x, z) {
+                let d = plan.bank(x, z).distance;
+                shore = shore.max((216. - d).max(0.) + shore.min(0.) * ramp((d - 216.) / 360.));
+            }
         }
         // Fade the secondary field before the outer shore, including
         // offshore islands and the shared estuary.

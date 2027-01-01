@@ -6,6 +6,7 @@ struct Vertex {
     @location(3) distance: f32,
     @location(4) uv: vec2f,
     @location(5) @interpolate(flat) layer: i32,
+    @location(6) @interpolate(flat) cutoff: f32,
 }
 struct View {
     orbit: vec4f,
@@ -31,7 +32,7 @@ struct View {
     if model > 0u {
         group_id &= 2047;
         if model==17u {
-            if id>=12u {return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1);}
+            if id>=12u {return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1,0.);}
             face=5u;
         } else {
             let size=vec3f(span,f32(model)/16.);
@@ -54,7 +55,7 @@ struct View {
         extent = array(size.yz,size.xz,size.xy)[axis];
     } else if id >= 6u {
         // Exact meshes may share a batch with boxes after an edit.
-        return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1);
+        return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1,0.);
     }
     var layer = (group_id - 1) * 3 + select(0, i32(face) - 1, face / 2u == 1u);
     let corner = array(0u,1u,3u,0u,3u,2u)[id%6u];
@@ -74,10 +75,17 @@ struct View {
     let right = dot(d.xz, vec2f(-r.y, r.x));
     let up = d.y*r.z - forward*r.w;
     let depth = forward*r.z + d.y*r.w;
+    // Thin cutout vegetation continuously before the coarsest terrain tier.
+    // Use the root position for both planes so the plant stays together.
+    var cutoff=0.10;
+    if model==17u {
+        let meters=length(block.xyz-view.eye.xyz);
+        cutoff+=0.91*smoothstep(65.,225.,meters);
+    }
     let light = array(0.80,0.74,1.,0.49,0.86,0.66)[face];
     return Vertex(vec4f(vec2f(right*view.orbit.z/view.orbit.w, up)*1.428148, 0.04, depth),
         color*light, d, n, depth,
-        array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis],layer);
+        array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis],layer,cutoff);
 }
 
 @fragment fn fragment(in: Vertex) -> @location(0) vec4f {
@@ -95,8 +103,8 @@ struct View {
         // Wrap within the tile, retaining the continuous derivatives at voxel seams.
         let cellUV = vec2f(f32(in.layer & 3), f32((in.layer >> 2u) & 3));
         let texel = textureSampleGrad(tiles, tile_sampler, (cellUV+fract(in.uv))*.25, in.layer >> 4u, gx*.25, gy*.25);
-        if texel.a<0.1 {discard;}
-        base *= mix(vec3f(0.15,0.25,0.12),texel.rgb,texel.a);
+        if texel.a<in.cutoff {discard;}
+        base *= texel.rgb;
     }
     let range = length(in.point);
     let ambient = mix(vec3f(0.15,0.21,0.36),vec3f(1.),view.sky.x);

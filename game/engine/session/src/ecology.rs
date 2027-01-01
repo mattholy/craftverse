@@ -665,6 +665,23 @@ fn independent_groves_and_ground_cover_are_playable_and_validated() {
         bad["biomes"][0]["paint"]["understory"] = invalid;
         assert!(open(&game, &bad).is_none());
     }
+    let mut sparse = game.clone();
+    let mut counts = Vec::new();
+    for density in [0, 25, 100] {
+        sparse["landmarks"][0]["cluster"]["density"] = json!(density);
+        let play = open(&sparse, &recipe).unwrap();
+        counts.push(
+            (1..=256)
+                .map(|x| play.landmarks(ChunkPos(play.home.0 + x, play.home.1)).len())
+                .sum::<usize>(),
+        );
+    }
+    assert_eq!(counts[0], 0);
+    assert!(counts[1] > 0 && counts[1] < counts[2]);
+    for n in [json!(-1), json!(101), json!(0.2)] {
+        sparse["landmarks"][0]["cluster"]["density"] = n;
+        assert!(open(&sparse, &recipe).is_none());
+    }
     game["landmarks"][0]["cluster"]["biomes"] = json!(["shoal:absent"]);
     assert!(open(&game, &recipe).is_none());
 }

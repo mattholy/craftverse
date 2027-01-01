@@ -230,6 +230,11 @@ impl Generator {
         };
         let height = match bank {
             Some(b) if b.distance <= 0.0 => b.bed as f64,
+            Some(b) if self.wild && b.distance < 600. => b.valley_height(
+                coast.grade(raw),
+                self.field(1304, x, z, 92),
+                self.field(1305, x, z, 26),
+            ),
             Some(b) if b.distance < 600.0 => b.shape(coast.grade(raw), self.field(303, x, z, 72)),
             _ => coast.grade(raw),
         };
@@ -288,6 +293,22 @@ impl Generator {
         // Quantize only after the slope sampler has access to continuous heights.
         let height = raw.round() as i64;
         let bed = bank.filter(|b| b.distance <= 0.0).map(|b| b.bed);
+        let bar = self.wild
+            && bed.is_none()
+            && bank.is_some_and(|b| {
+                b.distance < 13.
+                    && b.distance
+                        < 16. * (self.field(1306, x, z, 51) - 0.37)
+                            + 4. * (self.field(1307, x, z, 9) - 0.5)
+            });
+        let floodplain = !bar && bed.is_none() && bank.is_some_and(|b| b.distance <= b.plain);
+        let shore = if bar {
+            Some(Shore::Beach)
+        } else {
+            coast
+                .shore()
+                .filter(|_| !bank.is_some_and(|b| b.distance <= b.plain))
+        };
         let climate = self.climate(
             x,
             z,
@@ -296,12 +317,10 @@ impl Generator {
             coast.inland,
         );
         Column {
-            floodplain: bed.is_none() && bank.is_some_and(|b| b.distance <= b.plain),
+            floodplain,
             seabed: None,
             marine: None,
-            shore: coast
-                .shore()
-                .filter(|_| !bank.is_some_and(|b| b.distance <= b.plain)),
+            shore,
             island: coast.island,
             body: bank.filter(|b| b.distance <= 0.0).map(|b| {
                 if b.lake {
@@ -315,10 +334,10 @@ impl Generator {
             height,
             surface: if bed.is_some() {
                 Material::Gravel
-            } else if bank.is_some_and(|b| b.distance <= b.plain) {
+            } else if floodplain {
                 Material::Silt
             } else {
-                match coast.shore() {
+                match shore {
                     Some(Shore::Beach) => Material::Sand,
                     Some(Shore::Cliff) => Material::Rock,
                     None => climate.cover(),
