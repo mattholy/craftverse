@@ -1,6 +1,6 @@
 import { Chat } from './chat'
 import { invite } from './invite'
-import { serve, type Applicant } from './rtc'
+import { serve, type Applicant, type RoomMember } from './rtc'
 import { shallowRef } from 'vue'
 import type { Play } from '../generated/gpu.js'
 import type { Character } from '../identity/visits'
@@ -21,13 +21,13 @@ export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
   const problem = shallowRef<Message>()
   const code = shallowRef('')
   const applicants = shallowRef<Applicant[]>([])
-  const names = shallowRef<string[]>([])
+  const members = shallowRef<RoomMember[]>([])
   let pending: AbortController | undefined
   function stop() {
     pending?.abort()
     code.value = ''
     applicants.value = []
-    names.value = []
+    members.value = []
     pending = undefined
     active.value = undefined
   }
@@ -53,7 +53,7 @@ export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
             if (opening === pending) applicants.value = a
           },
           (n) => {
-            if (opening === pending) names.value = n
+            if (opening === pending) members.value = n
           },
         ),
       )
@@ -64,5 +64,5 @@ export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
       }
     }
   }
-  return { code, applicants, names, active, problem, open, stop }
+  return { code, applicants, members, active, problem, open, stop }
 }

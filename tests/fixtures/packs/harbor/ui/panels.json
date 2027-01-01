@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "panels": [
+    {
+      "id": "harbor:panel:bag",
+      "target": "inventory",
+      "title": "backpack",
+      "children": [
+        { "type": "slots", "bind": "backpack", "columns": 9 }
+      ]
+    },
+    {
+      "id": "harbor:panel:craft",
+      "target": "inventory",
+      "title": "grid",
+      "children": [
+        { "type": "slots", "bind": "grid", "columns": 2 },
+        { "type": "button", "action": "craft", "label": "product" }
+      ]
+    }
+  ]
+}

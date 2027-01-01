@@ -169,7 +169,7 @@ export function useGamepad(settings: Ref<Settings>) {
       return
     }
     if (hit(9) || hit(1 - confirm)) {
-      const cancel = dialog?.querySelector<HTMLElement>('[data-back]')
+      const cancel = dialog?.querySelector<HTMLElement>('[data-back], .block-panel header button')
       if (cancel) cancel.click()
       else if (dialog) location.hash = '/'
       else if (document.querySelector('.session:not(.configuring)'))
@@ -178,7 +178,9 @@ export function useGamepad(settings: Ref<Settings>) {
       return
     }
     const activate = hit(confirm)
-    const inventory = !dialog && document.querySelector<HTMLElement>('.session .inventory')
+    const inventory = dialog
+      ? dialog.querySelector<HTMLElement>('.block-panel.inventory')
+      : document.querySelector<HTMLElement>('.session .inventory')
     if (inventory) {
       const shoulder = [4, 5, 6, 7].find(hit)
       if (shoulder !== undefined && inventory.matches('.creative-browser')) {

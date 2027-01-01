@@ -1,5 +1,6 @@
 import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
 import { coastOrders, rejectedOrders } from './guest-orders.mjs'
+import { guestPanels } from './guest-panels.mjs'
 import { isolated, roomTravel, separate } from './guest-travel.mjs'
 import { skyline } from './guest-skyline.mjs'
 import { weakNetwork } from './weak-network.mjs'
@@ -83,7 +84,7 @@ try {
   const games = library(process.cwd(), 'tests/fixtures/games.json')
   const passwords = new Map()
   let api, panelOrigin, panelPassword
-  async function start(profile) {
+  async function start(profile, mode = 'creative') {
     await stopHost()
     host = spawn('target/release/craftverse-server', ['--serve'], {
       env: {
@@ -105,11 +106,11 @@ try {
     else passwords.set(profile, await panel.bootstrap())
     const status = await panel.api('status')
     expect(status.active).toBeNull()
+    api = panel.api
     if (profile === 'default') {
       expect(status.worlds).toHaveLength(0)
       panelOrigin = panel.origin
       panelPassword = passwords.get(profile)
-      api = panel.api
     } else {
       const world =
         status.worlds[0] ??
@@ -117,7 +118,7 @@ try {
           name: profile,
           seed: '42',
           profile: 'default',
-          mode: 'creative',
+          mode,
           mods: [],
           resources: [],
         }))
@@ -783,6 +784,15 @@ try {
   await expect(other.page.locator('footer')).toHaveAttribute('data-state', 'ready')
   expect(await storage(other.page)).toEqual(other.storage)
   console.log('Room guest storage unchanged on leave, host close and refresh')
+  const harbor = await start('harbor', 'survival')
+  await guestPanels({
+    origin,
+    address: harbor,
+    api,
+    joinServer,
+    owner: recovered,
+    other: other.page,
+  })
   await recovered.goto(origin + '/')
   await recovered.evaluate(() => {
     const frame = globalThis.document.createElement('iframe')

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "dimensions": [
+    {
+      "id": "harbor:dimension:shore",
+      "algorithm": "Terrain",
+      "foothills": 24,
+      "bounds": [
+        -1024,
+        3072
+      ]
+    }
+  ],
+  "biomes": [
+    {
+      "id": "harbor:biome:flats",
+      "targets": [
+        "harbor:dimension:shore"
+      ],
+      "habitat": "Any",
+      "weight": 1
+    }
+  ],
+  "templates": [
+    {
+      "id": "harbor:template:lagoon",
+      "start": "harbor:world:inlet",
+      "spawn": [
+        -2040,
+        101,
+        -1016
+      ],
+      "instances": [
+        {
+          "id": "harbor:world:inlet",
+          "dimension": "harbor:dimension:shore",
+          "salt": 0
+        }
+      ]
+    }
+  ]
+}

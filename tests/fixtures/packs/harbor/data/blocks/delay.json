@@ -1,0 +1,1 @@
+{"id":"harbor:block:delay","name":"中继器","definition":{"model":"cube","color":[205,186,150],"queue":"opaque","collision":"full","initial":{},"states":[{"properties":{},"brightness":0}]}}

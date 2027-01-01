@@ -1,6 +1,7 @@
-//! Simulate two authenticated operators through the host's actor swap. The
-//! general guest order channel still has no permission to drive these slots.
+//! The host swaps personal records, but remote gestures must still pass
+//! through the panel protocol with a current actor-specific revision.
 use super::*;
+use crate::flow::tests::{put, tick};
 use crate::table_pack_tests::{click, count, panel};
 
 const A: &str = "player/wood";
@@ -67,6 +68,40 @@ fn assert_returned(p: &mut Play, key: &str, item: &str) {
     })
     .unwrap();
     assert!(p.sim.drops.is_empty());
+}
+
+fn patch(p: &mut Play, key: &str) -> Value {
+    let session = p.active_session(key).unwrap();
+    let text = p.patch_for(key, &session).unwrap();
+    assert!(text.len() <= MAX_PATCH);
+    let packet: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(packet["last"], p.last_order(key, &session).unwrap());
+    assert!(packet.get("panel").is_some());
+    packet
+}
+
+fn submit(p: &mut Play, key: &str, action: Value, expected: &str) -> String {
+    if p.party[key].spent == Some(p.clock) {
+        p.party_tick(false);
+    }
+    let session = p.active_session(key).unwrap();
+    let n = p.last_order(key, &session).unwrap() + 1;
+    let text = json!({"n":n, "tick":p.clock, "scope":p.instance(), "action":action}).to_string();
+    assert_eq!(p.order(key, &session, &text), expected, "{text}");
+    assert_eq!(p.last_order(key, &session), Some(n));
+    text
+}
+
+fn open(p: &mut Play, key: &str) -> Value {
+    let session = p.active_session(key).unwrap();
+    let pose: Value = serde_json::from_str(&p.pose_for(key, &session, 0.).unwrap()).unwrap();
+    let action = json!({"panel":{"open":{"slot":0,"target":pose["target"]}}});
+    submit(p, key, action, "ok");
+    patch(p, key)["panel"].take()
+}
+
+fn gesture(view: &Value, action: Value) -> Value {
+    json!({"panel":{"table":{"revision":view["revision"], "action":action}}})
 }
 
 #[test]
@@ -169,47 +204,62 @@ fn leaving_reach_returns_cursor_and_grid_once_even_after_walking_back() {
 }
 
 #[test]
-fn two_storage_viewers_cannot_both_take_the_last_item() {
+fn hopper_and_two_storage_viewers_cannot_double_spend_the_last_item() {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:save:shared"));
     p.items.backpack = serde_json::from_value(json!([
         {"item":"craftverse:item:chest","count":1},
-        {"item":WOOD,"count":1}
+        {"item":WOOD,"count":2}
     ]))
     .unwrap();
     let place = p.request_edit(0., -0.48, true, "0").unwrap();
     assert_eq!(p.commit_edit(&place), "ok");
     p.step(0., 0., 0., false, false, false);
+    let [x, y, z] = p.pick(0., -0.48).unwrap().block.0;
+    let circuit = p.game.circuit.as_ref().unwrap();
+    let index = p.materials.initial[&circuit.hopper];
+    let interval = usize::from(circuit.interval);
+    let hopper = [x + 1, y, z];
+    put(&mut p, hopper, Some(index));
+    p.track_port(Block(hopper), Some(p.voxel(index)));
     assert_eq!(p.command(p.epoch(), USE), "ok");
     click(&mut p, "backpack", 1, false);
     click(&mut p, "grid", 26, false);
-    let mut requests = vec![];
-    for key in [A, B] {
-        assert!(p.admit("shared", key, "1", "", true));
-        p.member(key, |actor, _| {
-            assert_eq!(actor.command(actor.epoch(), USE), "ok");
-            let before = panel(actor);
-            assert_eq!(before["slots"][26], json!({"item":WOOD,"count":1}));
-            requests.push(
-                json!({"table":{"revision":before["revision"],
-                "action":{"quick":["grid",26]}}})
-                .to_string(),
-            );
-        })
-        .unwrap();
-    }
-    assert_ne!(requests[0], requests[1]);
-    for (key, index, outcome) in [
-        (A, 1, "rejected"),
-        (A, 0, "ok"),
-        (B, 1, "rejected"),
-        (A, 0, "rejected"),
-    ] {
-        p.member(key, |actor, _| {
-            assert_eq!(actor.command(actor.epoch(), &requests[index]), outcome);
-        })
-        .unwrap();
-    }
+    assert!(p.admit("shared", A, "1", "", true));
+    assert!(p.admit("shared", B, "2", "", false));
+    let a = open(&mut p, A);
+    let take = |view: &Value| gesture(view, json!({"quick":["grid",26]}));
+    assert_eq!(a["slots"][26], json!({"item":WOOD,"count":2}));
+    assert!(a.get("recipes").is_none());
+    let spectator = patch(&mut p, B);
+    assert!(spectator["panel"].is_null());
+    assert!(!spectator.to_string().contains(WOOD));
+    submit(&mut p, B, take(&a), "denied");
+    assert!(p.set_member_build(B, "2", true));
+    assert!(patch(&mut p, B)["panel"].is_null());
+    let b = open(&mut p, B);
+    assert_ne!(a["revision"], b["revision"]);
+    submit(&mut p, A, take(&b), "rejected");
+    tick(&mut p, interval);
+    submit(&mut p, A, take(&a), "rejected");
+    assert_eq!(
+        p.port_at(Block(hopper)).unwrap().cargo[0]
+            .as_ref()
+            .unwrap()
+            .count
+            .get(),
+        1
+    );
+    let a = patch(&mut p, A)["panel"].take();
+    let b = patch(&mut p, B)["panel"].take();
+    assert_eq!(a["slots"], b["slots"]);
+    assert_eq!(a["slots"][26]["count"], 1);
+    let won = submit(&mut p, A, take(&a), "ok");
+    let same_tick = p.clock;
+    submit(&mut p, B, take(&b), "rejected");
+    assert_eq!(same_tick, p.clock);
+    assert_eq!(p.order(A, "1", &won), "ok");
+    submit(&mut p, A, take(&a), "rejected");
     for (key, expected) in [(A, 1), (B, 0)] {
         p.member(key, |actor, _| {
             assert!(panel(actor)["slots"][26].is_null());
@@ -220,4 +270,155 @@ fn two_storage_viewers_cannot_both_take_the_last_item() {
     assert!(panel(&mut p)["slots"][26].is_null());
     assert_eq!(count(&p, WOOD), 0);
     assert!(p.sim.drops.is_empty());
+}
+
+#[test]
+fn remote_table_requires_the_aimed_target_and_only_accepts_panel_gestures() {
+    let (mut p, _) = fixture();
+    assert!(p.admit("shared", A, "1", "", true));
+    p.party.get_mut(A).unwrap().items.backpack =
+        serde_json::from_value(json!([{"item":WOOD,"count":3}])).unwrap();
+    let target = p.target(0., -0.48);
+    for (slot, aim, expected) in [
+        (9, json!(target), "rejected"),
+        (0, json!([]), "stale"),
+        (0, json!(vec![0; 6]), "stale"),
+    ] {
+        let action = json!({"panel":{"open":{"slot":slot,"target":aim}}});
+        submit(&mut p, A, action, expected);
+        assert!(patch(&mut p, A)["panel"].is_null());
+    }
+    let view = open(&mut p, A);
+    let recipe = view["recipes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["id"] == "craftverse:recipe:stick")
+        .unwrap();
+    assert_eq!(recipe["available"], true);
+    assert_eq!(recipe["inputs"].as_array().unwrap().len(), 9);
+    let lay = gesture(&view, json!({"recipe":recipe["id"]}));
+    for bad in [
+        json!({"game":"craft"}),
+        json!({"game":lay["panel"]}),
+        json!({"game":{"table_craft":recipe["id"]}}),
+        json!({"panel":{"table_craft":recipe["id"]}}),
+        json!({"edit":{"target":target, "place":false, "item":"0"}}),
+        gesture(&view, json!({"quick":["chest",0]})),
+    ] {
+        submit(&mut p, A, bad, "rejected");
+    }
+    assert_eq!(patch(&mut p, A)["panel"], view);
+    submit(&mut p, A, lay, "ok");
+    let ready = patch(&mut p, A)["panel"].take();
+    assert_eq!(ready["output"]["count"], 4);
+    submit(&mut p, A, gesture(&ready, json!("craft")), "ok");
+    let made = patch(&mut p, A)["panel"].take();
+    assert_eq!(made["cursor"], ready["output"]);
+    let close = submit(&mut p, A, json!({"panel":"close"}), "ok");
+    assert_eq!(p.order(A, "1", &close), "ok");
+    assert!(patch(&mut p, A)["panel"].is_null());
+    p.member(A, |actor, _| {
+        assert_eq!(count(actor, WOOD), 1);
+        assert_eq!(count(actor, "craftverse:item:stick"), 4);
+    })
+    .unwrap();
+}
+
+#[test]
+fn stale_panel_cannot_survive_a_restart_replacement_revocation_or_turn() {
+    let (mut p, _) = fixture();
+    assert!(p.admit("shared", A, "1", "", true));
+    p.party.get_mut(A).unwrap().items.backpack =
+        serde_json::from_value(json!([{"item":WOOD,"count":3}])).unwrap();
+    let first = open(&mut p, A);
+    let take = |view: &Value| gesture(view, json!({"click":{"slot":["backpack",0],"right":false}}));
+    let click = submit(&mut p, A, take(&first), "ok");
+    let held = patch(&mut p, A)["panel"].take();
+    assert_eq!(held["cursor"]["count"], 3);
+    let records: Value = serde_json::from_str(&p.party_records()).unwrap();
+    p.depart(A, "1");
+    assert!(p.patch_for(A, "1").is_none());
+    assert_returned(&mut p, A, WOOD);
+
+    let (mut p, at) = fixture();
+    assert!(p.admit("shared", A, "2", records[A].as_str().unwrap(), true));
+    assert_eq!(p.order(A, "2", &click), "ok");
+    assert!(patch(&mut p, A)["panel"].is_null());
+    assert_returned(&mut p, A, WOOD);
+    let restored = open(&mut p, A);
+    assert!(restored["revision"].as_u64() > held["revision"].as_u64());
+    submit(&mut p, A, take(&first), "rejected");
+    let index = p.world.get(at).unwrap().unwrap().id.index() as usize;
+    put(&mut p, at.0, None);
+    put(&mut p, at.0, Some(index));
+    submit(&mut p, A, take(&restored), "rejected");
+    assert!(patch(&mut p, A)["panel"].is_null());
+    let fresh = open(&mut p, A);
+    submit(&mut p, A, take(&restored), "rejected");
+    let accepted = submit(&mut p, A, take(&fresh), "ok");
+    assert!(p.set_member_build(A, "2", false));
+    assert_eq!(p.order(A, "2", &accepted), "ok");
+    assert!(patch(&mut p, A)["panel"].is_null());
+    assert_returned(&mut p, A, WOOD);
+    assert!(p.set_member_build(A, "2", true));
+    let fresh = open(&mut p, A);
+    submit(&mut p, A, take(&fresh), "ok");
+    for (seq, pitch) in [(1, 1.), (2, -0.48)] {
+        let drive = json!({"seq":seq,"tick":p.clock,"yaw":0,"pitch":pitch,
+                           "forward":0,"right":0,"jump":false});
+        assert!(p.drive(A, "2", &drive.to_string()));
+    }
+    assert!(patch(&mut p, A)["panel"].is_null());
+    assert_returned(&mut p, A, WOOD);
+}
+
+#[test]
+fn survival_guest_places_from_selected_slot_and_smelts_in_world() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:save:shared"));
+    assert!(p.admit("shared", A, "1", "", true));
+    p.party.get_mut(A).unwrap().items.backpack = serde_json::from_value(json!([
+        {"item":STONE,"count":1},{"item":WOOD,"count":1},
+        {"item":"craftverse:item:furnace","count":1}
+    ]))
+    .unwrap();
+    let edit = json!({"edit":{"target":p.target(0.,-0.48),"place":true,"item":"2"}});
+    submit(&mut p, A, edit, "ok");
+    let empty = open(&mut p, A);
+    assert_eq!(empty["kind"], "processing");
+    assert!(empty["backpack"][2].is_null() && empty.get("recipes").is_none());
+    let quick = |view: &Value, group: &str, i| gesture(view, json!({"quick":[group,i]}));
+    submit(&mut p, A, quick(&empty, "backpack", 0), "ok");
+    let loaded = patch(&mut p, A)["panel"].take();
+    submit(&mut p, A, quick(&loaded, "backpack", 1), "ok");
+    let cold = patch(&mut p, A)["panel"].take();
+    tick(&mut p, 300);
+    submit(&mut p, A, quick(&cold, "grid", 1), "rejected");
+    let burning = patch(&mut p, A)["panel"].take();
+    assert_eq!(burning["progress"], 50);
+    assert!(burning["fuel"].as_u64().unwrap() > 0);
+    tick(&mut p, 300);
+    let done = patch(&mut p, A)["panel"].take();
+    assert_eq!(done["output"]["item"], "craftverse:item:stone");
+    submit(&mut p, A, quick(&done, "output", 0), "ok");
+    assert!(patch(&mut p, A)["panel"]["output"].is_null());
+    assert_eq!(
+        p.member(A, |actor, _| count(actor, "craftverse:item:stone")),
+        Some(1)
+    );
+}
+
+#[test]
+fn optional_lists_are_bounded_without_truncating_an_entry_or_the_panel() {
+    let huge = "木".repeat(24_000);
+    assert_eq!(bounded_list(["ok", &huge], 256), json!(["ok"]));
+    assert_eq!(bounded_list(0..300, 256).as_array().unwrap().len(), 256);
+    let panel = json!({"revision":7,"slots":[null],"recipes":[huge]});
+    let packet = json!({"panel":panel,"edits":["a".repeat(MAX_PATCH - 128)]});
+    let encoded = encode_patch(packet).unwrap();
+    assert!(encoded.len() <= MAX_PATCH);
+    let sent: Value = serde_json::from_str(&encoded).unwrap();
+    assert_eq!(sent["panel"], json!({"revision":7,"slots":[null]}));
+    assert!(encode_patch(json!({"edits":["a".repeat(MAX_PATCH)]})).is_none());
 }

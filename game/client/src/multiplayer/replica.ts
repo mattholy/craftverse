@@ -2,6 +2,9 @@ import { defaults, held } from '../settings'
 import { Chat } from './chat'
 import { shallowRef } from 'vue'
 import { contentName } from '../contentId'
+import type { TableOperation } from '../BlockPanel.vue'
+import type { Stack } from '../ui/host'
+import { palette, slots, validPanel, type GuestPanel } from './panels'
 export type Point = [number, number, number]
 export type Pose = {
   tick: number
@@ -26,32 +29,88 @@ export class Replica {
   revision = 0
   send?: (packet: string) => void
   receipt = shallowRef('')
-  bag = shallowRef<({ item: string; count: number } | null)[]>([])
+  name?: (id: string) => string
+  bag = shallowRef<(Stack | null)[]>([])
   travel = shallowRef<string[]>([])
   block = ''
-  creative = false
+  creative = shallowRef(false)
+  palette = shallowRef<string[]>([])
+  placed = shallowRef('')
+  selected = shallowRef(0)
+  panel = shallowRef<GuestPanel>()
+  private panelSince = 0
+  private lastPatchOrder = -1
+  private waitForPanel = false
+  private closeQueued = false
   pending = shallowRef(false)
   private submitted = 0
   result(code: string, last?: number) {
+    if (!this.pending.value) return
     this.receipt.value = code
-    // The reliable receipt can arrive before the datagram carrying the new serial.
-    const consumed = last === undefined ? code === 'ok' : last === this.submitted
-    this.pending.value = consumed && (this.pose.value?.last ?? 0) < this.submitted
+    // Busy or malformed orders leave the serial reusable.
+    this.settle(last === undefined ? code === 'ok' : last === this.submitted)
   }
-  order(action: unknown) {
+  private settle(consumed = true) {
+    // Control, motion and patches travel on independent channels. Avoid a
+    // second click against the old revision even if the receipt arrived first.
+    if (!this.pending.value || !this.receipt.value) return
+    if (
+      consumed &&
+      ((this.pose.value?.last ?? 0) < this.submitted ||
+        (this.waitForPanel && this.lastPatchOrder < this.submitted))
+    )
+      return
+    this.pending.value = false
+    if (this.closeQueued) {
+      this.closeQueued = false
+      this.closePanel()
+    }
+  }
+  order(action: unknown, waitForPanel = false) {
     const p = this.pose.value
-    if (!p || this.pending.value || !this.send) return
+    if (
+      !p ||
+      p.build === false ||
+      !Number.isSafeInteger(p.last) ||
+      this.pending.value ||
+      !this.send ||
+      (this.panel.value && !waitForPanel)
+    )
+      return
+    this.waitForPanel = waitForPanel
     this.pending.value = true
     this.receipt.value = ''
     this.submitted = p.last + 1
     this.send(JSON.stringify({ n: this.submitted, scope: p.scope, tick: p.tick, action }))
+  }
+  openPanel() {
+    const p = this.pose.value
+    if (!p?.build || this.panel.value || this.checksum.value === undefined || p.target.length !== 6)
+      return
+    const slot = this.selected.value
+    if (!Number.isInteger(slot) || slot < 0 || slot >= 9) return
+    this.order({ panel: { open: { slot, target: p.target } } }, true)
+  }
+  operate(action: TableOperation | { recipe: string }) {
+    const revision = this.panel.value?.revision
+    if (!this.pose.value?.build || revision == null || this.checksum.value === undefined) return
+    this.order({ panel: { table: { revision, action } } }, true)
+  }
+  closePanel() {
+    if (!this.panel.value) return
+    if (this.pending.value) this.closeQueued = true
+    else this.order({ panel: 'close' }, true)
   }
   edit(place: boolean) {
     this.order({
       edit: {
         target: this.pose.value?.target,
         place,
-        item: this.creative ? (place ? this.block : '') : '0',
+        item: this.creative.value
+          ? place
+            ? this.placed.value || this.block
+            : ''
+          : String(this.selected.value),
       },
     })
   }
@@ -66,7 +125,7 @@ export class Replica {
   private lastPatchTick = -1
   bulk(data: string) {
     const packet = JSON.parse(data)
-    const { scope, base, revision, tick, edits } = packet
+    const { scope, base, revision, tick, edits, panel, last } = packet
     // "block" is the host's selected placeable inventory item, not a state.
     const { bag, travel, block, creative, mobs, devices, weather, kiln, far, drops = [] } = packet
     if (
@@ -79,6 +138,11 @@ export class Replica {
       tick < this.lastPatchTick ||
       revision <= this.revision ||
       (base && base !== this.revision) ||
+      (last !== undefined &&
+        (!Number.isSafeInteger(last) || last < 0 || last < this.lastPatchOrder)) ||
+      (creative !== undefined && typeof creative !== 'boolean') ||
+      (panel != null && (last === undefined || !validPanel(panel, creative))) ||
+      (packet.palette != null && (base !== 0 || !creative || !palette(packet.palette))) ||
       !Array.isArray(drops) ||
       drops.length > 256 ||
       !drops.every(
@@ -95,9 +159,7 @@ export class Replica {
       (block != null && !contentName(block, 'item')) ||
       (travel !== undefined &&
         (!Array.isArray(travel) || !travel.every((id) => contentName(id, 'world')))) ||
-      (bag !== undefined &&
-        (!Array.isArray(bag) ||
-          !bag.every((slot) => slot === null || contentName(slot?.item, 'item')))) ||
+      (bag !== undefined && !slots(bag)) ||
       !Array.isArray(edits) ||
       edits.length > 10000
     )
@@ -147,9 +209,20 @@ export class Replica {
     this.bag.value = bag ?? []
     this.travel.value = travel ?? []
     this.block = block ?? ''
-    this.creative = creative
+    this.creative.value = !!creative
+    if (this.pose.value?.build && tick >= this.panelSince) {
+      // Oversize snapshots may omit the book but the grid is still writable.
+      if (panel?.kind === 'crafting' && panel.revision != null) panel.recipes ??= []
+      this.panel.value = panel ?? undefined
+      if (!base || !creative) {
+        this.palette.value = packet.palette ?? []
+        if (!this.palette.value.includes(this.placed.value)) this.placed.value = this.block
+      }
+    }
+    if (last !== undefined) this.lastPatchOrder = last
     this.revision = revision
     this.tiles.value = tiles
+    this.settle()
   }
   pose = shallowRef<Pose>()
   drive?: (packet: string) => void
@@ -195,6 +268,10 @@ export class Replica {
       !p.eye.every(Number.isFinite) ||
       !Array.isArray(p.peers) ||
       !Array.isArray(p.target) ||
+      (p.target.length !== 0 && (p.target.length !== 6 || !p.target.every(Number.isFinite))) ||
+      (p.build !== undefined && typeof p.build !== 'boolean') ||
+      (p.last !== undefined &&
+        (!Number.isSafeInteger(p.last) || p.last < (this.pose.value?.last ?? 0))) ||
       !Number.isFinite(p.yaw) ||
       !Number.isFinite(p.pitch)
     )
@@ -202,6 +279,14 @@ export class Replica {
     if (!this.pose.value) {
       this.yaw = p.yaw
       this.pitch = p.pitch
+    }
+    if (this.scope !== p.scope || p.build !== this.pose.value?.build) {
+      this.panelSince = this.pose.value ? p.tick : 0
+      this.panel.value = undefined
+      this.palette.value = []
+      this.placed.value = ''
+      this.closeQueued = false
+      this.waitForPanel = false
     }
     if (this.scope !== p.scope) {
       this.scope = p.scope
@@ -212,7 +297,8 @@ export class Replica {
       this.bag.value = []
       this.travel.value = []
       this.block = ''
-      this.creative = false
+      this.creative.value = false
+      this.selected.value = 0
       this.checksum.value = undefined
       this.far.value = []
       this.mobs.value = []
@@ -223,7 +309,7 @@ export class Replica {
     }
     this.sample(p, now)
     this.pose.value = p
-    if (this.receipt.value && p.last >= this.submitted) this.pending.value = false
+    this.settle()
   }
   move(keys: Set<string>, now = performance.now(), settings = defaults) {
     const p = this.pose.value

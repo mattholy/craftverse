@@ -1,0 +1,47 @@
+{
+  "start": "harbor:start:wharf",
+  "template": "harbor:template:lagoon",
+  "spawn": "template",
+  "modes": [
+    "creative",
+    "survival"
+  ],
+  "actor": {
+    "half": 307,
+    "height": 1843,
+    "eye": 1659,
+    "reach": 5
+  },
+  "build": [
+    "harbor:item:locker"
+  ],
+  "layers": {
+    "top": "harbor:block:crust",
+    "liquid": "harbor:block:brine",
+    "fill": "harbor:block:crust",
+    "base": "harbor:block:crust",
+    "fillDepth": 1,
+    "surfaces": []
+  },
+  "climate": {
+    "day": 1800,
+    "weather": 600,
+    "rain": 0
+  },
+  "circuit": {
+    "button": "harbor:block:key",
+    "wire": "harbor:block:strand",
+    "door": "harbor:block:sluice",
+    "lamp": "harbor:block:beacon",
+    "pulse": 90,
+    "lever": "harbor:block:latch",
+    "relay": "harbor:block:delay",
+    "inverter": "harbor:block:inverse",
+    "delay": 6,
+    "storage": "harbor:block:locker",
+    "hopper": "harbor:block:duct",
+    "interval": 180,
+    "machine": "harbor:block:kiln",
+    "onUse": {}
+  }
+}

@@ -32,7 +32,7 @@ pub(super) enum TableAction {
 #[derive(Default)]
 pub(super) struct Targets {
     markers: BTreeMap<(StableId, Block), Arc<()>>,
-    revision: u32,
+    pub(super) revision: u32,
 }
 
 impl Targets {
@@ -229,6 +229,16 @@ impl Play {
         !self.items.workshop.table.empty() && self.return_table()
     }
 
+    // A network peer can keep sending camera input even while its UI is open.
+    // Recheck immediately, so looking back cannot revive an abandoned grant.
+    pub(super) fn follow_panel_aim(&mut self, yaw: f32, pitch: f32) {
+        if let Some(grant) = &mut self.input.panel {
+            grant.yaw = yaw;
+            grant.pitch = pitch;
+            self.maintain_table();
+        }
+    }
+
     // Deterministic rounding for the fractional part of stored experience.
     pub(super) fn experience_roll(&self, at: Block) -> impl FnMut() -> u8 + use<> {
         let tick = self.sim.cycles.get(&self.instance).map_or(0, |t| t.tick);
@@ -299,18 +309,16 @@ impl Play {
             self.input.panel.as_mut()?.issued = None;
             return Some("ok".into());
         }
-        let table = self.rules.catalog.workbench(&grant.id)?;
         let personal = &self.items.workshop.table;
-        let mut bag = self.items.backpack.clone();
-        bag.resize(self.rules.capacity, None);
-        let mut grid = personal.slots.clone();
         let id = match &action {
-            TableAction::Book => {
-                return serde_json::to_string(&table.recipe_book(&grid, &bag)).ok();
-            }
+            TableAction::Book => return serde_json::to_string(&self.panel_recipes()?).ok(),
             TableAction::Preview(id) | TableAction::Craft(id) if personal.empty() => id,
             _ => return None,
         };
+        let table = self.rules.catalog.workbench(&grant.id)?;
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        let mut grid = personal.slots.clone();
         table.place_recipe(id, &mut grid, &mut bag)?;
         if matches!(action, TableAction::Preview(_)) {
             let output = table.preview(&grid)?;
@@ -324,7 +332,14 @@ impl Play {
         Some("ok".into())
     }
 
-    fn snapshot(&mut self) -> Option<String> {
+    pub(super) fn panel_recipes(&self) -> Option<Vec<craftverse_engine::crafting::BookEntry<'_>>> {
+        let table = self.rules.catalog.workbench(&self.authorized()?.id)?;
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        Some(table.recipe_book(&self.items.workshop.table.slots, &bag))
+    }
+
+    fn snapshot(&mut self) -> Option<serde_json::Value> {
         self.authorized()?;
         let grant = self.input.panel.as_mut()?;
         let personal = &self.items.workshop.table;
@@ -365,7 +380,7 @@ impl Play {
                     ("processing", machine.slots, machine.output, progress)
                 }
             };
-        if kind == "crafting" || ((kind == "storage" || fuel.is_some()) && !self.creative) {
+        if !self.creative && (kind == "crafting" || kind == "storage" || fuel.is_some()) {
             let mut cargo = if kind == "crafting" {
                 vec![]
             } else {
@@ -387,22 +402,23 @@ impl Play {
         }
         let mut backpack = self.items.backpack.clone();
         backpack.resize(self.rules.capacity, None);
-        Some(
-            serde_json::json!({
+        Some(serde_json::json!({
                 "block":grant.id, "kind":kind, "slots":slots, "output":output,
                 "progress":progress, "fuel":fuel, "backpack":backpack,
                 "revision":grant.issued.as_ref().map(|issued| issued.revision),
                 "cursor":personal.cursor,"cursorLimit":book.limit(&personal.cursor)
-            })
-            .to_string(),
-        )
+        }))
+    }
+
+    pub(super) fn panel_view(&mut self) -> serde_json::Value {
+        self.snapshot().unwrap_or_else(|| {
+            self.close_panel();
+            serde_json::Value::Null
+        })
     }
 
     pub(super) fn block_panel(&mut self) -> String {
-        self.snapshot().unwrap_or_else(|| {
-            self.close_panel();
-            "null".into()
-        })
+        self.panel_view().to_string()
     }
 }
 

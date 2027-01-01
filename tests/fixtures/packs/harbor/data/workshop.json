@@ -1,0 +1,176 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "harbor:item:locker",
+      "limit": 64,
+      "places": {
+        "id": "harbor:block:locker",
+        "properties": {}
+      }
+    },
+    {
+      "id": "harbor:item:bench",
+      "limit": 64,
+      "places": {
+        "id": "harbor:block:bench",
+        "properties": {}
+      }
+    },
+    {
+      "id": "harbor:item:kiln",
+      "limit": 64,
+      "places": {
+        "id": "harbor:block:kiln",
+        "properties": {}
+      }
+    },
+    {
+      "id": "harbor:item:duct",
+      "limit": 64,
+      "places": {
+        "id": "harbor:block:duct",
+        "properties": {}
+      }
+    },
+    {
+      "id": "harbor:item:strand",
+      "limit": 64
+    },
+    {
+      "id": "harbor:item:latch",
+      "limit": 64
+    },
+    {
+      "id": "harbor:item:key",
+      "limit": 64
+    },
+    {
+      "id": "harbor:item:wrap",
+      "limit": 64
+    },
+    {
+      "id": "harbor:item:salt",
+      "limit": 64
+    },
+    {
+      "id": "harbor:item:salt_brick",
+      "limit": 64
+    }
+  ],
+  "blockUses": [
+    {
+      "block": "harbor:block:locker",
+      "kind": "storage",
+      "slots": 27
+    },
+    {
+      "block": "harbor:block:bench",
+      "kind": "crafting"
+    },
+    {
+      "block": "harbor:block:kiln",
+      "kind": "processing",
+      "station": "harbor:station:fire"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "harbor:recipe:twist",
+      "workbench": "harbor:block:bench",
+      "pattern": {
+        "any": [
+          {
+            "item": "harbor:item:wrap",
+            "count": 1
+          }
+        ]
+      },
+      "output": {
+        "item": "harbor:item:latch",
+        "count": 1
+      }
+    }
+  ],
+  "stations": [
+    {
+      "id": "harbor:station:fire",
+      "slots": [
+        64,
+        64
+      ],
+      "output": 64,
+      "fuels": [
+        {
+          "item": "harbor:item:salt_brick",
+          "ticks": 60
+        }
+      ]
+    }
+  ],
+  "processes": [
+    {
+      "id": "harbor:process:fire",
+      "station": "harbor:station:fire",
+      "inputs": [
+        {
+          "item": "harbor:item:salt",
+          "count": 1
+        }
+      ],
+      "ticks": 15,
+      "output": {
+        "item": "harbor:item:key",
+        "count": 3
+      }
+    }
+  ],
+  "starts": [
+    {
+      "id": "harbor:start:wharf",
+      "capacity": 36,
+      "portableStorage": false,
+      "station": "harbor:station:fire",
+      "items": [
+        {
+          "item": "harbor:item:salt",
+          "count": 1
+        }
+      ],
+      "survivalItems": [
+        {
+          "item": "harbor:item:locker",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:bench",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:kiln",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:duct",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:salt",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:salt_brick",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:wrap",
+          "count": 1
+        },
+        {
+          "item": "harbor:item:strand",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

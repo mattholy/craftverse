@@ -811,7 +811,7 @@ watch(saveStatus, (status) => {
 const {
   code,
   applicants,
-  names,
+  members,
   active: shared,
   problem: roomError,
   open,
@@ -1374,8 +1374,12 @@ onBeforeUnmount(() => {
       <small v-if="code"
         >{{ t('online.code') }} <output class="room-code">{{ code }}</output></small
       >
-      <ChatPanel v-if="shared && names.length" :chat="shared.chat" />
-      <small v-if="names.length">{{ names.join(' · ') }}</small>
+      <ChatPanel v-if="shared && members.length" :chat="shared.chat" />
+      <label v-for="member in members" :key="member.id" data-room-member>
+        <span>{{ member.name }} · {{ member.fingerprint }}</span>
+        <input type="checkbox" :checked="member.build" @change="member.setBuild(!member.build)" />
+        {{ t('online.buildAccess') }}
+      </label>
       <div v-for="a in applicants" :key="a.fingerprint" class="admit">
         {{ a.name }} · {{ a.fingerprint }}
         <button @click="a.decide(true)">{{ t('online.allow') }}</button>
@@ -1396,6 +1400,15 @@ onBeforeUnmount(() => {
   />
 </template>
 <style scoped>
+[data-room-member] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+[data-room-member] span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
 .room-code {
   user-select: text;
   color: #fc9;

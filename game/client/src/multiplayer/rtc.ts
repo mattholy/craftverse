@@ -156,8 +156,9 @@ const denied = [
 ]
 export async function joinRoom(code: string, signal: AbortSignal, guest: Presence) {
   if (!localClient()) throw new Error('cv:roomPath')
-  const { catalog } = await import('./catalog')
-  const manifest = await catalog(signal)
+  const { catalog, itemNames } = await import('./catalog')
+  const { manifest, selection } = await catalog(signal)
+  guest.game.name = itemNames(selection)
   const pipe = new Pipe(new RTCPeerConnection(await request(signal, 'ice')), signal)
   try {
     const offer = await pipe.local()
@@ -214,16 +215,23 @@ export interface Applicant {
   fingerprint: string
   decide: (allow: boolean, build?: boolean) => void
 }
+export interface RoomMember {
+  id: string
+  name: string
+  fingerprint: string
+  build: boolean
+  setBuild: (allow: boolean) => void
+}
 export function serve(
   host: Host,
   signal: AbortSignal,
   review: (list: Applicant[]) => void,
-  online: (names: string[]) => void,
+  online: (members: RoomMember[]) => void,
 ) {
   if (!localClient()) throw new Error('cv:roomPath')
   const manifest = hostCatalog(host.play)
   const pin = random(32)
-  const peers = new Map<string, { pipe: Pipe; name: string; id: string }>()
+  const peers = new Map<string, { pipe: Pipe; id: string; member: RoomMember }>()
   const pending = new Set<Applicant>()
   let next = 1
   let negotiating = 0
@@ -251,8 +259,8 @@ export function serve(
   host.chat.send = (text) => speak('0', host.character.name, text)
   function broadcast() {
     const roster: Record<string, string> = { '0': host.character.name }
-    for (const p of peers.values()) roster[p.id] = p.name
-    online([...peers.values()].map((p) => p.name))
+    for (const p of peers.values()) roster[p.id] = p.member.name
+    online([...peers.values()].map((p) => p.member))
     for (const p of peers.values()) p.pipe.send({ roster })
   }
   async function welcome(pipe: Pipe) {
@@ -345,7 +353,21 @@ export function serve(
         host.play.drive('player/' + key, id, data)
       }
     }
-    peers.set(key, { pipe, name, id })
+    const member: RoomMember = {
+      name,
+      id,
+      fingerprint: short,
+      build,
+      setBuild(allow) {
+        // Old controls cannot change a replacement connection with the same key.
+        if (signal.aborted || pipe.life.signal.aborted || peers.get(key)?.pipe !== pipe) return
+        if (!host.play.set_member_build('player/' + key, id, allow)) return
+        member.build = allow
+        host.dirty()
+        online([...peers.values()].map((p) => p.member))
+      },
+    }
+    peers.set(key, { pipe, id, member })
     broadcast()
     let nextChat = 0
     try {

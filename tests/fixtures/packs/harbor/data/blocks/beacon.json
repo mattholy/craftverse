@@ -1,0 +1,1 @@
+{"id":"harbor:block:beacon","name":"航灯","definition":{"model":"cube","color":[164,95,51],"queue":"opaque","collision":"full","initial":{"lit":"false"},"states":[{"properties":{"lit":"false"},"brightness":0},{"properties":{"lit":"true"},"brightness":15}]}}

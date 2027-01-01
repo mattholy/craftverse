@@ -1,15 +1,15 @@
 import { expect } from '@playwright/test'
-export async function ensureCharacter(page) {
+export async function ensureCharacter(page, name = 'River') {
   await page.locator('.identity-link:enabled').waitFor()
   const login = page.getByRole('button', { name: /^(登录|Log in)$/ })
   if (await login.isVisible()) {
     await login.click()
     await page.getByRole('button', { name: /^(创建角色|Create character)$/ }).click()
-    await page.getByLabel(/^(昵称|Nickname)$/).fill('River')
+    await page.getByLabel(/^(昵称|Nickname)$/).fill(name)
     await page.getByLabel(/^(本地口令|Local password)$/).fill('world fixture only')
     await page.getByLabel(/^(确认口令|Confirm password)$/).fill('world fixture only')
     await page.getByRole('button', { name: /^(保存|Save)$/ }).click()
-    await expect(page.locator('.card[data-current=true]')).toContainText('River')
+    await expect(page.locator('.card[data-current=true]')).toContainText(name)
     await page.getByRole('button', { name: /^(返回|Back)$/ }).click()
   }
   await expect(page.getByRole('button', { name: /^(单人游戏|Single player)$/ })).toBeEnabled()

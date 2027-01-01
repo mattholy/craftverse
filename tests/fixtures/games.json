@@ -36,6 +36,13 @@
     },
     "packages": ["tests/fixtures/packs/shoal"]
   },
+  "harbor": {
+    "root": "harbor",
+    "roots": {
+      "harbor": "*"
+    },
+    "packages": ["tests/fixtures/packs/harbor"]
+  },
   "mist": {
     "root": "craftverse",
     "roots": {

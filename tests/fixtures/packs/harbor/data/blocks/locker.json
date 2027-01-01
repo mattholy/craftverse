@@ -1,0 +1,1 @@
+{"id":"harbor:block:locker","name":"储物柜","definition":{"model":"cube","color":[40,167,116],"queue":"opaque","collision":"full","initial":{},"states":[{"properties":{},"brightness":0}]}}

@@ -60,8 +60,8 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     !('datagrams' in WebTransport.prototype)
   )
     throw new Error('cv:transport')
-  const { catalog } = await import('./catalog')
-  let manifest = await catalog(signal)
+  const { catalog, itemNames } = await import('./catalog')
+  let { manifest } = await catalog(signal)
   signal.throwIfAborted()
   const session = new WebTransport(url, {
     serverCertificateHashes: [{ algorithm: 'sha-256', value }],
@@ -132,6 +132,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     if (response === 'MAPS') throw new Error('cv:serverMapping')
     if (response !== 'PASS') throw new Error('cv:transport')
     if (!presence) return
+    presence.game.name = itemNames(selected.selection)
     presence.packages?.(selected.required)
     await writer.write(encode.encode(presence.takeover ? 'TAKE' : 'JOIN'))
     await writer.write(presence.identity.hello)

@@ -1,5 +1,5 @@
 import { profiles } from 'virtual:cv-games'
-import { loadProfile } from '../games'
+import { loadProfile, packageView, type Profile } from '../games'
 import url from '../generated/gpu_bg.wasm?url'
 
 export async function catalog(signal: AbortSignal) {
@@ -15,5 +15,9 @@ export async function catalog(signal: AbortSignal) {
   signal.throwIfAborted()
   const bytes = gpu.Play.network_catalog(JSON.stringify(selection))
   if (bytes?.length !== 66) throw new Error('cv:serverPacks')
-  return new Uint8Array(bytes)
+  return { manifest: new Uint8Array(bytes), selection }
+}
+
+export function itemNames(selection: Profile) {
+  return packageView(selection).name
 }

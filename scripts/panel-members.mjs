@@ -5,7 +5,7 @@ const build = 'server:permission:build'
 const chat = 'server:permission:chat'
 
 // Both accounts use the same nickname, so select the one in this browser by the entire public key.
-async function memberKey(page) {
+export async function memberKey(page) {
   const key = await page.evaluate(
     () => JSON.parse(globalThis.localStorage.getItem('craftverse.visit.multiplayer'))[0],
   )

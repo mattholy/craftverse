@@ -98,14 +98,13 @@ export async function serverCatalog(read: Reader, signal: AbortSignal) {
     signal.throwIfAborted()
     if (missing.length) return { missing }
     const gpu = await import('../generated/gpu.js')
-    const catalog = gpu.Play.network_catalog(
-      JSON.stringify({ root: plan.root, roots: plan.roots, packages }),
-    )
+    const selection = { root: plan.root, roots: plan.roots, packages }
+    const catalog = gpu.Play.network_catalog(JSON.stringify(selection))
     if (catalog?.length !== 66) throw invalid()
     // Only acknowledge after every pin was verified. Priority is significant.
     const pins = plan.packages.map((p) => p.digest).join('')
     const receipt = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(pins)))
-    return { catalog: new Uint8Array(catalog), receipt, required: plan.packages }
+    return { catalog: new Uint8Array(catalog), receipt, required: plan.packages, selection }
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof Error && error.message === 'cv:packStorage') throw error

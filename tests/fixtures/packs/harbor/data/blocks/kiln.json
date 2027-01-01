@@ -1,0 +1,1 @@
+{"id":"harbor:block:kiln","name":"窑炉","definition":{"model":"cube","color":[224,120,85],"queue":"opaque","collision":"full","initial":{},"states":[{"properties":{},"brightness":0}]}}

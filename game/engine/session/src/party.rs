@@ -67,8 +67,9 @@ impl Permissions {
     }
 }
 
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
-    /// Update a live host grant without replacing position, receipts or subscription baselines.
+    /// Update a live host grant without replacing position or resetting serials.
     pub fn set_member_build(&mut self, key: &str, session: &str, build: bool) -> bool {
         let Some(m) = self
             .party
@@ -78,11 +79,17 @@ impl Play {
             return false;
         };
         m.history.clear();
+        if self.creative && build && !m.permissions.place {
+            // The new builder needs a full snapshot including its palette.
+            m.baseline.scope.clear();
+        }
         m.permissions = Permissions::remote(build);
         self.member(key, |p, _| p.cancel_input());
         true
     }
+}
 
+impl Play {
     fn member<T>(&mut self, key: &str, run: impl FnOnce(&mut Play, &mut Member) -> T) -> Option<T> {
         let mut member = self.party.remove(key)?;
         member.swap(self);
@@ -184,7 +191,11 @@ impl Play {
                         && p.restore_items(
                             &json!({"backpack":v["backpack"],"workshop":v["workshop"]}).to_string(),
                         ))
-                    .then_some(())
+                    .then_some(())?;
+                    // Grants are transient. Never reissue a revision from a
+                    // guest's previous connection after a checkpoint reload.
+                    p.targets.revision = p.targets.revision.max(p.receipts.panel_revision);
+                    Some(())
                 })
                 .flatten()
                 .is_none()
@@ -298,9 +309,13 @@ impl Play {
         {
             return false;
         }
+        let check_aim = m.input.panel.is_some() && (m.yaw != d.yaw || m.pitch != d.pitch);
         m.yaw = d.yaw;
         m.pitch = d.pitch;
         m.drive = d;
+        if check_aim {
+            self.member(key, |p, m| p.follow_panel_aim(m.yaw, m.pitch));
+        }
         true
     }
     /// One 20 Hz publication interval. No network event itself can advance the world.
@@ -396,6 +411,38 @@ struct Baseline {
 }
 const WIDTH: usize = 19;
 const HEIGHT: usize = 13;
+
+const MAX_PATCH: usize = 262_144;
+
+// Whole entries only. Tags may expand a single recipe into a large set of
+// choices, so a count cap alone cannot bound the reliable stream.
+fn bounded_list<T: serde::Serialize>(entries: impl IntoIterator<Item = T>, limit: usize) -> Value {
+    let mut bytes = 2;
+    let mut list = Vec::new();
+    for entry in entries.into_iter().take(limit) {
+        let value = json!(entry);
+        bytes += value.to_string().len() + usize::from(!list.is_empty());
+        if bytes > 65_536 {
+            break;
+        }
+        list.push(value);
+    }
+    Value::Array(list)
+}
+
+fn encode_patch(mut packet: Value) -> Option<String> {
+    let mut text = packet.to_string();
+    if text.len() > MAX_PATCH {
+        // Preserve the authoritative inventories, revision and scene first.
+        packet.as_object_mut()?.remove("palette");
+        if let Some(panel) = packet["panel"].as_object_mut() {
+            panel.remove("recipes");
+        }
+        text = packet.to_string();
+    }
+    (text.len() <= MAX_PATCH).then_some(text)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Cell {
     Unseen,
@@ -475,6 +522,19 @@ impl Play {
         }
         self.member(key, |p, m| {
             let old = &mut m.baseline;
+            // Validate before reading any guest inventory. A revoked grant may
+            // return the cursor to this actor's bag or create a visible drop.
+            let mut panel = if p.input.panel.is_some() {
+                p.panel_view()
+            } else {
+                Value::Null
+            };
+            if panel["revision"].is_u64() {
+                p.receipts.panel_revision = p.targets.revision;
+                if panel["kind"] == "crafting" && let Some(recipes) = p.panel_recipes() {
+                    panel["recipes"] = bounded_list(recipes, 256);
+                }
+            }
             let aim = p.pick(m.yaw, m.pitch).map(|hit| hit.block);
             let mut view = p.exposed(aim);
             let tiles = std::mem::take(&mut view.tiles);
@@ -529,7 +589,9 @@ impl Play {
             let weather = serde_json::from_str::<Value>(&p.climate_view()).ok();
             let vitals = p.items.workshop.life.as_ref().map(|l| l.view(&p.rules));
             let far = (!full && old.revision % 4 == 2).then(|| p.skyline());
-            let packet = json!({
+            let mut packet = json!({
+            "last":p.receipts.last,
+            "panel":panel,
             "far":far,
             "mobs":mobs,
             "drops":drops,
@@ -550,8 +612,12 @@ impl Play {
             }),
             "edits":edits
             });
-            packet.to_string()
+            if full && p.creative && p.permit().place {
+                packet["palette"] = bounded_list(p.materials.build.iter().map(|(id, _)| id), 4096);
+            }
+            encode_patch(packet)
         })
+        .flatten()
     }
 }
 
@@ -560,6 +626,8 @@ impl Play {
 pub(super) struct Receipts {
     last: u32,
     result: String,
+    #[serde(default)]
+    panel_revision: u32,
     #[serde(default)]
     request: [u8; 32],
 }
@@ -590,10 +658,47 @@ enum Operation {
     },
     Strike,
     Game(Value),
+    Panel(Value),
 }
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+enum PanelCommand {
+    Open { slot: usize, target: Vec<f32> },
+    Table(items::TableRequest),
+    Close,
+}
+
 impl Play {
     fn apply_order(&mut self, m: &mut Member, tick: u32, action: Operation) -> Option<String> {
+        if self.input.panel.is_some() && !matches!(action, Operation::Panel(_)) {
+            return None;
+        }
         match action {
+            Operation::Panel(value) => match serde_json::from_value(value).ok()? {
+                PanelCommand::Open { slot, target } => {
+                    if self.input.panel.is_some() || slot >= 9 {
+                        return None;
+                    }
+                    if target.len() != 6 || self.target(m.yaw, m.pitch) != target {
+                        return Some("stale".into());
+                    }
+                    let result = self.use_block(access::Request::Use {
+                        yaw: m.yaw,
+                        pitch: m.pitch,
+                        slot,
+                        held: None,
+                    });
+                    (result == "ok").then(|| result.into())
+                }
+                PanelCommand::Table(request) => {
+                    self.table_action(access::TableAction::Operate(request))
+                }
+                PanelCommand::Close => {
+                    self.close_panel();
+                    Some("ok".into())
+                }
+            },
             Operation::Strike => {
                 let (_, _, serial) = m.history.iter().find(|(at, scope, _)| {
                     *at == tick && scope == &self.instance && self.clock - tick <= 4
@@ -659,10 +764,17 @@ impl Play {
                 {
                     return None;
                 }
-                // Guests have no device panel channel. Even an authorized
-                // block use cannot promote a general order to a panel action.
+                // Keep legacy switch use but never open a device or move a
+                // panel stack through a targetless general game order.
                 let text = v.to_string();
-                if serde_json::from_str::<access::TableAction>(&text).is_ok() {
+                if serde_json::from_str::<access::TableAction>(&text).is_ok()
+                    || (v["verb"] == "use"
+                        && self
+                            .pick(m.yaw, m.pitch)
+                            .and_then(|hit| self.block_name(hit.block.0))
+                            .and_then(|id| self.rules.catalog.block_use(id))
+                            .is_some())
+                {
                     return None;
                 }
                 let result = self.command(self.epoch, &text);
@@ -715,6 +827,7 @@ impl Play {
                 last: order.n,
                 request,
                 result: result.clone(),
+                ..p.receipts
             };
             result
         })
@@ -1051,12 +1164,19 @@ fn member_rights_change_live_without_resetting_progress() {
     assert_eq!(play.order(key, "1", &edit(&play, 1)), "denied");
     play.party_tick(true);
     let patch = play.patch_for(key, "1").unwrap();
-    let base = serde_json::from_str::<Value>(&patch).unwrap()["revision"].clone();
+    let before = serde_json::from_str::<Value>(&patch).unwrap();
+    assert!(before.get("palette").is_none());
     assert!(!play.set_member_build(key, "2", true));
     assert!(play.set_member_build(key, "1", true));
     assert_eq!(play.order(key, "1", &edit(&play, 2)), "ok");
     let patch = play.patch_for(key, "1").unwrap();
-    assert_eq!(serde_json::from_str::<Value>(&patch).unwrap()["base"], base);
+    let full = serde_json::from_str::<Value>(&patch).unwrap();
+    assert_eq!(full["base"], 0);
+    assert!(full["revision"].as_u64() > before["revision"].as_u64());
+    assert_eq!(full["palette"][0], full["block"]);
+    let delta = serde_json::from_str::<Value>(&play.patch_for(key, "1").unwrap()).unwrap();
+    assert_eq!(delta["base"], full["revision"]);
+    assert!(delta.get("palette").is_none());
     play.party_tick(true);
     assert!(play.set_member_build(key, "1", false));
     assert_eq!(play.order(key, "1", &edit(&play, 3)), "denied");
@@ -1096,21 +1216,28 @@ fn remote_game_orders_cannot_drive_a_local_workbench() {
     assert_eq!(p.commit_edit(&place), "ok");
     let key = "player/visitor";
     assert!(p.admit("room", key, "1", "", true));
-    let order = |p: &mut Play, n: u32, game: Value| {
-        let text = json!({"n":n,"tick":p.clock,"scope":p.instance(),"action":{"game":game}});
+    let order = |p: &mut Play, n: u32, action: Value| {
+        let text = json!({"n":n,"tick":p.clock,"scope":p.instance(),"action":action});
         p.order(key, "1", &text.to_string())
     };
     assert_eq!(
         order(
             &mut p,
             1,
-            json!({"verb":"use","slot":0,"yaw":0,"pitch":-0.48})
+            json!({"game":{"verb":"use","slot":0,"yaw":0,"pitch":-0.48}})
         ),
-        "ok"
+        "rejected"
     );
+    assert!(p.party[key].input.panel.is_none());
     p.party_tick(true);
-    // Same aim and enough materials. The attacker's own grant must not
-    // authorize a request over a channel that cannot display that panel.
+    let open = json!({"panel":{"open":{"slot":0,"target":p.target(0.,-0.48)}}});
+    assert_eq!(order(&mut p, 2, open), "ok");
+    let patch = serde_json::from_str::<Value>(&p.patch_for(key, "1").unwrap()).unwrap();
+    assert_eq!(patch["panel"]["kind"], "crafting");
+    assert!(patch["panel"]["revision"].is_null());
+    assert!(patch["panel"].get("recipes").is_none());
+    p.party_tick(true);
+    // An authorized read-only grant cannot be upgraded through game orders.
     let preview = r#"{"table_preview":"craftverse:recipe:spruce_planks"}"#;
     let snapshot = p
         .member(key, |actor, _| {
@@ -1118,8 +1245,8 @@ fn remote_game_orders_cannot_drive_a_local_workbench() {
             actor.items()
         })
         .unwrap();
-    let action = json!({"table_craft":"craftverse:recipe:spruce_planks"});
-    assert_eq!(order(&mut p, 2, action), "rejected");
+    let action = json!({"game":{"table_craft":"craftverse:recipe:spruce_planks"}});
+    assert_eq!(order(&mut p, 3, action), "rejected");
     assert_eq!(p.member(key, |actor, _| actor.items()).unwrap(), snapshot);
 }
 

@@ -1,0 +1,1 @@
+{"id":"harbor:block:inverse","name":"红石火把","definition":{"model":"cube","color":[203,64,42],"queue":"opaque","collision":"full","initial":{},"states":[{"properties":{},"brightness":0}]}}
