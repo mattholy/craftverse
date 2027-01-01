@@ -160,9 +160,12 @@
     "check": "Test connection",
     "hint": "Paste the full address printed by the server, including the certificate hash after #.",
     "checking": "Testing the stream and datagrams…",
-    "ok": "Stream and datagram round trips succeeded."
+    "ok": "Stream and datagram round trips succeeded. Game packages match."
   },
   "errors": {
+    "serverVersion": "Server protocol version differs. Update the client and server together.",
+    "serverPacks": "The required packages or their contents differ. Check the game profile.",
+    "serverMapping": "Block state mappings differ. Check package order.",
     "serverAddress": "Use the full local address printed by the server.",
     "transport": "Connection failed. Check the address, certificate hash, page origin and WebTransport datagram support, then retry.",
     "unknown": "Something went wrong. Try again.",

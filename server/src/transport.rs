@@ -6,7 +6,7 @@ use wtransport::{Endpoint, Identity, ServerConfig, endpoint::IncomingSession};
 
 const DEADLINE: Duration = Duration::from_secs(12);
 
-pub fn run(messages: &Messages, play: Play, port: u16) -> Result<(), String> {
+pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Result<(), String> {
     let origin = std::env::var("CV_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".into());
     let local = origin.split_once("://").is_some_and(|(scheme, host)| {
         matches!(scheme, "http" | "https")
@@ -51,13 +51,13 @@ pub fn run(messages: &Messages, play: Play, port: u16) -> Result<(), String> {
             let allowed = origin.clone();
             tokio::spawn(async move {
                 let _slot = slot;
-                let _ = timeout(DEADLINE, probe(incoming, &allowed)).await;
+                let _ = timeout(DEADLINE, probe(incoming, &allowed, catalog)).await;
             });
         }
     })
 }
 
-async fn probe(incoming: IncomingSession, origin: &str) -> Option<()> {
+async fn probe(incoming: IncomingSession, origin: &str, catalog: [u8; 66]) -> Option<()> {
     let request = incoming.await.ok()?;
     if request.origin() != Some(origin) || request.path() != "/play" {
         request.forbidden().await;
@@ -79,10 +79,42 @@ async fn probe(incoming: IncomingSession, origin: &str) -> Option<()> {
         return None;
     }
     connection.send_datagram(b"PONG").ok()?;
+    let mut offered = [0; 66];
+    rx.read_exact(&mut offered).await.ok()?;
+    let response = compare(&catalog, &offered);
+    tx.write_all(response).await.ok()?;
     // Keep the connection alive until the browser confirms receipt.
     rx.read_exact(&mut hello).await.ok()?;
     if &hello != b"DONE" {
         return None;
     }
     tx.finish().await.ok()
+}
+
+fn compare(expected: &[u8; 66], offered: &[u8; 66]) -> &'static [u8; 4] {
+    if offered[..2] != expected[..2] {
+        b"VERS"
+    } else if offered[2..34] != expected[2..34] {
+        b"PACK"
+    } else if offered[34..] != expected[34..] {
+        b"MAPS"
+    } else {
+        b"PASS"
+    }
+}
+
+#[test]
+fn rejects_mismatches() {
+    let catalog = [1; 66];
+    for (offset, reason) in [
+        (1, b"VERS"),
+        (2, b"PACK"),
+        (33, b"PACK"),
+        (34, b"MAPS"),
+        (65, b"MAPS"),
+    ] {
+        let mut offered = catalog;
+        offered[offset] ^= 1;
+        assert_eq!(compare(&catalog, &offered), reason);
+    }
 }

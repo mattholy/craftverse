@@ -47,14 +47,20 @@ try {
     },
   })
   const origin = 'https://127.0.0.1:' + site.httpServer.address().port
-  host = spawn('target/debug/craftverse-server', ['--serve'], {
-    env: { ...process.env, CV_ORIGIN: origin },
-    stdio: ['pipe', 'pipe', 'inherit'],
-  })
-  host.stdin.end(JSON.stringify(library(process.cwd()).default))
-  const lines = createInterface({ input: host.stdout })
-  const line = (await lines[Symbol.asyncIterator]().next()).value
-  const address = line.match(/https:\/\/[^ ]+#[a-f0-9]{64}/)[0]
+  const games = library(process.cwd(), 'tests/fixtures/games.json')
+  async function start(profile) {
+    host?.kill()
+    host = spawn('target/debug/craftverse-server', ['--serve'], {
+      env: { ...process.env, CV_ORIGIN: origin },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    })
+    host.stdin.end(JSON.stringify(games[profile]))
+    const lines = createInterface({ input: host.stdout })
+    const line = (await lines[Symbol.asyncIterator]().next()).value
+    return line.match(/https:\/\/[^ ]+#[a-f0-9]{64}/)[0]
+  }
+  const address = await start('default')
+  const clients = []
   for (const channel of ['chromium', 'msedge']) {
     const browser = await chromium.launch({
       channel,
@@ -63,10 +69,8 @@ try {
     browsers.push(browser)
     const page = await browser.newPage({ locale: channel === 'chromium' ? 'zh-CN' : 'en-US' })
     page.on('pageerror', (e) => console.error(e.message))
-    page.on('response', (response) => {
-      if (response.status() >= 400) console.warn(response.status(), response.url())
-    })
     await page.goto(origin + '/')
+    await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready', { timeout: 15000 })
     await ensureCharacter(page)
     await page.getByRole('button', { name: /^(多人游戏|Multiplayer)$/ }).click()
     const form = page.locator('.server')
@@ -75,6 +79,7 @@ try {
       await form.locator('button').click()
       await expect(form.getByRole('status')).toHaveText(result, { timeout: 15000 })
     }
+    clients.push({ page, check })
     await page.evaluate(() => {
       globalThis.savedTransport = globalThis.WebTransport
       globalThis.WebTransport = class {}
@@ -88,6 +93,20 @@ try {
     await check(address, /双向连通|round trips succeeded/)
     console.log(channel, browser.version(), origin, host.pid, 'stream + datagram OK')
   }
+  const [{ page, check }] = clients
+  const profile = async (name) =>
+    page.evaluate((name) => globalThis.history.replaceState(null, '', '?profile=' + name), name)
+  await profile('missing')
+  await check(address, /缺少所需/)
+  await profile('coast')
+  await check(address, /缺少所需/)
+  await check(await start('coast'), /双向连通/)
+  const bay = await start('bay')
+  await profile('reverse')
+  await check(bay, /映射不一致/)
+  await profile('bay')
+  await check(bay, /双向连通/)
+  console.log('Root replacement, add-on, missing dependency and reversed state slots OK')
 } finally {
   host?.kill()
   for (const browser of browsers) await browser.close()

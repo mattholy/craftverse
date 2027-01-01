@@ -24,8 +24,9 @@ fn run(messages: &Messages) -> Result<(), String> {
         if args.next().is_some() {
             return Err(usage());
         }
-        let play = world::open(io::stdin().lock(), seed).ok_or(messages.text("world"))?;
-        return transport::run(messages, play, port);
+        let (play, catalog) =
+            world::open(io::stdin().lock(), seed).ok_or(messages.text("world"))?;
+        return transport::run(messages, play, catalog, port);
     }
     let version = option_env!("CV_VERSION").unwrap_or(craftverse_engine::VERSION);
     let sha = option_env!("GITHUB_SHA").unwrap_or_else(|| messages.text("unknown"));

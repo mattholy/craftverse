@@ -22,6 +22,7 @@ mod fire;
 mod flow;
 mod interaction;
 mod modes;
+mod multiplayer;
 pub use interaction::Permissions;
 mod items;
 mod landmarks;

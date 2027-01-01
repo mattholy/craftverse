@@ -32,7 +32,7 @@ pub(super) struct PackageData {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Selection {
-    root: String,
+    pub(super) root: String,
     roots: BTreeMap<String, String>,
     packages: Vec<PackageData>,
 }

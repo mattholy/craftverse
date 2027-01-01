@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, shallowRef } from 'vue'
-import { msg, t, type Message } from '../i18n'
+import { failure, msg, t, type Message } from '../i18n'
 import { connect } from './transport'
 
 const address = ref('')
@@ -15,11 +15,10 @@ async function check() {
     await connect(address.value.trim(), controller.signal)
     status.value = msg('online.ok')
   } catch (error) {
-    status.value = msg(
-      error instanceof Error && error.message === 'cv:serverAddress'
-        ? 'errors.serverAddress'
-        : 'errors.transport',
-    )
+    status.value =
+      error instanceof Error && error.message.startsWith('cv:')
+        ? failure(error)
+        : msg('errors.transport')
   } finally {
     pending.value = undefined
   }

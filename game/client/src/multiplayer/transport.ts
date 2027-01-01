@@ -21,6 +21,8 @@ export async function connect(address: string, signal: AbortSignal) {
     !('datagrams' in WebTransport.prototype)
   )
     throw new Error('cv:transport')
+  const { catalog } = await import('./catalog')
+  const manifest = await catalog(signal)
   signal.throwIfAborted()
   const session = new WebTransport(url, {
     serverCertificateHashes: [{ algorithm: 'sha-256', value }],
@@ -39,18 +41,27 @@ export async function connect(address: string, signal: AbortSignal) {
     const outgoing = session.datagrams.writable.getWriter()
     const incoming = session.datagrams.readable.getReader()
     await writer.write(encode.encode('CVWT'))
-    let reply = ''
-    while (reply.length < 4) {
-      const chunk = await reader.read()
-      if (chunk.done) throw new Error('cv:transport')
-      reply += decode.decode(chunk.value)
+    const readCode = async () => {
+      let reply = ''
+      while (reply.length < 4) {
+        const chunk = await reader.read()
+        if (chunk.done) throw new Error('cv:transport')
+        reply += decode.decode(chunk.value)
+      }
+      return reply
     }
-    if (reply !== 'CVOK') throw new Error('cv:transport')
+    if ((await readCode()) !== 'CVOK') throw new Error('cv:transport')
     await outgoing.write(encode.encode('PING'))
     const packet = await incoming.read()
     if (packet.done || decode.decode(packet.value) !== 'PONG') throw new Error('cv:transport')
+    await writer.write(manifest)
+    const response = await readCode()
     await writer.write(encode.encode('DONE'))
     await writer.close()
+    if (response === 'VERS') throw new Error('cv:serverVersion')
+    if (response === 'PACK') throw new Error('cv:serverPacks')
+    if (response === 'MAPS') throw new Error('cv:serverMapping')
+    if (response !== 'PASS') throw new Error('cv:transport')
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', close)

@@ -24,3 +24,9 @@
 ## 命令行语言
 
 [简体中文](localization/zh-CN.json)和[美式英语](localization/en-US.json)随二进制文件一起编译。进程按 `CV_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG` 的顺序读取第一个非空值，未设置或不支持时使用简体中文。例如 `CV_LANG=en-US cargo run -p craftverse-server -- --version` 使用英文提示。打包检查使用的 `--probe` 在最后一行保留固定的 `created` 或 `restored` 标记。
+
+## 加入前的兼容性检查
+
+开发服和浏览器各自通过共享会话解析本地受信配置。可靠流先比对协议版本、根包与已解析包锁的摘要，再比对完整方块状态和运行时编号的有序映射摘要。包锁相同但状态槽编号不同也会拒绝。握手不传递目录、可执行代码、存档或种子。检测成功仅表示双方声明的配置兼容，不能授予角色权限。
+
+验证独立包时，客户端用 `CV_GAME_CONFIG=tests/fixtures/games.json pnpm dev` 启动并访问 `/?profile=coast`。与开发服选择相同配置即可通过。改用默认客户端测试缺包，或将 `?profile=reverse` 连到 `bay` 测试映射不一致。

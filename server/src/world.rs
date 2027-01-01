@@ -2,15 +2,16 @@ use craftverse_session::Play;
 use std::io::Read;
 
 /// Only the local launcher supplies the selected library. Never read package bytes from peers.
-pub fn open(input: impl Read, seed: u64) -> Option<Play> {
+pub fn open(input: impl Read, seed: u64) -> Option<(Play, [u8; 66])> {
     const LIMIT: u64 = 16 * 1024 * 1024;
     let mut selection = String::new();
     input.take(LIMIT + 1).read_to_string(&mut selection).ok()?;
     if selection.len() as u64 > LIMIT {
         return None;
     }
-    let mut play = Play::open(seed, true, &selection)?;
-    play.bind_world("local:temporary").then_some(play)
+    let (mut play, catalog) = Play::open_host(seed, true, &selection)?;
+    play.bind_world("local:temporary")
+        .then_some((play, catalog))
 }
 
 #[cfg(test)]
@@ -34,7 +35,11 @@ mod tests {
     fn shared_authority() {
         for name in ["default", "bay", "coast"] {
             let bytes = profile(name);
-            let mut play = open(&bytes[..], 42).unwrap();
+            let (mut play, catalog) = open(&bytes[..], 42).unwrap();
+            assert_eq!(
+                Play::network_catalog(std::str::from_utf8(&bytes).unwrap()).unwrap(),
+                catalog
+            );
             assert_eq!(
                 play.command(play.epoch(), r#"{"quick":["backpack",9999]}"#),
                 "rejected"

@@ -31,6 +31,7 @@ declare module '*/generated/gpu.js' {
     free(): void
   }
   export class Play {
+    static network_catalog(selection: string): Uint8Array | undefined
     static open(seed: bigint, creative: boolean, selection: string): Play | undefined
     epoch(): number
     command(epoch: number, action: string): string
