@@ -283,7 +283,14 @@ export function serve(
     if (!allowed) return reject('roomDenied')
     if (peers.has(key)) return reject('joinDenied')
     if (peers.size >= 7) return reject('roomFull')
+    const saved = await host.guest(key)
     pipe.life.signal.throwIfAborted()
+    if (peers.has(key) || !host.play.admit(host.world, 'player/' + key, id, saved, false))
+      return reject('joinDenied')
+    pipe.life.signal.addEventListener('abort', () => host.play.depart('player/' + key, id), {
+      once: true,
+    })
+    host.dirty()
     pipe.admitted()
     peers.set(key, { pipe, name, id })
     broadcast()

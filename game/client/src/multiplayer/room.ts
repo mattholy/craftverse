@@ -10,6 +10,7 @@ export interface Host {
   play: Play
   character: Character
   world: string
+  guest: (key: string) => Promise<string>
   dirty: () => void
 }
 export function sharing(life: AbortSignal, save: () => Promise<boolean>) {

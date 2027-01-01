@@ -593,6 +593,7 @@ function share() {
       play: host,
       character: props.character,
       world: props.world.id,
+      guest: (key) => saves!.guest(key),
       dirty: () => saves?.mark(),
     })
 }

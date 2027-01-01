@@ -34,7 +34,7 @@ struct Mining {
 
 #[derive(Default)]
 pub(super) struct Input {
-    world: Option<StableId>,
+    pub(super) world: Option<StableId>,
     serial: u32,
     pending: Option<Intent>,
     spent: bool,

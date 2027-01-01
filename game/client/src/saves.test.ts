@@ -11,6 +11,7 @@ it('keeps newer edits to the same region and retries only changed records', asyn
     region: () => value,
     directory: () => '[]',
     player: () => 'unchanged',
+    party_records: () => '{}',
   } as unknown as Play
   const calls: Batch[] = []
   const write = vi.fn(async (batch: Batch) => {

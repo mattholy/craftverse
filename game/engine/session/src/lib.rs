@@ -23,6 +23,7 @@ mod flow;
 mod interaction;
 mod modes;
 mod multiplayer;
+mod party;
 pub use interaction::Permissions;
 mod items;
 mod landmarks;
@@ -68,6 +69,8 @@ pub struct Play {
     epoch: u32,
     rules: items::Rules,
     items: items::Items,
+    initial: items::Items,
+    party: BTreeMap<String, party::Member>,
     light: craftverse_engine::lighting::Lighting,
     landscape: view::Landscape,
     distance: i64,
@@ -365,6 +368,8 @@ impl Play {
                 )
                 .ok()?,
             rules,
+            initial: items.clone(),
+            party: BTreeMap::new(),
             items,
             home: feet.into(),
             spawn_point: feet,

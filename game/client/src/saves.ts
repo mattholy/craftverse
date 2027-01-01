@@ -1,6 +1,6 @@
 import { rescue } from './transfer'
 import { ref } from 'vue'
-import type { Batch, Revision } from './storage'
+import { readRecord, type Batch, type Revision } from './storage'
 import type { Play } from './generated/gpu.js'
 import { snapshot, type Camera } from './checkpoint'
 
@@ -24,6 +24,12 @@ export class Saves {
   rescue() {
     const { dir, world, base } = this.target
     return rescue(dir, world, base)
+  }
+  async guest(publicKey: string) {
+    const { base, dir, world } = this.target
+    const key = 'player/' + publicKey
+    const hash = base.records[key]
+    return hash ? readRecord(dir, world.id, key, hash) : ''
   }
   private pending = new Set<string>()
   private version = 0
@@ -63,7 +69,10 @@ export class Saves {
     try {
       for (const key of this.host.take_regions()) this.pending.add(key)
       const current = this.snapshot()
-      const changes: Record<string, string> = { ...this.target.migration }
+      const changes: Record<string, string> = {
+        ...this.target.migration,
+        ...JSON.parse(this.host.party_records()),
+      }
       if (current !== this.lastPlayer) changes[this.player] = current
       for (const key of this.pending) changes[key] = this.host.region(key)!
       if (Object.keys(changes).length)

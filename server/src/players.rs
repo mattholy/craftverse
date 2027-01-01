@@ -1,6 +1,7 @@
 //! One admission authority and one presence list per temporary world.
 //! Never hold the authority lock while waiting for a browser.
 use craftverse_engine::network::{Authority, Frame, Message, Scope, Session};
+use craftverse_session::Play;
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
@@ -12,15 +13,17 @@ use wtransport::{Connection, RecvStream, SendStream};
 type Roster = BTreeMap<u64, String>;
 
 pub struct Players {
+    play: Mutex<Play>,
     authority: Mutex<Authority>,
     roster: watch::Sender<Roster>,
     start: Instant,
 }
 
 impl Players {
-    pub fn new(host: [u8; 32], catalog: &[u8; 66]) -> Option<Arc<Self>> {
+    pub fn new(play: Play, host: [u8; 32], catalog: &[u8; 66]) -> Option<Arc<Self>> {
         let world = getrandom::u64().ok()?;
         Some(Arc::new(Self {
+            play: Mutex::new(play),
             authority: Mutex::new(Authority::new(
                 world,
                 0,
@@ -104,10 +107,25 @@ impl Players {
             tx.finish().await.ok()?;
             return None;
         };
+        let key = format!(
+            "player/{}",
+            key.iter().map(|v| format!("{v:02x}")).collect::<String>()
+        );
+        if !self.play.lock().ok()?.admit(
+            "temporary",
+            &key,
+            &session.number().to_string(),
+            "",
+            false,
+        ) {
+            let _ = self.authority.lock().ok()?.disconnect(session);
+            return None;
+        }
         self.roster.send_modify(|list| {
             list.insert(session.number(), name);
         });
         Some(Participant {
+            key,
             players: self,
             session,
             connection,
@@ -118,6 +136,7 @@ impl Players {
 }
 
 pub struct Participant {
+    key: String,
     players: Arc<Players>,
     session: Session,
     connection: Connection,
@@ -127,6 +146,9 @@ pub struct Participant {
 
 impl Drop for Participant {
     fn drop(&mut self) {
+        if let Ok(mut p) = self.players.play.lock() {
+            p.depart(&self.key, &self.session.number().to_string())
+        }
         self.players.roster.send_modify(|list| {
             list.remove(&self.session.number());
         });
