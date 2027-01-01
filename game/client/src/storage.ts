@@ -41,8 +41,13 @@ export async function write(dir: FileSystemDirectoryHandle, name: string, text: 
   }
 }
 
+export async function snapshot(dir: FileSystemDirectoryHandle, world: World) {
+  const file = await (await dir.getFileHandle(fileName(world.id))).getFile()
+  if (file.size > maxBytes) throw new Error('cv:worldRead')
+  return { save: parseSave(await file.text(), world), savedAt: file.lastModified }
+}
 export async function openSave(dir: FileSystemDirectoryHandle, world: World) {
-  return parseSave(await read(dir, fileName(world.id)), world)
+  return (await snapshot(dir, world)).save
 }
 export function parseSave(raw: string, world: World) {
   if (raw === manifest(world)) return empty()
@@ -144,8 +149,12 @@ export async function publishRevision(
   const pending = head + '.pending'
   const previous = manifest(world, current.revision ? current : undefined)
   const backup = point(world, current.revision)
-  await write(dir, backup, previous)
-  if ((await read(dir, backup)) !== previous) throw new Error('cv:worldWrite')
+  // Keep the original publication time, not the time of the subsequent save.
+  // Recovery metadata is local and never changes the portable manifest.
+  const file = await (await dir.getFileHandle(head)).getFile()
+  const copy = JSON.stringify({ savedAt: file.lastModified, head: JSON.parse(previous) })
+  await write(dir, backup, copy)
+  if ((await read(dir, backup)) !== copy) throw new Error('cv:worldWrite')
   await write(dir, pending, header)
   if ((await read(dir, pending)) !== header || (await read(dir, head)) !== previous)
     throw new Error('cv:worldWrite')
@@ -156,12 +165,28 @@ export async function publishRevision(
 }
 export const retention = 3
 const point = (world: World, n: number) => fileName(world.id) + '.rev-' + n
+async function recoveryPoint(dir: FileSystemDirectoryHandle, world: World, n: number) {
+  const file = await (await dir.getFileHandle(point(world, n))).getFile()
+  if (file.size > maxBytes) throw new Error('cv:worldRead')
+  const raw = await file.text()
+  const data = JSON.parse(raw)
+  // Older recovery points contain just a manifest.
+  const legacy = data.head === undefined
+  const save = parseSave(legacy ? raw : JSON.stringify(data.head), world)
+  const savedAt = legacy ? file.lastModified : data.savedAt
+  if (
+    save.revision !== n ||
+    !Number.isSafeInteger(savedAt) ||
+    !Number.isFinite(new Date(savedAt).getTime())
+  )
+    throw new Error('cv:worldRead')
+  return { save, savedAt: savedAt as number, approximate: legacy }
+}
 export async function history(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
-  const result: Revision[] = []
+  const result = []
   for (let n = current.revision - 1; n >= Math.max(0, current.revision - retention); n--) {
     try {
-      const old = parseSave(await read(dir, point(world, n)), world)
-      if (old.revision === n) result.push(old)
+      result.push(await recoveryPoint(dir, world, n))
     } catch {
       /* A missing point must not hide other backups. */
     }
@@ -171,10 +196,12 @@ export async function history(dir: FileSystemDirectoryHandle, world: World, curr
 async function prune(dir: FileSystemDirectoryHandle, world: World, current: Revision) {
   const expired = current.revision - retention - 1
   if (expired < 0) return
-  const old = parseSave(await read(dir, point(world, expired)), world)
+  const { save: old } = await recoveryPoint(dir, world, expired)
   const keep = await history(dir, world, current)
   if (keep.length !== retention) return
-  const live = new Set([current, ...keep].flatMap((s) => Object.values(s.records)))
+  const live = new Set(
+    [current, ...keep.map((p) => p.save)].flatMap((s) => Object.values(s.records)),
+  )
   await dir.removeEntry(point(world, expired))
   for (const hash of Object.values(old.records))
     if (!live.has(hash)) await dir.removeEntry(recordName(world.id, hash))
@@ -183,7 +210,7 @@ export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: 
   if (world.folder) throw new Error('cv:worldWrite')
   return navigator.locks.request(fileName(world.id), async () => {
     const current = await openSave(dir, world)
-    const old = (await history(dir, world, current)).find((r) => r.revision === n)
+    const old = (await history(dir, world, current)).find((r) => r.save.revision === n)?.save
     if (!old || (n && old.recipe !== current.recipe)) throw new Error('cv:worldRead')
     for (const [key, hash] of Object.entries(old.records))
       await readRecord(dir, world.id, key, hash)

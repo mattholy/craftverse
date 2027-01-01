@@ -6,6 +6,7 @@ import {
   recordName,
   write,
   manifest,
+  snapshot,
   openSave,
   fileName,
   parseSave,
@@ -147,7 +148,7 @@ async function add(world: World) {
 export async function readWorld(world: World) {
   try {
     const dir = await root(world)
-    return { dir, save: await openSave(dir, world) }
+    return { dir, ...(await snapshot(dir, world)) }
   } catch (e) {
     if (e instanceof Error && e.message === 'cv:permission') throw e
     throw new Error('cv:worldRead')
@@ -230,9 +231,9 @@ export async function removeWorld(world: World, revision?: number) {
   })
 }
 
-export async function relocate(world: World) {
-  const folder = world.folder ? undefined : await pick!({ mode: 'readwrite' })
-  const target = folder ?? (await navigator.storage.getDirectory())
+export async function copyToSite(world: World) {
+  if (!world.folder) throw new Error('cv:worldRead')
+  const target = await navigator.storage.getDirectory()
   await exclusive(world, async () => {
     const { dir, save } = await readWorld(world)
     const name = fileName(world.id)
@@ -248,7 +249,7 @@ export async function relocate(world: World) {
     if ((await read(dir, name)) !== expected) throw new Error('cv:worldRead')
     if (!present) await write(target, name, expected)
     if ((await read(target, name)) !== expected) throw new Error('cv:worldWrite')
-    await catalog('worlds', 'readwrite', (s) => s.put({ ...world, folder }, key(world)))
+    await catalog('worlds', 'readwrite', (s) => s.put({ ...world, folder: undefined }, key(world)))
   })
 }
 

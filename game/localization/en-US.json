@@ -349,7 +349,8 @@
     "world": "2 / 3 · Checking world file",
     "spawn": "3 / 3 · Generating spawn area",
     "playing": "First-person view",
-    "revision": "Current save {n} · Up to three restore points",
+    "revision": "Current version {n}",
+    "approximate": "Around {date}",
     "restore": "Restore revision {n}",
     "delete": "Delete world",
     "deleteNote": "Permanently delete “{name}” from this site, including all player progress and restore points? This cannot be undone.",
@@ -361,7 +362,6 @@
     "manage": "Manage",
     "reselect": "Choose original folder again",
     "toSite": "Copy and switch to this site",
-    "toFolder": "Copy and switch to a folder",
     "readonly": "Read-only folder · Copy in Manage to play",
     "risk": "Sites cannot coordinate concurrent writes. Folder snapshots stay read-only. Copy to this site to play.",
     "attach": "Attach read-only folder",
@@ -371,9 +371,6 @@
     "migrate": "Migrate original world with ID and player data",
     "original": "Migrate original",
     "copy": "Create independent copy",
-    "private": "Includes progress and public keys for all players. Keep this migration file private.",
-    "public": "Public copies omit players and private state. Only package references are included.",
-    "preview": "Export includes {regions} surface regions, {players} players and {count} package references.",
     "backupWarning": "Clearing site data can erase worlds, restore points and characters. Back up worlds and characters separately."
   },
   "guide": {

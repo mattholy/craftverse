@@ -18,7 +18,7 @@ function disk() {
     getFileHandle: async (name: string, options?: { create: boolean }) => {
       if (!options?.create && !files.has(name)) throw new DOMException('', 'NotFoundError')
       return {
-        getFile: async () => new Blob([files.get(name)!]),
+        getFile: async () => new File([files.get(name)!], name),
         createWritable: async () => {
           let next = ''
           return {

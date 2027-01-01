@@ -522,19 +522,17 @@ test('a second tab cannot write until the first disappears', async ({ page, cont
   await leave(other)
 })
 
-async function exportFile(page, name, migration) {
+async function exportFile(page, name) {
   await page.evaluate(() => (globalThis.showSaveFilePicker = undefined))
   await selectWorld(page, name)
   await page.getByText('管理', { exact: true }).click()
-  const checkbox = page.getByRole('checkbox')
-  await expect(checkbox).not.toBeChecked()
-  if (migration) await checkbox.check()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
   const download = page.waitForEvent('download')
   await page.getByText('导出世界', { exact: true }).click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/\.cvworld$/)
   const buffer = readFileSync(await file.path())
-  await page.getByRole('button', { name: '返回', exact: true }).click()
+  await page.getByRole('dialog').locator('[data-back]').click()
   return buffer
 }
 async function loadFile(page, buffer, migrate) {
@@ -696,7 +694,7 @@ test('frozen v12 workshop survives migration, OPFS reload and a second origin', 
   await expect(bag.nth(2)).toHaveAccessibleName(/红砖 × 1/)
   await page.keyboard.press('Escape')
   await leave(page)
-  const exported = await exportFile(page, name, true)
+  const exported = await exportFile(page, name)
   const other = await otherOrigin(browser, page, baseURL)
   try {
     await loadFile(other, exported, true)
@@ -755,10 +753,9 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
     ...(await localPlayer(page, world)),
     backpack,
   })
-  const migration = await exportFile(page, 'Carry', true)
-  const share = await exportFile(page, 'Carry', false)
-  expect(share.toString()).not.toContain('backpack')
-  await loadFile(page, share, false)
+  const migration = await exportFile(page, 'Carry')
+  expect(migration.toString()).toContain('backpack')
+  await loadFile(page, migration, false)
   await expect(page.locator('li')).toHaveCount(2)
   const copy = await header(page, 'Carry (2)')
   expect(copy.id).not.toBe(world.id)
@@ -793,7 +790,7 @@ test('cvworld crosses origins and profiles with live edits, hotbar, entities and
   }
 })
 
-test('cvworld sharing removes public key bindings and keeps same-name originals', async ({
+test('cvworld export includes players and independent import strips bindings without changing originals', async ({
   page,
 }) => {
   test.setTimeout(60000)
@@ -814,16 +811,13 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   const original = await header(page, 'Public')
   const key = Object.keys(original.save.records).find((k) => k.startsWith('player/'))
   expect(key).toMatch(/^player\/[a-zA-Z0-9_-]{43}$/)
-  const share = await exportFile(page, 'Public', false)
-  const privateFile = await exportFile(page, 'Public', true)
-  for (const bytes of [share, privateFile])
-    expect(bytes.toString()).not.toMatch(
-      /SecretProfile|secret-test-passphrase|privateKey|sealed|sessionToken|admin/,
-    )
-  expect(share.toString()).not.toContain(original.id)
-  expect(share.toString()).not.toContain(key)
+  const privateFile = await exportFile(page, 'Public')
+  expect(privateFile.toString()).not.toMatch(
+    /SecretProfile|secret-test-passphrase|privateKey|sealed|sessionToken|admin/,
+  )
+  expect(privateFile.toString()).toContain(original.id)
   expect(privateFile.toString()).toContain(key)
-  await loadFile(page, share, false)
+  await loadFile(page, privateFile, false)
   await expect(page.locator('li')).toHaveCount(2)
   const copy = await header(page, 'Public (2)')
   expect(copy.id).not.toBe(original.id)

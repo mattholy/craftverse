@@ -147,7 +147,6 @@ onUnmounted(() => {
     @close="close"
   />
   <WorldImport v-else-if="importing" @close="close" />
-  <WorldTools v-else-if="selected" :world="selected" @close="close()" />
   <div v-else class="shelf browser-menu" ref="page" tabindex="-1" @keydown.esc="emit('close')">
     <h2>{{ t('menu.choose') }}</h2>
     <small class="current-character">{{
@@ -231,6 +230,7 @@ onUnmounted(() => {
         <button class="quiet" data-back @click="emit('close')">{{ t('app.back') }}</button>
       </div>
     </div>
+    <WorldTools v-if="selected" :world="selected" @close="close()" />
     <GameDialog
       v-if="target"
       :title="t(target.folder ? 'menu.detach' : 'menu.delete')"

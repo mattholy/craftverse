@@ -48,14 +48,25 @@ async function picker(page) {
     }
   })
 }
+async function attachFolder(page) {
+  await page.goto('./')
+  await openWorldList(page)
+  await page.evaluate(async () => {
+    const folder = await globalThis.showDirectoryPicker()
+    const id = crypto.randomUUID()
+    const file = await folder.getFileHandle('craftverse-' + id + '.json', { create: true })
+    const out = await file.createWritable()
+    await out.write(
+      JSON.stringify({ version: 1, id, name: 'Hill', seed: '42', mode: 'creative', night: false }),
+    )
+    await out.close()
+  })
+  await button(page, '连接目录').click()
+  await expect(page.locator('li')).toContainText('Hill')
+}
 test('persisted handles require a matching manifest after permission loss', async ({ page }) => {
   await picker(page)
-  await choose(page)
-  await expect(page.getByLabel('存储位置')).toHaveCount(0)
-  await button(page, '创建').click()
-  await selectWorld(page)
-  await button(page, '管理').click()
-  await button(page, '复制并切换到文件夹').click()
+  await attachFolder(page)
   await expect(page.locator('li')).toContainText('Hill')
   await page.addInitScript(() => (globalThis.denied = true))
   await page.reload()
@@ -77,17 +88,14 @@ test('persisted handles require a matching manifest after permission loss', asyn
 
 test('switch location only after both copies verify', async ({ page }) => {
   await picker(page)
-  await choose(page)
-  await button(page, '创建').click()
-  await selectWorld(page)
-  await button(page, '管理').click()
-  await button(page, '复制并切换到文件夹').click()
+  await attachFolder(page)
   await selectWorld(page)
   await button(page, '管理').click()
   await button(page, '复制并切换到本站').click()
   await selectWorld(page)
   await button(page, '管理').click()
-  await expect(button(page, '复制并切换到文件夹')).toBeVisible()
+  await expect(button(page, '导出世界')).toBeEnabled()
+  await expect(button(page, '复制并切换到文件夹')).toHaveCount(0)
   expect(
     await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory()

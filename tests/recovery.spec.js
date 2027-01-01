@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openPause, start, simulateLock, selectWorld } from './play-helpers.js'
+import { openWorldList, openPause, start, simulateLock, selectWorld } from './play-helpers.js'
 test.use({
   serviceWorkers: 'block',
   launchOptions: process.env.CV_EDGE
@@ -72,43 +72,72 @@ test('no persistence and quota denial still allow emergency export, retry and ro
   await close(page)
   await selectWorld(page)
   await button(page, '管理').click()
+  const tools = page.getByRole('dialog')
+  await expect(tools.locator('time')).toHaveCount(3)
+  const times = await tools.locator('time').evaluateAll((nodes) => nodes.map((n) => n.dateTime))
+  expect(times).toEqual([...times].sort().reverse())
+  await expect(tools.getByRole('checkbox')).toHaveCount(0)
+  await page.screenshot({ path: 'dist/ui/world-tools.png' })
   await button(page, '恢复到版本 1').click()
-  await expect(page.locator('.shelf')).toContainText('当前存档版本 3')
-  await button(page, '返回').click()
+  await expect(tools.locator('time').nth(1)).toHaveAttribute('datetime', times[0])
+  await expect(tools).toContainText('当前版本 3')
+  await page.getByRole('dialog').locator('[data-back]').click()
   await button(page, '进入').click()
   await expect(page.locator('.hotbar [aria-current=true]')).toHaveText('8')
 })
-test('bad destination digest cannot replace the edited OPFS source', async ({ page }) => {
-  await simulateLock(page)
+test('refuses an external world when a destination record is corrupt', async ({ page }) => {
   await page.addInitScript(() => {
     globalThis.showDirectoryPicker = async () =>
       (await navigator.storage.getDirectory()).getDirectoryHandle('folder', { create: true })
   })
-  const canvas = await start(page)
-  await canvas.click()
-  await page.mouse.click(640, 360, { button: 'right' })
-  await expect(canvas).toHaveAttribute('data-edits', '1')
-  await page.keyboard.press('Escape')
-  await close(page)
-  await selectWorld(page)
-  await expect(button(page, '管理')).toBeVisible()
-  const original = await head(page)
+  await page.goto('./')
+  await openWorldList(page)
   await page.evaluate(async () => {
-    const dir = await navigator.storage.getDirectory()
-    const target = await globalThis.showDirectoryPicker()
-    const file = (await Array.fromAsync(dir.keys())).find((n) => n.endsWith('.dat'))
-    const out = await (await target.getFileHandle(file, { create: true })).createWritable()
-    await out.write('corrupt')
-    await out.close()
+    const root = await navigator.storage.getDirectory()
+    const dir = await globalThis.showDirectoryPicker()
+    const write = async (folder, name, data) => {
+      const out = await (await folder.getFileHandle(name, { create: true })).createWritable()
+      await out.write(data)
+      await out.close()
+    }
+    const id = crypto.randomUUID()
+    const key = 'surface/0/0'
+    const value = '[]'
+    const hash = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest(
+          'SHA-256',
+          new TextEncoder().encode(JSON.stringify([id, key, value])),
+        ),
+      ),
+      (n) => n.toString(16).padStart(2, '0'),
+    ).join('')
+    const file = 'craftverse-' + id + '-' + hash + '.dat'
+    await write(dir, file, value)
+    await write(root, file, 'corrupt')
+    await write(
+      dir,
+      'craftverse-' + id + '.json',
+      JSON.stringify({
+        version: 2,
+        id,
+        name: 'Hill',
+        seed: '42',
+        mode: 'creative',
+        night: false,
+        save: { revision: 1, recipe: '1', records: { [key]: hash } },
+      }),
+    )
   })
+  await button(page, '连接目录').click()
+  await selectWorld(page)
   await button(page, '管理').click()
-  await button(page, '复制并切换到文件夹').click()
+  await button(page, '复制并切换到本站').click()
   await expect(page.getByRole('alert')).toBeVisible()
-  await button(page, '返回').click()
-  await expect(button(page, '进入')).toBeEnabled()
-  expect(await head(page)).toBe(original)
+  await page.getByRole('dialog').locator('[data-back]').click()
+  await expect(button(page, '进入')).toBeDisabled()
+  await expect(page.locator('li')).toContainText('只读')
 })
-
 // Pause a real OPFS writer after write() but before close(). Closing the tab
 // destroys its Worker, including the stream holding the unpublished candidate.
 for (const suffix of ['.dat', '.pending', '.json']) {

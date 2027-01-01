@@ -1,24 +1,22 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, onMounted } from 'vue'
-import { t, failure, type Message } from './i18n'
-import { rescue, contents, references, type Dependency } from './transfer'
+import GameDialog from './GameDialog.vue'
+import { i18n, t, failure, type Message } from './i18n'
+import { rescue } from './transfer'
 import { spaceError } from './quota'
 import { history, rollback, type Revision } from './storage'
-import { relocate, pick, reselect, occupy, readWorld, type World } from './worlds'
+import { copyToSite, pick, reselect, occupy, readWorld, type World } from './worlds'
 const props = defineProps<{ world: World }>()
 const emit = defineEmits<{ close: [] }>()
-const points = shallowRef<Revision[]>([])
+const points = shallowRef<Awaited<ReturnType<typeof history>>>([])
+const currentTime = ref(0)
+const date = computed(
+  () =>
+    new Intl.DateTimeFormat(i18n.global.locale.value, { dateStyle: 'medium', timeStyle: 'medium' }),
+)
 const head = shallowRef<Revision>()
 const error = ref<Message>()
 let source: FileSystemDirectoryHandle
-const migration = ref(false)
-const packages = shallowRef<Dependency[]>([])
-const mode = computed(() => (migration.value ? 'migration' : 'share'))
-const keys = computed(() =>
-  head.value ? Object.keys(contents(head.value, mode.value).records) : [],
-)
-const regions = computed(() => keys.value.filter((k) => k.startsWith('surface/')).length)
-const players = computed(() => keys.value.filter((k) => k.startsWith('player/')).length)
 const progress = ref(0)
 const controller = shallowRef<AbortController>()
 async function download() {
@@ -26,14 +24,7 @@ async function download() {
   controller.value = job
   progress.value = 0
   try {
-    await rescue(
-      source,
-      props.world,
-      head.value!,
-      job.signal,
-      (n) => (progress.value = n),
-      mode.value,
-    )
+    await rescue(source, props.world, head.value!, job.signal, (n) => (progress.value = n))
   } finally {
     controller.value = undefined
   }
@@ -53,11 +44,11 @@ async function run(operation: () => Promise<void>) {
   }
 }
 async function refresh() {
-  const { dir, save } = await readWorld(props.world)
+  const { dir, save, savedAt } = await readWorld(props.world)
+  currentTime.value = savedAt
   source = dir
   head.value = save
-  points.value = await history(dir, props.world, save)
-  packages.value = await references(dir, props.world, save)
+  if (!props.world.folder) points.value = await history(dir, props.world, save)
 }
 async function recover(n: number) {
   const lease = new AbortController()
@@ -71,7 +62,7 @@ async function recover(n: number) {
   }
 }
 async function move() {
-  await relocate(props.world)
+  await copyToSite(props.world)
   emit('close')
 }
 async function authorize() {
@@ -81,49 +72,88 @@ async function authorize() {
 onMounted(() => run(refresh))
 </script>
 <template>
-  <div class="shelf" @keydown.esc="!busy && emit('close')">
-    <h2>{{ world.name }}</h2>
-    <p v-if="world.folder">{{ t('menu.risk') }}</p>
-    <fieldset :disabled="busy">
-      <p v-if="head">{{ t('menu.revision', { n: head.revision }) }}</p>
-      <div class="actions" v-if="!world.folder && points.length">
-        <button
-          class="quiet"
-          v-for="p in points"
-          :key="p.revision"
-          @click="run(() => recover(p.revision))"
-        >
-          {{ t('menu.restore', { n: p.revision }) }}
+  <GameDialog :title="world.name" :busy="busy" @close="emit('close')">
+    <div class="world-tools">
+      <p v-if="world.folder">{{ t('menu.risk') }}</p>
+      <template v-if="head">
+        <div class="revision current">
+          <time :datetime="new Date(currentTime).toISOString()">{{
+            date.format(currentTime)
+          }}</time>
+          <span>{{ t('menu.revision', { n: head.revision }) }}</span>
+        </div>
+        <div class="revision" v-for="{ save, savedAt, approximate } in points" :key="save.revision">
+          <time :datetime="new Date(savedAt).toISOString()">{{
+            approximate
+              ? t('menu.approximate', { date: date.format(savedAt) })
+              : date.format(savedAt)
+          }}</time>
+          <button :disabled="busy" @click="run(() => recover(save.revision))">
+            {{ t('menu.restore', { n: save.revision }) }}
+          </button>
+        </div>
+        <button v-if="world.folder" :disabled="busy" @click="run(move)">
+          {{ t('menu.toSite') }}
         </button>
-      </div>
-      <button v-if="head && (world.folder || pick)" class="quiet" @click="run(move)">
-        {{ t(world.folder ? 'menu.toSite' : 'menu.toFolder') }}
-      </button>
-      <button v-if="world.folder && pick" class="quiet" @click="run(authorize)">
+      </template>
+      <button v-if="world.folder && pick" :disabled="busy" @click="run(authorize)">
         {{ t('menu.reselect') }}
       </button>
-      <template v-if="head">
-        <label>{{ t('menu.migrate') }}<input type="checkbox" v-model="migration" /></label>
-        <small>{{ t(migration ? 'menu.private' : 'menu.public') }}</small>
-        <p>{{ t('menu.preview', { regions, players, count: packages.length }) }}</p>
-        <small v-for="pack of packages" :key="pack.namespace"
-          >{{ pack.namespace }} · {{ pack.version }} · {{ pack.source }}</small
-        >
+      <button v-if="head" class="export" :disabled="busy" @click="run(download)">
+        {{ t('menu.export') }}
+      </button>
+      <p v-if="error" role="alert">{{ t(error) }}</p>
+      <template v-if="controller && head">
+        <progress
+          :aria-label="t('menu.export')"
+          :value="progress"
+          :max="1 + Object.keys(head.records).length"
+        ></progress>
+        <button @click="controller.abort()">{{ t('menu.cancel') }}</button>
       </template>
-      <button class="quiet" v-if="head" @click="run(download)">{{ t('menu.export') }}</button>
-      <p role="alert" v-if="error">{{ t(error) }}</p>
-      <div class="actions">
-        <button data-back @click="emit('close')">{{ t('app.back') }}</button>
-      </div>
-    </fieldset>
-    <div class="actions" v-if="controller && head">
-      <progress :aria-label="t('menu.export')" :value="progress" :max="1 + keys.length"></progress>
-      <button @click="controller.abort()">{{ t('menu.cancel') }}</button>
     </div>
-  </div>
+  </GameDialog>
 </template>
 <style scoped>
-h2 {
-  overflow-wrap: anywhere;
+.world-tools {
+  display: grid;
+  gap: calc(5 * var(--unit));
+  text-align: center;
+}
+.world-tools .revision {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  gap: calc(4 * var(--unit));
+}
+.world-tools .current {
+  color: #ffe297;
+  padding-bottom: calc(4 * var(--unit));
+  border-bottom: 2px solid #ffffff30;
+}
+.world-tools time {
+  text-align: start;
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+}
+.world-tools button {
+  font: inherit;
+  width: 100%;
+  padding: calc(3 * var(--unit)) 0;
+  min-width: 0;
+}
+.world-tools .export {
+  margin-top: calc(4 * var(--unit));
+}
+.world-tools progress {
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .world-tools .revision {
+    grid-template-columns: 1fr;
+  }
+  .world-tools time {
+    text-align: center;
+  }
 }
 </style>
