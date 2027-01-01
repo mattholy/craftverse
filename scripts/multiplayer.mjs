@@ -110,11 +110,19 @@ try {
   }
   const clients = []
   for (const channel of ['chromium', 'msedge']) {
-    const browser = await chromium.launch({
+    // Own the browser process so an inherited Edge debug pipe cannot keep the runner alive.
+    const instance = await chromium.launchServer({
+      host: '127.0.0.1',
       channel,
       args: ['--ignore-certificate-errors-spki-list=' + pin],
     })
-    browsers.push(browser)
+    browsers.push(instance)
+    const child = instance.process()
+    // Playwright waits for "close", which includes inherited stdio handles.
+    child.once('exit', () => {
+      for (const pipe of child.stdio) pipe?.destroy()
+    })
+    const browser = await chromium.connect(instance.wsEndpoint())
     const context = await browser.newContext({
       baseURL: origin,
       locale: channel === 'chromium' ? 'zh-CN' : 'en-US',
@@ -446,9 +454,9 @@ try {
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
   await expect(roomPose).toHaveAttribute('data-last', '1')
-  const cdp = await page.context().newCDPSession(page)
+  // A renderer crash leaves a page-level DevTools session unable to acknowledge detach.
   const crashed = page.waitForEvent('crash')
-  void cdp.send('Page.crash').catch(() => {})
+  void page.goto('chrome://crash').catch(() => {})
   await crashed
   await expect(roomPose).toHaveCount(0, { timeout: 16000 })
   const recovered = await page.context().newPage()
@@ -488,7 +496,15 @@ try {
 } finally {
   host?.kill()
   for (const socket of sockets) socket.destroy()
-  for (const browser of browsers) await browser.close()
   await site?.close()
   rmSync(tmp, { recursive: true, force: true })
+  console.log('Local preview closed')
+  await Promise.all(
+    browsers.map(async (instance) => {
+      const child = instance.process()
+      await instance.close()
+      expect(child.exitCode !== null || child.signalCode !== null).toBe(true)
+      console.log('Browser process exited', child.pid)
+    }),
+  )
 }
