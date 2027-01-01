@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameDialog from './GameDialog.vue'
 import ChatPanel from './multiplayer/ChatPanel.vue'
 import { Chat } from './multiplayer/chat'
 import { sharing } from './multiplayer/room'
@@ -115,18 +116,20 @@ const modes = ref<Policy[]>([])
 const legacyNight = ref(false)
 const hasPorts = ref(false)
 const hasFauna = ref(false)
+const confirmHardcore = ref(false)
 function changeMode(event: Event) {
   const el = event.currentTarget as HTMLSelectElement
   const name = el.value as Policy
-  if (
-    host &&
-    (name !== 'hardcore' || window.confirm(t('fieldMap.confirmHard'))) &&
-    host.command(host.epoch(), JSON.stringify({ mode: name })) === 'ok'
-  ) {
+  if (name === 'hardcore') confirmHardcore.value = true
+  else applyMode(name)
+  el.value = mode.value
+}
+function applyMode(name: Policy) {
+  confirmHardcore.value = false
+  if (host && paused.value && host.command(host.epoch(), JSON.stringify({ mode: name })) === 'ok') {
     mode.value = name
     saves?.mark()
   }
-  el.value = mode.value
 }
 const creative = props.world.mode === 'creative'
 const survival = shallowRef<View>()
@@ -1071,6 +1074,14 @@ onBeforeUnmount(() => {
       </button>
     </template>
   </div>
+  <GameDialog
+    v-if="confirmHardcore"
+    :title="t('fieldMap.hardcore')"
+    :message="t('fieldMap.confirmHard')"
+    :confirm="t('fieldMap.enableHard')"
+    @close="confirmHardcore = false"
+    @confirm="applyMode('hardcore')"
+  />
 </template>
 <style scoped>
 .room-code {

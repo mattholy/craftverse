@@ -50,10 +50,17 @@ test('deletion requires confirmation and removes only the selected site save', a
   await selectWorld(page, 'Hill')
   await button(page, '删除世界').click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog).toHaveAccessibleName('删除世界')
+  await expect(dialog).toHaveAccessibleDescription(/Hill/)
   await expect(dialog).toContainText('Hill')
+  await expect(dialog.locator('p')).toHaveCSS(
+    'font-size',
+    await button(dialog, '取消').evaluate((el) => globalThis.getComputedStyle(el).fontSize),
+  )
   await expect(button(dialog, '取消')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+  await expect(button(page, '删除世界')).toBeFocused()
   expect(await files(page)).toEqual(before)
   await button(page, '删除世界').click()
   await button(dialog, '确认删除').click()

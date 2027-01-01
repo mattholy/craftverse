@@ -17,6 +17,7 @@
     "spectator": "Spectator",
     "hardcore": "Hardcore",
     "permanent": "This character cannot respawn",
+    "enableHard": "Enable Hardcore",
     "confirmHard": "Hardcore permanently locks this character to one life. Enable it?",
     "policy": "Character mode",
     "world": "World"

@@ -1,16 +1,9 @@
 <script setup lang="ts">
+import GameDialog from './GameDialog.vue'
 import './menu-controls.css'
 import { useOffline } from './offline'
-import { t, msg, type Message } from './i18n'
-import {
-  nextTick,
-  computed,
-  ref,
-  shallowRef,
-  onMounted,
-  onUnmounted,
-  defineAsyncComponent,
-} from 'vue'
+import { t, msg } from './i18n'
+import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import IdentityPanel from './identity/IdentityPanel.vue'
 import OnlineMenu from './multiplayer/OnlineMenu.vue'
 import { describe, type Character } from './identity/visits'
@@ -49,14 +42,7 @@ function enter(next: World) {
   world.value = { save: next, character: active.value }
   screen.value = 'home'
 }
-const notice = ref<Message>()
-const popup = ref<HTMLDialogElement>()
-async function unavailable(key: Message['key']) {
-  notice.value =
-    key === 'menu.quit' ? msg('menu.closeTab') : msg('menu.pending', { name: msg(key) })
-  await nextTick()
-  popup.value?.showModal()
-}
+const notice = ref<'menu.quit' | 'menu.friends'>()
 const characters = shallowRef<Character[]>([])
 const active = shallowRef<Character>()
 const loaded = ref(false)
@@ -91,7 +77,6 @@ const commit = computed(() => {
   const sha = __SHA__ === 'unknown' ? t('app.unknown') : __SHA__
   return __DIRTY__ ? t('app.dirty', { commit: sha }) : sha
 })
-const panel = ref<HTMLDialogElement>()
 const Diagnostics = defineAsyncComponent(() => import('./Diagnostics.vue'))
 async function recoverChunk(event: Event) {
   event.preventDefault()
@@ -153,9 +138,6 @@ async function syncPanel() {
   lighting.value = location.hash === '#/lighting'
   gpu.value = location.hash === '#/gpu'
   materials.value = location.hash === '#/materials'
-  if (panelActive.value) {
-    if (!panel.value?.open) panel.value?.showModal()
-  } else if (panel.value?.open) panel.value.close()
 }
 onMounted(() => {
   window.addEventListener('vite:preloadError', recoverChunk)
@@ -199,7 +181,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
       @leave="home"
     />
     <SceneCanvas v-if="!world" />
-    <main v-if="!world" :inert="panelActive || switching">
+    <main v-if="!world" :inert="switching">
       <section>
         <IdentityPanel v-if="screen === 'identity'" @close="home" />
         <SettingsPanel
@@ -264,7 +246,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
                 :disabled="!multiplayer"
                 :title="t('menu.friends')"
                 :aria-label="t('menu.friends')"
-                @click="unavailable('menu.friends')"
+                @click="notice = 'menu.friends'"
               >
                 <i class="friends"></i><span>{{ t('menu.friends') }}</span>
               </button>
@@ -280,7 +262,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
             </div>
             <div class="last-row">
               <button @click="options()">{{ t('menu.options') }}</button>
-              <button @click="unavailable('menu.quit')">{{ t('menu.quit') }}</button>
+              <button @click="notice = 'menu.quit'">{{ t('menu.quit') }}</button>
             </div>
           </div>
         </div>
@@ -304,32 +286,41 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         >
       </footer>
     </main>
-    <dialog
+    <GameDialog
       v-if="notice"
+      :title="t(notice)"
+      :message="
+        notice === 'menu.quit' ? t('menu.closeTab') : t('menu.pending', { name: t(notice) })
+      "
       @close="notice = undefined"
-      ref="popup"
-      class="notice-dialog"
-      aria-labelledby="message"
-      @keydown.stop
-    >
-      <p id="message">{{ notice && t(notice) }}</p>
-      <button data-back @click="popup?.close()">{{ t('app.back') }}</button>
-    </dialog>
-    <dialog
-      :class="{ terrain: benchmark || terrain || gpu || materials || lighting }"
-      ref="panel"
-      @keydown.stop
-      @cancel.prevent="dispatch({ source: 'keyboard', action: 'back' })"
+    />
+    <GameDialog
+      v-if="panelActive"
+      :wide="!inspecting"
+      :title="
+        t(
+          benchmark
+            ? 'benchmark.title'
+            : terrain
+              ? 'terrain.ridge'
+              : lighting
+                ? 'lighting.title'
+                : gpu
+                  ? 'gpu.title'
+                  : materials
+                    ? 'material.title'
+                    : 'app.diagnostics',
+        )
+      "
+      @close="dispatch({ source: 'keyboard', action: 'back' })"
     >
       <BenchmarkLab v-if="benchmark" />
       <TerrainLab v-else-if="terrain" />
       <LightingLab v-else-if="lighting" />
       <GpuLab v-else-if="gpu" />
       <MaterialLab v-else-if="materials" />
-      <h2 v-else-if="inspecting">{{ t('app.diagnostics') }}</h2>
-      <Diagnostics v-if="inspecting" :build="detail ? t(detail) : ''" />
-      <button v-if="panelActive" @click="activate($event, 'back')">{{ t('app.back') }}</button>
-    </dialog>
+      <Diagnostics v-else :build="detail ? t(detail) : ''" />
+    </GameDialog>
   </div>
 </template>
 <style>
@@ -500,26 +491,6 @@ a {
     margin: 0;
   }
 }
-dialog {
-  background:
-    var(--pack-menu, none) 0 0/32px 32px,
-    #17151beb;
-  text-shadow: 2px 2px #111;
-  color: inherit;
-  border: 1px solid #f2e6cc55;
-  padding: 32px;
-  width: min(400px, 72vw);
-}
-dialog.terrain {
-  width: min(960px, 86vw);
-  padding: clamp(14px, 3vw, 32px);
-}
-dialog:has(> .expanded) > :not(.expanded) {
-  display: none;
-}
-dialog::backdrop {
-  background: #0a1122a6;
-}
 h2 {
   margin-top: 0;
 }
@@ -532,8 +503,7 @@ h2 {
   border: 0;
   text-align: center;
 }
-:is(.home, .browser-menu, .config) button,
-.notice-dialog button {
+:is(.home, .browser-menu, .config) button {
   font-size: calc(9 * var(--unit));
   font-weight: 400;
   min-height: calc(20 * var(--unit));
@@ -606,12 +576,6 @@ html[data-local-pack] .shortcuts i {
 }
 .access {
   background-image: var(--pack-access);
-}
-.notice-dialog {
-  text-align: center;
-}
-.notice-dialog button {
-  width: 80%;
 }
 html[data-local-pack] {
   --pack-icon-display: block;

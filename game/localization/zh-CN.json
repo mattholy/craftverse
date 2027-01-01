@@ -17,6 +17,7 @@
     "spectator": "旁观",
     "hardcore": "极限生存",
     "permanent": "角色死亡后无法复活",
+    "enableHard": "确认启用",
     "confirmHard": "启用极限生存后，此角色将永久锁定该模式，死亡后不能复活。确认启用？",
     "policy": "角色模式",
     "world": "世界"

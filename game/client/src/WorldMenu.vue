@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameDialog from './GameDialog.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watchEffect } from 'vue'
 import { failure, type Message, t } from './i18n'
 import LastCharacter from './identity/LastCharacter.vue'
@@ -42,14 +43,8 @@ const current = computed(() =>
     : undefined,
 )
 const target = shallowRef<World>()
-const confirmation = ref<HTMLDialogElement>()
 const page = ref<HTMLElement>()
 let revisions = new Map<string, number>()
-async function confirmRemoval() {
-  target.value = current.value
-  await nextTick()
-  confirmation.value?.showModal()
-}
 async function remove() {
   const world = target.value
   if (!world || busy.value) return
@@ -64,7 +59,8 @@ async function remove() {
   } catch (e) {
     problem.value = failure(e)
   } finally {
-    confirmation.value?.close()
+    target.value = undefined
+    await nextTick()
     busy.value = false
     page.value?.focus()
   }
@@ -223,7 +219,7 @@ onUnmounted(() => {
         <button class="quiet" :disabled="!current" @click="selected = current">
           {{ t('menu.manage') }}
         </button>
-        <button class="quiet" :disabled="!current" @click="confirmRemoval">
+        <button class="quiet" :disabled="!current" @click="target = current">
           {{ t(current?.folder ? 'menu.detach' : 'menu.delete') }}
         </button>
         <button class="quiet" :disabled="busy || listing !== 'loaded'" @click="importing = true">
@@ -235,28 +231,15 @@ onUnmounted(() => {
         <button class="quiet" data-back @click="emit('close')">{{ t('app.back') }}</button>
       </div>
     </div>
-    <dialog
+    <GameDialog
       v-if="target"
+      :title="t(target.folder ? 'menu.detach' : 'menu.delete')"
+      :message="t(target.folder ? 'menu.detachNote' : 'menu.deleteNote', { name: target.name })"
+      :confirm="t(target.folder ? 'menu.confirmDetach' : 'menu.confirmDelete')"
+      :busy="busy"
       @close="target = undefined"
-      ref="confirmation"
-      aria-labelledby="remove-title"
-      aria-describedby="remove-note"
-      @keydown.esc.stop
-      @cancel.prevent="!busy && confirmation?.close()"
-    >
-      <h2 id="remove-title">{{ t(target.folder ? 'menu.detach' : 'menu.delete') }}</h2>
-      <p id="remove-note">
-        {{ t(target.folder ? 'menu.detachNote' : 'menu.deleteNote', { name: target.name }) }}
-      </p>
-      <div class="actions">
-        <button autofocus data-back :disabled="busy" @click="confirmation?.close()">
-          {{ t('menu.cancel') }}
-        </button>
-        <button class="danger" :disabled="busy" @click="remove">
-          {{ t(target.folder ? 'menu.confirmDetach' : 'menu.confirmDelete') }}
-        </button>
-      </div>
-    </dialog>
+      @confirm="remove"
+    />
   </div>
 </template>
 <style>
@@ -447,12 +430,6 @@ fieldset {
 }
 .menu-buttons button {
   flex: 1;
-  overflow-wrap: anywhere;
-}
-.browser-menu .danger {
-  color: #ffaaa0;
-}
-.browser-menu dialog {
   overflow-wrap: anywhere;
 }
 @media (max-width: 560px) {
