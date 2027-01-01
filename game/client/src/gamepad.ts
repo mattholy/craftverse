@@ -12,8 +12,11 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
   const current = document.activeElement as HTMLElement
   const index = widgets.indexOf(current)
   if (index < 0) {
+    // Start on Resume in pause, or the first control (including sliders) in settings.
     const first =
-      widgets.find((el) => el.matches('.shelf button:not(.quiet),.session button')) ?? widgets[0]
+      widgets.find((el) => el.matches('.session > .resume, .config .entries *')) ??
+      widgets.find((el) => el.matches('.shelf button:not(.quiet),.session button')) ??
+      widgets[0]
     first?.focus()
     if (activate) first?.click()
     return

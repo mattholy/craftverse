@@ -389,7 +389,8 @@ main:has(.home) > section {
 main:has(.home) {
   background: #0002;
 }
-main:has(.browser-menu, .config) {
+main:has(.browser-menu, .config),
+.session.overlay.configuring {
   background:
     var(--pack-menu, none) 0 0/32px 32px,
     #0007;
@@ -445,7 +446,8 @@ footer {
 .actions button {
   flex: 1 1 auto;
 }
-button {
+button,
+:where(.config) label:not(.slider) {
   cursor: pointer;
   border: 2px solid #171620;
   color: white;
@@ -466,14 +468,16 @@ button {
     0 2px #070b1d66;
 }
 button:hover:enabled,
-button:focus-visible {
+button:focus-visible,
+:where(.config) label:not(.slider):is(:hover, :has(:focus-visible)) {
   color: #fffec1;
   background:
     linear-gradient(#8797deba, #525d97bf),
     var(--stone) 0 0/96px 96px;
   border-color: white;
 }
-button:active:enabled {
+button:active:enabled,
+:where(.config) label:not(.slider):active {
   box-shadow: inset 3px 4px #17122580;
 }
 button:disabled {
@@ -616,7 +620,7 @@ html[data-local-pack] {
 html[data-local-pack]
   .client
   :is(.shelf, .session.overlay, .inventory, dialog)
-  button:not(.cell, .world-row) {
+  :is(button:not(.cell, .world-row), :where(.config) label:not(.slider)) {
   background: transparent;
   border-image: var(--pack-button) 3 fill / 6px;
   box-shadow: none;
@@ -625,7 +629,11 @@ html[data-local-pack]
 html[data-local-pack]
   .client
   :is(.shelf, .session.overlay, .inventory, dialog)
-  button:not(.cell, .world-row):is(:hover, :focus-visible) {
+  :is(button:not(.cell, .world-row), :where(.config) label:not(.slider)):is(
+    :hover,
+    :focus-visible,
+    :has(:focus-visible)
+  ) {
   border-image-source: var(--pack-hover);
 }
 html[data-local-pack]

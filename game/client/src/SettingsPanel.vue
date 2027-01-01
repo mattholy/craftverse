@@ -67,9 +67,19 @@ const section = ref<Category | undefined>(props.initial)
 const form = ref<HTMLFormElement>()
 onMounted(() => form.value?.focus())
 async function show(group?: Category) {
+  const previous = section.value
   section.value = group
   await nextTick()
-  form.value?.focus()
+  const opener =
+    !group && form.value?.querySelector<HTMLButtonElement>(`[data-category="${previous}"]`)
+  if (opener) opener.focus()
+  else form.value?.focus()
+}
+function escape(event: KeyboardEvent) {
+  // The first Escape belongs to the open select, even when an option has focus.
+  if (form.value?.querySelector('select:open')) return
+  event.preventDefault()
+  back()
 }
 function back() {
   if (error.value === 'settings.conflict') {
@@ -137,293 +147,342 @@ watch(
     ref="form"
     tabindex="-1"
     class="shelf config"
+    aria-labelledby="settings-title"
     @submit.prevent="back"
-    @keydown.esc.stop.prevent="back"
+    @keydown.esc.stop="escape"
   >
-    <h2>{{ section ? t(`settings.${section}`) : t('settings.title') }}</h2>
-    <div v-if="!section" class="bindings categories">
-      <button type="button" v-for="group in categories" :key="group" @click="show(group)">
-        {{ t(`settings.${group}`) }}
-      </button>
-      <button type="button" @click="emit('inspect', $event)">{{ t('app.diagnostics') }}</button>
-      <button type="button" class="reset" @click="draft = copy(defaults)">
-        {{ t('settings.reset') }}
-      </button>
-      <h3>{{ t('settings.worldContent') }}</h3>
-      <button type="button" v-for="group in worldCategories" :key="group" @click="show(group)">
-        {{ t(`settings.${group}`) }}
-      </button>
-    </div>
-    <div v-else-if="section === 'input'" class="bindings">
-      <label v-for="k in controls" :key="k"
-        >{{ t(`settings.${k}`)
-        }}<select v-model="draft[k]">
-          <option v-for="key in k === 'jump' ? ['Space', ...keys] : keys" :key="key" :value="key">
-            {{ key === 'Space' ? t('settings.space') : key.replace('Key', '') }}
-          </option>
-        </select></label
-      >
-      <label>{{ t('settings.mouse') }}<input v-model="draft.mouse" type="checkbox" /></label>
-      <label>{{ t('settings.invert') }}<input v-model="draft.invert" type="checkbox" /></label>
-      <label v-for="k in ['sensitivity', 'deadzone'] as const" :key="k"
-        >{{ t(`settings.${k}`, { value: draft[k] })
-        }}<input
-          v-model.number="draft[k]"
-          type="range"
-          :min="k === 'sensitivity' ? 25 : 0"
-          :max="k === 'sensitivity' ? 250 : 80"
-          step="5"
-      /></label>
-      <label
-        >{{ t('settings.curve')
-        }}<select v-model="draft.curve">
-          <option :value="1">{{ t('settings.linear') }}</option>
-          <option :value="2">{{ t('settings.quadratic') }}</option>
-        </select></label
-      >
-      <label
-        >{{ t('settings.confirm')
-        }}<select v-model="draft.confirm">
-          <option :value="0">{{ t('settings.south') }}</option>
-          <option :value="1">{{ t('settings.east') }}</option>
-        </select></label
-      >
-      <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
-    </div>
-    <div v-else-if="section === 'video'" class="bindings video">
-      <h3 id="quality">{{ t('settings.quality') }}</h3>
-      <div class="presets" role="group" aria-labelledby="quality">
+    <h2 id="settings-title">{{ section ? t(`settings.${section}`) : t('settings.title') }}</h2>
+    <div class="entries" :key="section">
+      <div v-if="!section" class="bindings categories">
+        <h3>{{ t('settings.device') }}</h3>
         <button
           type="button"
-          v-for="quality in qualities"
-          :key="quality"
-          :data-quality="quality"
-          :aria-pressed="draft.quality === quality"
-          @click="chooseQuality(quality)"
+          v-for="group in categories"
+          :key="group"
+          :data-category="group"
+          @click="show(group)"
         >
-          {{ t(`settings.${quality}`) }}
+          {{ t(`settings.${group}`) }}
+        </button>
+        <button type="button" @click="emit('inspect', $event)">{{ t('app.diagnostics') }}</button>
+        <h3>{{ t('settings.worldContent') }}</h3>
+        <button
+          type="button"
+          v-for="group in worldCategories"
+          :key="group"
+          :data-category="group"
+          @click="show(group)"
+        >
+          {{ t(`settings.${group}`) }}
         </button>
       </div>
-      <label>
-        {{ t('settings.resolutionCap') }}
-        <select :value="video.height" @change="adjust('height', $event)">
-          <option v-for="height in resolutions" :key="height" :value="height">
-            {{
-              t('settings.dimensions', { width: String((height * 16) / 9), height: String(height) })
-            }}
-          </option>
-        </select>
-      </label>
-      <label
-        >{{ t('settings.distance') }}
-        <select :value="video.distance" @change="adjust('distance', $event)">
-          <option v-for="d in distances" :key="d" :value="d">
-            {{
-              d
-                ? t(d === 4096 ? 'settings.tier4096' : 'settings.km', { km: (d * 16) / 1000 })
-                : t('settings.tier0')
-            }}
-          </option>
-        </select>
-      </label>
-      <label
-        >{{ t('settings.budget')
-        }}<select :value="video.budget" @change="adjust('budget', $event)">
-          <option v-for="b in budgets" :key="b" :value="b">
-            {{ budgetLabel(b) }}
-          </option>
-        </select></label
-      >
-      <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
-      <output v-if="horizon">{{ horizonLabel(horizon) }}</output>
-    </div>
-    <div v-else-if="section === 'access'" class="bindings">
-      <label
-        >{{ t('settings.scale', { value: draft.scale })
-        }}<input type="range" min="75" max="150" step="25" v-model.number="draft.scale"
-      /></label>
-      <label>{{ t('settings.reduce') }}<input type="checkbox" v-model="draft.reduce" /></label>
-      <label>{{ t('settings.cues') }}<input type="checkbox" v-model="draft.cues" /></label>
-    </div>
-    <div v-else-if="section === 'language'" class="bindings">
-      <button
-        v-for="(label, code) in { auto: 'auto', 'zh-CN': 'zh', 'en-US': 'en' } as const"
-        :key="code"
-        type="button"
-        :aria-pressed="draft.language === code"
-        @click="draft.language = code"
-      >
-        {{ t(`settings.${label}`) }}
-      </button>
-    </div>
-    <div v-else-if="section === 'interface'" class="bindings">
-      <label
-        >{{ t('settings.volume', { value: draft.volume })
-        }}<input type="range" v-model.number="draft.volume" min="0" max="100" step="5"
-      /></label>
-      <label
-        >{{ t('settings.theme') }}
-        <select v-model="draft.theme">
-          <option value="default">{{ t('settings.standard') }}</option>
-          <option value="pine">{{ t('settings.pine') }}</option>
-        </select>
-      </label>
-    </div>
-    <WorldContent
-      v-else
-      v-model="targetId"
-      :section="section"
-      :world="world"
-      @trail-change="emit('trailChange')"
-    />
-    <template v-if="section === 'input' && actions?.length">
-      <h3>{{ t('settings.bindings') }}</h3>
-      <div class="bindings" v-for="a in actions" :key="a.id">
-        <label
-          >{{ a.label() }} · {{ t('settings.control')
-          }}<select v-model="draft.bindings[a.id]!.key">
-            <option value="">{{ t('settings.unbound') }}</option>
-            <option value="Mouse1">{{ t('settings.mouseMid') }}</option>
-            <option v-for="k in keys.slice(0, 26)" :key="k" :value="k">{{ k.slice(3) }}</option>
-          </select></label
-        >
-        <label
-          >{{ a.label() }} · {{ t('settings.controller')
-          }}<select v-model="draft.bindings[a.id]!.pad">
-            <option value="">{{ t('settings.unbound') }}</option>
-            <option v-for="k in padCodes" :key="k" :value="k">
-              {{ t('settings.padButton', { n: k }) }}
+      <div v-else-if="section === 'input'" class="bindings">
+        <label class="slider">
+          <span>{{ t('settings.sensitivity', { value: draft.sensitivity }) }}</span>
+          <input v-model.number="draft.sensitivity" type="range" min="25" max="250" step="5" />
+        </label>
+        <label>{{ t('settings.invert') }}<input v-model="draft.invert" type="checkbox" /></label>
+        <h3>{{ t('settings.control') }}</h3>
+        <label v-for="k in controls" :key="k"
+          >{{ t(`settings.${k}`)
+          }}<select v-model="draft[k]">
+            <option v-for="key in k === 'jump' ? ['Space', ...keys] : keys" :key="key" :value="key">
+              {{ key === 'Space' ? t('settings.space') : key.replace('Key', '') }}
             </option>
           </select></label
         >
+        <label class="wide"
+          >{{ t('settings.mouse') }}<input v-model="draft.mouse" type="checkbox"
+        /></label>
+        <h3>{{ t('settings.controller') }}</h3>
+        <label class="slider">
+          <span>{{ t('settings.deadzone', { value: draft.deadzone }) }}</span>
+          <input v-model.number="draft.deadzone" type="range" min="0" max="80" step="5" />
+        </label>
+        <label
+          >{{ t('settings.curve')
+          }}<select v-model="draft.curve">
+            <option :value="1">{{ t('settings.linear') }}</option>
+            <option :value="2">{{ t('settings.quadratic') }}</option>
+          </select></label
+        >
+        <label
+          >{{ t('settings.confirm')
+          }}<select v-model="draft.confirm">
+            <option :value="0">{{ t('settings.south') }}</option>
+            <option :value="1">{{ t('settings.east') }}</option>
+          </select></label
+        >
+        <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
+        <template v-if="actions?.length">
+          <h3>{{ t('settings.bindings') }}</h3>
+          <template v-for="a in actions" :key="a.id">
+            <label
+              >{{ a.label() }} · {{ t('settings.control')
+              }}<select v-model="draft.bindings[a.id]!.key">
+                <option value="">{{ t('settings.unbound') }}</option>
+                <option value="Mouse1">{{ t('settings.mouseMid') }}</option>
+                <option v-for="k in keys.slice(0, 26)" :key="k" :value="k">{{ k.slice(3) }}</option>
+              </select></label
+            >
+            <label
+              >{{ a.label() }} · {{ t('settings.controller')
+              }}<select v-model="draft.bindings[a.id]!.pad">
+                <option value="">{{ t('settings.unbound') }}</option>
+                <option v-for="k in padCodes" :key="k" :value="k">
+                  {{ t('settings.padButton', { n: k }) }}
+                </option>
+              </select></label
+            >
+          </template>
+        </template>
       </div>
-    </template>
+      <div v-else-if="section === 'video'" class="bindings video">
+        <h3 id="quality">{{ t('settings.quality') }}</h3>
+        <div class="presets" role="group" aria-labelledby="quality">
+          <button
+            type="button"
+            v-for="quality in qualities"
+            :key="quality"
+            :data-quality="quality"
+            :aria-pressed="draft.quality === quality"
+            @click="chooseQuality(quality)"
+          >
+            {{ t(`settings.${quality}`) }}
+          </button>
+        </div>
+        <label>
+          {{ t('settings.resolutionCap') }}
+          <select :value="video.height" @change="adjust('height', $event)">
+            <option v-for="height in resolutions" :key="height" :value="height">
+              {{
+                t('settings.dimensions', {
+                  width: String((height * 16) / 9),
+                  height: String(height),
+                })
+              }}
+            </option>
+          </select>
+        </label>
+        <label
+          >{{ t('settings.distance') }}
+          <select :value="video.distance" @change="adjust('distance', $event)">
+            <option v-for="d in distances" :key="d" :value="d">
+              {{
+                d
+                  ? t(d === 4096 ? 'settings.tier4096' : 'settings.km', { km: (d * 16) / 1000 })
+                  : t('settings.tier0')
+              }}
+            </option>
+          </select>
+        </label>
+        <label
+          >{{ t('settings.budget')
+          }}<select :value="video.budget" @change="adjust('budget', $event)">
+            <option v-for="b in budgets" :key="b" :value="b">
+              {{ budgetLabel(b) }}
+            </option>
+          </select></label
+        >
+        <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
+        <output v-if="horizon">{{ horizonLabel(horizon) }}</output>
+      </div>
+      <div v-else-if="section === 'access'" class="bindings">
+        <label class="slider wide">
+          <span>{{ t('settings.scale', { value: draft.scale }) }}</span>
+          <input type="range" min="75" max="150" step="25" v-model.number="draft.scale"
+        /></label>
+        <label>{{ t('settings.reduce') }}<input type="checkbox" v-model="draft.reduce" /></label>
+        <label>{{ t('settings.cues') }}<input type="checkbox" v-model="draft.cues" /></label>
+      </div>
+      <div v-else-if="section === 'language'" class="bindings single">
+        <button
+          v-for="(label, code) in { auto: 'auto', 'zh-CN': 'zh', 'en-US': 'en' } as const"
+          :key="code"
+          type="button"
+          :aria-pressed="draft.language === code"
+          @click="draft.language = code"
+        >
+          {{ t(`settings.${label}`) }}
+        </button>
+      </div>
+      <div v-else-if="section === 'interface'" class="bindings single">
+        <label class="slider wide">
+          <span>{{ t('settings.volume', { value: draft.volume }) }}</span>
+          <input type="range" v-model.number="draft.volume" min="0" max="100" step="5"
+        /></label>
+        <label
+          >{{ t('settings.theme') }}
+          <select v-model="draft.theme">
+            <option value="default">{{ t('settings.standard') }}</option>
+            <option value="pine">{{ t('settings.pine') }}</option>
+          </select>
+        </label>
+      </div>
+      <WorldContent
+        v-else
+        v-model="targetId"
+        :section="section"
+        :world="world"
+        @trail-change="emit('trailChange')"
+      />
+    </div>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">
+      <button v-if="!section" type="button" class="reset" @click="draft = copy(defaults)">
+        {{ t('settings.reset') }}
+      </button>
       <button data-back type="submit">{{ t('settings.done') }}</button>
     </div>
   </form>
 </template>
-<style scoped>
-.bindings {
+<style>
+/* Both entry points and WorldContent share the same menu surface and controls. */
+.shelf.config {
+  --row: calc(20 * var(--unit));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: calc(100dvh / var(--menu-scale));
+  font-size: calc(9 * var(--unit));
+  line-height: 1.25;
+  text-shadow: 2px 2px #141425;
+  outline: none;
+}
+.config .entries {
+  container-type: inline-size;
+  scroll-padding: calc(6 * var(--unit));
+}
+.config .bindings,
+.config .actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: calc(4 * var(--unit)) calc(8 * var(--unit));
   width: min(94%, calc(308 * var(--unit)));
-  margin: 0 auto;
+  margin: auto 0;
 }
-.categories {
-  margin-top: calc(8dvh / var(--menu-scale));
-}
-.categories h3,
-.categories .reset {
-  grid-column: 1 / -1;
-}
-.categories .reset {
+.config .single,
+.config .actions:has(> :only-child) {
   width: var(--menu-width);
-  max-width: 100%;
-  justify-self: center;
+  grid-template-columns: minmax(0, 1fr);
 }
-.categories h3 {
-  margin: calc(10 * var(--unit)) 0 calc(2 * var(--unit));
-  font-size: calc(9 * var(--unit));
-  font-weight: 400;
+.config .actions {
+  margin: calc(7 * var(--unit)) 0;
 }
-.config button[aria-pressed='true'] {
-  outline: 2px solid white;
-}
-.video {
-  margin-top: calc(6dvh / var(--menu-scale));
-}
-.video h3,
-.presets,
-.video output {
+.config :is(h3, .wide, .presets, output) {
   grid-column: 1 / -1;
 }
-.presets {
+.config h3 {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--unit));
+  margin: calc(6 * var(--unit)) 0 calc(2 * var(--unit));
+  color: #ffe297;
+  font: inherit;
+}
+.config h3:first-child {
+  margin-top: 0;
+}
+.config h3::before,
+.config h3::after {
+  content: '';
+  flex: 1;
+  border-top: 2px solid #ffffff65;
+  box-shadow: 0 2px #0007;
+}
+.config .presets {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: calc(5 * var(--unit));
+  gap: calc(4 * var(--unit));
+  margin-bottom: calc(3 * var(--unit));
 }
-.presets button {
-  min-width: 0;
-  padding-inline: 4px;
-  font-weight: 700;
-}
-.presets button[aria-pressed='true'] {
+.config button[aria-pressed='true'] {
+  outline: 2px solid #ffdc66;
   color: #ffecac;
-  outline-color: #ffdc66;
 }
-.presets button:focus-visible {
+.config button:focus-visible {
   outline: 3px solid white;
   outline-offset: 2px;
 }
-.video output {
-  font-size: 14px;
-  line-height: 1.5;
-  padding: 6px;
-}
-.video label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  text-align: start;
-}
-.video select {
-  flex-shrink: 0;
-}
-.shelf label {
-  margin: 2px 0;
+.config .bindings label {
+  position: relative;
+  margin: 0;
   min-width: 0;
-  background: #15151acc;
-  padding: 5px 10px;
-  min-height: 32px;
   box-sizing: border-box;
-  font-size: 14px;
+  min-height: var(--row);
+  padding: 4px calc(6 * var(--unit));
+  gap: calc(4 * var(--unit));
+  text-align: start;
+  font: inherit;
+  overflow-wrap: anywhere;
 }
-h3 {
-  color: #ffe297;
-  font-size: 16px;
+.client .shelf.config select {
+  width: auto;
+  max-width: 60%;
+  padding: 0;
+  background: none;
+  border: none;
+  border-image: none;
+  text-align: end;
+  text-overflow: ellipsis;
+  color: #fff1b8;
+  text-shadow: inherit;
+}
+/* Let the whole stone row open Chromium's native picker. */
+.config select::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.client .shelf.config input[type='checkbox'] {
+  width: calc(12 * var(--unit));
+  height: calc(12 * var(--unit));
+}
+.config .bindings .slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
   text-align: center;
-  margin: 12px 0 8px;
 }
-.config {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100dvh / var(--menu-scale));
-  outline: none;
+.config .slider > * {
+  grid-area: 1 / 1;
 }
-.config select,
-.config input[type='range'] {
-  width: 48%;
-  padding: 4px;
+.config .slider span {
+  z-index: 1;
+  pointer-events: none;
+  text-shadow:
+    1px 2px #111,
+    -1px -1px #111;
 }
-.config input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  flex: none;
+.client .shelf.config input[type='range'] {
+  margin: 0;
+  width: 100%;
+  height: var(--row);
 }
-.config .actions {
-  margin: auto auto 0;
-  width: var(--menu-width);
-  padding: 16px 0;
+.client .shelf.config input[type='range']::-webkit-slider-thumb {
+  height: var(--row);
+  width: calc(8 * var(--unit));
 }
-.config .actions button {
-  flex: 1;
+.config .world-content p,
+.config output {
+  margin: calc(3 * var(--unit)) 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .config [role='alert'] {
   color: #ffb2a1;
+  max-width: 94%;
+  margin: 0;
 }
-@media (max-width: 650px) {
-  .presets {
+@container (width < 36em) {
+  .config .bindings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .config .presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .presets button:last-child {
+  .config .presets button:last-child {
     grid-column: 1 / -1;
-  }
-  .bindings {
-    grid-template-columns: 1fr;
   }
 }
 </style>

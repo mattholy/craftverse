@@ -53,7 +53,7 @@ function toggle(event: Event) {
 </script>
 
 <template>
-  <div class="world-content">
+  <div class="bindings single world-content">
     <p v-if="state === 'loading'" role="status">{{ t('app.loading') }}</p>
     <template v-else-if="state === 'failed'">
       <p role="alert">{{ t('menu.readError') }}</p>
@@ -78,30 +78,3 @@ function toggle(event: Event) {
     </template>
   </div>
 </template>
-
-<style scoped>
-.world-content {
-  width: min(94%, calc(308 * var(--unit)));
-  margin: calc(8dvh / var(--menu-scale)) auto 0;
-  overflow-wrap: anywhere;
-  font-size: calc(8 * var(--unit));
-}
-h3 {
-  color: #ffe297;
-  font: inherit;
-}
-label {
-  text-align: left;
-}
-select {
-  text-overflow: ellipsis;
-}
-input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-[role='alert'] {
-  color: #ffb2a1;
-}
-</style>

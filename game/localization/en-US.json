@@ -386,6 +386,7 @@
     "en": "English",
     "mods": "Mods",
     "textures": "Texture Packs",
+    "device": "On this device",
     "worldContent": "World Content",
     "currentWorld": "Current world · {name}",
     "worldRequired": "Create a local world in Single player first.",

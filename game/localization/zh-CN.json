@@ -386,6 +386,7 @@
     "en": "English",
     "mods": "模组",
     "textures": "材质包",
+    "device": "本机设置",
     "worldContent": "世界内容",
     "currentWorld": "当前世界 · {name}",
     "worldRequired": "请先在「单人游戏」中创建一个本地世界。",

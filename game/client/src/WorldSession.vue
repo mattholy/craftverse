@@ -1266,7 +1266,7 @@ onBeforeUnmount(() => {
   max-width: none;
   max-height: calc(100dvh / var(--menu-scale));
   padding: 0;
-  background: #000b;
+  box-shadow: none;
 }
 .overlay > strong {
   font-weight: bold;
