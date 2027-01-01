@@ -1,3 +1,4 @@
+import { signaling } from './signaling.ts'
 import { createHash } from 'node:crypto'
 import { writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -27,6 +28,7 @@ export default defineConfig({
   base,
   plugins: [
     vue(),
+    { name: 'cv-rooms', configureServer: signaling, configurePreviewServer: signaling },
     defaultTiles(),
     {
       name: 'cv-games',
