@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { watchEffect, onMounted, onUnmounted, ref } from 'vue'
+import { computed, watchEffect, onMounted, onUnmounted, ref } from 'vue'
 import { view } from './view'
 import { t } from '../i18n'
 import type { Replica } from './replica'
 const { game } = defineProps<{ game: Replica }>()
 const { pose } = game
+const horizon = computed(() =>
+  game.far.value.reduce(
+    (hash, tile) => tile.reduce((h, n) => (Math.imul(h, 31) + n) >>> 0, hash),
+    0,
+  ),
+)
 const keys = new Set<string>()
 const screen = ref<HTMLCanvasElement>()
 let draw: ReturnType<typeof view> | undefined
@@ -36,6 +42,7 @@ onUnmounted(() => clearInterval(timer))
     :data-sum="game.checksum.value"
     :data-last="pose.last"
     :data-peers="pose.peers.length"
+    :data-horizon="horizon"
     :data-far="game.far.value.length"
     :data-scope="pose.scope"
     :data-eye="pose.eye.join(',')"

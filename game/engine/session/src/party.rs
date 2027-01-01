@@ -712,36 +712,54 @@ impl Play {
                 }
                 let (u, v) = (x + 4 * i, z + 4 * j);
                 let col = self.column_data(sampler.as_ref(), u, v);
-                if col[0] == i32::MIN {
-                    continue;
-                }
-                let mut y = i64::from(col[1]);
-                let mut index = if col[1] > col[0] { col[6] } else { col[2] } as usize;
-                let mut omit = false;
-                for a in [u - 2, u + 1] {
-                    for b in [v - 2, v + 1] {
-                        let Some(changes) = self.window.journal.get(&Block([a, y, b]).into())
-                        else {
+                let y = i64::from(col[1]);
+                let index = if col[1] > col[0] { col[6] } else { col[2] } as usize;
+                let mut surface = (col[0] != i32::MIN).then_some((y, index));
+                // Visit each intersecting chunk once. Keep only the highest surviving
+                // edit per column so tall structures need at most 16 samples per tile.
+                let mut tops: [Option<(i64, usize)>; 16] = [None; 16];
+                let ChunkPos(a, b) = Block([u - 2, y, v - 2]).into();
+                let ChunkPos(c, d) = Block([u + 1, y, v + 1]).into();
+                for cx in a..=c {
+                    for cz in b..=d {
+                        let Some(changes) = self.window.journal.get(&ChunkPos(cx, cz)) else {
                             continue;
                         };
-                        for (at, cell) in changes {
-                            let [r, h, s] = at.0;
-                            if !(u - 2..u + 2).contains(&r) || !(v - 2..v + 2).contains(&s) || h < y
-                            {
+                        let start = Block([u - 2, i64::MIN, i64::MIN]);
+                        let end = Block([u + 2, i64::MIN, i64::MIN]);
+                        for (&Block([r, h, s]), cell) in changes.range(start..end) {
+                            if h < y || !(v - 2..v + 2).contains(&s) {
                                 continue;
                             }
                             if let Some(voxel) = cell {
-                                index = voxel.id.index() as usize;
-                                y = h;
-                                omit = false
-                            } else if r == u && s == v {
-                                omit = true
+                                let top = &mut tops[((r - u + 2) * 4 + s - v + 2) as usize];
+                                if top.is_none_or(|(height, _)| height < h) {
+                                    *top = Some((h, voxel.id.index() as usize));
+                                }
+                            } else if [r, h, s] == [u, y, v] {
+                                // Removing a build above the sample restores the surface.
+                                // Removing the surface itself must not expose its subsoil.
+                                surface = None;
                             }
                         }
                     }
                 }
-                let material = &self.materials.entries[index];
-                if !omit {
+                for (slot, top) in tops.into_iter().enumerate() {
+                    let Some((h, index)) = top else { continue };
+                    if surface.is_some_and(|(height, _)| height > h) {
+                        continue;
+                    }
+                    // A neighboring column can bury an edit above the center's height.
+                    let r = u - 2 + slot as i64 / 4;
+                    let s = v - 2 + slot as i64 % 4;
+                    if (r, s) == (u, v)
+                        || h >= i64::from(self.column_data(sampler.as_ref(), r, s)[1])
+                    {
+                        surface = Some((h, index));
+                    }
+                }
+                if let Some((y, index)) = surface {
+                    let material = &self.materials.entries[index];
                     out.push([
                         u,
                         y,
@@ -758,6 +776,9 @@ impl Play {
         out
     }
 }
+
+#[cfg(test)]
+mod skyline_tests;
 
 #[test]
 fn authorized_surface() {

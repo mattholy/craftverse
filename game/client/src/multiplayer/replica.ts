@@ -60,6 +60,7 @@ export class Replica {
   kiln = shallowRef(0)
   private scope = ''
   private since = -1
+  private lastPatchTick = -1
   bulk(data: string) {
     const packet = JSON.parse(data)
     const { scope, base, revision, tick, edits } = packet
@@ -68,7 +69,11 @@ export class Replica {
     if (
       !this.scope ||
       scope !== this.scope ||
+      !Number.isSafeInteger(tick) ||
+      !Number.isSafeInteger(revision) ||
+      !Number.isSafeInteger(base) ||
       tick < this.since ||
+      tick < this.lastPatchTick ||
       revision <= this.revision ||
       (base && base !== this.revision) ||
       (block != null && !contentName(block, 'item')) ||
@@ -100,7 +105,24 @@ export class Replica {
       }
       this.checksum.value = expected
     }
-    if (Array.isArray(far) && far.length <= 289) this.far.value = far
+    // A missed delta can contain a skyline invalidation. Never retain that
+    // snapshot across a discontinuous baseline or let it displace near tiles.
+    if (base === 0 && revision !== this.revision + 1) this.far.value = []
+    if (far != null) {
+      const valid =
+        Array.isArray(far) &&
+        far.length <= 289 &&
+        far.every(
+          (t) =>
+            Array.isArray(t) &&
+            t.length === 4 &&
+            t.every(Number.isSafeInteger) &&
+            t[3] >= 0 &&
+            t[3] <= 0xffffff,
+        )
+      this.far.value = valid ? far : []
+    }
+    this.lastPatchTick = tick
     this.mobs.value = mobs ?? []
     this.devices.value = devices ?? []
     this.weather.value = weather
@@ -168,6 +190,12 @@ export class Replica {
       this.scope = p.scope
       this.since = this.pose.value ? p.tick : 0
       this.revision = 0
+      this.lastPatchTick = -1
+      this.kiln.value = 0
+      this.bag.value = []
+      this.travel.value = []
+      this.block = ''
+      this.creative = false
       this.checksum.value = undefined
       this.far.value = []
       this.mobs.value = []

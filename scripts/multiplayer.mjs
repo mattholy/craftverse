@@ -1,6 +1,7 @@
 import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
 import { coastOrders, rejectedOrders } from './guest-orders.mjs'
 import { isolated, roomTravel, separate } from './guest-travel.mjs'
+import { skyline } from './guest-skyline.mjs'
 import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
@@ -208,6 +209,7 @@ try {
     await expect(view.locator('.network')).toHaveAttribute('data-loss', /^[1-9]/, {
       timeout: 10000,
     })
+    await expect(view).toHaveAttribute('data-far', /^[1-9]/)
     const before = await view.getAttribute('data-eye')
     await canvas.focus()
     await form.page().keyboard.down('KeyD')
@@ -327,6 +329,7 @@ try {
   await check(coast, /双向连通/)
   await joinServer(form)
   const coastSums = await coastOrders(form, dig)
+  await skyline(form, origin, coast)
   await walk(form)
   await form.getByRole('button', { name: '离开服务器' }).click()
   await expect(peers).toHaveCount(0)
@@ -482,6 +485,7 @@ try {
   }
   await coastRoom(page)
   expect(await coastOrders(guest, dig)).toEqual(coastSums)
+  await skyline(guest, origin, invitation, admit)
   await expect(roomPose).toHaveAttribute('data-last', '2')
   await page.locator('.share').click()
   await expect(roomPose).toHaveCount(0)
