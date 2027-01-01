@@ -17,6 +17,7 @@ pub(super) struct WorldDrop {
     pub height: i32,
     pub age: u16,
     velocity: i32,
+    remainder: i32,
 }
 
 impl WorldDrop {
@@ -26,7 +27,14 @@ impl WorldDrop {
             stack,
             height: INSET,
             velocity: 0,
+            remainder: 0,
             age: 0,
+        }
+    }
+    fn motion(&self) -> Velocity {
+        Velocity {
+            raw: [0, self.velocity, 0],
+            remainder: [0, self.remainder, 0],
         }
     }
     fn body(&self) -> Aabb {
@@ -93,7 +101,7 @@ impl Play {
                     self.valid_at(id, drop.at)
                         && self.rules.catalog.valid(&drop.stack)
                         && (0..UNIT).contains(&drop.height)
-                        && (-640..=0).contains(&drop.velocity)
+                        && drop.motion().valid()
                         && drop.age < LIFETIME
                 })
         })
@@ -123,6 +131,7 @@ impl Play {
 
     // Run once per simulated dimension, even with several participants.
     pub(super) fn advance_drops(&mut self) -> bool {
+        let terrain = self.is_terrain().then_some(&self.generator);
         let Some(drops) = self.sim.drops.get_mut(&self.instance) else {
             return false;
         };
@@ -140,13 +149,23 @@ impl Play {
             if drop.age >= LIFETIME {
                 return false;
             }
-            let speed = (drop.velocity - 5).max(-640);
-            if let Ok(next) = space.move_body(drop.body(), [0, speed, 0], 0) {
+            let medium = self.materials.environment(
+                &self.world,
+                terrain,
+                Block(drop.at),
+                &self.game.physics,
+            );
+            let speed = drop
+                .motion()
+                .advance(medium.forces(&self.game.physics, false), [0.; 3]);
+            if let Ok(next) = space.move_body(drop.body(), speed.delta(), 0) {
                 let (block, offset) = next.body.origin();
                 if self.bounds.contains(block) {
                     drop.at = block.0;
                     drop.height = offset[1];
-                    drop.velocity = if next.grounded { 0 } else { speed };
+                    let after = speed.after_motion(next.moved, next.grounded);
+                    drop.velocity = after.raw[1];
+                    drop.remainder = after.remainder[1];
                 }
             }
             true
@@ -217,6 +236,7 @@ mod tests {
                 .unwrap(),
             height: INSET,
             velocity: 0,
+            remainder: 0,
             age,
         };
         p.sim.drops.insert(p.instance.clone(), vec![drop]);
@@ -313,7 +333,8 @@ mod tests {
             ("age", json!(LIFETIME)),
             ("height", json!(UNIT)),
             ("at", json!([0, i64::MAX, 0])),
-            ("velocity", json!(1)),
+            ("velocity", json!(Velocity::LIMIT + 1)),
+            ("remainder", json!(i32::MAX)),
             (
                 "stack",
                 json!({"item":"craftverse:item:oak_log","count":65}),
@@ -377,5 +398,41 @@ mod tests {
             }
         }
         assert_eq!(received, 1);
+    }
+}
+
+#[cfg(test)]
+mod buoyancy_tests {
+    use super::*;
+
+    #[test]
+    fn floating_stack_survives_reload_and_stays_at_surface() {
+        for id in ["craftverse:block:water", "craftverse:block:lava"] {
+            let mut p = Play::new(42, true);
+            let [x, y, z] = p.spawn_point.0;
+            let bottom = Block([x, y + 5, z]);
+            let v = p.voxel(p.materials.initial[id]);
+            let commit = p
+                .world
+                .edit((5..9).map(|h| (Block([x, y + h, z]), Some(v))))
+                .unwrap();
+            p.record_commit(commit);
+            let stack =
+                serde_json::from_str(r#"{"item":"craftverse:item:oak_log","count":1}"#).unwrap();
+            p.sim
+                .drops
+                .insert(p.instance.clone(), vec![WorldDrop::new(bottom, stack)]);
+            flow::tests::tick(&mut p, 60);
+            let d = &p.sim.drops[&p.instance][0];
+            assert!(d.velocity > 0 && (d.at[1] > bottom.0[1] || d.height > INSET));
+            let mut q = flow::tests::reload(&mut p, Play::new(42, true));
+            flow::tests::tick(&mut p, 20);
+            flow::tests::tick(&mut q, 20);
+            assert_eq!(p.region("simulation"), q.region("simulation"));
+            flow::tests::tick(&mut q, 1100);
+            let d = &q.sim.drops[&q.instance][0];
+            let surface = (d.at[1] - y - 9) as i32 * UNIT + d.height;
+            assert!(surface.abs() < UNIT / 8, "{id}: {surface}");
+        }
     }
 }

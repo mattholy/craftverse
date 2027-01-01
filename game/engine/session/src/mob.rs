@@ -35,7 +35,87 @@ pub(super) struct Mob {
     stock: u8,
     serial: u64,
     pub at: [i64; 3],
+    motion: Locomotion,
     pub(super) hp: u16,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Locomotion {
+    // Horizontal offsets from the cell center, vertical from the floor.
+    offset: [i32; 3],
+    velocity: Velocity,
+    target: Option<[i64; 2]>,
+}
+
+impl Mob {
+    fn valid_motion(&self) -> bool {
+        let [x, y, z] = self.motion.offset;
+        let half = UNIT / 2;
+        (-half..half).contains(&x)
+            && (-half..half).contains(&z)
+            && (0..UNIT).contains(&y)
+            && self.motion.velocity.valid()
+            && self
+                .motion
+                .target
+                .is_none_or(|[a, b]| a.abs_diff(self.at[0]) <= 1 && b.abs_diff(self.at[2]) <= 1)
+    }
+    pub(super) fn position(&self) -> [f64; 3] {
+        std::array::from_fn(|i| {
+            self.at[i] as f64 + f64::from(self.motion.offset[i]) / f64::from(UNIT)
+        })
+    }
+    fn body(&self) -> Aabb {
+        let [x, y, z] = self.motion.offset;
+        Aabb::new(Block(self.at), [160 + x, y, 160 + z], [704, 960, 704]).unwrap()
+    }
+    fn advance(
+        &mut self,
+        space: &Space<'_>,
+        physics: &dynamics::Physics,
+        medium: dynamics::Environment,
+    ) {
+        let [x, _, z] = self.at;
+        let [dx, _, dz] = self.motion.offset;
+        let mut v = [0., self.motion.velocity.speed()[1], 0.];
+        if let Some([a, b]) = self.motion.target {
+            let speed = 5. * medium.movement;
+            for (i, distance) in [
+                (0, (a - x) as i32 * UNIT - dx),
+                (2, (b - z) as i32 * UNIT - dz),
+            ] {
+                v[i] = (f64::from(distance) * 60. / f64::from(UNIT)).clamp(-speed, speed);
+            }
+        }
+        let velocity = self
+            .motion
+            .velocity
+            .with_speed(v)
+            .advance(medium.forces(physics, true), [0.; 3]);
+        let delta = velocity.delta();
+        let Ok(next) = space.move_body(self.body(), delta, UNIT) else {
+            return;
+        };
+        let (cell, off) = next.body.origin();
+        self.at = cell.0;
+        self.motion.offset = off;
+        for i in [0, 2] {
+            let center = off[i] + 352;
+            self.at[i] += i64::from(center / UNIT);
+            self.motion.offset[i] = center % UNIT - UNIT / 2;
+        }
+        self.motion.velocity = velocity.after_motion(next.moved, next.grounded);
+        if (delta[0] == 0 && delta[2] == 0)
+            || next.moved[0] != delta[0]
+            || next.moved[2] != delta[2]
+            || (self.motion.offset[0] == 0
+                && self.motion.offset[2] == 0
+                && self.motion.target == Some([self.at[0], self.at[2]]))
+        {
+            self.motion.target = None;
+        }
+    }
 }
 
 pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
@@ -112,11 +192,12 @@ impl Play {
                 self.game.combat.is_some()
                     && self.valid_at(id, s.pos.map(|v| v.div_euclid(1024)))
                     && (1..=64).contains(&s.life)
-                    && s.step.iter().all(|n| n.unsigned_abs() <= 256)
+                    && s.velocity.valid()
             })
             && t.mobs.len() <= 64
             && t.mobs.iter().all(|m| {
                 self.valid_at(id, m.at)
+                    && m.valid_motion()
                     && seen.insert(m.serial)
                     && (1..=t.serial).contains(&m.serial)
                     && self.game.fauna.iter().flatten().any(|k| {
@@ -130,16 +211,40 @@ impl Play {
                     })
             })
     }
+    pub(super) fn move_mobs(&mut self) {
+        let terrain = self.is_terrain().then_some(&self.generator);
+        let space = Space {
+            world: &self.world,
+            shapes: &self.shapes,
+        };
+        for m in &mut self.sim.cycles.get_mut(&self.instance).unwrap().mobs {
+            if self.loaded.contains(&Block(m.at).into()) {
+                let medium = self.materials.environment(
+                    &self.world,
+                    terrain,
+                    Block(m.at),
+                    &self.game.physics,
+                );
+                m.advance(&space, &self.game.physics, medium);
+            }
+        }
+    }
     pub(super) fn think(&mut self) {
         use craftverse_engine::navigation::{Navigator, Step};
         let t = &self.sim.cycles[&self.instance];
         let player = self.actor.body.origin().0.0;
         let mut occupied: BTreeSet<_> = t.mobs.iter().map(|m| m.at).collect();
+        for m in &t.mobs {
+            if let Some([a, b]) = m.motion.target {
+                occupied.insert([a, m.at[1], b]);
+            }
+        }
         let mut harm = 0_u16;
         let mut moves = vec![];
         for (index, m) in t.mobs.iter().enumerate() {
             let k = self.kind(&m.kind);
             if m.owner.is_some()
+                || m.motion.target.is_some()
                 || !t.tick.is_multiple_of(k.stride)
                 || !self.loaded.contains(&Block(m.at).into())
             {
@@ -163,9 +268,7 @@ impl Play {
                     goal
                 }
             };
-            let Ok(body) = Aabb::new(Block(m.at), [160, 0, 160], [704, 960, 704]) else {
-                continue;
-            };
+            let body = m.body();
             if let Ok(plan) = Navigator::new(Block(goal), UNIT).next(&self.space(), body, 48)
                 && let Step::Move(next) = plan.step
             {
@@ -178,7 +281,7 @@ impl Play {
         self.hurt(harm);
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
         for (i, dest) in moves {
-            t.mobs[i].at = dest;
+            t.mobs[i].motion.target = Some([dest[0], dest[2]]);
         }
     }
     pub(super) fn populate(&mut self) {
@@ -219,6 +322,7 @@ impl Play {
                     let t = self.sim.cycles.get_mut(&self.instance).unwrap();
                     t.serial += 1;
                     t.mobs.push(Mob {
+                        motion: Locomotion::default(),
                         kind: k.id.clone(),
                         serial: t.serial,
                         owner: None,
@@ -254,6 +358,7 @@ mod tests {
         let k = &mut p.game.fauna.as_mut().unwrap()[0];
         let t = p.sim.cycles.entry(p.instance.clone()).or_default();
         t.mobs.push(Mob {
+            motion: Locomotion::default(),
             at: [x + 2, y, z],
             serial: 1,
             owner: None,
@@ -263,13 +368,22 @@ mod tests {
             hp: k.hp,
         });
         p.think();
+        for _ in 0..14 {
+            p.move_mobs();
+        }
         assert_eq!(p.sim.cycles[&p.instance].mobs[0].at[0], x + 3);
         p.think();
+        for _ in 0..14 {
+            p.move_mobs();
+        }
         assert_eq!(p.sim.cycles[&p.instance].mobs[0].at[0], x + 3);
         let k = &mut p.game.fauna.as_mut().unwrap()[0];
         k.mind = Mind::Chase;
         k.sense = 6;
         p.think();
+        for _ in 0..14 {
+            p.move_mobs();
+        }
         assert_eq!(p.sim.cycles[&p.instance].mobs[0].at[0], x + 2);
     }
     #[test]
@@ -359,7 +473,7 @@ impl Play {
                     return None;
                 }
                 let delta: [f64; 3] =
-                    std::array::from_fn(|j| m.at[j] as f64 + 0.5 - f64::from(eye[j]));
+                    std::array::from_fn(|j| m.position()[j] + 0.5 - f64::from(eye[j]));
                 let along = delta.iter().zip(d).map(|(x, v)| x * v).sum::<f64>();
                 let off = delta.iter().map(|x| x * x).sum::<f64>() - along * along;
                 (along > 0.
@@ -433,6 +547,7 @@ impl Play {
                         && !t.mobs.iter().any(|v| v.at == b)
                 })?;
                 child = Some(Mob {
+                    motion: Locomotion::default(),
                     at,
                     owner: Some(owner.clone()),
                     serial: t.serial.checked_add(1)?,
@@ -486,6 +601,7 @@ mod care_tests {
         let t = p.sim.cycles.entry(p.instance.clone()).or_default();
         t.serial = 1;
         t.mobs.push(Mob {
+            motion: Locomotion::default(),
             at: [x + 2, y, z],
             serial: 1,
             kind: k.id.clone(),
@@ -610,7 +726,7 @@ pub(super) struct Combat {
 #[serde(deny_unknown_fields)]
 pub(super) struct Shot {
     pub pos: [i64; 3],
-    step: [i64; 3],
+    velocity: Velocity,
     life: u8,
 }
 impl Play {
@@ -645,7 +761,8 @@ impl Play {
         let index = t.mobs.iter().position(|m| m.serial == serial)?;
         let at = t.mobs[index].at;
         let eye = self.eye();
-        let distance = at
+        let distance = t.mobs[index]
+            .position()
             .iter()
             .zip(eye)
             .map(|(a, b)| (*a as f32 + 0.5 - b).powi(2))
@@ -675,10 +792,10 @@ impl Play {
             let bag = self.perform_cost(a.slot, &c.ammo, None)?;
             let eye = self.eye();
             let pos = std::array::from_fn(|j| (eye[j] * 1024.) as i64);
-            let step = direction(a.yaw, a.pitch).map(|n| (n * 256.).round() as i64);
+            let velocity = Velocity::from_speed(direction(a.yaw, a.pitch).map(|n| n * 30.));
             self.sim.cycles.get_mut(&self.instance)?.shot = Some(Shot {
                 pos,
-                step,
+                velocity,
                 life: 64,
             });
             self.items.backpack = bag;
@@ -687,18 +804,32 @@ impl Play {
         Some(())
     }
     pub(super) fn projectile(&mut self) {
-        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
-        let Some(mut shot) = t.shot.take() else {
+        let Some(mut shot) = self.sim.cycles.get_mut(&self.instance).unwrap().shot.take() else {
             return;
         };
-        for _ in 0..2 {
-            shot.pos = std::array::from_fn(|j| shot.pos[j] + shot.step[j]);
-            shot.life -= 1;
-            let at = shot.pos.map(|v| v.div_euclid(1024));
-            if self.world.get(Block(at)) != Ok(None) {
+        let scale = i64::from(UNIT);
+        let at = Block(shot.pos.map(|v| v.div_euclid(scale)));
+        let forces = self.environment(at).forces(&self.game.physics, false);
+        let velocity = shot.velocity.advance(forces, [0.; 3]);
+        let delta = velocity.delta();
+        let mut body = Aabb::new(at, shot.pos.map(|v| v.rem_euclid(scale) as i32), [1; 3]).unwrap();
+        let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        let space = Space {
+            world: &self.world,
+            shapes: &self.shapes,
+        };
+        for half in 0..2 {
+            let step = delta.map(|v| if half == 0 { v / 2 } else { v - v / 2 });
+            let Ok(next) = space.move_body(body, step, 0) else {
+                return;
+            };
+            if next.moved != step {
                 return;
             }
-            if let Some(i) = t.mobs.iter().position(|v| v.at == at) {
+            body = next.body;
+            shot.pos = std::array::from_fn(|j| shot.pos[j] + i64::from(step[j]));
+            shot.life -= 1;
+            if let Some(i) = t.mobs.iter().position(|v| v.body().intersects(body)) {
                 let _ = self.damage_mob(i, self.game.combat.as_ref().unwrap().shot);
                 return;
             }
@@ -706,6 +837,7 @@ impl Play {
                 return;
             }
         }
+        shot.velocity = velocity.after_motion(delta, false);
         t.shot = Some(shot);
     }
 }
@@ -779,6 +911,7 @@ impl Play {
         }
         let bag = self.perform_cost(a.slot, &k.trial.as_ref()?.cost, None)?;
         let mob = Mob {
+            motion: Locomotion::default(),
             kind: k.id.clone(),
             hp: k.hp,
             serial: t.serial.checked_add(1)?,
@@ -884,5 +1017,68 @@ mod trial_tests {
             assert!(q.inventory_action(r#"{"pickup":0}"#));
             assert!(!q.inventory_action(r#"{"pickup":0}"#));
         }
+    }
+}
+
+#[cfg(test)]
+mod buoyancy_tests {
+    use super::*;
+    use flow::tests::{reload, tick};
+
+    #[test]
+    fn fauna_fall_when_unsupported_and_float_as_living_bodies() {
+        for (id, sign) in [
+            (None, -1.),
+            (Some("craftverse:block:water"), -1.),
+            (Some("craftverse:block:lava"), 1.),
+        ] {
+            let mut p = Play::new(42, true);
+            care_tests::arrange(&mut p);
+            let [x, y, z] = p.spawn_point.0;
+            let v = id.map(|name| p.voxel(p.materials.initial[name]));
+            let commit = p
+                .world
+                .edit((4..=14).map(|h| (Block([x, y + h, z]), v)))
+                .unwrap();
+            p.record_commit(commit);
+            let mob = &mut p.sim.cycles.get_mut(&p.instance).unwrap().mobs[0];
+            mob.at = [x, y + 10, z];
+            mob.owner = Some("player/local".to_string());
+            tick(&mut p, 45);
+            let position = |p: &Play| p.sim.cycles[&p.instance].mobs[0].position()[1];
+            let moved = (position(&p) - (y + 10) as f64) * sign;
+            if id.is_some() {
+                assert!((0.04..0.2).contains(&moved));
+            } else {
+                assert!(moved > 2.);
+            }
+            let mut q = reload(&mut p, Play::new(42, true));
+            tick(&mut p, 12);
+            tick(&mut q, 12);
+            assert_eq!(position(&p), position(&q));
+        }
+    }
+
+    #[test]
+    fn underwater_projectile_slows_and_rises_instead_of_hitting_liquid() {
+        let mut p = flow::tests::other();
+        care_tests::arrange(&mut p);
+        let [x, y, z] = p.spawn_point.0;
+        let water = p.voxel(p.materials.liquid);
+        let commit = p
+            .world
+            .edit((0..4).map(|dx| (Block([x + dx, y + 1, z]), Some(water))))
+            .unwrap();
+        p.record_commit(commit);
+        assert_eq!(
+            p.command(p.epoch(), r#"{"verb":"shoot","slot":2,"yaw":0,"pitch":0}"#),
+            "ok"
+        );
+        let position = |p: &Play| p.sim.cycles[&p.instance].shot.as_ref().unwrap().pos;
+        let start = position(&p);
+        tick(&mut p, 24);
+        let end = position(&p);
+        assert!((UNIT as i64..3 * i64::from(UNIT)).contains(&(end[0] - start[0])));
+        assert!(end[1] > start[1]);
     }
 }

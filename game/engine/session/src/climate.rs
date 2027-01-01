@@ -81,6 +81,7 @@ impl Play {
         self.sim.dirty = true;
         self.propagate();
         self.transport();
+        self.move_mobs();
         self.projectile();
         self.think();
         self.populate();

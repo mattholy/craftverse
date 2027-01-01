@@ -57,6 +57,8 @@ pub(super) struct BodySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Game {
+    #[serde(default)]
+    pub physics: dynamics::Physics,
     pub policies: Option<Vec<modes::Policy>>,
     pub circuit: Option<signal::Circuit>,
     pub combat: Option<mob::Combat>,
@@ -215,6 +217,7 @@ impl Game {
                 .fire
                 .as_ref()
                 .is_none_or(|f| self.climate.is_some() && f.valid()))
+            && self.physics.valid()
             && (modes::valid(self))
             && (1..=512).contains(&a.half)
             && (2..=4096).contains(&a.height)

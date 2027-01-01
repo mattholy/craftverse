@@ -74,7 +74,7 @@ impl Play {
         self.end_trials();
         self.actor.body = body;
         self.actor.eye_height = self.game.actor.eye;
-        self.vertical = 0;
+        self.velocity = Velocity::default();
         self.grounded = true;
         self.flying = false;
         self.rebuild();

@@ -6,6 +6,7 @@
     "color": [119, 148, 73],
     "queue": "cutout",
     "collision": "empty",
+    "movePercent": 40,
     "initial": {},
     "states": [
       {

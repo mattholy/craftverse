@@ -818,7 +818,7 @@ impl Play {
                 if !self.loaded.contains(&ChunkPos::from(Block(m.at))) {
                     continue;
                 }
-                let [x, y, z] = m.at.map(|i| i as f32);
+                let [x, y, z] = m.position().map(|i| i as f32);
                 let kind = self.kind(&m.kind);
                 let tint = kind.phase(m).map_or(kind.color, |v| v.tint);
                 prism(

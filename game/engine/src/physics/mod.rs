@@ -18,6 +18,8 @@ pub enum Error {
     World(WorldError),
 }
 
+mod forces;
+pub use forces::{Forces, Velocity};
 mod model;
 pub use model::{Part, Parts, Shape, Shapes};
 

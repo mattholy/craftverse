@@ -6,6 +6,7 @@
     "color": [57, 127, 174],
     "queue": "translucent",
     "collision": "empty",
+    "medium": { "dragMilli": 2000, "living": 970, "object": 1200 },
     "initial": {},
     "states": [{ "properties": {}, "brightness": 0 }]
   }

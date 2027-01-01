@@ -246,7 +246,7 @@ impl Play {
         self.actor.eye_height = self.game.actor.eye;
         self.flying = flight;
         self.grounded = !flight;
-        self.vertical = 0;
+        self.velocity = Velocity::default();
         self.rebuild();
         Some(())
     }

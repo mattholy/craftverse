@@ -123,9 +123,37 @@ enum Collision {
     Empty,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Medium {
+    pub drag_milli: u16,
+    pub living: u16,
+    pub object: u16,
+}
+
+fn medium<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Medium>, D::Error> {
+    let Object(m) = Object::<Medium>::deserialize(d)?;
+    if !(1..=10000).contains(&m.drag_milli) || m.living > 2000 || m.object > 2000 {
+        return Err(de::Error::custom("invalid medium"));
+    }
+    Ok(Some(m))
+}
+
+fn movement<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
+    let percent = u8::deserialize(d)?;
+    if !(1..=100).contains(&percent) {
+        return Err(de::Error::custom("invalid movement percentage"));
+    }
+    Ok(Some(percent))
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Definition {
+    #[serde(default, deserialize_with = "medium")]
+    medium: Option<Medium>,
+    #[serde(default, rename = "movePercent", deserialize_with = "movement")]
+    move_percent: Option<u8>,
     #[serde(deserialize_with = "token")]
     model: Model,
     #[serde(default, deserialize_with = "elements")]
@@ -172,6 +200,8 @@ pub struct BlockDefinition {
     pub color: [u8; 3],
     pub queue: MaterialQueue,
     pub collision: Shape,
+    pub medium: Option<Medium>,
+    pub move_percent: Option<u8>,
     pub initial: Properties,
     states: BTreeMap<Properties, Brightness>,
 }
@@ -186,6 +216,11 @@ impl TryFrom<Definition> for BlockDefinition {
     type Error = &'static str;
 
     fn try_from(raw: Definition) -> Result<Self, Self::Error> {
+        if matches!(raw.collision, Collision::Full)
+            && (raw.medium.is_some() || raw.move_percent.is_some())
+        {
+            return Err("movement modifiers require empty collision");
+        }
         let states = raw.states;
         if states
             .keys()
@@ -227,6 +262,8 @@ impl TryFrom<Definition> for BlockDefinition {
             model: raw.model,
             color: raw.color,
             queue: raw.queue,
+            medium: raw.medium,
+            move_percent: raw.move_percent,
             collision: match raw.collision {
                 Collision::Full => Shape::Full,
                 Collision::Empty => Shape::Empty,

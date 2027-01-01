@@ -239,7 +239,9 @@ impl Registry {
 }
 
 mod definition;
-pub use definition::{BlockDefinition, MaterialQueue, Model, Properties, ResolvedBlock, StateRef};
+pub use definition::{
+    BlockDefinition, MaterialQueue, Medium, Model, Properties, ResolvedBlock, StateRef,
+};
 
 mod palette;
 pub use palette::{Palette, PaletteError, RuntimeId, Slot};

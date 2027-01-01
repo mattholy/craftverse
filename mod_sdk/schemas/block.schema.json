@@ -10,6 +10,10 @@
     "definition": {
       "type": "object",
       "additionalProperties": false,
+      "dependentSchemas": {
+        "medium": { "properties": { "collision": { "const": "empty" } } },
+        "movePercent": { "properties": { "collision": { "const": "empty" } } }
+      },
       "required": ["model", "color", "queue", "collision", "initial", "states"],
       "if": { "properties": { "model": { "const": "elements" } } },
       "then": { "required": ["elements"] },
@@ -20,6 +24,15 @@
         "color": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 0, "maximum": 255 } },
         "queue": { "enum": ["opaque", "cutout", "translucent"] },
         "collision": { "enum": ["full", "empty"] },
+        "movePercent": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "medium": {
+          "type": "object", "additionalProperties": false, "required": ["dragMilli", "living", "object"],
+          "properties": {
+            "dragMilli": { "type": "integer", "minimum": 1, "maximum": 10000 },
+            "living": { "type": "integer", "minimum": 0, "maximum": 2000 },
+            "object": { "type": "integer", "minimum": 0, "maximum": 2000 }
+          }
+        },
         "initial": { "$ref": "#/$defs/properties" },
         "states": { "type": "array", "minItems": 1, "maxItems": 256, "uniqueItems": true, "items": { "$ref": "#/$defs/state" } }
       }

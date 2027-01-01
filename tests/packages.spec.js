@@ -556,21 +556,26 @@ test.describe('offline shoal', () => {
       const cooldown = h.act('strike', 0, -2)
       h.step(24)
       const guard = h.sim.mobs[0]
-      const strikes = []
-      for (const z of [-2, -1, -1]) {
-        strikes.push(h.act('strike', 0, z))
-        h.step(24)
-      }
+      const strikes = [h.act('strike', 0, -2)]
+      h.step(24)
+      // One tick into the stride, the guard has not reached the next cell yet.
+      const premature = h.act('strike', 0, -1)
+      h.reopen()
+      strikes.push(h.act('strike', 0, -2))
+      h.step(24)
+      strikes.push(h.act('strike', 0, -1))
+      h.step(24)
       h.reopen()
       const retry = h.act('trial', 0, -2, 2, -0.01)
       const drops = h.inventory.items.workshop.ground.map((d) => d.stack)
-      return { trial, shot, cooldown, guard, strikes, won: h.sim.won, retry, drops }
+      return { trial, shot, cooldown, guard, premature, strikes, won: h.sim.won, retry, drops }
     })
     expect(result).toMatchObject({
       trial: 'ok',
       shot: 'ok',
       cooldown: 'rejected',
       guard: { kind: 'shoal:entity:reef_guard', hp: 8 },
+      premature: 'rejected',
       strikes: ['ok', 'ok', 'ok'],
       won: true,
       retry: 'rejected',

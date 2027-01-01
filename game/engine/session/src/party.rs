@@ -16,7 +16,7 @@ pub(super) struct Member {
     participant: Option<String>,
     flying: bool,
     grounded: bool,
-    vertical: i32,
+    velocity: Velocity,
     pub(super) yaw: f32,
     pitch: f32,
     receipts: Receipts,
@@ -43,7 +43,7 @@ impl Member {
             participant,
             flying,
             grounded,
-            vertical
+            velocity
         );
         let target = p.journey.active.as_ref().unwrap_or(&p.start_id);
         if *target != p.instance {
@@ -152,7 +152,7 @@ impl Play {
                 mode: Default::default(),
                 flying: false,
                 grounded: true,
-                vertical: 0,
+                velocity: Velocity::default(),
                 yaw: 0.,
                 pitch: -0.48,
                 receipts: Default::default(),
@@ -447,20 +447,22 @@ impl Play {
                     let hidden = self.mask.contains(&material.state.id) && aim != Some(Block(pos));
                     view.tiles
                         .insert(pos, if hidden { 0x777777 } else { material.rgb });
+                    if self.shapes.shape(v) != craftverse_engine::physics::Shape::Empty || hidden {
+                        continue;
+                    }
                 }
-                Ok(None) => {
-                    view.cells[i] = Cell::Air;
-                    queue.extend([
-                        [a - 1, b, c],
-                        [a + 1, b, c],
-                        [a, b - 1, c],
-                        [a, b + 1, c],
-                        [a, b, c - 1],
-                        [a, b, c + 1],
-                    ])
-                }
-                Err(_) => {}
+                Ok(None) => {}
+                Err(_) => continue,
             }
+            view.cells[i] = Cell::Air;
+            queue.extend([
+                [a - 1, b, c],
+                [a + 1, b, c],
+                [a, b - 1, c],
+                [a, b + 1, c],
+                [a, b, c - 1],
+                [a, b, c + 1],
+            ])
         }
         view
     }
@@ -514,7 +516,7 @@ impl Play {
                 .map(|m| {
                     let kind = p.kind(&m.kind);
                     let tint = kind.phase(m).map_or(kind.color, |v| v.tint);
-                    json!([m.at, tint, m.hp])
+                    json!([m.position(), tint, m.hp])
                 })
                 .collect();
             let devices: Vec<_> = cycle

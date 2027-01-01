@@ -41,7 +41,7 @@ fn climb(seed: u64) {
         }
         // Use a jump placement at the crest of a blocked jump. Mining
         // straight into a cliff otherwise leaves the walker in a tunnel.
-        if stuck >= 15 && (0..=5).contains(&p.vertical) && !p.grounded {
+        if stuck >= 15 && (0..=5).contains(&p.velocity.delta()[1]) && !p.grounded {
             let [a, b, c] = now.0.0;
             let down = -PI / 2.;
             if g.column(a - 1, c).height >= b

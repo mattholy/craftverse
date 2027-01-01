@@ -23,6 +23,10 @@ struct Body {
     flying: bool,
     grounded: bool,
     vertical: i32,
+    #[serde(default)]
+    horizontal: [i32; 2],
+    #[serde(default)]
+    remainder: [i32; 3],
 }
 
 use craftverse_engine::registry::StateRef;
@@ -50,6 +54,8 @@ impl Play {
             if body.mode != modes::Mode::Spectator && body.flying {
                 body.flying = false;
                 body.vertical = 0;
+                body.horizontal = [0; 2];
+                body.remainder = [0; 3];
             }
         } else {
             w.paused_life = w.life.take();
@@ -146,7 +152,9 @@ impl Play {
             crawling: self.current_posture() == Posture::Crawl,
             flying: self.flying,
             grounded: self.grounded,
-            vertical: self.vertical,
+            vertical: self.velocity.raw[1],
+            remainder: self.velocity.remainder,
+            horizontal: [self.velocity.raw[0], self.velocity.raw[2]],
         })
         .unwrap()
     }
@@ -231,11 +239,16 @@ impl Play {
         let Ok(player) = serde_json::from_str::<Body>(data) else {
             return false;
         };
+        let [x, z] = player.horizontal;
+        let velocity = Velocity {
+            raw: [x, player.vertical, z],
+            remainder: player.remainder,
+        };
         if !self.supports(player.mode)
             || !player.atlas.valid(self)
             || !valid(player.base)
             || player.offset.iter().any(|&n| !(0..UNIT).contains(&n))
-            || !(-640..=160).contains(&player.vertical)
+            || !velocity.valid()
             || (player.flying && !self.creative && player.mode != modes::Mode::Spectator)
         {
             return false;
@@ -283,7 +296,7 @@ impl Play {
 
         self.flying = player.flying;
         self.grounded = player.grounded;
-        self.vertical = player.vertical;
+        self.velocity = velocity;
         self.rebuild();
         true
     }

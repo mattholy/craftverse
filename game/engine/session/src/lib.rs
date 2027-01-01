@@ -1,7 +1,7 @@
 //! Local session host. Collision and rendering read the same voxel snapshot.
 use craftverse_engine::{
     coords::{Block, SIDE, Section},
-    physics::{Aabb, Action, Actor, Hit, Shapes, Space, UNIT},
+    physics::{Aabb, Action, Actor, Hit, Shapes, Space, UNIT, Velocity},
     registry::{BlockState, Facing, Registry, StableId},
     terrain::{Generator, Material},
     world::{ChunkPos, SectionData, Voxel, World},
@@ -21,6 +21,7 @@ mod climate;
 mod config;
 mod crop;
 mod drops;
+mod dynamics;
 mod ecology;
 mod fire;
 mod flow;
@@ -109,7 +110,7 @@ pub struct Play {
     creative: bool,
     flying: bool,
     grounded: bool,
-    vertical: i32,
+    velocity: Velocity,
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
@@ -428,7 +429,7 @@ impl Play {
             creative,
             flying: false,
             grounded: true,
-            vertical: 0,
+            velocity: Velocity::default(),
         };
         host.stream();
         host.explore();
@@ -609,10 +610,8 @@ impl Play {
 
     /// Held jump/ascend, crouch/descend, flight toggle edge, sprint and crawl, respectively.
     pub fn step_input(&mut self, yaw: f32, right: f32, forward: f32, input: u8) -> bool {
-        let rise = input & RISE != 0;
         let descend = input & LOWER != 0;
         let toggle = input & FLIGHT != 0;
-        let sprint = input & SPRINT != 0;
         if input & !(RISE | LOWER | FLIGHT | SPRINT | CRAWL) != 0
             || self.dead()
             || self.epoch == 0
@@ -627,7 +626,7 @@ impl Play {
         self.input.advance();
         self.input.secondary = descend;
         let simulated = !self.remote && !observing && self.advance_simulation();
-        let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
+        let previous = (self.actor.body, self.velocity, self.grounded, self.flying);
         if observing {
             self.flying = true;
         } else if toggle
@@ -635,9 +634,10 @@ impl Play {
             && (self.flying || self.posture(Posture::Stand) != Posture::Crawl)
         {
             self.flying = !self.flying;
-            self.vertical = 0;
+            self.velocity = Velocity::default();
         }
-        let wet = self.submerged(0);
+        let medium = self.at_height(0);
+        let wet = medium.liquid.is_some();
         let posture = self.posture(if self.flying || wet {
             Posture::Stand
         } else if input & CRAWL != 0 {
@@ -647,36 +647,14 @@ impl Play {
         } else {
             Posture::Stand
         });
-        self.vertical = if self.flying {
-            (rise as i32 - descend as i32) * 160
-        } else if wet {
-            if rise { 68 } else { -24 }
-        } else if rise && self.grounded && posture != Posture::Crawl {
-            119
-        } else {
-            (self.vertical - 5).max(-640)
-        };
-        let speed = if self.flying {
-            210.
-        } else if wet {
-            48.
-        } else if posture == Posture::Crawl {
-            f32::from(self.game.actor.crawl_speed())
-        } else if posture == Posture::Crouch {
-            f32::from(self.game.actor.crouch_speed())
-        } else if sprint && !self.exhausted() {
-            f32::from(self.game.actor.sprint_speed.unwrap_or(110))
-        } else {
-            78.
-        };
-        let speed = if self.exhausted() { speed * 0.5 } else { speed };
-        let scale = speed / right.hypot(forward).max(100.);
+        let scale = right.hypot(forward).max(100.);
         let (s, c) = yaw.sin_cos();
-        let delta = [
-            ((forward * c - right * s) * scale).round() as i32,
-            self.vertical,
-            ((forward * s + right * c) * scale).round() as i32,
+        let heading = [
+            (forward / scale) * c - (right / scale) * s,
+            (forward / scale) * s + (right / scale) * c,
         ];
+        let velocity = self.player_velocity(medium, heading, input, posture);
+        let delta = velocity.delta();
         let mut actual = [0; 3];
         if let Ok(next) = self.space().move_body(
             self.actor.body,
@@ -686,12 +664,10 @@ impl Play {
             actual = next.moved;
             self.actor.body = next.body;
             self.grounded = next.grounded;
-            if !observing && self.flying && self.vertical < 0 && next.grounded {
+            if !observing && self.flying && delta[1] < 0 && next.grounded {
                 self.flying = false;
             }
-            if next.moved[1] != self.vertical {
-                self.vertical = 0;
-            }
+            self.velocity = velocity.after_motion(next.moved, next.grounded);
         }
         if observing {
             return previous.0 != self.actor.body;
@@ -707,7 +683,7 @@ impl Play {
             || settled
             || picked_up
             || changed
-            || previous != (self.actor.body, self.vertical, self.grounded, self.flying)
+            || previous != (self.actor.body, self.velocity, self.grounded, self.flying)
     }
 }
 
@@ -966,7 +942,7 @@ mod tests {
             )
             .unwrap();
         p.step(0., 0., 0., true, false, false);
-        assert_eq!(p.vertical, 68);
+        assert!(p.velocity.speed()[1] > 0. && p.eye()[1] > end[1]);
     }
 
     #[test]

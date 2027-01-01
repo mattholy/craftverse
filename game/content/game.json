@@ -5,6 +5,13 @@
   "travel": ["craftverse:world:overworld", "craftverse:world:nether", "craftverse:world:end"],
   "spawn": "land",
   "modes": ["creative", "survival"],
+  "physics": {
+    "gravity": 9.8,
+    "airDrag": 0.008,
+    "passableDrag": 0.3,
+    "jumpSpeed": 5.25,
+    "swimForce": 20
+  },
   "actor": { "half": 307, "height": 1843, "eye": 1659, "reach": 6 },
   "build": [
     "craftverse:item:grass_block",

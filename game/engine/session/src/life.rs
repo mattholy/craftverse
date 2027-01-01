@@ -229,15 +229,7 @@ impl Play {
             && self.actor.body.origin().0.0[1] <= self.bounds.heights().start + 1
     }
     pub(super) fn submerged(&self, height: i32) -> bool {
-        let (block, off) = self.actor.body.origin();
-        let point = Block(std::array::from_fn(|i| {
-            block.0[i]
-                + i64::from((off[i] + if i == 1 { height } else { self.game.actor.half }) / UNIT)
-        }));
-        self.world.get(point).ok().flatten().is_some_and(|v| {
-            v.id.index() as usize == self.materials.liquid
-                || (self.is_terrain() && self.materials.waterlogged(&self.generator, point, v))
-        })
+        self.at_height(height).liquid.is_some()
     }
     pub(super) fn metabolism(&mut self, delta: [i32; 3]) -> bool {
         if self.rules.life.is_none() {

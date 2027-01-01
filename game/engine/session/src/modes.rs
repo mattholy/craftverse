@@ -84,7 +84,7 @@ impl Play {
         }
         self.cancel_input();
         if self.observing() || request.mode == Mode::Spectator {
-            self.vertical = 0;
+            self.velocity = Velocity::default();
             self.flying = request.mode == Mode::Spectator;
         }
         self.mode = request.mode;

@@ -24,6 +24,7 @@ pub(super) struct Entry {
     pub rgb: u32,
     tile: u16,
     pub geometry: Shape,
+    pub environment: dynamics::Environment,
 }
 impl Entry {
     pub fn render(&self) -> u64 {
@@ -132,6 +133,7 @@ impl Materials {
                 })
                 .unwrap_or([r, g, b]);
             entries.push(Entry {
+                environment: game.physics.bind(def, key.id == game.layers.liquid),
                 state: key,
                 voxel,
                 tile: 0,
