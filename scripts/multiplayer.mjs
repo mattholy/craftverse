@@ -327,7 +327,7 @@ try {
   await agree()
   // Install an independent root with a digest absent from both browser builds.
   // Enter it without reusing the old transport, old chat or old order counters.
-  const pack = 'mod_sdk/examples/salt-coast'
+  const pack = 'tests/fixtures/packs/salt-coast'
   const files = Object.fromEntries(
     globSync('**/*.json', { cwd: pack }).map((path) => [
       path,

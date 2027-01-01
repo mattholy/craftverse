@@ -5,7 +5,7 @@
       "bay": "*",
       "craftverse": "*"
     },
-    "packages": ["game/content", "mod_sdk/examples/bay"]
+    "packages": ["game/content", "tests/fixtures/packs/bay"]
   },
   "reverse": {
     "root": "craftverse",
@@ -13,28 +13,28 @@
       "craftverse": "*",
       "bay": "*"
     },
-    "packages": ["mod_sdk/examples/bay", "game/content"]
+    "packages": ["tests/fixtures/packs/bay", "game/content"]
   },
   "missing": {
     "root": "bay",
     "roots": {
       "bay": "*"
     },
-    "packages": ["mod_sdk/examples/bay"]
+    "packages": ["tests/fixtures/packs/bay"]
   },
   "coast": {
     "root": "coast",
     "roots": {
       "coast": "*"
     },
-    "packages": ["mod_sdk/examples/salt-coast"]
+    "packages": ["tests/fixtures/packs/salt-coast"]
   },
   "shoal": {
     "root": "shoal",
     "roots": {
       "shoal": "*"
     },
-    "packages": ["mod_sdk/examples/shoal"]
+    "packages": ["tests/fixtures/packs/shoal"]
   },
   "mist": {
     "root": "craftverse",
@@ -42,7 +42,7 @@
       "mist": "*",
       "craftverse": "*"
     },
-    "packages": ["game/content", "mod_sdk/examples/mist"]
+    "packages": ["game/content", "tests/fixtures/packs/mist"]
   },
   "mistReverse": {
     "root": "craftverse",
@@ -50,7 +50,7 @@
       "mist": "*",
       "craftverse": "*"
     },
-    "packages": ["mod_sdk/examples/mist", "game/content"]
+    "packages": ["tests/fixtures/packs/mist", "game/content"]
   },
   "dune": {
     "root": "shoal",
@@ -58,7 +58,7 @@
       "shoal": "*",
       "dune": "*"
     },
-    "packages": ["mod_sdk/examples/shoal", "mod_sdk/examples/dune"]
+    "packages": ["tests/fixtures/packs/shoal", "tests/fixtures/packs/dune"]
   },
   "duneReverse": {
     "root": "shoal",
@@ -66,6 +66,6 @@
       "shoal": "*",
       "dune": "*"
     },
-    "packages": ["mod_sdk/examples/dune", "mod_sdk/examples/shoal"]
+    "packages": ["tests/fixtures/packs/dune", "tests/fixtures/packs/shoal"]
   }
 }

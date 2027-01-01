@@ -2,7 +2,7 @@ use craftverse_engine::{packs::Manifest, registry::Source};
 #[test]
 fn sdk_manifest_contract() {
     let cases: serde_json::Value =
-        serde_json::from_str(include_str!("../../../mod_sdk/examples/manifests.json")).unwrap();
+        serde_json::from_str(include_str!("../../../tests/fixtures/packs/manifests.json")).unwrap();
     for group in ["valid", "invalid"] {
         for sample in cases[group].as_array().unwrap() {
             let result = Manifest::parse(Source {
@@ -104,10 +104,10 @@ fn errors_are_distinct_and_bad_candidates_can_be_skipped() {
 }
 
 use craftverse_engine::packs::{Active, LoadError};
-const WIND: &str = include_str!("../../../mod_sdk/examples/wind-brick/manifest.json");
+const WIND: &str = include_str!("../../../tests/fixtures/packs/wind-brick/manifest.json");
 const BRICK: Source = Source {
     path: "data/blocks/wind_brick.json",
-    json: include_str!("../../../mod_sdk/examples/wind-brick/data/blocks/wind_brick.json"),
+    json: include_str!("../../../tests/fixtures/packs/wind-brick/data/blocks/wind_brick.json"),
 };
 fn with_files<'a>(manifest: &'a str, files: &'a [Source<'a>]) -> Package<'a> {
     Package {

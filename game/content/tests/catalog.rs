@@ -176,7 +176,7 @@ fn external_rules_generate_in_their_own_dimension_and_leave_other_types_alone() 
 
 #[test]
 fn imported_world_keeps_the_provider_identity_and_rejects_spoofed_or_repeated_ids() {
-    let provider = include_str!("../../../mod_sdk/examples/aerie/data/worldgen.json");
+    let provider = include_str!("../../../tests/fixtures/packs/aerie/data/worldgen.json");
     let host = r#"{"version":1,"requires":["aerie"],"templates":[{"id":"demo:template:main","start":"aerie:world:reef","imports":["aerie:world:reef"]}]}"#;
     let resolve = |a: &str, b: &str| Catalog::freeze([("demo", a), ("aerie", b)]);
     let catalog = resolve(host, provider).unwrap();

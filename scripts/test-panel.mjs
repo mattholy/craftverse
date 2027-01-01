@@ -259,7 +259,7 @@ try {
     buffer: Buffer.from('{}'),
   })
   await expect(page.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
-  const cwd = 'mod_sdk/examples/bay'
+  const cwd = 'tests/fixtures/packs/bay'
   const bayFiles = Object.fromEntries(
     globSync('**/*.json', { cwd }).map((path) => [path, readFileSync(join(cwd, path), 'utf8')]),
   )

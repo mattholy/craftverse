@@ -5,7 +5,7 @@
 | [game/](../game/README.md)               | 游戏开发者             | 游戏入口、官方内容与平台集成     |
 | [game/engine/](../game/engine/README.md) | 引擎开发者             | 模拟、渲染、存储抽象与 Mod 宿主  |
 | [server/](../server/README.md)           | 服务端开发者与服主     | 联机协议适配、权威模拟与世界运维 |
-| [mod_sdk/](../mod_sdk/README.md)         | 第三方开发者和编程助手 | 扩展格式、示例和开发指引         |
+| [mod_sdk/](../mod_sdk/README.md)         | 第三方开发者和编程助手 | 扩展格式、校验和开发指引         |
 | [docs/](README.md)                       | 玩家与开发者           | 公开指南与架构说明               |
 
 ## 一套引擎可以运行哪些游戏
@@ -31,7 +31,7 @@ Craftverse Engine 面向浏览器，也能在无图形环境运行模拟。Craft
 
 [共享会话](../game/engine/session/src/lib.rs)运行世界模板、方块和[工坊规则](../mod_sdk/workshop.md)。浏览器通过 WASM 调用它，无窗口探针链接同一 Rust 库。会话不需要 GPU 或官方包作为运行时依赖。构建者选择可用的包目录，浏览器按需加载模块，宿主校验清单与依赖，冻结包锁并授予根包工坊角色。客户端、渲染器和包都不直接写权威世界。
 
-同一构建验证了[潮光砖附加包](../mod_sdk/examples/bay/manifest.json)与[独立海岸根包](../mod_sdk/examples/salt-coast/game.json)。前者依赖官方材料，后者从模板到界面都只选择 coast。已有世界按[包锁和存档格式](content-compatibility.md)恢复，匹配失败保留原档。运行 `pnpm test:packages` 复验。单机外部模组、脚本权限及[剩余迁移](../TODO.md)仍需单独验证。
+同一构建验证了[潮光砖附加包](../tests/fixtures/packs/bay/manifest.json)与[独立海岸根包](../tests/fixtures/packs/salt-coast/game.json)。前者依赖官方材料，后者从模板到界面都只选择 coast。已有世界按[包锁和存档格式](content-compatibility.md)恢复，匹配失败保留原档。运行 `pnpm test:packages` 复验。单机外部模组、脚本权限及[剩余迁移](../TODO.md)仍需单独验证。
 
 ## 两种联机方式（规划中）
 

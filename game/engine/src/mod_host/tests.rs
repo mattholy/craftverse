@@ -1,5 +1,5 @@
 use super::*;
-const BELL: &str = include_str!("../../../../mod_sdk/examples/bell/main.wat");
+const BELL: &str = include_str!("../../../../tests/fixtures/packs/bell/main.wat");
 
 fn compile(source: &str) -> Result<Program, Fault> {
     Program::compile(&wat::parse_str(source).unwrap(), &["events", "schedule"])

@@ -138,7 +138,7 @@ fn produce(p: &mut Play, mut q: Play, recipe: &str, other: &str, output: &str) {
 #[test]
 fn addon_reuses_one_shape_at_two_different_tables() {
     let mut book: Value = serde_json::from_str(include_str!(
-        "../../../../mod_sdk/examples/bay/data/workshop.json"
+        "../../../../tests/fixtures/packs/bay/data/workshop.json"
     ))
     .unwrap();
     book["blockUses"] = json!([{"block":"bay:block:brick","kind":"crafting"}]);
@@ -172,10 +172,10 @@ fn addon_reuses_one_shape_at_two_different_tables() {
         "habitat":"Any","weight":1,"priority":10,"paint":{"top":"bay:block:brick"}
     }]});
     let addon = json!({
-        "manifest":include_str!("../../../../mod_sdk/examples/bay/manifest.json"),
+        "manifest":include_str!("../../../../tests/fixtures/packs/bay/manifest.json"),
         "digest":"bay-tables",
         "files":{
-            "data/blocks/brick.json":include_str!("../../../../mod_sdk/examples/bay/data/blocks/brick.json"),
+            "data/blocks/brick.json":include_str!("../../../../tests/fixtures/packs/bay/data/blocks/brick.json"),
             "data/workshop.json":book.to_string(),
             "data/worldgen.json":terrain.to_string()
         }

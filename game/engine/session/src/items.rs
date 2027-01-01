@@ -1022,7 +1022,10 @@ mod tests {
         let create = || {
             macro_rules! source {
                 ($path:literal) => {
-                    include_str!(concat!("../../../../mod_sdk/examples/salt-coast/", $path))
+                    include_str!(concat!(
+                        "../../../../tests/fixtures/packs/salt-coast/",
+                        $path
+                    ))
                 };
             }
             let selection = serde_json::json!({

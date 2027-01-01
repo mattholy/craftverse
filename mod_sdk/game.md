@@ -14,17 +14,13 @@
 
 ## 独立服安装包
 
-统一用 `.cvpack` 分发。文件名不决定类型，现阶段只读取已有的 `manifest.json` 草案，正式格式待定。当前容器采用 ZIP，清单位于根目录，支持存储和 Deflate 压缩。将 SDK 示例目录内的文件按原有相对路径打包，避免多套一层目录。例如在仓库根目录运行以下命令。
+统一用 `.cvpack` 分发，容器采用 ZIP，清单位于根目录，支持存储和 Deflate 压缩。制作外部包见 `cvpack.md`。以下为独立服受信数据的加载范围。
 
-```sh
-(cd mod_sdk/examples/bay && zip -q -r ../../../bay.cvpack manifest.json data ui localization -i '*.json')
-```
-
-- **模组** 可以在现有内容上扩展，也可提供完整的独立世界。[bay](examples/bay/manifest.json) 依赖官方基础模组。[salt-coast](examples/salt-coast/game.json) 通过 `game.json` 提供独立内容，创建世界时单独选择 `coast`。两者都使用 `mod`。服务器仅接受声明式数据，不执行脚本。
+- **模组** 可以在现有内容上扩展，也可提供完整的独立世界。bay（主仓库 `tests/fixtures/packs/bay/manifest.json`） 依赖官方基础模组。salt-coast（主仓库 `tests/fixtures/packs/salt-coast/game.json`） 通过 `game.json` 提供独立内容，创建世界时单独选择 `coast`。两者都使用 `mod`。服务器仅接受声明式数据，不执行脚本。
 - **材质包** 联机视图目前读取 `resource.json` 的方块配色，例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。清单类型为 `resource`，命名空间和版本须与配色一致。每个颜色分量为 0 到 255 的整数，所有目标方块必须已在世界注册。列表上方覆盖下方，默认材质固定在最底部。
 - **光影包** 当前引擎允许一个 `shader`，其 `effects.json` 可声明 `{"passes":[{"op":"bloom","input":"color","output":"glow"}]}`。仅运行宿主提供的辉光程序。强度保存在玩家本机，不写入包或服务器清单。
 
-服主与玩家可从本地或公开 GitHub 地址安装，见[独立服说明](../server/README.md#模组与资源包)。浏览器检查 ZIP 路径、重复项、大小、压缩方式和 CRC，服务端独立验证解包后的数据、依赖和引用。文件内容参与摘要，保留原始换行。安装不会自动启用，也不授予脚本或界面权限。更改模组前先停止该世界，服务器会验证已有存档能否用新组合恢复。
+服主与玩家可从本地或公开 GitHub 地址安装，见主仓库 `server/README.md` 的「模组与资源包」。浏览器检查 ZIP 路径、重复项、大小、压缩方式和 CRC，服务端独立验证解包后的数据、依赖和引用。文件内容参与摘要，保留原始换行。安装不会自动启用，也不授予脚本或界面权限。更改模组前先停止该世界，服务器会验证已有存档能否用新组合恢复。
 
 在仓库根目录运行 `pnpm test:panel` 和 `pnpm test:multiplayer`，复验本地与模拟 GitHub 安装、缺包拒绝、切换世界、材质优先级、独立辉光设置和重连。
 
@@ -34,9 +30,9 @@
 
 起始维度可以使用 Terrain、Cavern 或 Islands。模板选择起始实例，实例 salt 与种子异或。build 数组给出创造物品的优先顺序，其他带 places 的物品按稳定 ID 追加。放置先尝试将 facing 调整到目标面，若组合未声明则保留 places 的完整状态。网格颜色、发光和碰撞均从方块声明取得。
 
-layers 指定 top、fill、base 和 liquid 的方块 ID，fillDepth 为表土厚度 0–64 格。岩体延伸到维度下边界，旧字段 depth 不再限制厚度或挖掘。surfaces 是有序 [生成器材料名, 方块 ID] 列表，未匹配时使用 top。可选 landmarks 最多 128 条，出生区块留空。按顺序匹配相对区块 chunk [dx,dz] 或陆地散布 scatter [a,b,n,k]，后者选择绝对区块坐标满足 (ax+bz) mod n 小于 k 的区块。每条包含至多 64 个 parts，每项为 [相对区块中心地面上方的偏移, 正尺寸, 方块 ID]，不得越出区块，纵向限制为 [-64,64)。近景、远景和碰撞读取同一份定义。
+layers 指定 top、fill、base 和 liquid 的方块 ID，fillDepth 为表土厚度 0–64 格。岩体延伸到维度下边界，旧字段 depth 不再限制厚度或挖掘。surfaces 是有序 [生成器材料名, 方块 ID] 列表，未匹配时使用 top。可选 landmarks 最多 128 条，出生区块留空。按顺序匹配相对区块 chunk [dx,dz] 或陆地散布 scatter [a,b,n,k]，后者选择绝对区块坐标满足 (ax+bz) mod n 小于 k 的区块。每条包含至多 64 个 parts，每项为 [相对区块中心地面上方的偏移, 正尺寸, 方块 ID]，不得越出区块，纵向限制为 -64,64)。近景、远景和碰撞读取同一份定义。
 
-根包还可使用第三种地标选择器 `cluster`。它与 `chunk`、`scatter` 互斥，按声明顺序取第一个匹配区块的规则。示例见 [shoal](examples/shoal/game.json)。参数 `salt` 为无符号 32 位整数，`scale` 为 16–512 格的密度变化尺度，`attempts` 为每区块 1–8 个候选，`ground` 为允许的地表方块 ID。仅在起始维度的干燥地面生成。使用相同种子、盐值和坐标可复现密度及位置，区块加载次序不影响结果。候选之间的水平包围盒不重叠，超出区块的候选不生成。位置以候选地面为基准，可选 `variants` 提供至多 3 组与 `parts` 格式相同的备选形状。每种形状都须包含部件，最大部件数乘尝试次数不得超过 64。引用未注册方块、混用选择器、尺寸或参数越界都会拒绝开局。远处可简化几何，近区和碰撞按完整部件生成。
+根包还可使用第三种地标选择器 `cluster`。它与 `chunk`、`scatter` 互斥，按声明顺序取第一个匹配区块的规则。示例见 [shoal（主仓库 `tests/fixtures/packs/shoal/game.json`）。参数 `salt` 为无符号 32 位整数，`scale` 为 16–512 格的密度变化尺度，`attempts` 为每区块 1–8 个候选，`ground` 为允许的地表方块 ID。仅在起始维度的干燥地面生成。使用相同种子、盐值和坐标可复现密度及位置，区块加载次序不影响结果。候选之间的水平包围盒不重叠，超出区块的候选不生成。位置以候选地面为基准，可选 `variants` 提供至多 3 组与 `parts` 格式相同的备选形状。每种形状都须包含部件，最大部件数乘尝试次数不得超过 64。引用未注册方块、混用选择器、尺寸或参数越界都会拒绝开局。远处可简化几何，近区和碰撞按完整部件生成。
 
 ## UI 1 与语言
 
@@ -59,7 +55,7 @@ layers 指定 top、fill、base 和 liquid 的方块 ID，fillDepth 为表土厚
 
 ## 附加包回归
 
-仓库样例 examples/bay 在独立目录声明 bay:block:brick、bay:item:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:item:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:block:bricks 分别存储。
+仓库测试包 `tests/fixtures/packs/bay` 在独立目录声明 bay:block:brick、bay:item:brick 和配方，仅依赖 craftverse。用一份岩石和一份泥土合成，创造栏可按 bay:item:brick 搜索。其抛光状态只有朝东组合，发光 6，完整碰撞。它和 craftverse:block:bricks 分别存储。
 
 在仓库根目录运行以下命令。配置只用于受信样例，正式构建不带测试配置。
 
@@ -74,7 +70,7 @@ bay 与 reverse 配置的包输入顺序相反。missing 故意缺少依赖。�
 
 ## 独立根包回归
 
-examples/salt-coast 是从 salt-brick 复制出的完整独立样例，两者共用 coast 命名空间，分别使用。沿用上面的构建命令，选择 `?profile=coast`，新建种子 42 的创造世界。模板指定出生坐标，其他种子需重新核对地面高度。把盐晶放入合成格，消耗三份得到海盐砖与包纸。把剩余盐晶移回背包，向单槽压盐机放两份，恢复运行三步后取出第二块砖。
+`tests/fixtures/packs/salt-coast` 是从 salt-brick 复制出的完整独立样例，两者共用 coast 命名空间，分别使用。沿用上面的构建命令，选择 `?profile=coast`，新建种子 42 的创造世界。模板指定出生坐标，其他种子需重新核对地面高度。把盐晶放入合成格，消耗三份得到海盐砖与包纸。把剩余盐晶移回背包，向单槽压盐机放两份，恢复运行三步后取出第二块砖。
 
 浏览器只为此会话加载 coast 数据模块。工坊、主题、地表、物品、状态和语言都在样例目录中。正式游戏和独立世界可以分别重开，已有存档优先按包锁选取内容。无窗口和 WASM 回放还检查缺模板、越权字段、未声明依赖和不支持的模式。
 
@@ -100,7 +96,7 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 世界通过 `package:world:name` 引用，每条世界记录指定维度配方 `dimension` 和种子盐 `salt`。包可在 data/worldgen.json 顶层的 `worlds` 数组中声明可复用世界。模板在 `imports` 数组中列出要导入的完整世界 ID。内联 `instances` 只能声明模板所属包的世界。宿主先收集声明再解析导入，同一模板内的重复 ID、伪造命名空间、缺失依赖和未声明的导入都会导致加载失败。
 
-[云礁样例](examples/aerie/data/worldgen.json) 在 `worlds` 中声明 `{"id":"aerie:world:reef","dimension":"aerie:dimension:drift","salt":42}`。要在官方模板中使用它，根包清单在 dependencies 中加入 `"aerie": "=0.1.0"`，模板添加 `"imports":["aerie:world:reef"]`，根包的 travel 加入 `"aerie:world:reef"`。默认游戏不启用此样例。运行 `cargo test --release -p craftverse-session window::relief` 可复现进入云礁、挖掘、存档重开、返回，以及不加载官方包时从 shoal 浮岛和洞穴分别开局的用例。
+云礁样例（主仓库 `tests/fixtures/packs/aerie/data/worldgen.json`） 在 `worlds` 中声明 `{"id":"aerie:world:reef","dimension":"aerie:dimension:drift","salt":42}`。要在官方模板中使用它，根包清单在 dependencies 中加入 `"aerie": "=0.1.0"`，模板添加 `"imports":["aerie:world:reef"]`，根包的 travel 加入 `"aerie:world:reef"`。默认游戏不启用此样例。运行 `cargo test --release -p craftverse-session window::relief` 可复现进入云礁、挖掘、存档重开、返回，以及不加载官方包时从 shoal 浮岛和洞穴分别开局的用例。
 
 ### 模板内旅行（实验）
 

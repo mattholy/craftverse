@@ -2,11 +2,11 @@ use craftverse_engine::registry::{Registry, Source};
 
 const PACK: Source = Source {
     path: "wind-brick/manifest.json",
-    json: include_str!("../../../mod_sdk/examples/wind-brick/manifest.json"),
+    json: include_str!("../../../tests/fixtures/packs/wind-brick/manifest.json"),
 };
 const BRICK: Source = Source {
     path: "wind-brick/data/blocks/wind_brick.json",
-    json: include_str!("../../../mod_sdk/examples/wind-brick/data/blocks/wind_brick.json"),
+    json: include_str!("../../../tests/fixtures/packs/wind-brick/data/blocks/wind_brick.json"),
 };
 
 #[test]

@@ -10,12 +10,12 @@ use std::fmt::Write;
 
 pub const SALT: Source = Source {
     path: "data/blocks/salt_brick.json",
-    json: include_str!("../../../../mod_sdk/examples/salt-brick/data/blocks/salt_brick.json"),
+    json: include_str!("../../../../tests/fixtures/packs/salt-brick/data/blocks/salt_brick.json"),
 };
 
 pub fn coast<'a>(files: &'a [Source<'a>]) -> Package<'a> {
     Package {
-        manifest: include_str!("../../../../mod_sdk/examples/salt-brick/manifest.json"),
+        manifest: include_str!("../../../../tests/fixtures/packs/salt-brick/manifest.json"),
         source: "file:coast",
         digest: "fixture-coast",
         files,

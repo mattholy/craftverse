@@ -186,8 +186,8 @@ mod tests {
             .push(json!("aerie:world:reef"));
         let mut s = json!({"root":"craftverse","roots":{"craftverse":"*"},"packages":[
             {"manifest":manifest.to_string(),"digest":root.digest,"files":files,"game":game.to_string()},
-            {"manifest":include_str!("../../../../../mod_sdk/examples/aerie/manifest.json"),"digest":"addon",
-             "files":{"data/worldgen.json":include_str!("../../../../../mod_sdk/examples/aerie/data/worldgen.json")}}
+            {"manifest":include_str!("../../../../../tests/fixtures/packs/aerie/manifest.json"),"digest":"addon",
+             "files":{"data/worldgen.json":include_str!("../../../../../tests/fixtures/packs/aerie/data/worldgen.json")}}
         ]});
         let selection = s.to_string();
         let open = || Play::open(42, true, &selection).unwrap();

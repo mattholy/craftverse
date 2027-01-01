@@ -89,7 +89,7 @@ mod tests {
     fn shoal(offset: i32) -> Option<Play> {
         macro_rules! source {
             ($path:literal) => {
-                include_str!(concat!("../../../../mod_sdk/examples/shoal/", $path))
+                include_str!(concat!("../../../../tests/fixtures/packs/shoal/", $path))
             };
         }
         let mut book: Value = serde_json::from_str(source!("data/workshop.json")).unwrap();

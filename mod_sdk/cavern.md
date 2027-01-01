@@ -2,7 +2,7 @@
 
 可玩根包在 `game.json` 顶层配置可选数组 `cavernFeatures`。规则只应用于 `Cavern` 维度，省略时不生成。每项对应一个群系，最多 64 项。宿主根据世界种子和绝对坐标选择每层洞底与洞顶的生长点。
 
-下面的片段用于 [shoal](examples/shoal/game.json) 测试。先声明使用 `Cavern` 算法的维度，把它加入 `shoal:biome:flats` 的 `targets`，再将维度的 `CavernRock` 映射到 `shoal:block:crust`。
+下面的片段用于 shoal（主仓库 `tests/fixtures/packs/shoal/game.json`） 测试。先声明使用 `Cavern` 算法的维度，把它加入 `shoal:biome:flats` 的 `targets`，再将维度的 `CavernRock` 映射到 `shoal:block:crust`。
 
 ```json
 {

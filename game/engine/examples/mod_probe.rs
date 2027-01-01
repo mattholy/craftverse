@@ -13,7 +13,7 @@ fn replay() -> String {
     let lib = [Package {
         source: "fixture",
         digest: "limits",
-        manifest: include_str!("../../../mod_sdk/examples/bell/manifest.json"),
+        manifest: include_str!("../../../tests/fixtures/packs/bell/manifest.json"),
         files: &[],
     }];
     let roots = BTreeMap::from([("bell".into(), "*".into())]);

@@ -7,7 +7,7 @@ use craftverse_engine::{
 };
 
 fn host() -> (Active, Catalog, StableId) {
-    let manifest = include_str!("../../../../mod_sdk/examples/bell/manifest.json")
+    let manifest = include_str!("../../../../tests/fixtures/packs/bell/manifest.json")
         .replace(r#""schedule""#, r#""state","schedule""#);
     let lib = [Package {
         source: "fixture",

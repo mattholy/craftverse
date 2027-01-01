@@ -12,24 +12,24 @@ const ajv = new Ajv()
 const validManifest = ajv.compile(json('mod_sdk/schemas/manifest.schema.json'))
 const validBlock = ajv.compile(json('mod_sdk/schemas/block.schema.json'))
 assert(
-  validManifest(json('mod_sdk/examples/bell/manifest.json')),
+  validManifest(json('tests/fixtures/packs/bell/manifest.json')),
   ajv.errorsText(validManifest.errors),
 )
 const validUi = ajv.compile(json('mod_sdk/schemas/ui.schema.json'))
 const validTheme = ajv.compile(json('mod_sdk/schemas/theme.schema.json'))
 for (const id of ['pine', 'trail']) {
-  const sample = json(`mod_sdk/examples/${id}/manifest.json`)
+  const sample = json(`game/content/builtin/${id}/manifest.json`)
   assert(validManifest(sample) && sample.id === id)
 }
-for (const path of ['game/content/ui.json', 'mod_sdk/examples/trail/ui/panels.json']) {
+for (const path of ['game/content/ui.json', 'game/content/builtin/trail/ui/panels.json']) {
   const ui = json(path)
   assert(validUi(ui), ajv.errorsText(validUi.errors))
   ui.panels[0].children[0].style = 'position:fixed'
   assert(!validUi(ui))
 }
-assert(validTheme(json('mod_sdk/examples/pine/ui/theme.json')))
+assert(validTheme(json('game/content/builtin/pine/ui/theme.json')))
 assert(!validTheme({ format: 1, tokens: { surface: 'url(external)' } }))
-const samples = json('mod_sdk/examples/manifests.json')
+const samples = json('tests/fixtures/packs/manifests.json')
 for (const [group, cases] of Object.entries(samples)) {
   assert.deepEqual(
     new Set(cases.map((item) => item.type)),
@@ -47,7 +47,11 @@ function checkBlock(file, block, owner) {
   )
 }
 let blockCount = 0
-for (const root of ['mod_sdk/examples/wind-brick', 'mod_sdk/examples/salt-brick', 'game/content']) {
+for (const root of [
+  'tests/fixtures/packs/wind-brick',
+  'tests/fixtures/packs/salt-brick',
+  'game/content',
+]) {
   const pack = json(root + '/manifest.json')
   assert(validManifest(pack), ajv.errorsText(validManifest.errors))
   const blocks = globSync(root + '/data/blocks/*.json')

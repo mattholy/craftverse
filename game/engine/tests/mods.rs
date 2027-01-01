@@ -5,8 +5,8 @@ use craftverse_engine::{
 };
 use std::collections::BTreeMap;
 
-const BELL: &str = include_str!("../../../mod_sdk/examples/bell/manifest.json");
-const WAT: &str = include_str!("../../../mod_sdk/examples/bell/main.wat");
+const BELL: &str = include_str!("../../../tests/fixtures/packs/bell/manifest.json");
+const WAT: &str = include_str!("../../../tests/fixtures/packs/bell/main.wat");
 const CAPS: &[&str] = &["events", "schedule"];
 
 fn package(manifest: &str) -> Package<'_> {

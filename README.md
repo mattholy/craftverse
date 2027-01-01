@@ -43,7 +43,7 @@
 | [好友房间](#本机联机)                                 | 房主从暂停菜单开放世界，审核加入申请、分配建造权限并保存进度。                                                 |
 | [独立服务器](#用-docker-compose-启动多人服和管理面板) | 用 Docker Compose 启动游戏服和管理面板。所有玩家离开后，服务器仍可运行。                                       |
 | [服主管理](server/README.md#服主管理面板)             | 通过网页面板或 [MCP](server/README.md#agent-与-mcp) 查看状态、管理成员与模组、发送公告、重启游戏服和导出世界。 |
-| [Mod 开发](mod_sdk/README.md)                         | 用附加包给官方玩法添加潮光砖，或独立运行海岸玩法，制作海盐砖并保存、重载世界。                                 |
+| [Mod 开发](mod_sdk/README.md)                         | 参考独立项目 [craftverse-mod-backpack](https://github.com/mattholy/craftverse-mod-backpack) 制作外部模组。     |
 
 **开发版范围**　游玩需要支持 WebGPU 的桌面版 Chrome 或 Edge。联机目前限同一台电脑上的浏览器，访客使用简化视图。服主管理面板支持中英文、手机访问和 [HTTPS 反向代理](server/README.md#反向代理)。服主和玩家可以从本地或 GitHub 安装 `.cvpack`。包内清单决定它是模组、材质包还是光影包。公网联机和外部脚本执行尚未开放。
 

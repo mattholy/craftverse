@@ -167,7 +167,7 @@ pub(super) mod tests {
     pub(crate) fn selection() -> Value {
         macro_rules! src {
             ($path:literal) => {
-                include_str!(concat!("../../../../mod_sdk/examples/", $path))
+                include_str!(concat!("../../../../tests/fixtures/packs/", $path))
             };
         }
         json!({"root":"shoal","roots":{"shoal":"*","dune":"*"},"packages":[

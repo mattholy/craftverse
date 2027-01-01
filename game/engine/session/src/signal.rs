@@ -511,8 +511,10 @@ mod tests {
                 .find(|v| v.id == lamp.package())
                 .unwrap()
                 .clone();
-            let wasm = wat::parse_str(include_str!("../../../../mod_sdk/examples/shoal/port.wat"))
-                .unwrap();
+            let wasm = wat::parse_str(include_str!(
+                "../../../../tests/fixtures/packs/shoal/port.wat"
+            ))
+            .unwrap();
             let capabilities = &["events", "brightness"];
             assert!(!p.authorize_port(&Approval {
                 package: &grant,
@@ -633,7 +635,7 @@ mod logic_tests {
         let level = |p: &Play, i: usize| p.sim.cycles[&p.instance].ports[i].level;
         assert_eq!(level(&p, 2), 0);
         let wasm = wat::parse_str(
-            include_str!("../../../../mod_sdk/examples/shoal/port.wat").replace(
+            include_str!("../../../../tests/fixtures/packs/shoal/port.wat").replace(
                 "(call $brightness",
                 "(call $brightness (i32.const 15)) unreachable (call $brightness",
             ),

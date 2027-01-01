@@ -1,6 +1,6 @@
 import validate from 'virtual:cv-theme-schema'
-import pine from '../../../../mod_sdk/examples/pine/ui/theme.json?raw'
-import manifest from '../../../../mod_sdk/examples/pine/manifest.json'
+import pine from '../../../content/builtin/pine/ui/theme.json?raw'
+import manifest from '../../../content/builtin/pine/manifest.json'
 import type { Settings } from '../settings'
 
 interface Layer {

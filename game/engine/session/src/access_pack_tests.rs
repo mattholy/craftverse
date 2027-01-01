@@ -86,7 +86,7 @@ fn replay(
 fn addon_brick_opens_its_own_storage() {
     let binding = json!({"block":"bay:block:brick","kind":"storage","slots":13});
     let mut book: Value = serde_json::from_str(include_str!(
-        "../../../../mod_sdk/examples/bay/data/workshop.json"
+        "../../../../tests/fixtures/packs/bay/data/workshop.json"
     ))
     .unwrap();
     book["blockUses"] = json!([binding]);
@@ -102,10 +102,10 @@ fn addon_brick_opens_its_own_storage() {
         "habitat":"Any","weight":1,"priority":10,"paint":{"top":"bay:block:brick"}
     }]});
     let addon = json!({
-        "manifest":include_str!("../../../../mod_sdk/examples/bay/manifest.json"),
+        "manifest":include_str!("../../../../tests/fixtures/packs/bay/manifest.json"),
         "digest":"bay-panels",
         "files":{
-            "data/blocks/brick.json":include_str!("../../../../mod_sdk/examples/bay/data/blocks/brick.json"),
+            "data/blocks/brick.json":include_str!("../../../../tests/fixtures/packs/bay/data/blocks/brick.json"),
             "data/workshop.json":book.to_string(),
             "data/worldgen.json":terrain.to_string()
         }

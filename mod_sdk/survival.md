@@ -13,9 +13,9 @@
 - 世界掉落物随模拟记录保存。加载状态下经过 30 个模拟步后，具有物品权限的存活玩家靠近就能拾取，按堆叠上限填入背包，余量留在原处。满包不阻止挖掘。未加载时暂停，累计 18000 步后消失。玩家主动丢弃的个人物品仍沿用背包内的附近拾取操作。
 - 创造仍用物品 ID 即时编辑。生存 request_edit 传背包前九格的零基十进制格号。宿主把持有栈和格号绑定到一次请求。每步至多推进一次，返回 working 或 ok。换目标、换格、停挖、暂停或背包交易中断进度。放置只消耗实际持有的可放置物品，碰撞失败不扣料。数据包不能调用宿主命令。
 
-在已有采集规则中添加 `"worldDrop": true` 即可改用世界掉落。运行 `cargo test --locked -p craftverse-session --lib wood_pack_tests` 对照[两种纯数据样例](../game/engine/session/src/wood_pack_tests.rs)。测试在内存中给 bay 附加包的原砖和 shoal 独立根包的盐壳设置徒手采收，分别验证多堆产物和无气候模拟。采后 10 步保存，重开后第 20 步拾取，再按包内配方制砖、放置并重开。
+在已有采集规则中添加 `"worldDrop": true` 即可改用世界掉落。运行 `cargo test --locked -p craftverse-session --lib wood_pack_tests` 对照主仓库 `game/engine/session/src/wood_pack_tests.rs` 中的两种纯数据样例。测试在内存中给 bay 附加包的原砖和 shoal 独立根包的盐壳设置徒手采收，分别验证多堆产物和无气候模拟。采后 10 步保存，重开后第 20 步拾取，再按包内配方制砖、放置并重开。
 
-独立根包 [shoal](examples/shoal/data/workshop.json) 原例复制自 salt-coast，种子 42 选生存。空格无法开采盐壳，等级 2 的潮凿连续 4 步采得 3 份盐晶，耐久从 8 降至 7，放入同一合成格得到砖和包纸。脚本 scripts/session.mjs 对照原生和 WASM，并故意删除掉落引用验证拒绝。
+独立根包 shoal（主仓库 `tests/fixtures/packs/shoal/data/workshop.json`） 原例复制自 salt-coast，种子 42 选生存。空格无法开采盐壳，等级 2 的潮凿连续 4 步采得 3 份盐晶，耐久从 8 降至 7，放入同一合成格得到砖和包纸。脚本 scripts/session.mjs 对照原生和 WASM，并故意删除掉落引用验证拒绝。
 
 ## 生命与环境
 
@@ -32,7 +32,7 @@
 - effects 数组的每条定义含 id、attribute、bonus、ticks（1–65535）、layers（1–16）。foods 可以附带 effect，此时 restore 允许空表。再次进食增加一层并刷新整组倒计时，满层只刷新，完全相同时不消耗。dispel 传完整效果 ID 移除整组。包不能伪造持续时间或叠层。
 - 加成只影响属性上限。每次从基础值、装备和各层计算，按 65535 截顶，卸下、到期或驱散时当前值同步限幅。单角色最多 16 种效果。保存装备原栈、效果 ID、层数和剩余步数。载入核验来源和上限，拒绝失效的状态。
 
-附加包 [mist](examples/mist/data/workshop.json) 用 `craftverse:tag:earth` 标签中的物品制作雾盐片，进食获得浮沫。mistReverse 反转目录顺序，回放比对两次叠加、驱散、重复驱散和仅剩一步时的状态。shoal 可穿戴潮凿增加氧气上限，食用盐晶获得潜潮。包内 effect_ 加效果短名提供显示名称。
+附加包 mist（主仓库 `tests/fixtures/packs/mist/data/workshop.json`） 用 `craftverse:tag:earth` 标签中的物品制作雾盐片，进食获得浮沫。mistReverse 反转目录顺序，回放比对两次叠加、驱散、重复驱散和仅剩一步时的状态。shoal 可穿戴潮凿增加氧气上限，食用盐晶获得潜潮。包内 effect_ 加效果短名提供显示名称。
 
 ## 重生和成长
 

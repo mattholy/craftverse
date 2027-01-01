@@ -48,12 +48,12 @@ fn load(active: &mut Active, data: Value, addon: Option<Package<'_>>) -> Result<
         } else {
             "replacement"
         },
-        manifest: include_str!("../../../mod_sdk/examples/salt-brick/manifest.json"),
+        manifest: include_str!("../../../tests/fixtures/packs/salt-brick/manifest.json"),
         files: &[
             Source {
                 path: "data/blocks/salt_brick.json",
                 json: include_str!(
-                    "../../../mod_sdk/examples/salt-brick/data/blocks/salt_brick.json"
+                    "../../../tests/fixtures/packs/salt-brick/data/blocks/salt_brick.json"
                 ),
             },
             Source {
@@ -293,7 +293,9 @@ fn addon_recipe_can_share_a_pattern_only_on_a_different_workbench() {
                 files: &[
                     Source {
                         path: "data/blocks/brick.json",
-                        json: include_str!("../../../mod_sdk/examples/bay/data/blocks/brick.json"),
+                        json: include_str!(
+                            "../../../tests/fixtures/packs/bay/data/blocks/brick.json"
+                        ),
                     },
                     Source {
                         path: "data/workshop.json",

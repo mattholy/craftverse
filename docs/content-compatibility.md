@@ -44,8 +44,8 @@ pnpm exec playwright test tests/opfs.spec.js -g "v12|cvworld crosses"
 
 在根目录安装固定工具链、依赖和 Playwright Chromium 后运行 `pnpm test:packages`。命令使用[受信测试配置](../tests/fixtures/games.json)构建一次，比较无窗口与 WASM 回放，在浏览器中执行[玩法测试](../tests/packages.spec.js)，再新建世界核对物品操作、退出重开和缺包时的写入保护。包锁、构建版本、提交、离线清单 ID 与拒绝样例记录在 `dist/packages/replay.json`。默认发布构建不选择测试配置。
 
-- [附加包](../mod_sdk/examples/bay/manifest.json)用官方岩石和泥土制作潮光砖。正反序配置产生相同包锁。测试验证放置、显示颜色、碰撞、背包和状态，缺依赖的包无法开局，已有世界仍能重开。
-- [独立根包](../mod_sdk/examples/salt-coast/game.json)只加载 coast。模板、出生坐标、地层、物品、压盐机、面板、语言与主题由根包提供。验证制造、加工、放置、退出重载和切回默认世界。移除模板、伪造权限或引用未声明的官方物品时拒绝。
+- [附加包](../tests/fixtures/packs/bay/manifest.json)用官方岩石和泥土制作潮光砖。正反序配置产生相同包锁。测试验证放置、显示颜色、碰撞、背包和状态，缺依赖的包无法开局，已有世界仍能重开。
+- [独立根包](../tests/fixtures/packs/salt-coast/game.json)只加载 coast。模板、出生坐标、地层、物品、压盐机、面板、语言与主题由根包提供。验证制造、加工、放置、退出重载和切回默认世界。移除模板、伪造权限或引用未声明的官方物品时拒绝。
 - [生存回放](../mod_sdk/survival.md)覆盖 shoal 独立开局时的采集、工具磨损与无饥饿规则，以及 mist 扩展效果的加载顺序和驱散。[浏览器测试](../tests/survival.spec.js)从空手开始验证制作、进食、建造和重载。
 - `cargo test --locked -p craftverse-session package_order_changes` 在真实交互后交换包输入顺序，断言运行时编号改变、日志和射线目标保持一致。静态边界检查允许测试夹具、版本化旧档读取和构建打包，阻止正式依赖树引入官方内容、UI 依包名授权和已移除的临时实现回流。
 

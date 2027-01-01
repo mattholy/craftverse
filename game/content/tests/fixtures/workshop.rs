@@ -1,4 +1,4 @@
-//! The package library here consists solely of the SDK examples and official package.
+//! The package library here consists solely of test fixtures and official package.
 use super::blocks::{SALT, coast};
 use craftverse_content::official_package;
 use craftverse_engine::{
@@ -10,15 +10,15 @@ use std::{collections::BTreeMap, fmt::Write};
 
 pub const PRESS: Source = Source {
     path: "data/workshop.json",
-    json: include_str!("../../../../mod_sdk/examples/salt-brick/data/workshop.json"),
+    json: include_str!("../../../../tests/fixtures/packs/salt-brick/data/workshop.json"),
 };
 pub const ADDON: Package = Package {
-    manifest: include_str!("../../../../mod_sdk/examples/coast-addon/manifest.json"),
+    manifest: include_str!("../../../../tests/fixtures/packs/coast-addon/manifest.json"),
     source: "file:shore",
     digest: "fixture-shore",
     files: &[Source {
         path: "data/workshop.json",
-        json: include_str!("../../../../mod_sdk/examples/coast-addon/data/workshop.json"),
+        json: include_str!("../../../../tests/fixtures/packs/coast-addon/data/workshop.json"),
     }],
 };
 pub fn roots(id: &str) -> BTreeMap<String, String> {

@@ -54,7 +54,7 @@ const archive = (data: Record<string, string>) => [new File([cvpack(data)], 'dow
 test.each(['bay', 'salt-coast'])(
   'local %s uses the launcher digest and verifies each read',
   async (name) => {
-    const cwd = resolve(import.meta.dirname, '../../../../mod_sdk/examples', name)
+    const cwd = resolve(import.meta.dirname, '../../../../tests/fixtures/packs', name)
     const expected = pack(cwd)
     const { id, version } = JSON.parse(expected.manifest)
     const req: Requirement = { kind: 'mod', id, version, digest: expected.digest }

@@ -6,7 +6,7 @@
 
 ## 方块目录
 
-默认世界只加载所选基础包。SDK 的注册样例与独立测试玩法不扩充官方方块目录。开发时用现有方块验证交互，将需要额外包的测试放在独立配置中。旧方块的稳定 ID 按原包锁恢复，显示名和材质文件名不决定存档映射。
+默认世界只加载所选基础包。注册测试包与独立测试玩法不扩充官方方块目录。开发时用现有方块验证交互，将需要额外包的测试放在独立配置中。旧方块的稳定 ID 按原包锁恢复，显示名和材质文件名不决定存档映射。
 
 `official_package` 将 `data/blocks/` 下的方块定义与世界配方交给同一包加载器。每个文件的字段约束见 [SDK](../../mod_sdk/README.md#方块定义与静态检查)。运行 `python3 mod_sdk/validate.py game/content` 校验官方方块，再运行 `cargo test --locked -p craftverse-content --test blocks` 对照内嵌包与独立海盐砖的状态和回滚行为。新世界通过群系绑定生成方块，迁移前的行为见[兼容基线](../../docs/content-compatibility.md)。
 
@@ -110,7 +110,7 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 
 ## 可玩群系
 
-种子 42 的地表样本包括沙丘 (-12030, -8470)、草原 (-12000, -1188)、林地 (-2790, -386) 和雪原 (-11816, 21560)。运行 `cargo test -p craftverse-session ecology` 在样本周边两区块内核对实际生成的地表、植被和地下资源。独立组合 [dune](../../mod_sdk/examples/dune/data/worldgen.json) 向 shoal 注入风纹滩，正反加载顺序由 `pnpm test:packages` 回放。P08 和 P09 原始包按摘要保存在 history 中。
+种子 42 的地表样本包括沙丘 (-12030, -8470)、草原 (-12000, -1188)、林地 (-2790, -386) 和雪原 (-11816, 21560)。运行 `cargo test -p craftverse-session ecology` 在样本周边两区块内核对实际生成的地表、植被和地下资源。独立组合 [dune](../../tests/fixtures/packs/dune/data/worldgen.json) 向 shoal 注入风纹滩，正反加载顺序由 `pnpm test:packages` 回放。P08 和 P09 原始包按摘要保存在 history 中。
 
 种子 42 的自然地貌样本（X、Y、Z）包括内海海床 (-2242, -5, -1218)、朝正 X 进入的天然洞口 (-2151, 9, -1397)、地下水面 (-2052, -21, -1004) 和向正 X 陡降的崖顶 (-1410, 45, -374)。
 

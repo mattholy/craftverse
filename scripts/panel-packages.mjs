@@ -41,7 +41,7 @@ assert.equal(resolveMods(status, ['missing']), undefined)
 assert.equal(resolveMods(status, ['bay', 'bay']), undefined)
 assert.deepEqual(importedMods(status, [{ namespace: 'bay', digest: 'wrong' }]), [])
 
-const cwd = 'mod_sdk/examples/bay'
+const cwd = 'tests/fixtures/packs/bay'
 const files = Object.fromEntries(
   globSync('**/*.json', { cwd }).map((path) => [path, readFileSync(cwd + '/' + path, 'utf8')]),
 )

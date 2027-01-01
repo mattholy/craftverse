@@ -1,6 +1,6 @@
 # 工坊数据草案 1
 
-纯数据 Mod 可在清单旁提供 `data/workshop.json`。见[独立海岸工坊](examples/salt-brick/data/workshop.json)和[依赖官方包的配方](examples/coast-addon/data/workshop.json)。目前通过宿主选择包和初始配置，玩家安装入口尚未开放。只通过方块静态检查不能证明工坊可用。
+纯数据 Mod 可在清单旁提供 `data/workshop.json`。见独立海岸工坊（主仓库 `tests/fixtures/packs/salt-brick/data/workshop.json`）和依赖官方包的配方（主仓库 `tests/fixtures/packs/coast-addon/data/workshop.json`）。目前通过宿主选择包和初始配置，玩家安装入口尚未开放。只通过方块静态检查不能证明工坊可用。
 
 文件包含 `format: 1` 和下列可省略的数组。定义和引用都使用 `<package>:<type>:<name>`，同包内同类名称不得重复。定义归本包所有。引用只可指向本包或清单直接依赖的内容。先按依赖顺序登记，再冻结整个世界。缺失类型、类型不匹配、失效引用或歧义导致整批失败，旧世界保持不变。
 

@@ -151,10 +151,10 @@ fn package_order_changes_runtime_slots_but_not_the_journal() {
         "files":pack.files.iter().map(|s|(s.path,s.json)).collect::<BTreeMap<_,_>>()
     });
     let addon = json!({
-        "manifest":include_str!("../../../../mod_sdk/examples/bay/manifest.json"),
+        "manifest":include_str!("../../../../tests/fixtures/packs/bay/manifest.json"),
         "digest":"extension","files":{
-            "data/workshop.json":include_str!("../../../../mod_sdk/examples/bay/data/workshop.json"),
-            "data/blocks/brick.json":include_str!("../../../../mod_sdk/examples/bay/data/blocks/brick.json")
+            "data/workshop.json":include_str!("../../../../tests/fixtures/packs/bay/data/workshop.json"),
+            "data/blocks/brick.json":include_str!("../../../../tests/fixtures/packs/bay/data/blocks/brick.json")
         }
     });
     let open = |a: &Value, b: &Value| {
