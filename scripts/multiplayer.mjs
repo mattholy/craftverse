@@ -71,6 +71,30 @@ try {
     return line.match(/https:\/\/[^ ]+#[a-f0-9]{64}/)[0]
   }
   const address = await start('default')
+  async function storage(page) {
+    return page.evaluate(async () => {
+      const files = []
+      const dir = await globalThis.navigator.storage.getDirectory()
+      for await (const [key, handle] of dir.entries())
+        files.push([key, handle.kind, handle.kind === 'file' ? (await handle.getFile()).size : 0])
+      const indexes = (await globalThis.indexedDB.databases()).map((db) => db.name).sort()
+      const cached = []
+      for (const name of await globalThis.caches.keys()) {
+        const cache = await globalThis.caches.open(name)
+        for (const req of await cache.keys()) cached.push(req.url)
+      }
+      const preferences = Object.keys(globalThis.localStorage)
+        .filter((k) => !k.startsWith('craftverse.visit.'))
+        .sort()
+      return {
+        files: files.sort(),
+        indexes,
+        cached: cached.sort(),
+        preferences,
+        authorized: globalThis.directoryCalls,
+      }
+    })
+  }
   const clients = []
   for (const channel of ['chromium', 'msedge']) {
     const browser = await chromium.launch({
@@ -83,6 +107,13 @@ try {
       locale: channel === 'chromium' ? 'zh-CN' : 'en-US',
     })
     context.setDefaultTimeout(12000)
+    await context.addInitScript(() => {
+      globalThis.directoryCalls = 0
+      globalThis.showDirectoryPicker = async () => {
+        globalThis.directoryCalls++
+        throw new Error()
+      }
+    })
     const page = await context.newPage()
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(origin + '/')
@@ -101,7 +132,7 @@ try {
       await form.getByRole('button', { name: /检测连接|Test connection/ }).click()
       await expect(form.getByRole('status')).toHaveText(result, { timeout: 15000 })
     }
-    clients.push({ page, check, form })
+    clients.push({ page, check, form, storage: await storage(page) })
     await page.evaluate(() => {
       globalThis.savedTransport = globalThis.WebTransport
       globalThis.WebTransport = class {}
@@ -182,6 +213,8 @@ try {
     'Distinct keys with identical names, wrong password, duplicate joins, leave, rejoin and tab close OK',
   )
 
+  expect(await storage(other.page)).toEqual(other.storage)
+  console.log('Dedicated guest kept OPFS, indexes, caches and directory requests unchanged')
   const profile = async (name) =>
     page.evaluate((name) => globalThis.history.replaceState(null, '', '?profile=' + name), name)
   await profile('missing')
@@ -273,6 +306,11 @@ try {
   await expect(guest.locator('li')).toHaveCount(0)
   await joinRoom()
   await expect(guest.getByRole('status')).toContainText('expired', { timeout: 15000 })
+  expect(await storage(other.page)).toEqual(other.storage)
+  await other.page.reload()
+  await expect(other.page.locator('footer')).toHaveAttribute('data-state', 'ready')
+  expect(await storage(other.page)).toEqual(other.storage)
+  console.log('Room guest storage unchanged on leave, host close and refresh')
   await page.goto(origin + '/')
   await page.evaluate(() => {
     const frame = globalThis.document.createElement('iframe')
