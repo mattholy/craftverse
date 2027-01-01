@@ -106,6 +106,7 @@ impl Play {
         self.bounds = d.bounds;
     }
     pub(super) fn rebuild(&mut self) {
+        self.dormant.remove(&self.instance);
         self.input.cancel();
         let journal = std::mem::take(&mut self.window.journal);
         self.window = Default::default();

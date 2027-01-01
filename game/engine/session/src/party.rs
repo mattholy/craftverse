@@ -47,8 +47,7 @@ impl Member {
         let target = p.journey.active.as_ref().unwrap_or(&p.start_id);
         if *target != p.instance {
             let d = p.destination(target).expect("validated destination");
-            p.change_instance(d);
-            p.rebuild();
+            p.switch_view(d);
         }
     }
 }
@@ -691,4 +690,67 @@ fn authorized_surface() {
     assert!(!p.skyline().is_empty());
     let buried = [hit.0[0], hit.0[1] - 10, hit.0[2]];
     assert!(!before.contains_key(&buried));
+}
+
+// Keep simulation windows separate. The existing travel journal remains the sole durable copy.
+pub(super) struct Dormant {
+    window: window::Window,
+    world: World,
+    light: craftverse_engine::lighting::Lighting,
+    landscape: view::Landscape,
+    loaded: BTreeSet<ChunkPos>,
+}
+impl Play {
+    fn switch_view(&mut self, d: travel::Destination) {
+        let old = self.instance.clone();
+        self.change_instance(d);
+        let journal = std::mem::take(&mut self.window.journal);
+        let current = Dormant {
+            window: std::mem::take(&mut self.window),
+            world: std::mem::replace(&mut self.world, World::new(self.bounds)),
+            light: std::mem::take(&mut self.light),
+            landscape: std::mem::take(&mut self.landscape),
+            loaded: std::mem::take(&mut self.loaded),
+        };
+        if let Some(next) = self.dormant.remove(&self.instance) {
+            self.window = next.window;
+            self.world = next.world;
+            self.light = next.light;
+            self.landscape = next.landscape;
+            self.loaded = next.loaded;
+            self.window.journal = journal;
+        } else {
+            self.window.journal = journal;
+            self.stream();
+        }
+        self.dormant.insert(old, current);
+    }
+}
+#[test]
+fn concurrent_travel() {
+    let mut p = Play::new(42, true);
+    let a = "player/anna";
+    let b = "player/ben";
+    let home = p.instance();
+    for (key, id, dest) in [(a, "1", "craftverse:below"), (b, "2", "craftverse:beyond")] {
+        assert!(p.admit("test", key, id, "", true));
+        let travel = json!({"n":1,"tick":0,"scope":home,"action":{"game":{"travel":dest}}});
+        assert_eq!(p.order(key, id, &travel.to_string()), "ok");
+        assert_eq!(home, p.instance());
+    }
+    for _ in 0..3 {
+        p.party_tick(false);
+    }
+    for (key, id, dest) in [(a, "1", "craftverse:below"), (b, "2", "craftverse:beyond")] {
+        let pose = serde_json::from_str::<Value>(&p.pose_for(key, id, 0.).unwrap()).unwrap();
+        assert_eq!(pose["scope"], dest);
+        assert_eq!(pose["peers"], json!([]));
+        let patch = serde_json::from_str::<Value>(&p.patch_for(key, id).unwrap()).unwrap();
+        assert_eq!(patch["scope"], dest);
+        p.depart(key, id);
+        assert!(p.admit("test", key, id, "", true));
+        let new_pose = serde_json::from_str::<Value>(&p.pose_for(key, id, 0.).unwrap()).unwrap();
+        assert_eq!(new_pose["eye"], pose["eye"]);
+        assert_eq!(new_pose["scope"], dest);
+    }
 }
