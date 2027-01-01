@@ -124,7 +124,9 @@ prototype.createWritable=async function(...args){
     await page.mouse.click(640, 360, { button: 'right' })
     await expect(canvas).toHaveAttribute('data-edits', '1')
     await page.keyboard.press('Escape')
-    await button(page, '手动保存').click()
+    // The regular autosave may already be blocked in our intercepted close().
+    // Trigger a manual save only if the button is still enabled.
+    await button(page, '手动保存').evaluate((el) => el.click())
     await page.waitForFunction(() => globalThis.stalled)
     await page.close()
     const next = await context.newPage()
