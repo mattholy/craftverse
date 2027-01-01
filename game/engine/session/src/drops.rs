@@ -1,0 +1,347 @@
+//! Harvest drops belong to the dimension, independently of the miner or weather.
+use super::*;
+use craftverse_engine::inventory::{Stack, deposit};
+use serde::{Deserialize, Serialize};
+
+const LIMIT: usize = 256;
+const PICKUP_DELAY: u16 = 30;
+const LIFETIME: u16 = 18_000;
+const WIDTH: i32 = UNIT / 4;
+const INSET: i32 = (UNIT - WIDTH) / 2;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct WorldDrop {
+    pub at: [i64; 3],
+    pub stack: Stack,
+    pub height: i32,
+    pub age: u16,
+    velocity: i32,
+}
+
+impl WorldDrop {
+    fn body(&self) -> Aabb {
+        Aabb::new(Block(self.at), [INSET, self.height, INSET], [WIDTH; 3]).unwrap()
+    }
+
+    pub(super) fn visual(&self, play: &Play) -> ([f32; 3], u64) {
+        let [x, y, z] = self.at.map(|n| n as f32);
+        let bob = (f32::from(self.age) * 0.06).sin() * 0.04;
+        let min = [
+            x + 0.375,
+            y + self.height as f32 / UNIT as f32 + 0.12 + bob,
+            z + 0.375,
+        ];
+        let material = play
+            .rules
+            .catalog
+            .item(self.stack.item.as_str())
+            .and_then(|item| item.places.as_ref())
+            .and_then(|state| play.materials.resolve(state))
+            .map_or(0xe3c58e, |v| {
+                play.materials.entries[v.id.index() as usize].render()
+            });
+        (min, material)
+    }
+}
+
+impl Play {
+    pub(super) fn valid_drops(&self, sim: &climate::Simulation) -> bool {
+        sim.drops.iter().all(|(id, drops)| {
+            (1..=LIMIT).contains(&drops.len())
+                && drops.iter().all(|drop| {
+                    self.valid_at(id, drop.at)
+                        && self.rules.catalog.valid(&drop.stack)
+                        && (0..UNIT).contains(&drop.height)
+                        && (-640..=0).contains(&drop.velocity)
+                        && drop.age < LIFETIME
+                })
+        })
+    }
+
+    pub(super) fn harvest_into_world(
+        &mut self,
+        yaw: f32,
+        pitch: f32,
+        at: Block,
+        stacks: Vec<Stack>,
+    ) -> &'static str {
+        if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + stacks.len() > LIMIT {
+            return "full";
+        }
+        if !self.edit(yaw, pitch, false, 0) {
+            return "rejected";
+        }
+        if self.game.climate.is_some() {
+            self.sim.cycles.entry(self.instance.clone()).or_default();
+        }
+        let drops = self.sim.drops.entry(self.instance.clone()).or_default();
+        drops.extend(stacks.into_iter().map(|stack| WorldDrop {
+            at: at.0,
+            stack,
+            height: INSET,
+            velocity: 0,
+            age: 0,
+        }));
+        self.sim.dirty = true;
+        "ok"
+    }
+
+    // Run once per simulated dimension, even with several participants.
+    pub(super) fn advance_drops(&mut self) -> bool {
+        let Some(drops) = self.sim.drops.get_mut(&self.instance) else {
+            return false;
+        };
+        let space = Space {
+            world: &self.world,
+            shapes: &self.shapes,
+        };
+        let mut changed = false;
+        drops.retain_mut(|drop| {
+            if !self.loaded.contains(&Block(drop.at).into()) {
+                return true;
+            }
+            changed = true;
+            drop.age += 1;
+            if drop.age >= LIFETIME {
+                return false;
+            }
+            let speed = (drop.velocity - 5).max(-640);
+            if let Ok(next) = space.move_body(drop.body(), [0, speed, 0], 0) {
+                let (block, offset) = next.body.origin();
+                if self.bounds.contains(block) {
+                    drop.at = block.0;
+                    drop.height = offset[1];
+                    drop.velocity = if next.grounded { 0 } else { speed };
+                }
+            }
+            true
+        });
+        if drops.is_empty() {
+            self.sim.drops.remove(&self.instance);
+        }
+        self.sim.dirty |= changed;
+        changed
+    }
+
+    // Inventory ownership changes only here, with the current actor installed.
+    pub(super) fn collect_drops(&mut self) -> bool {
+        if !self.permit().use_items || self.dead() {
+            return false;
+        }
+        let Some(drops) = self.sim.drops.get_mut(&self.instance) else {
+            return false;
+        };
+        let (base, [x, y, z]) = self.actor.body.origin();
+        let [w, h, d] = self.actor.body.size();
+        let reach = Aabb::new(
+            base,
+            [x - UNIT, y - UNIT / 2, z - UNIT],
+            [w + 2 * UNIT, h + UNIT, d + 2 * UNIT],
+        )
+        .unwrap();
+        let mut changed = false;
+        drops.retain_mut(|drop| {
+            if drop.age < PICKUP_DELAY
+                || !self.loaded.contains(&Block(drop.at).into())
+                || !reach.intersects(drop.body())
+            {
+                return true;
+            }
+            let bag = &mut self.items.backpack;
+            bag.resize(self.rules.capacity, None);
+            let mut stack = Some(drop.stack.clone());
+            let limit = self.rules.catalog.limit(&stack);
+            changed |= deposit(&mut stack, bag, limit);
+            if let Some(rest) = stack {
+                drop.stack = rest;
+                true
+            } else {
+                false
+            }
+        });
+        if drops.is_empty() {
+            self.sim.drops.remove(&self.instance);
+        }
+        self.sim.dirty |= changed;
+        changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn fixture(count: u16, age: u16) -> Play {
+        let mut p = Play::new(42, false);
+        p.advance_simulation();
+        let (feet, _) = p.actor.body.origin();
+        let drop = WorldDrop {
+            at: feet.0,
+            stack: serde_json::from_value(json!({"item":"craftverse:item:oak_log","count":count}))
+                .unwrap(),
+            height: INSET,
+            velocity: 0,
+            age,
+        };
+        p.sim.drops.insert(p.instance.clone(), vec![drop]);
+        p
+    }
+
+    #[test]
+    fn miniature_uses_the_placed_material_and_disappears_after_pickup() {
+        let mut p = fixture(1, PICKUP_DELAY);
+        let pose = craftverse_engine::mesh::Pose {
+            origin: p.eye().try_into().unwrap(),
+            yaw: 0.,
+            pitch: -0.48,
+            fov_y: 70f32.to_radians(),
+            aspect: 16. / 9.,
+            near: 0.04,
+            far: 4096.,
+        };
+        let tile = p
+            .materials
+            .entries
+            .iter()
+            .find(|e| e.state.id.name() == "oak_log")
+            .unwrap()
+            .render()
+            >> 24;
+        let miniatures = |p: &mut Play| {
+            p.frame(pose, 540)
+                .upload
+                .into_iter()
+                .filter(|(key, _)| *key == view::Key::Dynamic)
+                .flat_map(|(_, patches)| patches)
+                .filter(|patch| patch[3] as u32 >> 14 == 18)
+                .collect::<Vec<_>>()
+        };
+        let patches = miniatures(&mut p);
+        assert_eq!(patches.len(), 1);
+        assert_eq!((patches[0][3] as u64 >> 3) & 2047, tile);
+        assert_eq!(patches[0][7..], [0.25; 2]);
+        assert!(p.collect_drops());
+        assert!(miniatures(&mut p).is_empty());
+    }
+
+    #[test]
+    fn aging_pauses_unloaded_and_expiry_removes_the_saved_stack() {
+        let mut p = fixture(1, LIFETIME - 2);
+        let loaded = std::mem::take(&mut p.loaded);
+        assert!(!p.advance_drops());
+        p.loaded = loaded;
+        assert!(p.advance_drops());
+        let settled = &p.sim.drops[&p.instance][0];
+        assert_eq!(settled.age, LIFETIME - 1);
+        assert!(settled.height < INSET);
+        p.take_regions();
+        assert!(p.advance_drops());
+        assert!(p.sim.drops.is_empty());
+        assert!(p.take_regions().iter().any(|key| key == "simulation"));
+        assert!(!p.region("simulation").unwrap().contains("drops"));
+    }
+
+    #[test]
+    fn only_the_portion_that_fits_transfers_to_an_authorized_nearby_player() {
+        let mut p = fixture(4, PICKUP_DELAY);
+        let mut stack = p.sim.drops[&p.instance][0].stack.clone();
+        stack.count = 64.try_into().unwrap();
+        p.items.backpack = vec![Some(stack); p.rules.capacity];
+        p.items.backpack[0].as_mut().unwrap().count = 63.try_into().unwrap();
+        p.set_permissions(Permissions {
+            use_items: false,
+            ..Permissions::LOCAL
+        });
+        assert!(!p.collect_drops());
+        p.set_permissions(Permissions::LOCAL);
+        p.sim.drops.get_mut(&p.instance).unwrap()[0].at[0] += 3;
+        assert!(!p.collect_drops());
+        p.sim.drops.get_mut(&p.instance).unwrap()[0].at[0] -= 3;
+        assert!(p.collect_drops());
+        assert_eq!(p.items.backpack[0].as_ref().unwrap().count.get(), 64);
+        assert!(!p.collect_drops());
+        assert_eq!(p.sim.drops[&p.instance][0].stack.count.get(), 3);
+        p.items.backpack[1] = None;
+        assert!(p.collect_drops());
+        assert_eq!(p.items.backpack[1].as_ref().unwrap().count.get(), 3);
+        assert!(p.sim.drops.is_empty());
+    }
+
+    #[test]
+    fn reject_invalid_world_stacks_and_preserve_blocks_at_the_dimension_limit() {
+        let mut p = fixture(1, PICKUP_DELAY);
+        let id = p.instance.clone();
+        let saved = p.region("simulation").unwrap();
+        assert!(p.inspect_region("simulation", &saved));
+        for (field, value) in [
+            ("age", json!(LIFETIME)),
+            ("height", json!(UNIT)),
+            ("at", json!([0, i64::MAX, 0])),
+            ("velocity", json!(1)),
+            (
+                "stack",
+                json!({"item":"craftverse:item:oak_log","count":65}),
+            ),
+            ("stack", json!({"item":"craftverse:item:unknown","count":1})),
+        ] {
+            let mut bad: Value = serde_json::from_str(&saved).unwrap();
+            bad["drops"][id.as_str()][0][field] = value.clone();
+            let bad: climate::Simulation = serde_json::from_value(bad).unwrap();
+            assert!(
+                !p.inspect_region("simulation", &serde_json::to_string(&bad).unwrap()),
+                "{field}: {value}"
+            );
+        }
+        let drops = p.sim.drops.get_mut(&id).unwrap();
+        let data = serde_json::to_string(&drops[0]).unwrap();
+        drops.resize_with(LIMIT, || serde_json::from_str(&data).unwrap());
+        let full = p.region("simulation").unwrap();
+        assert!(p.inspect_region("simulation", &full));
+        let at = p.pick(0., -0.48).unwrap().block;
+        let stack = p.sim.drops[&id][0].stack.clone();
+        assert_eq!(p.harvest_into_world(0., -0.48, at, vec![stack]), "full");
+        assert!(p.world.get(at).unwrap().is_some());
+        assert_eq!(p.region("simulation").unwrap(), full);
+        p.sim
+            .drops
+            .get_mut(&id)
+            .unwrap()
+            .push(serde_json::from_str(&data).unwrap());
+        let overflow = p.region("simulation").unwrap();
+        assert!(!p.inspect_region("simulation", &overflow));
+    }
+
+    #[test]
+    fn shared_drop_ages_once_and_is_claimed_once() {
+        let mut p = fixture(1, PICKUP_DELAY - 6);
+        let peers = [
+            ("player/anna", "1", false),
+            ("player/ben", "2", true),
+            ("player/charlie", "3", true),
+        ];
+        for (key, session, build) in peers {
+            assert!(p.admit("room", key, session, "", build));
+        }
+        p.party_tick(true);
+        assert_eq!(p.sim.drops[&p.instance][0].age, PICKUP_DELAY - 3);
+        for (key, session, _) in peers {
+            let v: Value = serde_json::from_str(&p.patch_for(key, session).unwrap()).unwrap();
+            assert_eq!(v["drops"].as_array().unwrap().len(), 1);
+        }
+        p.party_tick(true);
+        assert!(p.sim.drops.is_empty());
+        let mut received = 0;
+        for (key, session, build) in peers {
+            let v: Value = serde_json::from_str(&p.patch_for(key, session).unwrap()).unwrap();
+            assert_eq!(v["drops"], json!([]));
+            for s in v["bag"].as_array().unwrap().iter().filter(|s| !s.is_null()) {
+                assert!(build);
+                assert_eq!(s["item"], "craftverse:item:oak_log");
+                received += s["count"].as_u64().unwrap();
+            }
+        }
+        assert_eq!(received, 1);
+    }
+}

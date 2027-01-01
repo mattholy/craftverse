@@ -1679,7 +1679,6 @@
     "craftverse:block:void_air": null
   },
   "items": {
-    "craftverse:item:plank": "block/spruce_planks",
     "craftverse:item:resin": "item/honey_bottle",
     "craftverse:item:jar": "item/glass_bottle",
     "craftverse:item:pick": "item/stone_pickaxe",

@@ -20,6 +20,105 @@ fn official_and_external_states_round_trip_through_the_same_world_palette() {
 }
 
 #[test]
+fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
+    let (book, _) = craftverse_content::default_workshop();
+    let furnace = "craftverse:station:furnace";
+    let processor = book.processor(furnace).unwrap();
+    let check_block = |name: &str, ticks, fuel| {
+        let id = format!("craftverse:item:{name}");
+        let block = book.item(&id).unwrap().places.as_ref().unwrap();
+        assert_eq!(block.id.as_str(), format!("craftverse:block:{name}"));
+        let item = workshop::stack(&id, 1);
+        for natural in [true, false] {
+            let rule = book.harvest(&block.id, &None, natural).unwrap();
+            assert!(rule.world_drop, "{name}");
+            assert_eq!((rule.ticks, rule.wear), (ticks, 0), "{name}");
+            assert!(rule.drops([0, 0, 0]).eq(item.iter().cloned()), "{name}");
+        }
+        let mut machine = book.station(furnace).unwrap().create();
+        machine.slots[1] = item;
+        assert_eq!(processor.valid(&machine), fuel, "{name}");
+    };
+    check_block("crafting_table", 225, true);
+    assert!(book.item("craftverse:item:plank").is_none());
+    for wood in [
+        "acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak",
+        "pale_oak", "poplar", "spruce", "warped",
+    ] {
+        let (parts, yield_count, fuel): (&[&str], _, _) = match wood {
+            "crimson" | "warped" => (&["stem", "hyphae"], 4, false),
+            "bamboo" => (&["block"], 2, true),
+            _ => (&["log", "wood"], 4, true),
+        };
+        check_block(&format!("{wood}_planks"), 180, fuel);
+        let planks = format!("craftverse:item:{wood}_planks");
+        for part in parts {
+            for prefix in ["", "stripped_"] {
+                let name = format!("{prefix}{wood}_{part}");
+                check_block(&name, 180, fuel);
+                let input = format!("craftverse:item:{name}");
+                for slot in 0..4 {
+                    let mut grid = [None, None, None, None];
+                    let mut bag = [None];
+                    let expected = workshop::stack(&planks, yield_count);
+                    grid[slot] = workshop::stack(&input, 2);
+                    assert_eq!(book.preview(&grid), expected.as_ref(), "{name}");
+                    assert!(book.craft(&mut grid, &mut bag), "{name}");
+                    assert_eq!(bag, [expected]);
+                    assert_eq!(grid[slot], workshop::stack(&input, 1));
+                }
+            }
+        }
+        let mut grid = std::array::from_fn(|_| workshop::stack(&planks, 1));
+        let mut bag = [None];
+        assert!(book.craft(&mut grid, &mut bag), "{wood}");
+        assert_eq!(bag, [workshop::stack("craftverse:item:crafting_table", 1)]);
+    }
+}
+
+#[test]
+fn crafting_table_accepts_mixed_planks_and_requires_four_occupied_slots() {
+    let (book, _) = craftverse_content::default_workshop();
+    let table = "craftverse:recipe:crafting_table"
+        .to_string()
+        .try_into()
+        .unwrap();
+    let mut bag = ["oak", "bamboo", "warped", "crimson"]
+        .map(|wood| workshop::stack(&format!("craftverse:item:{wood}_planks"), 1));
+    let mut grid = Default::default();
+    book.place_recipe(&table, &mut grid, &mut bag).unwrap();
+    assert!(bag.iter().all(Option::is_none));
+    let mut full = [workshop::stack("craftverse:item:stone", 64)];
+    let before = grid.clone();
+    assert!(!book.craft(&mut grid, &mut full));
+    assert_eq!(grid, before);
+    assert!(book.craft(&mut grid, &mut bag));
+    assert_eq!(bag[0], workshop::stack("craftverse:item:crafting_table", 1));
+    assert!(grid.iter().all(Option::is_none));
+
+    let board = workshop::stack("craftverse:item:oak_planks", 1);
+    for mut invalid in [
+        [
+            workshop::stack("craftverse:item:oak_planks", 4),
+            None,
+            None,
+            None,
+        ],
+        [board.clone(), board.clone(), board.clone(), None],
+        [
+            board.clone(),
+            board.clone(),
+            board,
+            workshop::stack("craftverse:item:oak_log", 1),
+        ],
+    ] {
+        let prior = invalid.clone();
+        assert!(!book.craft(&mut invalid, &mut bag));
+        assert_eq!(invalid, prior);
+    }
+}
+
+#[test]
 fn sdk_cases_and_failed_replacements_leave_the_entire_previous_selection_intact() {
     let cases: Vec<(String, String, Value)> =
         serde_json::from_str(include_str!("../../../tests/fixtures/block-cases.json")).unwrap();

@@ -495,6 +495,15 @@ impl Play {
             old.revision += 1;
             let block = p.materials.build.first().map(|(id, _)| id);
             let cycle = p.sim.cycles.get(&p.instance);
+            let drops: Vec<_> = p.sim.drops.get(&p.instance)
+                .into_iter()
+                .flatten()
+                .filter(|d| view.air(d.at))
+                .map(|d| {
+                    let (position, material) = d.visual(p);
+                    (position, material & 0xffffff)
+                })
+                .collect();
             let mobs: Vec<_> = cycle
                 .into_iter()
                 .flat_map(|c| &c.mobs)
@@ -519,6 +528,7 @@ impl Play {
             let packet = json!({
             "far":far,
             "mobs":mobs,
+            "drops":drops,
             "devices":devices,
             "weather":weather,
             "vitals":vitals,

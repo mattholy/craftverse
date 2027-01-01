@@ -913,7 +913,7 @@ mod tests {
     #[test]
     fn fixed_shape_accepts_both_tag_members_and_rejects_wrong_layout_or_shortage() {
         let (book, _) = craftverse_content::default_workshop();
-        for wood in ["plank", "spruce_log"] {
+        for wood in ["spruce_planks", "spruce_log"] {
             let mut grid = [stack("stone", 3), None, stack(wood, 1), None];
             let mut bag = [None];
             assert!(book.craft(&mut grid, &mut bag));
@@ -956,7 +956,7 @@ mod tests {
     #[test]
     fn output_and_returned_jar_must_both_fit() {
         let (book, _) = craftverse_content::default_workshop();
-        let mut grid = [None, stack("resin", 2), None, stack("plank", 1)];
+        let mut grid = [None, stack("resin", 2), None, stack("spruce_planks", 1)];
         let before = grid.clone();
         let mut bag = [stack("glowstone", 63)];
         assert!(!book.craft(&mut grid, &mut bag));
@@ -968,9 +968,9 @@ mod tests {
         assert_eq!(grid, [None, stack("resin", 1), None, None]);
         assert!(!book.craft(&mut grid, &mut bag));
         let mut grid = [None, None, None, stack("spruce_log", 1)];
-        let mut full = [stack("plank", 63)];
+        let mut full = [stack("spruce_planks", 63)];
         assert!(!book.craft(&mut grid, &mut full));
-        assert_eq!(full, [stack("plank", 63)]);
+        assert_eq!(full, [stack("spruce_planks", 63)]);
         assert_eq!(grid[3], stack("spruce_log", 1));
     }
     #[test]

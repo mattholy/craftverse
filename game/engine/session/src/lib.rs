@@ -17,6 +17,7 @@ mod checkpoint;
 mod climate;
 mod config;
 mod crop;
+mod drops;
 mod ecology;
 mod fire;
 mod flow;
@@ -39,6 +40,10 @@ mod travel;
 mod v12;
 pub mod view;
 mod window;
+#[cfg(test)]
+mod wood_pack_tests;
+#[cfg(test)]
+mod wood_tests;
 use config::Game;
 use craftverse_engine::{
     packs::{Active, Lock},
@@ -650,8 +655,10 @@ impl Play {
             self.explore();
         }
         let changed = self.metabolism(actual);
+        let picked_up = self.collect_drops();
         (self.rules.portable && self.rules.processor().step(&mut self.items.workshop.kiln))
             || simulated
+            || picked_up
             || changed
             || previous != (self.actor.body, self.vertical, self.grounded, self.flying)
     }

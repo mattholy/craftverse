@@ -99,3 +99,84 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(bag.first()).toHaveAccessibleName(/云根铲.*21/)
   await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
 })
+
+test.describe('survival wood', () => {
+  // Keep the same CSS layout while reducing raster work on software WebGPU.
+  test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
+  for (const [seed, x, y, z, species] of [
+    ['785', -2023, 117, -1016, '云杉'],
+    ['8522', -1764, 34, -1016, '橡木'],
+  ]) {
+    test(`from spawn to a placed workbench, seed ${seed}`, async ({ page }) => {
+      test.setTimeout(210000)
+      await simulateLock(page)
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.goto('./')
+      await openWorldList(page)
+      await page.getByText('新建世界').click()
+      await page.getByLabel('种子').fill(seed)
+      await page.getByLabel('模式').selectOption('survival')
+      await page.getByText('创建', { exact: true }).click()
+      const playing = () =>
+        expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+          timeout: 20000,
+        })
+      await playing()
+      const canvas = page.locator('canvas')
+      const held = page.locator('.hands strong')
+      const target = [x, y, z, -1, 0, 0].join(',')
+      await expect(held).toHaveText('空手')
+      await canvas.click()
+      await page.keyboard.down('w')
+      await expect
+        .poll(() => canvas.evaluate((el) => Number(el.dataset.eye.split(',')[0])), {
+          timeout: 75000,
+        })
+        .toBeGreaterThan(x - 0.33)
+      await page.keyboard.up('w')
+      await expect(canvas).toHaveAttribute('data-target', target)
+      await page.mouse.down()
+      await expect(canvas).toHaveAttribute('data-edits', '1', { timeout: 50000 })
+      await page.mouse.up()
+      await expect(held).toHaveText(`${species}原木`, { timeout: 10000 })
+      await page.keyboard.press('e')
+      const bag = page.locator('.backpack .cell')
+      const grid = page.locator('.grid .cell')
+      const craft = page.locator('.craft')
+      await expect(bag.first()).toHaveAccessibleName(new RegExp(`${species}原木 × 1`))
+      await bag.first().click()
+      await grid.first().click()
+      await expect(craft).toHaveText(`合成 ${species}木板 × 4`)
+      await craft.click()
+      await expect(bag.first()).toHaveAccessibleName(new RegExp(`${species}木板 × 4`))
+      await bag.first().click()
+      for (const i of [0, 1, 2, 3]) await grid.nth(i).click({ button: 'right' })
+      await expect(craft).toHaveText('合成 工作台 × 1')
+      await craft.click()
+      await expect(bag.first()).toHaveAccessibleName(/工作台 × 1/)
+      await page.keyboard.press('Escape')
+      await canvas.click()
+      await page.mouse.click(640, 400, { button: 'right' })
+      await expect(canvas).toHaveAttribute('data-edits', '2')
+      await expect(held).toHaveText('空手')
+      await expect(canvas).toHaveAttribute('data-target', target)
+
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: /返回主菜单/ }).click()
+      await expect(page.getByText('单人游戏')).toBeVisible()
+      await page.reload()
+      await selectWorld(page)
+      await page.getByRole('button', { name: '进入' }).click()
+      await playing()
+      await expect(canvas).toHaveAttribute('data-target', target)
+      await expect(held).toHaveText('空手')
+      await canvas.click()
+      await page.mouse.down()
+      await expect(held).toHaveText('工作台', { timeout: 50000 })
+      await page.mouse.up()
+      await page.keyboard.press('e')
+      await expect(bag.first()).toHaveAccessibleName(/工作台 × 1/)
+      await expect(bag.filter({ hasText: /原木|木板/ })).toHaveCount(0)
+    })
+  }
+})

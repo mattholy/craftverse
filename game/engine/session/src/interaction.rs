@@ -301,6 +301,14 @@ impl Play {
             if rule.wear > 0 && !wear(&mut bag[slot], rule.wear) {
                 return "denied";
             }
+            if rule.world_drop {
+                let stacks = rule.drops(target.0).collect();
+                let result = self.harvest_into_world(yaw, pitch, target, stacks);
+                if result == "ok" {
+                    self.items.backpack = bag;
+                }
+                return result;
+            }
             for drop in rule.drops(target.0) {
                 let mut stack = Some(drop);
                 let limit = self.rules.catalog.limit(&stack);

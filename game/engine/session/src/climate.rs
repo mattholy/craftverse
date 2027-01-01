@@ -36,6 +36,8 @@ pub(super) struct Cycle {
 #[serde(deny_unknown_fields)]
 pub(super) struct Simulation {
     pub cycles: BTreeMap<StableId, Cycle>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub drops: BTreeMap<StableId, Vec<drops::WorldDrop>>,
     #[serde(skip)]
     pub dirty: bool,
     #[serde(skip)]
@@ -44,7 +46,12 @@ pub(super) struct Simulation {
 impl Play {
     pub(super) fn decode_sim(&self, data: &str) -> Option<Simulation> {
         let s: Simulation = serde_json::from_str(data).ok()?;
-        let c = self.game.climate.as_ref()?;
+        if !self.valid_drops(&s) || serde_json::to_string(&s).ok()? != data {
+            return None;
+        }
+        let Some(c) = self.game.climate.as_ref() else {
+            return s.cycles.is_empty().then_some(s);
+        };
         if s.cycles.is_empty()
             || s.cycles.iter().any(|(id, time)| {
                 self.destination(id).is_none()
@@ -58,15 +65,15 @@ impl Play {
                     || time.dawn < time.tick
                     || time.dawn > u64::MAX - c.day
             })
-            || serde_json::to_string(&s).ok()? != data
         {
             return None;
         }
         Some(s)
     }
     pub(super) fn advance_simulation(&mut self) -> bool {
+        let drops_changed = self.advance_drops();
         if self.game.climate.is_none() {
-            return false;
+            return drops_changed;
         }
         let time = self.sim.cycles.entry(self.instance.clone()).or_default();
         time.tick = time.tick.saturating_add(1);

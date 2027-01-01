@@ -57,6 +57,7 @@ export class Replica {
   }
   far = shallowRef<number[][]>([])
   mobs = shallowRef<[Point, number, number][]>([])
+  drops = shallowRef<[Point, number][]>([])
   devices = shallowRef<[Point, number, number | null][]>([])
   weather = shallowRef<{ rain: boolean; night: boolean }>()
   kiln = shallowRef(0)
@@ -67,7 +68,7 @@ export class Replica {
     const packet = JSON.parse(data)
     const { scope, base, revision, tick, edits } = packet
     // "block" is the host's selected placeable inventory item, not a state.
-    const { bag, travel, block, creative, mobs, devices, weather, kiln, far } = packet
+    const { bag, travel, block, creative, mobs, devices, weather, kiln, far, drops = [] } = packet
     if (
       !this.scope ||
       scope !== this.scope ||
@@ -78,6 +79,19 @@ export class Replica {
       tick < this.lastPatchTick ||
       revision <= this.revision ||
       (base && base !== this.revision) ||
+      !Array.isArray(drops) ||
+      drops.length > 256 ||
+      !drops.every(
+        (d) =>
+          Array.isArray(d) &&
+          d.length === 2 &&
+          Array.isArray(d[0]) &&
+          d[0].length === 3 &&
+          d[0].every(Number.isFinite) &&
+          Number.isInteger(d[1]) &&
+          d[1] >= 0 &&
+          d[1] <= 0xffffff,
+      ) ||
       (block != null && !contentName(block, 'item')) ||
       (travel !== undefined &&
         (!Array.isArray(travel) || !travel.every((id) => contentName(id, 'world')))) ||
@@ -126,6 +140,7 @@ export class Replica {
     }
     this.lastPatchTick = tick
     this.mobs.value = mobs ?? []
+    this.drops.value = drops
     this.devices.value = devices ?? []
     this.weather.value = weather
     this.kiln.value = kiln
@@ -201,6 +216,7 @@ export class Replica {
       this.checksum.value = undefined
       this.far.value = []
       this.mobs.value = []
+      this.drops.value = []
       this.devices.value = []
       this.weather.value = undefined
       this.tiles.value = new Map()

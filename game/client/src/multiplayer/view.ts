@@ -81,6 +81,7 @@ export function view(canvas: HTMLCanvasElement) {
     }
     for (const [x, y, z, c] of game.far.value) box(x! - 2, y! - 8, z! - 2, 4, 9, 4, c!)
     for (const [x, y, z, c] of game.tiles.value.values()) box(x!, y!, z!, 1, 1, 1, c!)
+    for (const [[x, y, z], color] of game.drops.value) box(x, y, z, 0.25, 0.25, 0.25, color)
     for (const [[x, y, z], color, hp] of game.mobs.value) {
       box(x + 0.1, y + 0.2, z + 0.1, 0.8, 0.5, 0.8, color)
       box(x + 0.25, y + 0.5, z + 0.48, 0.5, 0.5, 0.5, color)

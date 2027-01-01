@@ -37,7 +37,7 @@ fn first_vertex(key: Key) -> u32 {
 fn vertex_count(key: Key, patches: &[Patch]) -> u32 {
     match key {
         Key::Far(_) | Key::Horizon(..) => 18,
-        Key::Near(_) if patches.iter().any(|p| p[3] >= 16384.) => 18,
+        Key::Near(_) | Key::Dynamic if patches.iter().any(|p| p[3] >= 16384.) => 18,
         Key::Near(_) | Key::Dynamic => 6,
     }
 }

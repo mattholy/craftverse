@@ -33,6 +33,8 @@ struct Yield {
 #[serde(deny_unknown_fields)]
 struct Rule {
     block: StableId,
+    #[serde(default, rename = "worldDrop")]
+    world_drop: bool,
     ticks: NonZeroU16,
     kind: Option<StableId>,
     #[serde(default)]
@@ -51,6 +53,7 @@ pub(super) struct GatheringBook {
 }
 
 pub struct Harvest<'a> {
+    pub world_drop: bool,
     pub ticks: u16,
     pub wear: u16,
     table: &'a Table,
@@ -90,6 +93,7 @@ impl Workshop {
             &rule.table
         };
         Some(Harvest {
+            world_drop: rule.world_drop,
             ticks: rule.ticks.get().div_ceil(1 + u16::from(level)),
             wear: if level == 0 {
                 0

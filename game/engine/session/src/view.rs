@@ -647,6 +647,19 @@ impl Play {
             }
         }
         let mut parts = Vec::new();
+        if let Some(drops) = self.sim.drops.get(&self.instance) {
+            for drop in drops {
+                if self.loaded.contains(&Block(drop.at).into()) {
+                    let (min, material) = drop.visual(self);
+                    let mut p = patch([0; 3], Face::PosX, [1; 2], material);
+                    p[..3].copy_from_slice(&min);
+                    // Model 18 maps a full tile onto a quarter-block pickup.
+                    p[3] += 18. * 16384.;
+                    p[7..].fill(0.25);
+                    parts.push(p);
+                }
+            }
+        }
         for [x, y, z, yaw] in self.visitors() {
             prism(
                 &mut parts,

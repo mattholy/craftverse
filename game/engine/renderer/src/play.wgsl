@@ -36,7 +36,7 @@ struct View {
             if id>=12u {return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0u,vec2f(),-1,0.);}
             face=5u;
         } else {
-            let size=vec3f(span,f32(model)/16.);
+            let size=vec3f(span,select(f32(model)/16.,span.x,model==18u));
             let axis=id/6u;
             let positive=view.eye.xyz[axis]>=origin[axis]+size[axis]*0.5;
             face=axis*2u+select(1u,0u,positive);
@@ -67,6 +67,8 @@ struct View {
     var offset = array(vec3f(side,uv),vec3f(uv.x,side,uv.y),vec3f(uv,side))[axis];
     if model==17u {
         offset.z=select(uv.x,1.-uv.x,id>=6u);
+    } else if model==18u {
+        uv /= extent;
     } else if model>0u {
         uv+=fract(array(origin.yz,origin.xz,origin.xy)[axis]);
     }

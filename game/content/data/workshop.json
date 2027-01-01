@@ -102,10 +102,6 @@
       }
     },
     {
-      "id": "craftverse:item:plank",
-      "limit": 64
-    },
-    {
       "id": "craftverse:item:resin",
       "limit": 64
     },
@@ -10061,17 +10057,247 @@
         "craftverse:item:pale_oak_planks",
         "craftverse:item:poplar_planks",
         "craftverse:item:spruce_planks",
-        "craftverse:item:warped_planks",
-        "craftverse:item:plank"
+        "craftverse:item:warped_planks"
+      ]
+    },
+    {
+      "id": "craftverse:tag:acacia_logs",
+      "items": [
+        "craftverse:item:acacia_log",
+        "craftverse:item:acacia_wood",
+        "craftverse:item:stripped_acacia_log",
+        "craftverse:item:stripped_acacia_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:bamboo_blocks",
+      "items": ["craftverse:item:bamboo_block", "craftverse:item:stripped_bamboo_block"]
+    },
+    {
+      "id": "craftverse:tag:birch_logs",
+      "items": [
+        "craftverse:item:birch_log",
+        "craftverse:item:birch_wood",
+        "craftverse:item:stripped_birch_log",
+        "craftverse:item:stripped_birch_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:cherry_logs",
+      "items": [
+        "craftverse:item:cherry_log",
+        "craftverse:item:cherry_wood",
+        "craftverse:item:stripped_cherry_log",
+        "craftverse:item:stripped_cherry_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:crimson_stems",
+      "items": [
+        "craftverse:item:crimson_stem",
+        "craftverse:item:crimson_hyphae",
+        "craftverse:item:stripped_crimson_stem",
+        "craftverse:item:stripped_crimson_hyphae"
+      ]
+    },
+    {
+      "id": "craftverse:tag:dark_oak_logs",
+      "items": [
+        "craftverse:item:dark_oak_log",
+        "craftverse:item:dark_oak_wood",
+        "craftverse:item:stripped_dark_oak_log",
+        "craftverse:item:stripped_dark_oak_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:jungle_logs",
+      "items": [
+        "craftverse:item:jungle_log",
+        "craftverse:item:jungle_wood",
+        "craftverse:item:stripped_jungle_log",
+        "craftverse:item:stripped_jungle_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:mangrove_logs",
+      "items": [
+        "craftverse:item:mangrove_log",
+        "craftverse:item:mangrove_wood",
+        "craftverse:item:stripped_mangrove_log",
+        "craftverse:item:stripped_mangrove_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:oak_logs",
+      "items": [
+        "craftverse:item:oak_log",
+        "craftverse:item:oak_wood",
+        "craftverse:item:stripped_oak_log",
+        "craftverse:item:stripped_oak_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:pale_oak_logs",
+      "items": [
+        "craftverse:item:pale_oak_log",
+        "craftverse:item:pale_oak_wood",
+        "craftverse:item:stripped_pale_oak_log",
+        "craftverse:item:stripped_pale_oak_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:poplar_logs",
+      "items": [
+        "craftverse:item:poplar_log",
+        "craftverse:item:poplar_wood",
+        "craftverse:item:stripped_poplar_log",
+        "craftverse:item:stripped_poplar_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:spruce_logs",
+      "items": [
+        "craftverse:item:spruce_log",
+        "craftverse:item:spruce_wood",
+        "craftverse:item:stripped_spruce_log",
+        "craftverse:item:stripped_spruce_wood"
+      ]
+    },
+    {
+      "id": "craftverse:tag:warped_stems",
+      "items": [
+        "craftverse:item:warped_stem",
+        "craftverse:item:warped_hyphae",
+        "craftverse:item:stripped_warped_stem",
+        "craftverse:item:stripped_warped_hyphae"
       ]
     },
     {
       "id": "craftverse:tag:wood",
-      "items": ["craftverse:item:spruce_log", "craftverse:item:plank"]
+      "items": [
+        "craftverse:item:acacia_log",
+        "craftverse:item:acacia_wood",
+        "craftverse:item:stripped_acacia_log",
+        "craftverse:item:stripped_acacia_wood",
+        "craftverse:item:acacia_planks",
+        "craftverse:item:bamboo_block",
+        "craftverse:item:stripped_bamboo_block",
+        "craftverse:item:bamboo_planks",
+        "craftverse:item:birch_log",
+        "craftverse:item:birch_wood",
+        "craftverse:item:stripped_birch_log",
+        "craftverse:item:stripped_birch_wood",
+        "craftverse:item:birch_planks",
+        "craftverse:item:cherry_log",
+        "craftverse:item:cherry_wood",
+        "craftverse:item:stripped_cherry_log",
+        "craftverse:item:stripped_cherry_wood",
+        "craftverse:item:cherry_planks",
+        "craftverse:item:crimson_stem",
+        "craftverse:item:crimson_hyphae",
+        "craftverse:item:stripped_crimson_stem",
+        "craftverse:item:stripped_crimson_hyphae",
+        "craftverse:item:crimson_planks",
+        "craftverse:item:dark_oak_log",
+        "craftverse:item:dark_oak_wood",
+        "craftverse:item:stripped_dark_oak_log",
+        "craftverse:item:stripped_dark_oak_wood",
+        "craftverse:item:dark_oak_planks",
+        "craftverse:item:jungle_log",
+        "craftverse:item:jungle_wood",
+        "craftverse:item:stripped_jungle_log",
+        "craftverse:item:stripped_jungle_wood",
+        "craftverse:item:jungle_planks",
+        "craftverse:item:mangrove_log",
+        "craftverse:item:mangrove_wood",
+        "craftverse:item:stripped_mangrove_log",
+        "craftverse:item:stripped_mangrove_wood",
+        "craftverse:item:mangrove_planks",
+        "craftverse:item:oak_log",
+        "craftverse:item:oak_wood",
+        "craftverse:item:stripped_oak_log",
+        "craftverse:item:stripped_oak_wood",
+        "craftverse:item:oak_planks",
+        "craftverse:item:pale_oak_log",
+        "craftverse:item:pale_oak_wood",
+        "craftverse:item:stripped_pale_oak_log",
+        "craftverse:item:stripped_pale_oak_wood",
+        "craftverse:item:pale_oak_planks",
+        "craftverse:item:poplar_log",
+        "craftverse:item:poplar_wood",
+        "craftverse:item:stripped_poplar_log",
+        "craftverse:item:stripped_poplar_wood",
+        "craftverse:item:poplar_planks",
+        "craftverse:item:spruce_log",
+        "craftverse:item:spruce_wood",
+        "craftverse:item:stripped_spruce_log",
+        "craftverse:item:stripped_spruce_wood",
+        "craftverse:item:spruce_planks",
+        "craftverse:item:warped_stem",
+        "craftverse:item:warped_hyphae",
+        "craftverse:item:stripped_warped_stem",
+        "craftverse:item:stripped_warped_hyphae",
+        "craftverse:item:warped_planks"
+      ]
     },
     {
       "id": "craftverse:tag:furnace_fuel",
-      "items": ["craftverse:item:spruce_log", "craftverse:item:plank"]
+      "items": [
+        "craftverse:item:acacia_log",
+        "craftverse:item:acacia_wood",
+        "craftverse:item:stripped_acacia_log",
+        "craftverse:item:stripped_acacia_wood",
+        "craftverse:item:acacia_planks",
+        "craftverse:item:bamboo_block",
+        "craftverse:item:stripped_bamboo_block",
+        "craftverse:item:bamboo_planks",
+        "craftverse:item:birch_log",
+        "craftverse:item:birch_wood",
+        "craftverse:item:stripped_birch_log",
+        "craftverse:item:stripped_birch_wood",
+        "craftverse:item:birch_planks",
+        "craftverse:item:cherry_log",
+        "craftverse:item:cherry_wood",
+        "craftverse:item:stripped_cherry_log",
+        "craftverse:item:stripped_cherry_wood",
+        "craftverse:item:cherry_planks",
+        "craftverse:item:dark_oak_log",
+        "craftverse:item:dark_oak_wood",
+        "craftverse:item:stripped_dark_oak_log",
+        "craftverse:item:stripped_dark_oak_wood",
+        "craftverse:item:dark_oak_planks",
+        "craftverse:item:jungle_log",
+        "craftverse:item:jungle_wood",
+        "craftverse:item:stripped_jungle_log",
+        "craftverse:item:stripped_jungle_wood",
+        "craftverse:item:jungle_planks",
+        "craftverse:item:mangrove_log",
+        "craftverse:item:mangrove_wood",
+        "craftverse:item:stripped_mangrove_log",
+        "craftverse:item:stripped_mangrove_wood",
+        "craftverse:item:mangrove_planks",
+        "craftverse:item:oak_log",
+        "craftverse:item:oak_wood",
+        "craftverse:item:stripped_oak_log",
+        "craftverse:item:stripped_oak_wood",
+        "craftverse:item:oak_planks",
+        "craftverse:item:pale_oak_log",
+        "craftverse:item:pale_oak_wood",
+        "craftverse:item:stripped_pale_oak_log",
+        "craftverse:item:stripped_pale_oak_wood",
+        "craftverse:item:pale_oak_planks",
+        "craftverse:item:poplar_log",
+        "craftverse:item:poplar_wood",
+        "craftverse:item:stripped_poplar_log",
+        "craftverse:item:stripped_poplar_wood",
+        "craftverse:item:poplar_planks",
+        "craftverse:item:spruce_log",
+        "craftverse:item:spruce_wood",
+        "craftverse:item:stripped_spruce_log",
+        "craftverse:item:stripped_spruce_wood",
+        "craftverse:item:spruce_planks",
+        "craftverse:item:crafting_table"
+      ]
     },
     {
       "id": "craftverse:tag:earth",
@@ -10114,19 +10340,69 @@
       }
     },
     {
-      "id": "craftverse:recipe:boards",
-      "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:spruce_log",
-            "count": 1
-          }
-        ]
-      },
-      "output": {
-        "item": "craftverse:item:plank",
-        "count": 4
-      }
+      "id": "craftverse:recipe:acacia_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:acacia_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:acacia_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:bamboo_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:bamboo_blocks", "count": 1 }] },
+      "output": { "item": "craftverse:item:bamboo_planks", "count": 2 }
+    },
+    {
+      "id": "craftverse:recipe:birch_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:birch_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:birch_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:cherry_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:cherry_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:cherry_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:crimson_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:crimson_stems", "count": 1 }] },
+      "output": { "item": "craftverse:item:crimson_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:dark_oak_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:dark_oak_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:dark_oak_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:jungle_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:jungle_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:jungle_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:mangrove_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:mangrove_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:mangrove_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:oak_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:oak_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:oak_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:pale_oak_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:pale_oak_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:pale_oak_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:poplar_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:poplar_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:poplar_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:spruce_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:spruce_logs", "count": 1 }] },
+      "output": { "item": "craftverse:item:spruce_planks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:warped_planks",
+      "pattern": { "any": [{ "tag": "craftverse:tag:warped_stems", "count": 1 }] },
+      "output": { "item": "craftverse:item:warped_planks", "count": 4 }
     },
     {
       "id": "craftverse:recipe:pick",
@@ -10304,21 +10580,6 @@
       }
     },
     {
-      "id": "craftverse:recipe:oak_door",
-      "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:plank",
-            "count": 3
-          }
-        ]
-      },
-      "output": {
-        "item": "craftverse:item:oak_door",
-        "count": 1
-      }
-    },
-    {
       "id": "craftverse:recipe:redstone_lamp",
       "pattern": {
         "any": [
@@ -10338,25 +10599,6 @@
       }
     },
     {
-      "id": "craftverse:recipe:lever",
-      "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:stone_button",
-            "count": 1
-          },
-          {
-            "item": "craftverse:item:plank",
-            "count": 1
-          }
-        ]
-      },
-      "output": {
-        "item": "craftverse:item:lever",
-        "count": 1
-      }
-    },
-    {
       "id": "craftverse:recipe:repeater",
       "pattern": {
         "any": [
@@ -10372,44 +10614,6 @@
       },
       "output": {
         "item": "craftverse:item:repeater",
-        "count": 1
-      }
-    },
-    {
-      "id": "craftverse:recipe:redstone_torch",
-      "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:redstone_wire",
-            "count": 1
-          },
-          {
-            "item": "craftverse:item:plank",
-            "count": 1
-          }
-        ]
-      },
-      "output": {
-        "item": "craftverse:item:redstone_torch",
-        "count": 1
-      }
-    },
-    {
-      "id": "craftverse:recipe:chest",
-      "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:plank",
-            "count": 2
-          },
-          {
-            "item": "craftverse:item:spruce_log",
-            "count": 1
-          }
-        ]
-      },
-      "output": {
-        "item": "craftverse:item:chest",
         "count": 1
       }
     },
@@ -10993,6 +11197,258 @@
             }
           }
         ]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_log",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_acacia_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_acacia_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_acacia_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_acacia_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_block",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_bamboo_block",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_bamboo_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_log",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_birch_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_birch_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_birch_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_birch_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_log",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_cherry_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_cherry_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_cherry_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_cherry_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_stem",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_stem", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_hyphae",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_hyphae", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_crimson_stem",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_crimson_stem", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_crimson_hyphae",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_crimson_hyphae", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_log",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_dark_oak_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_dark_oak_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_dark_oak_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_dark_oak_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_log",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_jungle_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_jungle_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_jungle_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_jungle_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_log",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_mangrove_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_mangrove_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_mangrove_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_mangrove_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oak_log",
+        "drops": [{ "stack": { "item": "craftverse:item:oak_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oak_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:oak_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_oak_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_oak_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_oak_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_oak_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oak_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:oak_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_log",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_pale_oak_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_pale_oak_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_pale_oak_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_pale_oak_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_log",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_poplar_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_poplar_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_poplar_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_poplar_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:spruce_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:spruce_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_spruce_log",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_spruce_log", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_spruce_wood",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_spruce_wood", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:spruce_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:spruce_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_stem",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_stem", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_hyphae",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_hyphae", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_warped_stem",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_warped_stem", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:stripped_warped_hyphae",
+        "drops": [{ "stack": { "item": "craftverse:item:stripped_warped_hyphae", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_planks",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_planks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crafting_table",
+        "drops": [{ "stack": { "item": "craftverse:item:crafting_table", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -11037,11 +11493,388 @@
         "natural": "craftverse:loot_table:snow_wild"
       },
       {
+        "block": "craftverse:block:acacia_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:acacia_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:acacia_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:acacia_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_acacia_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_acacia_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_acacia_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_acacia_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:acacia_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:acacia_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:bamboo_block",
+        "ticks": 180,
+        "table": "craftverse:loot_table:bamboo_block",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_bamboo_block",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_bamboo_block",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:bamboo_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:bamboo_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:birch_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:birch_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:birch_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:birch_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_birch_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_birch_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_birch_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_birch_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:birch_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:birch_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cherry_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:cherry_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cherry_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:cherry_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_cherry_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_cherry_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_cherry_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_cherry_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cherry_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:cherry_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:crimson_stem",
+        "ticks": 180,
+        "table": "craftverse:loot_table:crimson_stem",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:crimson_hyphae",
+        "ticks": 180,
+        "table": "craftverse:loot_table:crimson_hyphae",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_crimson_stem",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_crimson_stem",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_crimson_hyphae",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_crimson_hyphae",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:crimson_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:crimson_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_oak_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:dark_oak_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_oak_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:dark_oak_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_dark_oak_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_dark_oak_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_dark_oak_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_dark_oak_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_oak_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:dark_oak_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:jungle_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:jungle_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:jungle_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:jungle_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_jungle_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_jungle_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_jungle_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_jungle_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:jungle_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:jungle_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mangrove_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:mangrove_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mangrove_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:mangrove_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_mangrove_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_mangrove_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_mangrove_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_mangrove_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mangrove_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:mangrove_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oak_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:oak_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oak_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:oak_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_oak_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_oak_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_oak_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_oak_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oak_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:oak_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pale_oak_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:pale_oak_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pale_oak_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:pale_oak_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_pale_oak_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_pale_oak_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_pale_oak_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_pale_oak_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pale_oak_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:pale_oak_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:poplar_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:poplar_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:poplar_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:poplar_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_poplar_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_poplar_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_poplar_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_poplar_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:poplar_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:poplar_planks",
+        "worldDrop": true
+      },
+      {
         "block": "craftverse:block:spruce_log",
-        "kind": "craftverse:tool_kind:mining",
-        "ticks": 24,
+        "ticks": 180,
         "table": "craftverse:loot_table:spruce_log",
-        "level": 0
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:spruce_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:spruce_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_spruce_log",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_spruce_log",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_spruce_wood",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_spruce_wood",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:spruce_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:spruce_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:warped_stem",
+        "ticks": 180,
+        "table": "craftverse:loot_table:warped_stem",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:warped_hyphae",
+        "ticks": 180,
+        "table": "craftverse:loot_table:warped_hyphae",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_warped_stem",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_warped_stem",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:stripped_warped_hyphae",
+        "ticks": 180,
+        "table": "craftverse:loot_table:stripped_warped_hyphae",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:warped_planks",
+        "ticks": 180,
+        "table": "craftverse:loot_table:warped_planks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:crafting_table",
+        "ticks": 225,
+        "table": "craftverse:loot_table:crafting_table",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:oak_leaves",
