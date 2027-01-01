@@ -169,7 +169,15 @@ impl Game {
             Players::new(play, pin, &catalog, dir)?
         } else {
             let (store, world) = load(active, &mut play)?;
-            Players::from_store(play, store, world, pin, &catalog, dir)?
+            Players::from_store(
+                play,
+                store,
+                world,
+                pin,
+                &catalog,
+                dir,
+                tokio::sync::watch::channel(()).0,
+            )?
         };
         settings.save(dir).ok()?;
         let game = Self {
@@ -302,8 +310,16 @@ impl Game {
             world
         };
         let palette = fresh.palette();
-        let players =
-            Players::from_store(fresh, None, world, self.pin, &catalog, dir).ok_or("failed")?;
+        let players = Players::from_store(
+            fresh,
+            None,
+            world,
+            self.pin,
+            &catalog,
+            dir,
+            old.changes.clone(),
+        )
+        .ok_or("failed")?;
         // The game and control plane run on one executor. No simulation tick or
         // admission can interleave between saving the old game and swapping it.
         next.save(dir)?;

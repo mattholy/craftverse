@@ -80,7 +80,7 @@ try {
   })
   const origin = 'https://127.0.0.1:' + site.httpServer.address().port
   const games = library(process.cwd(), 'tests/fixtures/games.json')
-  let api
+  let api, panelOrigin, panelPassword
   async function start(profile) {
     await stopHost()
     host = spawn('target/release/craftverse-server', ['--serve'], {
@@ -100,7 +100,8 @@ try {
     host.stdin.end(JSON.stringify(games[profile]))
     const panel = await panelClient(host)
     if (profile === 'default') {
-      await panel.bootstrap()
+      panelOrigin = panel.origin
+      panelPassword = await panel.bootstrap()
       api = panel.api
     }
     return panel.game
@@ -234,11 +235,19 @@ try {
       await canvas.getAttribute('data-tiles'),
     )
   }
+  // Keep one live panel open across real player events, without status requests.
+  const monitor = await page.context().newPage()
+  await monitor.goto(panelOrigin)
+  await monitor.getByLabel('服务器密码').fill(panelPassword)
+  await monitor.getByRole('button', { name: '登录', exact: true }).click()
+  const online = monitor.locator('.metrics .stat b').first()
+  await expect(online).toHaveText('0')
   const peers = form.locator('li')
   await joinServer(form, 'invalid password')
   await expect(form.getByRole('status')).toContainText('无法解锁')
   await joinServer(form)
   await expect(peers).toHaveCount(1)
+  await expect(online).toHaveText('1')
   async function dig(form) {
     await form.getByRole('button', { name: /^(Dig|挖掘)$/ }).click()
     await expect(form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
@@ -257,6 +266,8 @@ try {
     await expect(to.locator('.chat b')).toHaveCount(0)
   }
   await chat(form, other.form)
+  await expect(online).toHaveText('2')
+  await expect(monitor.locator('.feeds')).toContainText('Hello 你好 <b>剥离标签</b>')
   async function agree() {
     await expect
       .poll(
@@ -321,6 +332,9 @@ try {
   await expect(peers).toHaveCount(1)
   await form.getByRole('button', { name: '离开服务器' }).click()
   await expect(form.getByRole('status')).toContainText('已断开')
+  await expect(online).toHaveText('0')
+  await monitor.close()
+  console.log('Panel followed live joins, player chat and departures')
   console.log(
     'Distinct keys with identical names, wrong password, duplicate joins, leave, rejoin and tab close OK',
   )

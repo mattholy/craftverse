@@ -31,6 +31,12 @@
 
 独立服首次启动时生成自己的 OpenPGP 密钥对，内部管理员不加入游戏、不占用玩家名额，也不出现在成员和聊天列表。私钥 `admin.asc` 供无人值守运行，未加口令，须保护数据卷和备份。管理目录还保存公钥、凭据、成员、配置和最近 200 条管理记录。重启时校验记录签名，验证失败时拒绝启动。不要只删除或替换其中一部分文件。
 
+### 面板实时更新
+
+登录并完成首次改密后，每个面板标签页用同源 EventSource 连接 `GET ./api/events`。首次连接、断线重连及成员、聊天或管理状态变化时，服务器通过 `status` 事件发送当前快照。空闲时每秒发送一次仅含 TPS 和运行时间的 `metrics` 事件。慢连接会合并中间变化，重连时以最新快照为准。管理操作仍通过 HTTP POST 提交。
+
+每次推送前重新检查管理会话。退出、改密或会话过期后，旧连接收到 `expired` 事件并关闭。连接中断时面板会提示并自动重连，也可以点击「重新连接」。反向代理需要支持流式响应并保留 Origin 和 Sec-Fetch-Site 请求头。
+
 ### 反向代理
 
 例如由宿主机的 Nginx 终止 TLS，在 Compose 同级的 `.env` 中写入 `CV_PANEL_URL=https://admin.example.org/ops/cv/`，再运行 `docker compose up -d server`。在该域名已配置证书的 HTTPS 虚拟主机中增加以下配置。若对外使用非标准端口，请在 URL 中写明端口。建议使用专属管理域名并限制来源网络。
@@ -45,6 +51,7 @@ location /ops/cv/ {
     proxy_set_header Origin $http_origin;
     proxy_set_header Authorization $http_authorization;
     proxy_set_header Cookie $http_cookie;
+    proxy_buffering off;
     proxy_read_timeout 120s;
     proxy_cache off;
     client_max_body_size 16k;

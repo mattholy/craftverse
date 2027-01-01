@@ -1,4 +1,5 @@
 mod auth;
+mod events;
 mod game;
 mod identity;
 mod mcp;
@@ -67,6 +68,7 @@ pub struct Panel {
     _lock: File,
     root: PathBuf,
     game: Mutex<Game>,
+    changes: tokio::sync::watch::Sender<()>,
     auth: Arc<Mutex<Auth>>,
     administrator: Mutex<Administrator>,
     audit_pending: AtomicBool,
@@ -88,6 +90,14 @@ impl Panel {
             .unwrap_or_else(|e| e.into_inner())
             .instance()
     }
+    fn status(&self, game: &Game, token: bool) -> Result<Value> {
+        let mut status = game.status();
+        let admin = self.administrator.lock().map_err(|_| "failed")?;
+        status["audit"] = json!(admin.events);
+        status["auditPending"] = json!(self.audit_pending.load(Ordering::Relaxed));
+        status["token"] = json!(token);
+        Ok(status)
+    }
     fn audit(&self, source: &str, action: &str, target: Option<&str>) {
         // The effect is already committed. Don't encourage retries of a restart or
         // lose the only copy of a rotated token if the journal cannot be flushed.
@@ -100,6 +110,7 @@ impl Panel {
         if !self.audit_pending.swap(pending, Ordering::Relaxed) && pending {
             eprintln!("{}", self.audit_warning);
         }
+        self.changes.send_replace(());
     }
     fn execute(&self, source: &str, action: &str, args: &Value) -> Result<Output> {
         let mut game = self.game.lock().map_err(|_| "failed")?;
@@ -109,12 +120,8 @@ impl Panel {
         let mut output = Output::Data(json!({}));
         match action {
             "status" => {
-                let mut status = game.status();
-                let admin = self.administrator.lock().map_err(|_| "failed")?;
-                status["audit"] = json!(admin.events);
-                status["auditPending"] = json!(self.audit_pending.load(Ordering::Relaxed));
-                status["token"] = json!(self.auth.try_lock().map_err(|_| "busy")?.token_enabled());
-                return Ok(Output::Data(status));
+                let token = self.auth.try_lock().map_err(|_| "busy")?.token_enabled();
+                return Ok(Output::Data(self.status(&game, token)?));
             }
             "chat" => game.players.broadcast(get("text")?)?,
             "command" => {
@@ -242,6 +249,7 @@ pub async fn start(
     let shared = Arc::new(Panel {
         _lock: lock,
         root,
+        changes: game.players.changes.clone(),
         game: Mutex::new(game),
         public,
         cookie: format!("cv_admin_{port}="),
@@ -252,6 +260,7 @@ pub async fn start(
         credentials: tokio::sync::Mutex::new(()),
     });
     let app = Router::new()
+        .route("/api/events", get(events::serve))
         .route("/api/{action}", post(api))
         .route("/mcp", post(mcp::serve))
         .route("/", get(index))
@@ -305,7 +314,12 @@ async fn guard(State(p): State<Shared>, req: Request<Body>, next: Next) -> Respo
         .uri()
         .path()
         .starts_with(&format!("{}/api/", p.public.prefix));
-    if !p.public.trusted(headers, browser) {
+    // Same-origin EventSource GETs can omit Origin. Only accept that case
+    // with browser-provided same-origin fetch metadata on this read-only route.
+    let local_stream = req.method() == axum::http::Method::GET
+        && req.uri().path() == format!("{}/api/events", p.public.prefix)
+        && header(headers, h::HeaderName::from_static("sec-fetch-site")) == "same-origin";
+    if !p.public.trusted(headers, browser && !local_stream) {
         return error("denied");
     }
     let mut response = next.run(req).await;
@@ -342,13 +356,17 @@ async fn api(
     headers: HeaderMap,
     Json(args): Json<Value>,
 ) -> Response {
-    let session = header(&headers, h::COOKIE)
-        .split(';')
-        .find_map(|s| s.trim().strip_prefix(&p.cookie))
-        .unwrap_or_default();
-    p.web(session, &action, args).await.unwrap_or_else(error)
+    p.web(p.session_key(&headers), &action, args)
+        .await
+        .unwrap_or_else(error)
 }
 impl Panel {
+    fn session_key<'a>(&self, headers: &'a HeaderMap) -> &'a str {
+        header(headers, h::COOKIE)
+            .split(';')
+            .find_map(|s| s.trim().strip_prefix(&self.cookie))
+            .unwrap_or_default()
+    }
     async fn web(&self, session: &str, action: &str, args: Value) -> Result<Response> {
         if !args.is_object() {
             return Err("invalid");
@@ -381,6 +399,7 @@ impl Panel {
             "session" => return Ok(Json(json!({"state":state})).into_response()),
             "logout" => {
                 self.auth.try_lock().map_err(|_| "busy")?.logout(session);
+                self.changes.send_replace(());
                 return Ok(self.session("", "guest"));
             }
             _ => (),

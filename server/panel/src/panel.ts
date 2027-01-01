@@ -81,12 +81,18 @@ function createPanel() {
   const data = shallowRef<Status>()
   const profile = computed(() => data.value?.profiles.find((x) => x.active))
   const samples = ref<number[]>([])
-  let request = 0
-  let timer = 0
+  let source: EventSource | undefined
+  let retry = 0
+  let disposed = false
+
+  function closeStream() {
+    clearTimeout(retry)
+    source?.close()
+    source = undefined
+  }
 
   function reset() {
-    clearTimeout(timer)
-    request++
+    closeStream()
     dialog.destroyAll()
     data.value = undefined
     samples.value = []
@@ -94,37 +100,56 @@ function createPanel() {
     page.value = 'overview'
     state.value = 'guest'
   }
-  async function refresh() {
-    clearTimeout(timer)
-    if (state.value !== 'ready') return
-    const serial = ++request
-    try {
-      const status: Status = await (await post('status')).json()
-      if (serial !== request) return
+  function expired() {
+    reset()
+    issue.value = 'errors.expired'
+  }
+  function refresh() {
+    closeStream()
+    if (disposed || state.value !== 'ready') return
+    const stream = new EventSource('./api/events')
+    source = stream
+    stream.addEventListener('status', (event) => {
+      if (stream !== source) return
+      const status: Status = JSON.parse(event.data)
       if (!data.value || data.value.world !== status.world || data.value.uptime > status.uptime)
         samples.value = []
+      if (data.value?.uptime !== status.uptime || !samples.value.length)
+        samples.value = [...samples.value.slice(-39), status.tps]
       data.value = status
-      samples.value = [...samples.value.slice(-39), status.tps]
       disconnected.value = false
-    } catch (e) {
-      if (serial !== request) return
-      if (errorKey(e) === 'errors.auth') {
-        reset()
-        issue.value = 'errors.expired'
-      } else disconnected.value = true
-    } finally {
-      if (serial === request) timer = window.setTimeout(refresh, 3000)
+    })
+    stream.addEventListener('metrics', (event) => {
+      if (stream !== source || !data.value) return
+      const { uptime, tps } = JSON.parse(event.data)
+      data.value = { ...data.value, uptime, tps }
+      samples.value = [...samples.value.slice(-39), tps]
+      disconnected.value = false
+    })
+    stream.addEventListener('expired', () => {
+      if (stream === source) expired()
+    })
+    stream.onerror = async () => {
+      if (stream !== source) return
+      disconnected.value = true
+      // EventSource retries interrupted streams itself. A rejected handshake
+      // closes it permanently and hides the HTTP status from JavaScript.
+      if (stream.readyState !== EventSource.CLOSED) return
+      try {
+        const session = await (await post('session')).json()
+        if (stream === source && session.state !== 'ready') return expired()
+      } catch {
+        // The host may still be offline.
+      }
+      if (stream === source) retry = window.setTimeout(refresh, 3000)
     }
   }
-
   async function authenticate(
     name: 'session' | 'login' | 'password' | 'logout',
     body: object = {},
   ) {
     if (pending.value) return false
-    // A previous status request may refer to the session this change invalidates.
-    clearTimeout(timer)
-    request++
+    closeStream()
     pending.value = name
     issue.value = ''
     try {
@@ -141,7 +166,7 @@ function createPanel() {
       return false
     } finally {
       pending.value = ''
-      void refresh()
+      refresh()
     }
   }
   type Mutation =
@@ -157,8 +182,6 @@ function createPanel() {
   async function act(name: Mutation, body: object = {}) {
     if (pending.value || state.value !== 'ready') return
     pending.value = name
-    clearTimeout(timer)
-    request++
     try {
       const result = await post(name, body)
       let response: { token?: string; online?: number } = {}
@@ -180,13 +203,10 @@ function createPanel() {
       else if (name !== 'chat') message.success(t('success.' + name))
       return response
     } catch (e) {
-      if (errorKey(e) === 'errors.auth') {
-        reset()
-        issue.value = 'errors.expired'
-      } else message.error(t(errorKey(e)))
+      if (errorKey(e) === 'errors.auth') expired()
+      else message.error(t(errorKey(e)))
     } finally {
       pending.value = ''
-      void refresh()
     }
   }
   function confirm(title: string, content: string, run: () => Promise<unknown>, danger = false) {
@@ -219,8 +239,8 @@ function createPanel() {
   }
   onMounted(() => authenticate('session'))
   onUnmounted(() => {
-    clearTimeout(timer)
-    request++
+    disposed = true
+    closeStream()
   })
   return {
     state,

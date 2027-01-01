@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 // Only temporary test worlds. Never print bootstrap secrets, cookies or MCP tokens.
 export async function panelClient(host, first = true) {
   const lines = createInterface({ input: host.stdout })
-  const events = lines[Symbol.asyncIterator]()
+  const output = lines[Symbol.asyncIterator]()
   const line = async () => {
-    const item = await events.next()
+    const item = await output.next()
     if (item.done) throw new Error('Server stopped during startup')
     return item.value
   }
@@ -21,6 +21,11 @@ export async function panelClient(host, first = true) {
       method: 'POST',
       headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie, ...headers },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    })
+  const events = (headers = {}) =>
+    fetch(origin + '/api/events', {
+      headers: { Origin: origin, Cookie: cookie, ...headers },
       signal: AbortSignal.timeout(15000),
     })
   const api = async (action, body = {}) => {
@@ -41,5 +46,5 @@ export async function panelClient(host, first = true) {
     assert.equal((await api('password', { password })).state, 'ready')
     return password
   }
-  return { game, origin, initial, api, request, bootstrap }
+  return { game, origin, initial, api, request, events, bootstrap }
 }

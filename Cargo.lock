@@ -588,6 +588,7 @@ dependencies = [
  "base64",
  "craftverse-engine",
  "craftverse-session",
+ "futures-util",
  "getrandom 0.4.4",
  "pgp",
  "rand 0.8.8",

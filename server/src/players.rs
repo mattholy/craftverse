@@ -37,6 +37,7 @@ pub struct Players {
     state: Mutex<State>,
     chat: tokio::sync::broadcast::Sender<String>,
     roster: watch::Sender<Roster>,
+    pub(crate) changes: watch::Sender<()>,
     start: Instant,
 }
 
@@ -53,7 +54,15 @@ impl Players {
         } else {
             (None, getrandom::u64().ok()?)
         };
-        Self::from_store(play, store, world, host, catalog, admin_dir)
+        Self::from_store(
+            play,
+            store,
+            world,
+            host,
+            catalog,
+            admin_dir,
+            watch::channel(()).0,
+        )
     }
 
     pub fn from_store(
@@ -63,6 +72,7 @@ impl Players {
         host: [u8; 32],
         catalog: &[u8; 66],
         admin_dir: &Path,
+        changes: watch::Sender<()>,
     ) -> Option<Arc<Self>> {
         let default_build = std::env::var("CV_ROLE").as_deref() == Ok("builder");
         Some(Arc::new(Self {
@@ -85,6 +95,7 @@ impl Players {
             }),
             chat: tokio::sync::broadcast::channel(32).0,
             roster: watch::channel(Roster::new()).0,
+            changes,
             start: Instant::now(),
         }))
     }
@@ -128,6 +139,11 @@ impl Players {
         self.start.elapsed().as_millis() as u64 / 50
     }
 
+    pub fn metrics(&self) -> Value {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        json!({"tps": state.tps, "uptime": self.start.elapsed().as_secs()})
+    }
+
     pub fn snapshot(&self) -> Value {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let members: Vec<_> = state
@@ -161,6 +177,7 @@ impl Players {
             self.roster.send_modify(|list| {
                 list.remove(&number);
             });
+            self.changes.send_replace(());
             active.connection.close(0u32.into(), b"");
         }
     }
@@ -231,6 +248,7 @@ impl Players {
         let _ = self
             .chat
             .send(state.history.append(Some((&name, session.number())), text));
+        self.changes.send_replace(());
     }
 
     pub fn shutdown(&self) -> Result<(), &'static str> {
@@ -296,6 +314,7 @@ impl Players {
         self.roster.send_modify(|list| {
             list.insert(session.number(), name.into());
         });
+        self.changes.send_replace(());
         Ok(session)
     }
 
@@ -513,7 +532,16 @@ fn stopped_world_rejects_administration_and_sends_no_more_messages() {
     std::fs::create_dir(&root).unwrap();
     let bytes = crate::world::tests::profile("coast");
     let (play, catalog) = crate::world::open(&bytes[..], 42).unwrap();
-    let players = Players::from_store(play, None, 12, [2; 32], &catalog, &root).unwrap();
+    let players = Players::from_store(
+        play,
+        None,
+        12,
+        [2; 32],
+        &catalog,
+        &root,
+        watch::channel(()).0,
+    )
+    .unwrap();
     let mut messages = players.chat.subscribe();
     let id = format!("player/{}", "5".repeat(64));
     players
