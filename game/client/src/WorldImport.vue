@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameDialog from './GameDialog.vue'
 import FileField from './FileField.vue'
 import { shallowRef, ref } from 'vue'
 import { inspect, importWorld } from './importer'
@@ -44,8 +45,12 @@ async function submit() {
 }
 </script>
 <template>
-  <div class="shelf" @keydown.esc="!busy && emit('close')">
-    <h2>{{ t('menu.import') }}</h2>
+  <GameDialog
+    :title="t('menu.import')"
+    :back="t('menu.cancel')"
+    :busy="busy"
+    @close="emit('close')"
+  >
     <fieldset :disabled="busy">
       <label>{{ t('menu.archive') }}<FileField accept=".cvworld" @change="choose" /></label>
       <template v-if="preview">
@@ -64,7 +69,27 @@ async function submit() {
         <button @click="run(submit)">{{ t(migrate ? 'menu.original' : 'menu.copy') }}</button>
       </template>
       <p v-if="problem" role="alert">{{ t(problem) }}</p>
-      <button data-back class="quiet" @click="emit('close')">{{ t('menu.cancel') }}</button>
     </fieldset>
-  </div>
+  </GameDialog>
 </template>
+<style scoped>
+fieldset {
+  display: grid;
+  gap: calc(6 * var(--unit));
+  text-align: center;
+}
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+}
+p {
+  margin: 0;
+}
+button {
+  font: inherit;
+  width: 100%;
+}
+</style>

@@ -40,7 +40,7 @@ function choose(event: Event) {
   border-color: white;
   border-image-source: var(--pack-hover, none);
 }
-.shelf .file-field input[type='file'] {
+:is(.shelf, .game-dialog) .file-field input[type='file'] {
   width: 100%;
   height: 100%;
   position: absolute;

@@ -61,7 +61,7 @@
     outline-offset: -2px;
   }
 }
-.client .shelf input[type='checkbox'] {
+.client :is(.shelf, .game-dialog) input[type='checkbox'] {
   appearance: none;
   width: 24px;
   height: 24px;
@@ -74,24 +74,24 @@
   background: #101015;
   border-image: none;
 }
-.client .shelf input[type='checkbox']:checked::after {
+.client :is(.shelf, .game-dialog) input[type='checkbox']:checked::after {
   content: '✔';
   color: white;
 }
-html[data-local-pack] .client .shelf input[type='checkbox'] {
+html[data-local-pack] .client :is(.shelf, .game-dialog) input[type='checkbox'] {
   border: 0;
   background: var(--pack-check) center/contain no-repeat;
 }
-html[data-local-pack] .client .shelf input[type='checkbox']:hover {
+html[data-local-pack] .client :is(.shelf, .game-dialog) input[type='checkbox']:hover {
   background-image: var(--pack-checkHover);
 }
-html[data-local-pack] .client .shelf input[type='checkbox']:checked {
+html[data-local-pack] .client :is(.shelf, .game-dialog) input[type='checkbox']:checked {
   background-image: var(--pack-checked);
 }
-html[data-local-pack] .client .shelf input[type='checkbox']:checked:hover {
+html[data-local-pack] .client :is(.shelf, .game-dialog) input[type='checkbox']:checked:hover {
   background-image: var(--pack-checkedHover);
 }
-html[data-local-pack] .client .shelf input[type='checkbox']:checked::after {
+html[data-local-pack] .client :is(.shelf, .game-dialog) input[type='checkbox']:checked::after {
   content: none;
 }
 .client .shelf input[type='range'] {
