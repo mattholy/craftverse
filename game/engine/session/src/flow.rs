@@ -73,10 +73,7 @@ impl Play {
             }
             let targets = around(at);
             let below = Block(targets[0]);
-            if self.world.get(below) == Ok(None)
-                && let Ok(commit) = self.world.edit([(b, None), (below, Some(v))])
-            {
-                self.record_commit(commit);
+            if self.flow_into(below, Some(b), v).is_some() {
                 cells.push((below.0, volume));
                 continue;
             }
@@ -86,10 +83,7 @@ impl Play {
                         break;
                     }
                     let next = Block(dest);
-                    if self.world.get(next) == Ok(None)
-                        && let Ok(commit) = self.world.edit([(next, Some(v))])
-                    {
-                        self.record_commit(commit);
+                    if self.flow_into(next, None, v).is_some() {
                         cells.push((dest, 1));
                         volume -= 1;
                     }

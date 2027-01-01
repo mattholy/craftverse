@@ -246,6 +246,33 @@ impl Registry {
             }
             pending.insert(block.id.clone(), (block, file.path.to_owned()));
         }
+        // Resolve only after all files are parsed, regardless of source order.
+        let mut walls = std::collections::BTreeSet::new();
+        for (block, path) in pending.values() {
+            let Some(wall) = block
+                .definition
+                .as_ref()
+                .and_then(|d| d.wall_variant.as_ref())
+            else {
+                continue;
+            };
+            if !walls.insert(wall)
+                || !pending
+                    .get(wall)
+                    .and_then(|(b, _)| b.definition.as_ref())
+                    .is_some_and(|d| {
+                        d.model == Model::Elements
+                            && d.collision == crate::physics::Shape::Empty
+                            && d.initial.len() == 1
+                            && d.initial.contains_key("facing")
+                    })
+            {
+                return Err(RegistrationError::new(
+                    path,
+                    "invalid or shared wall variant",
+                ));
+            }
+        }
         self.blocks.append(&mut pending);
         self.packs
             .insert(pack.id.clone(), (pack, origin.to_owned()));

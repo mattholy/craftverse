@@ -94,14 +94,28 @@ def main(root):
         blocks = sorted((root / "data/blocks").glob("*.json"))
         if not blocks:
             raise ValueError("noBlocks")
+        definitions = {}
         for path in blocks:
             block = read(path)
             check_block(block, f"{pack['id']}:block:{path.stem}")
+            definitions[block["id"]] = block.get("definition", {})
             group = block.get("definition", {}).get("fenceGroup")
             if group:
                 owner = group.split(":")[0]
                 if owner != pack["id"] and owner not in pack.get("dependencies", {}):
                     raise ValueError("fenceGroupDependency")
+        walls = set()
+        for key, definition in definitions.items():
+            if "wallVariant" not in definition:
+                continue
+            path = root / "data/blocks" / (key.split(":")[-1] + ".json")
+            wall = definition["wallVariant"]
+            target = definitions.get(wall, {})
+            if (wall in walls or target.get("model") != "elements" or
+                    target.get("collision") != "empty" or
+                    set(target["initial"]) != {"facing"}):
+                raise ValueError("wallVariant")
+            walls.add(wall)
     except ValidationError as error:
         sys.exit(json.dumps({"ok": False, "code": "schema", "path": str(path), "field": error.json_path}))
     except (OSError, json.JSONDecodeError, UnicodeError):

@@ -153,6 +153,8 @@ fn movement<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Definition {
+    #[serde(default, rename = "wallVariant", deserialize_with = "wall_variant")]
+    wall_variant: Option<StableId>,
     #[serde(default, rename = "fenceGroup", deserialize_with = "fence_group")]
     fence_group: Option<StableId>,
     #[serde(
@@ -206,6 +208,7 @@ fn rows<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<Properties, Brightne
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Definition")]
 pub struct BlockDefinition {
+    pub wall_variant: Option<StableId>,
     pub fence_group: Option<StableId>,
     pub no_fence_support: bool,
     pub model: Model,
@@ -217,6 +220,13 @@ pub struct BlockDefinition {
     pub move_percent: Option<u8>,
     pub initial: Properties,
     states: BTreeMap<Properties, Brightness>,
+}
+
+fn wall_variant<'de, D: Deserializer<'de>>(de: D) -> Result<Option<StableId>, D::Error> {
+    StableId::deserialize(de)?
+        .require("block")
+        .map(Some)
+        .map_err(de::Error::custom)
 }
 
 fn fence_group<'de, D: Deserializer<'de>>(de: D) -> Result<Option<StableId>, D::Error> {
@@ -252,6 +262,13 @@ impl TryFrom<Definition> for BlockDefinition {
             || (raw.no_fence_support.is_some() && raw.model != Model::Cube)
         {
             return Err("invalid fence connection model");
+        }
+        if raw.wall_variant.is_some()
+            && (raw.model != Model::Elements
+                || !matches!(raw.collision, Collision::Empty)
+                || !raw.initial.is_empty())
+        {
+            return Err("wall variant needs stateless non-solid elements");
         }
         let switchable = raw.model == Model::Gate
             && (raw.initial.contains_key("open") || raw.initial.contains_key("powered"));
@@ -319,6 +336,7 @@ impl TryFrom<Definition> for BlockDefinition {
         Ok(Self {
             elements,
             model: raw.model,
+            wall_variant: raw.wall_variant,
             fence_group: raw.fence_group,
             no_fence_support: raw.no_fence_support.unwrap_or(false),
             color: raw.color,

@@ -13,6 +13,55 @@ const look = (page, movementY, movementX = 0) =>
     { movementY, movementX },
   )
 
+test('a wall torch can be targeted, reloaded and removed without digging the support', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  await simulateLock(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('./')
+  await openWorldList(page)
+  await page.getByText('新建世界').click()
+  await page.getByLabel('种子').fill('785')
+  await page.getByLabel('模式').selectOption('creative')
+  await page.getByText('创建', { exact: true }).click()
+  const playing = () =>
+    expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', { timeout: 20000 })
+  await playing()
+  const canvas = page.locator('canvas')
+  await page.keyboard.press('e')
+  await page.locator('.search-tab').click()
+  await page.getByRole('textbox').fill('火把')
+  await page.locator('.choices').getByRole('button', { name: '火把', exact: true }).press('8')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('8')
+  await canvas.click()
+  const x = () => canvas.evaluate((el) => Number(el.dataset.eye.split(',')[0]))
+  await page.keyboard.down('w')
+  await expect.poll(x, { timeout: 40000 }).toBeGreaterThan(-2023.33)
+  await page.keyboard.up('w')
+  await page.keyboard.down('s')
+  await expect.poll(x, { intervals: [30, 30, 30] }).toBeLessThan(-2024.3)
+  await page.keyboard.up('s')
+  const trunk = '-2023,117,-1016,-1,0,0'
+  const torch = /^-2024,117,-1016,/
+  await look(page, -155)
+  await expect(canvas).toHaveAttribute('data-target', trunk)
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(canvas).toHaveAttribute('data-target', torch)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await expect(page.getByText('单人游戏')).toBeVisible()
+  await page.reload()
+  await selectWorld(page)
+  await page.getByRole('button', { name: '进入' }).click()
+  await playing()
+  await expect(canvas).toHaveAttribute('data-target', torch)
+  await canvas.click()
+  await page.mouse.click(640, 400)
+  await expect(canvas).toHaveAttribute('data-target', trunk)
+})
+
 test('survival gathering, tool wear, food and shelter persist without instructional panels', async ({
   page,
 }) => {

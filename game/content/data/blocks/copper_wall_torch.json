@@ -3,16 +3,44 @@
   "name": "墙上的铜火把",
   "definition": {
     "model": "elements",
-    "color": [183, 107, 78],
+    "color": [84, 222, 145],
     "queue": "cutout",
     "collision": "empty",
-    "initial": {},
+    "initial": {
+      "facing": "north"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "facing": "north"
+        },
+        "brightness": 14
+      },
+      {
+        "properties": {
+          "facing": "east"
+        },
+        "brightness": 14
+      },
+      {
+        "properties": {
+          "facing": "south"
+        },
+        "brightness": 14
+      },
+      {
+        "properties": {
+          "facing": "west"
+        },
         "brightness": 14
       }
     ],
-    "elements": [[7, 0, 7, 9, 10, 9]]
+    "elements": [
+      [7, 3, 14, 9, 5, 16],
+      [7, 5, 13, 9, 7, 15],
+      [7, 7, 12, 9, 9, 14],
+      [7, 9, 11, 9, 11, 13],
+      [7, 11, 10, 9, 13, 12]
+    ]
   }
 }

@@ -201,6 +201,14 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 
 可在主仓库用 `cargo test --locked -p craftverse-session --lib -- door_tests guest_door` 复验。[样例](../game/engine/session/src/materials/door_tests.rs)用 bay 和无电路的 shoal 分别给砖块声明门模型，验证跨区段放置、重开、拆除、权限和状态缺失拒载。
 
+落地与壁挂共用一个物品时，在落地方块的 definition 添加 `"wallVariant":"包名:block:壁挂方块名"`。两种形态须为同一包内的 elements 模型，使用 empty 碰撞。落地形态的属性为空，壁挂形态只有 facing 四向，朝北模型贴在格子的南边。每个壁挂形态只能被一个落地方块引用，不能再绑定其他壁挂形态。受信玩法中用唯一一个无耐久物品放置落地形态，不单独提供壁挂物品。两种形态均不能兼作面板、电路设备、工具变换目标或作物。无效引用、缺少朝向、重复绑定会拒载。
+
+放在顶面需要中心支撑，放在侧面需要完整支撑面。底面、双格门扇和无碰撞模型不能提供支撑，放置失败不扣料。朝向取命中面的外法线。模型可被瞄准，角色能穿过。亮度由各自状态的 brightness 决定。直接挖掘的掉落分别由工坊定义，生存挖掉支撑、支撑烧毁或流体冲掉时按绑定物品回收一件。创造模式拆支撑直接移除附着物。拆支撑与移除附着物一起提交，空间不足时拒绝，流体稍后重试。参见[落地](../game/content/data/blocks/torch.json)和[壁挂](../game/content/data/blocks/wall_torch.json)示例。
+
+壁挂形态的侧面贴图在每个盒子水平居中，纵向从整个模型最低处向上连续取样，可让错开的盒子共用一张直立贴图。顶面和底面居中取样。
+
+在主仓库运行 `cargo test --locked -p craftverse-session --lib -- mount_tests guest_torch`。[样例](../game/engine/session/src/materials/mount_tests.rs)分别用 bay 附加包和 shoal 独立包为同一个物品声明落地和壁挂模型，验证缺失引用拒载、跨区块放置、重开存档和回收。
+
 栅栏门只有 facing 时保留固定模型。可开关的门使用 `collision: "full"`，声明 facing 四向、open 和 powered 各取字符串 true、false 的全部 16 种组合。初始状态和物品放置状态的 open、powered 均为 false。举例可参考 `{"facing":"north","open":"false","powered":"false"}`。不允许只声明一个开关属性、缺少组合、同时绑定方块面板或用作其他电路元件。in_wall 由侧面墙体实时推导，无需存储。
 
 有使用权限的玩家可瞄准门扇切换开关。手动打开时门扇朝远离玩家的方向折叠，打开后中间可通行，仍可瞄准两侧门扇。门两侧任一侧接墙时模型降低 3/16 格，关闭碰撞保持 1.5 格高。门内有角色或生物时拒绝手动关闭。[电路](simulation.md)存在时玩家放置的门占用一个接收端口，供电变化才切换开关，断电受阻时等通道清空再关。没有电路的根包仍可手动使用。

@@ -616,6 +616,25 @@ fn entrance(item: &str) -> (Play, Block, Aabb) {
 }
 
 #[test]
+fn guest_torch_recipe_and_non_solid_model() {
+    guest_crafts_recipe(
+        json!([{"item":"craftverse:item:charcoal","count":1},{"item":"craftverse:item:stick","count":1}]),
+        "torch",
+        3,
+        "craftverse:recipe:torch",
+        json!({"item":"craftverse:item:torch","count":4}),
+    );
+    let (mut p, at, _) = entrance("craftverse:item:torch");
+    let packet = patch(&mut p, A);
+    assert!(
+        packet["models"]
+            .as_array()
+            .unwrap()
+            .contains(&json!([at.0, [[7, 0, 7, 9, 10, 9]]]))
+    );
+}
+
+#[test]
 fn guest_door_order_targets_both_halves_once_and_requires_permission() {
     let (mut p, at, _) = entrance("craftverse:item:oak_door");
     let models = |p: &mut Play| {

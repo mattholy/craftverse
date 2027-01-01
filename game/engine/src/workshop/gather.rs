@@ -56,7 +56,7 @@ struct Rule {
     kind: Option<StableId>,
     #[serde(default)]
     level: u8,
-    wear: Option<NonZeroU16>,
+    wear: Option<u16>,
     table: StableId,
     natural: Option<StableId>,
     silk_table: Option<StableId>,
@@ -183,7 +183,7 @@ impl Workshop {
             world_drop: rule.world_drop,
             ticks: base.get().div_ceil(speed) * rule.steps(),
             wear: if matching.is_some() || tool.is_some_and(|t| t.wear_on_mismatch) {
-                rule.wear.map_or(1, NonZeroU16::get)
+                rule.wear.unwrap_or(1)
             } else {
                 0
             },
@@ -282,7 +282,7 @@ impl Workshop {
                     && r.valid_timing()
                     && r.kind
                         .as_ref()
-                        .map_or(r.level == 0 && r.wear.is_none(), kind),
+                        .map_or(r.level == 0 && r.wear.unwrap_or(0) == 0, kind),
                 "invalid harvest",
                 &r.block,
             )?;

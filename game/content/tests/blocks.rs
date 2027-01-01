@@ -441,6 +441,8 @@ fn furnace_fuels_burn_for_their_own_duration_and_only_for_an_eligible_input() {
         ("chest", 900),
         ("oak_planks", 900),
         ("coal_block", 48000),
+        ("charcoal", 4800),
+        ("coal", 4800),
     ] {
         let mut machine = book.station(furnace).unwrap().create();
         let id = format!("craftverse:item:{fuel}");
@@ -468,6 +470,10 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
         ("cobbled_deepslate", "deepslate", 10),
         ("sand", "glass", 10),
         ("netherrack", "nether_brick", 10),
+        ("oak_log", "charcoal", 15),
+        ("stripped_spruce_wood", "charcoal", 15),
+        ("coal_ore", "coal", 10),
+        ("deepslate_coal_ore", "coal", 10),
         ("iron_ore", "iron_ingot", 70),
         ("deepslate_iron_ore", "iron_ingot", 70),
         ("copper_ore", "copper_ingot", 70),
@@ -1152,6 +1158,43 @@ fn fences_require_two_rows_of_matching_materials_and_the_correct_center() {
             assert!(table.craft(&mut grid, &mut bag));
             assert_eq!(bag[0], output);
             assert_eq!(grid, empty);
+        }
+    }
+}
+
+#[test]
+fn torch_recipes_use_a_vertical_column() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let item = |name: &str| workshop::stack(&format!("craftverse:item:{name}"), 1);
+    for fuel in ["charcoal", "coal"] {
+        let mut grid = [None, item(fuel), None, item("stick")];
+        let mut bag = [None];
+        assert!(book.craft(&mut grid, &mut bag));
+        assert_eq!(bag[0], workshop::stack("craftverse:item:torch", 4));
+        for (ingredients, output) in [
+            ([fuel, "stick", "soul_sand"], "soul_torch"),
+            ([fuel, "stick", "soul_soil"], "soul_torch"),
+            (["copper_nugget", fuel, "stick"], "copper_torch"),
+        ] {
+            let mut grid = std::array::from_fn(|_| None);
+            for (i, name) in ingredients.iter().enumerate() {
+                grid[2 + 3 * i] = item(name);
+            }
+            let mut bag = [None];
+            grid.swap(2, 8);
+            assert!(table.preview(&grid).is_none());
+            grid.swap(2, 8);
+            assert!(table.craft(&mut grid, &mut bag));
+            assert_eq!(
+                bag[0],
+                workshop::stack(&format!("craftverse:item:{output}"), 4)
+            );
+            assert!(grid.iter().all(Option::is_none));
         }
     }
 }

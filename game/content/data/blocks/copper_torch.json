@@ -3,7 +3,7 @@
   "name": "铜火把",
   "definition": {
     "model": "elements",
-    "color": [183, 107, 78],
+    "color": [84, 222, 145],
     "queue": "cutout",
     "collision": "empty",
     "initial": {},
@@ -13,6 +13,7 @@
         "brightness": 14
       }
     ],
-    "elements": [[7, 0, 7, 9, 10, 9]]
+    "elements": [[7, 0, 7, 9, 10, 9]],
+    "wallVariant": "craftverse:block:copper_wall_torch"
   }
 }

@@ -576,6 +576,7 @@ impl Play {
                     }
                     let door = self.materials.doors.contains_key(&material.state.id);
                     if door
+                        || self.materials.mounts.contains(&material.state.id)
                         || matches!(
                             material.geometry,
                             Shape::Gate(_) | Shape::OpenGate(_) | Shape::Fence | Shape::Wall

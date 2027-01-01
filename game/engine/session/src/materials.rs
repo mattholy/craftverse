@@ -135,6 +135,21 @@ impl Play {
             layers.push([base; 6]);
             layers.push([base + 1; 6]);
         }
+        // Wall elements use the standing sprite, centered on each segment.
+        // Bit 13 selects this projection. Bits 14..17 hold the base height.
+        for wall in self.materials.mounts.walls.values() {
+            let Some(&tile) = blocks.get(wall.as_str()) else {
+                continue;
+            };
+            let Shape::Boxes(parts) = self.materials.entries[self.materials.initial[wall]].geometry
+            else {
+                return None;
+            };
+            let base = parts.boxes().iter().map(|p| p[1]).min()?;
+            for layer in &mut layers[usize::from(tile)] {
+                *layer |= 8192 | (i32::from(base) << 14);
+            }
+        }
         let mut matched = BTreeSet::new();
         for entry in &mut self.materials.entries {
             let id = entry.state.id.as_str();
@@ -168,6 +183,7 @@ pub(super) struct Materials {
     pub liquid: usize,
     pub gates: BTreeSet<StableId>,
     pub doors: BTreeMap<StableId, Model>,
+    pub mounts: mount::Mounts,
 }
 impl Materials {
     pub fn load(
@@ -180,6 +196,7 @@ impl Materials {
         let mut initial = BTreeMap::new();
         let mut slots = BTreeMap::new();
         let mut doors = BTreeMap::new();
+        let mut mounts = mount::Mounts::default();
         for (id, block, props, brightness) in registry.state_slots(&game.material_order) {
             let def = block.definition.as_ref()?;
             let key = StateRef {
@@ -187,6 +204,9 @@ impl Materials {
                 properties: props.clone(),
             };
             if *props == def.initial {
+                if let Some(wall) = &def.wall_variant {
+                    mounts.walls.insert(block.id.clone(), wall.clone());
+                }
                 if matches!(def.model, Model::Door | Model::SignalDoor) {
                     doors.insert(block.id.clone(), def.model);
                 }
@@ -329,6 +349,7 @@ impl Materials {
                 build.push((item.id.clone(), *slots.get(state)?));
             }
         }
+        mounts.bind(game, rules, &entries, &build)?;
         let mut door_items = BTreeSet::new();
         for (item, i) in &build {
             let state = &entries[*i].state;
@@ -365,6 +386,7 @@ impl Materials {
             axes,
             gates,
             doors,
+            mounts,
             liquid,
         })
     }
@@ -804,3 +826,6 @@ mod gate_tests;
 
 #[cfg(test)]
 mod door_tests;
+
+#[cfg(test)]
+mod mount_tests;

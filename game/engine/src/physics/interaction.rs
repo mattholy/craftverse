@@ -65,8 +65,8 @@ impl Actor {
         self.interact_chain(world, shapes, direction, action, link.as_slice())
     }
 
-    /// The trusted host may retire a supported pair with its base. Extra
-    /// cells must form a contiguous chain, never an arbitrary edit list.
+    /// A dig may also retire the four wall attachments and either a top
+    /// attachment or both halves of a supported pair. Placement links one cell.
     pub fn interact_chain(
         &self,
         world: &mut World,
@@ -113,23 +113,29 @@ impl Actor {
                 (b, Some(v))
             }
         };
-        if links.len() > 2 || (links.len() == 2 && edit.1.is_some()) {
+        let placing = edit.1.is_some();
+        if links.len() > if placing { 1 } else { 6 } {
             return Err(Rejection::WrongTarget);
         }
-        let mut previous = edit.0;
-        for &(b, v) in links {
-            if b.0
-                .into_iter()
-                .zip(previous.0)
-                .map(|(a, b)| a.abs_diff(b) as u128)
-                .sum::<u128>()
-                != 1
-                || b == edit.0
-                || v.is_some() != edit.1.is_some()
+        for (i, &(b, v)) in links.iter().enumerate() {
+            let adjacent =
+                b.0.into_iter()
+                    .zip(edit.0.0)
+                    .map(|(a, b)| u128::from(a.abs_diff(b)))
+                    .sum::<u128>()
+                    == 1;
+            let [x, y, z] = edit.0.0;
+            let upper = !placing
+                && b.0[0] == x
+                && b.0[2] == z
+                && y.checked_add(2) == Some(b.0[1])
+                && links[..i].iter().any(|(at, _)| at.0 == [x, y + 1, z]);
+            if !(adjacent || upper)
+                || v.is_some() != placing
+                || links[..i].iter().any(|(at, _)| *at == b)
             {
                 return Err(Rejection::WrongTarget);
             }
-            previous = b;
             if world.get(b).map_err(read_error)?.is_some() == v.is_some() {
                 return Err(Rejection::Occupied);
             }

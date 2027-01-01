@@ -41,6 +41,7 @@ mod life;
 mod materials;
 pub use materials::TileBinding;
 mod mob;
+mod mount;
 mod respawn;
 mod signal;
 #[cfg(test)]
@@ -539,6 +540,9 @@ impl Play {
             _ => Facing::North,
         };
         let (next, v) = self.oriented(index, hit, yaw, pitch, facing);
+        let Some(v) = self.mount_on(hit, facing, v) else {
+            return false;
+        };
         if v.id.index() as usize == self.materials.liquid
             && self
                 .sim
@@ -551,7 +555,7 @@ impl Play {
         if !self.can_sow(next, v) {
             return false;
         }
-        self.commit_block(yaw, pitch, Action::Place(next, v), None)
+        self.commit_block(yaw, pitch, Action::Place(next, v), vec![])
     }
 
     fn commit_block(
@@ -559,23 +563,18 @@ impl Play {
         yaw: f32,
         pitch: f32,
         action: Action,
-        supported: Option<[Block; 2]>,
+        mut links: Vec<(Block, Option<Voxel>)>,
     ) -> bool {
         let Some(link) = self.companion(&action) else {
             return false;
         };
-        let column = supported.map(|[lower, upper]| [(lower, None), (upper, None)]);
-        let links = match &column {
-            Some(_) if link.is_some() => return false,
-            Some(pair) => pair.as_slice(),
-            None => link.as_slice(),
-        };
+        links.extend(link);
         let Ok(commit) = self.actor.interact_chain(
             &mut self.world,
             &self.shapes,
             direction(yaw, pitch),
             action,
-            links,
+            &links,
         ) else {
             return false;
         };

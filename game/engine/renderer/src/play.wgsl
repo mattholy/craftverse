@@ -70,6 +70,12 @@ struct View {
         offset.z=select(uv.x,1.-uv.x,id>=6u);
     } else if model==18u {
         uv /= extent;
+    } else if model>0u && layer>=8192 {
+        // Wall variants keep a continuous vertical sprite across offset boxes.
+        let y = fract(block.y) - f32(layer >> 14u)/16.;
+        let center = vec2f(0.5)-extent*0.5;
+        uv += array(vec2f(y,center.y),center,vec2f(center.x,y))[axis];
+        layer &= 4095;
     } else if model>0u {
         uv+=fract(array(origin.yz,origin.xz,origin.xy)[axis]);
     }

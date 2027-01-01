@@ -10112,7 +10112,10 @@
     { "id": "craftverse:item:nether_brick", "limit": 64 },
     { "id": "craftverse:item:iron_ingot", "limit": 64 },
     { "id": "craftverse:item:copper_ingot", "limit": 64 },
-    { "id": "craftverse:item:honeycomb", "limit": 64 }
+    { "id": "craftverse:item:honeycomb", "limit": 64 },
+    { "id": "craftverse:item:coal", "limit": 64 },
+    { "id": "craftverse:item:charcoal", "limit": 64 },
+    { "id": "craftverse:item:copper_nugget", "limit": 64 }
   ],
   "tags": [
     {
@@ -10732,6 +10735,56 @@
         "craftverse:item:chiseled_sandstone",
         "craftverse:item:cut_sandstone"
       ]
+    },
+    {
+      "id": "craftverse:tag:logs_that_burn",
+      "items": [
+        "craftverse:item:acacia_log",
+        "craftverse:item:acacia_wood",
+        "craftverse:item:stripped_acacia_log",
+        "craftverse:item:stripped_acacia_wood",
+        "craftverse:item:birch_log",
+        "craftverse:item:birch_wood",
+        "craftverse:item:stripped_birch_log",
+        "craftverse:item:stripped_birch_wood",
+        "craftverse:item:cherry_log",
+        "craftverse:item:cherry_wood",
+        "craftverse:item:stripped_cherry_log",
+        "craftverse:item:stripped_cherry_wood",
+        "craftverse:item:dark_oak_log",
+        "craftverse:item:dark_oak_wood",
+        "craftverse:item:stripped_dark_oak_log",
+        "craftverse:item:stripped_dark_oak_wood",
+        "craftverse:item:jungle_log",
+        "craftverse:item:jungle_wood",
+        "craftverse:item:stripped_jungle_log",
+        "craftverse:item:stripped_jungle_wood",
+        "craftverse:item:mangrove_log",
+        "craftverse:item:mangrove_wood",
+        "craftverse:item:stripped_mangrove_log",
+        "craftverse:item:stripped_mangrove_wood",
+        "craftverse:item:oak_log",
+        "craftverse:item:oak_wood",
+        "craftverse:item:stripped_oak_log",
+        "craftverse:item:stripped_oak_wood",
+        "craftverse:item:pale_oak_log",
+        "craftverse:item:pale_oak_wood",
+        "craftverse:item:stripped_pale_oak_log",
+        "craftverse:item:stripped_pale_oak_wood",
+        "craftverse:item:poplar_log",
+        "craftverse:item:poplar_wood",
+        "craftverse:item:stripped_poplar_log",
+        "craftverse:item:stripped_poplar_wood",
+        "craftverse:item:spruce_log",
+        "craftverse:item:spruce_wood",
+        "craftverse:item:stripped_spruce_log",
+        "craftverse:item:stripped_spruce_wood"
+      ]
+    },
+    { "id": "craftverse:tag:coals", "items": ["craftverse:item:coal", "craftverse:item:charcoal"] },
+    {
+      "id": "craftverse:tag:soul_fire_base",
+      "items": ["craftverse:item:soul_sand", "craftverse:item:soul_soil"]
     }
   ],
   "recipes": [
@@ -15401,6 +15454,96 @@
         ]
       },
       "output": { "item": "craftverse:item:waxed_weathered_copper_door", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:torch",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:coals", "count": 1 },
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:torch", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:soul_torch",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:coals", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "tag": "craftverse:tag:soul_fire_base", "count": 1 },
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:soul_torch", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:copper_torch",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          null,
+          null,
+          { "tag": "craftverse:tag:coals", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_torch", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:copper_nugget",
+      "pattern": { "any": [{ "item": "craftverse:item:copper_ingot", "count": 1 }] },
+      "output": { "item": "craftverse:item:copper_nugget", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:copper_ingot_from_nuggets",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_ingot", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:coal",
+      "pattern": { "any": [{ "item": "craftverse:item:coal_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:coal", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:coal_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 },
+          { "item": "craftverse:item:coal", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:coal_block", "count": 1 }
     }
   ],
   "stations": [
@@ -15417,6 +15560,7 @@
         { "tag": "craftverse:tag:furnace_fuel", "ticks": 900 },
         { "tag": "craftverse:tag:fuel_hanging_signs", "ticks": 2400 },
         { "item": "craftverse:item:dried_kelp_block", "ticks": 12003 },
+        { "tag": "craftverse:tag:coals", "ticks": 4800 },
         { "item": "craftverse:item:coal_block", "ticks": 48000 }
       ]
     }
@@ -15733,6 +15877,30 @@
       "output": { "item": "craftverse:item:copper_ingot", "count": 1 },
       "ticks": 600,
       "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:charcoal",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "tag": "craftverse:tag:logs_that_burn", "count": 1 }],
+      "output": { "item": "craftverse:item:charcoal", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 15
+    },
+    {
+      "id": "craftverse:process:coal_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:coal_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:coal", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 10
+    },
+    {
+      "id": "craftverse:process:deepslate_coal_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_coal_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:coal", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 10
     }
   ],
   "starts": [
@@ -18015,6 +18183,38 @@
       {
         "id": "craftverse:loot_table:weathered_copper_door",
         "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:torch",
+        "drops": [{ "stack": { "item": "craftverse:item:torch", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:soul_torch",
+        "drops": [{ "stack": { "item": "craftverse:item:soul_torch", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_torch",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_torch", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:coal",
+        "drops": [{ "stack": { "item": "craftverse:item:coal", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:coal_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:coal_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_coal_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_coal_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:coal_block",
+        "drops": [{ "stack": { "item": "craftverse:item:coal_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:soul_sand",
+        "drops": [{ "stack": { "item": "craftverse:item:soul_sand", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -18773,11 +18973,11 @@
       },
       {
         "block": "craftverse:block:soul_sand",
+        "table": "craftverse:loot_table:soul_sand",
+        "worldDrop": true,
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
-        "table": "craftverse:loot_table:sand",
         "level": 0,
-        "natural": "craftverse:loot_table:sand_wild"
+        "ticks": 24
       },
       {
         "block": "craftverse:block:end_stone",
@@ -21621,6 +21821,80 @@
         "worldDrop": true,
         "level": 1,
         "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:torch",
+        "table": "craftverse:loot_table:torch",
+        "worldDrop": true,
+        "ticks": 1,
+        "wear": 0
+      },
+      {
+        "block": "craftverse:block:wall_torch",
+        "table": "craftverse:loot_table:torch",
+        "worldDrop": true,
+        "ticks": 1,
+        "wear": 0
+      },
+      {
+        "block": "craftverse:block:soul_torch",
+        "table": "craftverse:loot_table:soul_torch",
+        "worldDrop": true,
+        "ticks": 1,
+        "wear": 0
+      },
+      {
+        "block": "craftverse:block:soul_wall_torch",
+        "table": "craftverse:loot_table:soul_torch",
+        "worldDrop": true,
+        "ticks": 1,
+        "wear": 0
+      },
+      {
+        "block": "craftverse:block:copper_torch",
+        "table": "craftverse:loot_table:copper_torch",
+        "worldDrop": true,
+        "ticks": 1,
+        "wear": 0
+      },
+      {
+        "block": "craftverse:block:copper_wall_torch",
+        "table": "craftverse:loot_table:copper_torch",
+        "worldDrop": true,
+        "ticks": 1,
+        "wear": 0
+      },
+      {
+        "block": "craftverse:block:coal_block",
+        "table": "craftverse:loot_table:coal_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:coal_ore",
+        "table": "craftverse:loot_table:coal",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:coal_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_coal_ore",
+        "table": "craftverse:loot_table:coal",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_coal_ore"
       }
     ],
     "transforms": [

@@ -114,6 +114,10 @@ impl Play {
         let mut releases = BTreeMap::new();
         for &at in batch {
             cells.insert(at);
+            for (b, stack) in self.attached_to(at)? {
+                cells.insert(b);
+                releases.insert(b, stack);
+            }
             if let Some([(lower, _), (upper, _)]) = self.door_pair(at) {
                 cells.extend([lower, upper]);
             }
@@ -166,6 +170,17 @@ impl Play {
         let Some(supported) = self.supported_door(at) else {
             return "rejected";
         };
+        let Some(mut mounts) = self.attached_to(at) else {
+            return "rejected";
+        };
+        let mut links = Vec::new();
+        if let Some(pair) = supported {
+            links.extend(pair.map(|b| (b, None)));
+        }
+        links.extend(mounts.iter().map(|(b, _)| (*b, None)));
+        if self.creative {
+            mounts.clear();
+        }
         if !self.creative
             && let Some([lower, _]) = supported
         {
@@ -184,13 +199,15 @@ impl Play {
                 stacks.extend(m.slots.iter().chain([&m.output]).flatten().cloned());
             }
         }
-        if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + stacks.len() > LIMIT {
+        if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + stacks.len() + mounts.len()
+            > LIMIT
+        {
             return "full";
         }
-        if !self.commit_block(yaw, pitch, Action::Dig(at), supported) {
+        if !self.commit_block(yaw, pitch, Action::Dig(at), links) {
             return "rejected";
         }
-        if stacks.is_empty() {
+        if stacks.is_empty() && mounts.is_empty() {
             return "ok";
         }
         if self.game.climate.is_some() {
@@ -198,8 +215,56 @@ impl Play {
         }
         let drops = self.sim.drops.entry(self.instance.clone()).or_default();
         drops.extend(stacks.into_iter().map(|stack| WorldDrop::new(at, stack)));
+        drops.extend(
+            mounts
+                .into_iter()
+                .map(|(b, stack)| WorldDrop::new(b, stack)),
+        );
         self.sim.dirty = true;
         "ok"
+    }
+
+    // Do not displace a mounted item unless its drop and the entire fluid
+    // move can both commit, including when flowing across chunk boundaries.
+    pub(super) fn flow_into(
+        &mut self,
+        dest: Block,
+        from: Option<Block>,
+        liquid: Voxel,
+    ) -> Option<()> {
+        let release = if let Some(v) = self.world.get(dest).ok()? {
+            let id = &self.materials.entries[v.id.index() as usize].state.id;
+            let stack = self.materials.mounts.recovery(id)?;
+            if self
+                .sim
+                .drops
+                .get(&self.instance)
+                .is_some_and(|d| d.len() >= LIMIT)
+            {
+                return None;
+            }
+            Some(WorldDrop::new(dest, stack))
+        } else {
+            None
+        };
+        let commit = self
+            .world
+            .edit(
+                from.map(|b| (b, None))
+                    .into_iter()
+                    .chain([(dest, Some(liquid))]),
+            )
+            .ok()?;
+        self.record_commit(commit);
+        if let Some(drop) = release {
+            self.sim
+                .drops
+                .entry(self.instance.clone())
+                .or_default()
+                .push(drop);
+            self.sim.dirty = true;
+        }
+        Some(())
     }
 
     // Run once per simulated dimension, even with several participants.
