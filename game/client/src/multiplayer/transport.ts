@@ -1,3 +1,10 @@
+import type { joinIdentity } from '../identity/vault'
+
+export interface Presence {
+  identity: Awaited<ReturnType<typeof joinIdentity>>
+  update: (players: Record<string, string>, self: string, world: string) => void
+}
+
 const encode = new TextEncoder()
 const decode = new TextDecoder('utf-8', { fatal: true })
 
@@ -13,7 +20,29 @@ export function destination(address: string) {
   return { url: parts[1]!, value }
 }
 
-export async function connect(address: string, signal: AbortSignal) {
+// Streams can split or coalesce frames at any byte boundary.
+export function exact(reader: ReadableStreamDefaultReader<Uint8Array>) {
+  let buffered: Uint8Array = new Uint8Array()
+  return async (count: number) => {
+    if (count < 1 || count > 16384) throw new Error('cv:transport')
+    const result = new Uint8Array(count)
+    let offset = 0
+    while (offset < count) {
+      if (!buffered.length) {
+        const chunk = await reader.read()
+        if (chunk.done) throw new Error('cv:transport')
+        buffered = chunk.value
+      }
+      const size = Math.min(buffered.length, count - offset)
+      result.set(buffered.subarray(0, size), offset)
+      buffered = buffered.subarray(size)
+      offset += size
+    }
+    return result
+  }
+}
+
+export async function connect(address: string, signal: AbortSignal, presence?: Presence) {
   const { url, value } = destination(address)
   if (
     !localClient() ||
@@ -41,27 +70,50 @@ export async function connect(address: string, signal: AbortSignal) {
     const outgoing = session.datagrams.writable.getWriter()
     const incoming = session.datagrams.readable.getReader()
     await writer.write(encode.encode('CVWT'))
-    const readCode = async () => {
-      let reply = ''
-      while (reply.length < 4) {
-        const chunk = await reader.read()
-        if (chunk.done) throw new Error('cv:transport')
-        reply += decode.decode(chunk.value)
-      }
-      return reply
-    }
+    const read = exact(reader)
+    const readCode = async () => decode.decode(await read(4))
     if ((await readCode()) !== 'CVOK') throw new Error('cv:transport')
     await outgoing.write(encode.encode('PING'))
     const packet = await incoming.read()
     if (packet.done || decode.decode(packet.value) !== 'PONG') throw new Error('cv:transport')
     await writer.write(manifest)
     const response = await readCode()
-    await writer.write(encode.encode('DONE'))
-    await writer.close()
+    if (!presence || response !== 'PASS') {
+      await writer.write(encode.encode('DONE'))
+      await writer.close()
+    }
     if (response === 'VERS') throw new Error('cv:serverVersion')
     if (response === 'PACK') throw new Error('cv:serverPacks')
     if (response === 'MAPS') throw new Error('cv:serverMapping')
     if (response !== 'PASS') throw new Error('cv:transport')
+    if (!presence) return
+    await writer.write(encode.encode('JOIN'))
+    await writer.write(presence.identity.hello)
+    const challenge = await read(48)
+    const view = new DataView(challenge.buffer)
+    const world = view.getBigUint64(0).toString()
+    const self = view.getBigUint64(8).toString()
+    await writer.write(await presence.identity.prove(manifest.subarray(0, 2), value, challenge))
+    for (;;) {
+      const length = new DataView((await read(2)).buffer).getUint16(0)
+      if (!length) throw new Error('cv:joinDenied')
+      const players = JSON.parse(decode.decode(await read(length)))
+      if (
+        !players ||
+        typeof players !== 'object' ||
+        Array.isArray(players) ||
+        !Object.hasOwn(players, self) ||
+        Object.keys(players).length > 16 ||
+        Object.entries(players).some(
+          ([id, name]) =>
+            !/^[1-9]\d{0,19}$/.test(id) || typeof name !== 'string' || name.length > 32,
+        )
+      )
+        throw new Error('cv:transport')
+      signal.throwIfAborted()
+      clearTimeout(timer)
+      presence.update(players, self, world)
+    }
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', close)

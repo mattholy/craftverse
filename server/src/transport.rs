@@ -1,3 +1,4 @@
+use crate::players::{Participant, Players};
 use craftverse_engine::localization::Messages;
 use craftverse_session::Play;
 use std::{net::Ipv4Addr, sync::Arc, time::Duration};
@@ -41,6 +42,7 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
             messages.with_value("ready", &play.instance())
         );
         println!("{}", messages.with_value("allowed", &origin));
+        let players = Players::new(*hash.as_ref(), &catalog).ok_or(messages.text("listen"))?;
         let slots = Arc::new(Semaphore::new(16));
         loop {
             let incoming = endpoint.accept().await;
@@ -49,15 +51,25 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
                 continue;
             };
             let allowed = origin.clone();
+            let peers = players.clone();
             tokio::spawn(async move {
                 let _slot = slot;
-                let _ = timeout(DEADLINE, probe(incoming, &allowed, catalog)).await;
+                if let Ok(Some(member)) =
+                    timeout(DEADLINE, handshake(incoming, &allowed, catalog, peers)).await
+                {
+                    member.follow().await;
+                }
             });
         }
     })
 }
 
-async fn probe(incoming: IncomingSession, origin: &str, catalog: [u8; 66]) -> Option<()> {
+async fn handshake(
+    incoming: IncomingSession,
+    origin: &str,
+    catalog: [u8; 66],
+    players: Arc<Players>,
+) -> Option<Participant> {
     let request = incoming.await.ok()?;
     if request.origin() != Some(origin) || request.path() != "/play" {
         request.forbidden().await;
@@ -85,10 +97,13 @@ async fn probe(incoming: IncomingSession, origin: &str, catalog: [u8; 66]) -> Op
     tx.write_all(response).await.ok()?;
     // Keep the connection alive until the browser confirms receipt.
     rx.read_exact(&mut hello).await.ok()?;
-    if &hello != b"DONE" {
-        return None;
+    if &hello == b"JOIN" && response == b"PASS" {
+        return players.join(connection, tx, rx, offered).await;
     }
-    tx.finish().await.ok()
+    if &hello == b"DONE" {
+        let _ = tx.finish().await;
+    }
+    None
 }
 
 fn compare(expected: &[u8; 66], offered: &[u8; 66]) -> &'static [u8; 4] {

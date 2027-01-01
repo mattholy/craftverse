@@ -304,6 +304,8 @@ version = "0.1.0"
 dependencies = [
  "craftverse-engine",
  "craftverse-session",
+ "getrandom 0.4.4",
+ "serde_json",
  "tokio",
  "wtransport",
 ]

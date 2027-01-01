@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 import { library } from '../game/client/library.ts'
 import { ensureCharacter } from '../tests/play-helpers.js'
 
-const { preview } = createRequire(import.meta.resolve('../game/client/package.json'))('vite')
+const { preview, build } = createRequire(import.meta.resolve('../game/client/package.json'))('vite')
 const tmp = mkdtempSync(join(tmpdir(), 'cv-local-'))
 const browsers = []
 let site
@@ -38,8 +38,14 @@ try {
   const cert = readFileSync(join(tmp, 'cert.pem'))
   const spki = new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })
   const pin = createHash('sha256').update(spki).digest('base64')
-  site = await preview({
+  const config = {
+    logLevel: 'error',
     root: resolve('game/client'),
+    build: { outDir: join(tmp, 'site') },
+  }
+  await build(config)
+  site = await preview({
+    ...config,
     preview: {
       host: '127.0.0.1',
       port: 0,
@@ -67,7 +73,8 @@ try {
       args: ['--ignore-certificate-errors-spki-list=' + pin],
     })
     browsers.push(browser)
-    const page = await browser.newPage({ locale: channel === 'chromium' ? 'zh-CN' : 'en-US' })
+    const context = await browser.newContext({ locale: channel === 'chromium' ? 'zh-CN' : 'en-US' })
+    const page = await context.newPage()
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(origin + '/')
     await expect(page.locator('footer')).toHaveAttribute('data-state', 'ready', { timeout: 15000 })
@@ -75,11 +82,11 @@ try {
     await page.getByRole('button', { name: /^(多人游戏|Multiplayer)$/ }).click()
     const form = page.locator('.server')
     const check = async (value, result) => {
-      await form.locator('input').fill(value)
-      await form.locator('button').click()
+      await form.getByLabel(/本机开发服地址|Local server address/).fill(value)
+      await form.getByRole('button', { name: /检测连接|Test connection/ }).click()
       await expect(form.getByRole('status')).toHaveText(result, { timeout: 15000 })
     }
-    clients.push({ page, check })
+    clients.push({ page, check, form })
     await page.evaluate(() => {
       globalThis.savedTransport = globalThis.WebTransport
       globalThis.WebTransport = class {}
@@ -93,7 +100,41 @@ try {
     await check(address, /双向连通|round trips succeeded/)
     console.log(channel, browser.version(), origin, host.pid, 'stream + datagram OK')
   }
-  const [{ page, check }] = clients
+  async function joinServer(form, password = 'world fixture only') {
+    await form.locator('input[type=password]').fill(password)
+    await form.getByRole('button', { name: /加入开发服|Join server/ }).click()
+  }
+  const [{ page, check, form }, other] = clients
+  const peers = form.locator('li')
+  await joinServer(form, 'invalid password')
+  await expect(form.getByRole('status')).toContainText('无法解锁')
+  await joinServer(form)
+  await expect(peers).toHaveCount(1)
+  await joinServer(other.form)
+  await expect(peers).toHaveCount(2)
+  await expect(other.form.locator('li')).toHaveCount(2)
+  await expect(peers).toHaveText([/River（你）/, /River ·/])
+  const duplicate = await page.context().newPage()
+  await duplicate.goto(origin + '/')
+  await duplicate.getByRole('button', { name: '多人游戏' }).click()
+  const extra = duplicate.locator('.server')
+  await extra.getByLabel(/本机开发服地址|Local server address/).fill(address)
+  await joinServer(extra)
+  await expect(extra.getByRole('status')).toContainText('已在线')
+  await expect(peers).toHaveCount(2)
+  await duplicate.close()
+  await other.form.getByRole('button', { name: 'Leave server' }).click()
+  await expect(peers).toHaveCount(1)
+  await joinServer(other.form)
+  await expect(peers).toHaveCount(2)
+  await other.page.close()
+  await expect(peers).toHaveCount(1)
+  await form.getByRole('button', { name: '离开服务器' }).click()
+  await expect(form.getByRole('status')).toContainText('已断开')
+  console.log(
+    'Distinct keys with identical names, wrong password, duplicate joins, leave, rejoin and tab close OK',
+  )
+
   const profile = async (name) =>
     page.evaluate((name) => globalThis.history.replaceState(null, '', '?profile=' + name), name)
   await profile('missing')

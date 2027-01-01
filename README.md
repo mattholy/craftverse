@@ -64,7 +64,7 @@
 
 ### 使用 Release 中的 Docker 镜像（发布计划）
 
-当前原型可按下文从源码运行。以下为正式发布时的命令示例，当前独立服仅打印版本。镜像随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
+当前原型可按下文从源码运行。以下为正式发布时的命令示例，当前可通过 [本机开发服](server/README.md) 验证多人连接和在线名单。镜像随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
 
 | 镜像                                        | 用途                                                            |
 | ------------------------------------------- | --------------------------------------------------------------- |

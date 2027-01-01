@@ -265,3 +265,35 @@ export async function preview(file: File, passphrase: string, local: string) {
   const payload = await unlock(await file.text(), passphrase)
   return seal(payload, local)
 }
+
+// Only the join transcript may be signed here. The browser supplies the pinned host
+// identity and protocol version independently of the incoming challenge.
+export async function joinIdentity(publicKey: string, password: string) {
+  const { active } = await loadIdentities()
+  if (active?.publicKey !== publicKey) throw new Error('cv:joinIdentity')
+  const payload = await owner(active, password).catch(() => {
+    throw new Error('cv:joinIdentity')
+  })
+  const raw = bytes(payload.privateKey)
+  const key = await subtle.importKey('pkcs8', raw, 'Ed25519', false, ['sign'])
+  raw.fill(0)
+  const publicBytes = bytes(publicKey)
+  const name = codec.encode(payload.profile.name)
+  return {
+    hello: Uint8Array.of(...publicBytes, name.length, ...name),
+    async prove(version: Uint8Array, host: Uint8Array, challenge: Uint8Array) {
+      if (version.length !== 2 || host.length !== 32 || challenge.length !== 48)
+        throw new Error('cv:transport')
+      const message = Uint8Array.of(
+        ...codec.encode('Craftverse/join/ed25519'),
+        ...version,
+        ...host,
+        ...challenge.subarray(0, 16),
+        1,
+        ...publicBytes,
+        ...challenge.subarray(16),
+      )
+      return new Uint8Array(await subtle.sign('Ed25519', key, message))
+    },
+  }
+}

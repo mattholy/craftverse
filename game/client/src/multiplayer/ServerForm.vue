@@ -1,46 +1,102 @@
 <script setup lang="ts">
 import { onUnmounted, ref, shallowRef } from 'vue'
 import { failure, msg, t, type Message } from '../i18n'
-import { connect } from './transport'
+import { joinIdentity } from '../identity/vault'
+import { rememberVisit, type Character } from '../identity/visits'
+import { connect, destination } from './transport'
 
+const props = defineProps<{ character: Character }>()
 const address = ref('')
+const password = ref('')
 const status = shallowRef<Message>()
 const pending = shallowRef<AbortController>()
-async function check() {
+const players = shallowRef<Record<string, string>>()
+const current = ref('')
+async function check(join: boolean) {
   if (pending.value) return
   const controller = new AbortController()
   pending.value = controller
   status.value = msg('online.checking')
   try {
-    await connect(address.value.trim(), controller.signal)
-    status.value = msg('online.ok')
+    const target = address.value.trim()
+    const { url } = destination(target)
+    if (!join) {
+      await connect(target, controller.signal)
+      status.value = msg('online.ok')
+      return
+    }
+    const unlock = joinIdentity(props.character.publicKey, password.value)
+    password.value = ''
+    const identity = await unlock
+    controller.signal.throwIfAborted()
+    await connect(target, controller.signal, {
+      identity,
+      update(list, self, world) {
+        if (!players.value) rememberVisit({ server: url, world }, props.character)
+        players.value = list
+        current.value = self
+        status.value = msg('online.connected', { count: Object.keys(list).length })
+      },
+    })
   } catch (error) {
-    status.value =
-      error instanceof Error && error.message.startsWith('cv:')
+    status.value = controller.signal.aborted
+      ? msg('online.left')
+      : error instanceof Error && error.message.startsWith('cv:')
         ? failure(error)
         : msg('errors.transport')
   } finally {
     pending.value = undefined
+    players.value = undefined
   }
 }
 onUnmounted(() => pending.value?.abort())
 </script>
 
 <template>
-  <form class="server" @submit.prevent="check">
-    <label
-      >{{ t('online.address') }}
-      <input
-        v-model="address"
-        :disabled="!!pending"
-        autocomplete="off"
-        spellcheck="false"
-        maxlength="110"
-        @input="status = undefined"
-      />
-    </label>
-    <button :disabled="!!pending || !address.trim()">{{ t('online.check') }}</button>
+  <form class="server" @submit.prevent="check(true)">
+    <template v-if="!players">
+      <label
+        >{{ t('online.address') }}
+        <input
+          v-model="address"
+          :disabled="!!pending"
+          autocomplete="off"
+          spellcheck="false"
+          maxlength="110"
+          @input="status = undefined"
+        />
+      </label>
+      <label
+        >{{ t('identity.local') }}
+        <input
+          v-model="password"
+          type="password"
+          :disabled="!!pending"
+          autocomplete="off"
+          maxlength="256"
+        />
+      </label>
+      <div v-if="!pending">
+        <button type="button" :disabled="!address.trim()" @click="check(false)">
+          {{ t('online.check') }}
+        </button>
+        <button type="submit" :disabled="!password || !address.trim()">
+          {{ t('online.join') }}
+        </button>
+      </div>
+    </template>
     <p role="status">{{ t(status ?? msg('online.hint')) }}</p>
+    <template v-if="players">
+      <p>{{ t('online.presence') }}</p>
+      <ol>
+        <li v-for="(name, id) in players" :key="id">
+          {{ t(id === current ? 'online.self' : 'online.peer', { name, id }) }}
+        </li>
+      </ol>
+    </template>
+    <button v-if="pending" type="button" @click="pending.abort()">
+      {{ t(players ? 'online.leave' : 'online.cancel') }}
+    </button>
   </form>
 </template>
 
@@ -49,20 +105,34 @@ onUnmounted(() => pending.value?.abort())
   display: grid;
   gap: 12px;
   text-align: center;
+  margin-top: 16px;
 }
 label {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 input {
   min-width: 0;
   padding: 8px;
 }
+div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 button {
   justify-self: center;
-  padding-inline: 2em;
+  padding-inline: 1em;
 }
-p {
+p,
+ol {
   margin: 0;
+  padding: 0;
+}
+li {
+  list-style: none;
+  overflow-wrap: anywhere;
+  padding: 6px;
 }
 </style>

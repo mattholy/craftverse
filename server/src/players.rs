@@ -1,0 +1,161 @@
+//! One admission authority and one presence list per temporary world.
+//! Never hold the authority lock while waiting for a browser.
+use craftverse_engine::network::{Authority, Frame, Message, Scope, Session};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tokio::{sync::watch, time::timeout};
+use wtransport::{Connection, RecvStream, SendStream};
+
+type Roster = BTreeMap<u64, String>;
+
+pub struct Players {
+    authority: Mutex<Authority>,
+    roster: watch::Sender<Roster>,
+    start: Instant,
+}
+
+impl Players {
+    pub fn new(host: [u8; 32], catalog: &[u8; 66]) -> Option<Arc<Self>> {
+        let world = getrandom::u64().ok()?;
+        Some(Arc::new(Self {
+            authority: Mutex::new(Authority::new(
+                world,
+                0,
+                host,
+                catalog[2..34].try_into().ok()?,
+                catalog[34..].try_into().ok()?,
+            )),
+            roster: watch::channel(Roster::new()).0,
+            start: Instant::now(),
+        }))
+    }
+
+    fn now(&self) -> u64 {
+        self.start.elapsed().as_millis() as u64 / 50
+    }
+
+    pub async fn join(
+        self: Arc<Self>,
+        connection: Connection,
+        mut tx: SendStream,
+        mut rx: RecvStream,
+        offered: [u8; 66],
+    ) -> Option<Participant> {
+        let mut key = [0; 32];
+        rx.read_exact(&mut key).await.ok()?;
+        let mut length = [0; 1];
+        rx.read_exact(&mut length).await.ok()?;
+        if !(1..=128).contains(&length[0]) {
+            return None;
+        }
+        let mut name = vec![0; length[0] as usize];
+        rx.read_exact(&mut name).await.ok()?;
+        let name = String::from_utf8(name).ok()?;
+        if name.trim().is_empty()
+            || name.encode_utf16().count() > 32
+            || name.chars().any(char::is_control)
+        {
+            return None;
+        }
+
+        let hello = Frame::new(
+            0,
+            Scope::default(),
+            Message::Hello {
+                key,
+                packs: offered[2..34].try_into().ok()?,
+                registry: offered[34..].try_into().ok()?,
+            },
+        );
+        let mut nonce = [0; 32];
+        getrandom::fill(&mut nonce).ok()?;
+        let pending = self
+            .authority
+            .lock()
+            .ok()?
+            .begin(hello, nonce, self.now())
+            .ok()?;
+        let challenge = pending.challenge();
+        let Message::Challenge { world, .. } = challenge.message else {
+            return None;
+        };
+        let mut bytes = [0; 48];
+        bytes[..8].copy_from_slice(&world.to_be_bytes());
+        bytes[8..16].copy_from_slice(&challenge.session.to_be_bytes());
+        bytes[16..].copy_from_slice(&nonce);
+        tx.write_all(&bytes).await.ok()?;
+        let mut signature = [[0; 32]; 2];
+        rx.read_exact(signature.as_flattened_mut()).await.ok()?;
+        let proof = Frame::new(
+            challenge.session,
+            Scope::default(),
+            Message::Proof { signature },
+        );
+        let result = self
+            .authority
+            .lock()
+            .ok()?
+            .finish(pending, proof, self.now(), false);
+        let Ok(session) = result else {
+            tx.write_all(&[0, 0]).await.ok()?;
+            tx.finish().await.ok()?;
+            return None;
+        };
+        self.roster.send_modify(|list| {
+            list.insert(session.number(), name);
+        });
+        Some(Participant {
+            players: self,
+            session,
+            connection,
+            tx,
+            rx,
+        })
+    }
+}
+
+pub struct Participant {
+    players: Arc<Players>,
+    session: Session,
+    connection: Connection,
+    tx: SendStream,
+    rx: RecvStream,
+}
+
+impl Drop for Participant {
+    fn drop(&mut self) {
+        self.players.roster.send_modify(|list| {
+            list.remove(&self.session.number());
+        });
+        if let Ok(mut authority) = self.players.authority.lock() {
+            let _ = authority.disconnect(self.session);
+        }
+    }
+}
+
+impl Participant {
+    pub async fn follow(mut self) -> Option<()> {
+        let mut roster = self.players.roster.subscribe();
+        let mut input = [0; 1];
+        loop {
+            // Session numbers stay decimal strings at the JS boundary.
+            let bytes = serde_json::to_vec(&*roster.borrow_and_update()).ok()?;
+            let len = u16::try_from(bytes.len()).ok()?;
+            timeout(Duration::from_secs(5), async {
+                self.tx.write_all(&len.to_be_bytes()).await?;
+                self.tx.write_all(&bytes).await
+            })
+            .await
+            .ok()?
+            .ok()?;
+            tokio::select! {
+                _ = self.connection.closed() => return None,
+                _ = self.rx.read(&mut input) => return None,
+                changed = roster.changed() => changed.ok()?,
+            }
+        }
+    }
+}

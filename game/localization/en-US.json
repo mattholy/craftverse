@@ -156,6 +156,14 @@
     "retry": "Reconnect"
   },
   "online": {
+    "join": "Join server",
+    "leave": "Leave server",
+    "cancel": "Cancel connection",
+    "connected": "Connected · {count} online",
+    "presence": "This temporary world shows online players only. Movement and building are not synced yet.",
+    "self": "{name} (you) · #{id}",
+    "peer": "{name} · #{id}",
+    "left": "Disconnected.",
     "address": "Local server address",
     "check": "Test connection",
     "hint": "Paste the full address printed by the server, including the certificate hash after #.",
@@ -163,6 +171,8 @@
     "ok": "Stream and datagram round trips succeeded. Game packages match."
   },
   "errors": {
+    "joinIdentity": "Cannot unlock the current character. Check your local password.",
+    "joinDenied": "Character verification failed or the character is already online. Close the previous connection first.",
     "serverVersion": "Server protocol version differs. Update the client and server together.",
     "serverPacks": "The required packages or their contents differ. Check the game profile.",
     "serverMapping": "Block state mappings differ. Check package order.",

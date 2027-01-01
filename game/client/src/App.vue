@@ -232,7 +232,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
               {{ t('menu.activeCharacter', { name: active.name, code: active.fingerprint }) }}
             </p>
             <LastCharacter destination="multiplayer" :characters="characters" :active="active" />
-            <ServerForm v-if="localClient()" />
+            <ServerForm v-if="localClient()" :key="active.publicKey" :character="active" />
             <p v-else>{{ t('menu.unavailable') }}</p>
           </div>
           <div class="menu-buttons">
