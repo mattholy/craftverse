@@ -49,7 +49,9 @@ pnpm exec playwright test tests/opfs.spec.js -g "v12|cvworld crosses"
 - [生存回放](../mod_sdk/survival.md)覆盖 shoal 独立开局时的采集、工具磨损与无饥饿规则，以及 mist 扩展效果的加载顺序和驱散。[浏览器测试](../tests/survival.spec.js)从空手开始验证制作、进食、建造和重载。
 - `cargo test --locked -p craftverse-session package_order_changes` 在真实交互后交换包输入顺序，断言运行时编号改变、日志和射线目标保持一致。静态边界检查允许测试夹具、版本化旧档读取和构建打包，阻止正式依赖树引入官方内容、UI 依包名授权和已移除的临时实现回流。
 
-可玩地表目前支持 Terrain 起始维度、立方体与平色预览。示例内置于受信测试构建。全量方块功能、正式材质、玩家安装与权限确认、脚本信号和联机执行仍需分别实现和验证。
+在安装了 Edge 的机器上运行 `CV_EDGE=1 CV_OFFLINE=1 pnpm test:packages` 可复验离线玩法。包测试先缓存构建，再断开浏览器网络，验证独立角色的维度、背包与模式重开。需要精确控制时间的场景通过[浏览器回放](../tests/offline-shoal.js)另开一个正式 WASM 会话，检查作物、生物、战斗、信号和运输。脚本信号授权目前只在原生宿主验收。受信测试配置不提供玩家安装入口。
+
+`pnpm test:multiplayer` 复验同一受信包在房主和独立服中的权威结果，包括容器争用、机器进度、战斗、跨端恢复和重试。独立根包 coast 还会与单机回放对照。测试需要本机 Chromium 和 Edge。
 
 ## 锁定后的地表与玩家记录
 

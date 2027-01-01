@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
+import { offlineShoal } from './offline-shoal.js'
 
 test.skip(!process.env.CV_GAME_CONFIG, 'Requires the host profiles from tests/fixtures/games.json')
 test.use({
@@ -118,6 +119,8 @@ async function place(page, id, label, rgb) {
 }
 for (const profile of ['bay', 'reverse'])
   test('data extension crafts, collides and reloads · ' + profile, async ({ page }) => {
+    // Includes two complete world loads and a refused dependency on software WebGPU.
+    if (!process.env.CV_EDGE) test.setTimeout(60000)
     await create(page, profile)
     await page.keyboard.press('e')
     await page.locator('.personal-tab').click()
@@ -161,6 +164,7 @@ for (const profile of ['bay', 'reverse'])
   })
 
 test('standalone coast builds, presses and reopens without the default game', async ({ page }) => {
+  if (!process.env.CV_EDGE) test.setTimeout(60000)
   const packs = new Set()
   page.on('request', (request) => {
     const match = /cv-pack-([a-f0-9]{64})/.exec(request.url())
@@ -371,11 +375,27 @@ for (const profile of ['dune', 'duneReverse', 'mist', 'mistReverse']) {
     await page.getByText('创建', { exact: true }).click()
     await waitForWorld(page)
     const canvas = page.locator('canvas')
+    if (profile.startsWith('dune')) {
+      const host = await page.evaluateHandle(offlineShoal, { dune: profile })
+      const event = await host.evaluate((h) => JSON.parse(h.request(2, 0)))
+      expect(event.target.id).toBe('dune:block:ripple')
+      await expect(canvas).toHaveAttribute(
+        'data-target',
+        [...event.position, ...event.face].join(','),
+      )
+    }
     await canvas.click()
     await page.mouse.down()
     await expect(canvas).toHaveAttribute('data-edits', /^[1-9]/)
     await page.mouse.up()
     const target = await canvas.getAttribute('data-target')
+    if (profile.startsWith('mist')) {
+      await page.keyboard.press('e')
+      await moveOne(page, 0, 0)
+      await expect(page.locator('.craft')).toHaveText('合成 雾盐片 × 4')
+      await page.locator('.craft').click()
+      await page.keyboard.press('Escape')
+    }
     await page.keyboard.press('Escape')
     await leave(page)
     const world = await saved(page, profile)
@@ -384,5 +404,331 @@ for (const profile of ['dune', 'duneReverse', 'mist', 'mistReverse']) {
     )
     await enter(page, profile)
     await expect(canvas).toHaveAttribute('data-target', target)
+    if (profile.startsWith('mist')) {
+      await page.keyboard.press('e')
+      await expect(page.locator('.backpack .cell').first()).toHaveAccessibleName(/雾盐片 × 4/)
+    }
   })
 }
+
+test.describe('offline shoal', () => {
+  test.skip(process.env.CV_OFFLINE !== '1', 'Offline package suite')
+  test.beforeEach(async ({ page }) => {
+    await create(page, 'shoal')
+    await page.keyboard.press('Escape')
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false)
+  })
+
+  test('dimension and character mode survive a cold reload', async ({ page }) => {
+    const dimension = page.locator('.world-actions strong')
+    const mode = page.getByLabel('角色模式')
+    await page.locator('.world-actions summary').click()
+    await expect(dimension).toHaveText('潮汐湾')
+    await page.locator('[data-travel="shoal:world:clouds"]').click()
+    await expect(dimension).toHaveText('云海')
+    await mode.selectOption('adventure')
+    await leave(page)
+    await page.reload()
+    await enter(page, 'shoal')
+    await page.keyboard.press('Escape')
+    await expect(mode).toHaveValue('adventure')
+    await mode.selectOption('base')
+    await page.locator('.world-actions summary').click()
+    await expect(dimension).toHaveText('云海')
+    await page.locator('[data-travel="shoal:world:inlet"]').click()
+    await expect(dimension).toHaveText('潮汐湾')
+  })
+
+  test('irrigation, crop age and spreading fire resume after a checkpoint', async ({ page }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      h.edit(1, 0)
+      h.edit(1, 0, 'bucket', -1.01)
+      h.edit(2, 0, 'carrots_seeds')
+      h.step(180)
+      const young = h.target(2, 0)
+      h.reopen()
+      h.step(180)
+      const ripe = h.target(2, 0)
+      h.edit(-2, 0, 'salt_brick')
+      const ignited = h.sim.burning.length
+      h.step(60)
+      return {
+        young,
+        ripe,
+        volume: h.sim.water.map((w) => w[1]),
+        ignited,
+        burning: h.sim.burning.length,
+      }
+    })
+    expect(result).toEqual({
+      young: { id: 'shoal:block:carrots', properties: { age: '1' } },
+      ripe: { id: 'shoal:block:carrots', properties: { age: '2' } },
+      volume: [8],
+      ignited: 1,
+      burning: 5,
+    })
+  })
+
+  test('fluid disperses without duplication, and rest advances only the sky', async ({ page }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      h.edit(2, 0, 'bucket')
+      h.step(24)
+      const volumes = h.sim.water.map((w) => w[1]).sort()
+      const day = h.command('rest')
+      h.step(900)
+      h.reopen()
+      const night = JSON.parse(h.command('climate'))
+      const total = h.sim.water.reduce((n, w) => n + w[1], 0)
+      const rest = h.command('rest')
+      const morning = JSON.parse(h.command('climate'))
+      return { volumes, day, night, total, rest, morning, tick: h.sim.tick }
+    })
+    expect(result).toMatchObject({
+      volumes: [1, 1, 1, 1, 4],
+      day: 'rejected',
+      night: { night: true, rain: true },
+      total: 8,
+      rest: 'ok',
+      morning: { night: false, phase: 0 },
+      tick: 924,
+    })
+  })
+
+  test('natural spawn, taming, breeding and trade enforce ownership and cooldown', async ({
+    page,
+  }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      h.supplies()
+      h.step(120)
+      h.step(22, -Math.PI / 2, 80)
+      const before = h.act('trade', 0, -3)
+      const tame = h.act('tame', 0, -3, 2)
+      const early = h.act('trade', 0, -3)
+      h.step(180)
+      const count = h.sim.mobs.length
+      const breed = h.act('breed', 0, -3, 2)
+      const offspring = h.sim.mobs.length - count
+      h.step(180)
+      const trade = h.act('trade', 0, -3)
+      h.reopen()
+      const again = h.act('trade', 0, -3)
+      return {
+        before,
+        tame,
+        early,
+        breed,
+        offspring,
+        trade,
+        again,
+        mob: h.sim.mobs[0],
+        items: h.inventory.items.backpack,
+      }
+    })
+    expect(result).toMatchObject({
+      before: 'rejected',
+      tame: 'ok',
+      early: 'rejected',
+      breed: 'ok',
+      offspring: 1,
+      trade: 'ok',
+      again: 'rejected',
+      mob: { kind: 'shoal:entity:limpet', stock: 3, owner: 'player/observer' },
+    })
+    expect(result.items).toContainEqual({ item: 'shoal:item:salt_brick', count: 1 })
+  })
+
+  test('projectiles, melee and trial victory persist without duplicate loot', async ({ page }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      h.supplies()
+      h.step(1)
+      const trial = h.act('trial', 0, -2, 2, -0.01)
+      const shot = h.act('shoot', 0, -2)
+      const cooldown = h.act('strike', 0, -2)
+      h.step(24)
+      const guard = h.sim.mobs[0]
+      const strikes = []
+      for (const z of [-2, -1, -1]) {
+        strikes.push(h.act('strike', 0, z))
+        h.step(24)
+      }
+      h.reopen()
+      const retry = h.act('trial', 0, -2, 2, -0.01)
+      const drops = h.inventory.items.workshop.ground.map((d) => d.stack)
+      return { trial, shot, cooldown, guard, strikes, won: h.sim.won, retry, drops }
+    })
+    expect(result).toMatchObject({
+      trial: 'ok',
+      shot: 'ok',
+      cooldown: 'rejected',
+      guard: { kind: 'shoal:entity:reef_guard', hp: 8 },
+      strikes: ['ok', 'ok', 'ok'],
+      won: true,
+      retry: 'rejected',
+      drops: [{ item: 'shoal:item:salt_brick', count: 4 }],
+    })
+  })
+
+  test('button pulse drives a two-part door and lamp until expiry', async ({ page }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      const line = ['sluice', 'strand', 'key', 'strand', 'beacon']
+      line.forEach((item, index) => h.edit(index - 2, 2, item))
+      const pulse = h.act('use', 0, 2)
+      h.step(2)
+      h.reopen()
+      const levels = h.sim.ports.map((p) => p.level)
+      const lit = h.target(2, 2).properties.lit
+      const through = h.target(-2, 2).id
+      h.step(90)
+      return {
+        pulse,
+        levels,
+        lit,
+        through,
+        closed: h.target(-2, 2),
+        off: h.target(2, 2).properties.lit,
+      }
+    })
+    expect(result).toMatchObject({
+      pulse: 'ok',
+      levels: [14, 0, 14, 15, 14, 14],
+      lit: 'true',
+      through: 'shoal:block:crust',
+      closed: { id: 'shoal:block:sluice', properties: { open: 'false' } },
+      off: 'false',
+    })
+  })
+
+  test('relay and inverter resume a delayed switch edge', async ({ page }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      const line = ['latch', 'delay', 'inverse', 'beacon']
+      line.forEach((item, i) => h.edit(i - 2, 2, item))
+      h.step(12)
+      const press = h.act('use', -2, 2)
+      h.step(1)
+      h.reopen()
+      const edge = h.sim.ports[1].pending
+      h.step(5)
+      const before = h.sim.ports.map((p) => p.level)
+      h.step(7)
+      const after = h.sim.ports.map((p) => p.level)
+      return { press, edge, before, after }
+    })
+    expect(result).toEqual({
+      press: 'ok',
+      edge: [6, true],
+      before: [15, 0, 15, 15],
+      after: [15, 15, 0, 0],
+    })
+  })
+
+  test('a five-block line resumes in transit and presses exactly two salt into one brick', async ({
+    page,
+  }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      h.supplies()
+      const line = ['crate', 'duct', 'compactor', 'duct', 'crate']
+      line.forEach((item, index) => h.edit(index - 2, 2, item))
+      const inserts = [h.act('insert', -2, 2), h.act('insert', -2, 2)]
+      h.step(16)
+      h.reopen()
+      const transit = h.sim.ports[1].cargo[0]
+      h.step(80)
+      const extracts = [h.act('extract', 2, 2), h.act('extract', 2, 2)]
+      return { inserts, transit, extracts, items: h.inventory.items.backpack.slice(1, 4) }
+    })
+    expect(result).toEqual({
+      inserts: ['ok', 'ok'],
+      transit: { item: 'shoal:item:salt', count: 1 },
+      extracts: ['ok', 'rejected'],
+      items: [
+        { item: 'shoal:item:salt', count: 4 },
+        { item: 'shoal:item:carrots', count: 8 },
+        { item: 'shoal:item:salt_brick', count: 1 },
+      ],
+    })
+  })
+
+  test('mode changes revoke pending edits and spectator freezes the clock', async ({ page }) => {
+    const host = await page.evaluateHandle(offlineShoal)
+    const result = await host.evaluate((h) => {
+      h.step(1)
+      const pin = h.command('pin')
+      const pending = h.request(1, 0, 'key')
+      const adventure = h.command({ mode: 'adventure' })
+      const stale = h.commit(pending)
+      const dig = !!h.request(1, 0)
+      h.edit(1, 0, 'key')
+      const observer = h.command({ mode: 'spectator' })
+      const place = !!h.request(0, 1, 'key')
+      const use = h.act('use', 1, 0)
+      h.step(120)
+      const tick = h.sim.tick
+      h.reopen()
+      const marks = JSON.parse(h.command('atlas')).marks.length
+      const denied = h.command('pin')
+      const base = h.command({ mode: 'base' })
+      const allowed = h.act('use', 1, 0)
+      return {
+        pin,
+        adventure,
+        stale,
+        dig,
+        observer,
+        place,
+        use,
+        tick,
+        marks,
+        denied,
+        base,
+        allowed,
+      }
+    })
+    expect(result).toEqual({
+      pin: 'ok',
+      adventure: 'ok',
+      stale: 'stale',
+      dig: false,
+      observer: 'ok',
+      place: false,
+      use: 'rejected',
+      tick: 1,
+      marks: 1,
+      denied: 'rejected',
+      base: 'ok',
+      allowed: 'ok',
+    })
+  })
+
+  for (const hardcore of [false, true]) {
+    test('survival death and respawn · ' + (hardcore ? 'hardcore' : 'base'), async ({ page }) => {
+      const host = await page.evaluateHandle(offlineShoal, { creative: false })
+      const result = await host.evaluate((h, hardcore) => {
+        h.supplies()
+        h.step(1)
+        const mode = h.command({ mode: hardcore ? 'hardcore' : 'base' })
+        const change = h.command({ mode: 'base' })
+        const trial = h.act('trial', 0, -2, 2, -0.01)
+        h.step(600)
+        h.reopen()
+        const before = h.inventory.vitals.health[0]
+        const respawn = h.command('respawn')
+        return { mode, change, trial, before, respawn, after: h.inventory.vitals.health[0] }
+      }, hardcore)
+      expect(result).toEqual({
+        mode: 'ok',
+        change: hardcore ? 'rejected' : 'ok',
+        trial: 'ok',
+        before: 0,
+        respawn: hardcore ? 'rejected' : 'ok',
+        after: hardcore ? 0 : 20,
+      })
+    })
+  }
+})
