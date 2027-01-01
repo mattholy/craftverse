@@ -24,6 +24,7 @@ const problem = ref<Message>()
 const busy = ref(false)
 const skipped = ref(0)
 const creating = ref(false)
+const editing = ref<number>()
 const query = ref('')
 const choice = ref<string>()
 const matches = computed(() =>
@@ -64,6 +65,7 @@ function enter(world = current.value) {
 async function close(id?: string) {
   problem.value = undefined
   importing.value = creating.value = false
+  editing.value = undefined
   const refresh = !!selected.value || !!id
   selected.value = undefined
   if (id) {
@@ -130,7 +132,9 @@ onUnmounted(() => {
 </script>
 <template>
   <CreateWorld
-    v-if="creating"
+    v-if="creating || editing !== undefined"
+    :original="selected"
+    :revision="editing"
     :worlds="worlds"
     :checking="!ready || gpu === 'checking'"
     :missing="gpu === 'missing'"
@@ -217,7 +221,7 @@ onUnmounted(() => {
         <button class="quiet" data-back @click="emit('close')">{{ t('app.back') }}</button>
       </div>
     </div>
-    <WorldTools v-if="selected" :world="selected" @close="close()" />
+    <WorldTools v-if="selected" :world="selected" @close="close()" @configure="editing = $event" />
     <GameDialog
       v-if="target"
       :title="t('menu.delete')"

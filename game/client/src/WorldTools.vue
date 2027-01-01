@@ -6,8 +6,9 @@ import { rescue } from './transfer'
 import { spaceError } from './quota'
 import { history, rollback, type Revision } from './storage'
 import { occupy, readWorld, type World } from './worlds'
+import { changeMode } from './worldEditor'
 const props = defineProps<{ world: World }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; configure: [revision: number] }>()
 const points = shallowRef<Awaited<ReturnType<typeof history>>>([])
 const currentTime = ref(0)
 const target = shallowRef<(typeof points.value)[number]>()
@@ -58,7 +59,9 @@ async function recover(n: number) {
     await occupy(props.world, lease.signal)
     const { dir, save } = await readWorld(props.world)
     if (save.revision !== head.value?.revision) throw new Error('cv:worldRead')
-    await rollback(dir, props.world, n)
+    await rollback(dir, props.world, n, (original, old) =>
+      changeMode(dir, original, props.world, old),
+    )
     await refresh()
   } finally {
     lease.abort()
@@ -89,9 +92,12 @@ onMounted(() => run(refresh))
           </button>
         </div>
       </template>
-      <button v-if="head" class="export" :disabled="busy" @click="run(download)">
-        {{ t('menu.export') }}
-      </button>
+      <div v-if="head" class="tool-buttons">
+        <button :disabled="busy" @click="run(download)">{{ t('menu.export') }}</button>
+        <button :disabled="busy" @click="emit('configure', head.revision)">
+          {{ t('worldEditor.title') }}
+        </button>
+      </div>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <template v-if="controller && head">
         <progress
@@ -146,7 +152,10 @@ onMounted(() => run(refresh))
   padding: calc(3 * var(--unit)) 0;
   min-width: 0;
 }
-.world-tools .export {
+.world-tools .tool-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(4 * var(--unit));
   margin-top: calc(4 * var(--unit));
 }
 .world-tools progress {

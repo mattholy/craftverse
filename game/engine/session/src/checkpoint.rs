@@ -32,6 +32,39 @@ fn valid(pos: [i64; 3]) -> bool {
     pos.iter().all(|n| n.unsigned_abs() < 1 << 30)
 }
 
+impl Play {
+    /// Project a validated player into the opposite world mode without
+    /// mutating this session. The destination host validates the result.
+    pub(super) fn alternate_mode_checkpoint(&self) -> Option<String> {
+        if self.mode == modes::Mode::Hardcore || !self.permissions.modes || self.dead() {
+            return None;
+        }
+        let mut body: Body = serde_json::from_str(&self.player()).ok()?;
+        let mut items = self.items.clone();
+        let w = &mut items.workshop;
+        if self.creative {
+            w.life = w.paused_life.take().or_else(|| {
+                let start = self.rules.catalog.start(self.game.start.as_str())?;
+                Some(life::State::from_spec(&self.rules, start.life.as_ref()?))
+            });
+            if body.mode != modes::Mode::Spectator && body.flying {
+                body.flying = false;
+                body.vertical = 0;
+            }
+        } else {
+            w.paused_life = w.life.take();
+        }
+        Some(
+            serde_json::json!({
+                "body": serde_json::to_string(&body).ok()?,
+                "backpack": items.backpack,
+                "workshop": items.workshop,
+            })
+            .to_string(),
+        )
+    }
+}
+
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn recipe(&self) -> String {

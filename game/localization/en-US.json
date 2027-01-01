@@ -286,6 +286,7 @@
     "worldWrite": "Cannot write world files.",
     "characterRequired": "The current character changed or is unavailable. Return to the title screen and select a character.",
     "worldRead": "Cannot open the world. Check site storage permissions and the world file.",
+    "modeChange": "World mode cannot change while any character is dead or in hardcore mode.",
     "worldChanged": "The save has changed. Return to the main menu and select the world again.",
     "occupied": "This world is open in another tab. Close it there and try again.",
     "quota": "Not enough space to save. Free some space and retry.",
@@ -314,6 +315,11 @@
     "start": "Invalid starting position",
     "bounds": "Starting position outside the track",
     "corrupt": "Corrupt scene data"
+  },
+  "worldEditor": {
+    "title": "World configuration",
+    "basic": "General",
+    "content": "Mods and resource packs"
   },
   "menu": {
     "needCharacter": "Log in and select a character first.",

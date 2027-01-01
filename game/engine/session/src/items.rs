@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 pub(super) struct Rules {
     pub life: Option<craftverse_engine::workshop::vitals::Life>,
+    paused_life: Option<craftverse_engine::workshop::vitals::Life>,
     pub(super) catalog: Catalog,
     pub(super) station: StableId,
     pub(super) portable: bool,
@@ -34,7 +35,9 @@ impl Rules {
             },
         };
         let life = if creative { None } else { start.life.clone() };
+        let paused_life = if creative { start.life.clone() } else { None };
         let rules = Self {
+            paused_life,
             catalog,
             station,
             portable,
@@ -87,6 +90,9 @@ impl Drop {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Workshop {
+    // While creative, keep survival equipment and progression inaccessible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) paused_life: Option<life::State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub life: Option<life::State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -108,6 +114,7 @@ pub(super) struct Items {
 impl Default for Workshop {
     fn default() -> Self {
         Self {
+            paused_life: None,
             life: None,
             cursor: None,
             chest: Default::default(),
@@ -221,6 +228,14 @@ impl Items {
     }
 
     fn valid(&self, rules: &Rules) -> bool {
+        if let Some(state) = &self.workshop.paused_life
+            && !rules
+                .paused_life
+                .as_ref()
+                .is_some_and(|spec| state.valid(rules, spec))
+        {
+            return false;
+        }
         match (&self.workshop.life, &rules.life) {
             (Some(state), Some(spec)) if state.valid(rules, spec) => (),
             (None, None) => (),
@@ -722,6 +737,35 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn world_mode_checkpoints_keep_equipment_and_reject_hardcore() {
+        fn switch(from: &mut Play, to: &mut Play) {
+            let raw = from.command(from.epoch(), r#""alternate_mode_checkpoint""#);
+            let mut next: serde_json::Value = serde_json::from_str(&raw).unwrap();
+            assert!(to.restore_player(next["body"].take().as_str().unwrap()));
+            next.as_object_mut().unwrap().remove("body");
+            assert!(to.restore_items(&next.to_string()));
+        }
+        let mut survival = Play::new(42, false);
+        let mut creative = Play::new(42, true);
+        survival.items.backpack = vec![stack("stone", 5)];
+        assert!(survival.inventory_action(r#"{"offhand":["backpack",0]}"#));
+        let before = survival.items();
+        switch(&mut survival, &mut creative);
+        assert_eq!(survival.items(), before);
+        assert!(creative.items.workshop.life.is_none());
+        let paused = creative.items();
+        assert!(!survival.restore_items(&paused));
+        assert!(!creative.restore_items(&paused.replace("craftverse:item:stone", "foo:item:bad")));
+        assert!(creative.restore_items(&paused));
+        creative.flying = true;
+        switch(&mut creative, &mut survival);
+        assert!(!survival.flying);
+        assert_eq!(survival.items(), before);
+        survival.mode = modes::Mode::Hardcore;
+        assert!(survival.alternate_mode_checkpoint().is_none());
+    }
     #[test]
     fn book_fills_from_grid_and_split_stacks_without_creating_missing_materials() {
         let mut p = Play::new(42, false);

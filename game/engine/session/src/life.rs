@@ -44,8 +44,11 @@ impl State {
         ]
     }
     pub fn new(r: &Rules) -> Option<Self> {
+        Some(Self::from_spec(r, r.life.as_ref()?))
+    }
+    pub(super) fn from_spec(r: &Rules, spec: &Life) -> Self {
         let mut s = Self::default();
-        for (_, id) in r.life.as_ref()?.roles() {
+        for (_, id) in spec.roles() {
             s.values.insert(
                 id.clone(),
                 Meter {
@@ -54,7 +57,7 @@ impl State {
                 },
             );
         }
-        Some(s)
+        s
     }
     pub fn valid(&self, r: &Rules, life: &Life) -> bool {
         life.growth

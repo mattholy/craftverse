@@ -146,6 +146,11 @@ impl Play {
         if action == r#""policies""# {
             return self.choices();
         }
+        if action == r#""alternate_mode_checkpoint""# {
+            return self
+                .alternate_mode_checkpoint()
+                .unwrap_or_else(|| "rejected".into());
+        }
         if let Ok(request) = serde_json::from_str::<modes::Choose>(action) {
             return if self.choose_mode(request) {
                 "ok"

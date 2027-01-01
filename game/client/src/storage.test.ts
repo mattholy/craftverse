@@ -159,3 +159,31 @@ it('requires a character key for every personal record', () => {
   expect(() => read('surface/-3/2/aerie:reef')).toThrow('cv:worldRead')
   expect(() => read('surface/-3/2/aerie:block:reef')).toThrow('cv:worldRead')
 })
+
+it('keeps old snapshots readable after a rename and requires mode conversion for rollback', async () => {
+  const { dir, save, files, interrupt } = disk()
+  const { publishRevision, history, rollback } = await import('./storage')
+  const before = await save('before')
+  const renamed = { ...world, name: 'New name', mode: 'survival' as const }
+  const changed = { ...before, revision: before.revision + 1 }
+  const next = manifest(renamed, changed)
+  interrupt('.json')
+  await expect(publishRevision(dir, world, before, next, renamed)).rejects.toThrow()
+  expect(await openSave(dir, world)).toEqual(before)
+  interrupt('')
+  await publishRevision(dir, world, before, next, renamed)
+  expect(await openSave(dir, renamed)).toEqual(changed)
+  const points = await history(dir, renamed, changed)
+  expect(points[0]?.world).toEqual(world)
+  const backup = head + '.rev-1'
+  const original = files.get(backup)!
+  files.set(backup, original.replace('"seed":"42"', '"seed":"41"'))
+  expect(await history(dir, renamed, changed)).toEqual([])
+  files.set(backup, original)
+  await expect(rollback(dir, renamed, 1)).rejects.toThrow('cv:worldRead')
+  expect(await openSave(dir, renamed)).toEqual(changed)
+  const convert = vi.fn(async (_from, old) => old)
+  await rollback(dir, renamed, 1, convert)
+  expect(convert).toHaveBeenCalledWith(world, before)
+  expect(await openSave(dir, renamed)).toEqual({ ...changed, revision: changed.revision + 1 })
+})

@@ -6,6 +6,8 @@ import {
   recordName,
   write,
   manifest,
+  empty,
+  publishRevision,
   snapshot,
   fileName,
   parseSave,
@@ -14,6 +16,7 @@ import {
 import { catalog } from './catalog'
 import { forgetVisit } from './identity/visits'
 import { forgetContent } from './ui/packs'
+import { changeMode, publishWithPacks, type PackDraft } from './worldEditor'
 export interface World {
   id: string
   name: string
@@ -69,13 +72,55 @@ export async function listWorlds() {
   })
 }
 
-export async function create(world: World) {
+export async function create(world: World, packs?: PackDraft) {
   return navigator.locks.request(catalogLock, async () => {
     // The list was reconciled on entry. Read it again inside the lock to include
     // any worlds created in another tab while the form was open.
     const indexed = await catalog<World[]>('worlds', 'readonly', (store) => store.getAll())
     const next = { ...world, name: availableName(world.name, indexed) }
-    await add(next)
+    if (!valid(next)) throw new Error('cv:worldWrite')
+    await publishWithPacks(next, empty(), packs, () => add(next))
+    return next
+  })
+}
+
+export async function configureWorld(
+  world: World,
+  revision: number,
+  changes: Pick<World, 'name' | 'mode'>,
+  packs?: PackDraft,
+) {
+  return exclusive(world, async () => {
+    const { dir, save } = await readWorld(world)
+    if (save.revision !== revision) throw new Error('cv:worldChanged')
+    const indexed = await catalog<World[]>('worlds', 'readonly', (s) => s.getAll())
+    const name = availableName(
+      changes.name,
+      indexed.filter((w) => w.id !== world.id),
+    )
+    // The original seed and initial clock are immutable even if a caller
+    // submits additional fields.
+    const next = { ...world, name, mode: changes.mode }
+    if (!valid(next)) throw new Error('cv:worldWrite')
+    if (
+      name === world.name &&
+      next.mode === world.mode &&
+      (!packs || JSON.stringify(packs.entries) === packs.initial)
+    )
+      return world
+    const staged = await changeMode(dir, world, next, save)
+    const header = manifest(
+      next,
+      save.revision ? { ...staged, revision: save.revision + 1 } : undefined,
+    )
+    await publishWithPacks(next, staged, packs, () =>
+      publishRevision(dir, world, save, header, next),
+    )
+    // OPFS is authoritative. The caller always refreshes the index on return.
+    await catalog('worlds', 'readwrite', (s) => {
+      s.delete(key(world))
+      return s.add(next, key(next))
+    }).catch(() => {})
     return next
   })
 }

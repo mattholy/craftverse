@@ -143,7 +143,9 @@ export async function publishRevision(
   world: World,
   current: Revision,
   header: string,
+  target: World = world,
 ) {
+  const next = parseSave(header, target)
   const head = fileName(world.id)
   const pending = head + '.pending'
   const previous = manifest(world, current.revision ? current : undefined)
@@ -157,7 +159,7 @@ export async function publishRevision(
     const copy = JSON.stringify({ savedAt: file.lastModified, head: JSON.parse(previous) })
     await write(dir, backup, copy)
     if ((await read(dir, backup)) !== copy) throw new Error('cv:worldWrite')
-    history.points.unshift({ save: current, savedAt: file.lastModified, approximate: false })
+    history.points.unshift({ save: current, savedAt: file.lastModified, approximate: false, world })
   }
   await write(dir, pending, header)
   if ((await read(dir, pending)) !== header || (await read(dir, head)) !== previous)
@@ -165,7 +167,7 @@ export async function publishRevision(
   await write(dir, head, header)
   await dir.removeEntry(pending).catch(() => {})
   // Only garbage-collect after publication. A failed cleanup cannot undo a save.
-  if (history.complete) await prune(dir, world, parseSave(header, world), history).catch(() => {})
+  if (history.complete) await prune(dir, world, next, history).catch(() => {})
 }
 export const retention = 3
 export const snapshotInterval = 30 * 60 * 1000
@@ -177,7 +179,18 @@ async function recoveryPoint(dir: FileSystemDirectoryHandle, world: World, n: nu
   const data = JSON.parse(raw)
   // Older recovery points contain just a manifest.
   const legacy = data.head === undefined
-  const save = parseSave(legacy ? raw : JSON.stringify(data.head), world)
+  // Name and play mode can change after a snapshot. Identity, seed and
+  // generation choices must still match the current world exactly.
+  const { name, mode } = legacy ? data : data.head
+  if (
+    typeof name !== 'string' ||
+    name.length > 48 ||
+    !name.trim() ||
+    (mode !== 'creative' && mode !== 'survival')
+  )
+    throw new Error('cv:worldRead')
+  const original: World = { ...world, name, mode }
+  const save = parseSave(legacy ? raw : JSON.stringify(data.head), original)
   const savedAt = legacy ? file.lastModified : data.savedAt
   if (
     save.revision !== n ||
@@ -185,7 +198,7 @@ async function recoveryPoint(dir: FileSystemDirectoryHandle, world: World, n: nu
     !Number.isFinite(new Date(savedAt).getTime())
   )
     throw new Error('cv:worldRead')
-  return { save, savedAt: savedAt as number, approximate: legacy }
+  return { save, savedAt: savedAt as number, approximate: legacy, world: original }
 }
 type Point = Awaited<ReturnType<typeof recoveryPoint>>
 // Snapshot revisions are sparse. A failed head publication may have left a
@@ -242,13 +255,23 @@ async function prune(
     if (!keep.includes(p)) await dir.removeEntry(point(world, p.save.revision))
   for (const hash of records) if (!live.has(hash)) await dir.removeEntry(recordName(world.id, hash))
 }
-export async function rollback(dir: FileSystemDirectoryHandle, world: World, n: number) {
+export async function rollback(
+  dir: FileSystemDirectoryHandle,
+  world: World,
+  n: number,
+  convert?: (from: World, save: Revision) => Promise<Revision>,
+) {
   return navigator.locks.request(fileName(world.id), async () => {
     const current = await openSave(dir, world)
-    const old = (await history(dir, world, current)).find((r) => r.save.revision === n)?.save
-    if (!old || (n && old.recipe !== current.recipe)) throw new Error('cv:worldRead')
+    const point = (await history(dir, world, current)).find((r) => r.save.revision === n)
+    if (!point || (n && point.save.recipe !== current.recipe)) throw new Error('cv:worldRead')
+    let old = point.save
     for (const [key, hash] of Object.entries(old.records))
       await readRecord(dir, world.id, key, hash)
+    if (point.world.mode !== world.mode) {
+      if (!convert) throw new Error('cv:worldRead')
+      old = await convert(point.world, old)
+    }
     const header = manifest(world, {
       ...old,
       revision: current.revision + 1,
