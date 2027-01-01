@@ -6,6 +6,10 @@
     "invalid": "Invalid probe data",
     "storage": "Cannot access probe directory: {value}",
     "created": "Probe data created",
-    "restored": "Probe data restored"
+    "restored": "Probe data restored",
+    "usage": "Usage: pnpm dev:server [profile] [port] [seed]",
+    "world": "Cannot create temporary world. Check packages, dependencies and creative mode support",
+    "listen": "Cannot listen locally. Check whether the port is in use",
+    "ready": "Temporary world {value} is listening locally at"
   }
 }

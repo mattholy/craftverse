@@ -1,7 +1,41 @@
+mod world;
 use craftverse_engine::localization::Messages;
 use std::{env, fs, io, path::PathBuf, process::ExitCode};
 
 fn run(messages: &Messages) -> Result<(), String> {
+    if env::args_os().nth(1).as_deref() == Some("--serve".as_ref()) {
+        let mut args = env::args_os().skip(2);
+        let usage = || messages.text("usage").to_owned();
+        let port: u16 = args
+            .next()
+            .unwrap_or_else(|| "0".into())
+            .to_str()
+            .ok_or_else(usage)?
+            .parse()
+            .map_err(|_| usage())?;
+        let seed: u64 = args
+            .next()
+            .unwrap_or_else(|| "42".into())
+            .to_str()
+            .ok_or_else(usage)?
+            .parse()
+            .map_err(|_| usage())?;
+        if args.next().is_some() {
+            return Err(usage());
+        }
+        let play = world::open(io::stdin().lock(), seed).ok_or(messages.text("world"))?;
+        let socket = std::net::UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, port))
+            .map_err(|_| messages.text("listen"))?;
+        let addr = socket.local_addr().map_err(|_| messages.text("listen"))?;
+        println!(
+            "{} {}",
+            messages.with_value("ready", &play.instance()),
+            addr
+        );
+        loop {
+            std::thread::park();
+        }
+    }
     let version = option_env!("CV_VERSION").unwrap_or(craftverse_engine::VERSION);
     let sha = option_env!("GITHUB_SHA").unwrap_or_else(|| messages.text("unknown"));
     println!(
