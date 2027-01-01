@@ -66,7 +66,7 @@ impl Mob {
             self.at[i] as f64 + f64::from(self.motion.offset[i]) / f64::from(UNIT)
         })
     }
-    fn body(&self) -> Aabb {
+    pub(super) fn body(&self) -> Aabb {
         let [x, y, z] = self.motion.offset;
         Aabb::new(Block(self.at), [160 + x, y, 160 + z], [704, 960, 704]).unwrap()
     }

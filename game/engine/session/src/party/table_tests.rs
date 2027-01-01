@@ -426,14 +426,14 @@ fn optional_lists_are_bounded_without_truncating_an_entry_or_the_panel() {
         json!(["ok"])
     );
     assert_eq!(
-        bounded_list(0..300, 256, MAX_RECIPES_BYTES)
+        bounded_list(0..MAX_RECIPES + 1, MAX_RECIPES, MAX_RECIPES_BYTES)
             .as_array()
             .unwrap()
             .len(),
-        256
+        MAX_RECIPES
     );
     assert_eq!(
-        bounded_list([&huge, &huge], 256, MAX_RECIPES_BYTES),
+        bounded_list([&huge, &huge], MAX_RECIPES, MAX_RECIPES_BYTES),
         json!([huge])
     );
     let panel = json!({"revision":7,"slots":[null],"recipes":[huge]});
@@ -538,12 +538,27 @@ fn guest_can_craft_from_the_end_of_the_fence_book() {
     );
 }
 
+#[test]
+fn guest_can_craft_the_last_fence_gate_in_the_full_book() {
+    guest_crafts_recipe(
+        json!([{"item":"craftverse:item:warped_planks","count":2},{"item":"craftverse:item:stick","count":4}]),
+        "_fence_gate",
+        13,
+        "craftverse:recipe:warped_fence_gate",
+        json!({"item":"craftverse:item:warped_fence_gate","count":1}),
+    );
+}
+
 fn guest_crafts_recipe(items: Value, suffix: &str, count: usize, id: &str, expected: Value) {
     let (mut p, _) = fixture();
     assert!(p.admit("shared", A, "1", "", true));
     p.party.get_mut(A).unwrap().items.backpack = serde_json::from_value(items).unwrap();
     let view = open(&mut p, A);
     let book = view["recipes"].as_array().unwrap();
+    let expected_count = p
+        .member(A, |actor, _| actor.panel_recipes().unwrap().len())
+        .unwrap();
+    assert_eq!(book.len(), expected_count);
     assert_eq!(
         book.iter()
             .filter(|r| r["id"].as_str().unwrap().ends_with(suffix))
@@ -564,4 +579,59 @@ fn guest_crafts_recipe(items: Value, suffix: &str, count: usize, id: &str, expec
     let made = patch(&mut p, A)["panel"].take();
     assert_eq!(made["cursor"], laid["output"]);
     assert!(made["slots"].as_array().unwrap().iter().all(Value::is_null));
+}
+
+#[test]
+fn guest_gate_changes_shape_without_changing_color_and_respects_occupants() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:save:shared"));
+    while p.stream() {}
+    let [x, ground, z] = p.actor.body.origin().0.0;
+    let y = ground + 20;
+    let floor = p.materials.initial[&p.game.layers.base];
+    for i in 0..4 {
+        put(&mut p, [x + i, y - 1, z], Some(floor));
+    }
+    let start = p.game.actor.body(Block([x, y, z])).unwrap();
+    p.actor.body = start;
+    p.items.backpack =
+        serde_json::from_value(json!([{"item":"craftverse:item:oak_fence_gate","count":1}]))
+            .unwrap();
+    let event = p.request_edit(0., -0.68, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&event), "ok");
+    let at = Block([x + 2, y, z]);
+    assert!(p.admit("shared", A, "1", "", true));
+    let m = p.party.get_mut(A).unwrap();
+    m.actor.body = start;
+    m.pitch = -0.51;
+    let parts = |p: &mut Play| {
+        let packet = patch(p, A);
+        packet["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m[0] == json!(at.0))
+            .map(|m| m[1].as_array().unwrap().len())
+    };
+    assert_eq!(parts(&mut p), Some(5));
+    let action = |p: &Play, yaw| json!({"panel":{"open":{"slot":0,"target":p.target(yaw,-0.51)}}});
+    let request = action(&p, 0.);
+    let order = submit(&mut p, A, request, "ok");
+    assert_eq!(p.order(A, "1", &order), "ok");
+    assert_eq!(parts(&mut p), Some(8));
+    assert!(p.mask_materials("craftverse:block:oak_fence_gate"));
+    assert_eq!(parts(&mut p), None);
+    let close = action(&p, 0.2);
+    p.party.get_mut(A).unwrap().yaw = 0.2;
+    assert_eq!(parts(&mut p), Some(8));
+    p.actor.body = p.game.actor.body(at).unwrap();
+    submit(&mut p, A, close.clone(), "rejected");
+    assert_eq!(parts(&mut p), Some(8));
+    p.actor.body = start;
+    assert!(p.set_member_build(A, "1", false));
+    submit(&mut p, A, close.clone(), "denied");
+    assert!(p.set_member_build(A, "1", true));
+    submit(&mut p, A, close, "ok");
+    p.party.get_mut(A).unwrap().yaw = 0.;
+    assert_eq!(parts(&mut p), Some(5));
 }

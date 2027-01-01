@@ -89,7 +89,8 @@ pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
 
 impl Play {
     fn interactive(&self, id: &StableId) -> bool {
-        self.rules.catalog.block_use(id).is_some()
+        self.materials.gates.contains(id)
+            || self.rules.catalog.block_use(id).is_some()
             || self
                 .game
                 .circuit
@@ -198,6 +199,11 @@ impl Play {
                 issued: None,
                 marker: self.targets.watch(&self.instance, hit.block),
             });
+        } else if self.materials.gates.contains(id) {
+            if !self.toggle_gate(hit.block, yaw) {
+                return "rejected";
+            }
+            self.input.cancel();
         } else if self.press(yaw, pitch).is_some() {
             self.input.cancel();
             self.sim.dirty = true;

@@ -6,6 +6,19 @@ import type { TableOperation } from '../BlockPanel.vue'
 import type { Stack } from '../ui/host'
 import { palette, slots, validPanel, type GuestPanel } from './panels'
 export type Point = [number, number, number]
+type Part = [number, number, number, number, number, number]
+
+function validPart(v: unknown): v is Part {
+  return (
+    Array.isArray(v) &&
+    v.length === 6 &&
+    v.every((n) => Number.isInteger(n) && n >= 0 && n <= 16) &&
+    v[0] < v[3] &&
+    v[1] < v[4] &&
+    v[2] < v[5]
+  )
+}
+
 export type Pose = {
   tick: number
   last: number
@@ -25,6 +38,7 @@ export class Replica {
   constructor() {
     this.chat.send = (text) => this.send?.(JSON.stringify({ say: text }))
   }
+  models = shallowRef(new Map<string, Part[]>())
   tiles = shallowRef(new Map<string, number[]>())
   checksum = shallowRef<number>()
   revision = 0
@@ -193,6 +207,27 @@ export class Replica {
       else tiles.set(k, tile)
     }
     if (tiles.size > 5000) return
+    const models = new Map<string, Part[]>()
+    if (packet.models !== undefined) {
+      if (!Array.isArray(packet.models) || packet.models.length > 128) return
+      for (const row of packet.models) {
+        if (!Array.isArray(row) || row.length !== 2) return
+        const [at, parts] = row
+        if (
+          !Array.isArray(at) ||
+          at.length !== 3 ||
+          !at.every(Number.isSafeInteger) ||
+          !Array.isArray(parts) ||
+          !parts.length ||
+          parts.length > 9 ||
+          !parts.every(validPart)
+        )
+          return
+        const key = at.join(',')
+        if (!tiles.has(key) || models.has(key)) return
+        models.set(key, parts)
+      }
+    }
     const expected = packet.sum
     if (expected !== undefined) {
       const calculated = [...tiles.values()]
@@ -242,6 +277,7 @@ export class Replica {
     }
     if (last !== undefined) this.lastPatchOrder = last
     this.revision = revision
+    this.models.value = models
     this.tiles.value = tiles
     this.settle()
   }
@@ -330,6 +366,7 @@ export class Replica {
       this.drops.value = []
       this.devices.value = []
       this.weather.value = undefined
+      this.models.value = new Map()
       this.tiles.value = new Map()
     }
     this.sample(p, now)

@@ -94,6 +94,8 @@ pub struct Play {
     clock: u32,
     initial: items::Items,
     party: BTreeMap<String, party::Member>,
+    // Keep the local body visible to collision checks while running a guest action.
+    parked_actor: Option<(StableId, Aabb)>,
     light: craftverse_engine::lighting::Lighting,
     landscape: view::Landscape,
     distance: i64,
@@ -433,6 +435,7 @@ impl Play {
             clock: 0,
             initial: items.clone(),
             party: BTreeMap::new(),
+            parked_actor: None,
             items,
             home: feet.into(),
             spawn_point: feet,

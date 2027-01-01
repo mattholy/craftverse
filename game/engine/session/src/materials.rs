@@ -145,6 +145,7 @@ pub(super) struct Materials {
     slots: BTreeMap<StateRef, usize>,
     axes: BTreeMap<StableId, [usize; 3]>,
     pub liquid: usize,
+    pub gates: BTreeSet<StableId>,
 }
 impl Materials {
     pub fn load(
@@ -243,9 +244,24 @@ impl Materials {
                 shapes.bind_double(e.voxel.id, entries[*slots.get(&double)?].voxel.id);
             }
         }
+        let mut gates = BTreeSet::new();
         let mut axes = BTreeMap::new();
         for (id, &i) in &initial {
             let entry = &entries[i];
+            if matches!(entry.geometry, Shape::Gate(_))
+                && entry.state.properties.contains_key("open")
+            {
+                if rules.catalog.block_use(id).is_some()
+                    || game
+                        .circuit
+                        .as_ref()
+                        .is_some_and(|c| c.ids().any(|other| other == id))
+                    || rules.catalog.transform_blocks().any(|other| other == id)
+                {
+                    return None;
+                }
+                gates.insert(id.clone());
+            }
             if entry.geometry != Shape::Full
                 || entry.state.properties.len() != 1
                 || !entry.state.properties.contains_key("axis")
@@ -286,6 +302,11 @@ impl Materials {
         }
         for (_, i) in &build {
             let state = &entries[*i].state;
+            if gates.contains(&state.id)
+                && (state.properties["open"] != "false" || state.properties["powered"] != "false")
+            {
+                return None;
+            }
             if rules.fuel_station(&state.id).is_some()
                 && state.properties.get("lit").is_some_and(|v| v != "false")
             {
@@ -303,6 +324,7 @@ impl Materials {
             initial,
             slots,
             axes,
+            gates,
             liquid,
         })
     }
@@ -344,6 +366,18 @@ impl Materials {
         entry.voxel
     }
 }
+pub(super) fn horizontal(yaw: f32, reverse: bool) -> &'static str {
+    let (z, x) = yaw.sin_cos();
+    let (x, z) = if reverse { (-x, -z) } else { (x, z) };
+    if x.abs() > z.abs() {
+        if x > 0. { "east" } else { "west" }
+    } else if z > 0. {
+        "south"
+    } else {
+        "north"
+    }
+}
+
 impl Play {
     pub(super) fn previews(&self) -> String {
         let previews = self
@@ -386,16 +420,7 @@ impl Play {
             );
         if by_yaw && let Some(value) = state.properties.get_mut("facing") {
             // Device fronts point back towards the player even when targeting a floor or ceiling.
-            let (z, x) = yaw.sin_cos();
-            let (x, z) = if face_player { (-x, -z) } else { (x, z) };
-            *value = if x.abs() > z.abs() {
-                if x > 0. { "east" } else { "west" }
-            } else if z > 0. {
-                "south"
-            } else {
-                "north"
-            }
-            .into();
+            *value = horizontal(yaw, face_player).into();
         }
         let upper = || {
             let eye = -f64::from(self.actor.camera().unwrap().relative(hit.block)[1]);
@@ -729,3 +754,6 @@ mod stair_tests;
 
 #[cfg(test)]
 mod fence_tests;
+
+#[cfg(test)]
+mod gate_tests;

@@ -7,30 +7,136 @@
     "queue": "cutout",
     "collision": "full",
     "initial": {
-      "facing": "north"
+      "facing": "north",
+      "open": "false",
+      "powered": "false"
     },
     "states": [
       {
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "open": "false",
+          "powered": "false"
         },
         "brightness": 0
       },
       {
         "properties": {
-          "facing": "east"
+          "facing": "north",
+          "open": "false",
+          "powered": "true"
         },
         "brightness": 0
       },
       {
         "properties": {
-          "facing": "south"
+          "facing": "north",
+          "open": "true",
+          "powered": "false"
         },
         "brightness": 0
       },
       {
         "properties": {
-          "facing": "west"
+          "facing": "north",
+          "open": "true",
+          "powered": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "open": "false",
+          "powered": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "open": "false",
+          "powered": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "open": "true",
+          "powered": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "east",
+          "open": "true",
+          "powered": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "open": "false",
+          "powered": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "open": "false",
+          "powered": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "open": "true",
+          "powered": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "south",
+          "open": "true",
+          "powered": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "open": "false",
+          "powered": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "open": "false",
+          "powered": "true"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "open": "true",
+          "powered": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "facing": "west",
+          "open": "true",
+          "powered": "true"
         },
         "brightness": 0
       }

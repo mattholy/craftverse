@@ -152,7 +152,7 @@ test('invalid inventory, panel and recipe data cannot replace an accepted snapsh
     { panel: { ...panel, kind: 'processing', progress: 101 } },
     { panel: { ...crafting, recipes: [{ ...recipe, id: item }] } },
     { panel: { ...crafting, recipes: [{ ...recipe, inputs: [] }] } },
-    { panel: { ...crafting, recipes: Array(257).fill(recipe) } },
+    { panel: { ...crafting, recipes: Array(513).fill(recipe) } },
     { panel, creative: true },
     { palette: [panel.block], creative: true },
     { bag: [{ item, count: -1 }] },
@@ -161,8 +161,8 @@ test('invalid inventory, panel and recipe data cannot replace an accepted snapsh
     expect(game.revision).toBe(1)
     expect(game.panel.value).toBeUndefined()
   }
-  patch(3, 4, { panel: { ...crafting, recipes: [recipe] } })
-  expect(game.panel.value?.recipes).toEqual([recipe])
+  patch(3, 4, { panel: { ...crafting, recipes: Array(265).fill(recipe) } })
+  expect(game.panel.value?.recipes).toHaveLength(265)
   patch(4, 4, { panel: crafting })
   expect(game.panel.value?.recipes).toEqual([])
 })
@@ -188,4 +188,33 @@ test('guest workbench accepts a large book and rejects oversized snapshots atomi
   expect(JSON.stringify(larger).length).toBeGreaterThan(128 * 1024)
   patch(3, 4, { panel: { ...crafting, recipes: larger, revision: 8 } })
   expect(game.panel.value?.revision).toBe(7)
+})
+
+test('guest model updates replace a shape without changing its color and reject hidden cells', () => {
+  const { game, patch } = setup()
+  const at = [0, 0, 0]
+  const closed = [[2, 6, 7, 14, 9, 9]]
+  const open = [
+    [0, 6, 1, 2, 9, 7],
+    [14, 6, 1, 16, 9, 7],
+  ]
+  patch(2, 4, { edits: [[0, 0, 0, 0]], models: [[at, closed]] })
+  expect(game.models.value.get('0,0,0')).toEqual(closed)
+  patch(3, 4, { base: 2, models: [[at, open]] })
+  expect(game.models.value.get('0,0,0')).toEqual(open)
+  for (const models of [
+    [[[0, 0, 1], closed]],
+    [[at, [[0, 0, 0, 17, 16, 16]]]],
+    [[at, []]],
+    [
+      [at, open],
+      [at, closed],
+    ],
+  ]) {
+    patch(4, 4, { base: 3, models })
+    expect(game.revision).toBe(3)
+    expect(game.models.value.get('0,0,0')).toEqual(open)
+  }
+  patch(5, 4, { base: 3, edits: [[0, 0, 0, -1]] })
+  expect(game.models.value.size).toBe(0)
 })

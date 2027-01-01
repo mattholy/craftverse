@@ -34,7 +34,7 @@ impl Parts {
         }
         self
     }
-    pub(super) fn bounds(&self, b: Block) -> impl Iterator<Item = Aabb> + '_ {
+    pub fn bounds(&self, b: Block) -> impl Iterator<Item = Aabb> + '_ {
         self.boxes().iter().filter_map(move |p| {
             Aabb::new(
                 b,
@@ -63,6 +63,7 @@ pub enum Shape {
     Wall,
     Pane,
     Gate(u8),
+    OpenGate(u8),
     Cross,
     Boxes(Parts),
 }
@@ -104,19 +105,37 @@ impl Shape {
                     }
                 }
             }
-            Gate(d) => {
+            Gate(d) | OpenGate(d) => {
+                let d = d % 4;
+                let open = matches!(self, OpenGate(_));
                 if solid {
-                    out.push(rotate([0, 0, 6, 16, 24, 10], d))
-                } else {
-                    for p in [
-                        [0, 5, 7, 2, 16, 9],
-                        [14, 5, 7, 16, 16, 9],
-                        [2, 6, 7, 14, 9, 9],
-                        [2, 12, 7, 14, 15, 9],
-                        [6, 9, 7, 10, 12, 9],
-                    ] {
-                        out.push(rotate(p, d))
+                    if !open {
+                        out.push(rotate([0, 0, 6, 16, 24, 10], d));
                     }
+                    return out;
+                }
+                let lowered = [(d + 1) % 4, (d + 3) % 4]
+                    .into_iter()
+                    .any(|side| near(side) == Wall);
+                let mut add = |mut part: Part| {
+                    if lowered {
+                        part[1] -= 3;
+                        part[4] -= 3;
+                    }
+                    out.push(rotate(part, d));
+                };
+                for x in [0, 14] {
+                    add([x, 5, 7, x + 2, 16, 9]);
+                    if open {
+                        add([x, 6, 1, x + 2, 9, 7]);
+                        add([x, 12, 1, x + 2, 15, 7]);
+                        add([x, 9, 1, x + 2, 12, 3]);
+                    }
+                }
+                if !open {
+                    add([2, 6, 7, 14, 9, 9]);
+                    add([2, 12, 7, 14, 15, 9]);
+                    add([6, 9, 7, 10, 12, 9]);
                 }
             }
             Fence | Wall | Pane => {
@@ -129,7 +148,7 @@ impl Shape {
                 let links = [0, 1, 2, 3].map(|d| match near(d) {
                     Full => true,
                     Stairs(f, _) => self == Fence && f == (d + 2) % 4,
-                    Gate(f) => self != Pane && f % 2 != d % 2,
+                    Gate(f) | OpenGate(f) => self != Pane && f % 2 != d % 2,
                     other => other == self,
                 });
                 let straight = self == Wall

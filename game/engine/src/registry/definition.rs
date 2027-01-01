@@ -250,6 +250,16 @@ impl TryFrom<Definition> for BlockDefinition {
         {
             return Err("invalid fence connection model");
         }
+        let switchable = raw.model == Model::Gate
+            && (raw.initial.contains_key("open") || raw.initial.contains_key("powered"));
+        if switchable
+            && (!matches!(raw.collision, Collision::Full)
+                || ["open", "powered"]
+                    .iter()
+                    .any(|&k| raw.initial.get(k).is_none_or(|v| v != "false")))
+        {
+            return Err("gate must start closed and unpowered");
+        }
         let states = raw.states;
         if states
             .keys()
@@ -277,7 +287,10 @@ impl TryFrom<Definition> for BlockDefinition {
                         states.contains_key(&other)
                     })
             };
-            if (raw.model == Model::Slab && !require("type", &["bottom", "top", "double"]))
+            if (switchable
+                && (!require("open", &["false", "true"])
+                    || !require("powered", &["false", "true"])))
+                || (raw.model == Model::Slab && !require("type", &["bottom", "top", "double"]))
                 || (raw.model == Model::Stairs && !require("half", &["bottom", "top"]))
                 || ((matches!(raw.model, Model::Gate | Model::Stairs)
                     || (raw.model == Model::Elements && props.contains_key("facing")))
@@ -325,6 +338,9 @@ impl BlockDefinition {
             Model::Fence => Shape::Fence,
             Model::Wall => Shape::Wall,
             Model::Pane => Shape::Pane,
+            Model::Gate if props.get("open").is_some_and(|v| v == "true") => {
+                Shape::OpenGate(facing())
+            }
             Model::Gate => Shape::Gate(facing()),
             Model::Cross => Shape::Cross,
             Model::Elements => Shape::Boxes(self.elements.rotated(facing())),

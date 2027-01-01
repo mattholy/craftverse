@@ -77,6 +77,9 @@ impl Circuit {
         ]
         .into_iter()
     }
+    fn accepts(&self, m: &materials::Materials, id: &StableId) -> bool {
+        m.gates.contains(id) || self.ids().any(|other| other == id)
+    }
     fn logic(&self, id: &StableId) -> bool {
         *id == self.relay || *id == self.inverter
     }
@@ -131,7 +134,67 @@ impl Circuit {
         self.panel(m, false, false) == Some(m.entries[m.initial[&self.door]].voxel)
     }
 }
+enum GateInput {
+    Hand(f32),
+    Power(bool),
+}
+
 impl Play {
+    fn gate_change(&self, at: Block, input: GateInput) -> Option<Voxel> {
+        let v = self.world.get(at).ok()??;
+        let entry = &self.materials.entries[v.id.index() as usize];
+        let state = &entry.state;
+        let open = state.properties["open"] == "true";
+        let powered = state.properties["powered"] == "true";
+        // A constant input must not undo a manual override. Leave a blocked
+        // falling edge unconsumed so it retries on the next simulation step.
+        if matches!(input, GateInput::Power(on) if on == powered) {
+            return None;
+        }
+        let mut next = state.clone();
+        match input {
+            GateInput::Power(on) => {
+                next.properties.insert("powered".into(), on.to_string());
+                next.properties.insert("open".into(), on.to_string());
+            }
+            GateInput::Hand(yaw) => {
+                next.properties.insert("open".into(), (!open).to_string());
+                if !open && state.properties["facing"] == materials::horizontal(yaw, true) {
+                    next.properties
+                        .insert("facing".into(), materials::horizontal(yaw, false).into());
+                }
+            }
+        }
+        let result = self.materials.resolve(&next)?;
+        if open && next.properties["open"] == "false" {
+            let boxes = self
+                .shapes
+                .resolve(at, result, true, |b| self.world.get(b).ok().flatten());
+            if boxes.bounds(at).any(|area| {
+                self.player_intersects(area)
+                    || self
+                        .sim
+                        .cycles
+                        .get(&self.instance)
+                        .is_some_and(|t| t.mobs.iter().any(|m| m.body().intersects(area)))
+            }) {
+                return None;
+            }
+        }
+        Some(result)
+    }
+
+    pub(super) fn toggle_gate(&mut self, at: Block, yaw: f32) -> bool {
+        let Some(next) = self.gate_change(at, GateInput::Hand(yaw)) else {
+            return false;
+        };
+        let Ok(commit) = self.world.edit([(at, Some(next))]) else {
+            return false;
+        };
+        self.record_commit(commit);
+        true
+    }
+
     pub fn authorize_port(&mut self, grant: &Approval<'_>) -> bool {
         let Some(c) = &self.game.circuit else {
             return false;
@@ -217,7 +280,9 @@ impl Play {
                     } else {
                         self.game.circuit.as_ref().is_some_and(|c| {
                             p.valid_cargo(c, &self.rules)
-                                && c.ids().any(|v| v == &p.id)
+                                && c.accepts(&self.materials, &p.id)
+                                && (!self.materials.gates.contains(&p.id)
+                                    || (!p.latched && p.until == 0 && p.facing == 0))
                                 && p.pending.is_none_or(|(n, _)| {
                                     c.logic(&p.id) && (1..=c.delay).contains(&n)
                                 })
@@ -242,7 +307,7 @@ impl Play {
         {
             return None;
         }
-        if place && (device || circuit.is_some_and(|c| c.ids().any(|id| *id == state.id))) {
+        if place && (device || circuit.is_some_and(|c| c.accepts(&self.materials, &state.id))) {
             let needed = 1 + usize::from(circuit.is_some_and(|c| state.id == c.door));
             if self
                 .sim
@@ -278,7 +343,7 @@ impl Play {
         let id = id.filter(|id| {
             storage.is_some()
                 || station.is_some()
-                || circuit.is_some_and(|c| c.ids().any(|v| v == *id))
+                || circuit.is_some_and(|c| c.accepts(&self.materials, id))
         });
         if id.is_none() && !self.sim.cycles.contains_key(&self.instance) {
             return;
@@ -353,7 +418,7 @@ impl Play {
         let mut index = BTreeMap::new();
         let mut queue = VecDeque::new();
         for (i, p) in ports.iter_mut().enumerate() {
-            if !c.ids().any(|id| *id == p.id) || self.block_name(p.at) != Some(&p.id) {
+            if !c.accepts(&self.materials, &p.id) || self.block_name(p.at) != Some(&p.id) {
                 continue;
             }
             index.insert(p.at, i);
@@ -415,7 +480,11 @@ impl Play {
         let mut edits = vec![];
         for (&a, &i) in &index {
             let p = &ports[i];
-            if p.id == c.door {
+            if self.materials.gates.contains(&p.id) {
+                if let Some(next) = self.gate_change(Block(a), GateInput::Power(p.level > 0)) {
+                    edits.push((Block(a), Some(next)));
+                }
+            } else if p.id == c.door {
                 let b = flow::around(a)[5];
                 let Some(&j) = index.get(&b) else { continue };
                 if ports[j].id != c.door {

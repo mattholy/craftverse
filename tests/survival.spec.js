@@ -197,14 +197,60 @@ async function recoverSteps(page, canvas, panel, reopen, stairs) {
   await expect(canvas).toHaveAttribute('data-target', '-2023,116,-1016,0,1,0')
 }
 
-async function craftWithSticks(panel, item) {
+async function craftWithSticks(panel, item, index = 2) {
   const { bar, take } = await makeSprucePlanks(panel)
   for (const name of ['木棍', item]) {
     await panel.locator('.recipe-book input[type=search]').fill(name)
     await panel.locator('.recipe-book .results').getByRole('button', { name, exact: true }).click()
     await take.click({ modifiers: ['Shift'] })
   }
-  return bar.nth(2)
+  return bar.nth(index)
+}
+
+async function useFenceGate(page, canvas, panel, reopen) {
+  const name = '云杉木栅栏门'
+  const slot = await craftWithSticks(panel, name, 1)
+  await expect(slot).toHaveAttribute('title', '云杉木栅栏门 × 1')
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.keyboard.press('2')
+  const held = page.locator('.hands strong')
+  await expect(held).toHaveText(name)
+  await digBlock(page, canvas, 5)
+  const use = () => page.mouse.click(640, 400, { button: 'right' })
+  const gate = /^-2023,117,-1016,/
+  await use()
+  await expect(canvas).toHaveAttribute('data-edits', '6')
+  await expect(held).not.toHaveText(name)
+  // Aim through the center, then at the folded leaf on the right.
+  const rail = '-2023,117,-1016,-1,0,0'
+  const beyond = '-2019,116,-1016,0,1,0'
+  await look(page, -128)
+  await expect(canvas).toHaveAttribute('data-target', rail)
+  await use()
+  await expect(canvas).toHaveAttribute('data-target', beyond)
+  await reopen()
+  await canvas.click()
+  await expect(canvas).toHaveAttribute('data-target', beyond)
+  await look(page, 0, 164)
+  await expect(canvas).toHaveAttribute('data-target', '-2023,117,-1016,0,0,-1')
+  await use()
+  // Keep aiming at the leaf until the host has applied the click.
+  await expect(canvas).toHaveAttribute('data-target', rail)
+  await look(page, 0, -164)
+  await expect
+    .poll(() => canvas.evaluate((el) => Number(el.dataset.view.split(',')[0])))
+    .toBeCloseTo(0, 4)
+  await expect(canvas).toHaveAttribute('data-target', rail)
+  await page.mouse.down()
+  await expect(canvas).not.toHaveAttribute('data-target', gate, { timeout: 50000 })
+  await page.mouse.up()
+  // The workbench may have filled the slot vacated by the gate.
+  await expect(page.locator('.hands span b')).toHaveCount(3, { timeout: 10000 })
+  await page.keyboard.press('e')
+  const bag = page.locator('.backpack')
+  await expect(bag.getByTitle('云杉木栅栏门 × 1')).toHaveCount(1)
+  await expect(bag.getByTitle('工作台 × 1')).toHaveCount(1)
 }
 
 async function recoverFence(page, canvas, panel, reopen) {
@@ -628,6 +674,7 @@ test.describe('survival wood', () => {
   // Keep the same CSS layout while reducing raster work on software WebGPU.
   test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
   for (const [seed, x, y, z, species, goal] of [
+    ['785', -2023, 117, -1016, '云杉', 'an open fence gate'],
     ['785', -2023, 117, -1016, '云杉', 'a reloaded fence'],
     ['785', -2023, 117, -1016, '云杉', 'reloaded stairs'],
     ['785', -2023, 117, -1016, '云杉', 'a reloaded double slab'],
@@ -711,6 +758,7 @@ test.describe('survival wood', () => {
       if (spruce) {
         await canvas.click()
         await gatherAboveTable(page, canvas, x, y, z, 2)
+        if (goal === 'an open fence gate') return useFenceGate(page, canvas, panel, reopen)
         if (goal === 'a reloaded fence') return recoverFence(page, canvas, panel, reopen)
         if (goal === 'reloaded stairs') return recoverSteps(page, canvas, panel, reopen, true)
         if (goal === 'a reloaded double slab')

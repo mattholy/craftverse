@@ -1,5 +1,6 @@
 //! Authenticated host adapter. Swap only personal state, never duplicate the journal.
 use super::*;
+use craftverse_engine::physics::Shape;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::mem::swap;
@@ -92,8 +93,10 @@ impl Play {
 impl Play {
     fn member<T>(&mut self, key: &str, run: impl FnOnce(&mut Play, &mut Member) -> T) -> Option<T> {
         let mut member = self.party.remove(key)?;
+        self.parked_actor = (!self.observing()).then(|| (self.instance.clone(), self.actor.body));
         member.swap(self);
         let result = run(self, &mut member);
+        self.parked_actor = None;
         member.swap(self);
         self.party.insert(key.to_owned(), member);
         Some(result)
@@ -266,6 +269,19 @@ struct Drive {
     mining: Option<bool>,
 }
 impl Play {
+    pub(super) fn player_intersects(&self, area: Aabb) -> bool {
+        (!self.observing() && self.actor.body.intersects(area))
+            || self
+                .parked_actor
+                .as_ref()
+                .is_some_and(|(id, body)| id == &self.instance && body.intersects(area))
+            || self.party.values().any(|m| {
+                !m.session.is_empty()
+                    && m.mode != modes::Mode::Spectator
+                    && m.journey.active.as_ref().unwrap_or(&self.start_id) == &self.instance
+                    && m.actor.body.intersects(area)
+            })
+    }
     pub(super) fn visitors(&self) -> Vec<[f32; 4]> {
         let mut poses = Vec::new();
         for m in self.party.values() {
@@ -434,6 +450,7 @@ const WIDTH: usize = 19;
 const HEIGHT: usize = 13;
 
 const MAX_PATCH: usize = 262_144;
+const MAX_RECIPES: usize = 512;
 const MAX_RECIPES_BYTES: usize = 128 * 1024;
 const MAX_PALETTE_BYTES: usize = 64 * 1024;
 
@@ -467,6 +484,10 @@ fn encode_patch(mut packet: Value) -> Option<String> {
         }
         text = packet.to_string();
     }
+    if text.len() > MAX_PATCH {
+        packet.as_object_mut()?.remove("models");
+        text = packet.to_string();
+    }
     (text.len() <= MAX_PATCH).then_some(text)
 }
 
@@ -477,6 +498,7 @@ enum Cell {
     Air,
 }
 struct Exposure {
+    models: Vec<(Block, Voxel)>,
     tiles: BTreeMap<[i64; 3], u32>,
     cells: [Cell; WIDTH * HEIGHT * WIDTH],
     origin: [i64; 3],
@@ -496,11 +518,39 @@ impl Exposure {
     }
 }
 impl Play {
+    fn visible_models(
+        &self,
+        view: &mut Exposure,
+        aim: Option<Block>,
+    ) -> Vec<([i64; 3], Vec<craftverse_engine::physics::Part>)> {
+        // Hinges and links can change without a color change. Send a bounded
+        // snapshot independent of the color delta, nearest visible models first.
+        let eye = view.origin;
+        view.models
+            .sort_unstable_by_key(|(b, _)| (0..3).map(|i| (b.0[i] - eye[i]).pow(2)).sum::<i64>());
+        view.models
+            .iter()
+            .take(128)
+            .map(|&(at, v)| {
+                let parts = self.shapes.resolve(at, v, false, |b| {
+                    if !view.tiles.contains_key(&b.0) {
+                        return None;
+                    }
+                    let n = self.world.get(b).ok()??;
+                    let id = &self.materials.entries[n.id.index() as usize].state.id;
+                    (!self.mask.contains(id) || aim == Some(b)).then_some(n)
+                });
+                (at.0, parts.boxes().to_vec())
+            })
+            .collect()
+    }
+
     // A solid can face both connected and enclosed air. Keep the actual flood
     // result for entities instead of approximating visibility by adjacent solids.
     fn exposed(&self, aim: Option<Block>) -> Exposure {
         let eye = self.eye();
         let mut view = Exposure {
+            models: Vec::new(),
             tiles: BTreeMap::new(),
             cells: [Cell::Unseen; WIDTH * HEIGHT * WIDTH],
             origin: std::array::from_fn(|i| eye[i].floor() as i64),
@@ -521,7 +571,16 @@ impl Play {
                     let hidden = self.mask.contains(&material.state.id) && aim != Some(Block(pos));
                     view.tiles
                         .insert(pos, if hidden { 0x777777 } else { material.rgb });
-                    if self.shapes.shape(v) != craftverse_engine::physics::Shape::Empty || hidden {
+                    if hidden {
+                        continue;
+                    }
+                    if matches!(
+                        material.geometry,
+                        Shape::Gate(_) | Shape::OpenGate(_) | Shape::Fence | Shape::Wall
+                    ) {
+                        view.models.push((Block(pos), v));
+                    }
+                    if !matches!(self.shapes.shape(v), Shape::Empty | Shape::OpenGate(_)) {
                         continue;
                     }
                 }
@@ -559,11 +618,12 @@ impl Play {
             if panel["revision"].is_u64() {
                 p.receipts.panel_revision = p.targets.revision;
                 if panel["kind"] == "crafting" && let Some(recipes) = p.panel_recipes() {
-                    panel["recipes"] = bounded_list(recipes, 256, MAX_RECIPES_BYTES);
+                    panel["recipes"] = bounded_list(recipes, MAX_RECIPES, MAX_RECIPES_BYTES);
                 }
             }
             let aim = p.pick(m.yaw, m.pitch).map(|hit| hit.block);
             let mut view = p.exposed(aim);
+            let models = p.visible_models(&mut view, aim);
             let tiles = std::mem::take(&mut view.tiles);
             let scope = p.instance();
             let full = old.scope != scope || old.revision.is_multiple_of(8);
@@ -637,6 +697,7 @@ impl Play {
             "sum":old.tiles.iter().fold(0u32,|sum,(&[x,y,z],&rgb)| {
                 [x as u32,y as u32,z as u32,rgb].into_iter().fold(sum,|n,x|n.wrapping_mul(31).wrapping_add(x))
             }),
+            "models":models,
             "edits":edits
             });
             if full && p.creative && p.permit().place {

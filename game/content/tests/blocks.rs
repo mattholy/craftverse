@@ -239,6 +239,7 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
         };
         check_block(&format!("{wood}_planks"), 180, fuel);
         check_block(&format!("{wood}_fence"), 180, fuel);
+        check_block(&format!("{wood}_fence_gate"), 180, fuel);
         let planks = format!("craftverse:item:{wood}_planks");
         for part in parts {
             for prefix in ["", "stripped_"] {
@@ -1090,6 +1091,30 @@ fn fences_require_two_rows_of_matching_materials_and_the_correct_center() {
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(fences.len(), 14);
     for name in fences {
+        if name != "nether_brick" {
+            let plank = format!("{name}_planks");
+            let gate = item(&format!("{name}_fence_gate"));
+            for start in [0, 3] {
+                let mut grid = empty.clone();
+                for i in [start, start + 3] {
+                    grid[i] = item("stick");
+                    grid[i + 1] = item(&plank);
+                    grid[i + 2] = item("stick");
+                }
+                let mut mixed = grid.clone();
+                mixed[start + 1] = item(if name == "oak" {
+                    "birch_planks"
+                } else {
+                    "oak_planks"
+                });
+                assert!(table.preview(&mixed).is_none());
+                assert_eq!(table.preview(&grid), gate.as_ref(), "{name}");
+                let mut bag = [None];
+                assert!(table.craft(&mut grid, &mut bag));
+                assert_eq!(bag[0], gate);
+                assert_eq!(grid, empty);
+            }
+        }
         let (side, center, count) = if name == "nether_brick" {
             ("nether_bricks".to_owned(), "nether_brick", 6)
         } else {

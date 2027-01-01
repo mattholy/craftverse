@@ -59,6 +59,12 @@ def check_block(block, expected):
         axes["half"] = ["bottom", "top"]
     if model in ("stairs", "gate") or (model == "elements" and "facing" in initial):
         axes["facing"] = ["north", "east", "south", "west"]
+    if model == "gate" and ("open" in initial or "powered" in initial):
+        if definition["collision"] != "full" or any(
+            initial.get(key) != "false" for key in ("open", "powered")
+        ):
+            raise ValueError("gateInitial")
+        axes["open"] = axes["powered"] = ["false", "true"]
     for state in seen:
         props = dict(state)
         for key, values in axes.items():
