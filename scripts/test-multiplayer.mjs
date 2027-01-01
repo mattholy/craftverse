@@ -14,5 +14,4 @@ execFileSync('cargo', ['build', '--locked', '--release', '-p', 'craftverse-serve
 })
 execFileSync(process.execPath, [process.env.npm_execpath, 'wasm'], { stdio: 'inherit' })
 await import('./multiplayer.mjs')
-const { verifyIdentity } = await import('./multiplayer-identity.mjs')
-await verifyIdentity()
+await import('./multiplayer-takeover.mjs')
