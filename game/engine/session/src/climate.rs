@@ -38,6 +38,8 @@ pub(super) struct Simulation {
     pub cycles: BTreeMap<StableId, Cycle>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub drops: BTreeMap<StableId, Vec<drops::WorldDrop>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub falls: BTreeMap<StableId, falling::Falls>,
     #[serde(skip)]
     pub dirty: bool,
     #[serde(skip)]
@@ -46,7 +48,8 @@ pub(super) struct Simulation {
 impl Play {
     pub(super) fn decode_sim(&self, data: &str) -> Option<Simulation> {
         let s: Simulation = serde_json::from_str(data).ok()?;
-        if !self.valid_drops(&s) || serde_json::to_string(&s).ok()? != data {
+        if !self.valid_drops(&s) || !self.valid_falls(&s) || serde_json::to_string(&s).ok()? != data
+        {
             return None;
         }
         let Some(c) = self.game.climate.as_ref() else {
@@ -88,8 +91,9 @@ impl Play {
     }
     pub(super) fn advance_simulation(&mut self) -> bool {
         let drops_changed = self.advance_drops();
+        let falls_changed = self.advance_falls();
         if self.game.climate.is_none() {
-            return self.transport() || drops_changed;
+            return self.transport() || drops_changed || falls_changed;
         }
         let time = self.sim.cycles.entry(self.instance.clone()).or_default();
         time.tick = time.tick.saturating_add(1);

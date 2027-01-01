@@ -184,6 +184,7 @@ pub(super) struct Materials {
     pub gates: BTreeSet<StableId>,
     pub doors: BTreeMap<StableId, Model>,
     pub mounts: mount::Mounts,
+    pub falling: BTreeMap<StableId, falling::Rule>,
 }
 impl Materials {
     pub fn load(
@@ -197,6 +198,7 @@ impl Materials {
         let mut slots = BTreeMap::new();
         let mut doors = BTreeMap::new();
         let mut mounts = mount::Mounts::default();
+        let mut falling = BTreeMap::new();
         for (id, block, props, brightness) in registry.state_slots(&game.material_order) {
             let def = block.definition.as_ref()?;
             let key = StateRef {
@@ -204,6 +206,12 @@ impl Materials {
                 properties: props.clone(),
             };
             if *props == def.initial {
+                if let Some(delay) = def.fall_delay {
+                    falling.insert(
+                        block.id.clone(),
+                        falling::Rule::bind(&block.id, delay, game, rules)?,
+                    );
+                }
                 if let Some(wall) = &def.wall_variant {
                     mounts.walls.insert(block.id.clone(), wall.clone());
                 }
@@ -393,6 +401,7 @@ impl Materials {
             gates,
             doors,
             mounts,
+            falling,
             liquid,
         })
     }
@@ -838,3 +847,6 @@ mod mount_tests;
 
 #[cfg(test)]
 mod paired_tests;
+
+#[cfg(test)]
+mod falling_tests;

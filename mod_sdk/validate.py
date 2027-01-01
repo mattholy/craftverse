@@ -34,6 +34,8 @@ def check_block(block, expected):
     definition = block["definition"]
     if any(type(c) is not int for c in definition["color"]):
         raise ValueError("color")
+    if "fallDelay" in definition and type(definition["fallDelay"]) is not int:
+        raise ValueError("fallDelay")
     initial = definition["initial"]
     seen = set()
     for row in definition["states"]:

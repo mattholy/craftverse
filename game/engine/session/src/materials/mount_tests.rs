@@ -109,7 +109,7 @@ fn support_loss_reserves_all_four_drops_before_removal() {
     );
     assert_eq!(p.attached_to(support).unwrap(), mounts);
     let mut burned = reload(&mut p, Play::new(42, false));
-    burned.burn_batch(&[support]).unwrap();
+    burned.remove_with_attachments(&[support]).unwrap();
     assert_eq!(p.harvest_into_world(0., -0.28, support, vec![]), "ok");
     for q in [&p, &burned] {
         assert!(q.world.get(support).unwrap().is_none());

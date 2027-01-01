@@ -153,6 +153,8 @@ fn movement<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Definition {
+    #[serde(default, rename = "fallDelay", deserialize_with = "fall_delay")]
+    fall_delay: Option<u8>,
     #[serde(default, rename = "wallVariant", deserialize_with = "wall_variant")]
     wall_variant: Option<StableId>,
     #[serde(default, rename = "fenceGroup", deserialize_with = "fence_group")]
@@ -208,6 +210,7 @@ fn rows<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<Properties, Brightne
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Definition")]
 pub struct BlockDefinition {
+    pub fall_delay: Option<u8>,
     pub wall_variant: Option<StableId>,
     pub fence_group: Option<StableId>,
     pub no_fence_support: bool,
@@ -239,6 +242,10 @@ fn fence_group<'de, D: Deserializer<'de>>(de: D) -> Result<Option<StableId>, D::
     Ok(Some(group))
 }
 
+fn fall_delay<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
+    std::num::NonZeroU8::deserialize(d).map(|n| Some(n.get()))
+}
+
 fn no_fence_support<'de, D: Deserializer<'de>>(de: D) -> Result<Option<bool>, D::Error> {
     bool::deserialize(de).map(Some)
 }
@@ -257,6 +264,11 @@ impl TryFrom<Definition> for BlockDefinition {
             && (raw.medium.is_some() || raw.move_percent.is_some())
         {
             return Err("movement modifiers require empty collision");
+        }
+        if raw.fall_delay.is_some()
+            && (raw.model != Model::Cube || !matches!(raw.collision, Collision::Full))
+        {
+            return Err("falling blocks require a solid cube");
         }
         if (raw.fence_group.is_some() && raw.model != Model::Fence)
             || (raw.no_fence_support.is_some() && raw.model != Model::Cube)
@@ -336,6 +348,7 @@ impl TryFrom<Definition> for BlockDefinition {
         Ok(Self {
             elements,
             model: raw.model,
+            fall_delay: raw.fall_delay,
             wall_variant: raw.wall_variant,
             fence_group: raw.fence_group,
             no_fence_support: raw.no_fence_support.unwrap_or(false),

@@ -136,6 +136,7 @@ test('rejects wrong content types before publishing a world or inventory', () =>
     scope,
     revision: 1,
     drops: [[[0.25, 2, 3], 0x4c4123]],
+    falling: [[[0, 2.5, 3], 0xeac887]],
     base: 0,
     tick: 1,
     edits: [],
@@ -147,6 +148,7 @@ test('rejects wrong content types before publishing a world or inventory', () =>
     { drops: [[[0, 1], 0x123456]] },
     { drops: [[[0, 1, 2], -1]] },
     { drops: Array(257).fill(patch.drops[0]) },
+    { falling: Array(257).fill(patch.falling[0]) },
     { block: 'aerie:block:reef' },
     { travel: ['aerie:reef'] },
     { bag: [{ item: 'aerie:block:reef', count: 2 }] },
@@ -161,6 +163,8 @@ test('rejects wrong content types before publishing a world or inventory', () =>
   expect(g.block).toBe(patch.block)
   expect(g.bag.value).toEqual(patch.bag)
   expect(g.drops.value).toEqual(patch.drops)
+  expect(g.falling.value).toEqual(patch.falling)
   g.motion(JSON.stringify({ ...g.pose.value, scope: 'aerie:world:beach', tick: 2 }))
   expect(g.drops.value).toEqual([])
+  expect(g.falling.value).toEqual([])
 })

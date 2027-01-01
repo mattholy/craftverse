@@ -16789,21 +16789,12 @@
         ]
       },
       {
-        "id": "craftverse:loot_table:sand_wild",
-        "drops": [
-          {
-            "stack": {
-              "item": "craftverse:item:sand",
-              "count": 1
-            }
-          },
-          {
-            "stack": {
-              "item": "craftverse:item:bulb",
-              "count": 1
-            }
-          }
-        ]
+        "id": "craftverse:loot_table:red_sand",
+        "drops": [{ "stack": { "item": "craftverse:item:red_sand", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gravel",
+        "drops": [{ "stack": { "item": "craftverse:item:gravel", "count": 1 } }]
       },
       {
         "id": "craftverse:loot_table:snow_wild",
@@ -18932,10 +18923,18 @@
       {
         "block": "craftverse:block:sand",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
-        "table": "craftverse:loot_table:sand",
-        "level": 0,
-        "natural": "craftverse:loot_table:sand_wild"
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:sand"
+      },
+      {
+        "block": "craftverse:block:red_sand",
+        "kind": "craftverse:tool_kind:shovel",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:red_sand"
       },
       {
         "block": "craftverse:block:snow_block",
@@ -19516,10 +19515,10 @@
       {
         "block": "craftverse:block:gravel",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 60,
-        "table": "craftverse:loot_table:stone",
-        "level": 0,
-        "natural": "craftverse:loot_table:rock_wild"
+        "ticks": 18,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:gravel"
       },
       {
         "block": "craftverse:block:clay",

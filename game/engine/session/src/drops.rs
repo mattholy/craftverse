@@ -107,9 +107,9 @@ impl Play {
         })
     }
 
-    // Fire may consume the support and either door half in the same step.
+    // Fire and gravity both remove supports without a player action.
     // Collapse both halves once and reserve all drops before the world edit.
-    pub(super) fn burn_batch(&mut self, batch: &[Block]) -> Option<()> {
+    pub(super) fn remove_with_attachments(&mut self, batch: &[Block]) -> Option<()> {
         let mut cells = BTreeSet::new();
         let mut releases = BTreeMap::new();
         for &at in batch {

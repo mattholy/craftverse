@@ -108,7 +108,7 @@ fn door_support_break_retires_both_ports_and_drops_one_door() {
     assert_eq!(edit(&mut p, -0.68, true), "ok");
     // The same save also loses a complete pair when fire burns its support.
     let mut burned = reload(&mut p, Play::new(42, false));
-    burned.burn_batch(&[Block(base)]).unwrap();
+    burned.remove_with_attachments(&[Block(base)]).unwrap();
     for h in 0..=1 {
         let at = Block([x + 2, y + h, z]);
         assert!(burned.world.get(at).unwrap().is_none() && burned.port_at(at).is_none());

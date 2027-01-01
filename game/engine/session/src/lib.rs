@@ -24,6 +24,7 @@ mod door;
 mod drops;
 mod dynamics;
 mod ecology;
+mod falling;
 mod fire;
 mod flow;
 #[cfg(test)]
@@ -605,6 +606,7 @@ impl Play {
 }
 impl Play {
     fn record_commit(&mut self, commit: craftverse_engine::world::Commit) {
+        self.schedule_falls(&commit);
         self.targets.changed(&self.instance, &commit);
         self.record_state_update(commit);
     }

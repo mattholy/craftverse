@@ -698,6 +698,18 @@ impl Play {
             }
         }
         let mut parts = Vec::new();
+        if let Some(falls) = self.sim.falls.get(&self.instance) {
+            for block in &falls.moving {
+                if self.loaded.contains(&Block(block.at).into()) {
+                    let (min, material) = block.visual(self);
+                    for face in Face::ALL {
+                        let mut quad = patch([0; 3], face, [1; 2], material);
+                        quad[..3].copy_from_slice(&min);
+                        parts.push(quad);
+                    }
+                }
+            }
+        }
         if let Some(drops) = self.sim.drops.get(&self.instance) {
             for drop in drops {
                 if self.loaded.contains(&Block(drop.at).into()) {

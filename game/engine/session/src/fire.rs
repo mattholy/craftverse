@@ -91,7 +91,7 @@ impl Play {
                 next.push(a)
             }
         }
-        if !edits.is_empty() && self.burn_batch(&edits).is_none() {
+        if !edits.is_empty() && self.remove_with_attachments(&edits).is_none() {
             next.truncate(128 - edits.len());
             next.extend(edits.iter().map(|b| b.0));
         }

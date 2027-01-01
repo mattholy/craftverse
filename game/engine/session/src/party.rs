@@ -653,6 +653,15 @@ impl Play {
             old.revision += 1;
             let block = p.materials.build.first().map(|(id, _)| id);
             let cycle = p.sim.cycles.get(&p.instance);
+            let falling: Vec<_> = p.sim.falls.get(&p.instance)
+                .into_iter()
+                .flat_map(|q| &q.moving)
+                .filter(|f| view.air(f.at))
+                .map(|f| {
+                    let (position, material) = f.visual(p);
+                    (position, material & 0xffffff)
+                })
+                .collect();
             let drops: Vec<_> = p.sim.drops.get(&p.instance)
                 .into_iter()
                 .flatten()
@@ -689,6 +698,7 @@ impl Play {
             "far":far,
             "mobs":mobs,
             "drops":drops,
+            "falling":falling,
             "devices":devices,
             "weather":weather,
             "vitals":vitals,

@@ -3,6 +3,7 @@
   "name": "沙砾",
   "definition": {
     "model": "cube",
+    "fallDelay": 6,
     "color": [151, 136, 130],
     "queue": "opaque",
     "collision": "full",

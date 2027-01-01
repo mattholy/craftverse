@@ -8,6 +8,24 @@ import { palette, slots, validPanel, type GuestPanel } from './panels'
 export type Point = [number, number, number]
 type Part = [number, number, number, number, number, number]
 
+function validObjects(value: unknown): value is [Point, number][] {
+  return (
+    Array.isArray(value) &&
+    value.length <= 256 &&
+    value.every(
+      (d) =>
+        Array.isArray(d) &&
+        d.length === 2 &&
+        Array.isArray(d[0]) &&
+        d[0].length === 3 &&
+        d[0].every(Number.isFinite) &&
+        Number.isInteger(d[1]) &&
+        d[1] >= 0 &&
+        d[1] <= 0xffffff,
+    )
+  )
+}
+
 function validPart(v: unknown): v is Part {
   return (
     Array.isArray(v) &&
@@ -152,6 +170,7 @@ export class Replica {
   far = shallowRef<number[][]>([])
   mobs = shallowRef<[Point, number, number][]>([])
   drops = shallowRef<[Point, number][]>([])
+  falling = shallowRef<[Point, number][]>([])
   devices = shallowRef<[Point, number, number | null][]>([])
   weather = shallowRef<{ rain: boolean; night: boolean }>()
   kiln = shallowRef(0)
@@ -162,7 +181,19 @@ export class Replica {
     const packet = JSON.parse(data)
     const { scope, base, revision, tick, edits, panel, last } = packet
     // "block" is the host's selected placeable inventory item, not a state.
-    const { bag, travel, block, creative, mobs, devices, weather, kiln, far, drops = [] } = packet
+    const {
+      bag,
+      travel,
+      block,
+      creative,
+      mobs,
+      devices,
+      weather,
+      kiln,
+      far,
+      drops = [],
+      falling = [],
+    } = packet
     if (
       !this.scope ||
       scope !== this.scope ||
@@ -178,19 +209,8 @@ export class Replica {
       (creative !== undefined && typeof creative !== 'boolean') ||
       (panel != null && (last === undefined || !validPanel(panel, creative))) ||
       (packet.palette != null && (base !== 0 || !creative || !palette(packet.palette))) ||
-      !Array.isArray(drops) ||
-      drops.length > 256 ||
-      !drops.every(
-        (d) =>
-          Array.isArray(d) &&
-          d.length === 2 &&
-          Array.isArray(d[0]) &&
-          d[0].length === 3 &&
-          d[0].every(Number.isFinite) &&
-          Number.isInteger(d[1]) &&
-          d[1] >= 0 &&
-          d[1] <= 0xffffff,
-      ) ||
+      !validObjects(drops) ||
+      !validObjects(falling) ||
       (block != null && !contentName(block, 'item')) ||
       (travel !== undefined &&
         (!Array.isArray(travel) || !travel.every((id) => contentName(id, 'world')))) ||
@@ -259,6 +279,7 @@ export class Replica {
     this.lastPatchTick = tick
     this.mobs.value = mobs ?? []
     this.drops.value = drops
+    this.falling.value = falling
     this.devices.value = devices ?? []
     this.weather.value = weather
     this.kiln.value = kiln
@@ -364,6 +385,7 @@ export class Replica {
       this.far.value = []
       this.mobs.value = []
       this.drops.value = []
+      this.falling.value = []
       this.devices.value = []
       this.weather.value = undefined
       this.models.value = new Map()

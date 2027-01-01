@@ -154,6 +154,7 @@ export function view(canvas: HTMLCanvasElement) {
         )
       }
     }
+    for (const [[x, y, z], color] of game.falling.value) box(x, y, z, 1, 1, 1, color)
     for (const [[x, y, z], color] of game.drops.value) box(x, y, z, 0.25, 0.25, 0.25, color)
     for (const [[x, y, z], color, hp] of game.mobs.value) {
       box(x + 0.1, y + 0.2, z + 0.1, 0.8, 0.5, 0.8, color)
