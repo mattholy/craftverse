@@ -1,5 +1,7 @@
 {
   "server": {
+    "origin": "CV_ORIGIN must be a local page origin with a port",
+    "allowed": "Allowed page origin is {value}",
     "banner": "Craftverse headless probe",
     "unknown": "Unknown commit",
     "directory": "Missing directory. Use --probe <directory>",

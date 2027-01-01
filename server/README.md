@@ -1,6 +1,8 @@
 # Craftverse 多人服务端
 
-在仓库根目录运行 `pnpm dev:server` 启动临时创造世界。默认种子 42，仅绑定 127.0.0.1，端口 0 由系统分配。按 Ctrl+C 结束，世界随进程销毁。开发服当前只预留 UDP 端口，尚未接入客户端。
+在仓库根目录运行 `pnpm dev:server` 启动临时创造世界。默认种子 42，仅绑定 127.0.0.1，端口 0 由系统分配。按 Ctrl+C 结束，世界随进程销毁。另一个终端运行 `pnpm dev`，打开 http://localhost:5173 并选择角色，在「多人游戏」中粘贴开发服打印的完整地址，点击「检测连接」。每次启动都会更换临时证书，地址末尾的 SHA-256 指纹也会改变。仅使用自己启动的进程打印的地址。
+
+默认只接受来源 `http://localhost:5173`。页面使用其他端口、127.0.0.1 或 HTTPS 时，启动服务前设置 `CV_ORIGIN` 为准确来源（含端口，不带路径）。客户端只允许本机顶层页面连接。测试命令 `pnpm test:multiplayer` 需要 OpenSSL、Playwright 的完整 Chrome for Testing 及本机 Edge。它从临时 HTTPS 页面检测错误指纹、可靠流和不可靠数据报。
 
 使用 `CV_GAME_CONFIG=tests/fixtures/games.json pnpm dev:server coast 0 42` 运行独立根包，换成 `bay` 可加载官方游戏和附加包。配置格式见[根包草案](../mod_sdk/game.md)。启动器与客户端共用受信目录读取和摘要计算，Rust 进程通过 `--serve [端口] [种子]` 从标准输入读取一份由本地操作者提供的配置（最多 16 MiB）。无效依赖或不支持创造模式时拒绝启动。
 

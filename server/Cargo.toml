@@ -8,3 +8,5 @@ publish.workspace = true
 [dependencies]
 craftverse-engine = { path = "../game/engine" }
 craftverse-session = { path = "../game/engine/session" }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+wtransport = "0.7.2"

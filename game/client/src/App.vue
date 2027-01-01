@@ -20,6 +20,8 @@ import type { World } from './worlds'
 import { useGamepad } from './gamepad'
 import { preferences } from './settings'
 import SettingsPanel from './SettingsPanel.vue'
+import ServerForm from './multiplayer/ServerForm.vue'
+import { localClient } from './multiplayer/transport'
 import WorldMenu from './WorldMenu.vue'
 import TitleMark from './TitleMark.vue'
 import SceneCanvas from './SceneCanvas.vue'
@@ -230,7 +232,8 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
               {{ t('menu.activeCharacter', { name: active.name, code: active.fingerprint }) }}
             </p>
             <LastCharacter destination="multiplayer" :characters="characters" :active="active" />
-            <p>{{ t('menu.unavailable') }}</p>
+            <ServerForm v-if="localClient()" />
+            <p v-else>{{ t('menu.unavailable') }}</p>
           </div>
           <div class="menu-buttons">
             <div>

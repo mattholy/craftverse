@@ -155,7 +155,16 @@
     "fallback": "{reason}. Restored the default pipeline.",
     "retry": "Reconnect"
   },
+  "online": {
+    "address": "Local server address",
+    "check": "Test connection",
+    "hint": "Paste the full address printed by the server, including the certificate hash after #.",
+    "checking": "Testing the stream and datagrams…",
+    "ok": "Stream and datagram round trips succeeded."
+  },
   "errors": {
+    "serverAddress": "Use the full local address printed by the server.",
+    "transport": "Connection failed. Check the address, certificate hash, page origin and WebTransport datagram support, then retry.",
     "unknown": "Something went wrong. Try again.",
     "resource": "Resources are unavailable. Refresh the page.",
     "engineHttp": "Engine download failed (HTTP {value})",

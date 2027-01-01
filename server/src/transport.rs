@@ -1,0 +1,88 @@
+use craftverse_engine::localization::Messages;
+use craftverse_session::Play;
+use std::{net::Ipv4Addr, sync::Arc, time::Duration};
+use tokio::{sync::Semaphore, time::timeout};
+use wtransport::{Endpoint, Identity, ServerConfig, endpoint::IncomingSession};
+
+const DEADLINE: Duration = Duration::from_secs(12);
+
+pub fn run(messages: &Messages, play: Play, port: u16) -> Result<(), String> {
+    let origin = std::env::var("CV_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".into());
+    let local = origin.split_once("://").is_some_and(|(scheme, host)| {
+        matches!(scheme, "http" | "https")
+            && host.split_once(':').is_some_and(|(ip, port)| {
+                matches!(ip, "127.0.0.1" | "localhost") && port.parse::<u16>().is_ok_and(|n| n > 0)
+            })
+    });
+    if !local {
+        return Err(messages.text("origin").into());
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| messages.text("listen"))?;
+    runtime.block_on(async {
+        let identity = Identity::self_signed(["127.0.0.1"]).map_err(|_| messages.text("listen"))?;
+        let hash = identity.certificate_chain().as_slice()[0].hash();
+        let pin = hash
+            .as_ref()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        let config = ServerConfig::builder()
+            .with_bind_address((Ipv4Addr::LOCALHOST, port).into())
+            .with_identity(identity)
+            .keep_alive_interval(Some(Duration::from_secs(3)))
+            .build();
+        let endpoint = Endpoint::server(config).map_err(|_| messages.text("listen"))?;
+        let addr = endpoint.local_addr().map_err(|_| messages.text("listen"))?;
+        println!(
+            "{} https://{addr}/play#{pin}",
+            messages.with_value("ready", &play.instance())
+        );
+        println!("{}", messages.with_value("allowed", &origin));
+        let slots = Arc::new(Semaphore::new(16));
+        loop {
+            let incoming = endpoint.accept().await;
+            let Ok(slot) = slots.clone().try_acquire_owned() else {
+                incoming.refuse();
+                continue;
+            };
+            let allowed = origin.clone();
+            tokio::spawn(async move {
+                let _slot = slot;
+                let _ = timeout(DEADLINE, probe(incoming, &allowed)).await;
+            });
+        }
+    })
+}
+
+async fn probe(incoming: IncomingSession, origin: &str) -> Option<()> {
+    let request = incoming.await.ok()?;
+    if request.origin() != Some(origin) || request.path() != "/play" {
+        request.forbidden().await;
+        return None;
+    }
+    let connection = request.accept().await.ok()?;
+    if connection.max_datagram_size()? < 4 {
+        return None;
+    }
+    let (mut tx, mut rx) = connection.accept_bi().await.ok()?;
+    let mut hello = [0; 4];
+    rx.read_exact(&mut hello).await.ok()?;
+    if &hello != b"CVWT" {
+        return None;
+    }
+    tx.write_all(b"CVOK").await.ok()?;
+    let packet = connection.receive_datagram().await.ok()?;
+    if &packet[..] != b"PING" {
+        return None;
+    }
+    connection.send_datagram(b"PONG").ok()?;
+    // Keep the connection alive until the browser confirms receipt.
+    rx.read_exact(&mut hello).await.ok()?;
+    if &hello != b"DONE" {
+        return None;
+    }
+    tx.finish().await.ok()
+}

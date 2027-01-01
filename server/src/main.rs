@@ -1,3 +1,4 @@
+mod transport;
 mod world;
 use craftverse_engine::localization::Messages;
 use std::{env, fs, io, path::PathBuf, process::ExitCode};
@@ -24,17 +25,7 @@ fn run(messages: &Messages) -> Result<(), String> {
             return Err(usage());
         }
         let play = world::open(io::stdin().lock(), seed).ok_or(messages.text("world"))?;
-        let socket = std::net::UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, port))
-            .map_err(|_| messages.text("listen"))?;
-        let addr = socket.local_addr().map_err(|_| messages.text("listen"))?;
-        println!(
-            "{} {}",
-            messages.with_value("ready", &play.instance()),
-            addr
-        );
-        loop {
-            std::thread::park();
-        }
+        return transport::run(messages, play, port);
     }
     let version = option_env!("CV_VERSION").unwrap_or(craftverse_engine::VERSION);
     let sha = option_env!("GITHUB_SHA").unwrap_or_else(|| messages.text("unknown"));

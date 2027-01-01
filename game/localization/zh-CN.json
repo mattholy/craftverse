@@ -155,7 +155,16 @@
     "fallback": "{reason}，已恢复默认管线",
     "retry": "重连"
   },
+  "online": {
+    "address": "本机开发服地址",
+    "check": "检测连接",
+    "hint": "粘贴开发服输出的完整地址，包含 # 后的证书指纹。",
+    "checking": "正在检测可靠流和数据报…",
+    "ok": "可靠流和数据报均已双向连通。"
+  },
   "errors": {
+    "serverAddress": "请使用开发服输出的完整本机地址。",
+    "transport": "无法连接。请检查地址、证书指纹和网页来源，并确认浏览器支持 WebTransport 数据报后重试。",
     "unknown": "操作失败，请重试",
     "resource": "资源暂不可用，请刷新页面",
     "engineHttp": "引擎下载失败（HTTP {value}）",
