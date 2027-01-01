@@ -29,7 +29,49 @@ export function renderSize(limit: number, width: number, height: number, dpr: nu
   return [Math.round(width * ratio), Math.round(height * ratio)] as const
 }
 
+// Logical button 0 follows menu confirmation. Back and Menu stay reserved.
+export const padDefaults = {
+  jump: 0,
+  crouch: 10,
+  sprint: 11,
+  flight: 3,
+  dig: 7,
+  place: 6,
+  previous: 4,
+  next: 5,
+  inventory: 2,
+}
+export type PadAction = keyof typeof padDefaults
+export const padActions = Object.keys(padDefaults) as PadAction[]
+export const padChoices = [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]
+export const padNames = [
+  'A / ×',
+  'B / ○',
+  'X / □',
+  'Y / △',
+  'LB',
+  'RB',
+  'LT',
+  'RT',
+  'View',
+  '☰',
+  'L3',
+  'R3',
+  '↑',
+  '↓',
+  '←',
+  '→',
+]
+export function physicalButton(settings: Settings, code: number) {
+  if (code === 0) return settings.confirm
+  if (settings.swap && (code === 6 || code === 7)) return 13 - code
+  return code
+}
+export function padName(settings: Settings, action: PadAction) {
+  return padNames[physicalButton(settings, settings.padBindings[action])]!
+}
 export const defaults = {
+  padBindings: { ...padDefaults },
   language: 'auto' as 'auto' | 'zh-CN' | 'en-US',
   quality: 'balanced' as Quality,
   customVideo: null as Video | null,
@@ -86,7 +128,14 @@ export const padCodes = ['8', '11', '12', '13', '14', '15']
 export function valid(s: Settings, active: string[] = []) {
   const keys = controls.map((k) => s[k])
   if (!s.bindings || typeof s.bindings !== 'object' || Array.isArray(s.bindings)) return false
-  const used = new Set([...keys, ...Object.keys(shortcuts)])
+  if (!s.padBindings || typeof s.padBindings !== 'object') return false
+  const buttons = padActions.map((action) => s.padBindings[action])
+  if (
+    !buttons.every((code) => padChoices.includes(code)) ||
+    new Set(buttons).size !== buttons.length
+  )
+    return false
+  const used = new Set([...keys, ...Object.keys(shortcuts), ...buttons.map(String)])
   for (const id of active) {
     const binding = s.bindings[id]
     if (!binding) continue
@@ -141,6 +190,14 @@ export function preferences() {
       const { distance, budget, ...rest } = stored
       const migrated: Settings = { ...defaults, ...rest }
       if (!valid(migrated)) return { ...defaults }
+      // R3 used to be available for extension actions. Preserve existing assignments.
+      if (!rest.padBindings) {
+        const bound = new Set(Object.values(migrated.bindings).map((b) => b?.pad))
+        if (bound.has('11')) {
+          const spare = padCodes.find((code) => !bound.has(code))
+          if (spare) migrated.padBindings = { ...padDefaults, sprint: Number(spare) }
+        }
+      }
       if (distance !== undefined || budget !== undefined) {
         const base = activeVideo(migrated)
         const video = {

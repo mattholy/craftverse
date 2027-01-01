@@ -28,6 +28,7 @@ export function horizonStatus(range: Uint32Array) {
 <script setup lang="ts">
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
 import { applyLocale, keyName } from './i18n'
+import InputGlyph from './InputGlyph.vue'
 import PackManager from './PackManager.vue'
 import type { PackAction } from './packActions'
 import {
@@ -37,6 +38,13 @@ import {
   controls,
   modifiers,
   padCodes,
+  padNames,
+  padActions,
+  padChoices,
+  physicalButton,
+  padName,
+  padDefaults,
+  type PadAction,
   activeVideo,
   qualities,
   resolutions,
@@ -97,9 +105,21 @@ function copy(settings: Settings) {
       pad: typeof value?.pad === 'string' ? value.pad : '',
     }
   }
-  return { ...settings, bindings }
+  return { ...settings, padBindings: { ...settings.padBindings }, bindings }
 }
 const draft = ref(copy(props.settings))
+function rebind(action: PadAction, event: Event) {
+  const bindings = draft.value.padBindings
+  const code = Number((event.target as HTMLSelectElement).value)
+  const other = padActions.find((a) => bindings[a] === code)
+  if (other) bindings[other] = bindings[action]
+  bindings[action] = code
+}
+function resetPad() {
+  draft.value.padBindings = { ...padDefaults }
+  draft.value.swap = defaults.swap
+  draft.value.confirm = defaults.confirm
+}
 const video = computed(() => activeVideo(draft.value))
 function chooseQuality(quality: Quality) {
   if (quality === 'custom') draft.value.customVideo ??= { ...video.value }
@@ -182,8 +202,8 @@ watch(
         <label>{{ t('settings.invert') }}<input v-model="draft.invert" type="checkbox" /></label>
         <h3>{{ t('settings.control') }}</h3>
         <label v-for="k in controls" :key="k"
-          >{{ t(`settings.${k}`)
-          }}<select v-model="draft[k]">
+          >{{ t(`settings.${k}`) }}<InputGlyph aria-hidden="true" :name="keyName(draft[k])" />
+          <select class="icon-select" v-model="draft[k]">
             <option
               v-for="key in k === 'jump'
                 ? ['Space', ...keys]
@@ -198,7 +218,11 @@ watch(
           </select></label
         >
         <label class="wide"
-          >{{ t('settings.mouse') }}<input v-model="draft.mouse" type="checkbox"
+          >{{ t('settings.mouse')
+          }}<span class="mouse-pair" aria-hidden="true"
+            ><InputGlyph :name="draft.mouse ? 'Mouse2' : 'Mouse0'" /><InputGlyph
+              :name="draft.mouse ? 'Mouse0' : 'Mouse2'" /></span
+          ><input v-model="draft.mouse" type="checkbox"
         /></label>
         <h3>{{ t('settings.controller') }}</h3>
         <label class="slider">
@@ -214,18 +238,40 @@ watch(
         >
         <label
           >{{ t('settings.confirm')
-          }}<select v-model="draft.confirm">
+          }}<InputGlyph aria-hidden="true" pad :name="padNames[draft.confirm]!" />
+          <select class="icon-select" v-model="draft.confirm">
             <option :value="0">{{ t('settings.south') }}</option>
             <option :value="1">{{ t('settings.east') }}</option>
           </select></label
         >
         <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
+        <label v-for="action in padActions" :key="action">
+          {{ t(`padActions.${action}`) }}
+          <InputGlyph aria-hidden="true" pad :name="padName(draft, action)" />
+          <select
+            class="icon-select"
+            :value="draft.padBindings[action]"
+            @change="rebind(action, $event)"
+          >
+            <option v-for="code in padChoices" :key="code" :value="code">
+              {{ padNames[physicalButton(draft, code)] }}
+            </option>
+          </select>
+        </label>
+        <button type="button" @click="resetPad">{{ t('settings.resetPad') }}</button>
         <template v-if="actions?.length">
           <h3>{{ t('settings.bindings') }}</h3>
           <template v-for="a in actions" :key="a.id">
             <label
               >{{ a.label() }} · {{ t('settings.control')
-              }}<select v-model="draft.bindings[a.id]!.key">
+              }}<InputGlyph
+                v-if="draft.bindings[a.id]!.key"
+                aria-hidden="true"
+                :name="keyName(draft.bindings[a.id]!.key)"
+              /><select
+                :class="{ 'icon-select': draft.bindings[a.id]!.key }"
+                v-model="draft.bindings[a.id]!.key"
+              >
                 <option value="">{{ t('settings.unbound') }}</option>
                 <option value="Mouse1">{{ t('settings.mouseMid') }}</option>
                 <option v-for="k in keys.slice(0, 26)" :key="k" :value="k">{{ k.slice(3) }}</option>
@@ -233,10 +279,18 @@ watch(
             >
             <label
               >{{ a.label() }} · {{ t('settings.controller')
-              }}<select v-model="draft.bindings[a.id]!.pad">
+              }}<InputGlyph
+                v-if="draft.bindings[a.id]!.pad"
+                aria-hidden="true"
+                pad
+                :name="padNames[Number(draft.bindings[a.id]!.pad)]!"
+              /><select
+                :class="{ 'icon-select': draft.bindings[a.id]!.pad }"
+                v-model="draft.bindings[a.id]!.pad"
+              >
                 <option value="">{{ t('settings.unbound') }}</option>
                 <option v-for="k in padCodes" :key="k" :value="k">
-                  {{ t('settings.padButton', { n: k }) }}
+                  {{ padNames[Number(k)] }}
                 </option>
               </select></label
             >
@@ -432,6 +486,33 @@ watch(
   text-overflow: ellipsis;
   color: #fff1b8;
   text-shadow: inherit;
+}
+.bindings label > :is(kbd, svg, .mouse-pair) {
+  margin-left: auto;
+  pointer-events: none;
+  font-size: 0.87em;
+  flex-shrink: 0;
+}
+.mouse-pair {
+  display: flex;
+  gap: 0.35em;
+}
+.client .shelf.config select.icon-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  padding: 0 calc(6 * var(--unit));
+  white-space: nowrap;
+  color: transparent;
+  text-shadow: none;
+}
+.config label:has(.icon-select) {
+  padding-right: calc(14 * var(--unit));
+}
+.config label:has(.icon-select:focus-visible) {
+  outline: 2px solid white;
 }
 /* Let the whole stone row open Chromium's native picker. */
 .config select::before {

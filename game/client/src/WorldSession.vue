@@ -20,6 +20,7 @@ import {
   activeVideo,
   renderSize,
   shortcuts,
+  padName,
   valid,
   type Settings,
 } from './settings'
@@ -976,9 +977,10 @@ onBeforeUnmount(() => {
           <p>
             {{
               t(usingPad ? 'settings.padGame' : 'settings.keysGame', {
-                jump: keyName(settings.jump),
-                crouch: keyName(settings.crouch),
-                sprint: keyName(settings.sprint),
+                flight: padName(settings, 'flight'),
+                jump: usingPad ? padName(settings, 'jump') : keyName(settings.jump),
+                crouch: usingPad ? padName(settings, 'crouch') : keyName(settings.crouch),
+                sprint: usingPad ? padName(settings, 'sprint') : keyName(settings.sprint),
               })
             }}
           </p>
@@ -988,14 +990,18 @@ onBeforeUnmount(() => {
           <p v-if="!creative">
             {{
               t(usingPad ? 'bag.openPad' : 'bag.open', {
-                inventory: settings.inventory.replace('Key', ''),
+                inventory: usingPad ? padName(settings, 'inventory') : keyName(settings.inventory),
               })
             }}
           </p>
           <p v-if="creative">
             {{
               t(usingPad ? 'play.pad' : settings.mouse ? 'play.swapped' : 'play.keys', {
-                inventory: settings.inventory.replace('Key', ''),
+                previous: padName(settings, 'previous'),
+                next: padName(settings, 'next'),
+                dig: padName(settings, 'dig'),
+                place: padName(settings, 'place'),
+                inventory: usingPad ? padName(settings, 'inventory') : keyName(settings.inventory),
               })
             }}
           </p>

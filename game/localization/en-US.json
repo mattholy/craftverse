@@ -463,7 +463,6 @@
     "controller": "Controller",
     "control": "Keyboard / mouse",
     "mouseMid": "Middle mouse",
-    "padButton": "Controller button {n}",
     "world": "World settings",
     "multiplayer": "Multiplayer settings",
     "pauseTitle": "Game menu",
@@ -506,13 +505,14 @@
     "reset": "Defaults",
     "error": "Settings applied for this session only. Check site storage permissions.",
     "conflict": "Binding conflict. Choose an unused button.",
-    "padGame": "Left stick to move · Right stick to look · Confirm to jump or ascend · Press left stick to crouch or descend · Y / △ for creative flight · Menu / Options for menu",
+    "padGame": "Left stick to move · Right stick to look · {jump} to jump or ascend · {crouch} to crouch or descend · {sprint} to sprint · {flight} for creative flight · Menu / Options for menu",
     "keysGame": "Click to look · {sprint} to sprint · {crouch} to crouch or descend · {jump} to jump or ascend, double-tap for creative flight · Esc for menu",
     "resume": "Resume",
     "lockError": "Mouse capture failed. Click the world again or use a controller.",
     "theme": "Game interface theme",
     "standard": "Default · Craftverse",
-    "pine": "Pine · pine"
+    "pine": "Pine · pine",
+    "resetPad": "Reset gamepad buttons"
   },
   "identity": {
     "gpg": "GPG · {fingerprint}",
@@ -575,7 +575,7 @@
     "empty": "No matching blocks",
     "bar": "Hotbar",
     "keys": "{inventory} for backpack and blocks · Left click to dig · Right click to place · F1 to hide HUD",
-    "pad": "X / □ for backpack and blocks · Bumpers to select · Triggers to build",
+    "pad": "{inventory} for backpack and blocks · {previous} / {next} to select · {dig} to break · {place} to place",
     "save": "Save now",
     "retry": "Retry save",
     "exit": "Save and return to main menu",
@@ -610,7 +610,7 @@
     "ground": "Nearby drops",
     "clear": "No drops nearby",
     "open": "{inventory} to open backpack",
-    "openPad": "X / □ to open backpack",
+    "openPad": "{inventory} to open backpack",
     "keys": "Click to move · Right-click for half or one · Shift to transfer · Q to drop one · Ctrl+Q for all",
     "pad": "D-pad to move · Confirm to pick up or place · X / □ for half or one · Y / △ to transfer · Back to close",
     "unknown": "Item {id}",
@@ -657,5 +657,16 @@
     "unsafe": "No safe spot near spawn. You can save and exit.",
     "xp": "XP {xp} / {target}",
     "claimed": "XP {xp} · milestone reward collected"
+  },
+  "padActions": {
+    "jump": "Jump / ascend",
+    "crouch": "Crouch / descend",
+    "sprint": "Sprint",
+    "inventory": "Inventory",
+    "flight": "Toggle flight",
+    "previous": "Previous slot",
+    "next": "Next slot",
+    "dig": "Break",
+    "place": "Place"
   }
 }

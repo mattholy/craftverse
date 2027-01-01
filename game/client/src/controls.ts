@@ -1,4 +1,12 @@
-import { binding, held, defaults, directions, type Settings } from './settings'
+import {
+  binding,
+  held,
+  defaults,
+  directions,
+  physicalButton,
+  type PadAction,
+  type Settings,
+} from './settings'
 type Pad = Pick<Gamepad, 'connected' | 'mapping' | 'axes' | 'buttons' | 'index'>
 type Pair = [number, number]
 export interface Input {
@@ -86,6 +94,7 @@ export class Controls {
   }
 
   private desktop() {
+    if (this.source === 'gamepad') this.releaseDesktop()
     if (this.padActive) this.waitForRelease = true
     this.source = 'desktop'
   }
@@ -146,15 +155,16 @@ export class Controls {
       this.padIndex = pad.index
       const movement: Pair = [this.axis(pad.axes[0]), this.axis(-(pad.axes[1] ?? 0))]
       const look: Pair = this.look(this.axis(pad.axes[2]), this.axis(pad.axes[3]))
-      const dig = !!pad.buttons[this.settings.swap ? 6 : 7]?.pressed
-      const place = !!pad.buttons[this.settings.swap ? 7 : 6]?.pressed
-      const rise = !!pad.buttons[this.settings.confirm]?.pressed
-      const descend = !!pad.buttons[10]?.pressed
-      const flight = !!pad.buttons[3]?.pressed
+      const down = (action: PadAction) =>
+        !!pad.buttons[physicalButton(this.settings, this.settings.padBindings[action])]?.pressed
+      const dig = down('dig')
+      const place = down('place')
+      const rise = down('jump')
+      const descend = down('crouch')
+      const sprint = down('sprint')
+      const flight = down('flight')
       const tools =
-        Number(!!pad.buttons[4]?.pressed) +
-        2 * Number(!!pad.buttons[5]?.pressed) +
-        4 * Number(!!pad.buttons[2]?.pressed)
+        Number(down('previous')) + 2 * Number(down('next')) + 4 * Number(down('inventory'))
       const pressed = tools & ~this.tools
       this.tools = tools
       if (!this.waitForRelease) {
@@ -166,6 +176,7 @@ export class Controls {
         !!tools ||
         rise ||
         descend ||
+        sprint ||
         flight ||
         movement.some(Boolean) ||
         look.some(Boolean) ||
@@ -173,7 +184,7 @@ export class Controls {
         place
       if (!this.padActive) {
         this.waitForRelease = false
-        if (this.source === 'gamepad') this.rise = this.descend = false
+        if (this.source === 'gamepad') this.sprint = this.rise = this.descend = false
       }
       if (flight && !this.pressed && !this.waitForRelease) this.toggle = true
       const mask = Number(dig) + 2 * Number(place)
@@ -185,6 +196,7 @@ export class Controls {
       this.pressed = flight
       if (this.padActive && !this.waitForRelease) {
         this.releaseDesktop()
+        this.sprint = sprint
         this.rise = rise
         this.descend = descend
         this.source = 'gamepad'

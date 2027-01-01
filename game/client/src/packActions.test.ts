@@ -19,8 +19,8 @@ it('rejects foreign actions, hidden commands and colliding grants', () => {
   const options = {
     ...defaults,
     bindings: {
-      'coast:action:bag': { key: 'Mouse1', pad: '11' },
-      'bay:action:bag': { key: 'KeyK', pad: '11' },
+      'coast:action:bag': { key: 'Mouse1', pad: '8' },
+      'bay:action:bag': { key: 'KeyK', pad: '8' },
     },
   }
   expect(valid(options, ['coast:action:bag', 'bay:action:bag'])).toBe(false)

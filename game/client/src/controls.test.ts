@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defaults } from './settings'
+import { defaults, valid, padDefaults, padName } from './settings'
 import { expect, it } from 'vitest'
 import { bindControls, Controls } from './controls'
 
@@ -9,7 +9,7 @@ function pad(axes: number[], ...pressed: number[]) {
     connected: true,
     index: 0,
     axes,
-    buttons: Array.from({ length: 8 }, (_, i) => ({
+    buttons: Array.from({ length: 16 }, (_, i) => ({
       pressed: pressed.includes(i),
       touched: false,
       value: 0,
@@ -144,4 +144,53 @@ it('keeps both modifier sides independent, honors remaps and clears gait on susp
   expect(custom.buttons(false)).toBe(8)
   custom.key('KeyC', true)
   expect(custom.buttons(false)).toBe(10)
+})
+
+it('uses the remapped buttons for play, including edges, held inputs and guide names', () => {
+  const s = {
+    ...defaults,
+    confirm: 1,
+    swap: true,
+    padBindings: {
+      jump: 12,
+      crouch: 13,
+      flight: 0,
+      sprint: 10,
+      inventory: 14,
+      previous: 15,
+      next: 8,
+      dig: 3,
+      place: 7,
+    },
+  }
+  expect(valid(s)).toBe(true)
+  const c = new Controls(s)
+  expect(padName(s, 'flight')).toBe('B / ○')
+  expect(padName(s, 'place')).toBe('LT')
+  c.sample(pad([], 12, 10, 14, 15, 1))
+  expect(c.buttons(false)).toBe(9)
+  expect(c.inventory).toBe(true)
+  expect(c.cycle).toBe(-1)
+  expect(c.takeFlight()).toBe(true)
+  c.inventory = false
+  c.sample(pad([], 14, 15, 1))
+  expect(c.takeFlight()).toBe(false)
+  expect(c.inventory).toBe(false)
+  expect(c.cycle).toBe(-1)
+  expect(c.sample(pad([], 3, 8, 13)).dig).toBe(true)
+  expect(c.cycle).toBe(0)
+  expect(c.buttons(false)).toBe(2)
+  expect(c.sample(pad([], 6, 10)).place).toBe(true)
+  c.key('KeyW', true)
+  expect(c.buttons(false)).toBe(0)
+  c.sample(pad([]))
+  expect(c.buttons(false)).toBe(0)
+})
+
+it('rejects duplicate, reserved, malformed and active extension button conflicts', () => {
+  for (const jump of [1, 9, 16, -1, 2, 2.5])
+    expect(valid({ ...defaults, padBindings: { ...padDefaults, jump } })).toBe(false)
+  const s = { ...defaults, bindings: { bag: { pad: '11', key: '' } } }
+  expect(valid(s)).toBe(true)
+  expect(valid(s, ['bag'])).toBe(false)
 })

@@ -463,7 +463,6 @@
     "controller": "手柄",
     "control": "键鼠",
     "mouseMid": "鼠标中键",
-    "padButton": "手柄按键 {n}",
     "world": "世界设置",
     "multiplayer": "多人游戏设置",
     "pauseTitle": "游戏菜单",
@@ -506,13 +505,14 @@
     "reset": "恢复默认",
     "error": "设置已生效，但浏览器无法保存。请检查站点存储权限。",
     "conflict": "按键冲突，请换一个未占用的按键。",
-    "padGame": "左摇杆移动 · 右摇杆转向 · 确认键跳跃或上升 · 按下左摇杆下蹲或下降 · Y / △ 切换创造飞行 · Menu / Options 打开菜单",
+    "padGame": "左摇杆移动 · 右摇杆转向 · {jump} 跳跃或上升 · {crouch} 下蹲或下降 · {sprint} 疾跑 · {flight} 切换创造飞行 · Menu / Options 打开菜单",
     "keysGame": "点击画面转向 · {sprint} 奔跑 · {crouch} 下蹲或下降 · {jump} 跳跃或上升，创造模式双击切换飞行 · Esc 打开菜单",
     "resume": "继续",
     "lockError": "无法锁定鼠标，请再次点击画面或使用手柄。",
     "theme": "游戏界面主题",
     "standard": "默认 · Craftverse",
-    "pine": "松林 · pine"
+    "pine": "松林 · pine",
+    "resetPad": "重置手柄按键"
   },
   "identity": {
     "gpg": "GPG · {fingerprint}",
@@ -575,7 +575,7 @@
     "empty": "没有匹配的方块",
     "bar": "快捷栏",
     "keys": "{inventory} 打开背包和目录 · 左键挖掘 · 右键放置 · F1 隐藏界面",
-    "pad": "X / □ 打开背包和目录 · 肩键切换 · 扳机挖放",
+    "pad": "{inventory} 打开背包和目录 · {previous} / {next} 切换 · {dig} 挖掘 · {place} 放置",
     "save": "手动保存",
     "retry": "重试保存",
     "exit": "保存并返回主菜单",
@@ -610,7 +610,7 @@
     "ground": "附近的掉落物",
     "clear": "附近没有掉落物",
     "open": "{inventory} 打开背包",
-    "openPad": "X / □ 打开背包",
+    "openPad": "{inventory} 打开背包",
     "keys": "左键取放 · 右键取半或放一个 · Shift 快移 · Q 丢一个 · Ctrl+Q 丢整组",
     "pad": "方向键选格 · 确认键取放 · X / □ 取半或放一个 · Y / △ 快捷移动 · 返回键关闭",
     "unknown": "物品 {id}",
@@ -657,5 +657,16 @@
     "unsafe": "出生点附近没有安全落脚处。可以保存退出。",
     "xp": "经验 {xp} / {target}",
     "claimed": "经验 {xp} · 已领取成长奖励"
+  },
+  "padActions": {
+    "jump": "跳跃与上升",
+    "crouch": "潜行与下降",
+    "sprint": "疾跑",
+    "inventory": "手柄背包",
+    "flight": "切换飞行",
+    "previous": "上一格",
+    "next": "下一格",
+    "dig": "破坏",
+    "place": "放置"
   }
 }

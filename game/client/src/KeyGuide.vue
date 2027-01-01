@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { keyName, t } from './i18n'
-import { directions, type Settings } from './settings'
+import InputGlyph from './InputGlyph.vue'
+import { directions, padNames, padName, type Settings } from './settings'
 
 const props = defineProps<{
   settings: Settings
@@ -12,37 +13,34 @@ const props = defineProps<{
   creative?: boolean
   flying?: boolean
 }>()
-const faces = ['A / ×', 'B / ○', 'X / □', 'Y / △']
 const rows = computed(() => {
   const { settings: s, menu, pad, guest, locked, flying, creative } = props
   const hints: { action: string; keys: string[] }[] = []
   const add = (action: string, ...keys: string[]) => hints.push({ action, keys })
-  const confirm = faces[s.confirm]!
+  const confirm = padNames[s.confirm]!
   if (menu) {
     add(t('guide.navigate'), pad ? 'dpad' : 'Tab')
     add(t('guide.confirm'), pad ? confirm : 'Enter')
-    if (pad) add(t('guide.back'), faces[1 - s.confirm]!)
+    if (pad) add(t('guide.back'), padNames[1 - s.confirm]!)
     return hints
   }
   if (guest) add(t('guide.drag'), 'Mouse0')
   else if (pad) add(t('guide.look'), 'RS')
   else if (!locked) add(t('guide.capture'), 'Mouse0')
   add(t('guide.move'), ...(pad ? ['LS'] : directions.map((k) => keyName(s[k]))))
-  if (!pad && !flying) add(t('guide.sprint'), keyName(s.sprint))
-  add(t(flying ? 'guide.descend' : 'guide.crouch'), pad ? 'L3' : keyName(s.crouch))
-  add(t(flying ? 'guide.ascend' : 'guide.jump'), pad ? confirm : keyName(s.jump))
-  if (creative) add(t('guide.flight'), pad ? faces[3]! : keyName(s.jump) + ' ×2')
+  if (!flying) add(t('guide.sprint'), pad ? padName(s, 'sprint') : keyName(s.sprint))
+  add(t(flying ? 'guide.descend' : 'guide.crouch'), pad ? padName(s, 'crouch') : keyName(s.crouch))
+  add(t(flying ? 'guide.ascend' : 'guide.jump'), pad ? padName(s, 'jump') : keyName(s.jump))
+  if (creative) add(t('guide.flight'), pad ? padName(s, 'flight') : keyName(s.jump) + ' ×2')
   if (!guest) {
     const [dig, place] = pad
-      ? s.swap
-        ? ['LT', 'RT']
-        : ['RT', 'LT']
+      ? [padName(s, 'dig'), padName(s, 'place')]
       : s.mouse
         ? ['Mouse2', 'Mouse0']
         : ['Mouse0', 'Mouse2']
     add(t('guide.dig'), dig!)
     add(t('guide.place'), place!)
-    add(t('guide.bag'), pad ? faces[2]! : keyName(s.inventory))
+    add(t('guide.bag'), pad ? padName(s, 'inventory') : keyName(s.inventory))
   }
   add(t('guide.menu'), pad ? '☰' : 'Esc')
   return hints
@@ -51,34 +49,7 @@ const rows = computed(() => {
 <template>
   <aside class="key-guide" :class="{ menu, pad, guest }" :aria-label="t('guide.title')">
     <span v-for="row in rows" :key="row.action" class="hint-row">
-      <template v-for="key in row.keys" :key="key">
-        <svg
-          v-if="key.startsWith('Mouse')"
-          viewBox="0 0 16 20"
-          role="img"
-          :aria-label="t(key === 'Mouse0' ? 'guide.leftMouse' : 'guide.rightMouse')"
-        >
-          <path fill="#161621" d="M4 0h8v2h2v2h1v12h-2v2h-2v2H5v-2H3v-2H1V4h1V2h2z" />
-          <path fill="#dcdde3" d="M5 2h6v1h2v12h-2v2H5v-2H3V3h2z" />
-          <path fill="#ffcb57" :d="key === 'Mouse0' ? 'M3 3h4v5H3z' : 'M9 3h4v5H9z'" />
-          <path fill="#303240" d="M7 1h2v7h5v2H2V8h5z" />
-        </svg>
-        <svg v-else-if="key === 'dpad'" viewBox="0 0 20 20" aria-hidden="true">
-          <path
-            fill="#e7e7ee"
-            stroke="#151621"
-            stroke-width="2"
-            d="M7 1h6v6h6v6h-6v6H7v-6H1V7h6z"
-          />
-          <path fill="#757683" d="M8 8h4v4H8z" />
-        </svg>
-        <kbd
-          v-else
-          :class="{ face: faces.includes(key), stick: ['LS', 'RS', 'L3'].includes(key) }"
-          :data-key="key"
-          >{{ key }}</kbd
-        >
-      </template>
+      <InputGlyph v-for="key in row.keys" :key="key" :name="key" :pad="pad" />
       <span>{{ row.action }}</span>
     </span>
   </aside>
@@ -124,44 +95,6 @@ const rows = computed(() => {
 }
 .hint-row span {
   margin-left: 0.3em;
-}
-svg {
-  width: 1.6em;
-  height: 1.65em;
-}
-kbd {
-  box-sizing: border-box;
-  min-width: 1.65em;
-  padding: 0 0.3em 0.1em;
-  line-height: 1.4;
-  text-align: center;
-  font: bold 1em/1.4 monospace;
-  text-shadow: none;
-  color: #181922;
-  background: #e9e9f1;
-  border: 1px solid #14141b;
-  box-shadow:
-    inset 1px 1px white,
-    inset -1px -3px #9b9ca5;
-}
-.pad kbd {
-  border-radius: 0.35em 0.35em 0.1em 0.1em;
-}
-.pad .stick,
-.pad .face {
-  border-radius: 2em;
-}
-.face[data-key^='A'] {
-  background: #92efab;
-}
-.face[data-key^='B'] {
-  background: #ff9f93;
-}
-.face[data-key^='X'] {
-  background: #95caff;
-}
-.face[data-key^='Y'] {
-  background: #ffdb78;
 }
 @media (max-width: 960px) {
   .key-guide:not(.menu, .guest) {
