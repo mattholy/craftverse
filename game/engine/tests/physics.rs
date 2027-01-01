@@ -501,3 +501,68 @@ fn stairs_use_side_and_half_and_do_not_block_rays_through_the_cutout() {
         assert_eq!(volume(d, true), 3072);
     }
 }
+
+#[test]
+fn stair_corners_match_collision_and_rays_in_every_orientation() {
+    use craftverse_engine::Camera;
+    let (mut world, mut shapes, [main, other, guard]) = scene();
+    let at = Block([0, 0, 0]);
+    let offsets = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
+    world.set(at, Some(main)).unwrap();
+    for top in [false, true] {
+        for d in 0..4 {
+            shapes.bind(main.id, Shape::Stairs(d, top));
+            shapes.bind(guard.id, Shape::Stairs(d, top));
+            for turn in [1, 3] {
+                let f = (d + turn) % 4;
+                shapes.bind(other.id, Shape::Stairs(f, top));
+                for outer in [true, false] {
+                    let side = if outer { d } else { (d + 2) % 4 };
+                    let across = if outer { (f + 2) % 4 } else { f };
+                    let bend = Block(offsets[side as usize]);
+                    let extension = Block(offsets[across as usize]);
+                    world.set(bend, Some(other)).unwrap();
+                    for straight in [false, true] {
+                        world.set(extension, straight.then_some(guard)).unwrap();
+                        let space = Space {
+                            world: &world,
+                            shapes: &shapes,
+                        };
+                        // Sample all four quadrants in the open half. A ray
+                        // enters from below for inverted stairs, above otherwise.
+                        for x in [U / 4, 3 * U / 4] {
+                            for z in [U / 4, 3 * U / 4] {
+                                let toward = |dir: u8| {
+                                    [z < U / 2, x > U / 2, z > U / 2, x < U / 2][dir as usize]
+                                };
+                                let filled = if straight {
+                                    toward(d)
+                                } else if outer {
+                                    toward(d) && toward(f)
+                                } else {
+                                    toward(d) || toward(f)
+                                };
+                                let y = if top { U / 4 } else { 3 * U / 4 };
+                                let probe = Aabb::new(at, [x, y, z], [1; 3]).unwrap();
+                                assert_eq!(!space.overlaps(probe).unwrap().is_empty(), filled);
+                                let eye = Camera::new(
+                                    Block([0, if top { -1 } else { 1 }, 0]),
+                                    [f64::from(x) / 1024., 0.5, f64::from(z) / 1024.],
+                                )
+                                .unwrap();
+                                let hit = space
+                                    .raycast(eye, [0., if top { 1. } else { -1. }, 0.], 2.)
+                                    .unwrap()
+                                    .unwrap();
+                                assert_eq!(hit.block, at);
+                                assert_eq!(hit.distance, if filled { 0.5 } else { 1. });
+                            }
+                        }
+                    }
+                    world.set(extension, None).unwrap();
+                    world.set(bend, None).unwrap();
+                }
+            }
+        }
+    }
+}

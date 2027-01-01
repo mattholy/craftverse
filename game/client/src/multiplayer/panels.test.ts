@@ -166,3 +166,26 @@ test('invalid inventory, panel and recipe data cannot replace an accepted snapsh
   patch(4, 4, { panel: crafting })
   expect(game.panel.value?.recipes).toEqual([])
 })
+
+test('guest workbench accepts a large book and rejects oversized snapshots atomically', () => {
+  const { game, patch } = setup()
+  const inputs = Array(9).fill({ items: [item], count: 1 })
+  const recipes = Array.from({ length: 200 }, (_, i) => ({
+    id: `shoal:recipe:brick_${i}`,
+    inputs,
+    output: { item, count: 4 },
+    category: 'building',
+    available: true,
+  }))
+  const crafting = { ...panel, kind: 'crafting', slots: Array(9).fill(null), recipes }
+  expect(JSON.stringify(recipes).length).toBeGreaterThan(64 * 1024)
+  patch(2, 4, { panel: crafting })
+  expect(game.panel.value?.recipes).toHaveLength(200)
+  const larger = recipes.map((r) => ({
+    ...r,
+    inputs: Array(9).fill({ items: [item, item, item], count: 1 }),
+  }))
+  expect(JSON.stringify(larger).length).toBeGreaterThan(128 * 1024)
+  patch(3, 4, { panel: { ...crafting, recipes: larger, revision: 8 } })
+  expect(game.panel.value?.revision).toBe(7)
+})

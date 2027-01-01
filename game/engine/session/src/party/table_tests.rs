@@ -421,8 +421,21 @@ fn survival_guest_places_from_selected_slot_and_smelts_in_world() {
 #[test]
 fn optional_lists_are_bounded_without_truncating_an_entry_or_the_panel() {
     let huge = "木".repeat(24_000);
-    assert_eq!(bounded_list(["ok", &huge], 256), json!(["ok"]));
-    assert_eq!(bounded_list(0..300, 256).as_array().unwrap().len(), 256);
+    assert_eq!(
+        bounded_list(["ok", &huge], 256, MAX_PALETTE_BYTES),
+        json!(["ok"])
+    );
+    assert_eq!(
+        bounded_list(0..300, 256, MAX_RECIPES_BYTES)
+            .as_array()
+            .unwrap()
+            .len(),
+        256
+    );
+    assert_eq!(
+        bounded_list([&huge, &huge], 256, MAX_RECIPES_BYTES),
+        json!([huge])
+    );
     let panel = json!({"revision":7,"slots":[null],"recipes":[huge]});
     let packet = json!({"panel":panel,"edits":["a".repeat(MAX_PATCH - 128)]});
     let encoded = encode_patch(packet).unwrap();
@@ -501,4 +514,40 @@ fn competing_slab_placements_charge_only_the_first_guest() {
         p.party[B].items.backpack[0].as_ref().unwrap().count.get(),
         1
     );
+}
+
+#[test]
+fn guest_can_craft_from_the_end_of_the_stairs_book() {
+    let (mut p, _) = fixture();
+    assert!(p.admit("shared", A, "1", "", true));
+    p.party.get_mut(A).unwrap().items.backpack =
+        serde_json::from_value(json!([{"item":"craftverse:item:yellow_wool","count":6}])).unwrap();
+    let view = open(&mut p, A);
+    let book = view["recipes"].as_array().unwrap();
+    assert_eq!(
+        book.iter()
+            .filter(|r| r["id"].as_str().unwrap().ends_with("_stairs"))
+            .count(),
+        102
+    );
+    let recipe = book
+        .iter()
+        .find(|r| r["id"] == "craftverse:recipe:yellow_wool_stairs")
+        .unwrap();
+    assert_eq!(recipe["available"], true);
+    submit(
+        &mut p,
+        A,
+        gesture(&view, json!({"recipe":recipe["id"]})),
+        "ok",
+    );
+    let laid = patch(&mut p, A)["panel"].take();
+    assert_eq!(
+        laid["output"],
+        json!({"item":"craftverse:item:yellow_wool_stairs","count":4})
+    );
+    submit(&mut p, A, gesture(&laid, json!("craft")), "ok");
+    let made = patch(&mut p, A)["panel"].take();
+    assert_eq!(made["cursor"], laid["output"]);
+    assert!(made["slots"].as_array().unwrap().iter().all(Value::is_null));
 }

@@ -129,52 +129,26 @@ fn side_height_and_gap_placement_respect_material_body_and_permissions() {
 // for a pair so a hard-coded doubling rule cannot pass this check.
 #[cfg(test)]
 fn slab_selection(addon: bool, condition: Value, table: &str) -> Value {
-    let mut selection = slab_pack();
-    selection["packages"].as_array_mut().unwrap().truncate(1);
-    selection["roots"] = json!({"shoal":"*"});
+    let mut selection = slab_pack(addon);
     let (namespace, name, count) = if addon {
-        let pack = craftverse_content::official_package("official");
-        let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
-        let mut block: Value = serde_json::from_str(
-            selection["packages"][0]["files"]["data/blocks/salt_brick.json"]
-                .as_str()
-                .unwrap(),
-        )
-        .unwrap();
-        block["id"] = json!("bay:block:brick");
-        let mut book: Value = serde_json::from_str(include_str!(
-            "../../../../../tests/fixtures/packs/bay/data/workshop.json"
-        ))
-        .unwrap();
-        book["items"][0]["places"]["properties"] = json!({"type":"bottom"});
-        book["gathering"] = json!({"tables":[],"harvest":[]});
-        selection = json!({
-            "root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[{
-                "manifest": include_str!("../../../../../tests/fixtures/packs/bay/manifest.json"),
-                "digest":"bay-slabs","files":{"data/blocks/brick.json":block.to_string(),"data/workshop.json":book.to_string()}
-            },{
-                "manifest":pack.manifest,"digest":pack.digest,"files":files,
-                "game":include_str!("../../../../content/game.json")
-            }]
-        });
         ("bay", "brick", 2)
     } else {
         ("shoal", "salt_brick", 3)
     };
     let bytes = &mut selection["packages"][0]["files"]["data/workshop.json"];
     let mut book: Value = serde_json::from_str(bytes.as_str().unwrap()).unwrap();
-    let block = format!("{namespace}:block:{name}");
     let g = &mut book["gathering"];
-    let rules = g["harvest"].as_array_mut().unwrap();
-    rules.retain(|r| r["block"] != block);
-    rules.push(json!({"block":block,"ticks":1,"worldDrop":true,"table":format!("{namespace}:loot_table:single"),
-        "stateTable":{"when":condition,"table":table}}));
-    for (label, n) in [("single", 1), ("pair", count)] {
-        g["tables"].as_array_mut().unwrap().push(json!({
-            "id":format!("{namespace}:loot_table:{label}"),
-            "drops":[{"stack":{"item":format!("{namespace}:item:{name}"),"count":n}}]
-        }));
-    }
+    let rule = g["harvest"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["block"] == format!("{namespace}:block:{name}"))
+        .unwrap();
+    rule["stateTable"] = json!({"when":condition,"table":table});
+    g["tables"].as_array_mut().unwrap().push(json!({
+        "id":format!("{namespace}:loot_table:pair"),
+        "drops":[{"stack":{"item":format!("{namespace}:item:{name}"),"count":count}}]
+    }));
     *bytes = json!(book.to_string());
     selection
 }

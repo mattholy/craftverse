@@ -181,7 +181,7 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 | model | 必要属性与行为 |
 | --- | --- |
 | slab | `type` 取 bottom、top、double，命中下半的顶面、上半的底面或经空隙对准相邻面时，同种半块可叠合。用 [stateTable](survival.md#采集) 声明双层掉落 |
-| stairs | `facing` 取 north、east、south、west，`half` 取 bottom、top，同层邻接决定内外角 |
+| stairs | `facing` 取 north、east、south、west，`half` 取 bottom、top，沿玩家水平视线升高，点底面或侧面上半部倒置。同层前方与其朝向垂直的楼梯产生外角，后方产生内角，外角优先。侧面有同向延伸时保留直边 |
 | fence、wall、pane | 按四邻同类和实心方块拼接，栅栏和墙碰撞高 1.5 格 |
 | gate | 四向 facing，横向连接栅栏和墙 |
 | elements | `definition.elements` 为 1 至 9 个 `[x0,y0,z0,x1,y1,z1]`，各轴为 0 到 16 的整数且起点小于终点。可用四向 facing 旋转，原型朝北 |
@@ -189,4 +189,6 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 
 楼梯、台阶和栅栏门须声明全部方向或层次组合。非法坐标、缺少组合或把 elements 数组用于其他模型会使包加载失败。连接由宿主按邻格求值，存档只记录声明的状态。模型不自动添加机关、掉落、作物生长等玩法。
 
-运行 `cargo test -p craftverse-session --lib materials::model_tests` 可复验独立根包。在不加载官方包的情况下，测试仅修改 `shoal:block:salt_brick` 的定义和物品放置状态，经过宿主放置两次、合并台阶、保存区域并重新载入。
+运行 `cargo test -p craftverse-session --lib materials::model_tests` 可复验独立根包。测试把 `shoal:block:salt_brick` 定义为台阶，经过宿主放置两次、合并、保存区域并重新载入。
+
+运行 `cargo test --locked -p craftverse-session --lib materials::stair_tests` 复验[楼梯样例](../game/engine/session/src/materials/stair_tests.rs)。受信附加包 bay 和独立根包 shoal 使用相同的八态定义与放置规则。测试跨区放置两种朝向，重开后拆除转角邻居，检查直边恢复及一次掉落。缺少任一朝向与上下半的组合时拒绝加载。转角随邻格计算，包中不需要另存 shape 属性。

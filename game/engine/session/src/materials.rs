@@ -571,37 +571,80 @@ mod model_tests {
         assert_eq!(elevations, BTreeSet::from([0, 512, 1024]));
     }
 
-    pub(super) fn slab_pack() -> Value {
-        let mut pack = ecology::tests::selection();
-        let files = &mut pack["packages"][0]["files"];
-        let key = "data/blocks/salt_brick.json";
-        let id = "shoal:item:salt_brick";
-        let mut block: Value = serde_json::from_str(files[key].as_str().unwrap()).unwrap();
+    // Build the same shape fixture in either an add-on or a standalone root.
+    pub(super) fn brick_pack(addon: bool, model: &str, states: &[Value]) -> Value {
+        let (mut selection, namespace, name) = if addon {
+            let pack = craftverse_content::official_package("official");
+            let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
+            let pack = json!({
+                "root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[{
+                    "manifest": include_str!("../../../../tests/fixtures/packs/bay/manifest.json"),
+                    "digest":format!("bay-{model}"),"files":{
+                        "data/blocks/brick.json":include_str!("../../../../tests/fixtures/packs/bay/data/blocks/brick.json"),
+                        "data/workshop.json":include_str!("../../../../tests/fixtures/packs/bay/data/workshop.json")
+                    }
+                },{
+                    "manifest":pack.manifest,"digest":pack.digest,"files":files,
+                    "game":include_str!("../../../content/game.json")
+                }]
+            });
+            (pack, "bay", "brick")
+        } else {
+            let mut pack = ecology::tests::selection();
+            pack["packages"].as_array_mut().unwrap().truncate(1);
+            pack["roots"] = json!({"shoal":"*"});
+            (pack, "shoal", "salt_brick")
+        };
+        let files = &mut selection["packages"][0]["files"];
+        let key = format!("data/blocks/{name}.json");
+        let mut block: Value = serde_json::from_str(files[&key].as_str().unwrap()).unwrap();
         let def = &mut block["definition"];
-        def["model"] = json!("slab");
-        def["initial"] = json!({"type":"bottom"});
-        def["states"] = json!(
-            ["bottom", "top", "double"]
-                .map(|kind| json!({"properties":{"type":kind},"brightness":0}))
-        );
+        def["model"] = json!(model);
+        def["initial"] = states[0].clone();
+        def["states"] = states
+            .iter()
+            .map(|props| json!({"properties":props,"brightness":0}))
+            .collect();
         files[key] = json!(block.to_string());
+
         let mut book: Value =
             serde_json::from_str(files["data/workshop.json"].as_str().unwrap()).unwrap();
+        let item_id = format!("{namespace}:item:{name}");
         let item = book["items"]
             .as_array_mut()
             .unwrap()
             .iter_mut()
-            .find(|v| v["id"] == id)
+            .find(|v| v["id"] == item_id)
             .unwrap();
-        item["places"]["properties"] = json!({"type":"bottom"});
+        item["places"]["properties"] = states[0].clone();
+        let g = &mut book["gathering"];
+        if addon {
+            *g = json!({"tables":[],"harvest":[]});
+        }
+        let id = format!("{namespace}:block:{name}");
+        let table = format!("{namespace}:loot_table:single");
+        let rules = g["harvest"].as_array_mut().unwrap();
+        rules.retain(|r| r["block"] != id);
+        rules.push(json!({"block":id,"ticks":1,"worldDrop":true,"table":table}));
+        g["tables"].as_array_mut().unwrap().push(json!({
+            "id":table,"drops":[{"stack":{"item":item_id,"count":1}}]
+        }));
         files["data/workshop.json"] = json!(book.to_string());
-        pack
+        selection
+    }
+
+    pub(super) fn slab_pack(addon: bool) -> Value {
+        brick_pack(
+            addon,
+            "slab",
+            &["bottom", "top", "double"].map(|kind| json!({"type":kind})),
+        )
     }
 
     #[test]
     fn merging_a_storage_slab_cannot_overwrite_its_contents() {
         use crate::table_pack_tests::{click, panel};
-        let mut pack = slab_pack();
+        let mut pack = slab_pack(false);
         let file = &mut pack["packages"][0]["files"]["data/workshop.json"];
         let mut book: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
         book["blockUses"] = json!([{"block":"shoal:block:salt_brick","kind":"storage","slots":1}]);
@@ -641,7 +684,7 @@ mod model_tests {
 
     #[test]
     fn standalone_pack_declares_slabs_combines_matching_halves_and_restores() {
-        let pack = slab_pack();
+        let pack = slab_pack(false);
         let id = "shoal:item:salt_brick";
         let open = || Play::open(42, true, &pack.to_string()).unwrap();
         let mut p = open();
@@ -674,3 +717,6 @@ mod model_tests {
 
 #[cfg(test)]
 mod slab_tests;
+
+#[cfg(test)]
+mod stair_tests;

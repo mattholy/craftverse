@@ -434,16 +434,22 @@ const WIDTH: usize = 19;
 const HEIGHT: usize = 13;
 
 const MAX_PATCH: usize = 262_144;
+const MAX_RECIPES_BYTES: usize = 128 * 1024;
+const MAX_PALETTE_BYTES: usize = 64 * 1024;
 
 // Whole entries only. Tags may expand a single recipe into a large set of
 // choices, so a count cap alone cannot bound the reliable stream.
-fn bounded_list<T: serde::Serialize>(entries: impl IntoIterator<Item = T>, limit: usize) -> Value {
+fn bounded_list<T: serde::Serialize>(
+    entries: impl IntoIterator<Item = T>,
+    limit: usize,
+    max_bytes: usize,
+) -> Value {
     let mut bytes = 2;
     let mut list = Vec::new();
     for entry in entries.into_iter().take(limit) {
         let value = json!(entry);
         bytes += value.to_string().len() + usize::from(!list.is_empty());
-        if bytes > 65_536 {
+        if bytes > max_bytes {
             break;
         }
         list.push(value);
@@ -553,7 +559,7 @@ impl Play {
             if panel["revision"].is_u64() {
                 p.receipts.panel_revision = p.targets.revision;
                 if panel["kind"] == "crafting" && let Some(recipes) = p.panel_recipes() {
-                    panel["recipes"] = bounded_list(recipes, 256);
+                    panel["recipes"] = bounded_list(recipes, 256, MAX_RECIPES_BYTES);
                 }
             }
             let aim = p.pick(m.yaw, m.pitch).map(|hit| hit.block);
@@ -634,7 +640,7 @@ impl Play {
             "edits":edits
             });
             if full && p.creative && p.permit().place {
-                packet["palette"] = bounded_list(p.materials.build.iter().map(|(id, _)| id), 4096);
+                packet["palette"] = bounded_list(p.materials.build.iter().map(|(id, _)| id), 4096, MAX_PALETTE_BYTES);
             }
             encode_patch(packet)
         })

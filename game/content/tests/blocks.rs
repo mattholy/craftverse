@@ -851,6 +851,17 @@ fn wooden_axe_accepts_mixed_planks_in_either_mirror_and_column() {
     }
 }
 
+fn building_material(book: &craftverse_engine::workshop::Workshop, name: &str) -> String {
+    match name {
+        "quartz" | "purpur" => format!("{name}_block"),
+        n if n.ends_with("brick") || n == "deepslate_tile" => format!("{n}s"),
+        n if book.item(&format!("craftverse:item:{n}_planks")).is_some() => {
+            format!("{n}_planks")
+        }
+        n => n.to_owned(),
+    }
+}
+
 #[test]
 fn slab_recipes_use_one_full_row_and_yield_six() {
     let (book, _) = craftverse_content::default_workshop();
@@ -876,14 +887,7 @@ fn slab_recipes_use_one_full_row_and_yield_six() {
     assert_eq!(slabs.len(), 105);
     assert!(!slabs.contains("petrified_oak"));
     for name in slabs {
-        let source = match name {
-            "quartz" | "purpur" => format!("{name}_block"),
-            n if n.ends_with("brick") || n == "deepslate_tile" => format!("{n}s"),
-            n if book.item(&format!("craftverse:item:{n}_planks")).is_some() => {
-                format!("{n}_planks")
-            }
-            n => n.to_owned(),
-        };
+        let source = building_material(&book, name);
         let output = workshop::stack(&format!("craftverse:item:{name}_slab"), 6);
         for row in 0..3 {
             let mut grid = empty.clone();
@@ -962,4 +966,92 @@ fn double_slab_loot_requires_a_suitable_tool_and_costs_one_use() {
             assert!(rule.drops([0; 3]).eq(expected), "{name} {layer}");
         }
     }
+}
+
+#[test]
+fn stairs_require_six_materials_in_either_mirror_and_yield_four() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let item = |name: &str| workshop::stack(&format!("craftverse:item:{name}"), 1);
+    let empty = std::array::from_fn(|_| None);
+    let recipes = serde_json::to_value(table.recipe_book(&empty, &[])).unwrap();
+    let stairs = recipes
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| {
+            r["output"]["item"]
+                .as_str()?
+                .strip_prefix("craftverse:item:")?
+                .strip_suffix("_stairs")
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(stairs.len(), 102);
+    for name in stairs {
+        let source = building_material(&book, name);
+        let output = workshop::stack(&format!("craftverse:item:{name}_stairs"), 4);
+        for slots in [[0, 3, 4, 6, 7, 8], [2, 4, 5, 6, 7, 8]] {
+            let mut grid = empty.clone();
+            for i in slots {
+                grid[i] = item(&source);
+            }
+            assert_eq!(table.preview(&grid), output.as_ref(), "{name}");
+            let mut bag = [None];
+            assert!(table.craft(&mut grid, &mut bag));
+            assert_eq!(bag[0], output);
+            assert_eq!(grid, empty);
+        }
+    }
+    for (a, b, c, out) in [
+        (
+            "sandstone",
+            "cut_sandstone",
+            "chiseled_sandstone",
+            "sandstone",
+        ),
+        (
+            "red_sandstone",
+            "cut_red_sandstone",
+            "chiseled_red_sandstone",
+            "red_sandstone",
+        ),
+        ("purpur_block", "purpur_pillar", "purpur_block", "purpur"),
+        (
+            "quartz_block",
+            "quartz_pillar",
+            "chiseled_quartz_block",
+            "quartz",
+        ),
+    ] {
+        let grid = [
+            item(a),
+            None,
+            None,
+            item(b),
+            item(c),
+            None,
+            item(a),
+            item(b),
+            item(c),
+        ];
+        assert_eq!(
+            table.preview(&grid).unwrap().item.name(),
+            format!("{out}_stairs")
+        );
+    }
+    let mut grid = empty;
+    for i in [0, 3, 4, 6, 7] {
+        grid[i] = item("oak_planks");
+    }
+    for wrong in [None, item("spruce_planks"), item("oak_slab")] {
+        grid[8] = wrong;
+        assert!(table.preview(&grid).is_none());
+    }
+    grid[8] = item("oak_planks");
+    grid.swap(0, 2);
+    assert!(table.preview(&grid).is_none());
 }
