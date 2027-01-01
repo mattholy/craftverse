@@ -518,22 +518,39 @@ fn competing_slab_placements_charge_only_the_first_guest() {
 
 #[test]
 fn guest_can_craft_from_the_end_of_the_stairs_book() {
+    guest_crafts_recipe(
+        json!([{"item":"craftverse:item:yellow_wool","count":6}]),
+        "_stairs",
+        102,
+        "craftverse:recipe:yellow_wool_stairs",
+        json!({"item":"craftverse:item:yellow_wool_stairs","count":4}),
+    );
+}
+
+#[test]
+fn guest_can_craft_from_the_end_of_the_fence_book() {
+    guest_crafts_recipe(
+        json!([{"item":"craftverse:item:warped_planks","count":4},{"item":"craftverse:item:stick","count":2}]),
+        "_fence",
+        14,
+        "craftverse:recipe:warped_fence",
+        json!({"item":"craftverse:item:warped_fence","count":3}),
+    );
+}
+
+fn guest_crafts_recipe(items: Value, suffix: &str, count: usize, id: &str, expected: Value) {
     let (mut p, _) = fixture();
     assert!(p.admit("shared", A, "1", "", true));
-    p.party.get_mut(A).unwrap().items.backpack =
-        serde_json::from_value(json!([{"item":"craftverse:item:yellow_wool","count":6}])).unwrap();
+    p.party.get_mut(A).unwrap().items.backpack = serde_json::from_value(items).unwrap();
     let view = open(&mut p, A);
     let book = view["recipes"].as_array().unwrap();
     assert_eq!(
         book.iter()
-            .filter(|r| r["id"].as_str().unwrap().ends_with("_stairs"))
+            .filter(|r| r["id"].as_str().unwrap().ends_with(suffix))
             .count(),
-        102
+        count
     );
-    let recipe = book
-        .iter()
-        .find(|r| r["id"] == "craftverse:recipe:yellow_wool_stairs")
-        .unwrap();
+    let recipe = book.iter().find(|r| r["id"] == id).unwrap();
     assert_eq!(recipe["available"], true);
     submit(
         &mut p,
@@ -542,10 +559,7 @@ fn guest_can_craft_from_the_end_of_the_stairs_book() {
         "ok",
     );
     let laid = patch(&mut p, A)["panel"].take();
-    assert_eq!(
-        laid["output"],
-        json!({"item":"craftverse:item:yellow_wool_stairs","count":4})
-    );
+    assert_eq!(laid["output"], expected);
     submit(&mut p, A, gesture(&laid, json!("craft")), "ok");
     let made = patch(&mut p, A)["panel"].take();
     assert_eq!(made["cursor"], laid["output"]);

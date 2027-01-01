@@ -427,7 +427,7 @@ fn fence_arms_cross_seams_and_collision_extends_above_the_visible_post() {
     let post = Block([-1, 0, 0]);
     let next = Block([0, 0, 0]);
     world.set(post, Some(fence)).unwrap();
-    let ray = Camera::new(Block([-1, 0, -1]), [0.9, 0.45, 0.5]).unwrap();
+
     for (value, arms) in [
         (None, false),
         (Some(fence), true),
@@ -439,8 +439,14 @@ fn fence_arms_cross_seams_and_collision_extends_above_the_visible_post() {
             world: &world,
             shapes: &shapes,
         };
-        let target = space.raycast(ray, [0., 0., 1.], 2.).unwrap();
-        assert_eq!(target.map(|h| h.block), arms.then_some(post));
+        // Both rails can be targeted. The gap between them still blocks movement.
+        for (height, rail) in [(0.45, true), (0.65, false), (0.8, true)] {
+            let ray = Camera::new(Block([-1, 0, -1]), [0.9, height, 0.5]).unwrap();
+            let target = space.raycast(ray, [0., 0., 1.], 2.).unwrap();
+            assert_eq!(target.map(|h| h.block), (arms && rail).then_some(post));
+        }
+        let gap = Aabb::new(post, [900, 660, 490], [24; 3]).unwrap();
+        assert_eq!(!space.overlaps(gap).unwrap().is_empty(), arms);
         let high = Aabb::new(post, [900, U + 400, 490], [24; 3]).unwrap();
         assert_eq!(!space.overlaps(high).unwrap().is_empty(), arms);
         let above = Aabb::new(post, [490, U + 512, 490], [24; 3]).unwrap();

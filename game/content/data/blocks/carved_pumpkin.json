@@ -3,6 +3,7 @@
   "name": "雕刻南瓜",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [119, 148, 73],
     "queue": "opaque",
     "collision": "full",

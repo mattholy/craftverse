@@ -3,6 +3,7 @@
   "name": "金合欢树叶",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [134, 154, 57],
     "queue": "cutout",
     "collision": "full",

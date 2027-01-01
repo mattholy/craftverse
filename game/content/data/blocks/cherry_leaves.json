@@ -3,6 +3,7 @@
   "name": "樱花树叶",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [236, 155, 188],
     "queue": "cutout",
     "collision": "full",

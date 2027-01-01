@@ -10047,7 +10047,8 @@
         "properties": {}
       }
     },
-    { "id": "craftverse:item:wooden_axe", "limit": 1, "durability": 59 }
+    { "id": "craftverse:item:wooden_axe", "limit": 1, "durability": 59 },
+    { "id": "craftverse:item:nether_brick", "limit": 64 }
   ],
   "tags": [
     {
@@ -14570,6 +14571,256 @@
         ]
       },
       "output": { "item": "craftverse:item:yellow_wool_stairs", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:nether_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:nether_brick", "count": 1 },
+          { "item": "craftverse:item:nether_brick", "count": 1 },
+          { "item": "craftverse:item:nether_brick", "count": 1 },
+          { "item": "craftverse:item:nether_brick", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:nether_bricks", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:acacia_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:acacia_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:bamboo_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:bamboo_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:birch_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:birch_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:cherry_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cherry_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:crimson_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:crimson_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:dark_oak_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:dark_oak_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:jungle_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:jungle_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:mangrove_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mangrove_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:nether_brick_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          { "item": "craftverse:item:nether_brick", "count": 1 },
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          { "item": "craftverse:item:nether_brick", "count": 1 },
+          { "item": "craftverse:item:nether_bricks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:nether_brick_fence", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:oak_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:oak_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:pale_oak_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pale_oak_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:poplar_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:poplar_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:spruce_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:spruce_fence", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:warped_fence",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:warped_fence", "count": 3 }
     }
   ],
   "stations": [
@@ -14860,6 +15111,14 @@
       "station": "craftverse:station:furnace",
       "inputs": [{ "item": "craftverse:item:yellow_terracotta", "count": 1 }],
       "output": { "item": "craftverse:item:yellow_glazed_terracotta", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 10
+    },
+    {
+      "id": "craftverse:process:nether_brick",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:netherrack", "count": 1 }],
+      "output": { "item": "craftverse:item:nether_brick", "count": 1 },
       "ticks": 600,
       "experienceHundredths": 10
     }
@@ -16942,6 +17201,70 @@
       {
         "id": "craftverse:loot_table:yellow_wool_stairs",
         "drops": [{ "stack": { "item": "craftverse:item:yellow_wool_stairs", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:nether_brick_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:nether_brick_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:nether_bricks",
+        "drops": [{ "stack": { "item": "craftverse:item:nether_bricks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:netherrack",
+        "drops": [{ "stack": { "item": "craftverse:item:netherrack", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oak_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:oak_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:spruce_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:spruce_fence", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_fence",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_fence", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -17632,10 +17955,12 @@
       {
         "block": "craftverse:block:netherrack",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 60,
-        "table": "craftverse:loot_table:stone",
-        "level": 0,
-        "natural": "craftverse:loot_table:rock_wild"
+        "level": 1,
+        "unqualifiedTicks": 40,
+        "ticks": 12,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:netherrack",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:blackstone",
@@ -20128,6 +20453,130 @@
         "ticks": 24,
         "tickSteps": 3,
         "table": "craftverse:loot_table:yellow_wool_stairs",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:acacia_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:acacia_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:bamboo_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:bamboo_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:birch_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:birch_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cherry_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cherry_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:crimson_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:crimson_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_oak_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:dark_oak_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:jungle_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:jungle_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mangrove_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:mangrove_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:nether_brick_fence",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 200,
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:nether_brick_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:nether_bricks",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 200,
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:nether_bricks",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oak_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:oak_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:pale_oak_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:pale_oak_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:poplar_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:poplar_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:spruce_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:spruce_fence",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:warped_fence",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 60,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:warped_fence",
         "worldDrop": true
       }
     ],

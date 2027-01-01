@@ -3,6 +3,7 @@
   "name": "下界砖栅栏",
   "definition": {
     "model": "fence",
+    "fenceGroup": "craftverse:fence_group:nether_brick",
     "color": [86, 47, 55],
     "queue": "cutout",
     "collision": "full",

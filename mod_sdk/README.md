@@ -182,10 +182,17 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 | --- | --- |
 | slab | `type` 取 bottom、top、double，命中下半的顶面、上半的底面或经空隙对准相邻面时，同种半块可叠合。用 [stateTable](survival.md#采集) 声明双层掉落 |
 | stairs | `facing` 取 north、east、south、west，`half` 取 bottom、top，沿玩家水平视线升高，点底面或侧面上半部倒置。同层前方与其朝向垂直的楼梯产生外角，后方产生内角，外角优先。侧面有同向延伸时保留直边 |
-| fence、wall、pane | 按四邻同类和实心方块拼接，栅栏和墙碰撞高 1.5 格 |
+| fence | 立柱和横杆按四邻连接，碰撞高 1.5 格，瞄准按可见形状 |
+| wall、pane | 按四邻同类和实心方块拼接，墙碰撞高 1.5 格 |
 | gate | 四向 facing，横向连接栅栏和墙 |
 | elements | `definition.elements` 为 1 至 9 个 `[x0,y0,z0,x1,y1,z1]`，各轴为 0 到 16 的整数且起点小于终点。可用四向 facing 旋转，原型朝北 |
 | cross | 交叉面片，用于花草等剪裁材质 |
+
+栅栏可在 definition 中声明 `"fenceGroup": "shoal:fence_group:reed"`。包内首次使用本命名空间的组名即声明该组，名称最多 64 字符。也可引用直接依赖包已声明的组。相邻栅栏只在组相同或双方都省略时连接。组名类型不符、引用未知组或未声明依赖、在其他模型上设置分组都会使宿主拒绝加载。单包静态检查仅验证引用格式和依赖声明。
+
+栅栏也连接完整碰撞方块、双层台阶、楼梯的高背面和栅栏门两端。单层台阶、墙和玻璃板不会拉出横杆。完整立方体可在 definition 中设置 `"noFenceSupport": true` 阻止连接。该字段只适用于 cube 模型。连接随邻格变化，不写入存档。
+
+用 `cargo test --locked -p craftverse-session --lib fence` 复验。测试把 bay 的砖声明为加入直接依赖的 `craftverse:fence_group:wood`，在独立根包 shoal 中给盐砖指定 `shoal:fence_group:reed`。两套包都用生存操作跨区块放置、重开、拆除并检查横杆、碰撞和掉落。测试还覆盖未声明依赖、未知组和错误模型的拒载。
 
 楼梯、台阶和栅栏门须声明全部方向或层次组合。非法坐标、缺少组合或把 elements 数组用于其他模型会使包加载失败。连接由宿主按邻格求值，存档只记录声明的状态。模型不自动添加机关、掉落、作物生长等玩法。
 

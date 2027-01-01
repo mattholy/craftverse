@@ -3,6 +3,7 @@
   "name": "橙色杨树树叶",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [91, 144, 67],
     "queue": "cutout",
     "collision": "full",

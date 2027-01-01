@@ -1684,6 +1684,7 @@
     "craftverse:block:void_air": null
   },
   "items": {
+    "craftverse:item:nether_brick": "item/nether_brick",
     "craftverse:item:stick": "item/stick",
     "craftverse:item:resin": "item/honey_bottle",
     "craftverse:item:jar": "item/glass_bottle",

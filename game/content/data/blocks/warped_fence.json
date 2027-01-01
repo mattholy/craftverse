@@ -3,6 +3,7 @@
   "name": "诡异木栅栏",
   "definition": {
     "model": "fence",
+    "fenceGroup": "craftverse:fence_group:wood",
     "color": [38, 118, 115],
     "queue": "cutout",
     "collision": "full",

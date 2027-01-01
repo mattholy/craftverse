@@ -197,14 +197,50 @@ async function recoverSteps(page, canvas, panel, reopen, stairs) {
   await expect(canvas).toHaveAttribute('data-target', '-2023,116,-1016,0,1,0')
 }
 
-async function stripStump(page, canvas, panel, reopen) {
+async function craftWithSticks(panel, item) {
   const { bar, take } = await makeSprucePlanks(panel)
-  for (const name of ['木棍', '木斧']) {
+  for (const name of ['木棍', item]) {
     await panel.locator('.recipe-book input[type=search]').fill(name)
     await panel.locator('.recipe-book .results').getByRole('button', { name, exact: true }).click()
     await take.click({ modifiers: ['Shift'] })
   }
-  await expect(bar.nth(2)).toHaveAttribute('title', '木斧 × 1，耐久 59')
+  return bar.nth(2)
+}
+
+async function recoverFence(page, canvas, panel, reopen) {
+  const name = '云杉木栅栏'
+  const slot = await craftWithSticks(panel, name)
+  await expect(slot).toHaveAttribute('title', '云杉木栅栏 × 3')
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.keyboard.press('3')
+  await expect(page.locator('.hands strong')).toHaveText(name)
+  await digBlock(page, canvas, 5)
+  const stump = '-2023,116,-1016,0,1,0'
+  const post = '-2023,117,-1016,-1,0,0'
+  await expect(canvas).toHaveAttribute('data-target', stump)
+  const count = page.locator('.hands span[aria-current=true] b')
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(count).toHaveText('2')
+  await expect(canvas).toHaveAttribute('data-target', post)
+  // The narrow post leaves the front edge of the stump exposed.
+  await look(page, 180)
+  await expect(canvas).toHaveAttribute('data-target', stump)
+  await look(page, -180)
+  await expect(canvas).toHaveAttribute('data-target', post)
+  await reopen()
+  await canvas.click()
+  await page.keyboard.press('3')
+  await expect(count).toHaveText('2')
+  await expect(canvas).toHaveAttribute('data-target', post)
+  await digBlock(page, canvas, 1)
+  await expect(count).toHaveText('3', { timeout: 10000 })
+  await expect(canvas).toHaveAttribute('data-target', stump)
+}
+
+async function stripStump(page, canvas, panel, reopen) {
+  const slot = await craftWithSticks(panel, '木斧')
+  await expect(slot).toHaveAttribute('title', '木斧 × 1，耐久 59')
   await page.keyboard.press('Escape')
   await canvas.click()
   await page.keyboard.press('3')
@@ -592,6 +628,7 @@ test.describe('survival wood', () => {
   // Keep the same CSS layout while reducing raster work on software WebGPU.
   test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
   for (const [seed, x, y, z, species, goal] of [
+    ['785', -2023, 117, -1016, '云杉', 'a reloaded fence'],
     ['785', -2023, 117, -1016, '云杉', 'reloaded stairs'],
     ['785', -2023, 117, -1016, '云杉', 'a reloaded double slab'],
     ['785', -2023, 117, -1016, '云杉', 'a stripped log'],
@@ -674,6 +711,7 @@ test.describe('survival wood', () => {
       if (spruce) {
         await canvas.click()
         await gatherAboveTable(page, canvas, x, y, z, 2)
+        if (goal === 'a reloaded fence') return recoverFence(page, canvas, panel, reopen)
         if (goal === 'reloaded stairs') return recoverSteps(page, canvas, panel, reopen, true)
         if (goal === 'a reloaded double slab')
           return recoverSteps(page, canvas, panel, reopen, false)

@@ -314,3 +314,21 @@ test('local timber has end grain, bark and a separate wooden axe sprite', async 
   expect(axe?.startsWith('iVBOR')).toBe(true)
   expect(axe === items['craftverse:item:wooden_pickaxe']).toBe(false)
 })
+
+test('local fences keep a distinct bamboo texture and nether brick item', async ({ request }) => {
+  const response = await request.get('./__cv_local_pack.json')
+  const { blocks, items } = await response.json()
+  const fences = Object.keys(blocks).filter((id) => id.endsWith('_fence'))
+  expect(fences).toHaveLength(14)
+  for (const id of fences) {
+    const source = id.endsWith(':nether_brick_fence')
+      ? 'craftverse:block:nether_bricks'
+      : id.replace(/_fence$/, '_planks')
+    const face = blocks[id][0].png
+    expect(face?.startsWith('iVBOR'), id).toBe(true)
+    expect(face === blocks[source][0].png, id).toBe(id !== 'craftverse:block:bamboo_fence')
+  }
+  const brick = items['craftverse:item:nether_brick']
+  expect(brick?.startsWith('iVBOR')).toBe(true)
+  expect(brick === blocks['craftverse:block:nether_bricks'][0].png).toBe(false)
+})

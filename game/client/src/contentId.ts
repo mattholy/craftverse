@@ -18,6 +18,7 @@ export const contentKinds = [
   'process',
   'start',
   'tool_kind',
+  'fence_group',
   'loot_table',
   'attribute',
   'effect',
@@ -40,7 +41,7 @@ export function contentName(id: unknown, type: ContentKind, owner?: string): str
   const name = parts[3]!
   if (type === 'permission' ? name.length > 64 : !/^[a-z][a-z0-9_]*$/.test(name)) return
   if ((type === 'action' || type === 'sound') && name.length > 48) return
-  if (type === 'item' && (parts[1]!.length > 64 || name.length > 64)) return
+  if ((type === 'item' || type === 'fence_group') && name.length > 64) return
   return name
 }
 

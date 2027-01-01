@@ -3,6 +3,7 @@
   "name": "屏障",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [138, 136, 132],
     "queue": "opaque",
     "collision": "full",

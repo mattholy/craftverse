@@ -3,6 +3,7 @@
   "name": "青色潜影盒",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [40, 124, 131],
     "queue": "opaque",
     "collision": "full",

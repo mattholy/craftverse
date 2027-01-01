@@ -3,6 +3,7 @@
   "name": "深色橡木栅栏",
   "definition": {
     "model": "fence",
+    "fenceGroup": "craftverse:fence_group:wood",
     "color": [86, 57, 35],
     "queue": "cutout",
     "collision": "full",

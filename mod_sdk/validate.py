@@ -81,7 +81,13 @@ def main(root):
         if not blocks:
             raise ValueError("noBlocks")
         for path in blocks:
-            check_block(read(path), f"{pack['id']}:block:{path.stem}")
+            block = read(path)
+            check_block(block, f"{pack['id']}:block:{path.stem}")
+            group = block.get("definition", {}).get("fenceGroup")
+            if group:
+                owner = group.split(":")[0]
+                if owner != pack["id"] and owner not in pack.get("dependencies", {}):
+                    raise ValueError("fenceGroupDependency")
     except ValidationError as error:
         sys.exit(json.dumps({"ok": False, "code": "schema", "path": str(path), "field": error.json_path}))
     except (OSError, json.JSONDecodeError, UnicodeError):

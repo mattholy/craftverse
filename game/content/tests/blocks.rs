@@ -238,6 +238,7 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
             _ => (&["log", "wood"], 4, true),
         };
         check_block(&format!("{wood}_planks"), 180, fuel);
+        check_block(&format!("{wood}_fence"), 180, fuel);
         let planks = format!("craftverse:item:{wood}_planks");
         for part in parts {
             for prefix in ["", "stripped_"] {
@@ -390,6 +391,9 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
         ("deepslate", "cobbled_deepslate", 900, 135, 69),
         ("cobbled_deepslate", "cobbled_deepslate", 1050, 159, 81),
         ("furnace", "furnace", 1050, 159, 81),
+        ("netherrack", "netherrack", 120, 18, 9),
+        ("nether_bricks", "nether_bricks", 600, 90, 45),
+        ("nether_brick_fence", "nether_brick_fence", 600, 90, 45),
     ] {
         let state = book
             .item(&format!("craftverse:item:{block}"))
@@ -461,6 +465,7 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
         ("stone", "smooth_stone", 10),
         ("cobbled_deepslate", "deepslate", 10),
         ("sand", "glass", 10),
+        ("netherrack", "nether_brick", 10),
         ("red_sand", "glass", 10),
         ("oak_leaves", "leaf_litter", 10),
         ("stone_bricks", "cracked_stone_bricks", 10),
@@ -1054,4 +1059,69 @@ fn stairs_require_six_materials_in_either_mirror_and_yield_four() {
     grid[8] = item("oak_planks");
     grid.swap(0, 2);
     assert!(table.preview(&grid).is_none());
+}
+
+#[test]
+fn fences_require_two_rows_of_matching_materials_and_the_correct_center() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let item = |name: &str| workshop::stack(&format!("craftverse:item:{name}"), 1);
+    let mut grid = std::array::from_fn(|_| item("nether_brick"));
+    let mut bag = [None];
+    assert!(book.craft(&mut grid, &mut bag));
+    assert_eq!(bag[0], item("nether_bricks"));
+    assert!(grid.iter().all(Option::is_none));
+    let empty = std::array::from_fn(|_| None);
+    let recipes = serde_json::to_value(table.recipe_book(&empty, &[])).unwrap();
+    let fences = recipes
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|r| {
+            r["output"]["item"]
+                .as_str()?
+                .strip_prefix("craftverse:item:")?
+                .strip_suffix("_fence")
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(fences.len(), 14);
+    for name in fences {
+        let (side, center, count) = if name == "nether_brick" {
+            ("nether_bricks".to_owned(), "nether_brick", 6)
+        } else {
+            (format!("{name}_planks"), "stick", 3)
+        };
+        let output = workshop::stack(&format!("craftverse:item:{name}_fence"), count);
+        for start in [0, 3] {
+            let mut grid = empty.clone();
+            for row in [start, start + 3] {
+                grid[row] = item(&side);
+                grid[row + 1] = item(center);
+                grid[row + 2] = item(&side);
+            }
+            let mut invalid = grid.clone();
+            invalid[start] = item(if name == "oak" {
+                "birch_planks"
+            } else {
+                "oak_planks"
+            });
+            assert!(table.preview(&invalid).is_none());
+            invalid = grid.clone();
+            invalid[start + 1] = item(if center == "stick" {
+                "nether_brick"
+            } else {
+                "stick"
+            });
+            assert!(table.preview(&invalid).is_none());
+            assert_eq!(table.preview(&grid), output.as_ref(), "{name}");
+            let mut bag = [None];
+            assert!(table.craft(&mut grid, &mut bag));
+            assert_eq!(bag[0], output);
+            assert_eq!(grid, empty);
+        }
+    }
 }

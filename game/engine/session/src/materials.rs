@@ -181,6 +181,12 @@ impl Materials {
                     geometry
                 },
             );
+            if let Some(group) = &def.fence_group {
+                shapes.bind_fence_group(id, group.clone());
+            }
+            if def.no_fence_support {
+                shapes.exclude_fence_support(id);
+            }
             let facing = match props.get("facing") {
                 Some(s) => serde_json::from_value(serde_json::Value::String(s.clone())).ok()?,
                 None => Facing::Up,
@@ -720,3 +726,6 @@ mod slab_tests;
 
 #[cfg(test)]
 mod stair_tests;
+
+#[cfg(test)]
+mod fence_tests;

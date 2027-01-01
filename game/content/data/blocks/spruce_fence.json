@@ -3,6 +3,7 @@
   "name": "云杉木栅栏",
   "definition": {
     "model": "fence",
+    "fenceGroup": "craftverse:fence_group:wood",
     "color": [118, 80, 43],
     "queue": "cutout",
     "collision": "full",

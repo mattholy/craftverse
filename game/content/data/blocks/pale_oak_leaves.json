@@ -3,6 +3,7 @@
   "name": "苍白橡树树叶",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [157, 161, 145],
     "queue": "cutout",
     "collision": "full",

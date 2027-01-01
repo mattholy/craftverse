@@ -78,5 +78,83 @@
       "initial": {},
       "states": [{ "properties": {}, "brightness": 0 }]
     }
+  ],
+  [
+    "valid",
+    "/definition",
+    {
+      "model": "fence",
+      "fenceGroup": "coast:fence_group:reed",
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "invalid",
+    "/definition",
+    {
+      "model": "fence",
+      "fenceGroup": "craftverse:fence_group:wood",
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "invalid",
+    "/definition",
+    {
+      "model": "fence",
+      "fenceGroup": "coast:item:reed",
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "valid",
+    "/definition",
+    {
+      "model": "cube",
+      "noFenceSupport": true,
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "invalid",
+    "/definition",
+    {
+      "model": "cube",
+      "fenceGroup": "coast:fence_group:reed",
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
+  ],
+  [
+    "invalid",
+    "/definition",
+    {
+      "model": "fence",
+      "noFenceSupport": true,
+      "color": [255, 255, 255],
+      "queue": "opaque",
+      "collision": "full",
+      "initial": {},
+      "states": [{ "properties": {}, "brightness": 0 }]
+    }
   ]
 ]

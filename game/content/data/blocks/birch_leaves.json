@@ -3,6 +3,7 @@
   "name": "白桦树叶",
   "definition": {
     "model": "cube",
+    "noFenceSupport": true,
     "color": [118, 159, 77],
     "queue": "cutout",
     "collision": "full",

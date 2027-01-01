@@ -27,6 +27,12 @@ test('content IDs use the SDK vocabulary and match both owner and kind', () => {
   }
 })
 
+test('fence group names respect the block definition length limit', () => {
+  const name = 'a'.repeat(64)
+  expect(contentName('coast:fence_group:' + name, 'fence_group')).toBe(name)
+  expect(contentName('coast:fence_group:' + name + 'b', 'fence_group')).toBeUndefined()
+})
+
 test('UI identities and declared permissions use the public namespace rules', () => {
   const pattern = new RegExp(schema.pattern)
   for (const id of ['my-pack:ui:backpack', '9_world:permission:open-2', 'abc:permission:1']) {

@@ -67,6 +67,7 @@ impl StableId {
         "process",
         "start",
         "tool_kind",
+        "fence_group",
         "loot_table",
         "attribute",
         "effect",
@@ -228,6 +229,20 @@ impl Registry {
                     block.id.as_str(),
                     pack.id
                 )));
+            }
+            if let Some(group) = block
+                .definition
+                .as_ref()
+                .and_then(|d| d.fence_group.as_ref())
+                && group.package() != pack.id
+                && (!pack.dependencies.contains_key(group.package())
+                    || !self.blocks.values().any(|(b, _)| {
+                        b.id.package() == group.package()
+                            && b.definition.as_ref().and_then(|d| d.fence_group.as_ref())
+                                == Some(group)
+                    }))
+            {
+                return Err(error("unknown or undeclared fence group"));
             }
             pending.insert(block.id.clone(), (block, file.path.to_owned()));
         }

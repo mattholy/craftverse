@@ -128,6 +128,7 @@ impl Shape {
                 };
                 let links = [0, 1, 2, 3].map(|d| match near(d) {
                     Full => true,
+                    Stairs(f, _) => self == Fence && f == (d + 2) % 4,
                     Gate(f) => self != Pane && f % 2 != d % 2,
                     other => other == self,
                 });
@@ -180,6 +181,8 @@ pub struct Shapes {
     physical: BTreeMap<RuntimeId, Shape>,
     visual: BTreeMap<RuntimeId, Shape>,
     doubles: BTreeMap<RuntimeId, RuntimeId>,
+    fence_groups: BTreeMap<RuntimeId, crate::registry::StableId>,
+    no_fence_support: std::collections::BTreeSet<RuntimeId>,
 }
 impl Shapes {
     pub fn bind(&mut self, id: RuntimeId, shape: Shape) {
@@ -188,6 +191,12 @@ impl Shapes {
     pub fn bind_model(&mut self, id: RuntimeId, physical: Shape, visual: Shape) {
         self.physical.insert(id, physical);
         self.visual.insert(id, visual);
+    }
+    pub fn bind_fence_group(&mut self, id: RuntimeId, group: crate::registry::StableId) {
+        self.fence_groups.insert(id, group);
+    }
+    pub fn exclude_fence_support(&mut self, id: RuntimeId) {
+        self.no_fence_support.insert(id);
     }
     pub fn bind_double(&mut self, id: RuntimeId, double: RuntimeId) {
         self.doubles.insert(id, double);
@@ -217,7 +226,21 @@ impl Shapes {
                 else {
                     return Shape::Empty;
                 };
-                self.shape(n)
+                let other = self.shape(n);
+                if shape == Shape::Fence {
+                    match other {
+                        Shape::Fence
+                            if self.fence_groups.get(&v.id) != self.fence_groups.get(&n.id) =>
+                        {
+                            return Shape::Empty;
+                        }
+                        Shape::Full if self.no_fence_support.contains(&n.id) => {
+                            return Shape::Empty;
+                        }
+                        _ => {}
+                    }
+                }
+                other
             },
             solid,
         )
