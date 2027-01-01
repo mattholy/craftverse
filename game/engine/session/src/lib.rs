@@ -78,6 +78,7 @@ pub struct Play {
     world: World,
     generator: Generator,
     painted: bool,
+    has_structures: bool,
 
     loaded: BTreeSet<ChunkPos>,
     dirty: BTreeSet<(StableId, ChunkPos)>,
@@ -214,6 +215,28 @@ impl Play {
 }
 #[cfg(test)]
 impl Play {
+    fn vault_fixture(creative: bool) -> (Play, Block) {
+        use serde_json::{Value, json};
+        let pack = craftverse_content::official_package("vault-fixture");
+        let mut files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
+        let path = "data/worldgen.json";
+        let mut recipe: Value = serde_json::from_str(files[path]).unwrap();
+        for biome in recipe["biomes"].as_array_mut().unwrap() {
+            assert!(biome["paint"]["structure"].is_null());
+            if biome["habitat"] == "Land" {
+                biome["paint"]["structure"] = json!("craftverse:vault");
+            }
+        }
+        let worldgen = recipe.to_string();
+        files.insert(path, &worldgen);
+        let selection = json!({"root":"craftverse", "roots":{"craftverse":"*"}, "packages":[{
+            "manifest": pack.manifest, "digest": pack.digest, "files": files,
+            "game": include_str!("../../../content/game.json")
+        }]});
+        let play = Play::open(42, creative, &selection.to_string()).unwrap();
+        (play, Block([-18544, 119, -5480]))
+    }
+
     fn new(seed: u64, creative: bool) -> Self {
         let mut active = Active::default();
         active
@@ -251,6 +274,12 @@ impl Play {
         let [min, end] = dimension.bounds;
         let bounds = craftverse_engine::WorldBounds::new(min, end)?;
         let painted = catalog.biomes().any(|b| b.paint.is_some());
+        let has_structures = dimension.biomes.iter().any(|id| {
+            catalog
+                .biome(id.as_str())
+                .and_then(|b| b.paint.as_ref())
+                .is_some_and(|p| p.structure.is_some())
+        });
 
         let generator = Generator::new(seed ^ spec.salt)
             .with_wild(dimension.wild)
@@ -318,6 +347,7 @@ impl Play {
             journey,
             away: Default::default(),
             painted,
+            has_structures,
             atlas: Default::default(),
             input: Default::default(),
             lock,

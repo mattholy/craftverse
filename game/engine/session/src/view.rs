@@ -939,10 +939,12 @@ fn tower_replaces_far_geometry_and_relights_after_neighbour_reentry() {
 
 #[test]
 fn distant_ruin_cells_match_the_detailed_mesh() {
-    let p = Play::new(42, true);
-    let pos = ChunkPos(-756, -503);
-    assert!(!p.fragments(pos).is_empty());
-    assert_eq!(p.distant(pos, 4).1, p.distant(pos, 1).1);
+    let (p, Block([x, y, z])) = Play::vault_fixture(true);
+    for at in [Block([x, y, z]), Block([x - 3, y, z])] {
+        let pos = at.into();
+        assert!(p.fragments(pos).contains_key(&at));
+        assert_eq!(p.distant(pos, 4).1, p.distant(pos, 1).1);
+    }
 }
 
 /// Replay 20 windows/s at the actual 60 Hz movement rate with streaming and CPU mesh work.

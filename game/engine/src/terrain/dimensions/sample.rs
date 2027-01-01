@@ -123,7 +123,14 @@ impl<'a> Dimension<'a> {
             habitat,
             // Broad continental air masses extend the local mountain climate.
             temperature: c.marine.map_or_else(
-                || c.climate.temperature + ((g.field(502, x, z, span * 3) - 0.5) * 320.0) as i32,
+                || {
+                    if g.wild {
+                        c.climate.temperature
+                    } else {
+                        c.climate.temperature
+                            + ((g.field(502, x, z, span * 3) - 0.5) * 320.0) as i32
+                    }
+                },
                 |m| m.surface,
             ),
             moisture: c.climate.moisture,
@@ -154,13 +161,17 @@ impl<'a> Dimension<'a> {
                 let edge = |key| {
                     (g.field(key, x, z, 52) - 0.5) + (g.field(key + 1, x, z, 15) - 0.5) * 0.38
                 };
-                e.temperature += (edge(932) * 12.).round() as i32;
+                if !g.wild {
+                    e.temperature += (edge(932) * 12.).round() as i32;
+                }
                 e.variation = (e.variation + (edge(934) * 96.).round() as i32).clamp(0, 1000);
             }
             let dry = g.aridity(x, z);
-            let bias = ((dry - 0.5) * 4.0).clamp(0.0, 1.0);
-            e.temperature += (bias * 130.0) as i32;
-            e.moisture = (e.moisture - (bias * 390.0) as i32).max(0);
+            if !g.wild {
+                let bias = ((dry - 0.5) * 4.0).clamp(0.0, 1.0);
+                e.temperature += (bias * 130.0) as i32;
+                e.moisture = (e.moisture - (bias * 390.0) as i32).max(0);
+            }
             if dry >= 0.77 && e.temperature >= 200 && e.moisture <= 400 {
                 e.habitat = Habitat::Mesa;
                 if (1..=24).contains(&c.height.saturating_sub(y))

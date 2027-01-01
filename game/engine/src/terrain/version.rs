@@ -30,6 +30,8 @@ struct Settings {
     circulation: u8,
     #[serde(default, skip_serializing_if = "is_zero")]
     valleys: u8,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    regions: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     highlands: Option<super::Highlands>,
 }
@@ -52,6 +54,7 @@ impl Generator {
                 wild: self.wild,
                 circulation: u8::from(self.wild),
                 valleys: u8::from(self.wild),
+                regions: u8::from(self.wild),
                 highlands: self.highlands,
             },
         })
@@ -69,6 +72,7 @@ impl Generator {
         let settings: Settings =
             serde_json::from_value(saved.settings).map_err(|_| RestoreError::InvalidSettings)?;
         if settings.sea_level != super::SEA_LEVEL
+            || settings.regions != u8::from(settings.wild)
             || settings.valleys != u8::from(settings.wild)
             || settings.circulation != u8::from(settings.wild)
         {

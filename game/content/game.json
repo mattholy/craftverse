@@ -31,7 +31,7 @@
       ["Rock", "craftverse:stone"],
       ["Gravel", "craftverse:stone"],
       ["Sand", "craftverse:sand"],
-      ["RedStone", "craftverse:bricks"],
+      ["RedStone", "craftverse:red_sandstone"],
       ["Lava", "craftverse:lava"]
     ],
     "caves": true
@@ -88,7 +88,7 @@
         "salt": 79,
         "scale": 58,
         "attempts": 8,
-        "ground": "craftverse:dirt",
+        "ground": "craftverse:grass_block",
         "biomes": ["craftverse:woodland"]
       },
       "parts": [
@@ -128,7 +128,7 @@
         "salt": 80,
         "scale": 58,
         "attempts": 8,
-        "ground": "craftverse:dirt",
+        "ground": "craftverse:grass_block",
         "biomes": ["craftverse:silverwood", "craftverse:tall_silverwood"]
       },
       "parts": [
@@ -208,7 +208,7 @@
         "salt": 82,
         "scale": 58,
         "attempts": 8,
-        "ground": "craftverse:dirt",
+        "ground": "craftverse:moss_block",
         "biomes": ["craftverse:shade"]
       },
       "parts": [
@@ -248,7 +248,7 @@
         "salt": 83,
         "scale": 58,
         "attempts": 7,
-        "ground": "craftverse:calcite",
+        "ground": "craftverse:pale_moss_block",
         "biomes": ["craftverse:ghostwood"]
       },
       "parts": [
@@ -288,7 +288,7 @@
         "salt": 84,
         "scale": 72,
         "attempts": 6,
-        "ground": "craftverse:dirt",
+        "ground": "craftverse:podzol",
         "biomes": ["craftverse:needlewood", "craftverse:wind_forest"]
       },
       "parts": [
@@ -336,7 +336,7 @@
         "scale": 72,
         "attempts": 6,
         "ground": "craftverse:podzol",
-        "biomes": ["craftverse:elder_pine", "craftverse:elder_fir"]
+        "biomes": ["craftverse:elder_pine", "craftverse:elder_fir", "craftverse:cloudgrove"]
       },
       "parts": [
         [[-2, 2, -1], [5, 1, 3], "craftverse:spruce_leaves"],
@@ -383,7 +383,7 @@
         "scale": 72,
         "attempts": 6,
         "ground": "craftverse:snow_block",
-        "biomes": ["craftverse:frostpine", "craftverse:cloudgrove"]
+        "biomes": ["craftverse:frostpine"]
       },
       "parts": [
         [[-2, 2, -1], [5, 1, 3], "craftverse:spruce_leaves"],
@@ -525,7 +525,7 @@
         "salt": 90,
         "scale": 58,
         "attempts": 8,
-        "ground": "craftverse:dirt",
+        "ground": "craftverse:moss_block",
         "biomes": ["craftverse:rainforest"]
       },
       "parts": [

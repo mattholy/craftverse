@@ -57,7 +57,7 @@ pnpm test:replay
 
 现有地貌以方块颜色、材质、植被和采集掉落区分。地表按群系生成树冠、树干和成片的花草蕨类，沿海、荒漠和高山分别使用耐湿、耐旱和耐寒植物，新地质材料按采集表回收成现有建材。冰盖是固体，熔岩是发光的静态流体，尚未模拟流动或热伤害。地表下方至少 24 格随地表加载，深层按角色高度上下各 24 格加载，编辑另外保留。主世界在 Terrain 维度启用 wild，按种子决定山脊、支峰、裂谷、内海、洞室和地下水道。地下水按水位生成，不模拟水文循环。
 
-在种子 42 的新世界里，可以从 (9558, 132, 21455) 沿河谷俯看弯道，从 (3410, 75, -10695) 查看草原、河滩与林缘。草原通过 [树丛配置](../../mod_sdk/game.md) 降低树木生成密度，近景和远景共用树木位置。启用 `wild` 的世界清单须包含 `valleys: 1`。旧开发档缺少该标记时会拒绝加载，请新建世界体验新版河谷。
+在种子 42 的新世界里，可以从 (9558, 132, 21455) 沿河谷俯看弯道，从 (3410, 75, -10695) 查看草原、河滩与林缘，从 (19935, 165, 4796) 查看干支流交汇。草原通过 [树丛配置](../../mod_sdk/game.md) 降低树木生成密度，近景和远景共用树木位置。启用 `wild` 的生成器清单记录 `circulation: 1`、`valleys: 1` 和 `regions: 1`。缺少这些标记的旧开发档会拒绝加载，请新建世界体验新版地形。
 
 ## 从模板创建独立世界
 
@@ -96,15 +96,17 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 
 - [Sage](tests/fixtures/packs/sage/data/worldgen.json) 和 [Amber](tests/fixtures/packs/amber/data/worldgen.json) 同时向主世界 Land 注入群系。前者还注册新的高地维度类型。
 - [Trail 清单](tests/fixtures/packs/trail/manifest.json) 引用官方内容和 Sage。[模板](tests/fixtures/packs/trail/data/worldgen.json) 的 start 选择起始实例，spawn 可选，按 XYZ 指定脚部格。注册时检查脚部及上方一格在维度边界内。用 `Realm::start()` 取得实例及可选位置，宿主仍需按实际种子、区块和角色碰撞箱检查落点。
-- `cargo test --locked -p craftverse-content --test packs` 复验注册、回滚和存档摘要。运行 `pnpm test:replay` 比较两种包顺序下的锁定清单、起始位置和 135 个陆地采样结果。示例使用测试摘要，没有下载或安装文件。
+- `cargo test --locked -p craftverse-content --test packs` 复验注册、回滚和存档摘要。运行 `pnpm test:replay` 比较两种包顺序下的锁定清单、起始位置和 115 个陆地采样结果。示例使用测试摘要，没有下载或安装文件。
 
 ## 可玩群系
 
-种子 42 的地表样本包括沙丘 (-12000, -8440)、草原 (-11925, -963)、林地 (-2775, -371) 和雪原 (-8030, 583)。运行 `cargo test -p craftverse-session ecology` 在样本周边两区块内核对实际生成的地表、植被和地下资源。独立组合 [dune](../../mod_sdk/examples/dune/data/worldgen.json) 向 shoal 注入风纹滩，正反加载顺序由 `pnpm test:packages` 回放。P08 和 P09 原始包按摘要保存在 history 中。
+种子 42 的地表样本包括沙丘 (-12030, -8470)、草原 (-12000, -1188)、林地 (-2790, -386) 和雪原 (-11816, 21560)。运行 `cargo test -p craftverse-session ecology` 在样本周边两区块内核对实际生成的地表、植被和地下资源。独立组合 [dune](../../mod_sdk/examples/dune/data/worldgen.json) 向 shoal 注入风纹滩，正反加载顺序由 `pnpm test:packages` 回放。P08 和 P09 原始包按摘要保存在 history 中。
 
 种子 42 的自然地貌样本（X、Y、Z）包括内海海床 (-2242, -5, -1218)、朝正 X 进入的天然洞口 (-2151, 9, -1397)、地下水面 (-2052, -21, -1004) 和向正 X 陡降的崖顶 (-1410, 45, -374)。
 
-种子 42 的阶洞入口位于 (-12100, 317, -8043)，朝正 X 走下台阶。挖开木桶取得云根球和雪松木。木桶在这里是一次性物资，尚未实现可存取物品的容器。记录按格保存，重开不会重新发放。独立玩法 dune 在风纹砂塔旁生成可用潮凿开采的盐壳。
+默认世界没有群系绑定人造结构。测试用配方显式绑定 `craftverse:vault`，用于验证跨区块楼梯、开采、重载和远景一致性。独立玩法 dune 在风纹砂塔旁生成可用潮凿开采的盐壳。
+
+苍白林以苍白苔藓块为地表，盐沙丘使用砂岩。温带林地、湿林和针叶林分别使用草方块、苔藓或灰化土。林地的树根要求与地表绑定保持一致。地表冰雪要求当地气温不高于 0°C，陡坡可以露岩。低温平原也会出现积雪。运行 `cargo test --release -p craftverse-content snow_and_ice -- --nocapture` 检查三个种子。
 
 ### 高度和矿脉
 

@@ -1,4 +1,7 @@
-use super::{Generator, Material};
+use super::{Generator, Material, region::ramp};
+
+// Tenths of a degree per vertical metre in the stretched overworld.
+const LAPSE: f64 = 0.075;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Biome {
@@ -62,7 +65,17 @@ impl Generator {
             let marine = flow.marine;
             let onshore = (1. - inland.max(0.) / 800.).max(0.);
             let reach = (0.42 * marine + 0.25 * onshore).min(0.67);
-            let mut local = sea_temp + (self.water_temp(x, z) - sea_temp) * reach;
+            // Include the continental air mass before solving the tree and snow
+            // lines. Previously only the biome router saw this ±16 °C term.
+            let regional = (self.field(502, x, z, size * 3) - 0.5) * 320.;
+            let mut local = sea_temp + (self.water_temp(x, z) - sea_temp) * reach + regional;
+            // Dry heat fades across banks and foothills instead of switching
+            // by habitat or abruptly disappearing at a particular elevation.
+            let dry = ramp((self.aridity(x, z) - 0.54) / 0.23)
+                * ramp((580. - height as f64) / 360.)
+                * ramp(water_distance / 245.)
+                * ramp(inland / 215.);
+            local += 116. * dry;
             // Tilt and aspect of the local slope, independent of stream order.
             let dx = self.ground_height(x.saturating_add(4), z)
                 - self.ground_height(x.saturating_sub(4), z);
@@ -70,16 +83,19 @@ impl Generator {
                 - self.ground_height(x, z.saturating_sub(4));
             let exposure = ((dx * u + dz * v) / (8. * u.hypot(v).max(0.1))).clamp(-1., 1.);
             local += 12. * (dz / 8.).clamp(-1., 1.) + flow.lee * 24.;
-            air = local - 0.065 * height as f64;
-            let humidity = 800. * self.field(4, x, z, size * 2 / 9)
+            air = local - LAPSE * height as f64;
+            // Regional water supply dominates the smaller exposure patches.
+            let humidity = 580. * self.field(4, x, z, size)
+                + 220. * self.field(4, x, z, size * 2 / 9)
+                - 365. * dry
                 + 490. * (flow.moisture - 0.32)
                 + 440. * flow.rain
                 - 245. * flow.lee
                 + 80. * onshore;
-            (exposure * 0.56, humidity, local)
+            (exposure * 0.36, humidity, local)
         } else {
-            let gradient = (self.relief(x.saturating_add(192), z, 0.)
-                - self.relief(x.saturating_sub(192), z, 0.))
+            let gradient = (self.relief(x.saturating_add(192), z, 0., inland)
+                - self.relief(x.saturating_sub(192), z, 0., inland))
                 / 384.0;
             let wind = match self.wind {
                 Wind::West => 1.0,
@@ -105,12 +121,15 @@ impl Generator {
             .round()
             .clamp(0.0, 1000.0) as i32;
         let tree_line = if self.wild {
-            (local_temp * 7.4) as i64 + 260 + i64::from(moisture) / 6
+            (((local_temp - 48.) / LAPSE) as i64 + 130 + i64::from(moisture) / 6).max(240)
         } else {
             820 + (sea_temp * 1.5) as i64 + i64::from(moisture) / 6
         };
         let snow_line = if self.wild {
-            ((local_temp * 9.2) as i64 + 590 - i64::from(moisture) / 5).max(tree_line + 170)
+            // Above freezing, even a wet windward slope cannot support a
+            // permanent ice cap. Cold plains remain possible below treeline.
+            ((local_temp / LAPSE).ceil() as i64 + 235 - i64::from(moisture) / 6)
+                .max(tree_line + 170)
         } else {
             1270 + (sea_temp * 1.1) as i64 - i64::from(moisture) / 5
         };

@@ -196,7 +196,7 @@ fn reversing_circulation_swaps_the_wet_side_of_a_real_range() {
     let g = play.generator;
     let base = play.game.climate.as_ref().unwrap().rain;
     // A transect through the summit at (16843, 5046), at nearly equal elevation.
-    let sites = [(16312, 5188), (18388, 4632)];
+    let sites = [(14843, 6721), (18459, 3693)];
     let [a, b] = sites.map(|(x, z)| g.column(x, z));
     assert!(a.height.abs_diff(b.height) < 10);
     assert!(g.column(16843, 5046).height > a.height + 1500);

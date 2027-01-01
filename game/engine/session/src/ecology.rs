@@ -294,10 +294,10 @@ fn fixed_biomes_generate_registered_layers() {
     let p = Play::new(42, true);
     let d = p.sampler().unwrap();
     for (name, x, z, expected) in [
-        ("dunes", -12000, -8440, ["sand", "stone"]),
-        ("grassland", -11925, -963, ["grass_block", "stone"]),
-        ("woodland", -2775, -371, ["dirt", "deepslate"]),
-        ("snowplain", -8030, 583, ["snow_block", "bricks"]),
+        ("dunes", -12030, -8470, ["sand", "stone"]),
+        ("grassland", -12000, -1188, ["grass_block", "stone"]),
+        ("woodland", -2790, -386, ["grass_block", "deepslate"]),
+        ("snowplain", -11816, 21560, ["snow_block", "stone"]),
     ] {
         let wanted = format!("craftverse:{name}");
         assert_eq!(d.surface(x, z).unwrap().biome.unwrap().id.as_str(), wanted);
@@ -346,7 +346,7 @@ fn fixed_biomes_generate_registered_layers() {
 impl Play {
     pub(super) fn fragments(&self, pos: ChunkPos) -> BTreeMap<Block, Option<Voxel>> {
         let mut cells = BTreeMap::new();
-        if self.instance != self.start_id {
+        if !self.has_structures || self.instance != self.start_id {
             return cells;
         }
         let Some(d) = self.sampler() else {
@@ -386,15 +386,28 @@ impl Play {
 }
 
 #[test]
+fn natural_world_skips_every_structure_candidate() {
+    let p = Play::new(42, true);
+    assert!(!p.has_structures);
+    let mut candidates = 0;
+    for x in 204..222 {
+        for z in -678..-660 {
+            let pos = ChunkPos(x, z);
+            candidates += p.generator.ruins(pos).len();
+            assert!(p.fragments(pos).is_empty());
+        }
+    }
+    assert!(candidates > 0);
+}
+
+#[test]
 fn vault_has_a_walkable_stair_and_one_persistent_cache() {
-    let mut p = Play::new(42, false);
-    let center = Block([-12096, 316, -8043]);
-    assert!(p.fragments(center.into()).contains_key(&center));
-    assert!(
-        p.fragments(ChunkPos(-757, -503))
-            .contains_key(&Block([-12099, 316, -8043]))
-    );
+    let (mut p, center) = Play::vault_fixture(false);
     let [x, y, z] = center.0;
+    let stair = Block([x - 3, y, z]);
+    assert_ne!(ChunkPos::from(center), ChunkPos::from(stair));
+    assert!(p.fragments(center.into()).contains_key(&center));
+    assert!(p.fragments(stair.into()).contains_key(&stair));
     let entry = Block([x - 4, y + 1, z]);
     p.actor.body = p.game.actor.body(entry).unwrap();
     while p.stream() {}
@@ -413,7 +426,7 @@ fn vault_has_a_walkable_stair_and_one_persistent_cache() {
         assert_eq!(p.commit_edit(&req), "stale");
     }
     assert_eq!(p.items.backpack[0].as_ref().unwrap().count.get(), 3);
-    let mut q = Play::new(42, false);
+    let (mut q, _) = Play::vault_fixture(false);
     for key in p.take_regions() {
         assert!(q.restore_region(&key, &p.region(&key).unwrap()));
     }
@@ -743,4 +756,76 @@ fn mineral_lenses_reach_real_sections_and_follow_height() {
     }
     assert_eq!(seen.len(), 8, "{seen:?}");
     assert!(seam);
+}
+
+#[test]
+fn valley_cover_and_pale_oaks_reach_real_sections() {
+    let p = Play::new(42, true);
+    let d = p.sampler().unwrap();
+    let surface = |x, z| {
+        let col = p.column_data(Some(&d), x, z);
+        let y = i64::from(col[1]);
+        let pos = Block([x, y, z]).into();
+        let sections = p.sections(pos, &p.columns(pos));
+        let at = |h| {
+            let (s, l) = Block([x, h, z]).split();
+            sections
+                .get(&s.0[1])
+                .and_then(|v| v.get(l))
+                .map(|v| p.materials.entries[v.id.index() as usize].state.id.as_str())
+        };
+        (at(y).unwrap(), at(y + 1))
+    };
+    // The two former white patches in the confluence view may change biome.
+    for (x, z) in [(19800, 4676), (19960, 4421)] {
+        let (top, _) = surface(x, z);
+        assert!(
+            !matches!(
+                top,
+                "craftverse:calcite" | "craftverse:snow_block" | "craftverse:ice"
+            ),
+            "{x},{z} {top}"
+        );
+    }
+    let rows: Vec<(StableId, StableId, [i64; 3], String)> =
+        serde_json::from_str(include_str!("../../../content/tests/fixtures/atlas.json")).unwrap();
+    let witness = |name| {
+        let (_, _, xyz, _) = rows
+            .iter()
+            .find(|(_, id, _, variant)| id.as_str() == name && variant.is_empty())
+            .unwrap();
+        Block(*xyz)
+    };
+    let Block([x, _, z]) = witness("craftverse:salt_dunes");
+    let (u, v) = (-32..=32)
+        .step_by(4)
+        .flat_map(|i| (-32..=32).step_by(4).map(move |j| (x + i, z + j)))
+        .find(|&(u, v)| {
+            d.surface(u, v).unwrap().biome.is_some_and(|b| {
+                b.id.as_str() == "craftverse:salt_dunes"
+                    && b.paint
+                        .as_ref()
+                        .unwrap()
+                        .steep_top(&p.generator, u, v)
+                        .is_none()
+            })
+        })
+        .expect("exposed salt dune");
+    assert_eq!(surface(u, v).0, "craftverse:sandstone");
+
+    let ChunkPos(cx, cz) = witness("craftverse:ghostwood").into();
+    let root = (-6..=6)
+        .flat_map(|i| (-6..=6).map(move |j| ChunkPos(cx + i, cz + j)))
+        .flat_map(|pos| p.landmarks(pos))
+        .find(|part| {
+            p.materials.entries[part.material].state.id.as_str() == "craftverse:pale_oak_log"
+        })
+        .expect("pale oak near ghostwood witness");
+    let [x, y, z] = root.min;
+    let sample = d.surface(x, z).unwrap();
+    assert_eq!(sample.biome.unwrap().id.as_str(), "craftverse:ghostwood");
+    assert_eq!(y, sample.at.0[1] + 1);
+    let (soil, trunk) = surface(x, z);
+    assert_eq!(soil, "craftverse:pale_moss_block");
+    assert_eq!(trunk, Some("craftverse:pale_oak_log"));
 }

@@ -43,7 +43,7 @@ impl Generator {
                 let height = if ocean {
                     0.
                 } else {
-                    coast.grade(self.relief(x, z, 0.)).max(0.)
+                    coast.grade(self.relief(x, z, 0., coast.inland)).max(0.)
                 };
                 let pressure = |u, v| self.field(1280, u, v, 8192);
                 let dx = pressure(x.saturating_sub(2048), z) - pressure(x.saturating_add(2048), z);

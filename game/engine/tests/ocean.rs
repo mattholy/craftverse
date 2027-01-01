@@ -131,6 +131,39 @@ fn both_delta_arms_reach_sea_on_a_continuous_grade() {
 }
 
 #[test]
+fn wild_delta_crosses_the_inland_shelf_before_reaching_both_sea_outlets() {
+    for seed in 42..52 {
+        let g = Generator::new(seed).with_wild(true);
+        // The outer archipelago fixes the original mouth. Searching for the
+        // first ocean cell would mistake a break in the river for an outlet.
+        let mouth = 25000 + (g.draw(401, 0, 0) % 4000) as i64;
+        assert_eq!(g.column(mouth, -10240).water, None);
+        for sign in [-1, 1] {
+            let mut last = None;
+            for d in (-1i64..=5600).rev() {
+                let x = mouth - d;
+                let z = -10240 + sign * (1200 - d).max(0) / 4;
+                let c = g.column(x, z);
+                let expected = if d < 0 {
+                    WaterBody::Ocean
+                } else {
+                    WaterBody::River
+                };
+                assert_eq!(c.body, Some(expected), "seed={seed} x={x} z={z} d={d}");
+                let level = c.water.unwrap();
+                if let Some(previous) = last {
+                    assert!(level <= previous && previous - level <= 1);
+                }
+                if d <= 0 {
+                    assert_eq!(level, SEA_LEVEL);
+                }
+                last = Some(level);
+            }
+        }
+    }
+}
+
+#[test]
 fn sea_temperature_and_wind_preserve_the_coast() {
     use craftverse_engine::terrain::{Scales, Wind};
     let g = Generator::new(42);

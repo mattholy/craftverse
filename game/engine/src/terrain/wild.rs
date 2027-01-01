@@ -2,10 +2,7 @@
 //! have visited the upstream chunk or the other side of a fault first.
 use super::{Block, Column, Generator, Material, RangePlan, ocean::Coast};
 
-fn ramp(v: f64) -> f64 {
-    let t = v.clamp(0., 1.);
-    t * t * (3. - 2. * t)
-}
+use super::region::{Region, ramp};
 
 impl Generator {
     // Keep the regional mouths and summit watersheds. Between them a warped
@@ -22,15 +19,22 @@ impl Generator {
         let f = |k, s| self.shifted_field(k, x, z, s, shift) - 0.5;
         let signed =
             0.235 + f(1132, 762) + 0.38 * f(1103, 327) + 0.12 * f(1104, 106) + 0.027 * f(1105, 27);
+        // The inland shelf may approach either kind of river, but must
+        // fade out before it cuts the channel. Keep the outer coast intact.
+        let protect = |shore: f64, d: f64| {
+            shore.max((216. - d).max(0.) + shore.min(0.) * ramp((d - 216.) / 360.))
+        };
         let mut shore = signed * 1680.;
         for plan in self.ranges(x, z) {
             let [a, b] = plan.summit;
             let distance = ((x - a) as f64).hypot((z - b) as f64) * 100. / plan.percent as f64;
             shore = shore.max(960. - distance);
             if plan.near_river(x, z) {
-                let d = plan.bank(x, z).distance;
-                shore = shore.max((216. - d).max(0.) + shore.min(0.) * ramp((d - 216.) / 360.));
+                shore = protect(shore, plan.bank(x, z).distance);
             }
+        }
+        if let Some(bank) = c.estuary() {
+            shore = protect(shore, bank.distance);
         }
         // Fade the secondary field before the outer shore, including
         // offshore islands and the shared estuary.
@@ -45,12 +49,11 @@ impl Generator {
 
     pub(super) fn massif(
         &self,
-        x: i64,
-        z: i64,
+        [x, z]: [i64; 2],
         plan: RangePlan,
-        u: f64,
-        v: f64,
+        [u, v]: [f64; 2],
         hills: f64,
+        region: Region,
     ) -> f64 {
         let [sx, sz] = plan.summit;
         let bits = self.draw(1110, sx, sz);
@@ -95,30 +98,36 @@ impl Generator {
             .max(branch(1., 580.))
             .max(branch(-1., 940.))
             .clamp(0., 1.);
-        // Vary from a solitary cone to a broad tableland or a folded chain.
-        let uplift = match (bits >> 32) & 3 {
-            0 => cone.max(0.48 * uplift),
-            1 => uplift.max((0.74 - radius / 6200.).max(0.) * ramp((3150. - radius) / 650.)),
-            2 => spine.max(uplift * 0.56),
-            _ => uplift,
-        };
+        // Blend profiles spatially, including within a single range. The
+        // taper keeps the indexed summit fixed for coarse horizon sampling.
+        let rugged = region.rugged();
+        let foot = ramp(radius / 760.);
+        let shoulder = (0.68 - radius / 5200.).max(0.) * ramp((3100. - radius) / 980.);
+        let plateau = region.benches() * foot;
+        let narrow = spine.max(cone * 0.65).max(0.42 * uplift);
+        let eroded = narrow + (uplift - narrow) * (0.18 + 0.82 * rugged);
+        let uplift = eroded + (shoulder - eroded).max(0.) * plateau;
+        // Ease the sharp intersection of the two ridge faces over the last
+        // few coarse samples. Keep a sloping crest even at maximum erosion.
+        let uplift = uplift + (1. - uplift) * (1. - ramp(radius / 130.)) * (0.32 - 0.16 * rugged);
         // Several octaves of sharp ribs, fading at the summit and valley floor.
         let ribs = (0.37 - n(1113, 369).abs()) * 0.62
             + (0.18 - n(1114, 138).abs()) * 0.32
             + (0.16 - n(1115, 49).abs()) * 0.15
             + n(1116, 21) * 0.038;
-        let ridge = uplift + uplift * (1. - uplift) * (ribs * 1.85 - 0.15);
+        let ribs = ribs * (0.58 + rugged * 1.35) - 0.15;
+        let ridge = uplift + uplift * (1. - uplift) * ribs;
         let basin = 42. + 0.000002 * (u - 2900.).powi(2) + 0.000002 * v * v;
         basin + plan.rise as f64 * ridge + hills * (1. - uplift) * (1. + 9. * uplift)
     }
 
-    pub(super) fn escarpments(&self, x: i64, z: i64, raw: f64) -> f64 {
+    pub(super) fn escarpments(&self, x: i64, z: i64, raw: f64, region: Region) -> f64 {
         let n = |k, s| self.field(k, x, z, s) - 0.5;
         let low = ramp((520. - raw) / 260.);
         let compression = self.stress(x, z);
         let belt = low * compression.powi(3) * ramp((n(1266, 2850) + 0.05) * 4.) * 460.;
         let fold = n(1120, 318) + 0.31 * n(1121, 126) + 0.10 * n(1122, 47) + 0.028 * n(1123, 16);
-        let strength = ramp((n(1151, 490) - 0.15) * 4.5);
+        let strength = ramp((n(1151, 490) - 0.15) * 4.5) * (0.24 + 0.76 * region.rugged());
         let ridge = (1. - fold.abs() * 3.8).max(0.);
         let relief = strength * (ridge * ridge * 182. + ramp((fold - 0.08) * 34.) * 52.);
         let fault = (n(1125, 122) + 0.25 * n(1126, 49) + 0.048 * n(1127, 16)).abs();

@@ -125,6 +125,54 @@ fn temperate_cold_and_mountains() {
 }
 
 #[test]
+fn snow_and_ice_require_cold_surface_air_in_the_standard_overworld() {
+    let catalog = catalog();
+    let mut land = 0;
+    let mut snow = [0; 2];
+    for seed in [42, 43, 44] {
+        let world = Realm::new(
+            "save:thermal".to_owned().try_into().unwrap(),
+            &catalog,
+            "craftverse:standard",
+            Generator::new(seed),
+        )
+        .unwrap();
+        let d = world.get("craftverse:home").unwrap();
+        let settings = d.definition();
+        let g = Generator::new(seed)
+            .with_wild(settings.wild)
+            .with_foothills(settings.foothills)
+            .and_then(|g| g.with_highlands(settings.highlands))
+            .unwrap();
+        for z in (-24000..24000).step_by(192) {
+            for x in (-24000..24000).step_by(192) {
+                let s = d.exposed(x, z).unwrap();
+                let c = g.column(x, z);
+                if c.marine.is_some() {
+                    continue;
+                }
+                let e = s.environment;
+                let biome = s.biome.unwrap();
+                assert_eq!(e.temperature, c.climate.temperature);
+                assert!(c.height <= 2576);
+                assert!(c.climate.tree_line < c.climate.snow_line);
+                land += 1;
+                let top = biome.paint.as_ref().unwrap().top.as_str();
+                if matches!(top, "craftverse:snow_block" | "craftverse:ice") {
+                    assert!(e.temperature <= 0, "{seed} {:?} {e:?} {top}", s.at);
+                    snow[usize::from(c.height >= c.climate.tree_line)] += 1;
+                }
+                if e.habitat == Habitat::Land {
+                    assert_ne!(top, "craftverse:calcite");
+                }
+            }
+        }
+    }
+    eprintln!("non-marine samples={land}, frozen below/above treeline={snow:?}");
+    assert!(snow.iter().all(|&n| n > 0));
+}
+
+#[test]
 fn registered_surface_follows_the_natural_mountain_profile() {
     let c = catalog();
     let w = world(&c);
@@ -192,7 +240,9 @@ fn terrace_strata_and_surface_transition() {
         profile.push(s.at.0[1]);
     }
     assert!(profile.windows(2).all(|p| p[0].abs_diff(p[1]) <= 3));
-    let Block([x, top, z]) = d.surface(-6460, -17915).unwrap().at;
+    let terrace = d.surface(-6352, -17888).unwrap();
+    assert_eq!(terrace.environment.habitat, Habitat::Mesa);
+    let Block([x, top, z]) = terrace.at;
     let layers: Vec<_> = (top - 24..top - 4)
         .map(|y| d.sample(Block([x, y, z])).unwrap().material)
         .collect();

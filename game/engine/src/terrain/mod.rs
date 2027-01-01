@@ -14,6 +14,7 @@ mod climate;
 mod drainage;
 mod memo;
 pub use drainage::{Channel, Outlet};
+mod region;
 mod relief;
 mod wild;
 pub use relief::RangePlan;
@@ -222,12 +223,7 @@ impl Generator {
                 self.region(x, z).map(|plan| plan.bank(x, z))
             }
         });
-        let raw = self.relief(x, z, self.hills(x, z));
-        let raw = if self.wild {
-            self.escarpments(x, z, raw)
-        } else {
-            raw
-        };
+        let raw = self.relief(x, z, self.hills(x, z), coast.inland);
         let height = match bank {
             Some(b) if b.distance <= 0.0 => b.bed as f64,
             Some(b) if self.wild && b.distance < 600. => b.valley_height(

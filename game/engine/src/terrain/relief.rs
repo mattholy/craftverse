@@ -170,17 +170,19 @@ impl Generator {
         (coarse + fine) * f64::from(self.foothills)
     }
 
-    pub(super) fn relief(&self, x: i64, z: i64, hills: f64) -> f64 {
+    pub(super) fn relief(&self, x: i64, z: i64, hills: f64, inland: f64) -> f64 {
         let lowland = 24.0
             + 120.0 * self.field(1, x, z, 640 * i64::from(self.scales.landform_percent) / 100)
             + 12.0 * self.field(2, x, z, i64::from(self.scales.detail_m));
         let dry = self.aridity(x, z);
-        let dune = 12.0 * self.field(509, x, z, 100) * ((dry - 0.5) * 8.0).clamp(0.0, 1.0);
+        let ripple = self.field(509, x, z, 100);
         let plateau = ((dry - 0.7) * 8.0).clamp(0.0, 1.0);
         let layers = self.field(510, x, z, 450) * 4.0;
         let terrace = layers.floor() + (layers.fract() * 4.0).min(1.0);
-        let lowland = lowland + dune + terrace * 24.0 * plateau + hills;
         if self.wild {
+            let lowland = lowland + terrace * 24.0 * plateau + hills;
+            let region = self.region_fields(x, z);
+            let lowland = region.foothill_height(lowland, inland, dry, ripple);
             let mut height = lowland;
             for plan in self.ranges(x, z) {
                 let u = (x - plan.summit[0]) as f64 * 100. / plan.percent as f64;
@@ -189,15 +191,17 @@ impl Generator {
                 if t > 0. {
                     height = height.max(
                         lowland
-                            + (self.massif(x, z, plan, u, v, hills) - lowland)
+                            + (self.massif([x, z], plan, [u, v], hills, region) - lowland)
                                 * t
                                 * t
                                 * (3. - 2. * t),
                     );
                 }
             }
-            return height;
+            return self.escarpments(x, z, height, region);
         }
+        let dune = 12.0 * ripple * ((dry - 0.5) * 8.0).clamp(0.0, 1.0);
+        let lowland = lowland + dune + terrace * 24.0 * plateau + hills;
         let Some(plan) = self.region(x, z) else {
             return lowland;
         };
