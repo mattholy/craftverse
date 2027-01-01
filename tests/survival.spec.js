@@ -7,6 +7,12 @@ test.use({
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
+const look = (page, movementY) =>
+  page.evaluate(
+    (movementY) => globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementY })),
+    movementY,
+  )
+
 test('survival gathering, tool wear, food and shelter persist without instructional panels', async ({
   page,
 }) => {
@@ -31,12 +37,6 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   const bar = page.locator('.hands')
   await expect(bar.locator('b')).toHaveCount(0)
   await expect(page.locator('.route')).toHaveCount(0)
-  const look = async (movementY) =>
-    page.evaluate(
-      (movementY) =>
-        globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementY })),
-      movementY,
-    )
   const mine = async (n) => {
     await page.mouse.down()
     await expect(canvas).toHaveAttribute('data-edits', String(n), { timeout: 15000 })
@@ -58,7 +58,7 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(bag.first()).toHaveAccessibleName(/云根铲.*24/)
   await page.keyboard.press('Escape')
   await canvas.click()
-  await look(600)
+  await look(page, 600)
   await expect(canvas).toHaveAttribute('data-view', /,-1.56/)
   for (let n = 2; n <= 4; n++) {
     await mine(n)
@@ -78,7 +78,7 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await canvas.click()
   await page.keyboard.press(String(slot + 1))
   await expect(bar.locator('strong')).toHaveText('荧石')
-  await look(-1024)
+  await look(page, -1024)
   await expect(canvas).toHaveAttribute('data-target', /,-1,0,0$/)
   await page.mouse.click(720, 470, { button: 'right' })
   await expect(canvas).toHaveAttribute('data-edits', '5')
@@ -101,6 +101,42 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
 })
 
+async function craftChest(page, panel) {
+  await panel.locator('.recipe-toggle').click()
+  const search = panel.locator('.recipe-book input[type=search]')
+  const results = panel.locator('.recipe-book .results')
+  const bar = panel.locator('[data-panel-group="bar"]')
+  const take = panel.locator('.output button')
+  await search.fill('云杉木板')
+  await results.getByRole('button', { name: '云杉木板', exact: true }).click()
+  await expect(take).toHaveAccessibleName('合成 云杉木板 × 4')
+  await expect(bar.getByTitle('云杉原木 × 2')).toHaveCount(1)
+  await take.click()
+  await expect(bar.getByTitle('云杉原木 × 1')).toHaveCount(1)
+  await expect(bar.getByTitle('云杉木板 × 4')).toHaveCount(1)
+  await take.click()
+  await expect(bar.getByTitle('云杉木板 × 8')).toHaveCount(1)
+  await expect(bar.getByTitle(/原木/)).toHaveCount(0)
+  await expect(take).toBeDisabled()
+
+  await search.fill('箱子')
+  await results.getByRole('button', { name: '箱子', exact: true }).click()
+  const grid = panel.locator('[data-panel-group="workspace"]')
+  await expect(grid.getByTitle('云杉木板 × 1')).toHaveCount(8)
+  await expect(grid.locator('.slot').nth(4)).toHaveAttribute('title', '空格')
+  await expect(bar.getByTitle('云杉木板 × 8')).toHaveCount(1)
+  await expect(take).toHaveAccessibleName('合成 箱子 × 1')
+  await take.click()
+  await expect(bar.getByTitle('箱子 × 1')).toHaveCount(1)
+  await expect(bar.getByTitle(/木板/)).toHaveCount(0)
+  await results.getByRole('button', { name: /箱子.*不足/ }).click()
+  await expect(take).toBeDisabled()
+  await expect(grid.locator('.slot.ghost')).toHaveCount(8)
+  await expect(bar.getByTitle('箱子 × 1')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+}
+
 test.describe('survival wood', () => {
   // Keep the same CSS layout while reducing raster work on software WebGPU.
   test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
@@ -109,7 +145,8 @@ test.describe('survival wood', () => {
     ['8522', -1764, 34, -1016, '橡木'],
   ]) {
     test(`from spawn to a placed workbench, seed ${seed}`, async ({ page }) => {
-      test.setTimeout(210000)
+      const makeChest = seed === '785'
+      test.setTimeout(makeChest ? 320000 : 210000)
       await simulateLock(page)
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.goto('./')
@@ -147,12 +184,14 @@ test.describe('survival wood', () => {
       await expect(bag.first()).toHaveAccessibleName(new RegExp(`${species}原木 × 1`))
       await bag.first().click()
       await grid.first().click()
-      await expect(craft).toHaveText(`合成 ${species}木板 × 4`)
+      await expect(craft).toHaveAccessibleName(`合成 ${species}木板 × 4`)
       await craft.click()
       await expect(bag.first()).toHaveAccessibleName(new RegExp(`${species}木板 × 4`))
       await bag.first().click()
-      for (const i of [0, 1, 2, 3]) await grid.nth(i).click({ button: 'right' })
-      await expect(craft).toHaveText('合成 工作台 × 1')
+      for (const i of [1, 3]) await grid.nth(i).click({ button: 'right' })
+      await expect(craft).toHaveAccessibleName('合成 木棍 × 4')
+      for (const i of [0, 2]) await grid.nth(i).click({ button: 'right' })
+      await expect(craft).toHaveAccessibleName('合成 工作台 × 1')
       await craft.click()
       await expect(bag.first()).toHaveAccessibleName(/工作台 × 1/)
       await page.keyboard.press('Escape')
@@ -167,6 +206,32 @@ test.describe('survival wood', () => {
       await expect(canvas).toHaveAttribute('data-edits', '2')
       await page.keyboard.press('e')
       await expect(panel).toHaveCount(0)
+
+      if (makeChest) {
+        // Mine the next two logs above the table without moving away from the drops.
+        await canvas.click()
+        await look(page, -632)
+        for (const [i, face] of ['-1,0,0', '0,-1,0'].entries()) {
+          await expect(canvas).toHaveAttribute('data-target', [x, y + i + 1, z, face].join(','))
+          await page.mouse.down()
+          await expect(canvas).toHaveAttribute('data-edits', String(i + 3), { timeout: 50000 })
+          await page.mouse.up()
+          await expect(page.locator('.hands span[aria-current=true] b')).toHaveText(String(i + 1), {
+            timeout: 10000,
+          })
+        }
+        await look(page, 632)
+        await expect(canvas).toHaveAttribute('data-target', target)
+        await page.mouse.click(640, 400, { button: 'right' })
+        await craftChest(page, panel)
+        await page.keyboard.press('e')
+        await expect(bag.first()).toHaveAccessibleName(/箱子 × 1/)
+        await bag.first().click()
+        await bag.nth(1).click()
+        await expect(bag.nth(1)).toHaveAccessibleName(/箱子 × 1/)
+        await page.keyboard.press('Escape')
+        await expect(held).toHaveText('空手')
+      }
 
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: /返回主菜单/ }).click()
@@ -183,6 +248,7 @@ test.describe('survival wood', () => {
       await page.mouse.up()
       await page.keyboard.press('e')
       await expect(bag.first()).toHaveAccessibleName(/工作台 × 1/)
+      if (makeChest) await expect(bag.nth(1)).toHaveAccessibleName(/箱子 × 1/)
       await expect(bag.filter({ hasText: /原木|木板/ })).toHaveCount(0)
     })
   }

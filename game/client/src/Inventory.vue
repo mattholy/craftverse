@@ -453,8 +453,8 @@ onMounted(() => {
           <template v-if="sheet && action === 'craft'">
             <span class="item-name">{{ label }}</span>
             <template v-if="view.output">
-              <i :title="label" :style="itemStyle(view.output)"></i>
-              <b v-if="view.output.count > 1">{{ view.output.count }}</b>
+              <i aria-hidden="true" :title="label" :style="itemStyle(view.output)"></i>
+              <b v-if="view.output.count > 1" aria-hidden="true">{{ view.output.count }}</b>
             </template>
           </template>
           <template v-else>{{ label }}</template>

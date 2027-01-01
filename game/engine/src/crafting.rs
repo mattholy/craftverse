@@ -1,20 +1,22 @@
-//! Exact 2×2 recipes. Every occupied cell must match one ingredient.
+//! Recipe selection, placement and settlement share a host-selected grid and station.
+mod placement;
 use crate::{
     inventory::{Slot, Stack, deposit, take},
     registry::StableId,
-    workshop::Workshop,
+    workshop::{UseKind, Workshop},
 };
 use serde::Deserialize;
 use std::{collections::BTreeMap, num::NonZeroU16};
 
 type Tags = BTreeMap<StableId, Vec<StableId>>;
 type Grid = [Slot; 4];
-type Costs = [u16; 4];
+const MAX: usize = 9;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Recipe {
     pub id: StableId,
+    pub workbench: Option<StableId>,
     pub pattern: Pattern,
     pub output: Stack,
     pub remainder: Slot,
@@ -22,7 +24,7 @@ pub(crate) struct Recipe {
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Pattern {
-    Fixed([Option<Ingredient>; 4]),
+    Fixed(Vec<Option<Ingredient>>),
     Any(Vec<Ingredient>),
 }
 #[derive(Deserialize)]
@@ -59,74 +61,186 @@ impl Ingredient {
     }
 }
 
-// Minimum counts have already been checked against each member's stack limit.
-// Overlap reduces to finding a common item in every jointly occupied slot.
-fn pair(left: &[Ingredient], right: &[&Ingredient], used: u8, tags: &Tags) -> bool {
-    let Some((head, tail)) = left.split_first() else {
-        return true;
-    };
-    right.iter().enumerate().any(|(i, r)| {
-        used & (1 << i) == 0 && head.intersects(r, tags) && pair(tail, right, used | (1 << i), tags)
-    })
-}
-impl Pattern {
-    pub fn overlaps(&self, other: &Self, tags: &Tags) -> bool {
-        match (self, other) {
-            (Self::Fixed(a), Self::Fixed(b)) => a.iter().zip(b).all(|(a, b)| match (a, b) {
-                (None, None) => true,
-                (Some(i), Some(j)) => i.intersects(j, tags),
-                _ => false,
-            }),
-            (Self::Any(a), Self::Any(b)) => {
-                a.len() == b.len() && pair(a, &b.iter().collect::<Vec<_>>(), 0, tags)
-            }
-            (Self::Any(a), Self::Fixed(b)) | (Self::Fixed(b), Self::Any(a)) => {
-                let needs: Vec<_> = b.iter().flatten().collect();
-                a.len() == needs.len() && pair(a, &needs, 0, tags)
-            }
+impl Recipe {
+    pub fn conflicts(&self, other: &Self, tags: &Tags) -> bool {
+        if let (Some(a), Some(b)) = (&self.workbench, &other.workbench)
+            && a != b
+        {
+            return false;
         }
+        // Every personal recipe can also be used on the larger grid.
+        self.pattern.overlaps(&other.pattern, tags)
     }
 }
 
-// A broad tag can overlap an exact ingredient. Reconsider its slot instead
-// of greedily rejecting the recipe. At most 4! assignments.
-fn assign(needs: &[Ingredient], grid: &Grid, tags: &Tags, costs: Costs) -> Option<Costs> {
-    let Some((head, tail)) = needs.split_first() else {
-        return Some(costs);
-    };
-    grid.iter().enumerate().find_map(|(i, slot)| {
-        if costs[i] != 0 || !head.accepts(slot.as_ref()?, tags) {
+fn side(len: usize) -> usize {
+    match len {
+        4 => 2,
+        9 => 3,
+        _ => unreachable!("validated grid size"),
+    }
+}
+
+// Match the occupied bounding rectangles. Translation and horizontal reflection
+// are allowed. Equal occupied counts also rule out extra items inside any hole.
+fn aligned<T>(
+    shape: &[Option<Ingredient>],
+    target: &[Option<T>],
+    accepts: impl Fn(&Ingredient, &T) -> bool,
+) -> Option<[u16; MAX]> {
+    fn bounds<T>(cells: &[Option<T>]) -> (usize, usize, usize, usize) {
+        let w = side(cells.len());
+        let (mut x, mut y, mut right, mut count) = (w, w, 0, 0);
+        for (i, cell) in cells.iter().enumerate() {
+            if cell.is_some() {
+                x = x.min(i % w);
+                right = right.max(i % w);
+                y = y.min(i / w);
+                count += 1;
+            }
+        }
+        (x, y, right, count)
+    }
+
+    let (x, y, right, count) = bounds(shape);
+    let (tx, ty, end, n) = bounds(target);
+    if count == 0 || n != count || end - tx != right - x {
+        return None;
+    }
+    let from = side(shape.len());
+    let to = side(target.len());
+    for mirror in [false, true] {
+        let mut costs = [0; MAX];
+        let matches = shape.iter().enumerate().all(|(i, cell)| {
+            let Some(need) = cell else { return true };
+            let col = if mirror {
+                right - i % from
+            } else {
+                i % from - x
+            };
+            let dest = (ty + i / from - y) * to + tx + col;
+            if target
+                .get(dest)
+                .and_then(Option::as_ref)
+                .is_some_and(|t| accepts(need, t))
+            {
+                costs[dest] = need.count();
+                true
+            } else {
+                false
+            }
+        });
+        if matches {
+            return Some(costs);
+        }
+    }
+    None
+}
+
+// Bipartite matching for both shapeless recipes and load-time ambiguity.
+// Build at most 81 edges, then search an augmenting path per ingredient.
+// A broad tag can be moved aside for a later, more specific requirement.
+fn pair<T>(
+    needs: &[Ingredient],
+    slots: &[&T],
+    compatible: impl Fn(&Ingredient, &T) -> bool,
+) -> Option<[u16; MAX]> {
+    if needs.len() != slots.len() || needs.is_empty() || needs.len() > MAX {
+        return None;
+    }
+    let mut edges = [0u16; MAX];
+    for (i, need) in needs.iter().enumerate() {
+        for (j, slot) in slots.iter().enumerate() {
+            if compatible(need, slot) {
+                edges[i] |= 1 << j;
+            }
+        }
+    }
+    fn assign(
+        i: usize,
+        edges: &[u16; MAX],
+        owner: &mut [Option<usize>; MAX],
+        seen: &mut u16,
+    ) -> bool {
+        while edges[i] & !*seen != 0 {
+            let j = (edges[i] & !*seen).trailing_zeros() as usize;
+            *seen |= 1 << j;
+            if owner[j].is_none_or(|prev| assign(prev, edges, owner, seen)) {
+                owner[j] = Some(i);
+                return true;
+            }
+        }
+        false
+    }
+    let mut owner = [None; MAX];
+    for i in 0..needs.len() {
+        if !assign(i, &edges, &mut owner, &mut 0) {
             return None;
         }
-        let mut next = costs;
-        next[i] = head.count();
-        assign(tail, grid, tags, next)
-    })
+    }
+    Some(owner.map(|i| i.map_or(0, |i| needs[i].count())))
 }
 
 impl Pattern {
-    fn costs(&self, grid: &Grid, tags: &Tags) -> Option<Costs> {
-        let count = grid.iter().flatten().count();
-        if count == 0 {
-            return None;
-        }
+    pub fn valid_size(&self) -> bool {
         match self {
-            Self::Any(needs) if needs.len() == count => assign(needs, grid, tags, [0; 4]),
-            Self::Any(_) => None,
-            Self::Fixed(shape) => {
-                let mut costs = [0; 4];
-                for i in 0..4 {
-                    match (&shape[i], &grid[i]) {
-                        (None, None) => (),
-                        (Some(need), Some(stack)) if need.accepts(stack, tags) => {
-                            costs[i] = need.count()
-                        }
-                        _ => return None,
-                    }
-                }
-                Some(costs)
+            Self::Fixed(cells) => matches!(cells.len(), 4 | 9) && cells.iter().any(Option::is_some),
+            Self::Any(needs) => (1..=MAX).contains(&needs.len()),
+        }
+    }
+    fn size(&self) -> usize {
+        match self {
+            Self::Fixed(cells) => cells.len(),
+            Self::Any(needs) => needs.len(),
+        }
+    }
+    fn overlaps(&self, other: &Self, tags: &Tags) -> bool {
+        let intersects = |a: &Ingredient, b: &Ingredient| a.intersects(b, tags);
+        match (self, other) {
+            (Self::Fixed(a), Self::Fixed(b)) => aligned(a, b, intersects).is_some(),
+            (Self::Any(a), Self::Any(b)) => {
+                pair(a, &b.iter().collect::<Vec<_>>(), intersects).is_some()
+            }
+            (Self::Any(a), Self::Fixed(b)) | (Self::Fixed(b), Self::Any(a)) => {
+                pair(a, &b.iter().flatten().collect::<Vec<_>>(), intersects).is_some()
             }
         }
+    }
+
+    fn costs<const N: usize>(&self, grid: &[Slot; N], tags: &Tags) -> Option<[u16; N]> {
+        let accepts = |need: &Ingredient, stack: &Stack| need.accepts(stack, tags);
+        let costs = match self {
+            Self::Fixed(shape) => aligned(shape, grid, accepts)?,
+            Self::Any(needs) => {
+                let slots: Vec<_> = grid.iter().flatten().collect();
+                let costs = pair(needs, &slots, accepts)?;
+                let mut used = costs.into_iter();
+                return Some(std::array::from_fn(|i| {
+                    if grid[i].is_some() {
+                        used.next().unwrap()
+                    } else {
+                        0
+                    }
+                }));
+            }
+        };
+        Some(std::array::from_fn(|i| costs[i]))
+    }
+
+    // Preserve the row stride when placing a 2×2 pattern on a 3×3 workbench.
+    fn cells<const N: usize>(&self) -> [Option<&Ingredient>; N] {
+        std::array::from_fn(|i| match self {
+            Self::Fixed(shape) => {
+                let (w, stride) = (side(shape.len()), side(N));
+                let (x, y) = (i % stride, i / stride);
+                if x < w && y < w {
+                    shape[y * w + x].as_ref()
+                } else {
+                    None
+                }
+            }
+            Self::Any(needs) => needs.get(i),
+        })
     }
 }
 
@@ -134,7 +248,7 @@ impl Pattern {
 pub struct BookEntry<'a> {
     id: &'a StableId,
     output: &'a Stack,
-    inputs: [Option<Choices<'a>>; 4],
+    inputs: Vec<Option<Choices<'a>>>,
     available: bool,
     category: &'static str,
 }
@@ -145,103 +259,75 @@ struct Choices<'a> {
     count: u16,
 }
 
-impl Pattern {
-    fn cells(&self) -> [Option<&Ingredient>; 4] {
-        match self {
-            Self::Fixed(shape) => shape.each_ref().map(Option::as_ref),
-            Self::Any(needs) => std::array::from_fn(|i| needs.get(i)),
-        }
-    }
+/// A scoped view of the validated recipe set. Only Workshop can choose the
+/// dimensions and block binding. The session still owns live access checks.
+pub struct Crafting<'a, const N: usize> {
+    book: &'a Workshop,
+    block: Option<&'a StableId>,
 }
 
-// Reserve from a common pool so split stacks can be combined and a tag
-// cannot steal the only alternative for another cell. Only one matching
-// stack kind is needed per cell (tools have a stack limit of one).
-fn reserve(
-    needs: &[(usize, &Ingredient)],
-    tags: &Tags,
-    pool: &mut [Slot],
-    grid: &mut Grid,
-) -> bool {
-    let Some((&(index, need), rest)) = needs.split_first() else {
-        return true;
-    };
-    for id in need.members(tags) {
-        let mut left = need.count();
-        let mut used = Vec::new();
-        for (i, slot) in pool.iter_mut().enumerate() {
-            let Some(s) = slot.as_ref().filter(|s| &s.item == id) else {
-                continue;
-            };
-            let n = left.min(s.count.get());
-            let part = take(slot, n).unwrap();
-            used.push((i, part));
-            left -= n;
-            if left == 0 {
-                break;
-            }
-        }
-        if left == 0 {
-            let mut stack = used[0].1.clone();
-            stack.count = need.count().try_into().unwrap();
-            grid[index] = Some(stack);
-            if reserve(rest, tags, pool, grid) {
-                return true;
-            }
-            grid[index] = None;
-        }
-        for (i, mut stack) in used {
-            if let Some(other) = &pool[i] {
-                stack.count = stack.count.checked_add(other.count.get()).unwrap();
-            }
-            pool[i] = Some(stack);
-        }
-    }
-    false
-}
+pub type Workbench<'a> = Crafting<'a, MAX>;
 
 impl Workshop {
-    fn plan(&self, recipe: &Recipe, grid: &Grid, bag: &[Slot]) -> Option<(Grid, Vec<Slot>)> {
-        let mut needs = recipe
-            .pattern
-            .cells()
-            .into_iter()
-            .enumerate()
-            .filter_map(|(i, need)| Some((i, need?)))
-            .collect::<Vec<_>>();
-        needs.sort_by_key(|(_, need)| need.members(&self.tags).len());
-        let mut pool = grid.iter().chain(bag).cloned().collect::<Vec<_>>();
-        let mut next = Grid::default();
-        if !reserve(&needs, &self.tags, &mut pool, &mut next) {
-            return None;
+    pub fn workbench<'a>(&'a self, block: &'a StableId) -> Option<Workbench<'a>> {
+        matches!(self.block_use(block)?.kind, UseKind::Crafting).then_some(Crafting {
+            book: self,
+            block: Some(block),
+        })
+    }
+
+    fn personal(&self) -> Crafting<'_, 4> {
+        Crafting {
+            book: self,
+            block: None,
         }
-        let (old, remaining) = pool.split_at_mut(4);
-        for slot in old {
-            deposit(slot, remaining, self.limit(slot));
-            if slot.is_some() {
-                return None;
-            }
-        }
-        Some((next, pool.split_off(4)))
     }
     pub fn recipe_book(&self, grid: &Grid, bag: &[Slot]) -> Vec<BookEntry<'_>> {
-        self.recipes
-            .iter()
+        self.personal().recipe_book(grid, bag)
+    }
+    pub fn place_recipe(&self, id: &StableId, grid: &mut Grid, bag: &mut [Slot]) -> Option<()> {
+        self.personal().place_recipe(id, grid, bag)
+    }
+    pub fn preview(&self, grid: &Grid) -> Option<&Stack> {
+        self.personal().preview(grid)
+    }
+    pub fn craft(&self, grid: &mut Grid, bag: &mut [Slot]) -> bool {
+        self.personal().craft(grid, bag)
+    }
+}
+
+impl<'a, const N: usize> Crafting<'a, N> {
+    fn recipes(&self) -> impl Iterator<Item = &'a Recipe> {
+        self.book.recipes.iter().filter(|recipe| {
+            recipe.pattern.size() <= N
+                && recipe
+                    .workbench
+                    .as_ref()
+                    .is_none_or(|block| self.block == Some(block))
+        })
+    }
+    pub fn recipe_book(&self, grid: &[Slot; N], bag: &[Slot]) -> Vec<BookEntry<'a>> {
+        self.recipes()
             .map(|r| {
-                let item = self.item(r.output.item.as_str()).unwrap();
+                let item = self.book.item(r.output.item.as_str()).unwrap();
                 BookEntry {
                     id: &r.id,
                     output: &r.output,
-                    inputs: r.pattern.cells().map(|cell| {
-                        cell.map(|need| Choices {
-                            items: need.members(&self.tags),
-                            count: need.count(),
+                    inputs: r
+                        .pattern
+                        .cells::<N>()
+                        .into_iter()
+                        .map(|cell| {
+                            cell.map(|need| Choices {
+                                items: need.members(&self.book.tags),
+                                count: need.count(),
+                            })
                         })
-                    }),
+                        .collect(),
                     available: self.plan(r, grid, bag).is_some(),
                     category: if item.places.is_some() {
                         "building"
-                    } else if item.durability.is_some() || self.equipment(&item.id).is_some() {
+                    } else if item.durability.is_some() || self.book.equipment(&item.id).is_some() {
                         "equipment"
                     } else {
                         "misc"
@@ -250,38 +336,41 @@ impl Workshop {
             })
             .collect()
     }
-    pub fn place_recipe(&self, id: &StableId, grid: &mut Grid, bag: &mut [Slot]) -> Option<()> {
-        let recipe = self.recipes.iter().find(|r| &r.id == id)?;
+    pub fn place_recipe(
+        &self,
+        id: &StableId,
+        grid: &mut [Slot; N],
+        bag: &mut [Slot],
+    ) -> Option<()> {
+        let recipe = self.recipes().find(|r| &r.id == id)?;
         let (next, remaining) = self.plan(recipe, grid, bag)?;
         bag.clone_from_slice(&remaining);
         *grid = next;
         Some(())
     }
-
-    fn find(&self, grid: &Grid) -> Option<(&Recipe, Costs)> {
-        if !grid.iter().flatten().all(|s| self.valid(s)) {
+    fn find(&self, grid: &[Slot; N]) -> Option<(&'a Recipe, [u16; N])> {
+        if !grid.iter().flatten().all(|s| self.book.valid(s)) {
             return None;
         }
-        self.recipes
-            .iter()
-            .find_map(|r| Some((r, r.pattern.costs(grid, &self.tags)?)))
+        self.recipes()
+            .find_map(|r| Some((r, r.pattern.costs(grid, &self.book.tags)?)))
     }
-    pub fn preview(&self, grid: &Grid) -> Option<&Stack> {
+    pub fn preview(&self, grid: &[Slot; N]) -> Option<&'a Stack> {
         Some(&self.find(grid)?.0.output)
     }
     /// Recheck the live grid and reserve space for every product before
     /// consuming any input, including when only the remainder would overflow.
-    pub fn craft(&self, grid: &mut Grid, bag: &mut [Slot]) -> bool {
+    pub fn craft(&self, grid: &mut [Slot; N], bag: &mut [Slot]) -> bool {
         let Some((recipe, costs)) = self.find(grid) else {
             return false;
         };
-        if !bag.iter().flatten().all(|s| self.valid(s)) {
+        if !bag.iter().flatten().all(|s| self.book.valid(s)) {
             return false;
         }
         let mut next = bag.to_vec();
         for product in std::iter::once(&recipe.output).chain(&recipe.remainder) {
             let mut result = Some(product.clone());
-            let limit = self.limit(&result);
+            let limit = self.book.limit(&result);
             deposit(&mut result, &mut next, limit);
             if result.is_some() {
                 return false;
@@ -313,5 +402,26 @@ mod tests {
         assert!(pattern.costs(&grid, &tags).is_none());
         grid[3] = serde_json::from_str(r#"{"item":"a:item:board","count":1}"#).unwrap();
         assert_eq!(pattern.costs(&grid, &tags), Some([1, 0, 0, 1]));
+    }
+
+    #[test]
+    fn nine_overlapping_choices_check_each_pair_only_once() {
+        let needs: Vec<Ingredient> = serde_json::from_value(serde_json::json!(vec![
+            serde_json::json!({"item":"a:item:log","count":1});
+            MAX
+        ]))
+        .unwrap();
+        let mut permitted = [true; MAX];
+        permitted[MAX - 1] = false;
+        let slots = permitted.iter().collect::<Vec<_>>();
+        let checks = std::cell::Cell::new(0);
+        assert!(
+            pair(&needs, &slots, |_, allowed| {
+                checks.set(checks.get() + 1);
+                *allowed
+            })
+            .is_none()
+        );
+        assert_eq!(checks.get(), MAX * MAX);
     }
 }

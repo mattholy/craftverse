@@ -657,7 +657,13 @@ impl Play {
                 {
                     return None;
                 }
-                let result = self.command(self.epoch, &v.to_string());
+                // Guests have no device panel channel. Even an authorized
+                // block use cannot promote a general order to a panel action.
+                let text = v.to_string();
+                if serde_json::from_str::<access::TableAction>(&text).is_ok() {
+                    return None;
+                }
+                let result = self.command(self.epoch, &text);
                 (result == "ok").then_some(result)
             }
         }
@@ -1076,4 +1082,41 @@ fn room_clock_runs_once_with_or_without_visitors() {
     let now = at(&p);
     p.party_tick(false);
     assert_eq!(at(&p), now);
+}
+
+#[test]
+fn remote_game_orders_cannot_drive_a_local_workbench() {
+    let mut p = Play::new(42, true);
+    assert!(p.bind_world("local:save:panels"));
+    let place = p
+        .request_edit(0., -0.48, true, "craftverse:item:crafting_table")
+        .unwrap();
+    assert_eq!(p.commit_edit(&place), "ok");
+    let key = "player/visitor";
+    assert!(p.admit("room", key, "1", "", true));
+    let order = |p: &mut Play, n: u32, game: Value| {
+        let text = json!({"n":n,"tick":p.clock,"scope":p.instance(),"action":{"game":game}});
+        p.order(key, "1", &text.to_string())
+    };
+    assert_eq!(
+        order(
+            &mut p,
+            1,
+            json!({"verb":"use","slot":0,"yaw":0,"pitch":-0.48})
+        ),
+        "ok"
+    );
+    p.party_tick(true);
+    // Same aim and enough materials. The attacker's own grant must not
+    // authorize a request over a channel that cannot display that panel.
+    let preview = r#"{"table_preview":"craftverse:recipe:spruce_planks"}"#;
+    let snapshot = p
+        .member(key, |actor, _| {
+            assert!(actor.command(actor.epoch(), preview).starts_with('{'));
+            actor.items()
+        })
+        .unwrap();
+    let action = json!({"table_craft":"craftverse:recipe:spruce_planks"});
+    assert_eq!(order(&mut p, 2, action), "rejected");
+    assert_eq!(p.member(key, |actor, _| actor.items()).unwrap(), snapshot);
 }

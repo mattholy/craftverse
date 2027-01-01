@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Stack, UiHost } from './ui/host'
+import type { Recipe, Stack, UiHost } from './ui/host'
 
 export interface BlockPanelView {
   kind: 'crafting' | 'storage' | 'processing'
@@ -12,22 +12,57 @@ export interface BlockPanelView {
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import RecipeBook, { recipeTexture, useRecipeGhost } from './RecipeBook.vue'
 import { panelTexture } from './defaultTiles'
 import { t } from './i18n'
 
-// The host owns the interaction. This preview has no command or inventory bindings.
+// The host supplies the exact input stacks and settles a single craft on request.
 const props = defineProps<{
   view: BlockPanelView
   ui: Pick<UiHost, 'name'>
   icons: Record<string, string>
   colors?: readonly string[]
   palette?: readonly string[]
+  recipes?: Recipe[]
+  preview?: { slots: (Stack | null)[]; output: Stack }
+  chosen?: Recipe
+  rejected?: boolean
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; choose: [recipe: Recipe]; craft: [] }>()
 const closeButton = ref<HTMLButtonElement>()
+const bookButton = ref<HTMLButtonElement>()
+const panel = ref<HTMLElement>()
+const craftButton = () => panel.value?.querySelector<HTMLButtonElement>('.output button')
+const bookOpen = ref(false)
+const texturedButton = recipeTexture('button')
+const recipes = computed(() => (props.view.kind === 'crafting' ? props.recipes : undefined))
+const ghost = useRecipeGhost(() => (recipes.value && !props.preview ? props.chosen : undefined))
+const projection = computed(() => recipes.value && (props.preview ?? ghost.value))
+const craftLabel = computed(() => {
+  if (!projection.value) return t('blockPanel.output')
+  const item = description(projection.value.output)
+  return props.preview ? t('bag.craft', { item }) : t('bag.unavailable', { item })
+})
+function choose(recipe: Recipe) {
+  emit('choose', recipe)
+  if (recipe.available) nextTick(() => craftButton()?.focus())
+}
+watch(
+  () => !!props.preview,
+  (ready) => {
+    if (ready || document.activeElement !== craftButton()) return
+    nextTick(() => {
+      const selected = panel.value?.querySelector<HTMLButtonElement>(
+        '.results button[aria-current="true"]',
+      )
+      const target = selected ?? bookButton.value
+      target?.focus()
+    })
+  },
+)
 // The parent overlay becomes visible in the same render pass.
-onMounted(() => nextTick(() => closeButton.value?.focus()))
+onMounted(() => nextTick(() => (bookButton.value ?? closeButton.value)?.focus()))
 const sheet = computed(() => {
   const { kind, slots, backpack } = props.view
   const size = { crafting: 9, storage: 27, processing: 2 }
@@ -35,7 +70,8 @@ const sheet = computed(() => {
 })
 const heading = computed(() => t(`blockPanel.${props.view.kind}`))
 const groups = computed(() => {
-  const { kind, slots, output, backpack } = props.view
+  const { kind, backpack } = props.view
+  const { slots, output } = projection.value ?? props.view
   const result = [{ id: 'workspace', title: heading.value, stacks: slots }]
   if (kind !== 'storage')
     result.push({ id: 'output', title: t('blockPanel.output'), stacks: [output] })
@@ -52,8 +88,9 @@ function description(stack: Stack | null) {
     : t('bag.tool', { ...params, value: stack.durability })
 }
 function tab(event: KeyboardEvent) {
-  const panel = event.currentTarget as HTMLElement
-  const targets = panel.querySelectorAll<HTMLElement>('button, [tabindex="0"]')
+  const targets = panel.value!.querySelectorAll<HTMLElement>(
+    ':is(button:enabled, input:enabled, [tabindex="0"])',
+  )
   const next =
     Array.from(targets).indexOf(document.activeElement as HTMLElement) + (event.shiftKey ? -1 : 1)
   targets[(next + targets.length) % targets.length]?.focus()
@@ -62,6 +99,7 @@ function tab(event: KeyboardEvent) {
 
 <template>
   <section
+    ref="panel"
     class="block-panel survival-sheet"
     :class="{ sheet }"
     :data-block-panel="view.kind"
@@ -69,12 +107,15 @@ function tab(event: KeyboardEvent) {
     role="dialog"
     aria-modal="true"
     :aria-label="heading"
-    aria-describedby="panel-readonly"
+    :aria-describedby="recipes ? undefined : 'panel-readonly'"
     @keydown.tab.prevent="tab"
   >
     <header>
       <strong>{{ heading }}</strong>
-      <span id="panel-readonly">{{ t('blockPanel.readOnly') }}</span>
+      <span v-if="!recipes" id="panel-readonly">{{ t('blockPanel.readOnly') }}</span>
+      <span v-else-if="rejected || ghost" class="notice" role="status">{{
+        t(rejected ? 'blockPanel.rejected' : 'blockPanel.unavailable')
+      }}</span>
       <button
         ref="closeButton"
         type="button"
@@ -87,6 +128,28 @@ function tab(event: KeyboardEvent) {
         </svg>
       </button>
     </header>
+    <template v-if="recipes">
+      <button
+        ref="bookButton"
+        type="button"
+        class="recipe-toggle"
+        :class="{ sprite: texturedButton }"
+        :title="t('bag.recipeBook')"
+        :aria-label="t('bag.recipeBook')"
+        :aria-expanded="bookOpen"
+        @click="bookOpen = !bookOpen"
+      >
+        {{ texturedButton ? '' : t('bag.recipeBook') }}
+      </button>
+      <RecipeBook
+        v-if="bookOpen"
+        :recipes="recipes"
+        :icons="icons"
+        :name="ui.name"
+        :selected="chosen?.id"
+        @choose="choose"
+      />
+    </template>
     <span class="bag-title">{{ t('bag.backpack') }}</span>
     <div
       v-for="group in groups"
@@ -102,19 +165,29 @@ function tab(event: KeyboardEvent) {
         v-for="(stack, i) in group.stacks"
         :key="i"
         class="slot"
+        :class="{ ghost: ghost && stack && (group.id === 'workspace' || group.id === 'output') }"
         role="img"
+        :aria-hidden="(recipes && group.id === 'output') || undefined"
         :aria-label="t('bag.slot', { group: group.title, index: i + 1, item: description(stack) })"
         :title="description(stack)"
       >
         <template v-if="stack">
           <i v-if="icons[stack.item]" :style="{ backgroundImage: icons[stack.item] }"></i>
-          <abbr v-else :style="{ backgroundColor: colors?.[palette?.indexOf(stack.item) ?? -1] }">{{
-            ui.name(stack.item).slice(0, 2)
-          }}</abbr>
+          <abbr v-else :style="{ backgroundColor: colors?.[palette?.indexOf(stack.item) ?? -1] }">
+            <span>{{ ui.name(stack.item) }}</span>
+          </abbr>
           <b v-if="stack.count > 1">{{ stack.count }}</b>
           <em v-if="stack.durability !== undefined">{{ stack.durability }}</em>
         </template>
       </span>
+      <button
+        v-if="recipes && group.id === 'output'"
+        type="button"
+        :disabled="!preview"
+        :aria-label="craftLabel"
+        :title="craftLabel"
+        @click="emit('craft')"
+      ></button>
     </div>
     <span v-if="view.kind === 'crafting'" class="arrow" aria-hidden="true"></span>
     <template v-if="view.kind === 'processing'">
@@ -190,7 +263,7 @@ strong {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.block-panel button {
+.block-panel header button {
   width: 13px;
   height: 12px;
   padding: 0;
@@ -206,10 +279,37 @@ button svg {
   margin: auto;
   width: 9px;
 }
-.block-panel button:is(:hover, :focus-visible),
+.block-panel button:is(:enabled:hover, :focus-visible),
+.block-panel:has(.recipe-toggle) button:focus,
 .scroll:focus-visible {
   outline: 1px solid #fff;
   outline-offset: 0;
+}
+.notice {
+  color: #7e211a;
+}
+.block-panel .recipe-toggle {
+  position: absolute;
+  left: 5px;
+  top: 34px;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  font: bold 6px/7px sans-serif;
+  text-shadow: 1px 1px #222;
+  border: 0;
+  border-image: none !important;
+  background: #666 !important;
+  box-shadow:
+    inset 1px 1px #ddd,
+    inset -1px -1px #333;
+}
+.block-panel .recipe-toggle.sprite {
+  background: var(--pack-recipe_button) center/contain no-repeat !important;
+  box-shadow: none;
+}
+.block-panel .recipe-toggle.sprite:is(:hover, :focus-visible) {
+  background-image: var(--pack-recipe_button_highlighted, var(--pack-recipe_button)) !important;
 }
 .bag-title {
   position: absolute;
@@ -276,6 +376,27 @@ button svg {
   width: 26px;
   height: 26px;
 }
+.output button {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-image: none !important;
+  padding: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.output button:enabled:hover {
+  background: #ffffff75 !important;
+}
+.slot.ghost::after {
+  position: absolute;
+  content: '';
+  inset: 1px;
+  background: #ff000040;
+}
+.slot.ghost > * {
+  opacity: 0.65;
+}
 .block-panel:not(.sheet) .slot {
   background: #8b8b8b;
   box-shadow:
@@ -288,12 +409,32 @@ button svg {
   height: 16px;
 }
 .slot abbr {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   text-align: center;
   background: #625864;
   width: 16px;
+  height: 16px;
   color: white;
-  font: bold 7px/16px sans-serif;
+  font: bold 7px/7px sans-serif;
   text-shadow: 1px 1px #222;
+}
+.slot abbr span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* Reserve a separate row for counts when an item has no icon. */
+.slot abbr:has(+ b, + em) {
+  font: bold 5px/5px sans-serif;
+  padding-bottom: 6px;
+}
+.slot abbr:has(+ em) {
+  padding: 6px 0 0;
 }
 .slot b,
 .slot em {
@@ -307,6 +448,9 @@ button svg {
 .slot em {
   inset: 0 auto auto 1px;
   color: #75e4cf;
+}
+.slot abbr + :is(b, em) {
+  font: bold 6px/7px monospace;
 }
 .arrow {
   position: absolute;

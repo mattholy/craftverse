@@ -231,32 +231,46 @@ export function defaultPackInfo() {
   }
 }
 
+export function previewPack(root = resources) {
+  // Bootstrap once. Restarting the server must not overwrite local edits to the base pack.
+  const source = resolve(root, '.mc/assets/minecraft/textures')
+  if (existsSync(source)) {
+    const spec: Sources = json(resolve(root, 'default/sources.json'))
+    const target = resolve(root, 'default/assets/craftverse')
+    const missingBlock = Object.keys(spec.blocks).some(
+      (id) => !existsSync(resolve(target, 'blockstates', local(id, 'block') + '.json')),
+    )
+    const catalog: { id: string }[] = json(resolve(root, '../data/workshop.json')).items
+    const missingItem = catalog.some(({ id }) => {
+      const name = local(id, 'item')
+      return (
+        !existsSync(resolve(target, 'items', name + '.json')) ||
+        !existsSync(resolve(target, 'models/item', name + '.json')) ||
+        (spec.items[id] && !existsSync(resolve(target, 'textures/item', name + '.png')))
+      )
+    })
+    const missingGui = Object.entries(spec.gui).some(([key, sprite]) => {
+      const image = pathName(guiPath(sprite)) + '.png'
+      return (
+        !existsSync(resolve(target, 'textures', image)) &&
+        (!key.startsWith('panel_') || existsSync(resolve(source, image)))
+      )
+    })
+    const missingSky = spec.celestial?.some(
+      (path) => !existsSync(resolve(target, 'textures', pathName(path) + '.png')),
+    )
+    const missingClouds =
+      spec.clouds && !existsSync(resolve(target, 'textures', pathName(spec.clouds) + '.png'))
+    if (missingBlock || missingItem || missingGui || missingSky || missingClouds)
+      preparePack(root, true)
+  }
+  return readPack(root)
+}
+
 export function defaultTiles(): Plugin {
   function serve(server: { middlewares: Connect.Server; config: { base: string } }) {
     if (process.env.CV_LOCAL_PACK === '0') return
-    // Bootstrap once. Restarting the server must not overwrite local edits to the base pack.
-    const source = resolve(resources, '.mc/assets/minecraft/textures')
-    if (existsSync(source)) {
-      const spec: Sources = json(resolve(resources, 'default/sources.json'))
-      const target = resolve(resources, 'default/assets/craftverse')
-      const missingBlock = Object.keys(spec.blocks).some(
-        (id) => !existsSync(resolve(target, 'blockstates', local(id, 'block') + '.json')),
-      )
-      const missingGui = Object.entries(spec.gui).some(([key, sprite]) => {
-        const image = pathName(guiPath(sprite)) + '.png'
-        return (
-          !existsSync(resolve(target, 'textures', image)) &&
-          (!key.startsWith('panel_') || existsSync(resolve(source, image)))
-        )
-      })
-      const missingSky = spec.celestial?.some(
-        (path) => !existsSync(resolve(target, 'textures', pathName(path) + '.png')),
-      )
-      const missingClouds =
-        spec.clouds && !existsSync(resolve(target, 'textures', pathName(spec.clouds) + '.png'))
-      if (missingBlock || missingGui || missingSky || missingClouds) preparePack(resources, true)
-    }
-    const data = JSON.stringify(readPack() ?? null)
+    const data = JSON.stringify(previewPack() ?? null)
     server.middlewares.use(server.config.base + '__cv_local_pack.json', (req, res) => {
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')

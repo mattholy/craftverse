@@ -30,7 +30,7 @@ import WorldContent from './WorldContent.vue'
 import { library, activeContent, type Files, type Entry } from './ui/packs'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
-import { createUi, type View } from './ui/host'
+import { createUi, type Recipe, type Stack, type View } from './ui/host'
 import Inventory from './Inventory.vue'
 import BlockPanel, { type BlockPanelView } from './BlockPanel.vue'
 import WorldActions from './WorldActions.vue'
@@ -225,6 +225,61 @@ function readPanel(): BlockPanelView | null {
   return view
 }
 
+// A workbench selection is only a preview. The host rechecks the entire
+// transaction when the player takes the result, including output capacity.
+const table = shallowRef<{
+  recipes: Recipe[]
+  chosen?: Recipe
+  preview?: { slots: (Stack | null)[]; output: Stack }
+  rejected?: boolean
+}>()
+
+function chooseRecipe(chosen: Recipe) {
+  if (!host || !table.value) return
+  const data = chosen.available
+    ? host.command(host.epoch(), JSON.stringify({ table_preview: chosen.id }))
+    : ''
+  const preview = data.startsWith('{') ? JSON.parse(data) : undefined
+  table.value = {
+    recipes: table.value.recipes,
+    chosen,
+    preview,
+    rejected: chosen.available && !preview,
+  }
+}
+
+function displayPanel(view: BlockPanelView) {
+  const previous = blockPanel.value
+  blockPanel.value = view
+  if (creative || view.kind !== 'crafting' || !host) return
+  // A pickup or transfer can change the bag while the player is browsing.
+  if (previous && JSON.stringify(previous.backpack) === JSON.stringify(view.backpack)) return
+  const data = host.command(host.epoch(), '"table_book"')
+  if (!data.startsWith('[')) {
+    table.value = undefined
+    return
+  }
+  const recipes: Recipe[] = JSON.parse(data)
+  const chosen = recipes.find((recipe) => recipe.id === table.value?.chosen?.id)
+  table.value = { recipes }
+  if (chosen) chooseRecipe(chosen)
+}
+
+function takeResult() {
+  const current = table.value
+  if (!host || !current?.chosen || !current.preview) return
+  const result = host.command(host.epoch(), JSON.stringify({ table_craft: current.chosen.id }))
+  if (result === 'ok') saves?.mark()
+  const view = readPanel()
+  if (!view) {
+    resume()
+    return
+  }
+  displayPanel(view)
+  if (result !== 'ok' && table.value)
+    table.value = { ...table.value, preview: undefined, rejected: true }
+}
+
 function useTarget() {
   if (!host) return 'rejected'
   const result = host.command(
@@ -240,7 +295,7 @@ function useTarget() {
   if (result === 'ok') {
     const view = readPanel()
     if (view) {
-      blockPanel.value = view
+      displayPanel(view)
       paused.value = true
       stop()
       previous = performance.now()
@@ -273,7 +328,7 @@ function panelTick(now: number) {
       resume()
       return
     }
-    blockPanel.value = view
+    displayPanel(view)
     draw()
   }
   if (blockPanel.value) frame = requestAnimationFrame(panelTick)
@@ -283,6 +338,7 @@ function closePanel() {
   cancelAnimationFrame(frame)
   host?.command(host.epoch(), '"cancel"')
   blockPanel.value = undefined
+  table.value = undefined
 }
 
 function interact(place: boolean) {
@@ -1181,6 +1237,12 @@ onBeforeUnmount(() => {
     <BlockPanel
       v-else-if="blockPanel"
       :view="blockPanel"
+      :recipes="table?.recipes"
+      :chosen="table?.chosen"
+      :preview="table?.preview"
+      :rejected="table?.rejected"
+      @choose="chooseRecipe"
+      @craft="takeResult"
       :ui="ui"
       :icons="icons"
       :palette="items"

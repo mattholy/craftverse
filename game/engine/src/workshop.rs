@@ -354,29 +354,6 @@ impl Workshop {
             )?;
             self.foods.insert(f.item.clone(), f);
         }
-        for recipe in data.recipes {
-            definition(pack, &recipe.id, "recipe")?;
-            let needs: Vec<_> = match &recipe.pattern {
-                Pattern::Fixed(rows) => rows.iter().flatten().collect(),
-                Pattern::Any(rows) => rows.iter().collect(),
-            };
-            require((1..=4).contains(&needs.len()), "invalid grid", &recipe.id)?;
-            for need in needs {
-                self.ingredient(pack, need, u16::MAX)?;
-            }
-            self.product(pack, &recipe.output)?;
-            if let Some(stack) = &recipe.remainder {
-                self.product(pack, stack)?;
-            }
-            require(
-                !self.recipes.iter().any(|old| {
-                    old.id == recipe.id || old.pattern.overlaps(&recipe.pattern, &self.tags)
-                }),
-                "duplicate or ambiguous recipe",
-                &recipe.id,
-            )?;
-            self.recipes.push(recipe);
-        }
         for station in data.stations {
             definition(pack, &station.id, "station")?;
             require(
@@ -388,6 +365,37 @@ impl Workshop {
         }
         for binding in data.block_uses {
             self.bind(pack, registry, binding)?;
+        }
+        for recipe in data.recipes {
+            definition(pack, &recipe.id, "recipe")?;
+            if let Some(block) = &recipe.workbench {
+                require(
+                    visible(pack, block) && self.workbench(block).is_some(),
+                    "invalid workbench",
+                    &recipe.id,
+                )?;
+            }
+            require(recipe.pattern.valid_size(), "invalid grid", &recipe.id)?;
+            let needs: Vec<_> = match &recipe.pattern {
+                Pattern::Fixed(rows) => rows.iter().flatten().collect(),
+                Pattern::Any(rows) => rows.iter().collect(),
+            };
+            for need in needs {
+                self.ingredient(pack, need, u16::MAX)?;
+            }
+            self.product(pack, &recipe.output)?;
+            if let Some(stack) = &recipe.remainder {
+                self.product(pack, stack)?;
+            }
+            require(
+                !self
+                    .recipes
+                    .iter()
+                    .any(|old| old.id == recipe.id || old.conflicts(&recipe, &self.tags)),
+                "duplicate or ambiguous recipe",
+                &recipe.id,
+            )?;
+            self.recipes.push(recipe);
         }
         let mut ids = BTreeSet::new();
         for rule in data.processes {

@@ -102,6 +102,10 @@
       }
     },
     {
+      "id": "craftverse:item:stick",
+      "limit": 64
+    },
+    {
       "id": "craftverse:item:resin",
       "limit": 64
     },
@@ -10061,6 +10065,14 @@
       ]
     },
     {
+      "id": "craftverse:tag:stone_crafting_materials",
+      "items": [
+        "craftverse:item:cobblestone",
+        "craftverse:item:blackstone",
+        "craftverse:item:cobbled_deepslate"
+      ]
+    },
+    {
       "id": "craftverse:tag:acacia_logs",
       "items": [
         "craftverse:item:acacia_log",
@@ -10338,6 +10350,18 @@
         "item": "craftverse:item:crafting_table",
         "count": 1
       }
+    },
+    {
+      "id": "craftverse:recipe:stick",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          null,
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:stick", "count": 4 }
     },
     {
       "id": "craftverse:recipe:acacia_planks",
@@ -10637,23 +10661,38 @@
       }
     },
     {
-      "id": "craftverse:recipe:furnace",
+      "id": "craftverse:recipe:chest",
       "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:stone",
-            "count": 4
-          },
-          {
-            "item": "craftverse:item:bricks",
-            "count": 1
-          }
+        "fixed": [
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          null,
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 }
         ]
       },
-      "output": {
-        "item": "craftverse:item:furnace",
-        "count": 1
-      }
+      "output": { "item": "craftverse:item:chest", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:furnace",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          null,
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:furnace", "count": 1 }
     }
   ],
   "stations": [

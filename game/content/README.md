@@ -12,7 +12,9 @@
 
 ## 生存、装置与角色模式
 
-新建生存世界，种子 8522 对应橡木，785 对应云杉。保持初始视角，按 W 直走到树前，松开后长按左键采下一格原木。靠近拾取，按 E 把原木放进任一合成格，取出 4 块同树种木板。每格摆 1 块木板就能做出工作台，也可以混用树种。选中工作台对树桩上表面按右键放置。右键或按 R 查看工作台，按 E 或 Escape 关闭。当前设备面板只读，工作台可拆回，3×3 配方结算尚未开放。
+新建生存世界，种子 8522 对应橡木，785 对应云杉。保持初始视角，按 W 直走到树前，松开后长按左键采下一格原木。靠近拾取，按 E 把原木放进任一合成格，取出 4 块同树种木板。每格摆 1 块木板就能做出工作台，也可以混用树种。选中工作台对树桩上表面按右键放置。右键或按 R 查看工作台，按 E 或 Escape 关闭。工作台可拆回。
+
+随身合成格里，两块木板上下各放一块可做 4 根木棍。工作台的 3×3 配方还包括箱子和熔炉。八块木板围一圈，中间留空，做出一个箱子。换用圆石、黑石或深板岩圆石，三种材料可以混用，做出一个熔炉。在生存工作台打开配方书，选中配方可以预览材料，点击产物才会[结算一份](../../mod_sdk/simulation.md#按准星使用方块)。手动摆放工作台材料尚未开放。箱子和熔炉仍是只读预览。
 
 木材、木板和工作台以[世界掉落物](../../mod_sdk/survival.md#采集)回收。背包满时可以先离开，腾出空间后再靠近。用 `cargo test --locked -p craftverse-session --lib wood_` 复验 9 个树种、混合用料、附加包和独立根包的采收与保存。用 `pnpm test:packages` 复验两条出生点路线。
 
@@ -29,7 +31,7 @@
 
 1. 将自己提供的本地源包解压到 `game/content/resources/.mc/`，确认存在 `.mc/assets/minecraft/textures/`。当前映射以 Java 版 26.4.1 为准。
 2. 在仓库根目录运行 `pnpm resources`，按映射生成 `blockstates/`、`models/block/`、`items/`、`models/item/`、`textures/block/`、`textures/item/`、`textures/gui/sprites/` 和 `textures/environment/`。脚本只复制引用到的 PNG 及其同名 `.mcmeta`，逐文件核对 SHA-256。源包只读。
-3. `pnpm dev` 和 `pnpm preview` 首次启动时可自动生成缺失的基础包，以后直接读取 `default/`。使用 localhost 或 127.0.0.1 访问。修改映射后执行 `pnpm resources` 再重启服务，这会覆盖映射指定的目标文件。设置 `CV_LOCAL_PACK=0` 可验证无本地材质的行为。运行 `pnpm build` 后可用 `CV_TEST_LOCAL_PACK=1 pnpm exec playwright test --workers=1` 单独测试本地资源，关闭截图与追踪。
+3. `pnpm dev` 和 `pnpm preview` 启动时会补齐新增物品的模型与贴图，保留 `default/` 下已有文件。使用 localhost 或 127.0.0.1 访问。修改映射后执行 `pnpm resources` 再重启服务，这会覆盖映射指定的目标文件。设置 `CV_LOCAL_PACK=0` 可验证无本地材质的行为。运行 `pnpm build` 后可用 `CV_TEST_LOCAL_PACK=1 pnpm exec playwright test --workers=1` 单独测试本地资源，关闭截图与追踪。
 
 当前方块目录对应 Java 版主表的 1,311 个 ID，未合并基岩版附表。创造目录按放置物品列出，空气、流体状态和部分依附方块没有独立物品。楼梯转角、台阶拼合和栅栏连接见[组合方块模型](../../mod_sdk/README.md#组合方块模型)。部分装饰和机关使用简化形状。注册条目不代表已实现全部状态、开关逻辑和生存掉落。
 

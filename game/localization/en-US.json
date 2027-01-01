@@ -636,6 +636,8 @@
     "storage": "Storage",
     "processing": "Processing",
     "readOnly": "Read only",
+    "unavailable": "Need materials or space",
+    "rejected": "Couldn’t craft this item",
     "output": "Output",
     "close": "Close"
   },

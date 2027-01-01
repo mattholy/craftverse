@@ -241,6 +241,98 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
 }
 
 #[test]
+fn two_vertical_planks_make_four_sticks_in_either_column() {
+    let (book, _) = craftverse_content::default_workshop();
+    let stick = book.item("craftverse:item:stick").unwrap();
+    assert!(stick.places.is_none());
+    assert_eq!(stick.limit.get(), 64);
+    let a = workshop::stack("craftverse:item:oak_planks", 1);
+    let b = workshop::stack("craftverse:item:warped_planks", 1);
+    let sticks = workshop::stack(stick.id.as_str(), 4);
+    for column in 0..2 {
+        let mut grid = [None, None, None, None];
+        grid[column] = a.clone();
+        grid[column + 2] = b.clone();
+        let mut bag = [None];
+        assert_eq!(book.preview(&grid), sticks.as_ref());
+        assert!(book.craft(&mut grid, &mut bag));
+        assert_eq!(bag[0], sticks);
+        assert!(grid.iter().all(Option::is_none));
+    }
+    for grid in [
+        [a.clone(), b.clone(), None, None],
+        [a, None, None, b],
+        [
+            workshop::stack("craftverse:item:oak_planks", 2),
+            None,
+            None,
+            None,
+        ],
+    ] {
+        assert!(book.preview(&grid).is_none());
+    }
+}
+
+#[test]
+fn chest_and_furnace_require_eight_matching_materials_around_an_empty_center() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let stone = workshop::stack("craftverse:item:stone", 1);
+    let old_cost = [
+        workshop::stack("craftverse:item:stone", 4),
+        workshop::stack("craftverse:item:bricks", 1),
+        None,
+        None,
+    ];
+    assert!(book.preview(&old_cost).is_none());
+    for (name, materials) in [
+        (
+            "chest",
+            ["spruce_planks", "bamboo_planks", "crimson_planks"],
+        ),
+        (
+            "furnace",
+            ["cobblestone", "blackstone", "cobbled_deepslate"],
+        ),
+    ] {
+        let recipe = format!("craftverse:recipe:{name}").try_into().unwrap();
+        let expected = workshop::stack(&format!("craftverse:item:{name}"), 1);
+        let mut bag = std::array::from_fn::<_, 8, _>(|i| {
+            workshop::stack(&format!("craftverse:item:{}", materials[i % 3]), 1)
+        });
+        let before = bag.clone();
+        assert!(
+            book.place_recipe(&recipe, &mut Default::default(), &mut bag)
+                .is_none()
+        );
+        assert_eq!(bag, before);
+        let mut grid = Default::default();
+        table.place_recipe(&recipe, &mut grid, &mut bag).unwrap();
+        assert!(bag.iter().all(Option::is_none));
+        assert!(grid[4].is_none());
+        assert_eq!(grid.iter().flatten().count(), 8);
+        assert_eq!(table.preview(&grid), expected.as_ref());
+        for (index, cell) in [(4, grid[0].clone()), (8, None), (8, stone.clone())] {
+            let mut invalid = grid.clone();
+            invalid[index] = cell;
+            let prior = invalid.clone();
+            assert!(table.preview(&invalid).is_none());
+            assert!(!table.craft(&mut invalid, &mut bag));
+            assert_eq!(invalid, prior);
+            assert!(bag.iter().all(Option::is_none));
+        }
+        assert!(table.craft(&mut grid, &mut bag));
+        assert_eq!(bag[0], expected);
+        assert!(bag[1..].iter().all(Option::is_none));
+        assert!(grid.iter().all(Option::is_none));
+    }
+}
+
+#[test]
 fn crafting_table_accepts_mixed_planks_and_requires_four_occupied_slots() {
     let (book, _) = craftverse_content::default_workshop();
     let table = "craftverse:recipe:crafting_table"

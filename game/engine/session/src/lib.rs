@@ -38,6 +38,8 @@ mod materials;
 mod mob;
 mod respawn;
 mod signal;
+#[cfg(test)]
+mod table_pack_tests;
 mod transport;
 mod travel;
 mod v12;
@@ -173,6 +175,11 @@ impl Play {
         }
         if action == r#""recipe_book""# && self.permit().use_items && !self.dead() {
             return self.recipe_book();
+        }
+        if let Ok(request) = serde_json::from_str::<access::TableAction>(action) {
+            return self
+                .table_action(request)
+                .unwrap_or_else(|| "rejected".into());
         }
         if action == r#""climate""# {
             return self.climate_view();

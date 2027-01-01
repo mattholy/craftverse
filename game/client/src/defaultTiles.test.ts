@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
-import { preparePack, readPack } from '../default-tiles'
+import { preparePack, previewPack, readPack } from '../default-tiles'
 
 describe('local base resource pack', () => {
   it('resolves block, sprite and GUI IDs without changing source bytes', () => {
@@ -21,12 +21,11 @@ describe('local base resource pack', () => {
       put('default/pack.mcmeta', { pack: { description: 'test' } })
       put('default/sources.json', { blocks, items, gui })
       put('../data/blocks/loam.json', {})
-      put('../data/workshop.json', {
-        items: [
-          { id: 'craftverse:item:tool' },
-          { id: 'craftverse:item:grass', places: { id: 'craftverse:block:loam' } },
-        ],
-      })
+      const catalog = [
+        { id: 'craftverse:item:tool' },
+        { id: 'craftverse:item:grass', places: { id: 'craftverse:block:loam' } },
+      ]
+      put('../data/workshop.json', { items: catalog })
       const source = '.mc/assets/minecraft/textures/'
       const paths = [
         'block/wall',
@@ -54,6 +53,29 @@ describe('local base resource pack', () => {
         'craftverse:item:tool': images[3],
       })
       expect(pack.gui.button).toBe(images[4])
+      // A new item may be the only change to an already edited local pack.
+      const custom = 'default/assets/craftverse/textures/item/tool.png'
+      put(custom, Buffer.from(images[0]!, 'base64'))
+      put('../data/workshop.json', {
+        items: [...catalog, { id: 'craftverse:item:rod' }],
+      })
+      put('default/sources.json', {
+        blocks,
+        items: { ...items, 'craftverse:item:rod': 'item/rod' },
+        gui,
+      })
+      put(source + 'item/rod.png', Buffer.from(images[1]!, 'base64'))
+      const expected = {
+        ...pack.items,
+        'craftverse:item:tool': images[0],
+        'craftverse:item:rod': images[1],
+      }
+      expect(previewPack(root)!.items).toEqual(expected)
+      for (const path of ['items/rod.json', 'models/item/rod.json', 'textures/item/rod.png']) {
+        rmSync(resolve(root, 'default/assets/craftverse', path))
+        expect(previewPack(root)!.items).toEqual(expected)
+      }
+      put('../data/workshop.json', { items: catalog })
       const panels = {
         ...gui,
         panel_storage: 'gui/container/generic_54',

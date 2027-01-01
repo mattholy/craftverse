@@ -636,6 +636,8 @@
     "storage": "储物",
     "processing": "加工",
     "readOnly": "只读",
+    "unavailable": "材料或空间不足",
+    "rejected": "暂时无法合成",
     "output": "产物",
     "close": "关闭"
   },

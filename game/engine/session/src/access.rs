@@ -15,6 +15,16 @@ pub(super) enum Request {
     },
 }
 
+#[derive(Deserialize)]
+pub(super) enum TableAction {
+    #[serde(rename = "table_book")]
+    Book,
+    #[serde(rename = "table_preview")]
+    Preview(StableId),
+    #[serde(rename = "table_craft")]
+    Craft(StableId),
+}
+
 // The host watches only open targets. All viewers of one block lose access
 // when it is replaced, even if a new block of the same type occupies the cell.
 #[derive(Default)]
@@ -165,6 +175,36 @@ impl Play {
             return None;
         }
         Some(grant)
+    }
+
+    // A preview is a disposable plan, not an inventory. Never accept a block,
+    // a grid or a precomputed output from a caller. Replan against live stock
+    // on every click and publish only the backpack after a complete craft.
+    pub(super) fn table_action(&mut self, action: TableAction) -> Option<String> {
+        let Some(grant) = self.authorized() else {
+            self.input.panel = None;
+            return None;
+        };
+        let table = self.rules.catalog.workbench(&grant.id)?;
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        let mut grid = Default::default();
+        let id = match &action {
+            TableAction::Book => {
+                return serde_json::to_string(&table.recipe_book(&grid, &bag)).ok();
+            }
+            TableAction::Preview(id) | TableAction::Craft(id) => id,
+        };
+        table.place_recipe(id, &mut grid, &mut bag)?;
+        if matches!(action, TableAction::Preview(_)) {
+            let output = table.preview(&grid)?;
+            return Some(serde_json::json!({"slots": grid,"output": output}).to_string());
+        }
+        if !table.craft(&mut grid, &mut bag) || grid.iter().any(Option::is_some) {
+            return None;
+        }
+        self.items.backpack = bag;
+        Some("ok".into())
     }
 
     fn snapshot(&self) -> Option<String> {

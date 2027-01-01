@@ -148,8 +148,18 @@ test('survival uses the pack for slots, skin and interactive recipes', async ({ 
     (await panel.boundingBox()).x,
   )
   const search = book.locator('input')
-  await search.fill('工作台')
   const results = book.locator('.results button')
+  for (const name of ['箱子', '熔炉']) {
+    await search.fill(name)
+    await expect(results).toHaveCount(0)
+  }
+  await search.fill('木棍')
+  await expect(results).toHaveCount(1)
+  await textured(results.locator('span'))
+  await results.click()
+  await expect(panel.locator('.ghost')).toHaveCount(3)
+  await expect(panel.locator('.ghost').last()).toHaveAccessibleName('木棍 × 4')
+  await search.fill('工作台')
   await expect(results).toHaveCount(1)
   await results.click()
   await expect(panel.locator('.ghost')).toHaveCount(5)

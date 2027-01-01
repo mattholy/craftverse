@@ -1,6 +1,38 @@
-<script setup lang="ts">
+<script lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { Recipe } from './ui/host'
+import type { Recipe, Stack } from './ui/host'
+
+export function recipeTexture(key: 'button' | 'sheet') {
+  return !!document.documentElement.style.getPropertyValue('--pack-recipe_' + key)
+}
+
+// Keep cycling tag alternatives even when the host refreshes the same selection.
+export function useRecipeGhost(source: () => Recipe | undefined) {
+  const frame = ref(0)
+  let timer: number | undefined
+  watch(
+    () => source()?.id,
+    () => {
+      window.clearInterval(timer)
+      frame.value = 0
+      if (source()?.inputs.some((input) => input && input.items.length > 1))
+        timer = window.setInterval(() => frame.value++, 1000)
+    },
+    { immediate: true },
+  )
+  onBeforeUnmount(() => window.clearInterval(timer))
+  return computed(() => {
+    const ghost = source()
+    if (!ghost) return
+    const slots = ghost.inputs.map<Stack | null>(
+      (cell) => cell && { item: cell.items[frame.value % cell.items.length]!, count: cell.count },
+    )
+    return { slots, output: ghost.output }
+  })
+}
+</script>
+
+<script setup lang="ts">
 import { t } from './i18n'
 
 const props = defineProps<{
@@ -8,8 +40,10 @@ const props = defineProps<{
   icons: Record<string, string>
   name: (id: string) => string
   ghost?: Recipe
+  selected?: string
 }>()
 const emit = defineEmits<{ choose: [recipe: Recipe] }>()
+const sheet = recipeTexture('sheet')
 const categories = ['allRecipes', 'building', 'equipment', 'misc'] as const
 const active = ref<(typeof categories)[number]>('allRecipes')
 const query = ref('')
@@ -34,33 +68,15 @@ watch(pages, (n) => (page.value = Math.max(0, Math.min(page.value, n - 1))))
 const entries = computed(() =>
   filtered.value.slice(page.value * perPage, (page.value + 1) * perPage),
 )
-const frame = ref(0)
-let timer: number | undefined
-watch(
-  () => props.ghost,
-  (ghost) => {
-    window.clearInterval(timer)
-    frame.value = 0
-    if (ghost?.inputs.some((input) => input && input.items.length > 1))
-      timer = window.setInterval(() => frame.value++, 1000)
-  },
-  { immediate: true },
-)
-onBeforeUnmount(() => window.clearInterval(timer))
-const preview = computed(() =>
-  props.ghost?.inputs
-    .map(
-      (cell) => cell && { item: cell.items[frame.value % cell.items.length]!, count: cell.count },
-    )
-    .concat(props.ghost.output),
-)
+const ghostGrid = useRecipeGhost(() => props.ghost)
+const preview = computed(() => ghostGrid.value?.slots.concat(ghostGrid.value.output))
 function title(recipe: Recipe) {
   const item = props.name(recipe.output.item)
   return recipe.available ? item : t('bag.unavailable', { item })
 }
 </script>
 <template>
-  <section class="recipe-book" :aria-label="t('bag.recipeBook')">
+  <section class="recipe-book" :class="{ plain: !sheet }" :aria-label="t('bag.recipeBook')">
     <div class="book-tabs">
       <button
         v-for="tab in tabs"
@@ -70,7 +86,8 @@ function title(recipe: Recipe) {
         :aria-pressed="active === tab"
         @click="active = tab"
       >
-        <span :class="tab"></span>
+        <span v-if="sheet" :class="tab"></span>
+        <template v-else>{{ t(`bag.${tab}`) }}</template>
       </button>
     </div>
     <input
@@ -88,33 +105,39 @@ function title(recipe: Recipe) {
       :aria-label="t('bag.craftable')"
       :title="t(available ? 'bag.allRecipes' : 'bag.craftable')"
       @click="available = !available"
-    ></button>
+    >
+      {{ sheet ? '' : '✓' }}
+    </button>
     <div class="results">
       <button
         v-for="recipe in entries"
         :key="recipe.id"
         :class="{ available: recipe.available }"
+        :aria-current="selected === recipe.id || undefined"
         :title="title(recipe)"
         :aria-label="title(recipe)"
         @click="emit('choose', recipe)"
       >
-        <span :style="{ backgroundImage: icons[recipe.output.item] }"></span>
+        <span
+          v-if="icons[recipe.output.item]"
+          :style="{ backgroundImage: icons[recipe.output.item] }"
+        ></span>
+        <small v-else>{{ name(recipe.output.item) }}</small>
       </button>
     </div>
     <div v-if="pages > 1" class="pages">
-      <button
-        class="previous"
-        :disabled="!page"
-        :aria-label="t('bag.previous')"
-        @click="page--"
-      ></button>
+      <button class="previous" :disabled="!page" :aria-label="t('bag.previous')" @click="page--">
+        {{ sheet ? '' : '◀' }}
+      </button>
       {{ page + 1 }}/{{ pages }}
       <button
         class="next"
         :disabled="page + 1 === pages"
         :aria-label="t('bag.next')"
         @click="page++"
-      ></button>
+      >
+        {{ sheet ? '' : '▶' }}
+      </button>
     </div>
   </section>
   <div class="ghost-grid" v-if="preview">
@@ -125,7 +148,8 @@ function title(recipe: Recipe) {
         role="img"
         :aria-label="t('bag.stack', { name: name(stack.item), count: stack.count })"
       >
-        <span :style="{ backgroundImage: icons[stack.item] }"></span>
+        <span v-if="icons[stack.item]" :style="{ backgroundImage: icons[stack.item] }"></span>
+        <small v-else>{{ name(stack.item).slice(0, 2) }}</small>
         <b v-if="stack.count > 1">{{ stack.count }}</b>
       </div>
     </div>
@@ -152,6 +176,50 @@ function title(recipe: Recipe) {
   border: 0 !important;
   border-image: none !important;
   background: var(--sprite) center/100% 100% no-repeat !important;
+}
+.plain {
+  background: #524e50;
+  box-shadow:
+    inset 0 0 0 1px #161616,
+    inset 2px 2px #918889,
+    inset -2px -2px #2d2b2e;
+}
+.recipe-book.plain button {
+  background: #706b69 !important;
+  font: 7px/8px sans-serif;
+  overflow-wrap: anywhere;
+  text-shadow: 1px 1px #222;
+  box-shadow:
+    inset 1px 1px #aaa,
+    inset -1px -1px #313034;
+}
+.recipe-book.plain .results button:not(.available) {
+  background: #824948 !important;
+}
+.recipe-book.plain button[aria-pressed='true'] {
+  background: #537047 !important;
+}
+.recipe-book.plain input {
+  background: #202020;
+}
+.recipe-book small,
+.ghost small {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: bold 7px/7px sans-serif;
+  text-shadow: 1px 1px #222;
+  color: white;
+  max-width: 23px;
+  max-height: 21px;
+}
+.recipe-book button[aria-current='true'] {
+  outline: 1px solid #ffdc66;
+  outline-offset: -2px;
+}
+.recipe-book :is(button, input):focus,
+.recipe-book.plain button:hover {
+  outline: 1px solid white;
+  outline-offset: -1px;
 }
 .recipe-book span,
 .ghost span {
