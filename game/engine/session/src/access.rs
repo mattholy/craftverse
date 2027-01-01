@@ -408,6 +408,23 @@ mod tests {
     }
 
     #[test]
+    fn same_hotbar_key_preserves_the_stack_in_both_inventories() {
+        let mut p = setup();
+        let same = json!({"hotbar":{"from":["backpack",1],"index":1}});
+        assert!(p.inventory_action(&same.to_string()));
+        assert_eq!(p.items.backpack[1], stack("chest", 2));
+        assert_eq!(use_slot(&mut p, 1), "ok");
+        let revision = view(&mut p);
+        assert_eq!(operation(&mut p, &revision["revision"], same), "ok");
+        assert_eq!(p.items.backpack[1], stack("chest", 2));
+        let current = view(&mut p);
+        let swap = json!({"hotbar":{"from":["backpack",1],"index":0}});
+        assert_eq!(operation(&mut p, &current["revision"], swap), "ok");
+        assert_eq!(p.items.backpack[0], stack("chest", 2));
+        assert!(p.items.backpack[1].is_none());
+    }
+
+    #[test]
     fn stale_or_out_of_scope_gestures_never_touch_live_inventory() {
         let mut p = setup();
         p.items.backpack[0] = stack("spruce_planks", 5);

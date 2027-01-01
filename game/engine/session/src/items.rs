@@ -400,9 +400,15 @@ impl Items {
             }
             Action::Hotbar { from, index } => {
                 (index < 9).then_some(())?;
-                let mut held = self.gesture_slot(rules, table, from)?.take();
-                std::mem::swap(&mut held, self.backpack.get_mut(index)?);
-                *self.gesture_slot(rules, table, from)? = held;
+                if let (Group::Backpack, source) = from {
+                    // A hotbar key over its own slot must leave the stack intact.
+                    self.backpack.get(source.max(index))?;
+                    self.backpack.swap(source, index);
+                } else {
+                    let mut held = self.gesture_slot(rules, table, from)?.take();
+                    std::mem::swap(&mut held, self.backpack.get_mut(index)?);
+                    *self.gesture_slot(rules, table, from)? = held;
+                }
             }
             _ => return None,
         }

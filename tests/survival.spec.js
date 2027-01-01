@@ -114,6 +114,9 @@ async function craftChest(page, panel, pad) {
 
   // Leave one log on the cursor and one in the ninth cell. Both must come back once.
   await expect(first).toHaveAttribute('title', '云杉原木 × 2')
+  await first.hover()
+  await first.press('1')
+  await expect(first).toHaveAttribute('title', '云杉原木 × 2')
   await first.click()
   await cells.nth(8).click({ button: 'right' })
   await expect(occupied).toHaveCount(0)
