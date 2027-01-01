@@ -1818,7 +1818,22 @@
     "craftverse:item:flower_pot": "item/flower_pot",
     "craftverse:item:barrier": "item/barrier",
     "craftverse:item:light": "item/light_15",
-    "craftverse:item:structure_void": "item/structure_void"
+    "craftverse:item:structure_void": "item/structure_void",
+    "craftverse:item:raw_iron": "item/raw_iron",
+    "craftverse:item:raw_copper": "item/raw_copper",
+    "craftverse:item:raw_gold": "item/raw_gold",
+    "craftverse:item:gold_ingot": "item/gold_ingot",
+    "craftverse:item:gold_nugget": "item/gold_nugget",
+    "craftverse:item:diamond": "item/diamond",
+    "craftverse:item:emerald": "item/emerald",
+    "craftverse:item:lapis_lazuli": "item/lapis_lazuli",
+    "craftverse:item:quartz": "item/quartz",
+    "craftverse:item:netherite_scrap": "item/netherite_scrap",
+    "craftverse:item:netherite_ingot": "item/netherite_ingot",
+    "craftverse:item:copper_pickaxe": "item/copper_pickaxe",
+    "craftverse:item:iron_pickaxe": "item/iron_pickaxe",
+    "craftverse:item:golden_pickaxe": "item/golden_pickaxe",
+    "craftverse:item:diamond_pickaxe": "item/diamond_pickaxe"
   },
   "gui": {
     "friends": "friends/friends",

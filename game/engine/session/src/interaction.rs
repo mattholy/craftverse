@@ -524,7 +524,7 @@ fn nether_ores_require_a_pick_and_stay_mined_after_reopening() {
         "ok"
     );
     p.items.backpack = serde_json::from_str(
-        r#"[{"item":"craftverse:item:pick","count":1,"durability":64},
+        r#"[{"item":"craftverse:item:diamond_pickaxe","count":1,"durability":64},
             {"item":"craftverse:item:spade","count":1,"durability":24}]"#,
     )
     .unwrap();
@@ -564,9 +564,17 @@ fn nether_ores_require_a_pick_and_stay_mined_after_reopening() {
         edits.insert(Block([x, y + 3, z]), None);
     }
     p.rebuild();
+    // Breaking a support at the edge requires access to the adjacent chunk.
+    for (_, target) in targets {
+        for neighbor in crate::flow::around(target.0) {
+            while p.world.get(Block(neighbor)).is_err() {
+                assert!(p.stream());
+            }
+        }
+    }
     let dig = |p: &mut Play, target| {
         assert_eq!(p.pick(0., -1.56).unwrap().block, target);
-        for _ in 0..100 {
+        for _ in 0..400 {
             p.step(0., 0., 0., false, false, false);
             let event = p.request_edit(0., -1.56, false, "0").unwrap();
             match p.commit_edit(&event).as_str() {
@@ -584,18 +592,26 @@ fn nether_ores_require_a_pick_and_stay_mined_after_reopening() {
         for slot in ["8", "1"] {
             p.step(0., 0., 0., false, false, false);
             let event = p.request_edit(0., -1.56, false, slot).unwrap();
-            assert_eq!(p.commit_edit(&event), "denied");
+            assert_eq!(p.commit_edit(&event), "working");
         }
         dig(&mut p, target);
-        let item = format!("craftverse:item:{name}");
+        let (item, amount) = match name {
+            "nether_quartz_ore" => ("quartz", 1..=1),
+            "nether_gold_ore" => ("gold_nugget", 2..=6),
+            "ancient_debris" => ("ancient_debris", 1..=1),
+            _ => unreachable!(),
+        };
+        for _ in 0..30 {
+            p.step(0., 0., 0., false, false, false);
+        }
         let drop = p
             .items
             .backpack
             .iter()
             .flatten()
-            .find(|s| s.item.as_str() == item)
+            .find(|s| s.item.name() == item)
             .unwrap();
-        assert_eq!(drop.count.get(), 1);
+        assert!(amount.contains(&drop.count.get()));
     }
     assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(58));
     let mut q = open();

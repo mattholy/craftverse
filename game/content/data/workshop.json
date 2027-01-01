@@ -116,11 +116,7 @@
       "limit": 1,
       "durability": 59
     },
-    {
-      "id": "craftverse:item:pick",
-      "limit": 1,
-      "durability": 64
-    },
+    { "id": "craftverse:item:pick", "limit": 1, "durability": 131 },
     {
       "id": "craftverse:item:bulb",
       "limit": 32
@@ -10115,7 +10111,22 @@
     { "id": "craftverse:item:honeycomb", "limit": 64 },
     { "id": "craftverse:item:coal", "limit": 64 },
     { "id": "craftverse:item:charcoal", "limit": 64 },
-    { "id": "craftverse:item:copper_nugget", "limit": 64 }
+    { "id": "craftverse:item:copper_nugget", "limit": 64 },
+    { "id": "craftverse:item:raw_iron", "limit": 64 },
+    { "id": "craftverse:item:raw_copper", "limit": 64 },
+    { "id": "craftverse:item:raw_gold", "limit": 64 },
+    { "id": "craftverse:item:gold_ingot", "limit": 64 },
+    { "id": "craftverse:item:gold_nugget", "limit": 64 },
+    { "id": "craftverse:item:diamond", "limit": 64 },
+    { "id": "craftverse:item:emerald", "limit": 64 },
+    { "id": "craftverse:item:lapis_lazuli", "limit": 64 },
+    { "id": "craftverse:item:quartz", "limit": 64 },
+    { "id": "craftverse:item:netherite_scrap", "limit": 64 },
+    { "id": "craftverse:item:netherite_ingot", "limit": 64 },
+    { "id": "craftverse:item:copper_pickaxe", "limit": 1, "durability": 190 },
+    { "id": "craftverse:item:iron_pickaxe", "limit": 1, "durability": 250 },
+    { "id": "craftverse:item:golden_pickaxe", "limit": 1, "durability": 32 },
+    { "id": "craftverse:item:diamond_pickaxe", "limit": 1, "durability": 1561 }
   ],
   "tags": [
     {
@@ -11045,22 +11056,8 @@
     },
     {
       "id": "craftverse:recipe:redstone_wire",
-      "pattern": {
-        "any": [
-          {
-            "item": "craftverse:item:stone",
-            "count": 1
-          },
-          {
-            "item": "craftverse:item:resin",
-            "count": 1
-          }
-        ]
-      },
-      "output": {
-        "item": "craftverse:item:redstone_wire",
-        "count": 6
-      }
+      "pattern": { "any": [{ "item": "craftverse:item:redstone_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:redstone_wire", "count": 9 }
     },
     {
       "id": "craftverse:recipe:redstone_lamp",
@@ -15544,6 +15541,378 @@
         ]
       },
       "output": { "item": "craftverse:item:coal_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:stone_pickaxe",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pick", "count": 1, "durability": 131 }
+    },
+    {
+      "id": "craftverse:recipe:copper_pickaxe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_pickaxe", "count": 1, "durability": 190 }
+    },
+    {
+      "id": "craftverse:recipe:iron_pickaxe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:iron_pickaxe", "count": 1, "durability": 250 }
+    },
+    {
+      "id": "craftverse:recipe:golden_pickaxe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:golden_pickaxe", "count": 1, "durability": 32 }
+    },
+    {
+      "id": "craftverse:recipe:diamond_pickaxe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:diamond_pickaxe", "count": 1, "durability": 1561 }
+    },
+    {
+      "id": "craftverse:recipe:iron_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:iron_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:iron_ingot_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:iron_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:iron_ingot", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:copper_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:copper_ingot_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:copper_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:copper_ingot", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:gold_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:gold_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:gold_ingot_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:gold_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:gold_ingot", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:raw_copper_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 },
+          { "item": "craftverse:item:raw_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:raw_copper_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:raw_copper_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:raw_copper_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:raw_copper", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:raw_iron_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 },
+          { "item": "craftverse:item:raw_iron", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:raw_iron_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:raw_iron_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:raw_iron_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:raw_iron", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:raw_gold_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 },
+          { "item": "craftverse:item:raw_gold", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:raw_gold_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:raw_gold_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:raw_gold_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:raw_gold", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:diamond_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:diamond_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:diamond_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:diamond_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:diamond", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:emerald_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 },
+          { "item": "craftverse:item:emerald", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:emerald_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:emerald_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:emerald_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:emerald", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:lapis_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+          { "item": "craftverse:item:lapis_lazuli", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:lapis_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:lapis_lazuli_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:lapis_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:lapis_lazuli", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:redstone_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 },
+          { "item": "craftverse:item:redstone_wire", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:redstone_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:netherite_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 },
+          { "item": "craftverse:item:netherite_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:netherite_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:netherite_ingot_from_block",
+      "pattern": { "any": [{ "item": "craftverse:item:netherite_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:netherite_ingot", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:gold_ingot_from_nuggets",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 },
+          { "item": "craftverse:item:gold_nugget", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:gold_ingot", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:gold_nugget",
+      "pattern": { "any": [{ "item": "craftverse:item:gold_ingot", "count": 1 }] },
+      "output": { "item": "craftverse:item:gold_nugget", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:netherite_ingot",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:netherite_scrap", "count": 1 },
+          { "item": "craftverse:item:netherite_scrap", "count": 1 },
+          { "item": "craftverse:item:netherite_scrap", "count": 1 },
+          { "item": "craftverse:item:netherite_scrap", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:netherite_ingot", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:quartz_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:quartz", "count": 1 },
+          { "item": "craftverse:item:quartz", "count": 1 },
+          { "item": "craftverse:item:quartz", "count": 1 },
+          { "item": "craftverse:item:quartz", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:quartz_block", "count": 1 }
     }
   ],
   "stations": [
@@ -15902,6 +16271,134 @@
       "output": { "item": "craftverse:item:coal", "count": 1 },
       "ticks": 600,
       "experienceHundredths": 10
+    },
+    {
+      "id": "craftverse:process:raw_iron",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:raw_iron", "count": 1 }],
+      "output": { "item": "craftverse:item:iron_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:raw_copper",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:raw_copper", "count": 1 }],
+      "output": { "item": "craftverse:item:copper_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:raw_gold",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:raw_gold", "count": 1 }],
+      "output": { "item": "craftverse:item:gold_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:gold_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:gold_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:gold_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:deepslate_gold_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_gold_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:gold_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:lapis_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:lapis_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 20
+    },
+    {
+      "id": "craftverse:process:deepslate_lapis_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_lapis_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:lapis_lazuli", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 20
+    },
+    {
+      "id": "craftverse:process:redstone_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:redstone_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:redstone_wire", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:deepslate_redstone_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_redstone_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:redstone_wire", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:diamond_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:diamond_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:diamond", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:deepslate_diamond_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_diamond_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:diamond", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:emerald_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:emerald_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:emerald", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:deepslate_emerald_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_emerald_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:emerald", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:nether_gold_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:nether_gold_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:gold_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 100
+    },
+    {
+      "id": "craftverse:process:nether_quartz_ore",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:nether_quartz_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:quartz", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 20
+    },
+    {
+      "id": "craftverse:process:ancient_debris",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:ancient_debris", "count": 1 }],
+      "output": { "item": "craftverse:item:netherite_scrap", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 200
     }
   ],
   "starts": [
@@ -16002,6 +16499,34 @@
         "kind": "craftverse:tool_kind:axe",
         "level": 1,
         "speed": 2,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:copper_pickaxe",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "speed": 5,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:iron_pickaxe",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "speed": 6,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:golden_pickaxe",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "speed": 12,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:diamond_pickaxe",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 4,
+        "speed": 8,
         "wearOnMismatch": true
       }
     ],
@@ -18216,6 +18741,154 @@
       {
         "id": "craftverse:loot_table:soul_sand",
         "drops": [{ "stack": { "item": "craftverse:item:soul_sand", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:raw_iron",
+        "drops": [{ "stack": { "item": "craftverse:item:raw_iron", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:iron_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:iron_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_iron_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_iron_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mined_raw_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:raw_copper", "count": 5 }, "min": 2 }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_copper_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_copper_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:raw_gold",
+        "drops": [{ "stack": { "item": "craftverse:item:raw_gold", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gold_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:gold_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_gold_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_gold_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mined_lapis_lazuli",
+        "drops": [{ "stack": { "item": "craftverse:item:lapis_lazuli", "count": 9 }, "min": 4 }]
+      },
+      {
+        "id": "craftverse:loot_table:lapis_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:lapis_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_lapis_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_lapis_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mined_redstone_wire",
+        "drops": [{ "stack": { "item": "craftverse:item:redstone_wire", "count": 5 }, "min": 4 }]
+      },
+      {
+        "id": "craftverse:loot_table:redstone_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:redstone_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_redstone_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_redstone_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:diamond",
+        "drops": [{ "stack": { "item": "craftverse:item:diamond", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:diamond_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:diamond_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_diamond_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_diamond_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:emerald",
+        "drops": [{ "stack": { "item": "craftverse:item:emerald", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:emerald_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:emerald_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:deepslate_emerald_ore",
+        "drops": [{ "stack": { "item": "craftverse:item:deepslate_emerald_ore", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mined_gold_nugget",
+        "drops": [{ "stack": { "item": "craftverse:item:gold_nugget", "count": 6 }, "min": 2 }]
+      },
+      {
+        "id": "craftverse:loot_table:quartz",
+        "drops": [{ "stack": { "item": "craftverse:item:quartz", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:obsidian",
+        "drops": [{ "stack": { "item": "craftverse:item:obsidian", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crying_obsidian",
+        "drops": [{ "stack": { "item": "craftverse:item:crying_obsidian", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:iron_block",
+        "drops": [{ "stack": { "item": "craftverse:item:iron_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_block",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gold_block",
+        "drops": [{ "stack": { "item": "craftverse:item:gold_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:raw_copper_block",
+        "drops": [{ "stack": { "item": "craftverse:item:raw_copper_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:raw_iron_block",
+        "drops": [{ "stack": { "item": "craftverse:item:raw_iron_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:raw_gold_block",
+        "drops": [{ "stack": { "item": "craftverse:item:raw_gold_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:diamond_block",
+        "drops": [{ "stack": { "item": "craftverse:item:diamond_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:emerald_block",
+        "drops": [{ "stack": { "item": "craftverse:item:emerald_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lapis_block",
+        "drops": [{ "stack": { "item": "craftverse:item:lapis_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:redstone_block",
+        "drops": [{ "stack": { "item": "craftverse:item:redstone_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:netherite_block",
+        "drops": [{ "stack": { "item": "craftverse:item:netherite_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:quartz_block",
+        "drops": [{ "stack": { "item": "craftverse:item:quartz_block", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -18953,24 +19626,35 @@
       },
       {
         "block": "craftverse:block:nether_quartz_ore",
+        "table": "craftverse:loot_table:quartz",
+        "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
+        "level": 1,
         "ticks": 90,
-        "table": "craftverse:loot_table:nether_quartz_ore",
-        "level": 2
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:nether_quartz_ore"
       },
       {
         "block": "craftverse:block:nether_gold_ore",
+        "table": "craftverse:loot_table:mined_gold_nugget",
+        "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
+        "level": 1,
         "ticks": 90,
-        "table": "craftverse:loot_table:nether_gold_ore",
-        "level": 2
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:nether_gold_ore"
       },
       {
         "block": "craftverse:block:ancient_debris",
-        "kind": "craftverse:tool_kind:mining",
-        "ticks": 270,
         "table": "craftverse:loot_table:ancient_debris",
-        "level": 2
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 4,
+        "ticks": 900,
+        "unqualifiedTicks": 3000,
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:soul_sand",
@@ -21896,6 +22580,300 @@
         "unqualifiedTicks": 450,
         "tickSteps": 3,
         "silkTable": "craftverse:loot_table:deepslate_coal_ore"
+      },
+      {
+        "block": "craftverse:block:iron_ore",
+        "table": "craftverse:loot_table:raw_iron",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:iron_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_iron_ore",
+        "table": "craftverse:loot_table:raw_iron",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_iron_ore"
+      },
+      {
+        "block": "craftverse:block:copper_ore",
+        "table": "craftverse:loot_table:mined_raw_copper",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:copper_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_copper_ore",
+        "table": "craftverse:loot_table:mined_raw_copper",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_copper_ore"
+      },
+      {
+        "block": "craftverse:block:gold_ore",
+        "table": "craftverse:loot_table:raw_gold",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:gold_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_gold_ore",
+        "table": "craftverse:loot_table:raw_gold",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_gold_ore"
+      },
+      {
+        "block": "craftverse:block:lapis_ore",
+        "table": "craftverse:loot_table:mined_lapis_lazuli",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:lapis_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_lapis_ore",
+        "table": "craftverse:loot_table:mined_lapis_lazuli",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_lapis_ore"
+      },
+      {
+        "block": "craftverse:block:redstone_ore",
+        "table": "craftverse:loot_table:mined_redstone_wire",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:redstone_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_redstone_ore",
+        "table": "craftverse:loot_table:mined_redstone_wire",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_redstone_ore"
+      },
+      {
+        "block": "craftverse:block:diamond_ore",
+        "table": "craftverse:loot_table:diamond",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:diamond_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_diamond_ore",
+        "table": "craftverse:loot_table:diamond",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_diamond_ore"
+      },
+      {
+        "block": "craftverse:block:emerald_ore",
+        "table": "craftverse:loot_table:emerald",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:emerald_ore"
+      },
+      {
+        "block": "craftverse:block:deepslate_emerald_ore",
+        "table": "craftverse:loot_table:emerald",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 135,
+        "unqualifiedTicks": 450,
+        "tickSteps": 3,
+        "silkTable": "craftverse:loot_table:deepslate_emerald_ore"
+      },
+      {
+        "block": "craftverse:block:obsidian",
+        "table": "craftverse:loot_table:obsidian",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 4,
+        "ticks": 1500,
+        "unqualifiedTicks": 5000,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:crying_obsidian",
+        "table": "craftverse:loot_table:crying_obsidian",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 4,
+        "ticks": 1500,
+        "unqualifiedTicks": 5000,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:iron_block",
+        "table": "craftverse:loot_table:iron_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:copper_block",
+        "table": "craftverse:loot_table:copper_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:gold_block",
+        "table": "craftverse:loot_table:gold_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:raw_copper_block",
+        "table": "craftverse:loot_table:raw_copper_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:raw_iron_block",
+        "table": "craftverse:loot_table:raw_iron_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:raw_gold_block",
+        "table": "craftverse:loot_table:raw_gold_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:diamond_block",
+        "table": "craftverse:loot_table:diamond_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:emerald_block",
+        "table": "craftverse:loot_table:emerald_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 3,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:lapis_block",
+        "table": "craftverse:loot_table:lapis_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:redstone_block",
+        "table": "craftverse:loot_table:redstone_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 150,
+        "unqualifiedTicks": 500,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:netherite_block",
+        "table": "craftverse:loot_table:netherite_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 4,
+        "ticks": 1500,
+        "unqualifiedTicks": 5000,
+        "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:quartz_block",
+        "table": "craftverse:loot_table:quartz_block",
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 24,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3
       }
     ],
     "transforms": [

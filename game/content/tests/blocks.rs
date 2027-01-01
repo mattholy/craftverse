@@ -378,6 +378,84 @@ fn wooden_pick_needs_the_top_row_and_two_centered_sticks() {
 }
 
 #[test]
+fn crafted_picks_separate_speed_from_harvest_level() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let item = |name| workshop::stack(&format!("craftverse:item:{name}"), 1);
+    for (head, pick, durability, ore, ticks, drop) in [
+        (
+            "copper_ingot",
+            "copper_pickaxe",
+            190,
+            "deepslate_copper_ore",
+            81,
+            Some(("raw_copper", 2..=5)),
+        ),
+        (
+            "iron_ingot",
+            "iron_pickaxe",
+            250,
+            "diamond_ore",
+            45,
+            Some(("diamond", 1..=1)),
+        ),
+        ("gold_ingot", "golden_pickaxe", 32, "diamond_ore", 75, None),
+        (
+            "diamond",
+            "diamond_pickaxe",
+            1561,
+            "obsidian",
+            564,
+            Some(("obsidian", 1..=1)),
+        ),
+    ] {
+        let mut grid = [
+            item(head),
+            item(head),
+            item(head),
+            None,
+            item("stick"),
+            None,
+            None,
+            item("stick"),
+            None,
+        ];
+        let mut bag = [None];
+        assert!(table.craft(&mut grid, &mut bag), "{pick}");
+        let tool = bag[0].as_ref().unwrap();
+        assert_eq!(
+            (tool.item.name(), tool.durability),
+            (pick, Some(durability))
+        );
+        let state = book
+            .item(&format!("craftverse:item:{ore}"))
+            .unwrap()
+            .places
+            .as_ref()
+            .unwrap();
+        let rule = book.harvest(state, &bag[0], true).unwrap();
+        assert_eq!(
+            (rule.ticks, rule.wear, rule.qualified()),
+            (ticks, 1, drop.is_some()),
+            "{pick}"
+        );
+        for x in 0..32 {
+            let mut drops = rule.drops([x, 0, 0]);
+            if let Some((name, amounts)) = &drop {
+                let stack = drops.next().unwrap();
+                assert_eq!(stack.item.name(), *name);
+                assert!(amounts.contains(&stack.count.get()));
+            }
+            assert!(drops.next().is_none());
+        }
+    }
+}
+
+#[test]
 fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
     let (book, _) = craftverse_content::default_workshop();
     let tool = |id| {
@@ -467,7 +545,7 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
     let furnace = "craftverse:station:furnace";
     let processor = book.processor(furnace).unwrap();
     for (input, result, xp) in [
-        ("cobblestone", "stone", 10),
+        ("cobblestone", "stone", 10u32),
         ("stone", "smooth_stone", 10),
         ("cobbled_deepslate", "deepslate", 10),
         ("sand", "glass", 10),
@@ -476,6 +554,12 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
         ("stripped_spruce_wood", "charcoal", 15),
         ("coal_ore", "coal", 10),
         ("deepslate_coal_ore", "coal", 10),
+        ("raw_iron", "iron_ingot", 70),
+        ("raw_copper", "copper_ingot", 70),
+        ("raw_gold", "gold_ingot", 100),
+        ("deepslate_lapis_ore", "lapis_lazuli", 20),
+        ("nether_gold_ore", "gold_ingot", 100),
+        ("ancient_debris", "netherite_scrap", 200),
         ("iron_ore", "iron_ingot", 70),
         ("deepslate_iron_ore", "iron_ingot", 70),
         ("copper_ore", "copper_ingot", 70),
@@ -501,8 +585,15 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
             workshop::stack(&format!("craftverse:item:{result}"), 1)
         );
         assert_eq!(machine.slots, [None, None]);
-        assert_eq!(processor.take_experience(&mut machine.clone(), || xp), 0);
-        assert_eq!(processor.take_experience(&mut machine, || xp - 1), 1);
+        let fraction = (xp % 100) as u8;
+        assert_eq!(
+            processor.take_experience(&mut machine.clone(), || fraction),
+            xp / 100
+        );
+        assert_eq!(
+            processor.take_experience(&mut machine, || fraction.saturating_sub(1)),
+            xp.div_ceil(100)
+        );
         assert!(machine.recipes_used.is_empty());
         assert!(!processor.step(&mut machine));
     }
@@ -769,7 +860,14 @@ fn staged_errors_do_not_change_live_catalog() {
             .is_err()
     );
     let source = base.files.iter().find(|f| f.path == PRESS.path).unwrap();
-    for durability in [0, 65] {
+    let limit = active
+        .workshop()
+        .item("craftverse:item:pick")
+        .unwrap()
+        .durability
+        .unwrap()
+        .get();
+    for durability in [0, limit + 1] {
         let mut data: Value = serde_json::from_str(source.json).unwrap();
         data["starts"][0]["items"][4]["durability"] = json!(durability);
         let mut files = base.files.to_vec();

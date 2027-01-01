@@ -166,6 +166,35 @@ fn five_logs_and_nine_natural_stones_make_a_chest_pick_and_furnace() {
 }
 
 #[test]
+fn crafted_stone_pick_collects_iron_but_loses_diamonds() {
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:crafting_table","count":1},
+        {"item":"craftverse:item:cobblestone","count":1},
+        {"item":"craftverse:item:blackstone","count":1},
+        {"item":"craftverse:item:cobbled_deepslate","count":1},
+        {"item":"craftverse:item:stick","count":2}
+    ]));
+    workbench(&mut p, &["craftverse:recipe:stone_pickaxe"]);
+    let pick = slot(&p, "pick");
+    let Block([x, y, z]) = p.pick(0., DOWN).unwrap().block;
+    for (height, name) in [(y, "iron_ore"), (y - 1, "diamond_ore")] {
+        let ore = p.materials.initial[format!("craftverse:block:{name}").as_str()];
+        crate::flow::tests::put(&mut p, [x, height, z], Some(ore));
+    }
+    dig(&mut p, DOWN, pick, "iron_ore", 69);
+    collect(&mut p, "raw_iron");
+    dig(&mut p, DOWN, pick, "diamond_ore", 225);
+    assert!(p.sim.drops.is_empty());
+    let q = reopen(&mut p, Play::new(42, false));
+    assert_eq!(count(&q, "craftverse:item:raw_iron"), 1);
+    assert_eq!(count(&q, "craftverse:item:diamond"), 0);
+    assert_eq!(
+        q.items.backpack[pick].as_ref().unwrap().durability,
+        Some(129)
+    );
+}
+
+#[test]
 fn wrong_tools_leave_no_loot_and_a_last_use_still_mines_placed_rock() {
     let mut p = shaft(json!([
         {"item":"craftverse:item:spade","count":1,"durability":24},
