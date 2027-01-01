@@ -184,7 +184,7 @@ function recolor(kind: 'avatar' | 'skin') {
     <div class="entries" ref="entries">
       <fieldset :disabled="busy" class="character-content">
         <template v-if="page === 'list'">
-          <p v-if="!list.length && !busy">{{ t('identity.empty') }}</p>
+          <p v-if="!list.length && !busy" class="character-empty">{{ t('identity.empty') }}</p>
           <ProfileCard
             v-for="id in list"
             :key="id.publicKey"
@@ -318,6 +318,9 @@ function recolor(kind: 'avatar' | 'skin') {
   text-align: left;
   margin: 10px 0;
   line-height: 1.45;
+}
+.characters .character-empty {
+  text-align: center;
 }
 .characters [role='alert'] {
   color: #ffaaaa;
