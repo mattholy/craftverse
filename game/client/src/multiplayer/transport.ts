@@ -2,7 +2,7 @@ import type { joinIdentity } from '../identity/vault'
 
 export interface Presence {
   identity: Awaited<ReturnType<typeof joinIdentity>>
-  update: (players: Record<string, string>, self: string, world: string) => void
+  update: (players: Record<string, string>, self: string, world: string, path?: string) => void
 }
 
 const encode = new TextEncoder()

@@ -1,0 +1,305 @@
+import { base64url } from 'jose'
+import { delay, request } from './invite'
+import type { Presence } from './transport'
+import type { Host } from './room'
+import { fingerprint } from '../identity/vault'
+import { hostCatalog } from '../games'
+
+const random = (n: number) => crypto.getRandomValues(new Uint8Array(n))
+const unpack = (s: string, n: number) => {
+  const result = new Uint8Array(base64url.decode(s))
+  if (result.length !== n) throw new Error('cv:roomPath')
+  return result
+}
+export class Pipe {
+  readonly control: RTCDataChannel
+  readonly chunks: RTCDataChannel
+  readonly motion: RTCDataChannel
+  readonly life = new AbortController()
+  private queue: string[] = []
+  private wake?: () => void
+  private timer = window.setTimeout(() => this.close(), 45000)
+  constructor(
+    readonly pc: RTCPeerConnection,
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted()
+    signal.addEventListener('abort', this.close, { once: true })
+    this.life.signal.addEventListener('abort', () =>
+      signal.removeEventListener('abort', this.close),
+    )
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') this.close()
+    }
+    const channel = (id: number, name: string, ordered = true) => {
+      const c = pc.createDataChannel(name, {
+        id,
+        negotiated: true,
+        ordered,
+        ...(!ordered ? { maxRetransmits: 0 } : {}),
+      })
+      c.onclose = this.close
+      c.onerror = this.close
+      return c
+    }
+    this.control = channel(0, 'control')
+    this.chunks = channel(1, 'chunks')
+    this.motion = channel(2, 'motion', false)
+    this.control.onmessage = ({ data }) => {
+      if (typeof data !== 'string' || data.length > 16384 || this.queue.length >= 64)
+        return this.close()
+      this.queue.push(data)
+      this.wake?.()
+    }
+  }
+  close = () => {
+    if (this.life.signal.aborted) return
+    this.life.abort()
+    clearTimeout(this.timer)
+    this.pc.close()
+    this.wake?.()
+  }
+  send(packet: unknown) {
+    if (this.life.signal.aborted) return
+    if (this.control.bufferedAmount > 65536) return this.close()
+    this.control.send(JSON.stringify(packet))
+  }
+  // One ordered train at a time. Skip a generation instead of queuing behind a slow reader.
+  bulk(payload: string) {
+    if (payload.length > 262144 || this.chunks.bufferedAmount > 65536) return false
+    for (let i = 0; i < payload.length; i += 8192) {
+      this.chunks.send((i + 8192 >= payload.length ? '!' : '+') + payload.slice(i, i + 8192))
+    }
+    return true
+  }
+  receiveBulk(consume: (payload: string) => void) {
+    let buffer = ''
+    this.chunks.onmessage = ({ data }) => {
+      if (typeof data !== 'string' || data.length > 8193 || !['!', '+'].includes(data[0]!))
+        return this.close()
+      buffer += data.slice(1)
+      if (buffer.length > 262144) return this.close()
+      if (data[0] === '!') {
+        try {
+          consume(buffer)
+        } catch {
+          this.close()
+        }
+        buffer = ''
+      }
+    }
+  }
+  async read() {
+    if (!this.queue.length && !this.life.signal.aborted)
+      await new Promise<void>((done) => {
+        this.wake = done
+      })
+    const line = this.queue.shift()
+    if (!line) throw new Error('cv:roomPath')
+    return JSON.parse(line)
+  }
+  async local() {
+    await this.pc.setLocalDescription()
+    const until = Date.now() + 5000
+    while (this.pc.iceGatheringState !== 'complete' && Date.now() < until) {
+      this.life.signal.throwIfAborted()
+      await delay(50)
+    }
+    return this.pc.localDescription!.sdp
+  }
+  async ready() {
+    while (![this.control, this.chunks, this.motion].every((c) => c.readyState === 'open')) {
+      this.life.signal.throwIfAborted()
+      await delay(50)
+    }
+    const stats = await this.pc.getStats()
+    let path = ''
+    stats.forEach((s) => {
+      if (s.type === 'transport' && s.selectedCandidatePairId) {
+        const pair = stats.get(s.selectedCandidatePairId)
+        path =
+          stats.get(pair.localCandidateId).candidateType +
+          '/' +
+          stats.get(pair.remoteCandidateId).candidateType
+      }
+    })
+    return path
+  }
+  admitted() {
+    clearTimeout(this.timer)
+  }
+}
+const denied = [
+  'roomFull',
+  'roomDenied',
+  'roomExpired',
+  'serverPacks',
+  'serverVersion',
+  'serverMapping',
+  'joinDenied',
+]
+export async function joinRoom(code: string, signal: AbortSignal, guest: Presence) {
+  const { catalog } = await import('./catalog')
+  const manifest = await catalog(signal)
+  const pipe = new Pipe(new RTCPeerConnection(await request(signal, 'ice')), signal)
+  try {
+    const offer = await pipe.local()
+    const { ticket } = await request(signal, 'offer', { code, offer })
+    for (;;) {
+      await delay(350)
+      const { answer } = await request(pipe.life.signal, 'wait', { code, ticket })
+      if (answer) {
+        await pipe.pc.setRemoteDescription({ type: 'answer', sdp: answer })
+        break
+      }
+    }
+    const path = await pipe.ready()
+    pipe.send({
+      manifest: base64url.encode(manifest),
+      hello: base64url.encode(guest.identity.hello),
+    })
+    const check = (data: { error?: string }) => {
+      if (data.error)
+        throw new Error('cv:' + (denied.includes(data.error) ? data.error : 'roomPath'))
+    }
+    const info = await pipe.read()
+    check(info)
+    const proof = await guest.identity.prove(
+      manifest.subarray(0, 2),
+      unpack(info.pin, 32),
+      unpack(info.nonce, 48),
+    )
+    pipe.send({ proof: base64url.encode(proof) })
+    for (;;) {
+      const data = await pipe.read()
+      check(data)
+      if (data.roster && Object.hasOwn(data.roster, info.self)) {
+        pipe.admitted()
+        guest.update(data.roster, info.self, info.world, path)
+      }
+    }
+  } finally {
+    pipe.close()
+  }
+}
+
+export interface Applicant {
+  name: string
+  fingerprint: string
+  decide: (allow: boolean) => void
+}
+export function serve(
+  host: Host,
+  signal: AbortSignal,
+  review: (list: Applicant[]) => void,
+  online: (names: string[]) => void,
+) {
+  const manifest = hostCatalog(host.play)
+  const pin = random(32)
+  const peers = new Map<string, { pipe: Pipe; name: string; id: string }>()
+  const pending = new Set<Applicant>()
+  let next = 1
+  let negotiating = 0
+  function broadcast() {
+    const roster: Record<string, string> = { '0': host.character.name }
+    for (const p of peers.values()) roster[p.id] = p.name
+    online([...peers.values()].map((p) => p.name))
+    for (const p of peers.values()) p.pipe.send({ roster })
+  }
+  async function welcome(pipe: Pipe) {
+    await pipe.ready()
+    const { manifest: remote, hello } = await pipe.read()
+    const offered = unpack(remote, 66)
+    const difference = manifest.findIndex((b, i) => b !== offered[i])
+    async function reject(error: string) {
+      pipe.send({ error })
+      await delay(200)
+    }
+    if (difference >= 0)
+      return reject(
+        difference < 2 ? 'serverVersion' : difference < 34 ? 'serverPacks' : 'serverMapping',
+      )
+    const bytes = new Uint8Array(base64url.decode(hello))
+    const raw = bytes.slice(0, 32)
+    const key = base64url.encode(raw)
+    const name = new TextDecoder('utf8', { fatal: true }).decode(bytes.slice(33))
+    if (bytes[32] !== bytes.length - 33 || !name.trim() || name.length > 32 || /\p{Cc}/u.test(name))
+      return reject('joinDenied')
+    const nonce = random(48)
+    const id = String(next++)
+    pipe.send({
+      self: id,
+      world: host.world,
+      pin: base64url.encode(pin),
+      nonce: base64url.encode(nonce),
+    })
+    const { proof } = await pipe.read()
+    const publicKey = await crypto.subtle.importKey('raw', raw, 'Ed25519', false, ['verify'])
+    const message = Uint8Array.of(
+      ...new TextEncoder().encode('Craftverse/join/ed25519'),
+      ...manifest.slice(0, 2),
+      ...pin,
+      ...nonce.slice(0, 16),
+      1,
+      ...raw,
+      ...nonce.slice(16),
+    )
+    if (
+      !(await crypto.subtle.verify('Ed25519', publicKey, unpack(proof, 64), message)) ||
+      key === host.character.publicKey ||
+      peers.has(key)
+    )
+      return reject('joinDenied')
+    if (peers.size >= 7) return reject('roomFull')
+    const short = await fingerprint(key)
+    const allowed = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => app.decide(false), 25000)
+      const app: Applicant = {
+        name,
+        fingerprint: short,
+        decide(allow) {
+          clearTimeout(timer)
+          pending.delete(app)
+          review([...pending])
+          resolve(allow)
+        },
+      }
+      pipe.life.signal.addEventListener('abort', () => app.decide(false), { once: true })
+      pending.add(app)
+      review([...pending])
+    })
+    if (!allowed) return reject('roomDenied')
+    if (peers.has(key)) return reject('joinDenied')
+    if (peers.size >= 7) return reject('roomFull')
+    pipe.life.signal.throwIfAborted()
+    pipe.admitted()
+    peers.set(key, { pipe, name, id })
+    broadcast()
+    try {
+      for (;;) await pipe.read()
+    } finally {
+      peers.delete(key)
+      broadcast()
+    }
+  }
+  return async (offer: string) => {
+    if (negotiating >= 12) throw new Error('cv:roomFull')
+    const pipe = new Pipe(new RTCPeerConnection(await request(signal, 'ice')), signal)
+    negotiating++
+    try {
+      await pipe.pc.setRemoteDescription({ type: 'offer', sdp: offer })
+      const answer = await pipe.local()
+      void welcome(pipe)
+        .catch(() => {})
+        .finally(() => {
+          negotiating--
+          pipe.close()
+        })
+      return answer
+    } catch (e) {
+      negotiating--
+      pipe.close()
+      throw e
+    }
+  }
+}

@@ -279,7 +279,7 @@ test('title actions, options and unavailable commands stay on their own screens'
   await expect(page.getByLabel('本机开发服地址')).toBeVisible()
   await expect(page.locator('.entries')).toContainText('进程关闭')
   await button('好友房间').click()
-  await expect(page.getByLabel('邀请码')).toBeDisabled()
+  await expect(page.getByLabel('邀请码')).toBeEnabled()
   await expect(page.locator('.entries')).toContainText('房主')
   await expect(page.getByLabel('本机开发服地址')).toHaveCount(0)
   await button('独立服务器').click()

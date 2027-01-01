@@ -161,7 +161,7 @@
     "serverOwner": "The server keeps the world running when you leave. This temporary world is deleted when the process stops.",
     "roomOwner": "The host keeps the save. The room closes when the host stops sharing or leaves.",
     "code": "Invitation code",
-    "roomPending": "Friend invitations are not available yet.",
+    "roomPending": "Enter the five-minute invitation code and wait for host approval.",
     "disconnectBack": "Disconnect and go back",
     "join": "Join server",
     "leave": "Leave server",
@@ -177,7 +177,11 @@
     "checking": "Testing the stream and datagrams…",
     "ok": "Stream and datagram round trips succeeded. Game packages match.",
     "open": "Save and host a room",
-    "stop": "Stop hosting and keep playing"
+    "stop": "Stop hosting and keep playing",
+    "enter": "Join room",
+    "quit": "Leave room",
+    "allow": "Admit",
+    "deny": "Decline"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",
@@ -247,7 +251,11 @@
     "reference": "Unresolved dimension reference. Operation stopped and original preserved.",
     "uiDenied": "This interface extension requested an unauthorized action or data.",
     "uiInvalid": "The interface definition is invalid or exceeds the allowed limits.",
-    "uiConflict": "This interface extension conflicts with an existing panel."
+    "uiConflict": "This interface extension conflicts with an existing panel.",
+    "roomFull": "Room full. Try again later.",
+    "roomExpired": "Invitation expired. Ask the host for a new code.",
+    "roomDenied": "The host did not approve this request.",
+    "roomPath": "Room unavailable or disconnected. Check your connection and code."
   },
   "cli": {
     "usage": "Usage: craftverse-headless --ticks N [SCENE] | --benchmark",

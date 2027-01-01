@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { library } from '../game/client/library.ts'
-import { ensureCharacter } from '../tests/play-helpers.js'
+import { ensureCharacter, start as single, simulateLock } from '../tests/play-helpers.js'
 
 const { preview, build } = createRequire(import.meta.resolve('../game/client/package.json'))('vite')
 const tmp = mkdtempSync(join(tmpdir(), 'cv-local-'))
@@ -73,7 +73,11 @@ try {
       args: ['--ignore-certificate-errors-spki-list=' + pin],
     })
     browsers.push(browser)
-    const context = await browser.newContext({ locale: channel === 'chromium' ? 'zh-CN' : 'en-US' })
+    const context = await browser.newContext({
+      baseURL: origin,
+      locale: channel === 'chromium' ? 'zh-CN' : 'en-US',
+    })
+    context.setDefaultTimeout(12000)
     const page = await context.newPage()
     page.on('pageerror', (e) => console.error(e.message))
     await page.goto(origin + '/')
@@ -83,7 +87,7 @@ try {
     const form = page.locator('.server')
     const rooms = page.getByRole('button', { name: /好友房间|Friend room/ })
     await rooms.click()
-    await expect(page.getByLabel(/邀请码|Invitation code/)).toBeDisabled()
+    await expect(page.getByLabel(/邀请码|Invitation code/)).toBeEnabled()
     await expect(form).toHaveCount(0)
     await page.getByRole('button', { name: /独立服务器|Dedicated server/ }).click()
     if (process.env.CV_CAPTURE) await page.screenshot({ path: 'dist/p16/' + channel + '.png' })
@@ -135,7 +139,7 @@ try {
   await expect(peers).toHaveCount(1)
   await joinServer(other.form)
   await expect(peers).toHaveCount(2)
-  await other.page.close()
+  await other.form.getByRole('button', { name: 'Leave server' }).click()
   await expect(peers).toHaveCount(1)
   await form.getByRole('button', { name: '离开服务器' }).click()
   await expect(form.getByRole('status')).toContainText('已断开')
@@ -159,6 +163,50 @@ try {
   await expect(peers).toHaveCount(1)
   await page.getByRole('button', { name: '断开并返回' }).click()
   await expect(page.locator('.home')).toBeVisible()
+  console.log('Hosting a local world')
+  page.on('response', (r) => {
+    if (r.url().endsWith('__cv_room') && !r.ok()) console.error(r.status())
+  })
+  await simulateLock(page)
+  await single(page)
+  await page.locator('.resume').click()
+  await page.locator('.share').click()
+  const code = page.locator('.room-code')
+  await expect(code)
+    .toBeVisible({ timeout: 10000 })
+    .catch(async (e) => {
+      console.error(await page.locator('.session').innerText())
+      throw e
+    })
+  const invitation = await code.innerText()
+  await other.page.getByRole('button', { name: 'Friend room' }).click()
+  const guest = other.page.locator('.invitation')
+  async function joinRoom() {
+    await guest.getByLabel('Invitation code').fill(invitation)
+    await guest.locator('input[type=password]').fill('world fixture only')
+    await guest.getByRole('button', { name: 'Join room' }).click()
+  }
+  await joinRoom()
+  const admit = page.locator('.admit')
+  await expect(admit)
+    .toBeVisible({ timeout: 20000 })
+    .catch(async (e) => {
+      console.error(await guest.innerText())
+      throw e
+    })
+  await admit.getByText('拒绝').click()
+  await expect(guest.getByRole('status')).toContainText('did not approve')
+  await joinRoom()
+  await admit.getByText('允许加入').click({ timeout: 20000 })
+  await expect(guest.locator('li')).toHaveCount(2)
+  const route = await guest.locator('output').innerText()
+  console.log('WebRTC', route)
+  expect(route).toMatch(process.env.CV_RELAY === '1' ? /relay/ : /host/)
+  await page.locator('.share').click()
+  await expect(guest.locator('li')).toHaveCount(0)
+  await joinRoom()
+  await expect(guest.getByRole('status')).toContainText('expired', { timeout: 15000 })
+  await page.goto(origin + '/')
   await page.evaluate(() => {
     const frame = globalThis.document.createElement('iframe')
     frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:1000;border:0'

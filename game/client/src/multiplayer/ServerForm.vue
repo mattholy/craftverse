@@ -3,15 +3,17 @@ import { onUnmounted, ref, shallowRef } from 'vue'
 import { failure, msg, t, type Message } from '../i18n'
 import { joinIdentity } from '../identity/vault'
 import { rememberVisit, type Character } from '../identity/visits'
+import { joinRoom } from './rtc'
 import { connect, destination } from './transport'
 
-const props = defineProps<{ character: Character }>()
+const props = defineProps<{ room: boolean; character: Character }>()
 const emit = defineEmits<{ busy: [value: boolean]; joined: [] }>()
 const address = ref('')
 const password = ref('')
 const status = shallowRef<Message>()
 const pending = shallowRef<AbortController>()
 const players = shallowRef<Record<string, string>>()
+const path = ref('')
 const current = ref('')
 async function check(join: boolean) {
   if (pending.value) return
@@ -21,7 +23,7 @@ async function check(join: boolean) {
   status.value = msg('online.checking')
   try {
     const target = address.value.trim()
-    const { url } = destination(target)
+    const url = props.room ? 'room' : destination(target).url
     if (!join) {
       await connect(target, controller.signal)
       status.value = msg('online.ok')
@@ -31,9 +33,10 @@ async function check(join: boolean) {
     password.value = ''
     const identity = await unlock
     controller.signal.throwIfAborted()
-    await connect(target, controller.signal, {
+    await (props.room ? joinRoom : connect)(target, controller.signal, {
       identity,
-      update(list, self, world) {
+      update(list, self, world, route) {
+        path.value = route ?? ''
         if (!players.value) {
           rememberVisit({ server: url, world }, props.character)
           emit('joined')
@@ -48,7 +51,7 @@ async function check(join: boolean) {
       ? msg('online.left')
       : error instanceof Error && error.message.startsWith('cv:')
         ? failure(error)
-        : msg('errors.transport')
+        : msg(props.room ? 'errors.roomPath' : 'errors.transport')
   } finally {
     emit('busy', false)
     pending.value = undefined
@@ -59,10 +62,10 @@ onUnmounted(() => pending.value?.abort())
 </script>
 
 <template>
-  <form class="server" @submit.prevent="check(true)">
+  <form :class="room ? 'invitation' : 'server'" @submit.prevent="check(true)">
     <template v-if="!players">
       <label
-        >{{ t('online.address') }}
+        >{{ t(room ? 'online.code' : 'online.address') }}
         <input
           v-model="address"
           :disabled="!!pending"
@@ -83,17 +86,18 @@ onUnmounted(() => pending.value?.abort())
         />
       </label>
       <div v-if="!pending">
-        <button type="button" :disabled="!address.trim()" @click="check(false)">
+        <button v-if="!room" type="button" :disabled="!address.trim()" @click="check(false)">
           {{ t('online.check') }}
         </button>
         <button type="submit" :disabled="!password || !address.trim()">
-          {{ t('online.join') }}
+          {{ t(room ? 'online.enter' : 'online.join') }}
         </button>
       </div>
     </template>
-    <p role="status">{{ t(status ?? msg('online.hint')) }}</p>
+    <p role="status">{{ t(status ?? msg(room ? 'online.roomPending' : 'online.hint')) }}</p>
     <template v-if="players">
       <p>{{ t('online.presence') }}</p>
+      <output v-if="path">{{ path }}</output>
       <ol>
         <li v-for="(name, id) in players" :key="id">
           {{ t(id === current ? 'online.self' : 'online.peer', { name, id }) }}
@@ -101,12 +105,13 @@ onUnmounted(() => pending.value?.abort())
       </ol>
     </template>
     <button v-if="pending" type="button" @click="pending.abort()">
-      {{ t(players ? 'online.leave' : 'online.cancel') }}
+      {{ t(players ? (room ? 'online.quit' : 'online.leave') : 'online.cancel') }}
     </button>
   </form>
 </template>
 
 <style scoped>
+.invitation,
 .server {
   display: grid;
   gap: 12px;

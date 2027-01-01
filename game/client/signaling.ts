@@ -78,7 +78,7 @@ export function signaling(server: { middlewares: Connect.Server }) {
       const origin = new URL(req.headers.origin ?? '')
       if (
         req.method !== 'POST' ||
-        origin.host !== req.headers.host ||
+        origin.host !== (req.headers.host ?? req.headers[':authority']) ||
         !['127.0.0.1', 'localhost'].includes(origin.hostname) ||
         req.headers['content-type'] !== 'application/json'
       )

@@ -35,11 +35,13 @@ const visits = ref(0)
         :active="active"
       />
       <p class="ownership">{{ t(server ? 'online.serverOwner' : 'online.roomOwner') }}</p>
-      <ServerForm v-if="server" :character="active" @busy="busy = $event" @joined="visits++" />
-      <div v-else class="invitation">
-        <label>{{ t('online.code') }}<input disabled /></label>
-        <p>{{ t('online.roomPending') }}</p>
-      </div>
+      <ServerForm
+        :key="Number(server)"
+        :room="!server"
+        :character="active"
+        @busy="busy = $event"
+        @joined="visits++"
+      />
     </div>
     <div class="menu-buttons">
       <div>

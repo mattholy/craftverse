@@ -1,5 +1,7 @@
 import { localClient } from './transport'
-interface Result extends RTCConfiguration {
+interface Result {
+  iceServers?: { urls: string; username?: string; credential?: string }[]
+  iceTransportPolicy?: 'relay' | 'all'
   error?: string
   owner: string
   code: string

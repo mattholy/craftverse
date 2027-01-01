@@ -1,3 +1,5 @@
+import { invite } from './invite'
+import { serve, type Applicant } from './rtc'
 import { shallowRef } from 'vue'
 import type { Play } from '../generated/gpu.js'
 import type { Character } from '../identity/visits'
@@ -13,9 +15,15 @@ export interface Host {
 export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
   const active = shallowRef<Host>()
   const problem = shallowRef<Message>()
+  const code = shallowRef('')
+  const applicants = shallowRef<Applicant[]>([])
+  const names = shallowRef<string[]>([])
   let pending: AbortController | undefined
   function stop() {
     pending?.abort()
+    code.value = ''
+    applicants.value = []
+    names.value = []
     pending = undefined
     active.value = undefined
   }
@@ -27,7 +35,24 @@ export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
     problem.value = undefined
     try {
       if (!(await save())) throw new Error('cv:worldWrite')
-      if (!opening.signal.aborted) active.value = host
+      if (opening.signal.aborted) return
+      active.value = host
+      await invite(
+        opening.signal,
+        (v) => {
+          if (opening === pending) code.value = v
+        },
+        serve(
+          host,
+          opening.signal,
+          (a) => {
+            if (opening === pending) applicants.value = a
+          },
+          (n) => {
+            if (opening === pending) names.value = n
+          },
+        ),
+      )
     } catch (e) {
       if (pending === opening) {
         stop()
@@ -35,5 +60,5 @@ export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
       }
     }
   }
-  return { active, problem, open, stop }
+  return { code, applicants, names, active, problem, open, stop }
 }

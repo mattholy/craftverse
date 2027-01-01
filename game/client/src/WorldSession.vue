@@ -575,6 +575,9 @@ watch(saveStatus, (status) => {
   }
 })
 const {
+  code,
+  applicants,
+  names,
   active: shared,
   problem: roomError,
   open,
@@ -991,6 +994,15 @@ onBeforeUnmount(() => {
           <button class="quiet share" :disabled="exiting" @click="shared ? stopSharing() : share()">
             {{ t(shared ? 'online.stop' : 'online.open') }}
           </button>
+          <small v-if="code"
+            >{{ t('online.code') }} <output class="room-code">{{ code }}</output></small
+          >
+          <small v-if="names.length">{{ names.join(' · ') }}</small>
+          <div v-for="a in applicants" :key="a.fingerprint" class="admit">
+            {{ a.name }} · {{ a.fingerprint }}
+            <button @click="a.decide(true)">{{ t('online.allow') }}</button>
+            <button @click="a.decide(false)">{{ t('online.deny') }}</button>
+          </div>
           <small v-if="roomError">{{ t(roomError) }}</small>
         </template>
         <details v-if="paused">
@@ -1050,6 +1062,10 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.room-code {
+  user-select: text;
+  color: #fc9;
+}
 .stats {
   position: fixed;
   top: 82px;

@@ -165,3 +165,10 @@ export function packageView(
     name: (id: string) => names.get(id)?.() ?? t('bag.unknown', { id }),
   }
 }
+export function hostCatalog(host: Play) {
+  const bytes = (host.constructor as typeof Play).network_catalog(
+    JSON.stringify(sessions.get(host)),
+  )
+  if (bytes?.length !== 66) throw new Error('cv:serverPacks')
+  return new Uint8Array(bytes)
+}
