@@ -12,6 +12,7 @@ import { ensureCharacter, start as single, simulateLock } from '../tests/play-he
 
 const { preview, build } = createRequire(import.meta.resolve('../game/client/package.json'))('vite')
 const tmp = mkdtempSync(join(tmpdir(), 'cv-local-'))
+const sockets = new Set()
 const browsers = []
 let site
 let host
@@ -52,6 +53,10 @@ try {
       port: 0,
       https: { key: readFileSync(join(tmp, 'key.pem')), cert },
     },
+  })
+  site.httpServer.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
   })
   const origin = 'https://127.0.0.1:' + site.httpServer.address().port
   const games = library(process.cwd(), 'tests/fixtures/games.json')
@@ -189,7 +194,6 @@ try {
     await expect(form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
   }
   await dig(form)
-  await walk(form)
   await expect(page.locator('.last-character')).toContainText('River')
   await expect(page.getByRole('button', { name: '好友房间' })).toBeDisabled()
   await joinServer(other.form)
@@ -203,6 +207,30 @@ try {
     await expect(to.locator('.chat b')).toHaveCount(0)
   }
   await chat(form, other.form)
+  async function agree() {
+    await expect
+      .poll(
+        async () => {
+          const a = await form.locator('.replica').getAttribute('data-sum')
+          const b = await other.form.locator('.replica').getAttribute('data-sum')
+          return !!a && a === b
+        },
+        { timeout: 16000 },
+      )
+      .toBe(true)
+  }
+  await agree()
+  console.log('Initial world agreement')
+  await other.form.getByRole('button', { name: 'Place', exact: true }).click()
+  await expect(other.form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
+  await expect(other.form.locator('.replica')).toHaveAttribute('data-last', '1')
+  await agree()
+  const oldBag = await other.form.locator('.bag').innerText()
+  await form.locator('.give').click()
+  await expect(form.locator('.replica')).toHaveAttribute('data-last', '2')
+  await expect(other.form.locator('.bag')).not.toHaveText(oldBag, { timeout: 12000 })
+  console.log('Both clients reconstructed the host surface and transferred an item')
+  await walk(form)
   async function travel(form, to) {
     const name = 'craftverse:' + to
     await form.getByRole('button', { name, exact: true }).click({ timeout: 16000 })
@@ -359,8 +387,12 @@ try {
   await expect(embedded.getByRole('heading', { name: '选择世界' })).toBeVisible()
   console.log('Embedded page kept multiplayer closed and opened single player')
   console.log('Root replacement, add-on, missing dependency and reversed state slots OK')
+} catch (error) {
+  console.error(error)
+  throw error
 } finally {
   host?.kill()
+  for (const socket of sockets) socket.destroy()
   for (const browser of browsers) await browser.close()
   await site?.close()
   rmSync(tmp, { recursive: true, force: true })

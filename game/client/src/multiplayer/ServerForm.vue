@@ -19,6 +19,7 @@ const players = shallowRef<Record<string, string>>()
 const takeover = ref(false)
 const game = shallowRef(new Replica())
 const path = ref('')
+const gift = ref(0)
 const current = ref('')
 async function check(join: boolean) {
   if (pending.value) return
@@ -109,9 +110,26 @@ onUnmounted(() => pending.value?.abort())
     <template v-if="players">
       <GuestView :game="game" /><ChatPanel :chat="game.chat" />
       <output v-if="path">{{ path }}</output>
+      <label v-if="game.pose.value?.build && game.bag.value.some(Boolean)">
+        {{ t('online.gift') }}
+        <select v-model="gift" class="gift">
+          <option v-for="(stack, i) in game.bag.value" :key="i" :value="i" :disabled="!stack">
+            {{ stack ? t('online.stack', stack) : t('online.empty') }}
+          </option>
+        </select>
+      </label>
       <ol>
         <li v-for="(name, id) in players" :key="id">
           {{ t(id === current ? 'online.self' : 'online.peer', { name, id }) }}
+          <button
+            class="give"
+            v-if="id !== current && game.pose.value?.build && game.bag.value[gift]"
+            type="button"
+            :disabled="game.pending.value"
+            @click="game.order({ give: { to: id, slot: gift } })"
+          >
+            {{ t('online.give') }}
+          </button>
         </li>
       </ol>
     </template>

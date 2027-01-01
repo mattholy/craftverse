@@ -33,6 +33,7 @@ onUnmounted(() => clearInterval(timer))
   <section
     v-if="pose"
     class="replica"
+    :data-sum="game.checksum.value"
     :data-last="pose.last"
     :data-scope="pose.scope"
     :data-eye="pose.eye.join(',')"
@@ -94,7 +95,7 @@ onUnmounted(() => clearInterval(timer))
       {{
         game.bag.value
           .filter(Boolean)
-          .map((s) => s!.item + ' × ' + s!.count)
+          .map((s) => t('online.stack', s!))
           .join(' · ')
       }}
     </p>

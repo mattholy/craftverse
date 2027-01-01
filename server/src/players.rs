@@ -134,6 +134,8 @@ impl Players {
         let Ok(session) = result else {
             tx.write_all(&[0, 0]).await.ok()?;
             tx.finish().await.ok()?;
+            // Let the browser consume the refusal before the last connection handle drops.
+            let _ = timeout(Duration::from_secs(1), connection.closed()).await;
             return None;
         };
         let key = format!(

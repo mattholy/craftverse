@@ -195,7 +195,11 @@
     "chat": "Message",
     "send": "Send",
     "line": "{name} · #{id}  {text}",
-    "metrics": "Ping {ping} ms · Jitter {jitter} ms · Snapshot loss {loss}% · Host ~{tps} TPS"
+    "metrics": "Ping {ping} ms · Jitter {jitter} ms · Snapshot loss {loss}% · Host ~{tps} TPS",
+    "gift": "Choose an item to give",
+    "give": "Give one",
+    "stack": "{item} × {count}",
+    "empty": "Empty"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",

@@ -195,7 +195,11 @@
     "chat": "发消息",
     "send": "发送",
     "line": "{name} · #{id}　{text}",
-    "metrics": "Ping {ping} ms · 抖动 {jitter} ms · 快照丢失 {loss}% · 宿主约 {tps} TPS"
+    "metrics": "Ping {ping} ms · 抖动 {jitter} ms · 快照丢失 {loss}% · 宿主约 {tps} TPS",
+    "gift": "选择要转交的物品",
+    "give": "给一个",
+    "stack": "{item} × {count}",
+    "empty": "空槽"
   },
   "errors": {
     "joinIdentity": "无法解锁当前角色，请检查本地口令。",

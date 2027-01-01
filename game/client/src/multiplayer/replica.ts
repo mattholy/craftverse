@@ -20,6 +20,7 @@ export class Replica {
     this.chat.send = (text) => this.send?.(JSON.stringify({ say: text }))
   }
   tiles = shallowRef(new Map<string, number[]>())
+  checksum = shallowRef<number>()
   revision = 0
   send?: (packet: string) => void
   receipt = shallowRef('')
@@ -83,6 +84,17 @@ export class Replica {
     this.travel.value = travel ?? []
     this.block = block ?? ''
     this.creative = creative
+    const expected = JSON.parse(data).sum
+    if (expected !== undefined) {
+      const calculated = [...tiles.values()]
+        .sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!)
+        .reduce((sum, t) => t.reduce((n, x) => (Math.imul(n, 31) + x) >>> 0, sum), 0)
+      if (calculated !== expected) {
+        this.checksum.value = undefined
+        return
+      }
+      this.checksum.value = expected
+    }
     this.revision = revision
     this.tiles.value = tiles
   }
@@ -141,6 +153,7 @@ export class Replica {
       this.scope = p.scope
       this.since = this.pose.value ? p.tick : 0
       this.revision = 0
+      this.checksum.value = undefined
       this.far.value = []
       this.mobs.value = []
       this.devices.value = []

@@ -452,6 +452,9 @@ impl Play {
             "tick":p.clock,
             "base":base,
             "revision":old.revision,
+            "sum":old.tiles.iter().fold(0u32,|sum,(&[x,y,z],&rgb)| {
+                [x as u32,y as u32,z as u32,rgb].into_iter().fold(sum,|n,x|n.wrapping_mul(31).wrapping_add(x))
+            }),
             "edits":edits
             });
             packet.to_string()
@@ -494,7 +497,7 @@ enum Operation {
     Game(Value),
 }
 impl Play {
-    fn apply_order(&mut self, m: &Member, tick: u32, action: Operation) -> Option<String> {
+    fn apply_order(&mut self, m: &mut Member, tick: u32, action: Operation) -> Option<String> {
         match action {
             Operation::Strike => {
                 let (_, _, serial) = m.history.iter().find(|(at, scope, _)| {
@@ -519,7 +522,11 @@ impl Play {
                 if self.dead() || !self.permit().use_items || to.is_empty() {
                     return None;
                 }
-                let target = self.party.values_mut().find(|v| v.session == to)?;
+                let target = if to == "0" && m.participant.is_some() {
+                    m
+                } else {
+                    self.party.values_mut().find(|v| v.session == to)?
+                };
                 let a = self.actor.body.origin().0.0;
                 let b = target.actor.body.origin().0.0;
                 if self.journey.active != target.journey.active
