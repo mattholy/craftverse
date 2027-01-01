@@ -41,3 +41,32 @@ test('delta gap waits for a full baseline; late scope cannot replace it', () => 
   patch('a', 0, 11, 11)
   expect(g.tiles.value.get('0,1,2')).toEqual([0, 1, 2, 10])
 })
+test('input round trip, late duplicates, gaps and recovery', () => {
+  const game = new Replica()
+  game.drive = () => {}
+  const pose = (tick: number, time: number, ack: number) =>
+    game.motion(
+      JSON.stringify({
+        scope: 'a',
+        tick,
+        ack,
+        yaw: 0,
+        pitch: 0,
+        eye: [1, 2, 3],
+        target: [],
+        peers: [],
+      }),
+      time,
+    )
+  pose(1, 0, 0)
+  game.move(new Set(), 10)
+  pose(3, 140, 1)
+  expect(game.metrics.value.ping).toBe(130)
+  expect(game.metrics.value.loss).toBe(50)
+  game.move(new Set(), 150)
+  pose(4, 210, 2)
+  expect(game.metrics.value.jitter).toBeGreaterThan(0)
+  pose(2, 220, 1)
+  for (let i = 5; i <= 80; i++) pose(i, i * 50, 2)
+  expect(game.metrics.value).toMatchObject({ loss: 0, tps: 20 })
+})

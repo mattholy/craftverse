@@ -91,11 +91,35 @@ export class Replica {
   yaw = 0
   pitch = -0.48
   seq = 0
+  readonly metrics = shallowRef({ ping: 0, jitter: 0, loss: 0, tps: 0 })
+  private sent = new Map<number, number>()
+  private samples: { tick: number; time: number }[] = []
+  private sample(p: Pose, now: number) {
+    const first = this.samples[0]
+    if (first && now - first.time > 10000) this.samples = []
+    this.samples.push({ tick: p.tick, time: now })
+    if (this.samples.length > 60) this.samples.shift()
+    const initial = this.samples[0]!
+    const ticks = p.tick - initial.tick
+    const elapsed = now - initial.time
+    const sent = this.sent.get(p.ack)
+    const previous = this.metrics.value
+    const ping = sent === undefined ? previous.ping : Math.round(now - sent)
+    if (sent !== undefined) this.sent.delete(p.ack)
+    this.metrics.value = {
+      ping,
+      jitter: previous.ping
+        ? Math.round(previous.jitter * 0.8 + Math.abs(ping - previous.ping) * 0.2)
+        : 0,
+      loss: ticks ? Math.round(100 * (1 - (this.samples.length - 1) / ticks)) : 0,
+      tps: elapsed >= 500 ? Math.round((ticks * 1000) / elapsed) : 0,
+    }
+  }
   turn(e: PointerEvent) {
     this.yaw = (this.yaw + e.movementX * 0.005) % (Math.PI * 2)
     this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch - e.movementY * 0.005))
   }
-  motion(packet: string) {
+  motion(packet: string, now = performance.now()) {
     if (typeof packet !== 'string' || packet.length > 2048) return
     const p: Pose = JSON.parse(packet)
     if (
@@ -123,12 +147,15 @@ export class Replica {
       this.weather.value = undefined
       this.tiles.value = new Map()
     }
+    this.sample(p, now)
     this.pose.value = p
   }
-  move(keys: Set<string>) {
+  move(keys: Set<string>, now = performance.now()) {
     const p = this.pose.value
     if (!p) return
     const down = (key: string) => Number(keys.has(key))
+    this.sent.set(this.seq + 1, now)
+    this.sent.delete(this.seq - 64)
     this.drive?.(
       JSON.stringify({
         tick: p.tick,

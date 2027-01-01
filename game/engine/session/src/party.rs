@@ -241,9 +241,10 @@ impl Play {
         };
         let m = self.party.get_mut(key).unwrap();
         if d.seq <= m.drive.seq
+            || d.seq - m.drive.seq > 256
             || d.tick > self.clock
             || self.clock - d.tick > 12
-            || d.yaw.abs() > 6.284
+            || d.yaw.abs() > std::f32::consts::TAU
             || d.pitch.abs() > 1.56
             || d.right.unsigned_abs() > 1
             || d.forward.unsigned_abs() > 1
@@ -753,4 +754,27 @@ fn concurrent_travel() {
         assert_eq!(new_pose["eye"], pose["eye"]);
         assert_eq!(new_pose["scope"], dest);
     }
+}
+#[test]
+fn input_window_rejects_future_and_recovers() {
+    let mut p = Play::new(42, true);
+    let key = "player/mover";
+    assert!(p.admit("room", key, "1", "", false));
+    let drive = |seq: u32, tick: u32| {
+        json!({"seq":seq,"tick":tick,"yaw":0,"pitch":0,"forward":1,"right":0,"jump":false})
+            .to_string()
+    };
+    assert!(!p.drive(key, "1", &drive(2, 1)));
+    assert!(!p.drive(key, "1", &drive(u32::MAX, 0)));
+    assert!(p.drive(key, "1", &drive(2, 0)));
+    assert!(!p.drive(key, "1", &drive(1, 0)));
+    let before = p.pose_for(key, "1", 0.).unwrap();
+    for i in 3..100 {
+        assert!(p.drive(key, "1", &drive(i, 0)));
+    }
+    let eye = |s: &str| serde_json::from_str::<Value>(s).unwrap()["eye"].clone();
+    assert_eq!(eye(&before), eye(&p.pose_for(key, "1", 0.).unwrap()));
+    p.clock = 14;
+    assert!(!p.drive(key, "1", &drive(100, 0)));
+    assert!(p.drive(key, "1", &drive(101, 14)));
 }

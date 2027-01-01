@@ -54,6 +54,9 @@ onUnmounted(() => clearInterval(timer))
     </div>
     <p>{{ pose.scope }} · {{ pose.eye.map((n) => n.toFixed(1)).join(' / ') }}</p>
     <small>{{ t('online.presence') }}</small>
+    <p class="network" :data-loss="game.metrics.value.loss">
+      {{ t('online.metrics', game.metrics.value) }}
+    </p>
     <small v-if="game.kiln.value">{{ t('online.kiln', { progress: game.kiln.value }) }}</small>
     <p>{{ t(pose.build ? 'online.member' : 'online.visitor') }}</p>
     <div v-if="pose.build" class="actions">

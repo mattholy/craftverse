@@ -1,3 +1,4 @@
+import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
@@ -107,6 +108,7 @@ try {
       locale: channel === 'chromium' ? 'zh-CN' : 'en-US',
     })
     context.setDefaultTimeout(12000)
+    await context.addInitScript(weakNetwork)
     await context.addInitScript(() => {
       globalThis.directoryCalls = 0
       globalThis.showDirectoryPicker = async () => {
@@ -155,11 +157,21 @@ try {
     const view = form.locator('.replica')
     const canvas = view.locator('canvas')
     await expect(canvas).toHaveAttribute('data-tiles', /^[1-9]/, { timeout: 12000 })
+    await form.page().evaluate(() => {
+      globalThis.weak = true
+    })
+    await expect(view.locator('.network')).toHaveAttribute('data-loss', /^[1-9]/, {
+      timeout: 10000,
+    })
     const before = await view.getAttribute('data-eye')
     await canvas.focus()
     await form.page().keyboard.down('KeyD')
     await expect(view).not.toHaveAttribute('data-eye', before, { timeout: 5000 })
     await form.page().keyboard.up('KeyD')
+    console.log(await view.locator('.network').innerText())
+    await form.page().evaluate(() => {
+      globalThis.weak = false
+    })
     console.log(
       'Moved',
       before,

@@ -194,7 +194,8 @@
     "strike": "Strike",
     "chat": "Message",
     "send": "Send",
-    "line": "{name} · #{id}  {text}"
+    "line": "{name} · #{id}  {text}",
+    "metrics": "Ping {ping} ms · Jitter {jitter} ms · Snapshot loss {loss}% · Host ~{tps} TPS"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",
