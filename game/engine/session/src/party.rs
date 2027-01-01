@@ -499,13 +499,15 @@ impl Play {
 pub(super) struct Receipts {
     last: u32,
     result: String,
+    #[serde(default)]
+    request: [u8; 32],
 }
 impl Receipts {
     pub(super) fn empty(&self) -> bool {
         self.last == 0
     }
 }
-#[derive(serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Order {
     n: u32,
@@ -513,7 +515,7 @@ struct Order {
     scope: String,
     action: Operation,
 }
-#[derive(serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 enum Operation {
     Edit {
@@ -579,7 +581,21 @@ impl Play {
                 Some("ok".into())
             }
             Operation::Game(v) => {
-                if !v.is_object() || v.get("mode").is_some() || v["verb"] == "strike" {
+                // Unit inventory actions (e.g. "craft") use strings. Never forward
+                // arbitrary strings such as "rest" to the host command interface.
+                if v.is_string() {
+                    return self.inventory_action(&v.to_string()).then(|| "ok".into());
+                }
+                if !v.is_object() || v.get("mode").is_some() {
+                    return None;
+                }
+                // Aimed actions must match the pose the authority has accepted.
+                // Melee must additionally go through the bounded strike history.
+                if v.get("verb").is_some()
+                    && (v["verb"] == "strike"
+                        || v["yaw"].as_f64()? as f32 != m.yaw
+                        || v["pitch"].as_f64()? as f32 != m.pitch)
+                {
                     return None;
                 }
                 let result = self.command(self.epoch, &v.to_string());
@@ -603,8 +619,13 @@ impl Play {
             if order.n == 0 {
                 return "stale".into();
             }
+            let request: [u8; 32] = Sha256::digest(serde_json::to_vec(&order).unwrap()).into();
             if p.receipts.last == order.n {
-                return p.receipts.result.clone();
+                return if p.receipts.request == request {
+                    p.receipts.result.clone()
+                } else {
+                    "stale".into()
+                };
             }
             if p.receipts.last.checked_add(1) != Some(order.n)
                 || order.tick > p.clock
@@ -625,6 +646,7 @@ impl Play {
             };
             p.receipts = Receipts {
                 last: order.n,
+                request,
                 result: result.clone(),
             };
             result

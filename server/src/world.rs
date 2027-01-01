@@ -66,13 +66,17 @@ pub(crate) mod tests {
 
     #[test]
     fn exclusive_edits_and_durable_transfer() {
+        use crate::checkpoint::Store;
         use serde_json::{Value, json};
+        let root = std::env::temp_dir().join(format!("cv-orders-{}", getrandom::u64().unwrap()));
         let bytes = profile("default");
-        let (mut p, _) = open(&bytes[..], 42).unwrap();
+        let init = || open(&bytes[..], 42).unwrap().0;
+        let mut p = init();
+        let (mut store, world) = Store::open(root.clone(), &mut p).unwrap();
         let a = "player/alpha";
         let b = "player/bravo";
-        assert!(p.admit("world", a, "1", "", true));
-        assert!(p.admit("world", b, "2", "", true));
+        assert!(p.admit("temporary", a, "1", "", true));
+        assert!(p.admit("temporary", b, "2", "", true));
         let scope = p.instance();
         let edit=json!({"n":1,"tick":0,"scope":scope,"action":{"edit":{"place":false,"item":"","target":p.target(0.,-0.48)}}}).to_string();
         assert_eq!(p.order(a, "1", &edit), "ok");
@@ -97,26 +101,44 @@ pub(crate) mod tests {
         let after = snapshot(&mut p);
         assert_eq!(count(&before, a), count(&after, a) + 1);
         assert_eq!(count(&before, b) + 1, count(&after, b));
-        let (mut restored, _) = open(&bytes[..], 42).unwrap();
-        for (k, id) in [(a, "3"), (b, "2")] {
-            assert!(restored.admit("world", k, id, after[k].as_str().unwrap(), true));
-        }
+        store.save(&mut p).unwrap();
+        drop(store);
+        let mut restored = init();
+        let (mut store, id) = Store::open(root.clone(), &mut restored).unwrap();
+        assert_eq!(world, id);
+        assert!(restored.admit("temporary", a, "3", "", true));
+        assert!(restored.admit("temporary", b, "2", "", true));
         assert_eq!(restored.order(a, "1", &give), "denied");
         assert_eq!(restored.order(a, "3", &give), "ok");
+        let altered = give.replace("\"slot\":0", "\"slot\":1");
+        assert_ne!(give, altered);
+        assert_eq!(restored.order(a, "3", &altered), "stale");
         let replay = snapshot(&mut restored);
         assert_eq!(bag(&replay, a), bag(&after, a));
         assert_eq!(bag(&replay, b), bag(&after, b));
         let bad = json!({"n":3,"tick":0,"scope":scope,"action":{"game":{"mode":"spectator"}}})
             .to_string();
         assert_eq!(restored.order(a, "3", &bad), "rejected");
-        assert_eq!(restored.order(a, "3", &give), "stale");
-        assert!(restored.admit("world", a, "4", "", false));
-        assert_eq!(restored.order(a, "3", &bad), "denied");
-        restored.party_tick(true);
+        store.save(&mut restored).unwrap();
+        drop(store);
+        let mut next = init();
+        let (store, id) = Store::open(root.clone(), &mut next).unwrap();
+        assert_eq!(world, id);
+        assert!(next.admit("temporary", a, "4", "", true));
+        assert_eq!(next.order(a, "3", &bad), "denied");
+        assert_eq!(next.order(a, "4", &give), "stale");
+        assert_eq!(next.order(a, "4", &bad), "rejected");
+        let replay = snapshot(&mut next);
+        assert_eq!(bag(&replay, a), bag(&after, a));
+        assert_eq!(bag(&replay, b), bag(&after, b));
+        assert!(next.admit("temporary", a, "5", "", false));
+        next.party_tick(true);
         assert_eq!(
-            restored.order(a, "4", &give.replace("\"n\":2", "\"n\":4")),
+            next.order(a, "5", &give.replace("\"n\":2", "\"n\":4")),
             "denied"
         );
+        drop(store);
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn shared_authority() {

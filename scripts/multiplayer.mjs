@@ -1,4 +1,5 @@
 import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
+import { rejectedOrders } from './guest-orders.mjs'
 import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
@@ -263,11 +264,14 @@ try {
   await expect(other.form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
   await expect(other.form.locator('.replica')).toHaveAttribute('data-last', '1')
   await agree()
+  const ownBag = await form.locator('.bag').innerText()
   const oldBag = await other.form.locator('.bag').innerText()
   await form.locator('.give').click()
   await expect(form.locator('.replica')).toHaveAttribute('data-last', '2')
   await expect(other.form.locator('.bag')).not.toHaveText(oldBag, { timeout: 12000 })
   console.log('Both clients reconstructed the host surface and transferred an item')
+  await expect(form.locator('.bag')).not.toHaveText(ownBag)
+  await rejectedOrders(form)
   await walk(form)
   async function travel(form, to) {
     const name = 'craftverse:world:' + to
@@ -390,17 +394,20 @@ try {
   await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(guest.locator('li')).toHaveCount(2)
   await chat(guest, page)
+  const initialSurface = await guest.locator('.replica').getAttribute('data-sum')
   await dig(guest)
+  await expect(guest.locator('.replica')).not.toHaveAttribute('data-sum', initialSurface)
+  await rejectedOrders(guest)
   await walk(guest)
   await travel(guest, 'end')
   const roomPose = guest.locator('.replica')
-  await expect(roomPose).toHaveAttribute('data-last', '2')
+  await expect(roomPose).toHaveAttribute('data-last', '6')
   await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
   await guest.getByRole('button', { name: 'Leave room' }).click()
   await expect(roomPose).toHaveCount(0)
   await joinRoom()
   await admit.getByText('允许建造').click({ timeout: 20000 })
-  await expect(roomPose).toHaveAttribute('data-last', '2')
+  await expect(roomPose).toHaveAttribute('data-last', '6')
   await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
   const route = await guest.locator('output').innerText()
   const lanes = await page.evaluate(() => globalThis.lanes)
@@ -430,7 +437,7 @@ try {
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
   await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
-  await expect(roomPose).toHaveAttribute('data-last', '2')
+  await expect(roomPose).toHaveAttribute('data-last', '6')
   await expect(guest.getByRole('button', { name: 'Dig' })).toHaveCount(0)
   await page.evaluate(() => {
     globalThis.stalled = true
@@ -441,7 +448,7 @@ try {
   })
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
-  await expect(roomPose).toHaveAttribute('data-last', '2')
+  await expect(roomPose).toHaveAttribute('data-last', '6')
   await page.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(roomPose).toHaveCount(0, { timeout: 12000 })
   // A replacement root uses the same room and recovery path, with no base-game data.
