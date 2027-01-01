@@ -1,3 +1,4 @@
+import { validChat } from './chat'
 import { base64url } from 'jose'
 import { delay, request } from './invite'
 import type { Presence } from './transport'
@@ -192,6 +193,7 @@ export async function joinRoom(code: string, signal: AbortSignal, guest: Presenc
     for (;;) {
       const data = await pipe.read()
       check(data)
+      if (data.chat) guest.game.chat.receive(data.chat)
       if (data.receipt) guest.game.result(data.receipt)
       if (data.roster && Object.hasOwn(data.roster, info.self)) {
         pipe.admitted()
@@ -237,6 +239,12 @@ export function serve(
     }
   }, 50)
   signal.addEventListener('abort', () => clearInterval(pulse), { once: true })
+  function speak(id: string, name: string, text: string) {
+    const chat = { id, name, text }
+    host.chat.receive(chat)
+    for (const p of peers.values()) p.pipe.send({ chat })
+  }
+  host.chat.send = (text) => speak('0', host.character.name, text)
   function broadcast() {
     const roster: Record<string, string> = { '0': host.character.name }
     for (const p of peers.values()) roster[p.id] = p.name
@@ -333,10 +341,18 @@ export function serve(
     }
     peers.set(key, { pipe, name, id })
     broadcast()
+    let nextChat = 0
     try {
       for (;;) {
         const data = await pipe.read()
         if (pipe.life.signal.aborted) break
+        if (validChat(data.say)) {
+          if (Date.now() >= nextChat) {
+            nextChat = Date.now() + 500
+            speak(id, name, data.say)
+          }
+          continue
+        }
         const receipt = host.play.order('player/' + key, id, JSON.stringify(data))
         host.dirty()
         pipe.send({ receipt })

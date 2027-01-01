@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ChatPanel from './multiplayer/ChatPanel.vue'
+import { Chat } from './multiplayer/chat'
 import { sharing } from './multiplayer/room'
 import { localClient } from './multiplayer/transport'
 import { Soundscape, sounds } from './sound'
@@ -590,6 +592,7 @@ function endRoom() {
 function share() {
   if (host)
     void open({
+      chat: new Chat(),
       play: host,
       character: props.character,
       world: props.world.id,
@@ -1003,6 +1006,7 @@ onBeforeUnmount(() => {
           <small v-if="code"
             >{{ t('online.code') }} <output class="room-code">{{ code }}</output></small
           >
+          <ChatPanel v-if="shared && names.length" :chat="shared.chat" />
           <small v-if="names.length">{{ names.join(' · ') }}</small>
           <div v-for="a in applicants" :key="a.fingerprint" class="admit">
             {{ a.name }} · {{ a.fingerprint }}

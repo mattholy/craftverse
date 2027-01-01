@@ -191,7 +191,10 @@
     "changed": "Action accepted",
     "rejected": "Action rejected. Check target, role and inventory.",
     "kiln": "Processing {progress}%",
-    "strike": "Strike"
+    "strike": "Strike",
+    "chat": "Message",
+    "send": "Send",
+    "line": "{name} · #{id}  {text}"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",

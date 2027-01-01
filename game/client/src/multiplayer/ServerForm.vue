@@ -4,6 +4,7 @@ import { failure, msg, t, type Message } from '../i18n'
 import { joinIdentity } from '../identity/vault'
 import { rememberVisit, type Character } from '../identity/visits'
 import { Replica } from './replica'
+import ChatPanel from './ChatPanel.vue'
 import GuestView from './GuestView.vue'
 import { joinRoom } from './rtc'
 import { connect, destination } from './transport'
@@ -106,7 +107,7 @@ onUnmounted(() => pending.value?.abort())
     </template>
     <p role="status">{{ t(status ?? msg(room ? 'online.roomPending' : 'online.hint')) }}</p>
     <template v-if="players">
-      <GuestView :game="game" />
+      <GuestView :game="game" /><ChatPanel :chat="game.chat" />
       <output v-if="path">{{ path }}</output>
       <ol>
         <li v-for="(name, id) in players" :key="id">

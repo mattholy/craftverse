@@ -1,3 +1,4 @@
+import { Chat } from './chat'
 import { shallowRef } from 'vue'
 export type Point = [number, number, number]
 export type Pose = {
@@ -14,6 +15,10 @@ export type Pose = {
 }
 // Session-local only. Positions supplied by peers are never used as movement requests.
 export class Replica {
+  chat = new Chat()
+  constructor() {
+    this.chat.send = (text) => this.send?.(JSON.stringify({ say: text }))
+  }
   tiles = shallowRef(new Map<string, number[]>())
   revision = 0
   send?: (packet: string) => void

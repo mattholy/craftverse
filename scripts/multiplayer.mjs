@@ -184,6 +184,13 @@ try {
   await expect(peers).toHaveCount(2)
   await expect(other.form.locator('li')).toHaveCount(2)
   await expect(peers).toHaveText([/River（你）/, /River ·/])
+  async function chat(from, to) {
+    await from.locator('.chat input').fill('Hello 你好 <b>剥离标签</b>')
+    await from.locator('.chat input').press('Enter')
+    await expect(to.locator('.chat .log')).toContainText('Hello 你好 <b>剥离标签</b>')
+    await expect(to.locator('.chat b')).toHaveCount(0)
+  }
+  await chat(form, other.form)
   async function travel(form, to) {
     const name = 'craftverse:' + to
     await form.getByRole('button', { name, exact: true }).click({ timeout: 16000 })
@@ -299,6 +306,7 @@ try {
   await joinRoom()
   await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(guest.locator('li')).toHaveCount(2)
+  await chat(guest, page)
   await dig(guest)
   await walk(guest)
   await travel(guest, 'beyond')

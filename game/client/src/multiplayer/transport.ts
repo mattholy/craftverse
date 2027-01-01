@@ -131,6 +131,10 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
       const length = new DataView((await read(2)).buffer).getUint16(0)
       if (!length) throw new Error('cv:joinDenied')
       const players = JSON.parse(decode.decode(await read(length)))
+      if (players?.chat) {
+        presence.game.chat.receive(players.chat)
+        continue
+      }
       if (players?.receipt) {
         presence.game.result(players.receipt)
         continue

@@ -16,6 +16,7 @@ pub struct Players {
     store: Mutex<Option<crate::checkpoint::Store>>,
     play: Mutex<Play>,
     authority: Mutex<Authority>,
+    chat: tokio::sync::broadcast::Sender<String>,
     roster: watch::Sender<Roster>,
     start: Instant,
 }
@@ -38,6 +39,7 @@ impl Players {
                 catalog[2..34].try_into().ok()?,
                 catalog[34..].try_into().ok()?,
             )),
+            chat: tokio::sync::broadcast::channel(32).0,
             roster: watch::channel(Roster::new()).0,
             start: Instant::now(),
         }))
@@ -192,6 +194,8 @@ impl Drop for Participant {
 
 impl Participant {
     pub async fn follow(mut self) -> Option<()> {
+        let mut chat = self.players.chat.subscribe();
+        let mut next_chat = 0;
         let mut roster = self.players.roster.subscribe();
         let mut input = [0; 2];
         let mut used = 0;
@@ -244,6 +248,13 @@ impl Participant {
                   let packet=packet.ok()?;
                   if let Ok(text)=std::str::from_utf8(&packet){self.players.play.lock().ok()?.drive(&self.key,&id,text);}
                 }
+                message=chat.recv()=>{
+                   let line=message.ok()?;
+                   timeout(Duration::from_secs(2),async{
+                     self.tx.write_all(&(line.len() as u16).to_be_bytes()).await?;
+                     self.tx.write_all(line.as_bytes()).await
+                   }).await.ok()?.ok()?;
+                }
                 _ = self.connection.closed() => return None,
                 count=self.rx.read(&mut input[used..]),if commands<4=>{
                  used+=count.ok()??;
@@ -255,6 +266,17 @@ impl Participant {
                  let mut data=vec![0;size];
                  timeout(Duration::from_secs(2),self.rx.read_exact(&mut data)).await.ok()?.ok()?;
                  let text=std::str::from_utf8(&data).ok()?;
+                 if let Ok(value)=serde_json::from_str::<serde_json::Value>(text)
+                  && let Some(say)=value["say"].as_str(){
+                    let now=self.players.now();
+                    if now>=next_chat&&!say.trim().is_empty()&&say.encode_utf16().count()<=160&&!say.chars().any(char::is_control){
+                      next_chat=now+10;
+                      let name=roster.borrow().get(&self.session.number())?.clone();
+                      let line=serde_json::json!({"chat":{"name":name,"id":id,"text":say}}).to_string();
+                      let _=self.players.chat.send(line);
+                    }
+                    continue
+                 }
                  let receipt={
                     let mut play=self.players.play.lock().ok()?;
                     let result=play.order(&self.key,&id,text);

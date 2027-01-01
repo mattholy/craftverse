@@ -1,3 +1,4 @@
+import { Chat } from './chat'
 import { invite } from './invite'
 import { serve, type Applicant } from './rtc'
 import { shallowRef } from 'vue'
@@ -7,6 +8,7 @@ import { localClient } from './transport'
 import { failure, type Message } from '../i18n'
 
 export interface Host {
+  chat: Chat
   play: Play
   character: Character
   world: string
