@@ -10,7 +10,7 @@ import { joinRoom } from './rtc'
 import { connect, destination } from './transport'
 
 const props = defineProps<{ room: boolean; character: Character }>()
-const emit = defineEmits<{ busy: [value: boolean]; joined: [] }>()
+const emit = defineEmits<{ busy: [value: boolean]; joined: []; waiting: [value: boolean] }>()
 const address = ref('')
 const password = ref('')
 const status = shallowRef<Message>()
@@ -21,6 +21,18 @@ const game = shallowRef(new Replica())
 const path = ref('')
 const gift = ref(0)
 const current = ref('')
+const waiting = ref(false)
+function wait(state?: 'idle' | 'switching' | 'sync') {
+  waiting.value = !!state
+  emit('waiting', !!state)
+  if (state) {
+    players.value = undefined
+    gift.value = 0
+    status.value = msg(
+      state === 'idle' ? 'online.idle' : state === 'sync' ? 'online.sync' : 'online.switching',
+    )
+  }
+}
 async function check(join: boolean) {
   if (pending.value) return
   const controller = new AbortController()
@@ -31,29 +43,48 @@ async function check(join: boolean) {
     const target = address.value.trim()
     const url = props.room ? 'room' : destination(target).url
     if (!join) {
-      await connect(target, controller.signal)
-      status.value = msg('online.ok')
+      const result = await connect(target, controller.signal)
+      status.value = msg(
+        result === 'idle'
+          ? 'online.standby'
+          : result === 'negotiate'
+            ? 'online.negotiate'
+            : 'online.ok',
+      )
       return
     }
     const unlock = joinIdentity(props.character.publicKey, password.value)
     password.value = ''
     const identity = await unlock
     controller.signal.throwIfAborted()
-    await (props.room ? joinRoom : connect)(target, controller.signal, {
-      game: (game.value = new Replica()),
-      identity,
-      takeover: takeover.value,
-      update(list, self, world, route) {
-        path.value = route ?? ''
-        if (!players.value) {
-          rememberVisit({ server: url, world }, props.character)
-          emit('joined')
-        }
-        players.value = list
-        current.value = self
-        status.value = msg('online.connected', { count: Object.keys(list).length })
-      },
-    })
+    let switching = false
+    for (;;) {
+      controller.signal.throwIfAborted()
+      // In-flight packets from the departing world can only reach its own replica.
+      const result = await (props.room ? joinRoom : connect)(target, controller.signal, {
+        game: (game.value = new Replica()),
+        identity,
+        switching,
+        waiting: wait,
+        takeover: !switching && takeover.value,
+        update(list, self, world, route) {
+          path.value = route ?? ''
+          if (!players.value) {
+            wait()
+            rememberVisit({ server: url, world }, props.character)
+            emit('joined')
+          }
+          players.value = list
+          current.value = self
+          status.value = msg('online.connected', { count: Object.keys(list).length })
+        },
+      })
+      if (result !== 'switch') break
+      switching = true
+      wait('switching')
+      // Leave a visible transition and time for the previous transport to release its permit.
+      await new Promise((resolve) => setTimeout(resolve, 750))
+    }
   } catch (error) {
     status.value = controller.signal.aborted
       ? msg('online.left')
@@ -61,6 +92,7 @@ async function check(join: boolean) {
         ? failure(error)
         : msg(props.room ? 'errors.roomPath' : 'errors.transport')
   } finally {
+    wait()
     emit('busy', false)
     pending.value = undefined
     players.value = undefined
@@ -71,7 +103,7 @@ onUnmounted(() => pending.value?.abort())
 
 <template>
   <form :class="room ? 'invitation' : 'server'" @submit.prevent="check(true)">
-    <template v-if="!players">
+    <template v-if="!players && !waiting">
       <label
         >{{ t(room ? 'online.code' : 'online.address') }}
         <input
@@ -106,7 +138,9 @@ onUnmounted(() => pending.value?.abort())
         </button>
       </div>
     </template>
-    <p role="status">{{ t(status ?? msg(room ? 'online.roomPending' : 'online.hint')) }}</p>
+    <p role="status" :class="{ waiting }">
+      {{ t(status ?? msg(room ? 'online.roomPending' : 'online.hint')) }}
+    </p>
     <template v-if="players">
       <GuestView :game="game" /><ChatPanel :chat="game.chat" />
       <output v-if="path">{{ path }}</output>
@@ -133,7 +167,7 @@ onUnmounted(() => pending.value?.abort())
         </li>
       </ol>
     </template>
-    <button v-if="pending" type="button" @click="pending.abort()">
+    <button v-if="pending && !waiting" type="button" @click="pending.abort()">
       {{ t(players ? (room ? 'online.quit' : 'online.leave') : 'online.cancel') }}
     </button>
   </form>
@@ -146,6 +180,12 @@ onUnmounted(() => pending.value?.abort())
   gap: 12px;
   text-align: center;
   margin-top: 16px;
+}
+.waiting {
+  color: #ffffa0;
+  margin: 2em auto;
+  max-width: 32em;
+  line-height: 1.6;
 }
 label {
   display: grid;

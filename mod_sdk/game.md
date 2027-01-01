@@ -2,13 +2,29 @@
 
 可选的世界环境和交互规则见[模拟草案](simulation.md)。
 
-构建宿主通过 `CV_GAME_CONFIG` 指定仓库相对路径的 JSON 对象。键是可通过 `?profile=键` 选择的受信配置名。每项提供 `root` 包 ID、`roots` 版本约束表和 `packages` 目录列表。仅构建者能指定目录，尚未开放玩家安装。宿主按文件内容计算 SHA-256，经依赖解析后才创建会话。可玩根必须在 roots 中。
+构建宿主通过 `CV_GAME_CONFIG` 指定仓库相对路径的 JSON 对象。键是可通过 `?profile=键` 选择的受信配置名。每项提供 `root` 包 ID、`roots` 版本约束表和 `packages` 目录列表。仅构建者能指定服务器本机的目录。服主还可在面板安装纯数据包。宿主按文件内容计算 SHA-256，经依赖解析后才创建会话。可玩根必须在 roots 中。
 
 根目录的 game.json 选择 [初始物品与工作站](workshop.md) 的 start、世界 template、出生策略 spawn（land 搜索陆地，template 使用模板坐标）和 modes（creative、survival 的子集）。引用只能来自本包或直接依赖。模板定义来自 data/worldgen.json。actor 用每格 1024 单位表示 half 半宽 1–512、height 高 2–4096、eye 眼高 1 至身高减一，reach 触及距离为 0.1–32 格。无效引用、缺失出生坐标、越界或不支持的模式均拒绝开局。
 
 `actor` 可选 `sprintSpeed`（79–210，默认 110）、`crouchSpeed`（1–77，默认 32）和 `crouchHeight`（2 到站立高度，默认身高的 5/6 向下取整，最小 2）。速度以每秒 60 步、每步 1/1024 格计，步行速度为 78。三个字段均须为整数，越界拒绝开局。下蹲时碰撞高度和眼高一起降低，头顶受阻时保持蹲姿。下蹲优先于奔跑，飞行时改为下降。单机和联机均由宿主计算速度与站立空间，客户端只提交按键状态。
 
 宿主选择模式，创造模式可飞行和即时编辑，生存模式按[生存数据草案](survival.md)采集和放置。命令必须带当前会话的 epoch，过期返回 stale，交易失败返回 rejected 且不提交候选状态。切换世界时关闭旧会话。epoch 不是 Mod 权限凭据。旧 UI 和存档字段 kiln 表示当前工作站。
+
+## 独立服安装包
+
+服主可在「模组与资源包」中从本地或 GitHub 安装包。安装只写入服务器包库，在创建或导入世界时选择启用的内容。已有世界继续使用自己的配置。只安装来源可靠、允许向加入者提供的包。客户端在联机时可按需取得所选已安装玩法包的 JSON 数据，仅用于当前会话的注册表校验，不运行远端脚本。
+
+- **附加玩法**使用 [bay](examples/bay/manifest.json) 的目录结构，根目录有 `manifest.json`，没有 `game.json`。安装后选择 `default` 和附加模组 `bay`。包声明对 `craftverse` 的依赖，不能与缺少该依赖的独立玩法组合。
+- **独立玩法**另提供 `game.json`，例如 [salt-coast](examples/salt-coast/game.json)。安装后选择 `mod-coast`。面板配置名由 `mod-` 和清单 ID 组成。只选该根包的世界不加载官方内容。
+- **方块配色**使用单个 `resource.json`，内容例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。使用当前世界已注册的方块 ID 和三个 0 到 255 的整数。只修改独立服联机视图中的方块颜色，不包含图片、脚本或 UI 主题。
+
+本地可选包目录或一个 JSON 文件。单文件用相对路径作为键、对应 JSON 原文字符串作为值，或直接存放上述配色对象。GitHub 入口支持公开仓库根目录、`tree` 子目录、`blob` 和 raw JSON 文件。仓库根没有清单或配色文件时，尝试最新正式 Release。也可直接填写 `/releases/latest`、`/releases/tag/<标签>` 或指定 JSON 附件的下载链接。Release 页面需有唯一的 JSON 附件，有多个时使用具体附件链接。指定版本不会自动换成其他版本。暂不解压 ZIP。浏览器跨域限制、离线或限流导致失败时，可下载同一附件从本地导入。
+
+玩法包使用格式 1 的 `mod` 清单，包 ID 最多 60 位，不得声明脚本。至少提供一份玩法数据，允许 `data/blocks/*.json`、`data/workshop.json` 和 `data/worldgen.json`。可附带 `localization/zh-CN.json`、`localization/en-US.json`、`ui/actions.json`、`ui/sounds.json`。只有独立根包能附带 `ui/creative.json`、`ui/panels.json`、`ui/theme.json`。界面文件参与内容摘要，安装不向作者授予界面或执行权限。
+
+面板安装接口接受 `{"files":{"manifest.json":"…","data/workshop.json":"…"}}`，值为各文件的原始 UTF-8 JSON 文本。服务端只识别约定的相对路径，自行计算内容摘要。同一个包通过不同入口安装时应保持原文件内容和换行一致。每包最多 2048 个文件，正文合计不超过 8 MiB。已安装包库最多容纳 64 个包，磁盘 JSON 总量不超过 64 MiB，同一 ID 只接受一份。安装时附加包须能与至少一个可用根配置组合。建档时还会校验所选配置的完整依赖、冲突和引用。错误时保留原有的包和存档。
+
+在仓库根目录运行 `cargo test --locked -p craftverse-server panel::packs`，验证独立包与附加包的网络目录和构建时目录一致、包库重开、非法路径、脚本、冲突和损坏包拒绝。
 
 ## 地表与外观
 

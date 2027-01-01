@@ -3,6 +3,7 @@ import { ref, computed, h } from 'vue'
 import { NButton, NMenu, NIcon, NDrawer, NDrawerContent, NSpin, NAlert, NCard } from 'naive-ui'
 import {
   GridOutline,
+  EarthOutline,
   PeopleOutline,
   ChatbubblesOutline,
   LayersOutline,
@@ -17,6 +18,7 @@ import LanguageButton from './LanguageButton.vue'
 import WorldArt from './WorldArt.vue'
 import PasswordForm from './PasswordForm.vue'
 import ServerOverview from './ServerOverview.vue'
+import Worlds from './Worlds.vue'
 import MemberList from './MemberList.vue'
 import GamePackages from './GamePackages.vue'
 import ChatConsole from './ChatConsole.vue'
@@ -26,6 +28,7 @@ const { state, page, data, pending, disconnected, refresh, authenticate, confirm
 const opened = ref(false)
 const pages = {
   overview: ServerOverview,
+  worlds: Worlds,
   members: MemberList,
   chat: ChatConsole,
   packages: GamePackages,
@@ -33,6 +36,7 @@ const pages = {
 }
 const icons = {
   overview: GridOutline,
+  worlds: EarthOutline,
   members: PeopleOutline,
   chat: ChatbubblesOutline,
   packages: LayersOutline,
@@ -138,7 +142,11 @@ function logout() {
         <template v-if="data">
           <NAlert v-if="data.auditPending" type="warning">{{ t('errors.auditPending') }}</NAlert>
           <h1>{{ t('nav.' + page) }}</h1>
-          <component :is="pages[page]" :status="data" />
+          <component
+            :is="pages[page]"
+            :key="page === 'members' || page === 'chat' ? (data.active ?? page) : page"
+            :status="data"
+          />
         </template>
         <NSpin v-else-if="!disconnected" />
       </div>

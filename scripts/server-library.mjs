@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { library } from '../game/client/library.ts'
 
-// Only the local operator can provide files. The web panel selects from this snapshot.
+// The launcher reads trusted directories. The panel manages its own data-only library.
 export function serverLibrary(active, config = process.env.CV_GAME_CONFIG) {
   const games = library(process.cwd(), config)
   const profiles = Object.fromEntries(

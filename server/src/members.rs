@@ -1,4 +1,4 @@
-//! Server-scoped grants are keyed by verified public keys. They never enter world exports.
+//! World-scoped grants are keyed by verified public keys. They never enter world exports.
 use craftverse_engine::registry::StableId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -37,9 +37,22 @@ impl Profile {
 }
 
 #[derive(Default)]
-pub(crate) struct History(VecDeque<Value>);
+pub(crate) struct History(VecDeque<Value>, PathBuf);
 
 impl History {
+    pub fn open(dir: &Path) -> Option<Self> {
+        let file = dir.join("chat.json");
+        let lines: VecDeque<Value> = if file.try_exists().ok()? {
+            serde_json::from_slice(&fs::read(&file).ok()?).ok()?
+        } else {
+            VecDeque::new()
+        };
+        (lines.len() <= 100).then_some(Self(lines, file))
+    }
+    pub fn persist(&self) -> bool {
+        crate::panel::write(&self.1, &serde_json::to_vec(&self.0).unwrap()).is_ok()
+    }
+
     pub fn append(&mut self, sender: Option<(&str, u64)>, text: &str) -> String {
         let at = SystemTime::now()
             .duration_since(UNIX_EPOCH)

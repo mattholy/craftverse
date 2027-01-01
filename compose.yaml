@@ -3,13 +3,16 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
+    stop_grace_period: 1m
     ports:
       - '127.0.0.1:8081:8081/tcp'
       - '127.0.0.1:25565:25565/udp'
     environment:
       CV_ORIGIN: ${CV_ORIGIN:-http://localhost:5173}
       CV_PANEL_URL:
+      CV_WORLD_DIR: /data
     volumes:
+      # 管理凭据、世界存档、已安装包和历史记录共用此卷
       - worlds:/data
 volumes:
   worlds:

@@ -45,7 +45,7 @@
 | [服主管理](server/README.md#服主管理面板)             | 通过网页面板或 [MCP](server/README.md#agent-与-mcp) 查看状态、管理成员与模组、发送公告、重启游戏服和导出世界。 |
 | [Mod 开发](mod_sdk/README.md)                         | 用附加包给官方玩法添加潮光砖，或独立运行海岸玩法，制作海盐砖并保存、重载世界。                                 |
 
-**开发版范围**　游玩需要支持 WebGPU 的桌面版 Chrome 或 Edge。联机目前限同一台电脑上的浏览器，访客使用简化视图。服主管理面板支持中英文、手机访问和 [HTTPS 反向代理](server/README.md#反向代理)。模组由开发者或服主预先配置，资源包管理目前支持联机方块配色。公网联机、玩家自行安装外部包和脚本授权尚未开放。
+**开发版范围**　游玩需要支持 WebGPU 的桌面版 Chrome 或 Edge。联机目前限同一台电脑上的浏览器，访客使用简化视图。服主管理面板支持中英文、手机访问和 [HTTPS 反向代理](server/README.md#反向代理)。服主可从本地或 GitHub 安装声明式玩法包和方块配色资源包。公网联机、玩家自行安装外部包和脚本授权尚未开放。
 
 **长期目标**　引擎以超过 4,000 格的世界高度和数十公里的渲染距离为目标，实际表现以同场景实测为准。官方玩法逐步迁移到与第三方 Mod 共用的公开接口，详见[开发记录](docs/content-compatibility.md)和[待迁移项](TODO.md)。
 
@@ -66,14 +66,18 @@
 
 ### 用 Docker Compose 启动多人服和管理面板
 
-在仓库根目录执行下面的命令。首次启动时，从容器日志中读取临时密码，打开 [管理面板](http://127.0.0.1:8081/) 登录并设置新密码。请限制日志访问，不要把含密码的启动日志发给他人。
+在仓库根目录执行下面的命令。首次启动时，从容器日志中读取临时密码，打开 [管理面板](http://127.0.0.1:8081/) 登录并设置 8 至 128 位新密码。请限制日志访问，不要把含密码的启动日志发给他人。
 
 ```bash
 docker compose up -d --build server
 docker compose logs server
 ```
 
-仓库中的 [compose.yaml](compose.yaml) 从源码构建。两个端口默认只发布到宿主机回环地址。TCP 8081 提供 HTTP 面板和 `/mcp`，UDP 25565 提供 WebTransport 游戏连接。命名卷同时保存世界、成员、管理员密钥和凭据，重建容器时请保留它。
+**启动进程后没有活跃世界。** 在「世界管理」中创建世界，填写名称和种子，选择游戏模式、玩法配置、附加模组和材质包，也可以导入 `.cvworld`。创建或导入后点击「启动」。每台服务器有 5 个世界槽，同一时间只运行一个世界。切换时玩家进入等待界面，完成后自动加入。世界进度、背包、权限和聊天分别保存。重启进程后需重新选择世界。
+
+需要额外内容时，先到「模组与资源包」选择本地目录、JSON 文件或公开 GitHub 地址。支持的格式、示例和限制见[安装指南](server/README.md#模组与资源包)。
+
+仓库中的 [compose.yaml](compose.yaml) 从源码构建。两个端口默认只发布到宿主机回环地址。TCP 8081 提供 HTTP 面板和 `/mcp`，UDP 25565 提供 WebTransport 游戏连接。
 
 ```yaml
 services:
@@ -81,21 +85,26 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
+    stop_grace_period: 1m
     ports:
       - '127.0.0.1:8081:8081/tcp'
       - '127.0.0.1:25565:25565/udp'
     environment:
       CV_ORIGIN: ${CV_ORIGIN:-http://localhost:5173}
       CV_PANEL_URL:
+      CV_WORLD_DIR: /data
     volumes:
+      # 管理凭据、世界存档、已安装包和历史记录共用此卷
       - worlds:/data
 volumes:
   worlds:
 ```
 
+**只需挂载一个数据卷 `worlds:/data`。** 服务端直接使用文件保存世界、已安装包、聊天、控制台历史和管理凭据，无需 SQLite 或单独的数据库容器。备份前运行 `docker compose stop server`，复制整个卷（含隐藏目录 `.cv-admin`），再运行 `docker compose start server`。请勿用 `docker compose down -v` 删除存档卷。导出的分享副本不含玩家记录和模组文件。详见[数据目录与恢复](server/README.md#数据目录与恢复)。
+
 - 游戏客户端另行启动。当前开发版支持本机网页联机，`CV_ORIGIN` 填游戏网页的准确来源。将控制台的完整游戏地址（含证书指纹）粘贴到「多人游戏」。
 - 在面板前使用反向代理时，将 `CV_PANEL_URL` 设为服主实际访问的完整 HTTPS 地址（例如 `https://admin.example.org/ops/cv/`），重新运行 `docker compose up -d server`。代理须保留外部 Host、Origin、Authorization 和路径前缀。该例的 Agent 地址为 `https://admin.example.org/ops/cv/mcp`。HTTP 代理只处理管理流量。详见[反向代理示例与服主指南](server/README.md#反向代理)。
-- 使用面板前请先阅读[权限、存档和 MCP 说明](server/README.md)。游戏内重启会断开玩家并重载世界，面板连接保留。
+- 使用面板前请先阅读[权限、存档和 MCP 说明](server/README.md)。面板中重启当前世界会保留监听地址和管理会话，玩家会重新加入。
 
 ### 使用 Release 中的 Docker 镜像（发布计划）
 

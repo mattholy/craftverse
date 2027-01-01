@@ -3,6 +3,8 @@ import type { joinIdentity } from '../identity/vault'
 export interface Presence {
   game: import('./replica').Replica
   takeover: boolean
+  switching?: boolean
+  waiting?: (state: 'idle' | 'switching' | 'sync') => void
   identity: Awaited<ReturnType<typeof joinIdentity>>
   update: (players: Record<string, string>, self: string, world: string, path?: string) => void
 }
@@ -59,7 +61,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
   )
     throw new Error('cv:transport')
   const { catalog } = await import('./catalog')
-  const manifest = await catalog(signal)
+  let manifest = await catalog(signal)
   signal.throwIfAborted()
   const session = new WebTransport(url, {
     serverCertificateHashes: [{ algorithm: 'sha-256', value }],
@@ -68,7 +70,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
   void session.closed.catch(() => {})
   const close = () => session.close()
   signal.addEventListener('abort', close, { once: true })
-  const timer = setTimeout(close, 10000)
+  let timer = setTimeout(close, 10000)
   try {
     await session.ready
     if (!session.datagrams || session.datagrams.maxDatagramSize < 4) throw new Error('cv:transport')
@@ -85,7 +87,38 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     const packet = await incoming.read()
     if (packet.done || decode.decode(packet.value) !== 'PONG') throw new Error('cv:transport')
     await writer.write(manifest)
-    const response = await readCode()
+    let response = await readCode()
+    if (response === 'WAIT') {
+      if (!presence) {
+        await writer.write(encode.encode('DONE'))
+        return 'idle' as const
+      }
+      clearTimeout(timer)
+      presence.waiting?.('idle')
+      await writer.write(encode.encode('HOLD'))
+      response = await readCode()
+      timer = setTimeout(close, 10000)
+      presence.waiting?.('switching')
+    }
+    // An explicitly selected profile remains a strict compatibility check.
+    // After a live switch the server can select a different data-only profile.
+    if (
+      (response === 'PACK' || response === 'MAPS') &&
+      (presence?.switching || !new URLSearchParams(location.search).has('profile'))
+    ) {
+      if (!presence) {
+        await writer.write(encode.encode('DONE'))
+        return 'negotiate' as const
+      }
+      presence.waiting?.('sync')
+      const { serverCatalog } = await import('./serverPackages')
+      await writer.write(encode.encode('SYNC'))
+      const selected = await serverCatalog(read, (data) => writer.write(data), signal)
+      if (!selected) return 'switch' as const
+      manifest = selected
+      await writer.write(manifest)
+      response = await readCode()
+    }
     if (!presence || response !== 'PASS') {
       await writer.write(encode.encode('DONE'))
       // The host may close immediately after DONE. Its verdict is already complete.
@@ -97,6 +130,9 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     if (!presence) return
     await writer.write(encode.encode(presence.takeover ? 'TAKE' : 'JOIN'))
     await writer.write(presence.identity.hello)
+    const accepted = await readCode()
+    if (accepted === 'NEXT') return 'switch' as const
+    if (accepted !== 'LIVE') throw new Error('cv:transport')
     const challenge = await read(48)
     const view = new DataView(challenge.buffer)
     const world = view.getBigUint64(0).toString()
@@ -137,6 +173,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
       const length = new DataView((await read(2)).buffer).getUint16(0)
       if (!length) throw new Error('cv:joinDenied')
       if (length === 0xffff) throw new Error('cv:joinBanned')
+      if (length === 0xfffe) return 'switch' as const
       const players = JSON.parse(decode.decode(await read(length)))
       if (players?.chat) {
         presence.game.chat.receive(players.chat)

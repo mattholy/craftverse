@@ -1,34 +1,39 @@
 //! Browser-compatible CVWORLD/1 public copies. Field order is part of the
 //! checksummed JSON contract in game/client/src/{storage,transfer,importer}.ts.
 use crate::checkpoint::{Store, snapshot};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use craftverse_engine::packs::Lock;
 use craftverse_session::Play;
-use serde::Serialize;
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{borrow::Cow, collections::BTreeMap};
+use std::borrow::Cow;
 
 const MAX_FRAME: usize = 16 * 1024 * 1024;
 
-#[derive(Serialize)]
-struct Save<'a> {
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Save {
     revision: u32,
     recipe: String,
     lock: String,
-    records: BTreeMap<&'a str, String>,
+    records: IndexMap<String, String>,
 }
 
-#[derive(Serialize)]
-struct Manifest<'a> {
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
     version: u8,
     id: String,
     name: String,
     seed: String,
-    mode: &'static str,
+    mode: String,
     night: bool,
-    save: Save<'a>,
+    save: Save,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Preview {
     name: String,
     seed: String,
@@ -36,7 +41,8 @@ struct Preview {
     players: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Pin {
     namespace: String,
     version: String,
@@ -44,10 +50,11 @@ struct Pin {
     source: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Envelope {
-    format: &'static str,
-    mode: &'static str,
+    format: String,
+    mode: String,
     head: String,
     preview: Preview,
     packages: Vec<Pin>,
@@ -88,10 +95,16 @@ fn new_id() -> Option<String> {
     ))
 }
 
-/// Export the current dedicated creative world, including earlier checkpoints.
+/// Export a dedicated world, including earlier checkpoints.
 /// The browser uses a fresh ID on installation and resolves all the pinned
 /// packages locally. No server configuration or package code is embedded.
-pub fn world(play: &mut Play, store: &mut Option<Store>, seed: u64) -> Option<Vec<u8>> {
+pub fn world(
+    play: &mut Play,
+    store: &mut Option<Store>,
+    seed: &str,
+    name: &str,
+    mode: &str,
+) -> Option<Vec<u8>> {
     let store = snapshot(play, store)?;
     let lock = play.package_lock();
     let packages = serde_json::from_str::<Lock>(&lock)
@@ -108,15 +121,15 @@ pub fn world(play: &mut Play, store: &mut Option<Store>, seed: u64) -> Option<Ve
     let mut head = Manifest {
         version: 2,
         id: new_id()?,
-        name: play.instance().chars().take(48).collect(),
+        name: name.to_owned(),
         seed: seed.to_string(),
-        mode: "creative",
+        mode: mode.into(),
         night: false,
         save: Save {
             revision: 1,
             recipe: play.recipe(),
             lock,
-            records: BTreeMap::new(),
+            records: IndexMap::new(),
         },
     };
     let mut frames = Vec::new();
@@ -127,12 +140,25 @@ pub fn world(play: &mut Play, store: &mut Option<Store>, seed: u64) -> Option<Ve
             Cow::Borrowed(data)
         };
         let hash = digest([head.id.as_str(), key, text.as_ref()])?;
-        head.save.records.insert(key, hash);
+        head.save.records.insert(key.into(), hash);
         frames.push(text);
     }
+    if let Some((source, data)) = store.realm() {
+        let transferred = play.transfer_realm(
+            source,
+            &head.id,
+            &head.save.lock,
+            &STANDARD.decode(data).ok()?,
+        )?;
+        let data = STANDARD.encode(transferred);
+        head.save
+            .records
+            .insert("realm".into(), digest([&head.id, "realm", &data])?);
+        frames.push(Cow::Owned(data));
+    }
     let mut envelope = Envelope {
-        format: "CVWORLD/1",
-        mode: "share",
+        format: "CVWORLD/1".into(),
+        mode: "share".into(),
         head: serde_json::to_string(&head).ok()?,
         preview: Preview {
             name: head.name,
@@ -156,6 +182,9 @@ pub fn world(play: &mut Play, store: &mut Option<Store>, seed: u64) -> Option<Ve
     }
     Some(archive)
 }
+
+#[path = "import.rs"]
+pub mod import;
 
 #[cfg(test)]
 mod tests {
@@ -254,15 +283,40 @@ mod tests {
             };
             let original = progress(&mut play);
             let mut store = None;
-            let first = world(&mut play, &mut store, 42).unwrap();
+            let first = world(&mut play, &mut store, "42", "Test", "creative").unwrap();
             verify_with_client(&first);
             assert!(!String::from_utf8_lossy(&first).contains(actor));
+            let mut imported = init(42);
+            let records = import::Archive::read(&STANDARD.encode(&first))
+                .unwrap()
+                .validate(&mut imported)
+                .unwrap();
+            let root =
+                std::env::temp_dir().join(format!("cv-import-{}", getrandom::u64().unwrap()));
+            Store::import(&root, &mut imported, records).unwrap();
+            let mut reopened = init(42);
+            let (copy, _) = Store::open(root.clone(), &mut reopened).unwrap();
+            assert_eq!(reopened.party_records(), "{}");
+            for (key, data) in store.as_ref().unwrap().public_records() {
+                if key.starts_with("surface/") {
+                    assert_eq!(reopened.region(key).as_deref(), Some(data));
+                }
+            }
+            drop(copy);
+            std::fs::remove_dir_all(root).unwrap();
+            let mut corrupt = first.clone();
+            *corrupt.last_mut().unwrap() ^= 1;
+            assert!(
+                import::Archive::read(&STANDARD.encode(&corrupt))
+                    .and_then(|a| a.validate(&mut init(42)))
+                    .is_none()
+            );
             assert!(reload(&mut play, &mut store, init(43)).is_none());
             assert_eq!(play.active_session(actor).as_deref(), Some("1"));
             let mut resumed = reload(&mut play, &mut store, init(42)).unwrap();
             assert_eq!(resumed.active_session(actor), None);
             assert_eq!(progress(&mut resumed), original);
-            let second = world(&mut resumed, &mut store, 42).unwrap();
+            let second = world(&mut resumed, &mut store, "42", "Test", "creative").unwrap();
             verify_with_client(&second);
             assert_ne!(first, second);
             for (key, data) in store.unwrap().public_records() {

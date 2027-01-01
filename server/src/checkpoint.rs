@@ -51,6 +51,17 @@ impl Store {
         Some((store, world))
     }
 
+    pub fn import(
+        root: &std::path::Path,
+        p: &mut Play,
+        records: BTreeMap<String, String>,
+    ) -> Option<()> {
+        let (mut store, _) = Self::open(root.to_owned(), p)?;
+        store.records.extend(records);
+        store.restore(p)?;
+        store.save(p)
+    }
+
     fn restore(&self, p: &mut Play) -> Option<()> {
         if self.records.get("config")? != &configuration(p)? {
             return None;
@@ -59,6 +70,8 @@ impl Store {
         for (key, data) in &self.records {
             if key != "config"
                 && key != "world"
+                && key != "realm"
+                && key != "source"
                 && !key.starts_with("player/")
                 && !p.restore_region(key, data)
             {
@@ -70,7 +83,7 @@ impl Store {
         }
         for (key, data) in &self.records {
             if key.starts_with("player/") {
-                if !p.admit("temporary", key, "restore", data, false) {
+                if !p.admit(self.records.get("world")?, key, "restore", data, false) {
                     return None;
                 }
                 p.depart(key, "restore");
@@ -115,6 +128,10 @@ impl Store {
 
     /// Only game data can leave this server. Player records and internal
     /// metadata never reach the archive encoder.
+    pub(super) fn realm(&self) -> Option<(&str, &str)> {
+        Some((self.records.get("source")?, self.records.get("realm")?))
+    }
+
     pub(super) fn public_records(&self) -> impl Iterator<Item = (&str, &str)> {
         self.records
             .iter()
@@ -127,7 +144,10 @@ pub(super) fn snapshot<'a>(play: &mut Play, store: &'a mut Option<Store>) -> Opt
     if store.is_none() {
         *store = Some(Store {
             disk: None,
-            records: BTreeMap::from([("config".into(), configuration(play)?)]),
+            records: BTreeMap::from([
+                ("config".into(), configuration(play)?),
+                ("world".into(), getrandom::u64().ok()?.to_string()),
+            ]),
         });
     }
     let store = store.as_mut()?;

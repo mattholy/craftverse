@@ -268,7 +268,17 @@ export async function verifyIdentity(checkTakeover) {
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     host.stdin.end(JSON.stringify(library(process.cwd(), process.env.CV_GAME_CONFIG).default))
-    const { game } = await panelClient(host)
+    const { game, bootstrap, api } = await panelClient(host)
+    await bootstrap()
+    const { id } = await api('create', {
+      name: 'Identity',
+      seed: '42',
+      mode: 'creative',
+      profile: 'default',
+      mods: [],
+      resources: [],
+    })
+    await api('start', { id })
     async function browser(channel) {
       const instance = await chromium.launchServer({
         host: '127.0.0.1',

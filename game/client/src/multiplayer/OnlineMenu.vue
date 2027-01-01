@@ -10,13 +10,14 @@ const emit = defineEmits<{ close: [] }>()
 const vFocus = { mounted: (el: HTMLElement) => el.focus() }
 const server = ref(true)
 const busy = ref(false)
+const waiting = ref(false)
 const visits = ref(0)
 </script>
 
 <template>
   <div class="shelf browser-menu" tabindex="-1" v-focus @keydown.esc="emit('close')">
-    <h2>{{ t('menu.multi') }}</h2>
-    <div class="choices">
+    <h2>{{ t(waiting ? 'online.waitTitle' : 'menu.multi') }}</h2>
+    <div v-if="!waiting" class="choices">
       <button :aria-pressed="server" :disabled="busy" @click="server = true">
         {{ t('online.server') }}
       </button>
@@ -29,24 +30,28 @@ const visits = ref(0)
         {{ t('menu.activeCharacter', { name: active.name, code: active.fingerprint }) }}
       </p>
       <LastCharacter
-        :key="visits"
+        v-if="!waiting"
+        :key="`visit-${visits}`"
         destination="multiplayer"
         :characters="characters"
         :active="active"
       />
-      <p class="ownership">{{ t(server ? 'online.serverOwner' : 'online.roomOwner') }}</p>
+      <p v-if="!waiting" class="ownership">
+        {{ t(server ? 'online.serverOwner' : 'online.roomOwner') }}
+      </p>
       <ServerForm
-        :key="Number(server)"
+        :key="server ? 'server' : 'room'"
         :room="!server"
         :character="active"
         @busy="busy = $event"
+        @waiting="waiting = $event"
         @joined="visits++"
       />
     </div>
     <div class="menu-buttons">
       <div>
         <button data-back @click="emit('close')">
-          {{ t(busy ? 'online.disconnectBack' : 'app.back') }}
+          {{ t(waiting ? 'online.returnHome' : busy ? 'online.disconnectBack' : 'app.back') }}
         </button>
       </div>
     </div>

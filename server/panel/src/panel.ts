@@ -13,7 +13,7 @@ import { useDialog, useMessage } from 'naive-ui'
 import zh from '../localization/zh-CN.json'
 
 export type Session = 'guest' | 'change' | 'ready'
-export type Section = 'overview' | 'members' | 'packages' | 'chat' | 'security'
+export type Section = 'overview' | 'worlds' | 'members' | 'packages' | 'chat' | 'security'
 export type Member = {
   id: string
   name: string
@@ -22,7 +22,23 @@ export type Member = {
   permissions: string[]
 }
 export type Line = { name: string; text: string; at: number; system: boolean }
+export type Slot = {
+  number: number
+  id: string
+  name: string
+  seed: string
+  mode: 'creative' | 'survival'
+  profile: string
+  mods: string[]
+  resources: string[]
+}
 export type Status = {
+  defaultProfile: string
+  active: string | null
+  seed: string
+  worlds: Slot[]
+  mods: { id: string; version: string; digest: string }[]
+  console: { at: number; code: string; args: Record<string, string> }[]
   members: Member[]
   chat: Line[]
   online: number
@@ -30,13 +46,12 @@ export type Status = {
   uptime: number
   world: string
   address: string
-  persistent: boolean
   profiles: {
     id: string
     active: boolean
     packages: { id: string; version: string; digest: string }[]
   }[]
-  resources: { id: string; version: string; enabled: boolean }[]
+  resources: { id: string; version: string; enabled: boolean; compatible: boolean }[]
   audit: { at: number; action: string; source: string }[]
   auditPending: boolean
   token: boolean
@@ -54,7 +69,7 @@ async function post(name: string, payload: object = {}) {
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(name === 'export' ? 120000 : 30000),
+    signal: AbortSignal.timeout(['export', 'import', 'install'].includes(name) ? 120000 : 30000),
   })
   if (!result.ok) {
     const code = (await result.json().catch(() => null))?.error
@@ -80,6 +95,7 @@ function createPanel() {
   const page = ref<Section>('overview')
   const data = shallowRef<Status>()
   const profile = computed(() => data.value?.profiles.find((x) => x.active))
+  const active = computed(() => data.value?.worlds.find((world) => world.id === data.value?.active))
   const samples = ref<number[]>([])
   let source: EventSource | undefined
   let retry = 0
@@ -112,7 +128,9 @@ function createPanel() {
     stream.addEventListener('status', (event) => {
       if (stream !== source) return
       const status: Status = JSON.parse(event.data)
-      if (!data.value || data.value.world !== status.world || data.value.uptime > status.uptime)
+      // Another admin can switch worlds while a command or moderation dialog is open.
+      if (data.value && data.value.active !== status.active) dialog.destroyAll()
+      if (!data.value || data.value.active !== status.active || data.value.uptime > status.uptime)
         samples.value = []
       if (data.value?.uptime !== status.uptime || !samples.value.length)
         samples.value = [...samples.value.slice(-39), status.tps]
@@ -171,7 +189,12 @@ function createPanel() {
   }
   type Mutation =
     | 'member'
-    | 'profile'
+    | 'create'
+    | 'import'
+    | 'install'
+    | 'start'
+    | 'stop'
+    | 'delete'
     | 'resource'
     | 'save'
     | 'restart'
@@ -179,27 +202,41 @@ function createPanel() {
     | 'chat'
     | 'command'
     | 'token'
+  const scoped = new Set<Mutation>([
+    'resource',
+    'member',
+    'save',
+    'chat',
+    'command',
+    'restart',
+    'start',
+    'stop',
+  ])
   async function act(name: Mutation, body: object = {}) {
     if (pending.value || state.value !== 'ready') return
     pending.value = name
     try {
-      const result = await post(name, body)
+      const result = await post(
+        name,
+        scoped.has(name) ? { ...body, expectedWorld: data.value?.active ?? null } : body,
+      )
       let response: { token?: string; online?: number } = {}
       if (name === 'export') {
         const url = URL.createObjectURL(await result.blob())
         const link = document.createElement('a')
         link.href = url
-        link.download = 'world-' + new Date().toISOString().slice(0, 10) + '.cvworld'
+        const id = 'id' in body ? body.id : data.value?.active
+        const world = data.value?.worlds.find((w) => w.id === id)
+        link.download =
+          (world?.name ?? 'world').replace(/[/\\:*?"<>|]/g, '_') +
+          '-' +
+          new Date().toISOString().slice(0, 10) +
+          '.cvworld'
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 30000)
       } else if (result.status !== 204) response = await result.json()
       if (name === 'command' && typeof response.online === 'number')
         message.info(t('chat.result', { count: response.online }))
-      else if (
-        !data.value?.persistent &&
-        (name === 'save' || (name === 'command' && 'text' in body && body.text === '/save'))
-      )
-        message.info(t('overview.tempSaved'))
       else if (name !== 'chat') message.success(t('success.' + name))
       return response
     } catch (e) {
@@ -210,6 +247,7 @@ function createPanel() {
     }
   }
   function confirm(title: string, content: string, run: () => Promise<unknown>, danger = false) {
+    const scope = data.value?.active
     dialog.warning({
       title,
       content,
@@ -217,6 +255,10 @@ function createPanel() {
       negativeText: t('common.cancel'),
       positiveButtonProps: { type: danger ? 'error' : 'primary' },
       onPositiveClick: async () => {
+        if (data.value?.active !== scope) {
+          message.error(t('errors.missing'))
+          return
+        }
         await run()
       },
     })
@@ -229,13 +271,17 @@ function createPanel() {
       dialog.info({ title: t('errors.copy'), content: value, positiveText: t('common.done') })
     }
   }
+  const clock = computed(
+    () =>
+      new Intl.DateTimeFormat(locale.value, {
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
+  )
   function time(ms: number) {
-    return new Date(ms).toLocaleTimeString(locale.value, {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
+    return clock.value.format(ms)
   }
   onMounted(() => authenticate('session'))
   onUnmounted(() => {
@@ -250,6 +296,7 @@ function createPanel() {
     page,
     data,
     profile,
+    active,
     samples,
     refresh,
     authenticate,

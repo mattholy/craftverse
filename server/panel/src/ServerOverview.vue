@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { NButton, NCard, NIcon, NEmpty, NTag, NEllipsis } from 'naive-ui'
 import {
   DownloadOutline,
+  EarthOutline,
   RefreshOutline,
   SaveOutline,
   CopyOutline,
@@ -19,7 +20,7 @@ import ChatLine from './ChatLine.vue'
 
 const { status } = defineProps<{ status: Status }>()
 const { t, te } = useI18n()
-const { page, profile, samples, copy, time, confirm, act, pending } = usePanel()
+const { page, profile, active, samples, copy, time, confirm, act, pending } = usePanel()
 const uptime = computed(() => {
   const seconds = Math.floor(status.uptime)
   const hours = Math.floor(seconds / 3600)
@@ -45,23 +46,28 @@ function restart() {
     <WorldArt />
     <div class="world">
       <div class="row wrap">
-        <NTag type="success" :bordered="false" round size="small">{{
-          t(status.persistent ? 'overview.persistent' : 'overview.temporary')
+        <NTag :type="active ? 'success' : 'default'" :bordered="false" round size="small">{{
+          t(active ? 'worlds.running' : 'worlds.idle')
         }}</NTag>
-        <span class="row"
+        <span class="row" v-if="active"
           ><NIcon><TimeOutline /></NIcon>{{ t('overview.uptime', { duration: uptime }) }}</span
         >
       </div>
-      <h2>
-        <template v-for="(part, index) in status.world.split(/(?<=:)/)" :key="index"
-          ><wbr v-if="index" />{{ part }}</template
-        >
-      </h2>
-      <NButton type="primary" size="small" @click="copy(status.address)">
-        <template #icon
-          ><NIcon><CopyOutline /></NIcon></template
-        >{{ t('overview.copy') }}
-      </NButton>
+      <h2>{{ active?.name ?? t('worlds.waiting') }}</h2>
+      <code v-if="active">{{ status.world }}</code>
+      <p v-else>{{ t(status.worlds.length ? 'worlds.waitHint' : 'worlds.firstHint') }}</p>
+      <div class="row wrap">
+        <NButton :type="active ? 'default' : 'primary'" size="small" @click="page = 'worlds'">
+          <template #icon
+            ><NIcon><EarthOutline /></NIcon></template
+          >{{ t('nav.worlds') }}
+        </NButton>
+        <NButton :type="active ? 'primary' : 'default'" size="small" @click="copy(status.address)">
+          <template #icon
+            ><NIcon><CopyOutline /></NIcon></template
+          >{{ t('overview.copy') }}
+        </NButton>
+      </div>
     </div>
   </NCard>
   <div class="metrics">
@@ -79,9 +85,9 @@ function restart() {
         <NIcon size="18"><PulseOutline /></NIcon>{{ t('overview.tps') }}
       </div>
       <div class="stat">
-        <b>{{ Number(status.tps.toFixed(1)) }}</b>
+        <b>{{ active ? Number(status.tps.toFixed(1)) : '—' }}</b>
         <svg
-          v-if="samples.length > 1"
+          v-if="active && samples.length > 1"
           aria-hidden="true"
           width="110"
           height="36"
@@ -103,12 +109,12 @@ function restart() {
         <NIcon size="18"><LayersOutline /></NIcon>{{ t('overview.packages') }}
       </div>
       <div class="stat">
-        <b>{{ profile?.packages.length ?? 0 }}</b
+        <b>{{ (profile?.packages.length ?? 0) + (active?.mods.length ?? 0) }}</b
         ><NEllipsis>{{ profile?.id }}</NEllipsis>
       </div>
     </NCard>
   </div>
-  <NCard class="operations">
+  <NCard v-if="active" class="operations">
     <div class="spread wrap">
       <strong>{{ t('overview.actions') }}</strong>
       <div class="row wrap">
@@ -117,7 +123,11 @@ function restart() {
             ><NIcon><SaveOutline /></NIcon></template
           >{{ t('overview.save') }}
         </NButton>
-        <NButton :loading="pending === 'export'" :disabled="!!pending" @click="act('export')">
+        <NButton
+          :loading="pending === 'export'"
+          :disabled="!!pending"
+          @click="act('export', { id: active.id })"
+        >
           <template #icon
             ><NIcon><DownloadOutline /></NIcon></template
           >{{ t('overview.export') }}
@@ -129,7 +139,6 @@ function restart() {
         </NButton>
       </div>
     </div>
-    <p class="save-hint" v-if="!status.persistent">{{ t('overview.tempHint') }}</p>
   </NCard>
   <div class="feeds">
     <NCard :title="t('overview.recent')">
@@ -160,10 +169,6 @@ function restart() {
   </div>
 </template>
 <style scoped>
-.save-hint {
-  font-size: 13px;
-  margin-top: 10px;
-}
 .hero {
   background: linear-gradient(105deg, #e3f1e5, #cae7e0);
   position: relative;
@@ -178,9 +183,16 @@ function restart() {
 .world h2 {
   font-weight: 650;
   font-size: clamp(21px, 2vw, 29px);
-  margin: 8px 0 18px;
+  margin: 8px 0 4px;
   overflow-wrap: anywhere;
   line-height: 1.3;
+}
+.world code,
+.world p {
+  display: block;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+  color: #3b604f;
 }
 .hero svg.island {
   position: absolute;

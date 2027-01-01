@@ -18,11 +18,12 @@ import { request as upstream } from 'node:http'
 import { createServer as reserve } from 'node:net'
 import { chromium, expect } from '@playwright/test'
 import { serverLibrary } from './server-library.mjs'
+import './panel-packages.mjs'
 import { panelClient } from './panel-test-client.mjs'
 
 const tmp = mkdtempSync(join(tmpdir(), 'cv-panel-'))
 const data = serverLibrary(undefined, 'tests/fixtures/games.json')
-const password = randomBytes(24).toString('hex')
+const password = randomBytes(4).toString('hex')
 let child, browser, proxy
 const stop = async () => {
   if (child && child.exitCode === null && !child.signalCode) {
@@ -74,6 +75,12 @@ try {
   assert.equal((await api('login', { password: initial })).state, 'change')
   assert.equal((await events()).status, 403)
   for (const action of [
+    'create',
+    'install',
+    'import',
+    'start',
+    'stop',
+    'delete',
     'save',
     'token',
     'profile',
@@ -84,7 +91,7 @@ try {
     'export',
   ])
     assert.equal((await request(action)).status, 403)
-  for (const value of ['short', initial])
+  for (const value of ['1234567', initial])
     assert.equal((await request('password', { password: value })).status, 400)
   browser = await chromium.launch()
   const desktop = await browser.newContext({
@@ -124,6 +131,29 @@ try {
   assert.equal(streams.length, 1)
   assert.equal(streams[0].headers()['content-type'], 'text/event-stream')
   assert.equal(streams[0].headers()['x-accel-buffering'], 'no')
+  const idle = await api('status')
+  assert.equal(idle.active, null)
+  assert.deepEqual(idle.worlds, [])
+  assert.equal((await request('save')).status, 400)
+  assert.equal((await request('start', { id: '../.cv-admin' })).status, 400)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  await expect(page.locator('.world h2')).toHaveText('等待启动世界')
+  await click('世界管理')
+  await click('创建世界')
+  await page.getByLabel('世界名称', { exact: true }).fill('山林')
+  await page.getByLabel('世界种子', { exact: true }).fill('18446744073709551615')
+  await click('创建')
+  await expect(page.locator('.slot h2')).toHaveText('山林')
+  const created = await api('status')
+  assert.equal(created.active, null)
+  const home = created.worlds[0]
+  assert.equal(home.number, 1)
+  assert.equal(home.seed, '18446744073709551615')
+  await click('启动')
+  await expect(page.locator('.slot.live h2')).toHaveText('山林')
+  await expect(page.getByRole('button', { name: '删除', exact: true })).toBeDisabled()
+  assert.equal((await request('delete', { id: home.id })).status, 400)
+  await page.locator('nav').getByText('服务器概览', { exact: true }).click()
   await expect(page.locator('svg[width="110"]')).toBeVisible()
   const observer = await page.context().newPage()
   await observer.goto(origin)
@@ -141,20 +171,102 @@ try {
   assert.equal((await api('status')).resources[0].enabled, true)
   assert.equal((await request('profile', { id: 'missing' })).status, 400)
   assert.equal((await api('status')).world, status.world)
-  await api('profile', { id: 'coast' })
+  const coast = await api('create', { name: '海岸', seed: '42', profile: 'coast' })
+  await api('start', { id: coast.id })
+  assert.equal((await request('chat', { expectedWorld: home.id, text: 'stale' })).status, 400)
+  assert.deepEqual((await api('status')).chat, [])
   assert.equal((await api('status')).world, 'coast:world:inlet')
-  await expect(observer.locator('.world h2')).toHaveText('coast:world:inlet')
-  await api('profile', { id: 'default' })
-  await expect(observer.locator('.world h2')).toHaveText(status.world)
+  await expect(observer.locator('.world h2')).toHaveText('海岸')
+  await api('chat', { text: 'Coast only' })
+  await api('start', { id: home.id })
+  assert.deepEqual((await api('status')).chat, [])
+  await expect(observer.locator('.world h2')).toHaveText(home.name)
   await observer.close()
   await api('command', { text: '/say <em>hello</em>' })
   assert.equal((await api('command', { text: '/list' })).online, 0)
   assert.equal((await request('command', { text: '/shell whoami' })).status, 400)
   const file = await api('export')
   assert.ok(file.includes('CVWORLD/1') && !file.includes('PRIVATE KEY') && !file.includes(password))
+  const bundle = { name: '移入', profile: 'default', file: file.toString('base64') }
+  assert.equal(
+    (await request('import', { ...bundle, file: file.subarray(0, -1).toString('base64') })).status,
+    400,
+  )
+  assert.equal((await request('import', { ...bundle, profile: 'coast' })).status, 400)
+  assert.equal((await api('status')).worlds.length, 2)
+  await page.locator('nav').getByText('世界管理', { exact: true }).click()
+  await click('导入世界')
+  await page
+    .locator('input[accept=".cvworld"]')
+    .setInputFiles({ name: 'test.cvworld', mimeType: 'application/octet-stream', buffer: file })
+  await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(home.name)
+  await page.getByLabel('世界名称', { exact: true }).fill(bundle.name)
+  await click('导入')
+  await expect(page.locator('.slot h2')).toHaveCount(3)
+  const copy = (await api('status')).worlds.find((w) => w.name === bundle.name)
+  assert.notEqual(copy.id, home.id)
+  assert.equal(copy.seed, home.seed)
+  assert.ok((await api('export', { id: copy.id })).includes('CVWORLD/1'))
+  assert.equal((await api('status')).active, home.id)
+  await page.locator('nav').getByText('模组与资源包', { exact: true }).click()
+  await click('本地安装')
+  await page.locator('input[webkitdirectory]').setInputFiles('mod_sdk/examples/bay')
+  await click('安装')
+  await expect.poll(async () => (await api('status')).mods.map((m) => m.id)).toContain('bay')
+  const paint = {
+    id: 'isle:resource:dawn',
+    version: '1.0.0',
+    colors: { 'craftverse:block:stone': [44, 88, 123] },
+  }
+  await page.route('https://raw.githubusercontent.com/demo/colors/main/dawn.json', (route) =>
+    route.fulfill({ json: paint, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  )
+  await click('GitHub 安装')
+  await page.getByLabel('GitHub 地址').fill('https://github.com/demo/colors/blob/main/dawn.json')
+  await click('安装')
+  await expect
+    .poll(async () => (await api('status')).resources.map((m) => m.id))
+    .toContain(paint.id)
+  const addon = await api('create', {
+    name: '海湾',
+    seed: '42',
+    profile: 'default',
+    mods: ['bay'],
+    resources: [paint.id],
+  })
+  const fifth = await api('create', {
+    name: '生存',
+    seed: '29',
+    mode: 'survival',
+    profile: 'default',
+  })
+  assert.equal(
+    (await request('create', { name: '第六', profile: 'default', seed: '20' })).status,
+    400,
+  )
+  assert.equal((await api('status')).worlds.length, 5)
+  await api('start', addon)
+  assert.ok((await api('status')).resources.some((r) => r.enabled && r.id === paint.id))
+  await api('stop', addon)
+  assert.equal((await api('status')).active, null)
+  await api('start', copy)
+  assert.deepEqual((await api('status')).chat, [])
+  await api('start', home)
+  await api('delete', fifth)
+  assert.equal((await request('start', fifth)).status, 400)
+  const checkpoint = join(tmp, 'worlds', copy.id, 'world.json')
+  renameSync(checkpoint, checkpoint + '.unavailable')
+  assert.equal((await request('start', copy)).status, 400)
+  assert.equal((await api('status')).active, home.id)
+  renameSync(checkpoint + '.unavailable', checkpoint)
+  console.log(
+    'Idle start, 5 slots, archive round trip, failed switch, local mod and mocked GitHub palette passed',
+  )
   await page.getByText('聊天与命令', { exact: true }).first().click()
   await expect(page.getByRole('log')).toContainText('<em>hello</em>', { timeout: 7000 })
   await expect(page.locator('.stream em')).toHaveCount(0)
+  await expect(page.getByRole('log')).toContainText('已启动世界')
+  await expect(page.getByRole('log')).toContainText('无法读取世界检查点')
   await capture('chat')
   assert.deepEqual(errors, [])
   const rpc = async (token, method, params = {}, id = 3) =>
@@ -241,6 +353,18 @@ try {
   await reopened.api('login', { password })
   assert.ok(privateKey === readFileSync(secret, 'utf8'))
   assert.ok((await reopened.api('status')).audit.some((e) => e.source === 'mcp'))
+  const persisted = await reopened.api('status')
+  assert.equal(persisted.worlds[0].id, home.id)
+  assert.equal(persisted.active, null)
+  assert.equal(persisted.worlds.length, 4)
+  assert.ok(persisted.console.some((e) => e.code === 'shutdown'))
+  assert.ok(!JSON.stringify(persisted.console).includes(initial))
+  await reopened.api('start', home)
+  assert.equal((await reopened.api('status')).chat.at(-1).text, 'Hello from agent')
+  await reopened.api('start', coast)
+  assert.equal((await reopened.api('status')).chat.at(-1).text, 'Coast only')
+  await reopened.api('start', addon)
+  assert.ok((await reopened.api('status')).resources.some((r) => r.enabled && r.id === paint.id))
   await reopened.api('logout')
   assert.equal((await reopened.request('status')).status, 401)
   console.log('Clean process restart, signed audit and hidden OpenPGP identity passed')

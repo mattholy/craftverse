@@ -1,6 +1,7 @@
 //! One admission authority and one presence list per running world.
 //! Never hold the authority lock while waiting for a browser.
 use crate::members::{BUILD, CHAT, Directory, History, valid_text};
+use crate::panel::Console;
 use craftverse_engine::network::{Authority, Frame, Message, Pending, Scope, Session};
 use craftverse_session::Play;
 use serde_json::{Value, json};
@@ -14,6 +15,7 @@ use tokio::{sync::watch, time::timeout};
 use wtransport::{Connection, RecvStream, SendStream};
 
 type Roster = BTreeMap<u64, String>;
+const SWITCH: u16 = 0xfffe;
 
 struct Active {
     session: Session,
@@ -37,34 +39,11 @@ pub struct Players {
     state: Mutex<State>,
     chat: tokio::sync::broadcast::Sender<String>,
     roster: watch::Sender<Roster>,
-    pub(crate) changes: watch::Sender<()>,
+    console: Arc<Console>,
     start: Instant,
 }
 
 impl Players {
-    pub fn new(
-        mut play: Play,
-        host: [u8; 32],
-        catalog: &[u8; 66],
-        admin_dir: &Path,
-    ) -> Option<Arc<Self>> {
-        let (store, world) = if let Some(root) = std::env::var_os("CV_WORLD_DIR") {
-            let (store, world) = crate::checkpoint::Store::open(root.into(), &mut play)?;
-            (Some(store), world)
-        } else {
-            (None, getrandom::u64().ok()?)
-        };
-        Self::from_store(
-            play,
-            store,
-            world,
-            host,
-            catalog,
-            admin_dir,
-            watch::channel(()).0,
-        )
-    }
-
     pub fn from_store(
         play: Play,
         store: Option<crate::checkpoint::Store>,
@@ -72,7 +51,7 @@ impl Players {
         host: [u8; 32],
         catalog: &[u8; 66],
         admin_dir: &Path,
-        changes: watch::Sender<()>,
+        console: Arc<Console>,
     ) -> Option<Arc<Self>> {
         let default_build = std::env::var("CV_ROLE").as_deref() == Ok("builder");
         Some(Arc::new(Self {
@@ -82,7 +61,7 @@ impl Players {
             state: Mutex::new(State {
                 directory: Directory::open(admin_dir, default_build)?,
                 live: Default::default(),
-                history: Default::default(),
+                history: History::open(admin_dir)?,
                 stopped: false,
                 tps: 0,
                 authority: Authority::new(
@@ -95,7 +74,7 @@ impl Players {
             }),
             chat: tokio::sync::broadcast::channel(32).0,
             roster: watch::channel(Roster::new()).0,
-            changes,
+            console,
             start: Instant::now(),
         }))
     }
@@ -177,8 +156,11 @@ impl Players {
             self.roster.send_modify(|list| {
                 list.remove(&number);
             });
-            self.changes.send_replace(());
-            active.connection.close(0u32.into(), b"");
+            self.console
+                .record("leave", &state.directory.known[id].name);
+            if !state.stopped {
+                active.connection.close(0u32.into(), b"");
+            }
         }
     }
 
@@ -229,7 +211,11 @@ impl Players {
         if state.stopped {
             return Err("unavailable");
         }
-        let _ = self.chat.send(state.history.append(None, text));
+        let packet = state.history.append(None, text);
+        if !state.history.persist() {
+            self.console.record("saveFailed", "");
+        }
+        let _ = self.chat.send(packet);
         Ok(())
     }
 
@@ -248,7 +234,10 @@ impl Players {
         let _ = self
             .chat
             .send(state.history.append(Some((&name, session.number())), text));
-        self.changes.send_replace(());
+        if !state.history.persist() {
+            self.console.record("saveFailed", "");
+        }
+        self.console.changes.send_replace(());
     }
 
     pub fn shutdown(&self) -> Result<(), &'static str> {
@@ -279,7 +268,7 @@ impl Players {
         const BANNED: u16 = u16::MAX;
         let mut state = self.state.lock().map_err(|_| REFUSED)?;
         if state.stopped {
-            return Err(REFUSED);
+            return Err(SWITCH);
         }
         let mut play = self.play.lock().map_err(|_| REFUSED)?;
         let session = state
@@ -294,7 +283,7 @@ impl Players {
         self.disconnect(&mut state, &mut play, key);
         let id = session.number().to_string();
         // Avoid creating persistent entries for unauthenticated or over-capacity joins.
-        let admitted = play.admit("temporary", key, &id, "", false)
+        let admitted = play.admit(&self.world.to_string(), key, &id, "", false)
             && state
                 .directory
                 .register(key, name)
@@ -314,7 +303,7 @@ impl Players {
         self.roster.send_modify(|list| {
             list.insert(session.number(), name.into());
         });
-        self.changes.send_replace(());
+        self.console.record("join", name);
         Ok(session)
     }
 
@@ -354,10 +343,19 @@ impl Players {
         let pending = {
             let mut state = self.state.lock().ok()?;
             if state.stopped {
-                return None;
+                None
+            } else {
+                Some(state.authority.begin(hello, nonce, self.now()).ok()?)
             }
-            state.authority.begin(hello, nonce, self.now()).ok()?
         };
+        // The active world may have changed while the guest sent its identity.
+        let Some(pending) = pending else {
+            tx.write_all(b"NEXT").await.ok()?;
+            tx.finish().await.ok()?;
+            let _ = timeout(Duration::from_secs(1), connection.closed()).await;
+            return None;
+        };
+        tx.write_all(b"LIVE").await.ok()?;
         let challenge = pending.challenge();
         let Message::Challenge { world, .. } = challenge.message else {
             return None;
@@ -425,6 +423,23 @@ impl Drop for Participant {
 
 impl Participant {
     pub async fn follow(mut self) -> Option<()> {
+        let result = self.follow_live().await;
+        // WebTransport QUIC close codes aren't delivered reliably as browser
+        // close reasons. Send a reserved length on the ordered control stream.
+        let stopped = self.players.state.lock().ok()?.stopped;
+        if stopped {
+            let _ = timeout(Duration::from_secs(2), async {
+                self.tx.write_all(&SWITCH.to_be_bytes()).await.ok()?;
+                self.tx.finish().await.ok()?;
+                self.connection.closed().await;
+                Some(())
+            })
+            .await;
+        }
+        result
+    }
+
+    async fn follow_live(&mut self) -> Option<()> {
         let mut chat = self.players.chat.subscribe();
         let mut next_chat = 0;
         let mut roster = self.players.roster.subscribe();
@@ -539,7 +554,7 @@ fn stopped_world_rejects_administration_and_sends_no_more_messages() {
         [2; 32],
         &catalog,
         &root,
-        watch::channel(()).0,
+        Console::open(&root).unwrap(),
     )
     .unwrap();
     let mut messages = players.chat.subscribe();

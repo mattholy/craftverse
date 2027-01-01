@@ -23,7 +23,7 @@ fn hash(password: &str) -> Result<String> {
         .map_err(|_| "failed")
 }
 fn valid(input: &str) -> bool {
-    (12..=128).contains(&input.chars().count())
+    (8..=128).contains(&input.chars().count())
         && !input.trim().is_empty()
         && !input.chars().any(char::is_control)
 }

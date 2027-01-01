@@ -60,7 +60,10 @@ function moderate(action: 'kick' | 'ban' | 'unban', m: Member) {
 }
 </script>
 <template>
-  <NCard>
+  <NCard v-if="!status.active">
+    <NEmpty :description="t('errors.noWorld')" />
+  </NCard>
+  <NCard v-else>
     <div class="row filters">
       <NInput
         v-model:value="search"

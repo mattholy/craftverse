@@ -6,7 +6,7 @@ import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
@@ -80,6 +80,7 @@ try {
   })
   const origin = 'https://127.0.0.1:' + site.httpServer.address().port
   const games = library(process.cwd(), 'tests/fixtures/games.json')
+  const passwords = new Map()
   let api, panelOrigin, panelPassword
   async function start(profile) {
     await stopHost()
@@ -98,11 +99,28 @@ try {
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     host.stdin.end(JSON.stringify(games[profile]))
-    const panel = await panelClient(host)
+    const panel = await panelClient(host, !passwords.has(profile))
+    if (passwords.has(profile)) await panel.api('login', { password: passwords.get(profile) })
+    else passwords.set(profile, await panel.bootstrap())
+    const status = await panel.api('status')
+    expect(status.active).toBeNull()
     if (profile === 'default') {
+      expect(status.worlds).toHaveLength(0)
       panelOrigin = panel.origin
-      panelPassword = await panel.bootstrap()
+      panelPassword = passwords.get(profile)
       api = panel.api
+    } else {
+      const world =
+        status.worlds[0] ??
+        (await panel.api('create', {
+          name: profile,
+          seed: '42',
+          profile: 'default',
+          mode: 'creative',
+          mods: [],
+          resources: [],
+        }))
+      await panel.api('start', { id: world.id })
     }
     return panel.game
   }
@@ -188,7 +206,7 @@ try {
     })
     await check(address.slice(0, -1), /请使用|Use the full/)
     await check(address.replace(/#.+/, '#' + '00'.repeat(32)), /无法连接|Connection failed/)
-    await check(address, /双向连通|round trips succeeded/)
+    await check(address, /没有启用的世界|no world is active/i)
     console.log(channel, browser.version(), origin, host.pid, 'stream + datagram OK')
   }
   async function joinServer(form, password = 'world fixture only') {
@@ -245,9 +263,32 @@ try {
   const peers = form.locator('li')
   await joinServer(form, 'invalid password')
   await expect(form.getByRole('status')).toContainText('无法解锁')
-  await joinServer(form)
+  async function waitForWorld() {
+    await form.locator('input[type=password]').fill('world fixture only')
+    await form.getByRole('button', { name: '加入开发服' }).click()
+    await expect(form.getByRole('status')).toContainText('没有启用的世界')
+    await expect(form.locator('.replica')).toHaveCount(0)
+    await expect(online).toHaveText('0')
+  }
+  await waitForWorld()
+  await page.getByRole('button', { name: '返回主菜单' }).click()
+  await expect(page.locator('.home')).toBeVisible()
+  await page.getByRole('button', { name: '多人游戏' }).click()
+  await form.getByLabel('本机开发服地址').fill(address)
+  await waitForWorld()
+  const home = await api('create', {
+    name: 'Home',
+    seed: '42',
+    mode: 'creative',
+    profile: 'default',
+    mods: [],
+    resources: [],
+  })
+  await expect(form.getByRole('status')).toContainText('没有启用的世界')
+  await api('start', { id: home.id })
   await expect(peers).toHaveCount(1)
   await expect(online).toHaveText('1')
+  await other.check(address, /round trips succeeded/)
   async function dig(form) {
     await form.getByRole('button', { name: /^(Dig|挖掘)$/ }).click()
     await expect(form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
@@ -281,7 +322,51 @@ try {
       .toBe(true)
   }
   await agree()
-  console.log('Initial world agreement')
+  // Install an independent root with a digest absent from both browser builds.
+  // Enter it without reusing the old transport, old chat or old order counters.
+  const pack = 'mod_sdk/examples/salt-coast'
+  const files = Object.fromEntries(
+    globSync('**/*.json', { cwd: pack }).map((path) => [
+      path,
+      readFileSync(join(pack, path), 'utf8'),
+    ]),
+  )
+  files['manifest.json'] = JSON.stringify({
+    ...JSON.parse(files['manifest.json']),
+    name: 'Test coast',
+  })
+  await api('install', { files })
+  const second = await api('create', {
+    name: 'Coast',
+    seed: '71',
+    mode: 'creative',
+    profile: 'mod-coast',
+    mods: [],
+    resources: [],
+  })
+  const original = await form.locator('.bag').innerText()
+  await api('start', { id: second.id })
+  await expect(form.getByRole('status')).toContainText('正在切换世界')
+  for (const guest of [form, other.form]) {
+    await expect(guest.locator('.replica')).toHaveAttribute('data-scope', 'coast:world:inlet')
+    await expect(guest.locator('.replica')).toHaveAttribute('data-last', '0')
+    await expect(guest.locator('.chat .log')).toBeEmpty()
+    await expect(guest.locator('li')).toHaveCount(2)
+  }
+  await expect(form.locator('.bag')).not.toHaveText(original)
+  await api('stop', { id: second.id })
+  await expect(form.getByRole('status')).toContainText('没有启用的世界')
+  await expect(other.form.getByRole('status')).toContainText('No world is active')
+  await expect(online).toHaveText('0')
+  await api('start', { id: home.id })
+  await expect(form.locator('.replica')).toHaveAttribute('data-scope', 'craftverse:world:overworld')
+  await expect(form.locator('.replica')).toHaveAttribute('data-last', '1')
+  await expect(form.locator('.bag')).toHaveText(original)
+  await expect(peers).toHaveCount(2)
+  await agree()
+  console.log(
+    'Idle player cancelled or automatically joined; two players switched roots and restored isolated progress',
+  )
   await other.form.getByRole('button', { name: 'Place', exact: true }).click()
   await expect(other.form.locator('.receipt')).toHaveAttribute('data-result', 'ok')
   await expect(other.form.locator('.replica')).toHaveAttribute('data-last', '1')

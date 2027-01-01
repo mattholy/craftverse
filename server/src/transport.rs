@@ -3,7 +3,9 @@ use crate::players::{Participant, Players};
 use craftverse_engine::localization::Messages;
 use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 use tokio::{sync::Semaphore, time::timeout};
-use wtransport::{Endpoint, Identity, ServerConfig, endpoint::IncomingSession};
+use wtransport::{
+    Connection, Endpoint, Identity, RecvStream, SendStream, ServerConfig, endpoint::IncomingSession,
+};
 
 const DEADLINE: Duration = Duration::from_secs(12);
 
@@ -68,36 +70,27 @@ pub fn run(
         let address = format!("https://127.0.0.1:{}/play#{pin}", addr.port());
         let (panel, initial) =
             panel::start(messages, library, seed, *hash.as_ref(), address.clone()).await?;
-        let instance = panel.instance();
-        println!(
-            "{} {address}",
-            messages.with_value(
-                if std::env::var_os("CV_WORLD_DIR").is_some() {
-                    "persistent"
-                } else {
-                    "ready"
-                },
-                &instance
-            )
-        );
+        println!("{} {address}", messages.text("listening"));
         println!("{}", messages.with_value("allowed", &origins.join(", ")));
 
         panel::announce(messages, &panel, initial);
-        panel.current().0.start();
+        let shutdown = crate::panel::shutdown_signal();
+        tokio::pin!(shutdown);
         let slots = Arc::new(Semaphore::new(16));
         loop {
-            let incoming = endpoint.accept().await;
+            let incoming = tokio::select! {
+                incoming = endpoint.accept() => incoming,
+                () = &mut shutdown => return panel.shutdown().map_err(|_| messages.text("world").to_owned()),
+            };
             let Ok(slot) = slots.clone().try_acquire_owned() else {
                 incoming.refuse();
                 continue;
             };
             let allowed = origins.clone();
-            let (peers, catalog) = panel.current();
+            let panel = panel.clone();
             tokio::spawn(async move {
                 let _slot = slot;
-                if let Ok(Some(member)) =
-                    timeout(DEADLINE, handshake(incoming, &allowed, catalog, peers)).await
-                {
+                if let Some(member) = handshake(incoming, &allowed, &panel).await {
                     member.follow().await;
                 }
             });
@@ -105,12 +98,14 @@ pub fn run(
     })
 }
 
-async fn handshake(
-    incoming: IncomingSession,
-    origins: &[String],
-    catalog: [u8; 66],
-    players: Arc<Players>,
-) -> Option<Participant> {
+struct Link {
+    connection: Connection,
+    tx: SendStream,
+    rx: RecvStream,
+    offered: [u8; 66],
+}
+
+async fn open(incoming: IncomingSession, origins: &[String]) -> Option<Link> {
     let request = incoming.await.ok()?;
     if !request
         .origin()
@@ -138,19 +133,146 @@ async fn handshake(
     connection.send_datagram(b"PONG").ok()?;
     let mut offered = [0; 66];
     rx.read_exact(&mut offered).await.ok()?;
-    let response = compare(&catalog, &offered);
-    tx.write_all(response).await.ok()?;
-    // Keep the connection alive until the browser confirms receipt.
-    rx.read_exact(&mut hello).await.ok()?;
+    Some(Link {
+        connection,
+        tx,
+        rx,
+        offered,
+    })
+}
+
+// The same 16 permits cover handshakes, idle guests and active players. Only
+// the idle phase can remain open without completing a signed admission.
+async fn handshake(
+    incoming: IncomingSession,
+    origins: &[String],
+    panel: &panel::Panel,
+) -> Option<Participant> {
+    let mut link = timeout(DEADLINE, open(incoming, origins)).await.ok()??;
+    let mut changes = panel.subscribe();
+    let mut waiting = false;
+    let (players, catalog) = loop {
+        if let Some(world) = panel.current() {
+            break world;
+        }
+        if !waiting {
+            let mut reply = [0; 4];
+            timeout(DEADLINE, async {
+                link.tx.write_all(b"WAIT").await.ok()?;
+                link.rx.read_exact(&mut reply).await.ok()
+            })
+            .await
+            .ok()??;
+            if &reply != b"HOLD" {
+                return None;
+            }
+            waiting = true;
+            continue;
+        }
+        tokio::select! {
+            _ = link.connection.closed() => return None,
+            changed = changes.changed() => changed.ok()?,
+        }
+    };
+    timeout(DEADLINE, admit(link, panel, players, catalog))
+        .await
+        .ok()?
+}
+
+async fn admit(
+    mut link: Link,
+    panel: &panel::Panel,
+    players: Arc<Players>,
+    catalog: [u8; 66],
+) -> Option<Participant> {
+    let mut hello = [0; 4];
+    let mut response = compare(&catalog, &link.offered);
+    link.tx.write_all(response).await.ok()?;
+    link.rx.read_exact(&mut hello).await.ok()?;
+    if &hello == b"SYNC" && matches!(response, b"PACK" | b"MAPS") {
+        if !current(panel, &players) {
+            link.tx.write_all(&0u32.to_be_bytes()).await.ok()?;
+            let _ = link.tx.finish().await;
+            let _ = timeout(Duration::from_secs(1), link.connection.closed()).await;
+            return None;
+        }
+        offer_packages(&mut link, panel).await?;
+        link.rx.read_exact(&mut link.offered).await.ok()?;
+        response = compare(&catalog, &link.offered);
+        link.tx.write_all(response).await.ok()?;
+        link.rx.read_exact(&mut hello).await.ok()?;
+    }
     if matches!(&hello, b"JOIN" | b"TAKE") && response == b"PASS" {
         return players
-            .join(connection, tx, rx, offered, &hello == b"TAKE")
+            .join(
+                link.connection,
+                link.tx,
+                link.rx,
+                link.offered,
+                &hello == b"TAKE",
+            )
             .await;
     }
     if &hello == b"DONE" {
-        let _ = tx.finish().await;
+        let _ = link.tx.finish().await;
     }
     None
+}
+
+fn current(panel: &panel::Panel, players: &Arc<Players>) -> bool {
+    panel
+        .current()
+        .is_some_and(|(now, _)| Arc::ptr_eq(&now, players))
+}
+
+// Offer the ordered digest list first. Never publish operator-supplied roots
+// or built-in package bytes. Only explicitly public data mods may be fetched.
+async fn offer_packages(link: &mut Link, panel: &panel::Panel) -> Option<()> {
+    let selection: serde_json::Value = serde_json::from_str(&panel.selection()?).ok()?;
+    let public = panel.public_packages();
+    let packages = selection["packages"].as_array()?;
+    if packages.is_empty() || packages.len() > 128 {
+        return None;
+    }
+    let mut available = Vec::new();
+    let mut digests = Vec::new();
+    for pack in packages {
+        let digest = pack["digest"].as_str()?;
+        let manifest: serde_json::Value = serde_json::from_str(pack["manifest"].as_str()?).ok()?;
+        let shared = public.iter().any(|p| p == digest)
+            && manifest["type"] == "mod"
+            && manifest.get("script").is_none();
+        available.push(shared);
+        digests.push(digest);
+    }
+    let plan = serde_json::json!({
+        "root": selection["root"], "roots": selection["roots"],
+        "digests": digests, "available": available
+    });
+    send_json(&mut link.tx, &plan).await?;
+    let mut count = [0];
+    link.rx.read_exact(&mut count).await.ok()?;
+    let count = usize::from(count[0]);
+    if count > packages.len() {
+        return None;
+    }
+    let mut requested = vec![0; count];
+    link.rx.read_exact(&mut requested).await.ok()?;
+    for index in requested {
+        let index = usize::from(index);
+        if !std::mem::take(available.get_mut(index)?) {
+            return None;
+        }
+        send_json(&mut link.tx, &packages[index]).await?;
+    }
+    Some(())
+}
+
+async fn send_json(tx: &mut SendStream, value: &serde_json::Value) -> Option<()> {
+    let bytes = serde_json::to_vec(value).ok()?;
+    let len = u32::try_from(bytes.len()).ok()?;
+    tx.write_all(&len.to_be_bytes()).await.ok()?;
+    tx.write_all(&bytes).await.ok()
 }
 
 fn compare(expected: &[u8; 66], offered: &[u8; 66]) -> &'static [u8; 4] {

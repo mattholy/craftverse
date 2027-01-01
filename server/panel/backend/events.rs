@@ -53,7 +53,7 @@ impl Feed {
             self.changes.borrow_and_update();
             ("status", self.panel.status(&game, token)?)
         } else {
-            ("metrics", game.players.metrics())
+            ("metrics", game.metrics())
         };
         if self.next_metrics <= Instant::now() {
             self.next_metrics = Instant::now() + Duration::from_secs(1);

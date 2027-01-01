@@ -16,7 +16,7 @@ async function submit() {
   invalid.value = ''
   issue.value = ''
   if (!isLogin.value) {
-    if ([...password.value].length < 12 || [...password.value].length > 128) {
+    if ([...password.value].length < 8 || [...password.value].length > 128) {
       invalid.value = 'errors.weak'
       return
     }

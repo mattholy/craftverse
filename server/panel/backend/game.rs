@@ -1,6 +1,6 @@
-//! Operator-selected local bundles only. Switching a bundle parks its own world;
-//! no HTTP input becomes a file path, package payload, or executable command.
-use super::{Result, write};
+//! Slot directories are published only after the host validates the selection
+//! and reopens its checkpoint. The running world is never inferred from disk.
+use super::{Console, Result, packs::Packs, write};
 use crate::{
     checkpoint::{self, Store},
     players::Players,
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fs,
+    fs,
     io::Read,
     path::{Path, PathBuf},
     sync::Arc,
@@ -23,16 +23,16 @@ pub type Catalog = [u8; 66];
 #[serde(deny_unknown_fields)]
 pub struct Library {
     active: Option<String>,
-    profiles: BTreeMap<String, String>,
+    pub profiles: BTreeMap<String, String>,
     #[serde(default)]
-    resources: Vec<Resource>,
+    pub resources: Vec<Resource>,
 }
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
-struct Resource {
-    id: StableId,
-    version: String,
-    colors: BTreeMap<StableId, [u8; 3]>,
+pub struct Resource {
+    pub id: StableId,
+    pub version: String,
+    pub colors: BTreeMap<StableId, [u8; 3]>,
 }
 impl Library {
     pub fn read(input: impl Read) -> Option<Self> {
@@ -58,66 +58,91 @@ impl Library {
                         .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
             })
             || library.resources.len() > 32
-            || library.resources.iter().any(|r| {
-                !seen.insert(&r.id)
-                    || !r.id.as_str().contains(":resource:")
-                    || r.version.is_empty()
-                    || r.colors.is_empty()
-                    || r.colors.len() > 4096
-                    || r.colors.keys().any(|k| !k.as_str().contains(":block:"))
-            })
+            || library
+                .resources
+                .iter()
+                .any(|r| !seen.insert(&r.id) || !r.valid())
+            || library
+                .active
+                .as_ref()
+                .is_some_and(|name| !library.profiles.contains_key(name))
         {
             return None;
         }
         Some(library)
     }
-    fn open(&self, id: &str, seed: u64) -> Option<(Play, Catalog)> {
-        world::open(self.profiles.get(id)?.as_bytes(), seed)
+}
+impl Resource {
+    pub fn valid(&self) -> bool {
+        self.id.as_str().contains(":resource:")
+            && crate::members::valid_text(&self.version, 64)
+            && !self.colors.is_empty()
+            && self.colors.len() <= 4096
+            && self.colors.keys().all(|k| k.as_str().contains(":block:"))
     }
 }
+
+const LIMIT: usize = 5;
+
 #[derive(Serialize, Deserialize, Clone)]
-struct Settings {
-    home: String,
-    active: String,
-    enabled: BTreeSet<String>,
+#[serde(deny_unknown_fields)]
+struct Slot {
+    number: usize,
+    id: String,
+    name: String,
+    seed: String,
+    mode: String,
+    profile: String,
+    mods: Vec<String>,
+    resources: Vec<String>,
 }
-impl Settings {
+impl Slot {
+    fn valid(&self) -> bool {
+        (1..=LIMIT).contains(&self.number)
+            && self.id.len() == 32
+            && self.id.bytes().all(|b| b.is_ascii_hexdigit())
+            && self.name.trim() == self.name
+            && crate::members::valid_text(&self.name, 48)
+            && self.seed.len() <= 20
+            && self.seed.bytes().all(|b| b.is_ascii_digit())
+            && self.seed.parse::<u64>().is_ok()
+            && matches!(self.mode.as_str(), "creative" | "survival")
+            && self.resources.len() <= 96
+            && self.resources.iter().collect::<BTreeSet<_>>().len() == self.resources.len()
+    }
     fn save(&self, dir: &Path) -> Result<()> {
         write(
-            &dir.join("profiles.json"),
-            &serde_json::to_vec(self).map_err(|_| "failed")?,
+            &dir.join("slot.json"),
+            &serde_json::to_vec(self).map_err(|_| "storage")?,
         )
-        .map_err(|_| "failed")
+        .map_err(|_| "storage")
     }
+}
+type Palette = Vec<(String, u32)>;
+struct Prepared {
+    play: Play,
+    selection: Arc<str>,
+    catalog: Catalog,
+    palette: Palette,
+}
+pub(super) struct Running {
+    id: String,
+    pub players: Arc<Players>,
+    pub selection: Arc<str>,
+    pub catalog: Catalog,
+    palette: Palette,
 }
 pub struct Game {
-    pub players: Arc<Players>,
-    pub catalog: Catalog,
-    pub address: String,
-    pub seed: u64,
+    root: PathBuf,
+    _lock: fs::File,
     pin: [u8; 32],
+    address: String,
+    seed: u64,
     library: Library,
-    profiles: Vec<Value>,
-    settings: Settings,
-    parked: BTreeMap<String, (Store, u64)>,
-    palette: Vec<(String, u32)>,
-}
-fn folder(name: &str) -> Option<PathBuf> {
-    // Encode the profile name to avoid case-insensitive collisions and device names.
-    env::var_os("CV_WORLD_DIR").map(|root| {
-        PathBuf::from(root)
-            .join("profiles")
-            .join(name.bytes().map(|b| format!("{b:02x}")).collect::<String>())
-    })
-}
-fn load(id: &str, play: &mut Play) -> Option<(Option<Store>, u64)> {
-    match folder(id) {
-        Some(dir) => {
-            let (store, world) = Store::open(dir, play)?;
-            Some((Some(store), world))
-        }
-        None => Some((None, getrandom::u64().ok()?)),
-    }
+    pub(super) packs: Packs,
+    slots: BTreeMap<String, Slot>,
+    pub(super) running: Option<Running>,
+    pub(super) console: Arc<Console>,
 }
 impl Game {
     pub fn new(
@@ -125,235 +150,386 @@ impl Game {
         seed: u64,
         pin: [u8; 32],
         address: String,
-        dir: &Path,
+        root: PathBuf,
     ) -> Option<Self> {
-        let initial = library.active.clone().unwrap_or_else(|| "default".into());
-        let path = dir.join("profiles.json");
-        let mut settings: Settings = if path.try_exists().ok()? {
-            serde_json::from_slice(&fs::read(path).ok()?).ok()?
-        } else {
-            Settings {
-                home: initial.clone(),
-                active: initial,
-                enabled: BTreeSet::new(),
+        let lock = fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(root.join("server.lock"))
+            .ok()?;
+        lock.try_lock().ok()?;
+        let dir = root.join("worlds");
+        fs::create_dir_all(&dir).ok()?;
+        let mut slots = BTreeMap::new();
+        let mut occupied = BTreeSet::new();
+        for entry in fs::read_dir(&dir).ok()? {
+            let entry = entry.ok()?;
+            let id = entry.file_name().into_string().ok()?;
+            if id.starts_with('.') {
+                continue;
             }
-        };
-        if let Some(name) = &library.active {
-            settings.active = name.clone();
+            if !entry.file_type().ok()?.is_dir() || slots.len() == LIMIT {
+                return None;
+            }
+            let slot: Slot =
+                serde_json::from_slice(&fs::read(entry.path().join("slot.json")).ok()?).ok()?;
+            if !slot.valid() || slot.id != id || !occupied.insert(slot.number) {
+                return None;
+            }
+            slots.insert(id, slot);
         }
-        let active = &settings.active;
-        let (mut play, catalog) = library.open(active, seed)?;
-        let palette = play.palette();
-        let profiles = library
-            .profiles
-            .iter()
-            .filter_map(|(id, data)| {
-                if id != active {
-                    Play::network_catalog(data)?;
-                }
-                let doc: Value = serde_json::from_str(data).ok()?;
-                let mut packages = Vec::new();
-                for package in doc["packages"].as_array()? {
-                    let manifest: Value =
-                        serde_json::from_str(package["manifest"].as_str()?).ok()?;
-                    packages.push(json!({
-                        "id": manifest["id"],
-                        "version": manifest["version"],
-                        "digest": package["digest"],
-                    }));
-                }
-                Some(json!({"id": id, "packages": packages}))
-            })
-            .collect();
-        let players = if active == &settings.home {
-            Players::new(play, pin, &catalog, dir)?
-        } else {
-            let (store, world) = load(active, &mut play)?;
-            Players::from_store(
-                play,
-                store,
-                world,
-                pin,
-                &catalog,
-                dir,
-                tokio::sync::watch::channel(()).0,
-            )?
-        };
-        settings.save(dir).ok()?;
-        let game = Self {
-            players,
-            catalog,
-            address,
+        let packs = Packs::open(&root, &library)?;
+        let console = Console::open(&root)?;
+        console.record("starting", "");
+        console.record("idle", "");
+        Some(Self {
+            root,
+            _lock: lock,
             pin,
-            library,
-            profiles,
-            settings,
+            address,
             seed,
-            palette,
-            parked: BTreeMap::new(),
-        };
-        game.apply(&game.settings).ok()?;
-        Some(game)
+            library,
+            packs,
+            slots,
+            running: None,
+            console,
+        })
+    }
+    fn folder(&self, id: &str) -> PathBuf {
+        self.root.join("worlds").join(id)
+    }
+    fn slot(&self, id: &str) -> Result<&Slot> {
+        self.slots.get(id).ok_or("missing")
+    }
+    pub fn active(&self) -> Result<&str> {
+        self.running
+            .as_ref()
+            .map(|r| r.id.as_str())
+            .ok_or("noWorld")
+    }
+    pub fn players(&self) -> Result<&Arc<Players>> {
+        self.running.as_ref().map(|r| &r.players).ok_or("noWorld")
+    }
+    pub fn metrics(&self) -> Value {
+        self.players()
+            .map_or_else(|_| json!({"uptime":0,"tps":0}), |p| p.metrics())
     }
     pub fn status(&self) -> Value {
-        let mut status = self.players.snapshot();
-        let mut profiles = self.profiles.clone();
-        for p in &mut profiles {
-            p["active"] = json!(p["id"] == self.settings.active);
-        }
-        status["profiles"] = json!(profiles);
+        let slot = self.running.as_ref().map(|r| &self.slots[&r.id]);
+        let mut status = if let Some(r) = &self.running {
+            let mut status = r.players.snapshot();
+            status["world"] = json!(
+                r.players
+                    .play
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .instance()
+            );
+            status
+        } else {
+            json!({"world":"","members":[],"chat":[],"online":0,"tps":0,"uptime":0})
+        };
+        status["active"] = json!(slot.map(|s| &s.id));
+        let mut worlds = self.slots.values().collect::<Vec<_>>();
+        worlds.sort_by_key(|slot| slot.number);
+        status["worlds"] = json!(worlds);
+        status["seed"] = json!(self.seed.to_string());
+        status["defaultProfile"] = json!(self.library.active.as_deref().unwrap_or("default"));
+        status["profiles"] = self
+            .packs
+            .profiles(&self.library, slot.map(|s| s.profile.as_str()));
+        status["mods"] = self.packs.mods();
         status["address"] = json!(self.address);
-        status["world"] = json!(
-            self.players
-                .play
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .instance()
-        );
-        status["persistent"] = json!(env::var_os("CV_WORLD_DIR").is_some());
-        let resources: Vec<_> = self
-            .library
-            .resources
-            .iter()
-            .filter(|resource| self.compatible(resource))
-            .map(|resource| {
-                json!({
-                    "id": resource.id,
-                    "version": resource.version,
-                    "enabled": self.settings.enabled.contains(resource.id.as_str()),
-                })
-            })
-            .collect();
-        status["resources"] = Value::Array(resources);
+        status["persistent"] = json!(true);
+        status["console"] = self.console.lines();
+        let resources = self.packs.resources(&self.library).map(|resource| {
+            let id = resource.id.as_str();
+            let enabled = slot.is_some_and(|s| s.resources.iter().any(|k| k == id));
+            let compatible = self.running.as_ref().is_some_and(|r| Self::compatible(resource, &r.palette));
+            json!({"id": id, "version": resource.version, "enabled": enabled, "compatible": compatible})
+        });
+        status["resources"] = Value::Array(resources.collect());
         status
     }
-    fn compatible(&self, r: &Resource) -> bool {
+    fn compatible(r: &Resource, palette: &Palette) -> bool {
         r.colors
             .keys()
-            .all(|k| self.palette.iter().any(|(id, _)| id == k.as_str()))
+            .all(|k| palette.iter().any(|(id, _)| id == k.as_str()))
     }
-    fn apply(&self, settings: &Settings) -> Result<()> {
+    fn palette(&self, slot: &Slot, base: &Palette) -> Result<Palette> {
         let mut layers = BTreeMap::new();
-        for resource in &self.library.resources {
-            if settings.enabled.contains(resource.id.as_str()) && self.compatible(resource) {
-                for (key, [r, g, b]) in &resource.colors {
-                    layers.insert(key.as_str(), u32::from_be_bytes([0, *r, *g, *b]));
-                }
+        for id in &slot.resources {
+            let resource = self
+                .packs
+                .resources(&self.library)
+                .find(|r| r.id.as_str() == id)
+                .ok_or("missing")?;
+            if !Self::compatible(resource, base) {
+                return Err("packageInvalid");
+            }
+            for (key, [r, g, b]) in &resource.colors {
+                layers.insert(key.as_str(), u32::from_be_bytes([0, *r, *g, *b]));
             }
         }
-        let mut palette = self.palette.clone();
+        let mut palette = base.clone();
         for (id, color) in &mut palette {
             if let Some(rgb) = layers.get(id.as_str()) {
                 *color = *rgb;
             }
         }
-        self.players
-            .play
-            .lock()
-            .map_err(|_| "failed")?
-            .apply_palette(&palette)
-            .then_some(())
-            .ok_or("failed")
+        Ok(palette)
     }
-    pub fn resource(&mut self, dir: &Path, id: &str, enabled: bool) -> Result<()> {
-        if !self
-            .library
-            .resources
-            .iter()
-            .any(|r| r.id.as_str() == id && self.compatible(r))
-        {
-            return Err("missing");
+    fn prepare(&self, slot: &Slot) -> Result<Prepared> {
+        let selection = self
+            .packs
+            .selection(&self.library, &slot.profile, &slot.mods)?;
+        let (mut play, catalog) = world::open_mode(
+            selection.as_bytes(),
+            slot.seed.parse().map_err(|_| "worldInvalid")?,
+            slot.mode == "creative",
+            &slot.id,
+        )
+        .ok_or("worldInvalid")?;
+        let palette = play.palette();
+        if !play.apply_palette(&self.palette(slot, &palette)?) {
+            return Err("packageInvalid");
         }
-        let mut next = self.settings.clone();
-        if enabled {
-            next.enabled.insert(id.into());
-        } else {
-            next.enabled.remove(id);
-        }
-        next.save(dir)?;
-        self.apply(&next)?;
-        self.settings = next;
+        Ok(Prepared {
+            play,
+            catalog,
+            selection: selection.into(),
+            palette,
+        })
+    }
+
+    pub fn install(&mut self, args: &Value) -> Result<()> {
+        self.packs.install(&self.root, &self.library, args)?;
+        let file = args["files"]["manifest.json"]
+            .as_str()
+            .or_else(|| args["files"]["resource.json"].as_str());
+        let info = file
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            .unwrap_or_default();
+        self.console
+            .record("install", info["id"].as_str().unwrap_or_default());
         Ok(())
     }
-    pub fn restart(&mut self, dir: &Path, profile: Option<&str>) -> Result<()> {
-        let mut next = self.settings.clone();
-        if let Some(id) = profile {
-            next.active = id.to_owned();
+
+    pub fn create(&mut self, args: &Value, import: bool) -> Result<String> {
+        if self.slots.len() >= LIMIT {
+            return Err("worldLimit");
         }
-        let id = &next.active;
-        let (mut fresh, catalog) = self.library.open(id, self.seed).ok_or("missing")?;
-        let same = id == &self.settings.active;
-        let old = &self.players;
-        let mut added = None;
-        let world = if same {
-            let mut play = old.play.lock().map_err(|_| "failed")?;
-            let mut store = old.store.lock().map_err(|_| "failed")?;
-            fresh = checkpoint::reload(&mut play, &mut store, fresh).ok_or("failed")?;
-            old.world
+        let archive = if import {
+            Some(
+                crate::export::import::Archive::read(args["file"].as_str().ok_or("archive")?)
+                    .ok_or("archive")?,
+            )
         } else {
-            let world = if let Some((parked, world)) = self.parked.get(id) {
-                fresh = parked.resume(fresh).ok_or("failed")?;
-                *world
-            } else {
-                let (store, world) = if id == &next.home
-                    && let Some(path) = env::var_os("CV_WORLD_DIR")
-                {
-                    let (store, world) = Store::open(path.into(), &mut fresh).ok_or("failed")?;
-                    (Some(store), world)
-                } else {
-                    load(id, &mut fresh).ok_or("failed")?
-                };
-                added = store;
-                world
-            };
-            self.save()?;
-            world
+            None
         };
-        let palette = fresh.palette();
+        let (seed, mode) = if let Some(a) = &archive {
+            (a.seed.as_str(), a.mode.as_str())
+        } else {
+            (
+                args["seed"].as_str().ok_or("worldInvalid")?,
+                args.get("mode")
+                    .map_or(Ok("creative"), |v| v.as_str().ok_or("worldInvalid"))?,
+            )
+        };
+        let ids = |key: &str| -> Result<Vec<String>> {
+            args.get(key).map_or(Ok(vec![]), |v| {
+                serde_json::from_value(v.clone()).map_err(|_| "worldInvalid")
+            })
+        };
+        let id = format!(
+            "{:016x}{:016x}",
+            getrandom::u64().map_err(|_| "failed")?,
+            getrandom::u64().map_err(|_| "failed")?
+        );
+        let slot = Slot {
+            number: (1..=LIMIT)
+                .find(|n| self.slots.values().all(|s| s.number != *n))
+                .ok_or("worldLimit")?,
+            id: id.clone(),
+            name: args["name"].as_str().ok_or("worldInvalid")?.trim().into(),
+            seed: seed.into(),
+            mode: mode.into(),
+            profile: args["profile"].as_str().ok_or("worldInvalid")?.into(),
+            mods: ids("mods")?,
+            resources: ids("resources")?,
+        };
+        if !slot.valid()
+            || self
+                .slots
+                .values()
+                .any(|s| s.name.to_lowercase() == slot.name.to_lowercase())
+        {
+            return Err("worldInvalid");
+        }
+        let mut fresh = self.prepare(&slot)?;
+        let staging = self.folder(&format!(".new-{id}"));
+        fs::create_dir(&staging).map_err(|_| "storage")?;
+        let publish = || -> Result<()> {
+            if let Some(a) = archive {
+                let records = a.validate(&mut fresh.play).ok_or("archive")?;
+                Store::import(&staging, &mut fresh.play, records).ok_or("archive")?;
+            } else {
+                Store::open(staging.clone(), &mut fresh.play).ok_or("storage")?;
+            }
+            slot.save(&staging)?;
+            fs::rename(&staging, self.folder(&id)).map_err(|_| "storage")
+        };
+        if let Err(reason) = publish() {
+            let _ = fs::remove_dir_all(staging);
+            return Err(reason);
+        }
+        self.console
+            .record(if import { "import" } else { "create" }, &slot.name);
+        self.slots.insert(id.clone(), slot);
+        Ok(id)
+    }
+    pub fn delete(&mut self, id: &str) -> Result<()> {
+        let slot = self.slot(id)?;
+        if self.active() == Ok(id) {
+            return Err("worldActive");
+        }
+        let removed = self.folder(&format!(".deleted-{id}"));
+        fs::rename(self.folder(id), &removed).map_err(|_| "storage")?;
+        self.console.record("delete", &slot.name);
+        self.slots.remove(id);
+        if fs::remove_dir_all(removed).is_err() {
+            self.console.record("failed", "storage");
+        }
+        Ok(())
+    }
+    fn load(&self, slot: &Slot, play: &mut Play) -> Result<(Store, u64)> {
+        let dir = self.folder(&slot.id);
+        if !dir.join("world.json").is_file() {
+            return Err("checkpoint");
+        }
+        Store::open(dir, play).ok_or("checkpoint")
+    }
+    pub fn activate(&mut self, id: &str, restart: bool) -> Result<()> {
+        let slot = self.slot(id)?;
+        if (self.active() == Ok(id)) != restart {
+            return Err("worldActive");
+        }
+        let Prepared {
+            mut play,
+            catalog,
+            selection,
+            palette,
+        } = self.prepare(slot)?;
+        let (store, world) = if restart {
+            let old = self.players()?;
+            let mut previous = old.play.lock().map_err(|_| "failed")?;
+            let mut disk = old.store.lock().map_err(|_| "failed")?;
+            play = checkpoint::reload(&mut previous, &mut disk, play).ok_or("storage")?;
+            (None, old.world)
+        } else {
+            let (store, world) = self.load(slot, &mut play)?;
+            (Some(store), world)
+        };
         let players = Players::from_store(
-            fresh,
-            None,
+            play,
+            store,
             world,
             self.pin,
             &catalog,
-            dir,
-            old.changes.clone(),
+            &self.folder(id),
+            self.console.clone(),
         )
-        .ok_or("failed")?;
-        // The game and control plane run on one executor. No simulation tick or
-        // admission can interleave between saving the old game and swapping it.
-        next.save(dir)?;
-        if old.shutdown().is_err() {
-            self.settings.save(dir)?;
+        .ok_or("worldInvalid")?;
+        // No await during handoff. Keep the old world running until the new
+        // one is ready and saving the old authority has succeeded.
+        if let Some(old) = &self.running {
+            old.players.shutdown()?;
+            let store = old.players.store.lock().map_err(|_| "failed")?.take();
+            if restart {
+                *players.store.lock().map_err(|_| "failed")? = store;
+            } else {
+                self.console.record("stop", &self.slots[&old.id].name);
+            }
+        }
+        self.console
+            .record(if restart { "restart" } else { "start" }, &slot.name);
+        players.start();
+        self.running = Some(Running {
+            id: id.into(),
+            players,
+            selection,
+            catalog,
+            palette,
+        });
+        Ok(())
+    }
+    pub fn stop(&mut self, id: &str) -> Result<()> {
+        if self.active()? != id {
+            return Err("missing");
+        }
+        let players = self.players()?;
+        players.shutdown()?;
+        players.store.lock().map_err(|_| "failed")?.take();
+        self.running = None;
+        self.console.record("stop", &self.slots[id].name);
+        self.console.record("idle", "");
+        Ok(())
+    }
+    pub fn resource(&mut self, id: &str, enabled: bool) -> Result<()> {
+        let r = self.running.as_ref().ok_or("noWorld")?;
+        let mut slot = self.slots[&r.id].clone();
+        if !self
+            .packs
+            .resources(&self.library)
+            .any(|res| res.id.as_str() == id && Self::compatible(res, &r.palette))
+        {
+            return Err("missing");
+        }
+        if slot.resources.iter().any(|k| k == id) == enabled {
+            return Ok(());
+        }
+        slot.resources.retain(|k| k != id);
+        if enabled {
+            slot.resources.push(id.into());
+        }
+        let next = self.palette(&slot, &r.palette)?;
+        let mut play = r.players.play.lock().map_err(|_| "failed")?;
+        slot.save(&self.folder(&slot.id))?;
+        if !play.apply_palette(&next) {
             return Err("failed");
         }
-        let previous = old.store.lock().map_err(|_| "failed")?.take();
-        *players.store.lock().map_err(|_| "failed")? = if same {
-            previous
-        } else {
-            self.parked.insert(
-                self.settings.active.clone(),
-                (previous.ok_or("failed")?, old.world),
-            );
-            self.parked.remove(id).map(|(store, _)| store).or(added)
+        self.slots.insert(r.id.clone(), slot);
+        self.console.record("resource", id);
+        Ok(())
+    }
+    pub fn save(&self, automatic: bool) -> Result<()> {
+        let players = self.players()?;
+        let mut play = players.play.lock().map_err(|_| "failed")?;
+        let mut store = players.store.lock().map_err(|_| "failed")?;
+        checkpoint::snapshot(&mut play, &mut store).ok_or("storage")?;
+        self.console.record(
+            if automatic { "autosave" } else { "save" },
+            &self.slots[self.active()?].name,
+        );
+        Ok(())
+    }
+    pub fn export(&self, id: &str) -> Result<Vec<u8>> {
+        let slot = self.slot(id)?;
+        let encode = |play: &mut Play, store: &mut Option<Store>| {
+            crate::export::world(play, store, &slot.seed, &slot.name, &slot.mode).ok_or("failed")
         };
-        self.settings = next;
-        self.palette = palette;
-        self.players = players;
-        self.catalog = catalog;
-        self.apply(&self.settings)?;
-        self.players.start();
-        Ok(())
-    }
-    pub fn save(&self) -> Result<()> {
-        let mut play = self.players.play.lock().map_err(|_| "failed")?;
-        let mut store = self.players.store.lock().map_err(|_| "failed")?;
-        checkpoint::snapshot(&mut play, &mut store).ok_or("failed")?;
-        Ok(())
-    }
-    pub fn export(&self) -> Result<Vec<u8>> {
-        let mut play = self.players.play.lock().map_err(|_| "failed")?;
-        let mut store = self.players.store.lock().map_err(|_| "failed")?;
-        crate::export::world(&mut play, &mut store, self.seed).ok_or("failed")
+        let bytes = if self.active() == Ok(id) {
+            let players = self.players()?;
+            let mut play = players.play.lock().map_err(|_| "failed")?;
+            let mut store = players.store.lock().map_err(|_| "failed")?;
+            encode(&mut play, &mut store)?
+        } else {
+            let mut fresh = self.prepare(slot)?;
+            let (store, _) = self.load(slot, &mut fresh.play)?;
+            encode(&mut fresh.play, &mut Some(store))?
+        };
+        self.console.record("export", &slot.name);
+        Ok(bytes)
     }
 }

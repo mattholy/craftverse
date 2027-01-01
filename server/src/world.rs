@@ -1,21 +1,30 @@
 use craftverse_session::Play;
 use std::io::Read;
 
-/// Only the local launcher supplies the selected library. Never read package bytes from peers.
+#[cfg(test)]
 pub fn open(input: impl Read, seed: u64) -> Option<(Play, [u8; 66])> {
+    open_mode(input, seed, true, "temporary")
+}
+
+pub fn open_mode(
+    input: impl Read,
+    seed: u64,
+    creative: bool,
+    id: &str,
+) -> Option<(Play, [u8; 66])> {
     const LIMIT: u64 = 16 * 1024 * 1024;
     let mut selection = String::new();
     input.take(LIMIT + 1).read_to_string(&mut selection).ok()?;
     if selection.len() as u64 > LIMIT {
         return None;
     }
-    let (mut play, catalog) = Play::open_host(seed, true, &selection)?;
+    let (mut play, catalog) = Play::open_host(seed, creative, &selection)?;
     if let Ok(mask) = std::env::var("CV_MASK")
         && !play.mask_materials(&mask)
     {
         return None;
     }
-    play.bind_world("local:save:temporary")
+    play.bind_world(&format!("local:save:w{id}"))
         .then_some((play, catalog))
 }
 

@@ -1,4 +1,7 @@
 mod auth;
+mod console;
+mod packs;
+pub(crate) use console::Console;
 mod events;
 mod game;
 mod identity;
@@ -78,17 +81,30 @@ pub struct Panel {
     credentials: tokio::sync::Mutex<()>,
 }
 impl Panel {
-    pub fn current(&self) -> (Arc<Players>, game::Catalog) {
-        let game = self.game.lock().unwrap_or_else(|e| e.into_inner());
-        (game.players.clone(), game.catalog)
+    pub fn current(&self) -> Option<(Arc<Players>, game::Catalog)> {
+        let game = self.game.lock().ok()?;
+        let r = game.running.as_ref()?;
+        Some((r.players.clone(), r.catalog))
     }
-    pub fn instance(&self) -> String {
-        self.current()
-            .0
-            .play
+    pub fn selection(&self) -> Option<Arc<str>> {
+        Some(self.game.lock().ok()?.running.as_ref()?.selection.clone())
+    }
+    pub fn public_packages(&self) -> Vec<String> {
+        self.game
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .instance()
+            .map(|g| g.packs.public_packages())
+            .unwrap_or_default()
+    }
+    pub fn subscribe(&self) -> tokio::sync::watch::Receiver<()> {
+        self.changes.subscribe()
+    }
+    pub fn shutdown(&self) -> Result<()> {
+        let game = self.game.lock().map_err(|_| "failed")?;
+        game.console.record("shutdown", "");
+        if let Ok(players) = game.players() {
+            players.shutdown()?;
+        }
+        Ok(())
     }
     fn status(&self, game: &Game, token: bool) -> Result<Value> {
         let mut status = game.status();
@@ -114,6 +130,42 @@ impl Panel {
     }
     fn execute(&self, source: &str, action: &str, args: &Value) -> Result<Output> {
         let mut game = self.game.lock().map_err(|_| "failed")?;
+        if args
+            .get("expectedWorld")
+            .is_some_and(|id| *id != json!(game.active().ok()))
+        {
+            return Err("missing");
+        }
+        let result = self.execute_in(&mut game, source, action, args);
+        if let Err(reason) = &result
+            && matches!(
+                action,
+                "create"
+                    | "start"
+                    | "stop"
+                    | "delete"
+                    | "install"
+                    | "import"
+                    | "command"
+                    | "restart"
+                    | "save"
+                    | "export"
+                    | "resource"
+                    | "member"
+                    | "profile"
+            )
+        {
+            game.console.record("failed", public_code(reason));
+        }
+        result
+    }
+    fn execute_in(
+        &self,
+        game: &mut Game,
+        source: &str,
+        action: &str,
+        args: &Value,
+    ) -> Result<Output> {
         let get = |field: &str| args[field].as_str().ok_or("invalid");
         let mut audit = action;
         let mut target = None;
@@ -121,33 +173,34 @@ impl Panel {
         match action {
             "status" => {
                 let token = self.auth.try_lock().map_err(|_| "busy")?.token_enabled();
-                return Ok(Output::Data(self.status(&game, token)?));
+                return Ok(Output::Data(self.status(game, token)?));
             }
-            "chat" => game.players.broadcast(get("text")?)?,
+            "chat" => game.players()?.broadcast(get("text")?)?,
             "command" => {
                 let line = get("text")?.trim();
                 let (command, rest) = line.split_once(' ').unwrap_or((line, ""));
                 match command {
                     "/list" if rest.is_empty() => {
-                        return Ok(Output::Data(
-                            json!({"online":game.players.snapshot()["online"]}),
-                        ));
+                        let online = game.players()?.snapshot()["online"].clone();
+                        game.console.record("command", command);
+                        return Ok(Output::Data(json!({"online":online})));
                     }
                     "/save" if rest.is_empty() => {
-                        game.save()?;
+                        game.save(false)?;
                         audit = "save";
                     }
                     "/say" => {
-                        game.players.broadcast(rest)?;
+                        game.players()?.broadcast(rest)?;
                         audit = "chat";
                     }
                     "/kick" | "/ban" | "/unban" => {
                         audit = &command[1..];
                         target = Some(rest);
-                        game.players.moderate(rest, audit, &[])?;
+                        game.players()?.moderate(rest, audit, &[])?;
                     }
                     _ => return Err("unsupported"),
                 }
+                game.console.record("command", command);
             }
             "member" => {
                 let id = get("id")?;
@@ -161,19 +214,41 @@ impl Panel {
                     return Err("invalid");
                 }
                 target = Some(id);
-                game.players.moderate(id, audit, &permissions)?;
+                game.players()?.moderate(id, audit, &permissions)?;
             }
-            "save" => game.save()?,
-            "restart" => game.restart(&self.root, None)?,
-            "export" => output = Output::File(game.export()?),
-            "profile" => {
-                target = Some(get("id")?);
-                game.restart(&self.root, target)?;
+            "save" => game.save(false)?,
+            "create" | "import" => {
+                let id = game.create(args, action == "import")?;
+                self.audit(source, action, Some(&id));
+                return Ok(Output::Data(json!({"id":id})));
+            }
+            "install" => game.install(args)?,
+            "restart" => {
+                let id = game.active()?.to_owned();
+                game.activate(&id, true)?;
+            }
+            "export" => {
+                let id = if args.get("id").is_some() {
+                    get("id")?
+                } else {
+                    game.active()?
+                };
+                output = Output::File(game.export(id)?);
+                target = Some(id);
+            }
+            "start" | "profile" | "stop" | "delete" => {
+                let id = get("id")?;
+                target = Some(id);
+                match action {
+                    "stop" => game.stop(id)?,
+                    "delete" => game.delete(id)?,
+                    _ => game.activate(id, false)?,
+                }
             }
             "resource" => {
                 let id = get("id")?;
                 target = Some(id);
-                game.resource(&self.root, id, args["enabled"].as_bool().ok_or("invalid")?)?;
+                game.resource(id, args["enabled"].as_bool().ok_or("invalid")?)?;
             }
             _ => return Err("unsupported"),
         }
@@ -209,14 +284,18 @@ pub async fn start(
         .port();
     let public = public::Public::new(port, env::var("CV_PANEL_URL").ok().as_deref())
         .ok_or(messages.text("panelUrl"))?;
+    let data = env::var_os("CV_WORLD_DIR")
+        .map(PathBuf::from)
+        .or_else(|| {
+            env::var_os("HOME")
+                .or_else(|| env::var_os("USERPROFILE"))
+                .map(|home| PathBuf::from(home).join(".local/share/craftverse/server"))
+        })
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .ok_or(messages.text("panelStorage"))?;
     let root = env::var_os("CV_ADMIN_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            env::var_os("CV_WORLD_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_default()
-                .join(".cv-admin")
-        });
+        .unwrap_or_else(|| data.join(".cv-admin"));
     let fail = messages.text("panelStorage");
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
@@ -225,6 +304,7 @@ pub async fn start(
         use std::os::unix::fs::DirBuilderExt;
         builder.mode(0o700);
     }
+    builder.create(&data).map_err(|_| fail)?;
     builder.create(&root).map_err(|_| fail)?;
     #[cfg(unix)]
     {
@@ -245,11 +325,11 @@ pub async fn start(
     lock.try_lock().map_err(|_| fail)?;
     let admin = Administrator::open(&root).ok_or(fail)?;
     let (auth, initial) = Auth::open(&root).ok_or(fail)?;
-    let game = Game::new(library, seed, pin, address, &root).ok_or(messages.text("world"))?;
+    let game = Game::new(library, seed, pin, address, data).ok_or(messages.text("world"))?;
     let shared = Arc::new(Panel {
         _lock: lock,
         root,
-        changes: game.players.changes.clone(),
+        changes: game.console.changes.clone(),
         game: Mutex::new(game),
         public,
         cookie: format!("cv_admin_{port}="),
@@ -258,6 +338,19 @@ pub async fn start(
         audit_pending: AtomicBool::new(false),
         audit_warning: messages.text("auditPending").into(),
         credentials: tokio::sync::Mutex::new(()),
+    });
+    let weak = Arc::downgrade(&shared);
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            let Some(panel) = weak.upgrade() else { return };
+            if let Ok(game) = panel.game.lock()
+                && game.running.is_some()
+                && game.save(true).is_err()
+            {
+                game.console.record("saveFailed", "");
+            }
+        }
     });
     let app = Router::new()
         .route("/api/events", get(events::serve))
@@ -327,25 +420,28 @@ async fn guard(State(p): State<Shared>, req: Request<Body>, next: Next) -> Respo
     headers.insert(h::CACHE_CONTROL, "no-store".parse().unwrap());
     headers.insert(h::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().unwrap());
     headers.insert(h::REFERRER_POLICY, "same-origin".parse().unwrap());
-    headers.insert(h::CONTENT_SECURITY_POLICY,"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'".parse().unwrap());
+    headers.insert(h::CONTENT_SECURITY_POLICY,"default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'".parse().unwrap());
     response
 }
 enum Output {
     Data(Value),
     File(Vec<u8>),
 }
-fn error(code: &str) -> Response {
-    let code = match code {
+fn public_code(code: &str) -> &str {
+    match code {
         "member" | "offline" => "missing",
-        "storage" | "unavailable" => "failed",
+        "unavailable" => "failed",
         other => other,
-    };
+    }
+}
+fn error(code: &str) -> Response {
+    let code = public_code(code);
     let status = match code {
         "auth" => Status::UNAUTHORIZED,
         "denied" => Status::FORBIDDEN,
         "limited" => Status::TOO_MANY_REQUESTS,
         "busy" => Status::CONFLICT,
-        "failed" => Status::INTERNAL_SERVER_ERROR,
+        "failed" | "storage" => Status::INTERNAL_SERVER_ERROR,
         _ => Status::BAD_REQUEST,
     };
     (status, Json(json!({"error":code}))).into_response()
@@ -353,12 +449,41 @@ fn error(code: &str) -> Response {
 async fn api(
     State(p): State<Shared>,
     Route(action): Route<String>,
-    headers: HeaderMap,
-    Json(args): Json<Value>,
+    req: Request<Body>,
 ) -> Response {
-    p.web(p.session_key(&headers), &action, args)
-        .await
-        .unwrap_or_else(error)
+    let (parts, body) = req.into_parts();
+    let session = p.session_key(&parts.headers);
+    if header(&parts.headers, h::CONTENT_TYPE).split(';').next() != Some("application/json") {
+        return error("invalid");
+    }
+    // Authenticate large uploads before allocating a body, then recheck the
+    // session in web() in case it expired while the data was arriving.
+    let max = match action.as_str() {
+        "install" | "import" => {
+            match p.auth.try_lock() {
+                Ok(auth) => match auth.state(session) {
+                    "ready" => (),
+                    "change" => return error("denied"),
+                    _ => return error("auth"),
+                },
+                Err(_) => return error("busy"),
+            }
+            if action == "install" {
+                16 * 1024 * 1024
+            } else {
+                86 * 1024 * 1024
+            }
+        }
+        _ => 16384,
+    };
+    let Ok(bytes) = axum::body::to_bytes(body, max).await else {
+        return error("limited");
+    };
+    let Ok(args) = serde_json::from_slice(&bytes) else {
+        return error("invalid");
+    };
+    drop(bytes);
+    p.web(session, &action, args).await.unwrap_or_else(error)
 }
 impl Panel {
     fn session_key<'a>(&self, headers: &'a HeaderMap) -> &'a str {
@@ -435,4 +560,14 @@ impl Panel {
         );
         ([(h::SET_COOKIE, cookie)], Json(json!({"state":state}))).into_response()
     }
+}
+
+pub async fn shutdown_signal() {
+    #[cfg(unix)]
+    if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        tokio::select! { _=term.recv()=>(), _=tokio::signal::ctrl_c()=>() }
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
