@@ -1,0 +1,347 @@
+//! The excavation and all tool changes go through survival intents.
+use super::*;
+use crate::table_pack_tests::{count, panel};
+use serde_json::{Value, json};
+
+const WORLD: &str = "local:save:shaft";
+const DOWN: f32 = -1.56;
+
+fn shaft(bag: Value) -> Play {
+    enter_shaft(Play::new(42, false), bag)
+}
+
+fn enter_shaft(mut p: Play, bag: Value) -> Play {
+    assert!(p.bind_world(WORLD));
+    let Block([x, surface, z]) = p.actor.body.origin().0;
+    let y = surface - 6;
+    // Clear only headroom and two wall niches for the bench. The column
+    // underfoot and the wall used for the shovel test remain natural.
+    for pos in [
+        [x, y, z],
+        [x, y + 1, z],
+        [x + 1, y + 1, z],
+        [x + 1, y - 8, z],
+    ] {
+        let at = Block(pos);
+        p.window
+            .journal
+            .entry(at.into())
+            .or_default()
+            .insert(at, None);
+    }
+    p.actor.body = p.game.actor.body(Block([x, y, z])).unwrap();
+    p.rebuild();
+    p.items.backpack = serde_json::from_value(bag).unwrap();
+    p
+}
+
+fn tick(p: &mut Play, steps: usize) {
+    for _ in 0..steps {
+        p.step(0., 0., 0., false, false, false);
+    }
+}
+
+fn slot(p: &Play, name: &str) -> usize {
+    p.items
+        .backpack
+        .iter()
+        .position(|s| s.as_ref().is_some_and(|s| s.item.name() == name))
+        .unwrap_or_else(|| panic!("missing {name}"))
+}
+
+fn start_dig(p: &mut Play, pitch: f32, index: &str, steps: usize) {
+    for i in 1..=steps {
+        tick(p, 1);
+        let event = p.request_edit(0., pitch, false, index).unwrap();
+        assert_eq!(p.commit_edit(&event), "working", "step {i}");
+    }
+}
+
+fn dig(p: &mut Play, pitch: f32, index: usize, name: &str, steps: usize) {
+    let at = p.pick(0., pitch).unwrap().block;
+    assert_eq!(p.block_name(at.0).unwrap().name(), name);
+    let index = index.to_string();
+    start_dig(p, pitch, &index, steps - 1);
+    tick(p, 1);
+    let event = p.request_edit(0., pitch, false, &index).unwrap();
+    assert_eq!(p.commit_edit(&event), "ok", "{name} step {steps}");
+    assert_eq!(p.commit_edit(&event), "stale");
+    assert!(p.block_name(at.0).is_none());
+}
+
+fn collect(p: &mut Play, name: &str) {
+    tick(p, 29);
+    let drops = &p.sim.drops[&p.instance];
+    assert_eq!(drops.len(), 1);
+    assert_eq!(drops[0].stack.item.name(), name);
+    assert_eq!(drops[0].stack.count.get(), 1);
+    tick(p, 1);
+    assert!(p.sim.drops.is_empty());
+}
+
+fn reopen(p: &mut Play, mut q: Play) -> Play {
+    for key in p.take_regions() {
+        assert!(q.restore_region(&key, &p.region(&key).unwrap()), "{key}");
+    }
+    assert!(q.restore_items(&p.items()));
+    assert!(q.restore_player(&p.player()));
+    assert!(q.bind_world(WORLD));
+    q
+}
+
+fn place(p: &mut Play, name: &str) {
+    tick(p, 1);
+    let event = p
+        .request_edit(0., 0., true, &slot(p, name).to_string())
+        .unwrap();
+    assert_eq!(p.commit_edit(&event), "ok");
+    let at = p.pick(0., 0.).unwrap().block;
+    assert_eq!(p.block_name(at.0).unwrap().name(), name);
+}
+
+fn workbench(p: &mut Play, recipes: &[&str]) {
+    place(p, "crafting_table");
+    let use_table = r#"{"verb":"use","yaw":0,"pitch":0,"slot":0}"#;
+    assert_eq!(p.command(p.epoch(), use_table), "ok");
+    for recipe in recipes {
+        for action in [json!({"recipe":recipe}), json!("craft_all")] {
+            let cmd = json!({"table":{"revision":panel(p)["revision"],"action":action}});
+            assert_eq!(p.command(p.epoch(), &cmd.to_string()), "ok", "{recipe}");
+        }
+    }
+    assert_eq!(p.command(p.epoch(), r#""cancel""#), "ok");
+}
+
+#[test]
+fn five_logs_and_nine_natural_stones_make_a_chest_pick_and_furnace() {
+    let mut p = shaft(json!([{"item":"craftverse:item:oak_log","count":5}]));
+    for recipe in ["oak_planks"; 5]
+        .into_iter()
+        .chain(["crafting_table", "stick"])
+    {
+        let fill = json!({"recipe":format!("craftverse:recipe:{recipe}")});
+        assert!(p.inventory_action(&fill.to_string()));
+        assert!(p.inventory_action(r#""craft""#));
+    }
+    workbench(
+        &mut p,
+        &[
+            "craftverse:recipe:chest",
+            "craftverse:recipe:wooden_pickaxe",
+        ],
+    );
+    dig(&mut p, 0., 8, "crafting_table", 225);
+    collect(&mut p, "crafting_table");
+    let pick = slot(&p, "wooden_pickaxe");
+    assert_eq!(
+        p.items.backpack[pick].as_ref().unwrap().durability,
+        Some(59)
+    );
+    for n in 1..=9 {
+        dig(&mut p, DOWN, pick, "stone", 69);
+        collect(&mut p, "cobblestone");
+        assert_eq!(
+            p.items.backpack[pick].as_ref().unwrap().durability,
+            Some(59 - n)
+        );
+        assert_eq!(count(&p, "craftverse:item:cobblestone"), n);
+    }
+    workbench(&mut p, &["craftverse:recipe:furnace"]);
+    for (name, amount) in [
+        ("oak_planks", 3),
+        ("stick", 2),
+        ("chest", 1),
+        ("wooden_pickaxe", 1),
+        ("furnace", 1),
+        ("cobblestone", 1),
+    ] {
+        assert_eq!(
+            count(&p, &format!("craftverse:item:{name}")),
+            amount,
+            "{name}"
+        );
+    }
+    assert_eq!(p.items.backpack.iter().flatten().count(), 6);
+    assert_eq!(p.items.workshop.life.as_ref().unwrap().xp, 0);
+}
+
+#[test]
+fn wrong_tools_leave_no_loot_and_a_last_use_still_mines_placed_rock() {
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:spade","count":1,"durability":24},
+        {"item":"craftverse:item:stone","count":1},
+        {"item":"craftverse:item:wooden_pickaxe","count":1,"durability":2}
+    ]));
+    dig(&mut p, DOWN, 8, "stone", 450);
+    assert!(p.sim.drops.is_empty());
+    tick(&mut p, 30);
+    dig(&mut p, 0., 0, "stone", 450);
+    assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(23));
+    assert!(p.sim.drops.is_empty());
+    assert_eq!(count(&p, "craftverse:item:stone"), 1);
+    assert_eq!(p.items.backpack.iter().flatten().count(), 3);
+    assert_eq!(p.items.workshop.life.as_ref().unwrap().xp, 0);
+    place(&mut p, "stone");
+    dig(&mut p, 0., 2, "stone", 69);
+    collect(&mut p, "cobblestone");
+    assert_eq!(p.items.backpack[2].as_ref().unwrap().durability, Some(1));
+    place(&mut p, "cobblestone");
+    dig(&mut p, 0., 2, "cobblestone", 90);
+    assert!(p.items.backpack[2].is_none());
+    collect(&mut p, "cobblestone");
+    assert_eq!(count(&p, "craftverse:item:cobblestone"), 1);
+    assert_eq!(p.items.backpack.iter().flatten().count(), 2);
+}
+
+#[test]
+fn picking_up_a_tool_in_the_selected_slot_resets_bare_hand_progress() {
+    let mut p = shaft(json!([{"item":"craftverse:item:wooden_pickaxe","count":1,"durability":59}]));
+    assert!(p.sim.return_drops(
+        &p.instance,
+        p.actor.body.origin().0,
+        p.items.backpack.iter_mut(),
+        p.game.climate.is_some(),
+    ));
+    start_dig(&mut p, DOWN, "0", 29);
+    assert!(p.items.backpack[0].is_none());
+    // Step 30 picks up the tool without changing slots or cancelling the input.
+    dig(&mut p, DOWN, 0, "stone", 69);
+    assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(58));
+    collect(&mut p, "cobblestone");
+    assert_eq!(count(&p, "craftverse:item:cobblestone"), 1);
+}
+
+#[test]
+fn switching_identical_picks_restarts_mining_and_a_full_bag_leaves_one_durable_drop() {
+    let pick = json!({"item":"craftverse:item:wooden_pickaxe","count":1,"durability":59});
+    let mut p = shaft(json!([pick, pick]));
+    let full = serde_json::from_value(json!({"item":"craftverse:item:dirt","count":64})).unwrap();
+    p.items.backpack.resize(p.rules.capacity, Some(full));
+    start_dig(&mut p, DOWN, "0", 68);
+    dig(&mut p, DOWN, 1, "stone", 69);
+    tick(&mut p, 31);
+    assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(59));
+    assert_eq!(p.items.backpack[1].as_ref().unwrap().durability, Some(58));
+    assert_eq!(p.sim.drops[&p.instance].len(), 1);
+    let mut q = reopen(&mut p, Play::new(42, false));
+    tick(&mut q, 1);
+    assert_eq!(q.items.backpack, p.items.backpack);
+    assert_eq!(q.sim.drops[&q.instance].len(), 1);
+    assert!(q.inventory_action(r#"{"drop":["backpack",2]}"#));
+    tick(&mut q, 60);
+    assert_eq!(count(&q, "craftverse:item:cobblestone"), 1);
+    assert!(q.sim.drops.is_empty());
+}
+
+#[test]
+fn addon_can_craft_a_silk_tool_for_the_base_packages_stone() {
+    let pack = craftverse_content::official_package("official");
+    let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
+    let tool = json!({"format":1,
+        "items":[{"id":"bay:item:collector","limit":1,"durability":3}],
+        "recipes":[{"id":"bay:recipe:collector",
+            "pattern":{"any":[{"item":"craftverse:item:stick","count":1}]},
+            "output":{"item":"bay:item:collector","count":1,"durability":3}}],
+        "gathering":{"tools":[{"item":"bay:item:collector","kind":"craftverse:tool_kind:mining",
+            "level":1,"speed":3,"silkTouch":true}]}
+    });
+    let mut selection = json!({
+        "root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[{
+            "manifest":include_str!("../../../../../tests/fixtures/packs/bay/manifest.json"),
+            "digest":"bay-collector","files":{"data/workshop.json":tool.to_string()}
+        },{
+            "manifest":pack.manifest,"digest":pack.digest,"files":files,
+            "game":include_str!("../../../../content/game.json")
+        }]
+    });
+    let open = |s: &Value| Play::open(42, false, &s.to_string());
+    let mut p = enter_shaft(
+        open(&selection).unwrap(),
+        json!([{"item":"craftverse:item:stick","count":1}]),
+    );
+    assert!(p.inventory_action(r#"{"recipe":"bay:recipe:collector"}"#));
+    assert!(p.inventory_action(r#""craft""#));
+    let pick = slot(&p, "collector");
+    let slate = "craftverse:block:deepslate".to_owned().try_into().unwrap();
+    for natural in [true, false] {
+        let rule = p
+            .rules
+            .catalog
+            .harvest(&slate, &p.items.backpack[pick], natural)
+            .unwrap();
+        assert!(rule.drops([0, 0, 0]).map(|s| (s.item, s.count.get())).eq([(
+            "craftverse:item:deepslate".to_owned().try_into().unwrap(),
+            1
+        )]));
+    }
+    dig(&mut p, DOWN, pick, "stone", 45);
+    collect(&mut p, "stone");
+    dig(&mut p, 0., pick, "stone", 45);
+    collect(&mut p, "stone");
+    place(&mut p, "stone");
+    dig(&mut p, 0., pick, "stone", 45);
+    let mut q = reopen(&mut p, open(&selection).unwrap());
+    collect(&mut q, "stone");
+    assert_eq!(count(&q, "craftverse:item:stone"), 2);
+    assert_eq!(count(&q, "craftverse:item:cobblestone"), 0);
+    assert!(q.items.backpack[pick].is_none());
+    // Both packs are selected, but the add-on must declare access to the other kind.
+    selection["packages"][0]["manifest"] = json!(
+        json!({
+            "id":"bay","name":"Bay","type":"mod","format":1,"version":"0.1.0"
+        })
+        .to_string()
+    );
+    assert!(open(&selection).is_none());
+}
+
+#[test]
+fn standalone_tool_speed_does_not_grant_loot_or_silk_access() {
+    let mut selection = ecology::tests::selection();
+    selection["roots"] = json!({"shoal":"*"});
+    selection["packages"].as_array_mut().unwrap().truncate(1);
+    let mut book: Value = serde_json::from_str(
+        selection["packages"][0]["files"]["data/workshop.json"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    let open = |book: &Value| {
+        let mut s = selection.clone();
+        s["packages"][0]["files"]["data/workshop.json"] = json!(book.to_string());
+        Play::open(42, false, &s.to_string())
+    };
+    book["gathering"]["tools"][0]["speed"] = json!(4);
+    book["gathering"]["tools"][0]["silkTouch"] = json!(true);
+    book["gathering"]["tools"][0]["wearOnMismatch"] = json!(false);
+    book["gathering"]["harvest"][0] = json!({
+        "block":"shoal:block:crust","kind":"shoal:tool_kind:mining","level":3,
+        "ticks":7,"tickSteps":2,"unqualifiedTicks":13,
+        "table":"shoal:loot_table:crust","silkTable":"shoal:loot_table:salt_brick"
+    });
+    for (level, steps, bricks) in [(2, 8, 0), (3, 4, 1)] {
+        book["gathering"]["tools"][0]["level"] = json!(level);
+        let mut p = open(&book).unwrap();
+        assert!(p.bind_world(WORLD));
+        dig(&mut p, -1.1, 0, "crust", steps);
+        let q = reopen(&mut p, open(&book).unwrap());
+        assert_eq!(count(&q, "shoal:item:salt_brick"), bricks);
+        assert_eq!(count(&q, "shoal:item:salt"), 0);
+        assert_eq!(q.items.backpack[0].as_ref().unwrap().durability, Some(7));
+        assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, bricks);
+    }
+    for (path, bad) in [
+        ("/tools/0/speed", json!(0)),
+        ("/tools/0/silkTouch", json!(1)),
+        ("/tools/0/wearOnMismatch", json!("yes")),
+        ("/harvest/0/tickSteps", json!(0)),
+        ("/harvest/0/ticks", json!(32768)),
+        ("/harvest/0/unqualifiedTicks", json!(32768)),
+        ("/harvest/0/level", json!(0)),
+        ("/harvest/0/silkTable", json!("shoal:loot_table:missing")),
+    ] {
+        let mut invalid = book.clone();
+        *invalid["gathering"].pointer_mut(path).unwrap() = bad;
+        assert!(open(&invalid).is_none(), "{path}");
+    }
+}

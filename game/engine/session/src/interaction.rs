@@ -28,6 +28,7 @@ struct Mining {
     target: Block,
     revision: u64,
     slot: usize,
+    held: craftverse_engine::inventory::Slot,
     elapsed: u16,
     ticks: u16,
 }
@@ -293,13 +294,19 @@ impl Play {
                 return "denied";
             };
             let elapsed = previous
-                .filter(|m| m.target == target && m.slot == slot && m.revision == revision)
+                .filter(|m| {
+                    m.target == target
+                        && m.slot == slot
+                        && m.held == bag[slot]
+                        && m.revision == revision
+                })
                 .map_or(1, |m| m.elapsed + 1);
             if elapsed < rule.ticks {
                 self.input.mining = Some(Mining {
                     target,
                     revision,
                     slot,
+                    held: bag[slot].clone(),
                     elapsed,
                     ticks: rule.ticks,
                 });
@@ -308,7 +315,9 @@ impl Play {
             if rule.wear > 0 && !wear(&mut bag[slot], rule.wear) {
                 return "denied";
             }
-            if rule.world_drop {
+            // Breaking without a harvest must not create an empty drop queue
+            // or trigger the direct-inventory progression reward.
+            if rule.qualified() && rule.world_drop {
                 let stacks = rule.drops(target.0).collect();
                 let result = self.harvest_into_world(yaw, pitch, target, stacks);
                 if result == "ok" {
@@ -324,7 +333,10 @@ impl Play {
                     return "full";
                 }
             }
-            if natural && let Some(mut state) = self.items.workshop.life.clone() {
+            if rule.qualified()
+                && natural
+                && let Some(mut state) = self.items.workshop.life.clone()
+            {
                 if !state.gain(&self.rules, &mut bag) {
                     return "full";
                 }
@@ -508,7 +520,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         p.step(0., 0., 0., jump, false, false);
     };
     let dig = |p: &mut Play, pitch| {
-        for _ in 0..60 {
+        for _ in 0..900 {
             tick(p, false);
             let event = p.request_edit(0., pitch, false, "0").unwrap();
             match p.commit_edit(&event).as_str() {
@@ -577,7 +589,12 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         }
     }
     dig(&mut p, 0.);
+    // The shovel can clear this deepslate wall, but cannot harvest it.
+    let wall = p.pick(0., -0.98).unwrap().block;
+    assert_eq!(p.block_name(wall.0).unwrap().name(), "deepslate");
     dig(&mut p, -0.98);
+    assert!(p.block_name(wall.0).is_none());
+    assert!(p.sim.drops.is_empty());
     let mut q = Play::new(42, false);
     for key in p.take_regions() {
         assert!(q.restore_region(&key, &p.region(&key).unwrap()))
@@ -587,7 +604,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     assert!(q.bind_world("local:save:burrow"));
     assert_eq!(p.items(), q.items());
     dig(&mut q, 1.4);
-    assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 6);
+    assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 5);
     assert_eq!(
         q.items.backpack[find(&q, "craftverse:item:glowstone")
             .parse::<usize>()
@@ -683,3 +700,6 @@ fn empty_hand_only_digs_in_creative() {
     assert!(survival.bind_world("local:save:survival"));
     assert!(survival.request_edit(0., -0.48, false, "").is_none());
 }
+
+#[cfg(test)]
+mod stone_tests;

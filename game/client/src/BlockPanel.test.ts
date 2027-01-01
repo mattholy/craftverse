@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import { profiles } from 'virtual:cv-games'
 import BlockPanel, { type BlockPanelView } from './BlockPanel.vue'
+import { loadProfile, packageView } from './games'
 import { i18n, selectLocale } from './i18n'
 import type { Recipe } from './ui/host'
 
@@ -29,6 +31,30 @@ function view(kind: BlockPanelView['kind'], slots: number, capacity = 36): Block
 }
 const appearance = { icons: {}, ui: { name: () => 'Shale' } }
 const group = (id: string) => '[data-panel-group="' + id + '"]'
+
+it('shows the localized pickaxe and its durability with or without a sprite', async () => {
+  const ui = packageView(await loadProfile(profiles.default!))
+  const table = view('crafting', 9)
+  const item = 'craftverse:item:wooden_pickaxe'
+  table.output = { item, count: 1, durability: 59 }
+  i18n.global.locale.value = selectLocale(['fr-FR'])
+  const panel = mount(BlockPanel, { props: { ui, view: table, icons: {}, recipes: [] } })
+  try {
+    const result = panel.get(group('output'))
+    expect(result.get('abbr').text()).toBe('木镐')
+    expect(result.get('em').text()).toBe('59')
+    expect(result.get('button').attributes('aria-label')).toBe('合成 木镐 × 1，耐久 59')
+    i18n.global.locale.value = 'en-US'
+    await panel.setProps({ icons: { [item]: 'url(tool.png)' } })
+    expect(result.find('abbr').exists()).toBe(false)
+    expect(result.get('i').attributes('style')).toContain('tool.png')
+    expect(result.get('button').attributes('aria-label')).toBe(
+      'Craft Wooden Pickaxe × 1, durability 59',
+    )
+  } finally {
+    panel.unmount()
+  }
+})
 
 it('keeps storage and hotbar order, displays read-only stacks and focuses the only control', async () => {
   root.dataset.localPack = ''

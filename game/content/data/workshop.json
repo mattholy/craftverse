@@ -114,6 +114,11 @@
       "limit": 64
     },
     {
+      "id": "craftverse:item:wooden_pickaxe",
+      "limit": 1,
+      "durability": 59
+    },
+    {
       "id": "craftverse:item:pick",
       "limit": 1,
       "durability": 64
@@ -10429,26 +10434,21 @@
       "output": { "item": "craftverse:item:warped_planks", "count": 4 }
     },
     {
-      "id": "craftverse:recipe:pick",
+      "id": "craftverse:recipe:wooden_pickaxe",
       "pattern": {
         "fixed": [
-          {
-            "item": "craftverse:item:stone",
-            "count": 2
-          },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
           null,
-          {
-            "tag": "craftverse:tag:wood",
-            "count": 1
-          },
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
           null
         ]
       },
-      "output": {
-        "item": "craftverse:item:pick",
-        "count": 1,
-        "durability": 64
-      }
+      "output": { "item": "craftverse:item:wooden_pickaxe", "count": 1, "durability": 59 }
     },
     {
       "id": "craftverse:recipe:turf",
@@ -10806,17 +10806,27 @@
     }
   ],
   "gathering": {
-    "toolKinds": ["craftverse:tool_kind:mining"],
+    "toolKinds": ["craftverse:tool_kind:mining", "craftverse:tool_kind:shovel"],
     "tools": [
+      {
+        "item": "craftverse:item:wooden_pickaxe",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "speed": 2,
+        "wearOnMismatch": true
+      },
       {
         "item": "craftverse:item:pick",
         "kind": "craftverse:tool_kind:mining",
-        "level": 2
+        "level": 2,
+        "speed": 4,
+        "wearOnMismatch": true
       },
       {
         "item": "craftverse:item:spade",
-        "kind": "craftverse:tool_kind:mining",
-        "level": 1
+        "kind": "craftverse:tool_kind:shovel",
+        "level": 1,
+        "wearOnMismatch": true
       }
     ],
     "tables": [
@@ -10841,6 +10851,14 @@
             }
           }
         ]
+      },
+      {
+        "id": "craftverse:loot_table:cobblestone",
+        "drops": [{ "stack": { "item": "craftverse:item:cobblestone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cobbled_deepslate",
+        "drops": [{ "stack": { "item": "craftverse:item:cobbled_deepslate", "count": 1 } }]
       },
       {
         "id": "craftverse:loot_table:blackstone",
@@ -11503,7 +11521,7 @@
     "harvest": [
       {
         "block": "craftverse:block:grass_block",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:grass_block",
         "level": 0,
@@ -11512,14 +11530,27 @@
       {
         "block": "craftverse:block:stone",
         "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 45,
+        "unqualifiedTicks": 150,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cobblestone",
+        "silkTable": "craftverse:loot_table:stone",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cobblestone",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
         "ticks": 60,
-        "table": "craftverse:loot_table:stone",
-        "level": 0,
-        "natural": "craftverse:loot_table:rock_wild"
+        "unqualifiedTicks": 200,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cobblestone",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:dirt",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:dirt",
         "level": 0,
@@ -11527,7 +11558,7 @@
       },
       {
         "block": "craftverse:block:sand",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:sand",
         "level": 0,
@@ -11535,7 +11566,7 @@
       },
       {
         "block": "craftverse:block:snow_block",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:snow_block",
         "level": 0,
@@ -11950,9 +11981,23 @@
       {
         "block": "craftverse:block:deepslate",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 60,
-        "table": "craftverse:loot_table:deepslate",
-        "level": 1
+        "level": 1,
+        "ticks": 90,
+        "unqualifiedTicks": 300,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cobbled_deepslate",
+        "silkTable": "craftverse:loot_table:deepslate",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cobbled_deepslate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 105,
+        "unqualifiedTicks": 350,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cobbled_deepslate",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:barrel",
@@ -11969,7 +12014,7 @@
       },
       {
         "block": "craftverse:block:gravel",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 60,
         "table": "craftverse:loot_table:stone",
         "level": 0,
@@ -11977,7 +12022,7 @@
       },
       {
         "block": "craftverse:block:clay",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:dirt",
         "level": 0,
@@ -12016,7 +12061,7 @@
       },
       {
         "block": "craftverse:block:podzol",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:dirt",
         "level": 0,
@@ -12024,7 +12069,7 @@
       },
       {
         "block": "craftverse:block:mycelium",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:dirt",
         "level": 0,
@@ -12041,9 +12086,12 @@
       {
         "block": "craftverse:block:blackstone",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 60,
+        "level": 1,
+        "ticks": 45,
+        "unqualifiedTicks": 150,
+        "tickSteps": 3,
         "table": "craftverse:loot_table:blackstone",
-        "level": 2
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:magma_block",
@@ -12054,7 +12102,7 @@
       },
       {
         "block": "craftverse:block:soul_soil",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:soul_soil",
         "level": 0
@@ -12096,7 +12144,7 @@
       },
       {
         "block": "craftverse:block:soul_sand",
-        "kind": "craftverse:tool_kind:mining",
+        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:sand",
         "level": 0,

@@ -11,11 +11,16 @@ pub(super) struct Gathering {
     harvest: Vec<Rule>,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Tool {
     item: StableId,
     kind: StableId,
     level: NonZeroU8,
+    speed: Option<NonZeroU8>,
+    #[serde(default)]
+    wear_on_mismatch: bool,
+    #[serde(default)]
+    silk_touch: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,18 +35,35 @@ struct Yield {
     min: Option<NonZeroU16>,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Rule {
     block: StableId,
-    #[serde(default, rename = "worldDrop")]
+    #[serde(default)]
     world_drop: bool,
     ticks: NonZeroU16,
+    unqualified_ticks: Option<NonZeroU16>,
+    tick_steps: Option<NonZeroU8>,
     kind: Option<StableId>,
     #[serde(default)]
     level: u8,
     wear: Option<NonZeroU16>,
     table: StableId,
     natural: Option<StableId>,
+    silk_table: Option<StableId>,
+}
+
+impl Rule {
+    fn steps(&self) -> u16 {
+        self.tick_steps.map_or(1, |n| u16::from(n.get()))
+    }
+
+    fn valid_timing(&self) -> bool {
+        let max = u16::MAX / self.steps();
+        self.ticks.get() <= max
+            && self
+                .unqualified_ticks
+                .is_none_or(|n| self.level > 0 && n.get() <= max)
+    }
 }
 
 #[derive(Default)]
@@ -56,14 +78,18 @@ pub struct Harvest<'a> {
     pub world_drop: bool,
     pub ticks: u16,
     pub wear: u16,
-    table: &'a Table,
+    table: Option<&'a Table>,
 }
 impl Harvest<'_> {
+    pub fn qualified(&self) -> bool {
+        self.table.is_some()
+    }
+
     pub fn drops(&self, position: [i64; 3]) -> impl Iterator<Item = Stack> {
         let seed = position.into_iter().fold(0u64, |s, v| {
             s.rotate_left(19) ^ (v as u64).wrapping_mul(0x9e3779b97f4a7c15)
         });
-        self.table.drops.iter().map(move |d| {
+        self.table.into_iter().flat_map(|t| &t.drops).map(move |d| {
             let mut stack = d.stack.clone();
             if let Some(min) = d.min {
                 let width = stack.count.get() - min.get() + 1;
@@ -79,28 +105,34 @@ impl Workshop {
     pub fn harvest(&self, id: &StableId, held: &Slot, natural: bool) -> Option<Harvest<'_>> {
         let book = &self.gather;
         let rule = book.rules.get(id)?;
-        let level = held
-            .as_ref()
-            .and_then(|s| book.tools.get(&s.item))
-            .filter(|t| Some(&t.kind) == rule.kind.as_ref())
-            .map_or(0, |t| t.level.get());
-        if level < rule.level {
-            return None;
-        }
-        let table = if natural {
-            rule.natural.as_ref().unwrap_or(&rule.table)
+        let tool = held.as_ref().and_then(|s| book.tools.get(&s.item));
+        let matching = tool.filter(|t| Some(&t.kind) == rule.kind.as_ref());
+        let speed = matching.map_or(1, |t| {
+            t.speed
+                .map_or(1 + u16::from(t.level.get()), |n| u16::from(n.get()))
+        });
+        // A tool can be fast enough to break a block without qualifying for
+        // its loot. No unqualified duration means the block stays protected.
+        let (base, table) = if matching.map_or(0, |t| t.level.get()) < rule.level {
+            (rule.unqualified_ticks?, None)
         } else {
-            &rule.table
+            let id = rule
+                .silk_table
+                .as_ref()
+                .filter(|_| matching.is_some_and(|t| t.silk_touch))
+                .or_else(|| rule.natural.as_ref().filter(|_| natural))
+                .unwrap_or(&rule.table);
+            (rule.ticks, Some(&book.tables[id]))
         };
         Some(Harvest {
             world_drop: rule.world_drop,
-            ticks: rule.ticks.get().div_ceil(1 + u16::from(level)),
-            wear: if level == 0 {
-                0
-            } else {
+            ticks: base.get().div_ceil(speed) * rule.steps(),
+            wear: if matching.is_some() || tool.is_some_and(|t| t.wear_on_mismatch) {
                 rule.wear.map_or(1, NonZeroU16::get)
+            } else {
+                0
             },
-            table: &book.tables[table],
+            table,
         })
     }
 
@@ -160,6 +192,10 @@ impl Workshop {
                         .is_some_and(|b| b.definition.is_some())
                     && table(&r.table)
                     && r.natural.as_ref().is_none_or(table)
+                    && r.silk_table
+                        .as_ref()
+                        .is_none_or(|id| r.kind.is_some() && table(id))
+                    && r.valid_timing()
                     && r.kind
                         .as_ref()
                         .map_or(r.level == 0 && r.wear.is_none(), kind),

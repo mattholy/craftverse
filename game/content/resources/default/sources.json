@@ -1682,6 +1682,7 @@
     "craftverse:item:stick": "item/stick",
     "craftverse:item:resin": "item/honey_bottle",
     "craftverse:item:jar": "item/glass_bottle",
+    "craftverse:item:wooden_pickaxe": "item/wooden_pickaxe",
     "craftverse:item:pick": "item/stone_pickaxe",
     "craftverse:item:bulb": "item/beetroot",
     "craftverse:item:sash": "item/lead",

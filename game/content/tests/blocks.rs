@@ -274,6 +274,107 @@ fn two_vertical_planks_make_four_sticks_in_either_column() {
 }
 
 #[test]
+fn wooden_pick_needs_the_top_row_and_two_centered_sticks() {
+    let (book, _) = craftverse_content::default_workshop();
+    let block = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&block).unwrap();
+    let item = |name| workshop::stack(&format!("craftverse:item:{name}"), 1);
+    let mut grid = [
+        item("spruce_planks"),
+        item("bamboo_planks"),
+        item("warped_planks"),
+        None,
+        item("stick"),
+        None,
+        None,
+        item("stick"),
+        None,
+    ];
+    let recipe = "craftverse:recipe:wooden_pickaxe"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let mut bag = grid.clone();
+    assert!(
+        book.place_recipe(&recipe, &mut [None, None, None, None], &mut bag)
+            .is_none()
+    );
+    assert_eq!(bag, grid);
+    for (i, wrong) in [
+        (1, item("oak_log")),
+        (4, None),
+        (6, item("stick")),
+        (7, None),
+    ] {
+        let mut bad = grid.clone();
+        bad[i] = wrong;
+        assert!(table.preview(&bad).is_none());
+        assert!(!table.craft(&mut bad, &mut [None]));
+    }
+    let mut shifted = grid.clone();
+    shifted.swap(4, 3);
+    shifted.swap(7, 6);
+    assert!(table.preview(&shifted).is_none());
+    let mut slots = std::array::from_fn(|_| None);
+    table.place_recipe(&recipe, &mut slots, &mut bag).unwrap();
+    // The three different planks are interchangeable across the top row.
+    for plank in &grid[..3] {
+        assert!(slots[..3].contains(plank));
+    }
+    assert_eq!(slots[3..], grid[3..]);
+    assert!(bag.iter().all(Option::is_none));
+    assert!(table.craft(&mut grid, &mut bag));
+    let result = bag[0].as_ref().unwrap();
+    assert_eq!(result.item.as_str(), "craftverse:item:wooden_pickaxe");
+    assert_eq!((result.count.get(), result.durability), (1, Some(59)));
+    assert!(grid.iter().all(Option::is_none));
+    assert!(bag[1..].iter().all(Option::is_none));
+}
+
+#[test]
+fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
+    let (book, _) = craftverse_content::default_workshop();
+    let tool = |id| {
+        let mut slot = workshop::stack(id, 1);
+        slot.as_mut().unwrap().durability = book.item(id).unwrap().durability.map(|n| n.get());
+        slot
+    };
+    let wooden = tool("craftverse:item:wooden_pickaxe");
+    let pick = tool("craftverse:item:pick");
+    let shovel = tool("craftverse:item:spade");
+    for (block, drop, hand_steps, wood_steps, pick_steps) in [
+        ("stone", "cobblestone", 450, 69, 36),
+        ("cobblestone", "cobblestone", 600, 90, 45),
+        ("blackstone", "blackstone", 450, 69, 36),
+        ("deepslate", "cobbled_deepslate", 900, 135, 69),
+        ("cobbled_deepslate", "cobbled_deepslate", 1050, 159, 81),
+    ] {
+        let id = format!("craftverse:block:{block}").try_into().unwrap();
+        let expected = workshop::stack(&format!("craftverse:item:{drop}"), 1);
+        for natural in [false, true] {
+            for (held, ticks) in [(&wooden, wood_steps), (&pick, pick_steps)] {
+                let rule = book.harvest(&id, held, natural).unwrap();
+                assert!(rule.world_drop && rule.qualified(), "{block}");
+                assert_eq!((rule.ticks, rule.wear), (ticks, 1), "{block}");
+                assert!(
+                    rule.drops([1, 2, 3]).eq(expected.iter().cloned()),
+                    "{block}"
+                );
+            }
+            for (held, wear) in [(&None, 0), (&shovel, 1)] {
+                let rule = book.harvest(&id, held, natural).unwrap();
+                assert_eq!((rule.ticks, rule.wear), (hand_steps, wear), "{block}");
+                assert!(!rule.qualified());
+                assert!(rule.drops([1, 2, 3]).next().is_none());
+            }
+        }
+    }
+}
+
+#[test]
 fn chest_and_furnace_require_eight_matching_materials_around_an_empty_center() {
     let (book, _) = craftverse_content::default_workshop();
     let block = "craftverse:block:crafting_table"

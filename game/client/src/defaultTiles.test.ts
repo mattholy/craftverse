@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { preparePack, previewPack, readPack } from '../default-tiles'
+import sources from '../../content/resources/default/sources.json'
 
 describe('local base resource pack', () => {
   it('resolves block, sprite and GUI IDs without changing source bytes', () => {
@@ -16,13 +17,14 @@ describe('local base resource pack', () => {
     try {
       expect(readPack(root)).toBeUndefined()
       const blocks = { 'craftverse:block:loam': ['wall', 'moss', 'soil'] }
-      const items = { 'craftverse:item:tool': 'item/pickaxe' }
+      const pickaxe = 'craftverse:item:wooden_pickaxe'
+      const items = { [pickaxe]: sources.items[pickaxe] }
       const gui = { button: 'widget/button' }
       put('default/pack.mcmeta', { pack: { description: 'test' } })
       put('default/sources.json', { blocks, items, gui })
       put('../data/blocks/loam.json', {})
       const catalog = [
-        { id: 'craftverse:item:tool' },
+        { id: pickaxe },
         { id: 'craftverse:item:grass', places: { id: 'craftverse:block:loam' } },
       ]
       put('../data/workshop.json', { items: catalog })
@@ -31,7 +33,7 @@ describe('local base resource pack', () => {
         'block/wall',
         'block/moss',
         'block/soil',
-        'item/pickaxe',
+        'item/wooden_pickaxe',
         'gui/sprites/widget/button',
       ]
       const images = paths.map((name, i) => {
@@ -50,11 +52,11 @@ describe('local base resource pack', () => {
       )
       expect(pack.items).toEqual({
         'craftverse:item:grass': 'craftverse:block/loam',
-        'craftverse:item:tool': images[3],
+        [pickaxe]: images[3],
       })
       expect(pack.gui.button).toBe(images[4])
       // A new item may be the only change to an already edited local pack.
-      const custom = 'default/assets/craftverse/textures/item/tool.png'
+      const custom = 'default/assets/craftverse/textures/item/wooden_pickaxe.png'
       put(custom, Buffer.from(images[0]!, 'base64'))
       put('../data/workshop.json', {
         items: [...catalog, { id: 'craftverse:item:rod' }],
@@ -67,7 +69,7 @@ describe('local base resource pack', () => {
       put(source + 'item/rod.png', Buffer.from(images[1]!, 'base64'))
       const expected = {
         ...pack.items,
-        'craftverse:item:tool': images[0],
+        [pickaxe]: images[0],
         'craftverse:item:rod': images[1],
       }
       expect(previewPack(root)!.items).toEqual(expected)

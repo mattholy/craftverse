@@ -4,16 +4,36 @@
 
 ## 采集
 
-以下数组放在 gathering 对象内。工具类别的 ID 类型为 `tool_kind`，掉落表使用 `loot_table`。采集目标使用 `block`，工具和掉落物使用 `item`。例如 `craftverse:block:stone` 的掉落表 `craftverse:loot_table:stone` 可产出 `craftverse:item:stone`。
+以下数组放在 gathering 对象内。工具类别的 ID 类型为 `tool_kind`，掉落表使用 `loot_table`。采集目标使用 `block`，工具和掉落物使用 `item`。
 
-- toolKinds 声明稳定 ID，tools 每项给本包耐久物品 item 指定 kind 和 level（1–255）。其他包可以制作同类工具。
+- toolKinds 声明稳定 ID，tools 每项给本包耐久物品 item 指定 kind 和 level（1–255）。其他包可以制作同类工具。可选 speed（1–255）指定匹配类别的挖掘倍率，缺省为等级加一。可选布尔值 wearOnMismatch 让工具在成功破坏其他类别的方块时也磨损。可选布尔值 silkTouch 让符合采收资格的工具选用方块声明的精准采集表。两项缺省均为 false。这是物品定义上的固定能力，玩家还不能给任意物品附魔。
 - tables 每项含 id 和 1–16 条 drops。每条提供合法 stack，可选 min 为 1 到 stack.count，宿主按坐标确定闭区间内的数量。每条都结算。固定产量省略 min。
-- harvest 每项指定本包 block、ticks（硬度，以空手步数计，1–65535）、table。可选 kind 指定匹配的工具类别。level 缺省 0 允许徒手，正值要求匹配且等级足够。匹配工具耗时为 ticks 除以等级加一，向上取整，消耗 wear 点耐久（缺省 1）。无规则不可采集。可选 natural 指向另一张表，只对未编辑的原生方块生效，避免放回刷取副产物。
+- harvest 每项指定本包 block、基础耗时 ticks（1–65535）和 table。可选 kind 指定工具类别。level 缺省 0 允许徒手采收，正值要求匹配且等级足够。无规则或资格不符时默认拒绝破坏。正等级规则可加 unqualifiedTicks（1–65535），允许未达标者按此基础耗时破坏，但不结算掉落和成长。成功破坏时匹配工具消耗 wear 点耐久（缺省 1），启用 wearOnMismatch 的非匹配工具同样磨损。
+- 耗时先按采收资格选取基础耗时，再除以匹配工具的倍率并向上取整，最后乘以 tickSteps（每刻的模拟步数，1–255，缺省 1）。不匹配时倍率为 1。任一基础耗时乘以 tickSteps 超过 65535 时拒绝加载。
+- 可选 natural 表只在未编辑的原生方块上生效。可选 silkTable 优先于 natural 和 table，要求声明 kind，且必须同时满足匹配类别、等级达标和工具有 silkTouch。所有表都须已注册并可见。未声明 silkTable 时沿用原表。宿主从当前持有物和世界确定分支，玩家请求不能指定资格或掉落表。
 - harvest 可选布尔值 `worldDrop`。缺省为 false，产物直接存入背包，空间不足时拒绝整笔交易。true 时只结算掉落表和工具磨损，跳过直接入包的成长奖励。产物在被挖单元生成，归当前世界和维度。单维度最多 256 堆，容纳不了整批时返回 `full`，保留方块和工具。无需声明 climate。
 - 世界掉落物随模拟记录保存。加载状态下经过 30 个模拟步后，具有物品权限的存活玩家靠近就能拾取，按堆叠上限填入背包，余量留在原处。满包不阻止挖掘。未加载时暂停，累计 18000 步后消失。玩家主动丢弃的个人物品仍沿用背包内的附近拾取操作。
 - 创造仍用物品 ID 即时编辑。生存 request_edit 传背包前九格的零基十进制格号。宿主把持有栈和格号绑定到一次请求。每步至多推进一次，返回 working 或 ok。换目标、换格、停挖、暂停或背包交易中断进度。放置只消耗实际持有的可放置物品，碰撞失败不扣料。数据包不能调用宿主命令。
 
+例如下列规则配合 speed 为 2 的合格工具，破坏需要 69 步，空手需要 450 步且没有掉落。示例假设类别和两张表已在同一包注册。
+
+```json
+{
+  "block": "shore:block:rock",
+  "kind": "shore:tool_kind:chisel",
+  "level": 1,
+  "ticks": 45,
+  "unqualifiedTicks": 150,
+  "tickSteps": 3,
+  "table": "shore:loot_table:chips",
+  "silkTable": "shore:loot_table:rock",
+  "worldDrop": true
+}
+```
+
 在已有采集规则中添加 `"worldDrop": true` 即可改用世界掉落。运行 `cargo test --locked -p craftverse-session --lib wood_pack_tests` 对照主仓库 `game/engine/session/src/wood_pack_tests.rs` 中的两种纯数据样例。测试在内存中给 bay 附加包的原砖和 shoal 独立根包的盐壳设置徒手采收，分别验证多堆产物和无气候模拟。采后 10 步保存，重开后第 20 步拾取，再按包内配方制砖、放置并重开。
+
+运行 `cargo test --locked -p craftverse-session --lib interaction::stone_tests` 验证主仓库的采石用例。bay 在内存中声明一把可合成的精准采集工具，采集天然和放回的石头并重开存档。独立根包 shoal 的变体验证同倍率工具在等级不足时只破坏盐壳，达标后才获得精准采集产物。两种组合都通过受信包加载入口执行。这个接口尚未向玩家安装的外部数据包开放。
 
 独立根包 shoal（主仓库 `tests/fixtures/packs/shoal/data/workshop.json`） 原例复制自 salt-coast，种子 42 选生存。空格无法开采盐壳，等级 2 的潮凿连续 4 步采得 3 份盐晶，耐久从 8 降至 7，放入同一合成格得到砖和包纸。脚本 scripts/session.mjs 对照原生和 WASM，并故意删除掉落引用验证拒绝。
 

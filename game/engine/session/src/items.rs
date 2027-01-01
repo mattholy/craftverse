@@ -1016,16 +1016,18 @@ mod tests {
         })
     }
     #[test]
-    fn fixed_shape_accepts_both_tag_members_and_rejects_wrong_layout_or_shortage() {
+    fn fixed_shape_consumes_one_per_slot_and_rejects_the_old_pocket_pick() {
         let (book, _) = craftverse_content::default_workshop();
-        for wood in ["spruce_planks", "spruce_log"] {
-            let mut grid = [stack("stone", 3), None, stack(wood, 1), None];
+        for wood in ["spruce_planks", "bamboo_planks"] {
+            let mut grid = [stack("oak_planks", 3), None, stack(wood, 1), None];
             let mut bag = [None];
             assert!(book.craft(&mut grid, &mut bag));
-            assert_eq!(bag[0].as_ref().unwrap().durability, Some(64));
-            assert_eq!(grid, [stack("stone", 1), None, None, None]);
+            assert_eq!(bag[0], stack("stick", 4));
+            assert_eq!(grid, [stack("oak_planks", 2), None, None, None]);
         }
         for mut grid in [
+            [stack("stone", 2), None, stack("spruce_log", 1), None],
+            [stack("stone", 2), None, stack("spruce_planks", 1), None],
             [stack("stone", 2), stack("spruce_log", 1), None, None],
             [stack("stone", 2), None, stack("oak_leaves", 1), None],
             [stack("stone", 1), None, stack("spruce_log", 1), None],
