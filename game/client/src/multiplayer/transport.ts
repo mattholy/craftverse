@@ -143,7 +143,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
         continue
       }
       if (players?.receipt) {
-        presence.game.result(players.receipt)
+        presence.game.result(players.receipt, players.last)
         continue
       }
       if (

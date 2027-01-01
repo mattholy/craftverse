@@ -523,6 +523,48 @@ mod care_tests {
         }
     }
     #[test]
+    fn combat_departure_retires_aim_and_movement_without_undoing_damage() {
+        let mut p = other();
+        arrange(&mut p);
+        let key = "player/peer";
+        let power = p.game.combat.as_ref().unwrap().melee;
+        p.sim.cycles.get_mut(&p.instance).unwrap().mobs[0].hp = power + 1;
+        assert!(p.admit("test", key, "1", "", true));
+        let pose = p.pose_for(key, "1", f32::NAN).unwrap();
+        let drive =
+            r#"{"seq":1,"tick":0,"yaw":0,"pitch":-0.48,"forward":1,"right":0,"jump":false}"#;
+        assert!(p.drive(key, "1", drive));
+        let scope = p.instance();
+        let strike = |n, tick| {
+            serde_json::json!({"scope":scope,"n":n,"tick":tick,"action":"strike"}).to_string()
+        };
+        assert_eq!(p.order(key, "1", &strike(1, 0)), "ok");
+        let until = p.sim.cycles[&p.instance].swing;
+        assert!(until > p.sim.cycles[&p.instance].tick);
+        p.depart(key, "1");
+        assert!(p.visitors().is_empty());
+        assert_eq!(p.last_order(key, "1"), None);
+        assert!(!p.drive(key, "1", drive));
+        assert_eq!(p.order(key, "1", &strike(2, 0)), "denied");
+        p.party_tick(true);
+        assert!(p.admit("test", key, "2", "", true));
+        assert_eq!(p.last_order(key, "2"), Some(1));
+        assert_eq!(p.order(key, "2", &strike(1, 0)), "ok");
+        assert_eq!(p.order(key, "2", &strike(2, 0)), "rejected");
+        let now = p.pose_for(key, "2", f32::NAN).unwrap();
+        let parse = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
+        assert_eq!(parse(&pose)["eye"], parse(&now)["eye"]);
+        assert_eq!(parse(&now)["ack"], 0);
+        assert_eq!(p.sim.cycles[&p.instance].swing, until);
+        assert_eq!(p.sim.cycles[&p.instance].mobs[0].hp, 1);
+        assert_eq!(p.order(key, "2", &strike(3, 1)), "busy");
+        p.clock += 1;
+        p.pose_for(key, "2", f32::NAN).unwrap();
+        assert_eq!(p.order(key, "2", &strike(3, 2)), "rejected");
+        assert_eq!(p.sim.cycles[&p.instance].mobs[0].hp, 1);
+        assert_eq!(p.last_order(key, "2"), Some(3));
+    }
+    #[test]
     fn owner_stock_wait_and_cost() {
         let mut p = other();
         arrange(&mut p);

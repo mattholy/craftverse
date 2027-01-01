@@ -487,14 +487,14 @@ impl Participant {
                     }
                     continue
                  }
-                 let receipt={
+                 let (receipt,last)={
                     let mut play=self.players.play.lock().ok()?;
                     if play.active_session(&self.key).as_deref()!=Some(id.as_str()) {return None;}
                     let result=play.order(&self.key,&id,text);
                     self.players.save(&mut play)?;
-                    result
+                    (result,play.last_order(&self.key,&id)?)
                  };
-                 let reply=serde_json::json!({"receipt":receipt}).to_string();
+                 let reply=serde_json::json!({"receipt":receipt,"last":last}).to_string();
                  timeout(Duration::from_secs(2),async{
                     self.tx.write_all(&(reply.len() as u16).to_be_bytes()).await?;
                     self.tx.write_all(reply.as_bytes()).await

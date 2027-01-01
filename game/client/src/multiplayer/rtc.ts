@@ -198,7 +198,7 @@ export async function joinRoom(code: string, signal: AbortSignal, guest: Presenc
       const data = await pipe.read()
       check(data)
       if (data.chat) guest.game.chat.receive(data.chat)
-      if (data.receipt) guest.game.result(data.receipt)
+      if (data.receipt) guest.game.result(data.receipt, data.last)
       if (data.roster && Object.hasOwn(data.roster, info.self)) {
         pipe.admitted()
         guest.update(data.roster, info.self, info.world, path)
@@ -362,7 +362,7 @@ export function serve(
         }
         const receipt = host.play.order('player/' + key, id, JSON.stringify(data))
         host.dirty()
-        pipe.send({ receipt })
+        pipe.send({ receipt, last: host.play.last_order('player/' + key, id) })
       }
     } finally {
       if (peers.get(key)?.pipe === pipe) peers.delete(key)

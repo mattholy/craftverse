@@ -200,11 +200,20 @@ impl Play {
             .map(|p| p.session.clone())
             .filter(|s| !s.is_empty())
     }
+    /// Return the committed serial alongside the reliable reply. A stale target
+    /// consumes its serial, whereas an expired envelope or a busy tick does not.
+    pub fn last_order(&self, key: &str, session: &str) -> Option<u32> {
+        self.current(key, session)
+            .then(|| self.party[key].receipts.last)
+    }
     pub fn depart(&mut self, key: &str, session: &str) {
         if let Some(m) = self.party.get_mut(key)
             && m.session == session
         {
             m.session.clear();
+            m.drive = Drive::default();
+            m.history.clear();
+            m.baseline = Baseline::default();
             m.input.cancel()
         }
     }

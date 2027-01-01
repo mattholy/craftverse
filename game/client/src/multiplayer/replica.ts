@@ -31,10 +31,11 @@ export class Replica {
   creative = false
   pending = shallowRef(false)
   private submitted = 0
-  result(code: string) {
+  result(code: string, last?: number) {
     this.receipt.value = code
     // The reliable receipt can arrive before the datagram carrying the new serial.
-    this.pending.value = code === 'ok' && (this.pose.value?.last ?? 0) < this.submitted
+    const consumed = last === undefined ? code === 'ok' : last === this.submitted
+    this.pending.value = consumed && (this.pose.value?.last ?? 0) < this.submitted
   }
   order(action: unknown) {
     const p = this.pose.value
@@ -211,12 +212,15 @@ export class Replica {
     const p = this.pose.value
     if (!p) return
     const down = (key: string) => Number(keys.has(key))
-    this.sent.set(this.seq + 1, now)
-    this.sent.delete(this.seq - 64)
+    // Stay inside the authority's acceptance window even during prolonged
+    // one-way loss. Retransmit only the latest input until an ack arrives.
+    this.seq = Math.min(this.seq + 1, (p.ack ?? 0) + 256)
+    this.sent.set(this.seq, now)
+    this.sent.delete(this.seq - 65)
     this.drive?.(
       JSON.stringify({
         tick: p.tick,
-        seq: ++this.seq,
+        seq: this.seq,
         yaw: this.yaw,
         pitch: this.pitch,
         right: down('KeyD') - down('KeyA'),
