@@ -9,6 +9,13 @@ test.use({
   },
 })
 test.beforeEach(async ({ page }) => {
+  if (process.env.CV_OFFLINE === '1') {
+    await page.goto('./')
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+    await page.context().setOffline(true)
+  }
   await simulateLock(page)
   await page.setViewportSize({ width: 1440, height: 940 })
 })
@@ -351,3 +358,31 @@ test('local action grants reject conflicts, rebind mouse, keyboard and pad and r
   await expect(key).toHaveCount(0)
   await expect(page.getByLabel('潮湾背包 · 键鼠')).toHaveValue('')
 })
+
+for (const profile of ['dune', 'duneReverse', 'mist', 'mistReverse']) {
+  test('offline extension edit and reopen · ' + profile, async ({ page }) => {
+    test.skip(process.env.CV_OFFLINE !== '1', 'Offline package suite')
+    await page.goto('./?profile=' + profile)
+    await openWorldList(page)
+    await page.getByText('新建世界').click()
+    await page.getByLabel('世界名称').fill(profile)
+    await page.getByLabel('种子').fill('42')
+    if (profile.startsWith('mist')) await page.getByLabel('模式').selectOption('survival')
+    await page.getByText('创建', { exact: true }).click()
+    await waitForWorld(page)
+    const canvas = page.locator('canvas')
+    await canvas.click()
+    await page.mouse.down()
+    await expect(canvas).toHaveAttribute('data-edits', /^[1-9]/)
+    await page.mouse.up()
+    const target = await canvas.getAttribute('data-target')
+    await page.keyboard.press('Escape')
+    await leave(page)
+    const world = await saved(page, profile)
+    expect(world.lock.packages.map((p) => p.id).sort()).toEqual(
+      profile.startsWith('mist') ? ['craftverse', 'mist'] : ['dune', 'shoal'],
+    )
+    await enter(page, profile)
+    await expect(canvas).toHaveAttribute('data-target', target)
+  })
+}
