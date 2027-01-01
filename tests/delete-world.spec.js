@@ -8,10 +8,9 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
 })
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-async function create(page, name, external = false) {
+async function create(page, name) {
   await button(page, '新建世界').click()
   await page.getByLabel('世界名称').fill(name)
-  if (external) await page.getByLabel('存储位置').selectOption({ label: '选择文件夹' })
   await button(page, '创建').click()
   await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
 }
@@ -120,7 +119,25 @@ test('disconnecting a read-only folder preserves its files and allows reattachme
   })
   await page.goto('./')
   await openWorldList(page)
-  await create(page, 'Outside', true)
+  await page.evaluate(async () => {
+    const dir = await globalThis.showDirectoryPicker()
+    const id = crypto.randomUUID()
+    const file = await dir.getFileHandle('craftverse-' + id + '.json', { create: true })
+    const writer = await file.createWritable()
+    await writer.write(
+      JSON.stringify({
+        version: 1,
+        id,
+        name: 'Outside',
+        seed: '42',
+        mode: 'creative',
+        night: false,
+      }),
+    )
+    await writer.close()
+  })
+  await button(page, '连接目录').click()
+  await selectWorld(page, 'Outside')
   await expect(button(page, '删除世界')).toHaveCount(0)
   await button(page, '断开连接').click()
   await button(page, '确认断开').click()

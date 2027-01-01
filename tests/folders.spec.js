@@ -17,10 +17,7 @@ test('no picker leaves site storage available', async ({ page }) => {
     globalThis.showDirectoryPicker = undefined
   })
   await choose(page)
-  await expect(page.locator('option').filter({ hasText: '选择文件夹' })).toHaveJSProperty(
-    'disabled',
-    true,
-  )
+  await expect(page.getByLabel('存储位置')).toHaveCount(0)
   await button(page, '创建').click()
   await expect(page.locator('li')).toContainText('Hill')
 })
@@ -30,10 +27,10 @@ test('cancelling a picker leaves no empty world', async ({ page }) => {
       throw new DOMException('', 'AbortError')
     }
   })
-  await choose(page)
-  await page.locator('select').last().selectOption({ label: '选择文件夹' })
-  await button(page, '创建').click()
-  await expect(button(page, '创建')).toBeEnabled()
+  await page.goto('./')
+  await openWorldList(page)
+  await button(page, '连接目录').click()
+  await expect(button(page, '连接目录')).toBeEnabled()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.reload()
   await openWorldList(page)
@@ -54,8 +51,11 @@ async function picker(page) {
 test('persisted handles require a matching manifest after permission loss', async ({ page }) => {
   await picker(page)
   await choose(page)
-  await page.locator('select').last().selectOption({ label: '选择文件夹' })
+  await expect(page.getByLabel('存储位置')).toHaveCount(0)
   await button(page, '创建').click()
+  await selectWorld(page)
+  await button(page, '管理').click()
+  await button(page, '复制并切换到文件夹').click()
   await expect(page.locator('li')).toContainText('Hill')
   await page.addInitScript(() => (globalThis.denied = true))
   await page.reload()

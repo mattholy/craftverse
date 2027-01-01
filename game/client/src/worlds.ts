@@ -119,6 +119,7 @@ export async function listWorlds() {
 }
 
 export async function create(world: World) {
+  if (world.folder) throw new Error('cv:worldWrite')
   return navigator.locks.request(catalogLock, async () => {
     // The list was reconciled on entry. Read it again inside the lock to include
     // any worlds created in another tab while the form was open.

@@ -89,7 +89,7 @@ const pending = shallowRef<World>()
 watchEffect(() => {
   const world = pending.value
   if (!world) return
-  if (world.folder || gpu.value === 'missing') void close(world.id)
+  if (gpu.value === 'missing') void close(world.id)
   else if (props.ready && gpu.value === 'available') enter(world)
   else return
   pending.value = undefined
