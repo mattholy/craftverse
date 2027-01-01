@@ -263,6 +263,7 @@ struct Drive {
     crawl: bool,
     #[serde(default)]
     sprint: bool,
+    mining: Option<bool>,
 }
 impl Play {
     pub(super) fn visitors(&self) -> Vec<[f32; 4]> {
@@ -309,12 +310,18 @@ impl Play {
         {
             return false;
         }
-        let check_aim = m.input.panel.is_some() && (m.yaw != d.yaw || m.pitch != d.pitch);
+        if d.mining == Some(false) {
+            m.input.stop_mining();
+        }
+        let check_aim = m.input.uses_aim() && (m.yaw != d.yaw || m.pitch != d.pitch);
         m.yaw = d.yaw;
         m.pitch = d.pitch;
         m.drive = d;
         if check_aim {
-            self.member(key, |p, m| p.follow_panel_aim(m.yaw, m.pitch));
+            self.member(key, |p, m| {
+                p.follow_panel_aim(m.yaw, m.pitch);
+                p.check_mining(m.yaw, m.pitch);
+            });
         }
         true
     }
@@ -338,12 +345,24 @@ impl Play {
                 p.stream();
                 let d = &m.drive;
                 let held = d.seq > 0 && p.clock.saturating_sub(d.tick) <= 6;
+                // A release cancels immediately in drive(). A subsequent
+                // reliable edit can restart before its first held datagram.
+                // Older peers without the held bit must renew every tick.
+                let mining = if d.mining == Some(true) {
+                    held
+                } else {
+                    m.spent == Some(p.clock - 1)
+                };
+                if !mining {
+                    p.input.stop_mining();
+                }
                 p.remote = true;
                 for _ in 0..3 {
                     if sim {
                         changed |= p.advance_simulation()
                     }
                     let scale = if held { 100. } else { 0. };
+                    p.input.continue_mining();
                     changed |= p.step_input(
                         m.yaw,
                         f32::from(d.right) * scale,
@@ -354,6 +373,7 @@ impl Play {
                             0
                         },
                     );
+                    p.check_mining(m.yaw, m.pitch);
                 }
                 p.remote = false;
             });
@@ -393,6 +413,7 @@ impl Play {
             "eye":eye,
             "yaw":m.yaw,
             "pitch":m.pitch,
+            "mining":p.input.percent(),
             "scope":p.instance,
             "target":p.target(m.yaw,m.pitch),
             "peers":peers,
@@ -823,6 +844,9 @@ impl Play {
             } else {
                 "denied".into()
             };
+            if result != "working" {
+                p.input.stop_mining();
+            }
             p.receipts = Receipts {
                 last: order.n,
                 request,
@@ -1252,3 +1276,6 @@ fn remote_game_orders_cannot_drive_a_local_workbench() {
 
 #[cfg(test)]
 mod table_tests;
+
+#[cfg(test)]
+mod mining_tests;

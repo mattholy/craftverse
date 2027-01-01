@@ -17,6 +17,7 @@ export type Pose = {
   target: number[]
   peers: number[][]
   build: boolean
+  mining?: number
 }
 // Session-local only. Positions supplied by peers are never used as movement requests.
 export class Replica {
@@ -44,8 +45,28 @@ export class Replica {
   private closeQueued = false
   pending = shallowRef(false)
   private submitted = 0
+  readonly digging = shallowRef<{ target: number[]; slot: number }>()
+  private lastDigTick = -1
+  startDig() {
+    const p = this.pose.value
+    if (
+      !p?.build ||
+      this.creative.value ||
+      this.checksum.value === undefined ||
+      this.pending.value ||
+      this.panel.value ||
+      this.digging.value ||
+      p.target.length !== 6
+    )
+      return
+    this.digging.value = { target: p.target, slot: this.selected.value }
+  }
+  stopDig() {
+    this.digging.value = undefined
+  }
   result(code: string, last?: number) {
     if (!this.pending.value) return
+    if (code !== 'working' && code !== 'busy') this.stopDig()
     this.receipt.value = code
     // Busy or malformed orders leave the serial reusable.
     this.settle(last === undefined ? code === 'ok' : last === this.submitted)
@@ -269,6 +290,7 @@ export class Replica {
       !Array.isArray(p.peers) ||
       !Array.isArray(p.target) ||
       (p.target.length !== 0 && (p.target.length !== 6 || !p.target.every(Number.isFinite))) ||
+      (p.mining !== undefined && (!Number.isInteger(p.mining) || p.mining < 0 || p.mining > 100)) ||
       (p.build !== undefined && typeof p.build !== 'boolean') ||
       (p.last !== undefined &&
         (!Number.isSafeInteger(p.last) || p.last < (this.pose.value?.last ?? 0))) ||
@@ -280,7 +302,10 @@ export class Replica {
       this.yaw = p.yaw
       this.pitch = p.pitch
     }
+    const held = this.digging.value
+    if (held && held.target.some((v, i) => p.target[i] !== v)) this.stopDig()
     if (this.scope !== p.scope || p.build !== this.pose.value?.build) {
+      this.stopDig()
       this.panelSince = this.pose.value ? p.tick : 0
       this.panel.value = undefined
       this.palette.value = []
@@ -320,10 +345,19 @@ export class Replica {
     this.seq = Math.min(this.seq + 1, (p.ack ?? 0) + 256)
     this.sent.set(this.seq, now)
     this.sent.delete(this.seq - 65)
+    if (
+      this.digging.value &&
+      (this.panel.value ||
+        this.creative.value ||
+        this.checksum.value === undefined ||
+        this.digging.value.slot !== this.selected.value)
+    )
+      this.stopDig()
     this.drive?.(
       JSON.stringify({
         tick: p.tick,
         seq: this.seq,
+        mining: !this.creative.value && p.build ? !!this.digging.value : undefined,
         yaw: this.yaw,
         pitch: this.pitch,
         right: down(settings.right) - down(settings.left),
@@ -334,5 +368,11 @@ export class Replica {
         crawl: held(keys, settings.crawl),
       }),
     )
+    // Heartbeats only keep progress live. A reliable, acknowledged edit
+    // is still required to break a block and receive the drop exactly once.
+    if (this.digging.value && !this.pending.value && this.lastDigTick !== p.tick) {
+      this.lastDigTick = p.tick
+      this.edit(false)
+    }
   }
 }

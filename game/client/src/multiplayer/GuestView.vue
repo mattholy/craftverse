@@ -10,7 +10,7 @@ import { view } from './view'
 import { t } from '../i18n'
 import type { Replica } from './replica'
 const { game } = defineProps<{ game: Replica }>()
-const { pose, panel, pending, selected, creative, palette, placed } = game
+const { pose, panel, pending, selected, creative, palette, placed, digging } = game
 const icons = shallowRef<Record<string, string>>({})
 const ui = { name: (id: string) => game.name?.(id) ?? t('bag.unknown', { id }) }
 const chosen = shallowRef<Recipe>()
@@ -72,11 +72,19 @@ const movement = [
 ]
 const keys = new Set<string>()
 const paused = ref(false)
+function holdDig(e: PointerEvent) {
+  if (creative.value || !e.isPrimary || e.button !== 0) return
+  const button = e.currentTarget as HTMLButtonElement
+  button.setPointerCapture(e.pointerId)
+  game.startDig()
+}
 function pause() {
+  game.stopDig()
   keys.clear()
   paused.value = true
 }
 function loseFocus() {
+  game.stopDig()
   if (screen.value && screen.value === document.activeElement) pause()
 }
 function visibility() {
@@ -137,6 +145,7 @@ onMounted(() => {
   timer = window.setInterval(() => game.move(keys, performance.now(), settings), 50)
 })
 onUnmounted(() => {
+  game.stopDig()
   window.removeEventListener('blur', loseFocus)
   document.removeEventListener('visibilitychange', visibility)
   clearInterval(timer)
@@ -154,6 +163,7 @@ onUnmounted(() => {
     :data-scope="pose.scope"
     :data-eye="pose.eye.join(',')"
     :data-tick="pose.tick"
+    :data-mining="pose.mining ?? 0"
     :data-target="pose.target.join(',')"
     :data-pending="pending"
   >
@@ -192,8 +202,21 @@ onUnmounted(() => {
       <button type="button" :disabled="pending" @click="game.order('strike')">
         {{ t('online.strike') }}
       </button>
-      <button type="button" :disabled="pending || !target" @click="game.edit(false)">
-        {{ t('online.dig') }}
+      <button
+        type="button"
+        data-dig
+        :disabled="(pending && !digging) || !target"
+        :aria-pressed="creative ? undefined : !!digging"
+        @pointerdown="holdDig"
+        @lostpointercapture="game.stopDig()"
+        @pointerup="game.stopDig()"
+        @pointercancel="game.stopDig()"
+        @blur="game.stopDig()"
+        @keydown.space.enter="!$event.repeat && game.startDig()"
+        @keyup.space.enter="game.stopDig()"
+        @click="creative && game.edit(false)"
+      >
+        {{ creative ? t('online.dig') : t('online.holdDig') }}
       </button>
       <button type="button" :disabled="pending || !target" @click="game.edit(true)">
         {{ t('online.place') }}
@@ -238,9 +261,13 @@ onUnmounted(() => {
     >
       <option v-for="item in palette" :key="item" :value="item">{{ ui.name(item) }}</option>
     </select>
-    <small class="receipt" :data-result="game.receipt.value" v-if="game.receipt.value">{{
-      t(game.receipt.value === 'ok' ? 'online.changed' : 'online.rejected')
-    }}</small>
+    <small v-if="digging">{{ t('survival.mining', { percent: pose.mining ?? 0 }) }}</small>
+    <small
+      class="receipt"
+      :data-result="game.receipt.value"
+      v-else-if="game.receipt.value && game.receipt.value !== 'working'"
+      >{{ t(game.receipt.value === 'ok' ? 'online.changed' : 'online.rejected') }}</small
+    >
     <p class="bag">
       {{ game.bag.value.filter(Boolean).map(description).join(' · ') }}
     </p>

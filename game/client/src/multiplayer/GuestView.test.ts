@@ -88,8 +88,81 @@ function setup(pad = false) {
     },
     { attachTo: document.body },
   )
-  return { wrapper, update, sent }
+  return { wrapper, update, sent, game }
 }
+
+test('holding to dig waits for the host, stops after one drop and never repeats on the same tick', async () => {
+  vi.useFakeTimers()
+  const { wrapper, game, sent } = setup()
+  try {
+    const drive: boolean[] = []
+    game.drive = (packet) => drive.push(JSON.parse(packet).mining)
+    const button = wrapper.get('[data-dig]')
+    expect(button.text()).toBe('Hold to dig')
+    await button.trigger('keydown', { key: ' ' })
+    vi.advanceTimersByTime(100)
+    expect(sent).toEqual([{ edit: { target, place: false, item: '0' } }])
+    expect(drive).toEqual([true, true])
+    game.result('working', 1)
+    vi.advanceTimersByTime(50)
+    expect(sent).toHaveLength(1)
+    const pose = (tick: number, last: number, mining: number) =>
+      game.motion(JSON.stringify({ ...game.pose.value, tick, last, mining }))
+    pose(2, 1, 101)
+    expect(game.pose.value?.tick).toBe(1)
+    pose(2, 1, 25)
+    await nextTick()
+    expect(wrapper.text()).toContain('Gathering 25%')
+    vi.advanceTimersByTime(50)
+    game.result('busy', 1)
+    vi.advanceTimersByTime(50)
+    expect(sent).toHaveLength(2)
+    pose(3, 1, 75)
+    vi.advanceTimersByTime(50)
+    game.result('ok', 2)
+    pose(4, 2, 0)
+    await button.trigger('keydown', { key: ' ', repeat: true })
+    vi.advanceTimersByTime(100)
+    expect(drive.at(-1)).toBe(false)
+    expect(sent).toHaveLength(3)
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+  }
+})
+
+test('release, focus loss, tool changes and changes to aim or role cancel guest digging', async () => {
+  vi.useFakeTimers()
+  const { wrapper, game, sent } = setup()
+  try {
+    const button = wrapper.get('[data-dig]')
+    const press = async () => {
+      await button.trigger('keydown', { key: 'Enter' })
+      expect(game.digging.value).toBeDefined()
+    }
+    await press()
+    await button.trigger('keyup', { key: 'Enter' })
+    expect(game.digging.value).toBeUndefined()
+    await press()
+    window.dispatchEvent(new Event('blur'))
+    expect(game.digging.value).toBeUndefined()
+    await press()
+    game.selected.value = 1
+    vi.advanceTimersByTime(50)
+    expect(game.digging.value).toBeUndefined()
+    await press()
+    game.motion(JSON.stringify({ ...game.pose.value, tick: 2, target: [13, 4, 3, 0, 1, 0] }))
+    expect(game.digging.value).toBeUndefined()
+    await press()
+    game.motion(JSON.stringify({ ...game.pose.value, tick: 3, build: false }))
+    expect(game.digging.value).toBeUndefined()
+    vi.advanceTimersByTime(100)
+    expect(sent).toHaveLength(0)
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+  }
+})
 
 test('a guest uses the selected slot and only an authorized builder sees a panel', async () => {
   const { wrapper, update, sent } = setup()

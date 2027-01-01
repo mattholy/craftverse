@@ -60,6 +60,25 @@ impl Input {
             .as_ref()
             .map_or(0, |m| 100 * u32::from(m.elapsed) / u32::from(m.ticks))
     }
+
+    pub(super) fn uses_aim(&self) -> bool {
+        self.panel.is_some() || self.mining.is_some()
+    }
+
+    pub(super) fn stop_mining(&mut self) {
+        self.mining = None;
+    }
+
+    // A reliable edit already paid for this simulation step when spent is
+    // set. Held input can fill gaps, but only the next edit may finish it.
+    pub(super) fn continue_mining(&mut self) {
+        if !self.spent
+            && let Some(m) = &mut self.mining
+        {
+            m.elapsed = (m.elapsed + 1).min(m.ticks - 1);
+            self.spent = true;
+        }
+    }
 }
 struct Intent {
     yaw: f32,
@@ -70,6 +89,21 @@ struct Intent {
 }
 
 impl Play {
+    pub(super) fn check_mining(&mut self, yaw: f32, pitch: f32) {
+        let Some(m) = &self.input.mining else { return };
+        if self.dead()
+            || !self.permit().dig
+            || self.items.backpack.get(m.slot).and_then(Option::as_ref) != m.held.as_ref()
+            || self.pick(yaw, pitch).map(|hit| hit.block) != Some(m.target)
+            || !self
+                .world
+                .chunk(m.target.into())
+                .is_ok_and(|c| c.revision() == m.revision)
+        {
+            self.input.stop_mining();
+        }
+    }
+
     fn event(&self, yaw: f32, pitch: f32, place: bool, index: usize) -> Option<String> {
         if self.dead() || self.epoch == 0 || !yaw.is_finite() || !pitch.is_finite() {
             return None;

@@ -58,6 +58,22 @@
       "limit": 64
     }
   ],
+  "gathering": {
+    "tables": [
+      {
+        "id": "harbor:loot_table:locker",
+        "drops": [{ "stack": { "item": "harbor:item:locker", "count": 1 } }]
+      }
+    ],
+    "harvest": [
+      {
+        "block": "harbor:block:locker",
+        "ticks": 40,
+        "tickSteps": 3,
+        "table": "harbor:loot_table:locker"
+      }
+    ]
+  },
   "blockUses": [
     {
       "block": "harbor:block:locker",

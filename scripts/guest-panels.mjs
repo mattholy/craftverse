@@ -106,6 +106,42 @@ async function release(view, expected, duplicate = false) {
   return result
 }
 
+async function mineLocker(a, b) {
+  await a.page().bringToFront()
+  const dig = a.locator('button[data-dig]')
+  const mouse = a.page().mouse
+  const locker = '-2042,101,-1016,1,0,0'
+  const ground = '-2042,100,-1016,0,1,0'
+  for (const v of [a, b]) {
+    await expect(v).toHaveAttribute('data-target', locker)
+    await expect(item(v, 'locker')).toHaveCount(0)
+  }
+  // Observe server progress, release early, then hold again until both rays
+  // see the ground. The first attempt should neither yield nor remove a locker.
+  for (const finish of [false, true]) {
+    await expect(dig).toBeEnabled()
+    await dig.hover()
+    await mouse.down()
+    try {
+      // Release above 40%, then require a fresh start below 40%.
+      await expect(a).toHaveAttribute('data-mining', finish ? /^(?:[1-9]|[1-3]\d)$/ : /^[4-9]\d$/)
+      await expect(b).toHaveAttribute('data-mining', '0')
+      if (finish) await expect(a).toHaveAttribute('data-target', ground)
+    } finally {
+      await mouse.up()
+    }
+    await expect(a).toHaveAttribute('data-mining', '0')
+    await expect(b).toHaveAttribute('data-target', finish ? ground : locker)
+    if (!finish) {
+      await expect(a).toHaveAttribute('data-target', locker)
+      await expect(item(a, 'locker')).toHaveCount(0)
+    }
+  }
+  await expect(item(a, 'locker')).toHaveAttribute('data-count', '1')
+  await expect(item(b, 'locker')).toHaveCount(0)
+  await expect(item(b, 'key')).toHaveAttribute('data-count', '3')
+}
+
 async function exercise([a, b], room, permit, reconnect) {
   const both = (run) => Promise.all([a, b].map(run))
   await both(async (view) => {
@@ -189,9 +225,10 @@ async function exercise([a, b], room, permit, reconnect) {
   await expect(item(b, 'key')).toHaveAttribute('data-count', '3')
   await expect(first(a)).not.toHaveAccessibleName(/key/)
   await close(a)
+  await mineLocker(a, b)
   console.log(
     room ? 'WebRTC' : 'WebTransport',
-    'survival guests: last item, duplicate, private grid, revoke, hopper and cursor recovery OK',
+    'survival guests: last item, duplicate, private grid, revoke, hopper, cursor recovery and held mining OK',
   )
 }
 

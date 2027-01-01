@@ -204,6 +204,7 @@
     "member": "建造者",
     "visitor": "访客 · 只读",
     "dig": "挖掘",
+    "holdDig": "按住挖掘",
     "place": "放置",
     "use": "使用",
     "changed": "操作成功",

@@ -204,6 +204,7 @@
     "member": "Builder",
     "visitor": "Visitor · read only",
     "dig": "Dig",
+    "holdDig": "Hold to dig",
     "place": "Place",
     "use": "Use",
     "changed": "Action accepted",
