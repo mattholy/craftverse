@@ -14,11 +14,11 @@
 
 ## 独立服安装包
 
-统一用 `.cvpack` 分发，容器采用 ZIP，清单位于根目录，支持存储和 Deflate 压缩。制作外部包见 `cvpack.md`。以下为独立服受信数据的加载范围。
+独立服安装的 `.cvpack` 使用 ZIP 存储或 Deflate 压缩，根目录必须有 [Manifest V1](cvpack.md) 的 `manifest.cv.json` 和清单所指的图标。面板目前一次安装一种载荷，每个包 ID 保留一个版本。游戏仓库中的受信目录供构建和回归测试使用，不能直接压缩安装。制作独立服包时按下列结构准备原始文件，再将目录内的文件打为 ZIP。SDK 的 `cvpack.py` 目前只生成客户端界面、主题与辉光包。
 
-- **模组** 可以在现有内容上扩展，也可提供完整的独立世界。bay（主仓库 `tests/fixtures/packs/bay/manifest.json`） 依赖官方基础模组。salt-coast（主仓库 `tests/fixtures/packs/salt-coast/game.json`） 通过 `game.json` 提供独立内容，创建世界时单独选择 `coast`。两者都使用 `mod`。服务器仅接受声明式数据，不执行脚本。
-- **材质包** 联机视图目前读取 `resource.json` 的方块配色，例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。清单类型为 `resource`，命名空间和版本须与配色一致。每个颜色分量为 0 到 255 的整数，所有目标方块必须已在世界注册。列表上方覆盖下方，默认材质固定在最底部。
-- **光影包** 当前引擎允许一个 `shader`，其 `effects.json` 可声明 `{"passes":[{"op":"bloom","input":"color","output":"glow"}]}`。仅运行宿主提供的辉光程序。强度保存在玩家本机，不写入包或服务器清单。
+- **模组** 可以在现有内容上扩展，也可提供完整的独立世界。bay（主仓库 `tests/fixtures/packs/bay/manifest.json`） 依赖官方基础模组。salt-coast（主仓库 `tests/fixtures/packs/salt-coast/game.json`） 通过 `game.json` 提供独立内容，创建世界时单独选择 `coast`。外部包填写 `"type": ["mod"]`。独立服仅接受声明式玩法数据，拒绝纯界面模组和脚本。
+- **材质包** 外部包填写 `"type": ["resource"], "resources": ["textures"]`。将方块配色写入 `resources/resource.json`，例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。清单 ID 和版本须与配色的命名空间和版本一致。每个颜色分量为 0 到 255 的整数，所有目标方块必须已在世界注册。列表上方覆盖下方，默认材质固定在最底部。
+- **光影包** 外部包填写 `"type": ["resource"], "resources": ["shader"]`。每个世界最多选择一个光影包。`resources/effects.json` 可声明 `{"passes":[{"op":"bloom","input":"color","output":"glow"}]}`。仅运行宿主提供的辉光程序。强度保存在玩家本机，不写入包或服务器清单。
 
 服主与玩家可从本地或公开 GitHub 地址安装，见主仓库 `server/README.md` 的「模组与资源包」。浏览器检查 ZIP 路径、重复项、大小、压缩方式和 CRC，服务端独立验证解包后的数据、依赖和引用。文件内容参与摘要，保留原始换行。安装不会自动启用，也不授予脚本或界面权限。更改模组前先停止该世界，服务器会验证已有存档能否用新组合恢复。
 
