@@ -110,11 +110,7 @@ impl Play {
         deep: Option<i64>,
     ) -> BTreeMap<i64, SectionData> {
         let caves = self.instance == self.start_id && self.game.layers.caves;
-        let sampler = if caves || self.instance != self.start_id {
-            self.sampler()
-        } else {
-            None
-        };
+        let sampler = self.sampler();
         let mut sections = BTreeMap::<i64, SectionData>::new();
         // Intersect the open interval (floor, cover) over all columns.
         // Preserve partial sections, frozen cover and later edits exactly.
@@ -148,6 +144,16 @@ impl Play {
             }
             let height = i64::from(col[0]);
             let bottom = height - self.game.layers.depth;
+            let beds = if col[0] == col[1] && self.instance == self.start_id {
+                sampler
+                    .as_ref()
+                    .and_then(|d| d.surface(x, z))
+                    .and_then(|s| s.biome)
+                    .and_then(|b| b.paint.as_ref())
+            } else {
+                None
+            };
+            let stratum = |y| beds.filter(|_| height - y <= 24).and_then(|p| p.stratum(y));
             let top = i64::from(col[1]) + 1;
             let (before, after) = if first < end {
                 (first * SIDE, end * SIDE)
@@ -160,6 +166,7 @@ impl Play {
                     ..0 => col[5] as usize,
                     0 => col[2] as usize,
                     2 if col[4] >= 0 => col[4] as usize,
+                    _ if let Some(id) = stratum(y) => self.materials.initial[id],
                     d if d <= self.game.layers.fill_depth => {
                         self.materials.initial[&self.game.layers.fill]
                     }
@@ -211,9 +218,11 @@ impl Play {
                                 let id = lining.take().unwrap_or_else(|| {
                                     let layers = &self.game.layers;
                                     let block = if height - y <= layers.fill_depth {
-                                        &layers.fill
+                                        stratum(y).unwrap_or(&layers.fill)
                                     } else {
-                                        d.substrate(column, at).unwrap_or(&layers.base)
+                                        d.substrate(column, at)
+                                            .or_else(|| stratum(y))
+                                            .unwrap_or(&layers.base)
                                     };
                                     self.materials.initial[block]
                                 });
@@ -237,6 +246,11 @@ impl Play {
             }
             if col[3] >= 0 {
                 set(Block([x, height + 1, z]), Some(self.voxel(col[3] as usize)));
+            } else if col[1] > col[0]
+                && self.instance == self.start_id
+                && let Some(d) = &sampler
+            {
+                self.grow_marine(d, x, z, &mut set);
             }
         }
         for part in self.landmarks(pos) {

@@ -231,11 +231,11 @@ impl Play {
             block.0[i]
                 + i64::from((off[i] + if i == 1 { height } else { self.game.actor.half }) / UNIT)
         }));
-        self.world
-            .get(point)
-            .ok()
-            .flatten()
-            .is_some_and(|v| v.id.index() as usize == self.materials.liquid)
+        self.world.get(point).ok().flatten().is_some_and(|v| {
+            v.id.index() as usize == self.materials.liquid
+                || (self.instance == self.start_id
+                    && self.materials.waterlogged(&self.generator, point, v))
+        })
     }
     pub(super) fn metabolism(&mut self, delta: [i32; 3]) -> bool {
         if self.rules.life.is_none() {

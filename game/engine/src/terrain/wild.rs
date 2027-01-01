@@ -28,7 +28,11 @@ impl Generator {
         for plan in self.ranges(x, z) {
             let [a, b] = plan.summit;
             let distance = ((x - a) as f64).hypot((z - b) as f64) * 100. / plan.percent as f64;
-            shore = shore.max(960. - distance);
+            // A continental divide displaces the inner shelf. Avoid cutting
+            // a fjord straight up to the summit or through a hanging valley.
+            let divide = 2060. - distance * 0.92;
+            let overlap = (450. - (shore - divide).abs()).max(0.);
+            shore = shore.max(divide) + overlap * overlap / 1800.;
             if plan.near_river(x, z) {
                 shore = protect(shore, plan.bank(x, z).distance);
             }
@@ -66,59 +70,68 @@ impl Generator {
         let b = (v * dx - u * dz) / len;
         let radius = u.hypot(v);
         let n = |k, s| self.field(k, x, z, s) - 0.5;
-        let warp = ramp(radius / 620.) * (n(1111, 640) * 740. + n(1112, 240) * 152.);
-        let axis = a + warp * 0.53;
-        let cross = b + warp;
-        let length = 1550. + fraction(16) * 2480.;
-        let width = 680. + fraction(24) * 1430.;
-        let spine = 1. - (axis / length).abs() - (cross / width).abs();
-        let fork = 0.63 + 0.21 * fraction(32);
-        let branch = |sign: f64, offset: f64| {
-            let along = axis - sign * offset;
-            fork - (cross - sign * along * (0.48 + fraction(40))).abs() / (width * 0.69)
-                - along.abs() / 2650.
-        };
-        // Neighbouring cirques share a saddle instead of ending each range
-        // in a single cone. The folded field cuts secondary ridges through
-        // the foothills; the regional envelope pins the summit and coast.
-        let relief = n(1117, 861) + 0.43 * n(1118, 372) + 0.16 * n(1119, 134);
-        let crest = (1. - relief.abs() * 2.7).max(0.);
-        let envelope = ramp((3950. - radius) / 2200.) * ramp(radius / 590.);
-        let chain = envelope * (0.12 + (0.23 + 0.45 * fraction(56)) * crest + 0.25 * n(1135, 860));
-        let spur = |sign: f64, offset: f64| {
-            let da = (axis - sign * offset).abs();
-            let db = (cross + sign * width * 0.36).abs();
-            0.87 - da / length - db / (1.23 * width)
-        };
-        let cone = (1. - radius / (1200. + fraction(16) * 1500.)).max(0.);
-        let uplift = spine
-            .max(chain)
-            .max(spur(1., length * 0.57))
-            .max(spur(-1., length * 0.64))
-            .max(branch(1., 580.))
-            .max(branch(-1., 940.))
-            .clamp(0., 1.);
-        // Blend profiles spatially, including within a single range. The
-        // taper keeps the indexed summit fixed for coarse horizon sampling.
+        // Work in the range frame. The long axis carries a string of
+        // asymmetric crests; the transverse profile eases into the piedmont.
+        // Horizontal support accounts for the extra vertical stretch above
+        // the highland datum. The outer 4.5 km taper is shared with relief().
         let rugged = region.rugged();
-        let foot = ramp(radius / 760.);
-        let shoulder = (0.68 - radius / 5200.).max(0.) * ramp((3100. - radius) / 980.);
-        let plateau = region.benches() * foot;
-        let narrow = spine.max(cone * 0.65).max(0.42 * uplift);
-        let eroded = narrow + (uplift - narrow) * (0.18 + 0.82 * rugged);
-        let uplift = eroded + (shoulder - eroded).max(0.) * plateau;
-        // Ease the sharp intersection of the two ridge faces over the last
-        // few coarse samples. Keep a sloping crest even at maximum erosion.
-        let uplift = uplift + (1. - uplift) * (1. - ramp(radius / 130.)) * (0.32 - 0.16 * rugged);
-        // Several octaves of sharp ribs, fading at the summit and valley floor.
-        let ribs = (0.37 - n(1113, 369).abs()) * 0.62
-            + (0.18 - n(1114, 138).abs()) * 0.32
-            + (0.16 - n(1115, 49).abs()) * 0.15
-            + n(1116, 21) * 0.038;
-        let ribs = ribs * (0.58 + rugged * 1.35) - 0.15;
-        let ridge = uplift + uplift * (1. - uplift) * ribs;
+        let length = 3380. + 990. * fraction(16);
+        let width = 1890. + 920. * fraction(24);
+        let foot = ramp(radius / 970.);
+        let warp = foot * (n(1111, 980) * 630. + n(1112, 470) * 162.);
+        let axis = a + warp * 0.41;
+        let cross = b + warp;
+        let along = axis.abs() / length;
+        let spacing = if axis < 0. {
+            0.33 + fraction(32) * 0.19
+        } else {
+            0.38 + fraction(40) * 0.22
+        };
+        let saddle = (1. - (along / spacing * 2. - 1.).abs()).max(0.);
+        let crest =
+            1. - along * (0.34 + 0.56 * along) - (0.085 + 0.105 * fraction(56)) * ramp(saddle);
+        // A broad shoulder and narrower folded spine share the same axis.
+        // Only some ridges develop a flat hanging bench.
+        let flank = cross.abs() / width;
+        let body = (1. - flank - along * along).max(0.);
+        let spine = (crest - flank * (1.06 + 0.23 * rugged)).max(0.);
+        let shoulder = 0.53 * ramp(body * 1.63);
+        let mut uplift = spine.max(shoulder * (0.65 + 0.35 * region.benches()));
+        for sign in [-1., 1.] {
+            let root = if sign < 0. {
+                fraction(32)
+            } else {
+                fraction(40)
+            };
+            let u = axis - sign * length * (0.19 + 0.23 * root);
+            let v = cross + sign * width * (0.43 + 0.23 * root);
+            let tilt = 0.38 + 0.5 * root;
+            let branch = 0.61 + 0.19 * root
+                - (v - u * tilt).abs() / width
+                - (u + v * tilt).abs() / (length * 0.89);
+            uplift = uplift.max(branch);
+        }
+        // Keep short-wavelength detail in metres so it won't grow with
+        // mountain height. Etch the upper crests before the foothill pass.
+        let ribs = (0.22 - n(1113, 565).abs()) * 272.
+            + (0.20 - n(1114, 206).abs()) * 88.
+            + (0.19 - n(1115, 77).abs()) * 28.
+            + n(1116, 27) * 4.;
+        let flutes = (0.26 - (n(1117, 820) + 0.34 * n(1118, 367)).abs()) * 370.;
+        let detail = (ribs + flutes) * (0.58 + 0.62 * rugged) + hills * 0.42;
+        let cap = ramp((uplift - 0.62) / 0.31) * ramp(radius / 220.);
+        let notch = (n(1135, 188) + 0.4 * n(1136, 81)).abs();
+        let relief = plan.rise as f64 * uplift + detail * ramp(radius / 470.) * ramp(uplift * 5.)
+            - cap * notch * (104. + 72. * rugged);
+        // A wide trough precedes the 600 m channel incision. Only the
+        // floodplain follows short meanders; a kilometre-high valley wall
+        // must not follow every bend of the river at full amplitude.
+        let channel = (u - 3072.).hypot(v - v.clamp(-2400., 2000.));
+        let head = (u - 2400.).hypot(v + 1900.);
+        let trough = ramp((channel.min(head) - 140.) / 1470.);
+        let relief = relief * (0.15 + 0.85 * trough);
         let basin = 42. + 0.000002 * (u - 2900.).powi(2) + 0.000002 * v * v;
-        basin + plan.rise as f64 * ridge + hills * (1. - uplift) * (1. + 9. * uplift)
+        basin + relief
     }
 
     pub(super) fn escarpments(&self, x: i64, z: i64, raw: f64, region: Region) -> f64 {
@@ -129,7 +142,7 @@ impl Generator {
         let fold = n(1120, 318) + 0.31 * n(1121, 126) + 0.10 * n(1122, 47) + 0.028 * n(1123, 16);
         let strength = ramp((n(1151, 490) - 0.15) * 4.5) * (0.24 + 0.76 * region.rugged());
         let ridge = (1. - fold.abs() * 3.8).max(0.);
-        let relief = strength * (ridge * ridge * 182. + ramp((fold - 0.08) * 34.) * 52.);
+        let relief = strength * (ridge * ridge * 123. + ramp((fold - 0.08) * 22.) * 40.);
         let fault = (n(1125, 122) + 0.25 * n(1126, 49) + 0.048 * n(1127, 16)).abs();
         let incision = ramp((0.048 - fault) * 32.) * ramp((n(1128, 188) - 0.05) * 6.);
         raw + belt + low * relief

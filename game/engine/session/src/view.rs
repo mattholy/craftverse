@@ -250,8 +250,18 @@ impl Play {
                     let [dx, _, dz] = f.normal();
                     self.loaded.contains(&ChunkPos(p.0 + dx, p.1 + dz))
                 });
-                l.cache
-                    .ensure_world(s, chunk.revision(), data, neighbors, &self.world);
+                l.cache.ensure_world_filtered(
+                    s,
+                    chunk.revision(),
+                    data,
+                    neighbors,
+                    &self.world,
+                    |source, at, other| {
+                        source.id.index() as usize == self.materials.liquid
+                            && self.instance == self.start_id
+                            && self.materials.waterlogged(&self.generator, at, other)
+                    },
+                );
                 let mut models = Vec::new();
                 if !data.uniform().is_some_and(|v| {
                     self.materials.entries[v.id.index() as usize].geometry == Shape::Full

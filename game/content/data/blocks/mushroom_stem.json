@@ -2,10 +2,10 @@
   "id": "craftverse:mushroom_stem",
   "name": "蘑菇柄",
   "definition": {
-    "model": "cross",
-    "color": [92, 148, 57],
-    "queue": "cutout",
-    "collision": "empty",
+    "model": "cube",
+    "color": [202, 191, 176],
+    "queue": "opaque",
+    "collision": "full",
     "initial": {},
     "states": [
       {

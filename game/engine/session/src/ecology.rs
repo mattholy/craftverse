@@ -1,3 +1,4 @@
+mod marine;
 use super::*;
 use craftverse_engine::terrain::dimensions::{Dimension, Paint};
 impl Play {
@@ -24,7 +25,12 @@ impl Play {
                 .and_then(|b| b.paint.as_ref());
             let base = floor.map_or_else(
                 || self.surface(c.surface),
-                |p| self.materials.initial[&p.top],
+                |p| {
+                    let bed = c.marine.and_then(|sea| {
+                        p.marine_top(&self.generator, x, z, c.water? - c.height, sea.surface)
+                    });
+                    self.materials.initial[bed.unwrap_or(&p.top)]
+                },
             );
             if let (Some(d), Some(y)) = (d, c.water)
                 && let Some(p) = d
@@ -244,6 +250,84 @@ pub(super) mod tests {
         assert!(Play::open(42, true, &s.to_string()).is_none());
     }
     #[test]
+    fn third_party_beds_follow_absolute_height_across_chunks() {
+        let mut s = selection();
+        let path = "data/worldgen.json";
+        let mut pack: Value =
+            serde_json::from_str(s["packages"][1]["files"][path].as_str().unwrap()).unwrap();
+        let paint = &mut pack["biomes"][0]["paint"];
+        paint["ore"] = Value::Null;
+        paint["structure"] = Value::Null;
+        paint["strata"] = json!([["shoal:salt_brick", 2], ["dune:ripple", 3]]);
+        s["packages"][1]["files"][path] = json!(pack.to_string());
+        let p = Play::open(42, true, &s.to_string()).unwrap();
+        let paint = p
+            .catalog
+            .biome("dune:ridge")
+            .unwrap()
+            .paint
+            .as_ref()
+            .unwrap();
+        let expected = |y: i64| {
+            if y.rem_euclid(5) < 2 {
+                "shoal:salt_brick"
+            } else {
+                "dune:ripple"
+            }
+        };
+        for y in -11..12 {
+            assert_eq!(paint.stratum(y).unwrap().as_str(), expected(y));
+        }
+        let [x, z] = (0..8)
+            .find_map(|i| p.generator.range_plan(i, 0))
+            .unwrap()
+            .summit;
+        let boundary = (x + 1..x + 2900)
+            .find(|&u| {
+                paint.steep_top(&p.generator, u, z).is_some()
+                    && paint.steep_top(&p.generator, u - 1, z).is_none()
+            })
+            .unwrap();
+        let cx = boundary.div_euclid(SIDE);
+        let mut steep = 0;
+        for cx in cx - 1..=cx + 1 {
+            let pos = ChunkPos(cx, z.div_euclid(SIDE));
+            let sections = p.sections(pos, &p.columns(pos));
+            for u in cx * SIDE..(cx + 1) * SIDE {
+                let h = p.generator.column(u, z).height;
+                let exposed = paint.steep_top(&p.generator, u, z).is_some();
+                steep += usize::from(exposed);
+                for y in h - 5..=h {
+                    let (section, local) = Block([u, y, z]).split();
+                    let cell = sections[&section.0[1]].get(local).unwrap();
+                    let id = p.materials.entries[cell.id.index() as usize]
+                        .state
+                        .id
+                        .as_str();
+                    assert_eq!(
+                        id,
+                        if y == h && !exposed {
+                            "dune:ripple"
+                        } else {
+                            expected(y)
+                        }
+                    );
+                }
+            }
+        }
+        assert!((1..3 * SIDE as usize).contains(&steep));
+        for invalid in [
+            json!([["shoal:absent", 2]]),
+            json!([["shoal:crust", 0]]),
+            json!(vec![("shoal:crust", 1); 17]),
+        ] {
+            pack["biomes"][0]["paint"]["strata"] = invalid;
+            s["packages"][1]["files"][path] = json!(pack.to_string());
+            assert!(Play::open(42, true, &s.to_string()).is_none());
+        }
+    }
+
+    #[test]
     fn data_only_ground_changes_real_cells_and_rejects_invalid_bindings() {
         let mut s = selection();
         let open = |s: &Value| Play::open(42, true, &s.to_string());
@@ -459,7 +543,18 @@ fn atlas_witnesses_reach_live_sections() {
         let paint = biome.paint.as_ref().unwrap();
         let pos = Block([x, y, z]).into();
         let mut h = y;
-        let expected = paint.steep_top(&p.generator, x, z).unwrap_or(&paint.top);
+        let expected = if biome.habitat == Habitat::Seafloor {
+            paint.marine_top(
+                &p.generator,
+                x,
+                z,
+                i64::from(sample.environment.depth),
+                sample.environment.temperature,
+            )
+        } else {
+            paint.steep_top(&p.generator, x, z)
+        }
+        .unwrap_or(&paint.top);
         let deep = if biome.habitat == Habitat::Cave {
             while d.sample(Block([x, h, z])).unwrap().material.is_none() {
                 h -= 1;

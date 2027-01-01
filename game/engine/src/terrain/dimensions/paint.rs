@@ -1,4 +1,5 @@
 //! Stable block bindings are deliberately separate from generator classes.
+mod marine;
 use super::*;
 use crate::registry::Registry;
 use std::num::NonZeroU16;
@@ -7,6 +8,8 @@ use std::num::NonZeroU16;
 #[serde(deny_unknown_fields)]
 pub struct Paint {
     pub top: StableId,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    strata: Vec<(StableId, NonZeroU16)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steep: Option<(StableId, NonZeroU16)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -14,8 +17,23 @@ pub struct Paint {
     pub plant: Option<(StableId, NonZeroU16)>,
     pub ore: Option<(StableId, NonZeroU16)>,
     pub structure: Option<StableId>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    marine: Vec<marine::Patch>,
 }
 impl Paint {
+    /// Beds remain aligned across neighbouring columns and negative Y.
+    pub fn stratum(&self, y: i64) -> Option<&StableId> {
+        if self.strata.is_empty() {
+            return None;
+        }
+        let period = self.strata.iter().map(|(_, h)| i64::from(h.get())).sum();
+        let mut offset = y.rem_euclid(period);
+        self.strata.iter().find_map(|(id, thickness)| {
+            offset -= i64::from(thickness.get());
+            (offset < 0).then_some(id)
+        })
+    }
+
     /// Test natural gradients in world space, independent of chunk residency.
     pub fn steep_top(&self, g: &crate::terrain::Generator, x: i64, z: i64) -> Option<&StableId> {
         let (block, percent) = self.steep.as_ref()?;
@@ -27,18 +45,27 @@ impl Paint {
             limit *=
                 1. + 0.32 * (g.field(1320, x, z, 18) - 0.5) + 0.12 * (g.field(1321, x, z, 5) - 0.5);
         }
-        ((dx * dx + dz * dz) * 10000. >= limit * limit).then_some(block)
+        if (dx * dx + dz * dz) * 10000. < limit * limit {
+            return None;
+        }
+        if self.strata.is_empty() {
+            return Some(block);
+        }
+        self.stratum(g.ground_height(x, z).round() as i64)
     }
 
     fn blocks(&self) -> impl Iterator<Item = &StableId> {
-        std::iter::once(&self.top).chain(
-            self.plant
-                .iter()
-                .chain(&self.understory)
-                .chain(&self.ore)
-                .chain(&self.steep)
-                .map(|(id, _)| id),
-        )
+        std::iter::once(&self.top)
+            .chain(
+                self.plant
+                    .iter()
+                    .chain(&self.understory)
+                    .chain(&self.ore)
+                    .chain(&self.steep)
+                    .chain(&self.strata)
+                    .map(|(id, _)| id),
+            )
+            .chain(self.marine.iter().flat_map(marine::Patch::blocks))
     }
 }
 #[derive(Debug, Deserialize, Serialize)]
@@ -111,6 +138,8 @@ impl Catalog {
         for b in self.biomes() {
             if let Some(p) = &b.paint
                 && (p.understory.len() > 8
+                    || p.strata.len() > 16
+                    || !p.valid_marine(b.habitat)
                     || !p.blocks().all(|id| block(&b.id, id))
                     || p.structure
                         .as_ref()

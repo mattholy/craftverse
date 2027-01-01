@@ -1,6 +1,6 @@
 //! Incremental section meshes with exact border occlusion checks.
 
-use super::{Face, Quad, Surface, occludes, section_mesh};
+use super::{Face, Quad, Surface, filtered_quads, merge_quads, occludes};
 use crate::{
     coords::{Block, Local, SIDE, Section},
     world::{Cell, ChunkPos, Commit, SectionData, Voxel, World},
@@ -65,10 +65,30 @@ impl MeshCache {
         neighbors: [bool; 6],
         world: &World,
     ) -> bool {
+        self.ensure_world_filtered(origin, revision, data, neighbors, world, |_, _, _| false)
+    }
+
+    /// Suppress additional interfaces before greedy merging, e.g. water against
+    /// a waterlogged plant. The predicate receives (source, adjacent position,
+    /// adjacent voxel) and must be fixed for the lifetime of this cache.
+    pub fn ensure_world_filtered(
+        &mut self,
+        origin: Section,
+        revision: u64,
+        data: &SectionData,
+        neighbors: [bool; 6],
+        world: &World,
+        filter: impl Fn(Voxel, Block, Voxel) -> bool,
+    ) -> bool {
         let ordinary = |cache: &mut Self| {
-            cache.ensure(origin, revision, data, neighbors, |b| {
-                world.get(b).ok().flatten()
-            })
+            cache.ensure_filtered(
+                origin,
+                revision,
+                data,
+                neighbors,
+                |b| world.get(b).ok().flatten(),
+                &filter,
+            )
         };
         let Some(voxel) = data.uniform() else {
             return ordinary(self);
@@ -86,6 +106,10 @@ impl MeshCache {
                     return ordinary(self);
                 };
                 hidden[i] = occludes(Some(other), voxel);
+                // A heterogeneous transparent interface may vary across the plane.
+                if !hidden[i] {
+                    return ordinary(self);
+                }
             }
         }
         let uniform = Some((voxel, hidden));
@@ -136,6 +160,18 @@ impl MeshCache {
         neighbors: [bool; 6],
         cell: impl Fn(Block) -> Cell,
     ) -> bool {
+        self.ensure_filtered(origin, revision, data, neighbors, cell, |_, _, _| false)
+    }
+
+    fn ensure_filtered(
+        &mut self,
+        origin: Section,
+        revision: u64,
+        data: &SectionData,
+        neighbors: [bool; 6],
+        cell: impl Fn(Block) -> Cell,
+        filter: impl Fn(Voxel, Block, Voxel) -> bool,
+    ) -> bool {
         if let Some(cached) = self.entries.get(&origin)
             && cached.revision == revision
             && cached.neighbors == neighbors
@@ -150,12 +186,17 @@ impl MeshCache {
             return false;
         }
         let mut border = Vec::new();
-        let quads = section_mesh(origin, data, |block| {
-            let value = cell(block);
-            let offset = std::array::from_fn(|i| (block.0[i] - origin.0[i] * SIDE) as i8);
-            border.push((offset, value));
-            value
-        });
+        let quads = merge_quads(filtered_quads(
+            origin,
+            data,
+            |block| {
+                let value = cell(block);
+                let offset = std::array::from_fn(|i| (block.0[i] - origin.0[i] * SIDE) as i8);
+                border.push((offset, value));
+                value
+            },
+            filter,
+        ));
         self.entries.insert(
             origin,
             SectionMesh {

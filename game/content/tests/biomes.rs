@@ -434,3 +434,49 @@ fn blank_preset_is_separate() {
         assert_eq!(s.biome.unwrap().id.as_str(), "craftverse:blank");
     }
 }
+
+#[test]
+fn cold_ridge_has_connected_snow_and_exposed_crags() {
+    let c = catalog();
+    let w = Realm::new(
+        "local:ridge".to_string().try_into().unwrap(),
+        &c,
+        "craftverse:standard",
+        Generator::new(2027),
+    )
+    .unwrap();
+    let d = w.get("craftverse:home").unwrap();
+    let settings = d.definition();
+    let g = Generator::new(2027)
+        .with_wild(settings.wild)
+        .with_foothills(settings.foothills)
+        .unwrap()
+        .with_highlands(settings.highlands)
+        .unwrap();
+    let (mut snowy, mut bare, mut longest) = (0, 0, 0);
+    for z in (808..=4808).step_by(80) {
+        let mut run = 0;
+        for x in (-16111..=-12111).step_by(80) {
+            let s = d.surface(x, z).unwrap();
+            let p = s.biome.unwrap().paint.as_ref().unwrap();
+            let ice = s.at.0[1] >= 1400
+                && matches!(
+                    p.steep_top(&g, x, z).unwrap_or(&p.top).as_str(),
+                    "craftverse:snow_block" | "craftverse:ice"
+                );
+            if ice {
+                assert!(s.environment.temperature <= 0);
+                run += 1;
+                longest = longest.max(run);
+                snowy += 1;
+            } else {
+                run = 0;
+                bare += usize::from(s.at.0[1] >= 1400);
+            }
+        }
+    }
+    assert!(
+        snowy > 120 && bare > 5 && longest >= 8,
+        "{snowy} {bare} {longest}"
+    );
+}

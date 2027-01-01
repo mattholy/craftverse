@@ -178,8 +178,8 @@ fn sow_and_harvest_through_authoritative_actions() {
     use flow::tests::*;
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:farm"));
-    // Aim at the top of the rise, not the exposed face of the bank.
-    let pitch = -0.51;
+    // Aim at the top of the first planting block.
+    let pitch = -0.89;
     assert_eq!(p.pick(0., pitch).unwrap().normal, [0, 1, 0]);
     let [x, y, z] = p.pick(0., pitch).unwrap().block.0;
     let c = p.game.crop.as_ref().unwrap();

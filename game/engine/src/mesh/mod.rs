@@ -3,7 +3,7 @@
 use crate::{
     coords::{Block, Section},
     registry::{BlockState, RuntimeId},
-    world::{Cell, SectionData},
+    world::{Cell, SectionData, Voxel},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -120,7 +120,16 @@ fn occludes(cell: Cell, source: crate::world::Voxel) -> bool {
 pub fn section_quads(
     origin: Section,
     section: &SectionData,
+    cell: impl FnMut(Block) -> Cell,
+) -> Vec<Quad> {
+    filtered_quads(origin, section, cell, |_, _, _| false)
+}
+
+fn filtered_quads(
+    origin: Section,
+    section: &SectionData,
     mut cell: impl FnMut(Block) -> Cell,
+    hidden: impl Fn(Voxel, Block, Voxel) -> bool,
 ) -> Vec<Quad> {
     let mut quads = Vec::new();
     for (local, voxel) in section.cells() {
@@ -138,7 +147,7 @@ pub fn section_quads(
                     } else {
                         cell(neighbor)
                     };
-                    occludes(n_cell, voxel)
+                    occludes(n_cell, voxel) || n_cell.is_some_and(|v| hidden(voxel, neighbor, v))
                 }
             };
             if !occluded {

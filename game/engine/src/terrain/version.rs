@@ -54,7 +54,7 @@ impl Generator {
                 wild: self.wild,
                 circulation: u8::from(self.wild),
                 valleys: u8::from(self.wild),
-                regions: u8::from(self.wild),
+                regions: 2 * u8::from(self.wild),
                 highlands: self.highlands,
             },
         })
@@ -72,7 +72,7 @@ impl Generator {
         let settings: Settings =
             serde_json::from_value(saved.settings).map_err(|_| RestoreError::InvalidSettings)?;
         if settings.sea_level != super::SEA_LEVEL
-            || settings.regions != u8::from(settings.wild)
+            || settings.regions != 2 * u8::from(settings.wild)
             || settings.valleys != u8::from(settings.wild)
             || settings.circulation != u8::from(settings.wild)
         {

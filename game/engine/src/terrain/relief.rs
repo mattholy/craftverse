@@ -167,7 +167,12 @@ impl Generator {
         let coarse = folds * (1. - 0.84 * erosion) + 0.30 * f(928, 71);
         let fine =
             (0.18 * f(929, 35) + 0.073 * f(930, 16) + 0.034 * f(931, 8)) * (1. - 0.56 * erosion);
-        (coarse + fine) * f64::from(self.foothills)
+        let amount = f64::from(self.foothills);
+        if self.wild {
+            // Retain long undulations while suppressing scree on meadows.
+            return (0.68 * coarse + 0.44 * fine) * amount;
+        }
+        (coarse + fine) * amount
     }
 
     pub(super) fn relief(&self, x: i64, z: i64, hills: f64, inland: f64) -> f64 {
@@ -175,14 +180,23 @@ impl Generator {
             + 120.0 * self.field(1, x, z, 640 * i64::from(self.scales.landform_percent) / 100)
             + 12.0 * self.field(2, x, z, i64::from(self.scales.detail_m));
         let dry = self.aridity(x, z);
-        let ripple = self.field(509, x, z, 100);
+
         let plateau = ((dry - 0.7) * 8.0).clamp(0.0, 1.0);
         let layers = self.field(510, x, z, 450) * 4.0;
-        let terrace = layers.floor() + (layers.fract() * 4.0).min(1.0);
+
         if self.wild {
-            let lowland = lowland + terrace * 24.0 * plateau + hills;
             let region = self.region_fields(x, z);
-            let lowland = region.foothill_height(lowland, inland, dry, ripple);
+            let sand = region.sand(dry);
+            let rock = super::region::ramp((dry - 0.70) / 0.115);
+            let hills = hills * (1. - 0.8 * sand - 0.65 * rock).max(0.2);
+            let ripple = if sand > 0. { self.dunes(x, z) } else { 0. };
+            let mesa = if rock > 0. {
+                self.tableland(x, z, layers)
+            } else {
+                0.
+            };
+            let base = lowland + hills + rock * mesa;
+            let lowland = region.foothill_height(base, inland, dry, ripple);
             let mut height = lowland;
             for plan in self.ranges(x, z) {
                 let u = (x - plan.summit[0]) as f64 * 100. / plan.percent as f64;
@@ -198,8 +212,16 @@ impl Generator {
                     );
                 }
             }
-            return self.escarpments(x, z, height, region);
+            let crags = self.escarpments(x, z, height, region);
+            let height = crags + (height - crags) * (0.9 * sand + 0.68 * rock);
+            // Ease the highland gain into the coastal shelf before the
+            // shoreline grade. Low beaches, estuaries and cliffs keep their
+            // own profile. No minimum distance from the sea for a summit.
+            return height
+                - (height - 215.).max(0.) * (1. - super::region::ramp(inland / 1100.)) * 0.83;
         }
+        let terrace = layers.floor() + (layers.fract() * 4.0).min(1.0);
+        let ripple = self.field(509, x, z, 100);
         let dune = 12.0 * ripple * ((dry - 0.5) * 8.0).clamp(0.0, 1.0);
         let lowland = lowland + dune + terrace * 24.0 * plateau + hills;
         let Some(plan) = self.region(x, z) else {

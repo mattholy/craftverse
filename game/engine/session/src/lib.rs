@@ -234,7 +234,9 @@ impl Play {
             "game": include_str!("../../../content/game.json")
         }]});
         let play = Play::open(42, creative, &selection.to_string()).unwrap();
-        (play, Block([-18544, 119, -5480]))
+        let (x, z) = (-18544, -5480);
+        let y = play.generator.column(x, z).height;
+        (play, Block([x, y, z]))
     }
 
     fn new(seed: u64, creative: bool) -> Self {

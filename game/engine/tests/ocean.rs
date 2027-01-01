@@ -251,3 +251,81 @@ fn reversed_sections_match_independent_samples_at_both_mouths_and_shore() {
         }
     }
 }
+
+#[test]
+fn wild_atoll_has_a_tidal_pass_and_a_distinct_high_caldera() {
+    use craftverse_engine::terrain::Shore;
+    let g = Generator::new(2027).with_wild(true);
+    let centre = g.column(35076, 9633);
+    assert_eq!(centre.body, Some(WaterBody::Ocean));
+    assert!((-40..0).contains(&centre.height));
+
+    // An ellipse cannot have an open radial pass or unequal opposite radii.
+    let mut radii = [0i32; 24];
+    let mut beaches = 0;
+    for (i, radius) in radii.iter_mut().enumerate() {
+        let a = i as f64 * std::f64::consts::TAU / 24.;
+        for r in (0..2400).step_by(20) {
+            let x = 35076 + (r as f64 * a.cos()) as i64;
+            let z = 9633 + (r as f64 * a.sin()) as i64;
+            let c = g.column(x, z);
+            if c.water.is_none() {
+                assert!(!c.island && c.height < 60);
+                beaches += usize::from(c.shore == Some(Shore::Beach));
+                *radius = r;
+            }
+        }
+    }
+    assert!(beaches > 30 && radii.contains(&0));
+    assert!(radii.iter().filter(|&&r| r > 0).count() >= 16);
+    assert!(
+        (0..12).any(|i| radii[i].min(radii[i + 12]) > 0 && (radii[i] - radii[i + 12]).abs() > 300)
+    );
+
+    let (x, z) = (-34388, -9966);
+    assert_eq!(g.column(x, z).body, Some(WaterBody::Ocean));
+    assert!((-1800..1800).step_by(90).any(|u| {
+        (-1800..1800)
+            .step_by(90)
+            .any(|v| g.column(x + u, z + v).height > 260)
+    }));
+    let other = Generator::new(42).with_wild(true);
+    assert!(other.column(34688, 12700).island);
+    assert!(!g.column(34688, 12700).island);
+}
+
+#[test]
+fn wild_bathymetry_joins_across_positive_and_negative_ocean_tiles() {
+    use craftverse_engine::{WorldBounds, terrain::Seabed};
+    let g = Generator::new(2027).with_wild(true);
+    let mut crossed = std::collections::BTreeSet::new();
+    for x in 24000..58000 {
+        let c = g.column(x, 0);
+        if let Some(kind) = c.seabed {
+            crossed.insert(kind);
+            assert!(WorldBounds::default().heights().contains(&c.height) && c.height < 0);
+            let next = g.column(x + 1, 0);
+            if next.seabed.is_some() {
+                assert!(c.height.abs_diff(next.height) <= 4, "x={x}");
+            }
+        }
+    }
+    assert_eq!(
+        crossed,
+        std::collections::BTreeSet::from([
+            Seabed::Shelf,
+            Seabed::Slope,
+            Seabed::Ridge,
+            Seabed::Basin,
+            Seabed::Trench
+        ])
+    );
+    for edge in [-40960, 40960] {
+        for z in (-32000..32001).step_by(128) {
+            let a = g.column(edge - 1, z);
+            let b = g.column(edge, z);
+            assert_eq!([a.body, b.body], [Some(WaterBody::Ocean); 2]);
+            assert!(a.height.abs_diff(b.height) <= 5, "x={edge}, z={z}");
+        }
+    }
+}
