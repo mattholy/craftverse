@@ -1,5 +1,5 @@
 import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
-import { rejectedOrders } from './guest-orders.mjs'
+import { coastOrders, rejectedOrders } from './guest-orders.mjs'
 import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
@@ -326,14 +326,14 @@ try {
   const coast = await start('coast')
   await check(coast, /双向连通/)
   await joinServer(form)
-  await dig(form)
+  const coastSums = await coastOrders(form, dig)
   await walk(form)
   await form.getByRole('button', { name: '离开服务器' }).click()
   await expect(peers).toHaveCount(0)
   const restarted = await start('coast')
   await check(restarted, /双向连通/)
   await joinServer(form)
-  await expect(form.locator('.replica')).toHaveAttribute('data-last', '1')
+  await expect(form.locator('.replica')).toHaveAttribute('data-last', '2')
   await form.getByRole('button', { name: '离开服务器' }).click()
   await expect(peers).toHaveCount(0)
   console.log('Coast receipt recovered after process restart')
@@ -469,13 +469,19 @@ try {
     invitation = await code.innerText()
     await guestProfile('coast')
     await joinRoom()
-    await admit.getByText('允许建造').click({ timeout: 20000 })
+    await admit
+      .getByText('允许建造')
+      .click({ timeout: 20000 })
+      .catch(async (error) => {
+        console.error('Coast admission', await guest.getByRole('status').innerText())
+        throw error
+      })
     await expect(roomPose).toHaveAttribute('data-scope', 'coast:world:inlet')
     await expect(guest.locator('canvas')).toHaveAttribute('data-tiles', /^[1-9]/)
   }
   await coastRoom(page)
-  await dig(guest)
-  await expect(roomPose).toHaveAttribute('data-last', '1')
+  expect(await coastOrders(guest, dig)).toEqual(coastSums)
+  await expect(roomPose).toHaveAttribute('data-last', '2')
   await page.locator('.share').click()
   await expect(roomPose).toHaveCount(0)
   await page.locator('.share').click()
@@ -483,7 +489,7 @@ try {
   invitation = await code.innerText()
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
-  await expect(roomPose).toHaveAttribute('data-last', '1')
+  await expect(roomPose).toHaveAttribute('data-last', '2')
   // A renderer crash leaves a page-level DevTools session unable to acknowledge detach.
   const crashed = page.waitForEvent('crash')
   void page.goto('chrome://crash').catch(() => {})
@@ -496,7 +502,7 @@ try {
   await selectWorld(recovered, 'coast')
   await recovered.getByText('进入', { exact: true }).click()
   await coastRoom(recovered)
-  await expect(roomPose).toHaveAttribute('data-last', '1')
+  await expect(roomPose).toHaveAttribute('data-last', '2')
   await recovered.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(roomPose).toHaveCount(0)
   console.log('Coast room restored its last checkpoint after a renderer crash')

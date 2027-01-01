@@ -37,3 +37,18 @@ export async function rejectedOrders(form) {
     'Host refused invalid strike, recipe, trade and stale dig without changing inventory or surface',
   )
 }
+
+export async function coastOrders(form, dig) {
+  const view = form.locator('.replica')
+  await expect(view).toHaveAttribute('data-sum', /^\d+$/)
+  // This flat fixture fills the 19 × 19 subscription. Earlier packets can
+  // contain a partially streamed surface, depending on owner render timing.
+  await expect(view.locator('canvas')).toHaveAttribute('data-tiles', '361')
+  const before = await view.getAttribute('data-sum')
+  await dig(form)
+  await expect(view).toHaveAttribute('data-last', '1')
+  await expect(view).not.toHaveAttribute('data-sum', before)
+  await expect(view).toHaveAttribute('data-sum', /^\d+$/)
+  await rejected(form, { game: { quick: ['backpack', 9999] } }, 'rejected')
+  return [before, await view.getAttribute('data-sum')]
+}
