@@ -57,7 +57,15 @@ def check_block(block, expected):
         axes["type"] = ["bottom", "top", "double"]
     if model == "stairs":
         axes["half"] = ["bottom", "top"]
-    if model in ("stairs", "gate") or (model == "elements" and "facing" in initial):
+    if model in ("door", "signal_door"):
+        if (definition["collision"] != "full" or len(initial) != 5
+                or initial.get("half") != "lower"
+                or any(initial.get(k) != "false" for k in ("open", "powered"))):
+            raise ValueError("doorInitial")
+        axes["half"] = ["lower", "upper"]
+        axes["hinge"] = ["left", "right"]
+        axes["open"] = axes["powered"] = ["false", "true"]
+    if model in ("stairs", "gate", "door", "signal_door") or (model == "elements" and "facing" in initial):
         axes["facing"] = ["north", "east", "south", "west"]
     if model == "gate" and ("open" in initial or "powered" in initial):
         if definition["collision"] != "full" or any(

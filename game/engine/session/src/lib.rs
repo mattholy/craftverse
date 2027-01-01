@@ -20,6 +20,7 @@ mod checkpoint;
 mod climate;
 mod config;
 mod crop;
+mod door;
 mod drops;
 mod dynamics;
 mod ecology;
@@ -550,19 +551,31 @@ impl Play {
         if !self.can_sow(next, v) {
             return false;
         }
-        self.commit_block(yaw, pitch, Action::Place(next, v))
+        self.commit_block(yaw, pitch, Action::Place(next, v), None)
     }
 
-    fn commit_block(&mut self, yaw: f32, pitch: f32, action: Action) -> bool {
+    fn commit_block(
+        &mut self,
+        yaw: f32,
+        pitch: f32,
+        action: Action,
+        supported: Option<[Block; 2]>,
+    ) -> bool {
         let Some(link) = self.companion(&action) else {
             return false;
         };
-        let Ok(commit) = self.actor.interact_linked(
+        let column = supported.map(|[lower, upper]| [(lower, None), (upper, None)]);
+        let links = match &column {
+            Some(_) if link.is_some() => return false,
+            Some(pair) => pair.as_slice(),
+            None => link.as_slice(),
+        };
+        let Ok(commit) = self.actor.interact_chain(
             &mut self.world,
             &self.shapes,
             direction(yaw, pitch),
             action,
-            link,
+            links,
         ) else {
             return false;
         };

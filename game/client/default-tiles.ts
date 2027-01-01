@@ -147,7 +147,19 @@ export function preparePack(root = resources, missingOnly = false) {
       model('models/' + base + '_on', { parent, textures: { side, top, front: on } })
       continue
     }
-    model('blockstates/' + name, { variants })
+    const door = shape === 'door' || shape === 'signal_door'
+    // Upgrade only byte-identical metadata for the former fixed panels.
+    const oldVariants = door
+      ? [
+          ['north', 'east', 'south', 'west'].map((v) => 'facing=' + v),
+          ['lower', 'upper'].flatMap((h) =>
+            ['false', 'true'].map((v) => 'half=' + h + ',open=' + v),
+          ),
+        ].map((keys) => ({
+          variants: Object.fromEntries(keys.map((key) => [key, { model: ref }])),
+        }))
+      : []
+    model('blockstates/' + name, { variants }, oldVariants)
     const parent = shape === 'cube' ? undefined : 'craftverse:block/' + shape
     const elements = def?.elements?.map((p: number[]) => ({ from: p.slice(0, 3), to: p.slice(3) }))
     if (Array.isArray(value)) {
@@ -158,11 +170,21 @@ export function preparePack(root = resources, missingOnly = false) {
           texture('block/' + value[i], base + '_' + face),
         ]),
       )
-      model('models/' + base, {
-        parent: parent ?? 'minecraft:block/cube_bottom_top',
-        textures,
-        elements,
-      })
+      const panel = [{ from: [0, 0, 0], to: [16, 16, 3] }]
+      model(
+        'models/' + base,
+        {
+          parent: parent ?? 'minecraft:block/cube_bottom_top',
+          textures,
+          elements,
+        },
+        door
+          ? [
+              { parent: 'craftverse:block/elements', textures, elements: panel },
+              { parent: 'craftverse:block/elements', elements: panel, textures: { all: ref } },
+            ]
+          : [],
+      )
     } else {
       const atlas = typeof value !== 'string'
       const all = texture(atlas ? value.texture : 'block/' + value, base)
@@ -180,10 +202,14 @@ export function preparePack(root = resources, missingOnly = false) {
     const base = 'item/' + name
     model('items/' + name, { model: { type: 'minecraft:model', model: 'craftverse:' + base } })
     if (sprite) {
-      model('models/' + base, {
-        parent: 'minecraft:item/generated',
-        textures: { layer0: texture(sprite, base) },
-      })
+      model(
+        'models/' + base,
+        {
+          parent: 'minecraft:item/generated',
+          textures: { layer0: texture(sprite, base) },
+        },
+        places ? [{ parent: 'craftverse:block/' + local(places.id, 'block') }] : [],
+      )
     } else {
       if (!places || !spec.blocks[places.id]) throw new Error('Missing item: ' + id)
       model('models/' + base, { parent: 'craftverse:block/' + local(places.id, 'block') })
@@ -311,6 +337,8 @@ export function previewPack(root = resources) {
       const name = local(id, 'block')
       return (
         !existsSync(resolve(target, 'blockstates', name + '.json')) ||
+        (Array.isArray(value) &&
+          !existsSync(resolve(target, 'textures/block/' + name + '_top.png'))) ||
         (oriented(value) &&
           [
             'models/block/' + name + '_on.json',

@@ -1221,7 +1221,6 @@
   "circuit": {
     "button": "craftverse:block:stone_button",
     "wire": "craftverse:block:redstone_wire",
-    "door": "craftverse:block:oak_door",
     "lamp": "craftverse:block:redstone_lamp",
     "pulse": 90,
     "lever": "craftverse:block:lever",

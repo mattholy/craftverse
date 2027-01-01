@@ -184,6 +184,7 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 | stairs | `facing` 取 north、east、south、west，`half` 取 bottom、top，沿玩家水平视线升高，点底面或侧面上半部倒置。同层前方与其朝向垂直的楼梯产生外角，后方产生内角，外角优先。侧面有同向延伸时保留直边 |
 | fence | 立柱和横杆按四邻连接，碰撞高 1.5 格，瞄准按可见形状 |
 | wall、pane | 按四邻同类和实心方块拼接，墙碰撞高 1.5 格 |
+| door / signal_door | 两格高的铰链门。door 可手动或信号开关，signal_door 仅接受信号 |
 | gate | 四向 facing，横向连接栅栏和墙。增加 open 和 powered 两个属性可启用手动开关与信号响应 |
 | elements | `definition.elements` 为 1 至 9 个 `[x0,y0,z0,x1,y1,z1]`，各轴为 0 到 16 的整数且起点小于终点。可用四向 facing 旋转，原型朝北 |
 | cross | 交叉面片，用于花草等剪裁材质 |
@@ -193,6 +194,12 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 栅栏也连接完整碰撞方块、双层台阶、楼梯的高背面和栅栏门两端。单层台阶、墙和玻璃板不会拉出横杆。完整立方体可在 definition 中设置 `"noFenceSupport": true` 阻止连接。该字段只适用于 cube 模型。连接随邻格变化，不写入存档。
 
 用 `cargo test --locked -p craftverse-session --lib fence` 复验。测试把 bay 的砖声明为加入直接依赖的 `craftverse:fence_group:wood`，在独立根包 shoal 中给盐砖指定 `shoal:fence_group:reed`。两套包都用生存操作跨区块放置、重开、拆除并检查横杆、碰撞和掉落。测试还覆盖未声明依赖、未知组和错误模型的拒载。
+
+双格门用 `collision: "full"`，声明 facing 四向、half（lower、upper）、hinge（left、right）、open 和 powered（均为字符串 false、true）共 64 种组合。初始和物品放置状态须为下半、关闭且未供电。每种可放置的门用一个无耐久物品绑定，失去支撑时掉落该物品一件。正常采收按工坊规则结算一次。缺少状态、重复物品绑定、兼作面板或其他机关会拒载。参见[门定义](../game/content/data/blocks/oak_door.json)。
+
+放置需要下方有完整顶面、上方空一格。朝向随视线，优先与同向相邻门配对，再按两侧支撑和点击位置选铰链。瞄准任一半使用均检查使用权限。开关保留 3/16 格厚的门扇，目标位置有角色或生物时拒绝转动，信号变化受阻会重试。两格同时放置、转动、拆除并共享受电状态。三面材质行的前两张图分别供下半、上半使用。无电路的根包也能手动开关 door。电路规则见[模拟](simulation.md)。
+
+可在主仓库用 `cargo test --locked -p craftverse-session --lib -- door_tests guest_door` 复验。[样例](../game/engine/session/src/materials/door_tests.rs)用 bay 和无电路的 shoal 分别给砖块声明门模型，验证跨区段放置、重开、拆除、权限和状态缺失拒载。
 
 栅栏门只有 facing 时保留固定模型。可开关的门使用 `collision: "full"`，声明 facing 四向、open 和 powered 各取字符串 true、false 的全部 16 种组合。初始状态和物品放置状态的 open、powered 均为 false。举例可参考 `{"facing":"north","open":"false","powered":"false"}`。不允许只声明一个开关属性、缺少组合、同时绑定方块面板或用作其他电路元件。in_wall 由侧面墙体实时推导，无需存储。
 

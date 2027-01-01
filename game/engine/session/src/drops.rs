@@ -107,6 +107,46 @@ impl Play {
         })
     }
 
+    // Fire may consume the support and either door half in the same step.
+    // Collapse both halves once and reserve all drops before the world edit.
+    pub(super) fn burn_batch(&mut self, batch: &[Block]) -> Option<()> {
+        let mut cells = BTreeSet::new();
+        let mut releases = BTreeMap::new();
+        for &at in batch {
+            cells.insert(at);
+            if let Some([(lower, _), (upper, _)]) = self.door_pair(at) {
+                cells.extend([lower, upper]);
+            }
+            if let Some([lower, upper]) = self.supported_door(at)? {
+                cells.extend([lower, upper]);
+                releases.insert(lower, self.door_item(lower)?);
+            }
+        }
+        if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + releases.len() > LIMIT {
+            return None;
+        }
+        let commit = self.world.edit(cells.iter().map(|&b| (b, None))).ok()?;
+        for &at in &cells {
+            if self
+                .port_at(at)
+                .is_some_and(|p| self.materials.doors.contains_key(&p.id))
+            {
+                self.track_port(at, None);
+            }
+        }
+        self.record_commit(commit);
+        if !releases.is_empty() {
+            let drops = self.sim.drops.entry(self.instance.clone()).or_default();
+            drops.extend(
+                releases
+                    .into_iter()
+                    .map(|(at, item)| WorldDrop::new(at, item)),
+            );
+            self.sim.dirty = true;
+        }
+        Some(())
+    }
+
     pub(super) fn harvest_into_world(
         &mut self,
         yaw: f32,
@@ -123,6 +163,17 @@ impl Play {
         {
             return "rejected";
         }
+        let Some(supported) = self.supported_door(at) else {
+            return "rejected";
+        };
+        if !self.creative
+            && let Some([lower, _]) = supported
+        {
+            let Some(stack) = self.door_item(lower) else {
+                return "rejected";
+            };
+            stacks.push(stack);
+        }
         // Reserve space for the entire break before the terrain transaction
         // retires the port. Its contents drop even when the block yields no loot.
         if let Some(port) = self.port_at(at)
@@ -136,7 +187,7 @@ impl Play {
         if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + stacks.len() > LIMIT {
             return "full";
         }
-        if !self.commit_block(yaw, pitch, Action::Dig(at)) {
+        if !self.commit_block(yaw, pitch, Action::Dig(at), supported) {
             return "rejected";
         }
         if stacks.is_empty() {

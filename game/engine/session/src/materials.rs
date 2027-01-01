@@ -1,6 +1,6 @@
 use super::*;
 use craftverse_engine::physics::Shape;
-use craftverse_engine::registry::{MaterialQueue, StateRef};
+use craftverse_engine::registry::{MaterialQueue, Model, StateRef};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -119,6 +119,22 @@ impl Play {
             horizontal.insert(indices[2], layers.len() as u16);
             layers.push([rotated, rotated, side, side, side + 1, side + 2]);
         }
+        // A door row carries the lower and upper images in slots 0 and 1.
+        // Reuse the same atlas layers for all directions and hinge positions.
+        let mut halves = BTreeMap::new();
+        for id in self.materials.doors.keys() {
+            let Some(&tile) = blocks.get(id.as_str()) else {
+                continue;
+            };
+            if layers.len() + 2 > 2048 {
+                return None;
+            }
+            let first = layers.len() as u16;
+            let base = i32::from(tile - 1) * 3;
+            halves.insert(id, first);
+            layers.push([base; 6]);
+            layers.push([base + 1; 6]);
+        }
         let mut matched = BTreeSet::new();
         for entry in &mut self.materials.entries {
             let id = entry.state.id.as_str();
@@ -131,6 +147,11 @@ impl Play {
                 .get(&(entry.voxel.id.index() as usize))
                 .copied()
                 .unwrap_or(entry.icon);
+            if !states.contains_key(&entry.state)
+                && let Some(first) = halves.get(&entry.state.id)
+            {
+                entry.tile = *first + u16::from(entry.state.properties["half"] == "upper");
+            }
             if entry.tile > 0 {
                 matched.insert(id);
             }
@@ -146,6 +167,7 @@ pub(super) struct Materials {
     axes: BTreeMap<StableId, [usize; 3]>,
     pub liquid: usize,
     pub gates: BTreeSet<StableId>,
+    pub doors: BTreeMap<StableId, Model>,
 }
 impl Materials {
     pub fn load(
@@ -157,6 +179,7 @@ impl Materials {
         let mut entries = vec![];
         let mut initial = BTreeMap::new();
         let mut slots = BTreeMap::new();
+        let mut doors = BTreeMap::new();
         for (id, block, props, brightness) in registry.state_slots(&game.material_order) {
             let def = block.definition.as_ref()?;
             let key = StateRef {
@@ -164,6 +187,9 @@ impl Materials {
                 properties: props.clone(),
             };
             if *props == def.initial {
+                if matches!(def.model, Model::Door | Model::SignalDoor) {
+                    doors.insert(block.id.clone(), def.model);
+                }
                 initial.insert(block.id.clone(), entries.len());
             }
             slots.insert(key.clone(), entries.len());
@@ -248,8 +274,9 @@ impl Materials {
         let mut axes = BTreeMap::new();
         for (id, &i) in &initial {
             let entry = &entries[i];
-            if matches!(entry.geometry, Shape::Gate(_))
-                && entry.state.properties.contains_key("open")
+            if doors.contains_key(id)
+                || matches!(entry.geometry, Shape::Gate(_))
+                    && entry.state.properties.contains_key("open")
             {
                 if rules.catalog.block_use(id).is_some()
                     || game
@@ -260,7 +287,9 @@ impl Materials {
                 {
                     return None;
                 }
-                gates.insert(id.clone());
+                if !doors.contains_key(id) {
+                    gates.insert(id.clone());
+                }
             }
             if entry.geometry != Shape::Full
                 || entry.state.properties.len() != 1
@@ -300,8 +329,18 @@ impl Materials {
                 build.push((item.id.clone(), *slots.get(state)?));
             }
         }
-        for (_, i) in &build {
+        let mut door_items = BTreeSet::new();
+        for (item, i) in &build {
             let state = &entries[*i].state;
+            if doors.contains_key(&state.id)
+                && (state.properties["half"] != "lower"
+                    || state.properties["open"] != "false"
+                    || state.properties["powered"] != "false"
+                    || rules.catalog.item(item.as_str())?.durability.is_some()
+                    || !door_items.insert(&state.id))
+            {
+                return None;
+            }
             if gates.contains(&state.id)
                 && (state.properties["open"] != "false" || state.properties["powered"] != "false")
             {
@@ -325,6 +364,7 @@ impl Materials {
             slots,
             axes,
             gates,
+            doors,
             liquid,
         })
     }
@@ -446,6 +486,10 @@ impl Play {
                 state
                     .properties
                     .insert("type".into(), if upper() { "top" } else { "bottom" }.into());
+            }
+            _ if self.materials.doors.contains_key(&state.id) => {
+                let hinge = self.door_hinge(next, &state, hit, yaw, pitch);
+                state.properties.insert("hinge".into(), hinge.into());
             }
             Shape::Stairs(..) => {
                 state
@@ -757,3 +801,6 @@ mod fence_tests;
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod door_tests;

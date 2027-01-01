@@ -83,18 +83,17 @@ impl Play {
             if (f.rain && self.weather_at(at)[1] > 0.) || !self.combustible(f, at) {
                 continue;
             }
-            edits.push((Block(at), None));
+            edits.push(Block(at));
             spread.extend(around(at).into_iter().filter(|&a| self.combustible(f, a)));
         }
         for a in spread {
-            if next.len() < 128 && !next.contains(&a) && !edits.contains(&(Block(a), None)) {
+            if next.len() < 128 && !next.contains(&a) && !edits.contains(&Block(a)) {
                 next.push(a)
             }
         }
-        if !edits.is_empty()
-            && let Ok(commit) = self.world.edit(edits)
-        {
-            self.record_commit(commit)
+        if !edits.is_empty() && self.burn_batch(&edits).is_none() {
+            next.truncate(128 - edits.len());
+            next.extend(edits.iter().map(|b| b.0));
         }
         self.sim.cycles.get_mut(&self.instance).unwrap().burning = next;
     }

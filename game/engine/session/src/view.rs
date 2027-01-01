@@ -783,26 +783,6 @@ impl Play {
                             [0.56, if p.level > 0 { 0.08 } else { 0.18 }, 0.5],
                             entry.rgb,
                         );
-                    } else if p.id == net.door {
-                        let open = entry.state.properties["open"] == "true";
-                        let (w, d) = if open { (0.13, 1.) } else { (1., 0.13) };
-                        prism(&mut parts, [x, y, z], [w, 1., d], entry.rgb);
-                        for j in [0.07, 0.82] {
-                            prism(
-                                &mut parts,
-                                [x - 0.01, y + j, z - 0.01],
-                                [w + 0.02, 0.08, d + 0.02],
-                                0x744c2a,
-                            );
-                        }
-                        if entry.state.properties["half"] == "lower" {
-                            prism(
-                                &mut parts,
-                                [x + w - 0.17, y + 0.76, z + d - 0.17],
-                                [0.22, 0.11, 0.22],
-                                0xf3c154,
-                            );
-                        }
                     }
                 }
             }

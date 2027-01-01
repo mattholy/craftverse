@@ -68,10 +68,7 @@
       "limit": 64,
       "places": {
         "id": "shoal:block:sluice",
-        "properties": {
-          "half": "lower",
-          "open": "false"
-        }
+        "properties": {"facing": "north", "half": "lower", "hinge": "left", "open": "false", "powered": "false"}
       }
     },
     {

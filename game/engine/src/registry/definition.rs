@@ -14,6 +14,9 @@ pub enum Model {
     Wall,
     Pane,
     Gate,
+    Door,
+    #[serde(rename = "signal_door")]
+    SignalDoor,
     Elements,
     Cross,
 }
@@ -260,6 +263,17 @@ impl TryFrom<Definition> for BlockDefinition {
         {
             return Err("gate must start closed and unpowered");
         }
+        let door = matches!(raw.model, Model::Door | Model::SignalDoor);
+        if door
+            && (!matches!(raw.collision, Collision::Full)
+                || raw.initial.len() != 5
+                || raw.initial.get("half").is_none_or(|s| s != "lower")
+                || ["open", "powered"]
+                    .iter()
+                    .any(|&k| raw.initial.get(k).is_none_or(|v| v != "false")))
+        {
+            return Err("door must start lower, closed and unpowered");
+        }
         let states = raw.states;
         if states
             .keys()
@@ -287,12 +301,15 @@ impl TryFrom<Definition> for BlockDefinition {
                         states.contains_key(&other)
                     })
             };
-            if (switchable
-                && (!require("open", &["false", "true"])
-                    || !require("powered", &["false", "true"])))
+            if (door
+                && (!require("half", &["lower", "upper"]) || !require("hinge", &["left", "right"])))
+                || ((switchable || door)
+                    && (!require("open", &["false", "true"])
+                        || !require("powered", &["false", "true"])))
                 || (raw.model == Model::Slab && !require("type", &["bottom", "top", "double"]))
                 || (raw.model == Model::Stairs && !require("half", &["bottom", "top"]))
-                || ((matches!(raw.model, Model::Gate | Model::Stairs)
+                || ((door
+                    || matches!(raw.model, Model::Gate | Model::Stairs)
                     || (raw.model == Model::Elements && props.contains_key("facing")))
                     && !require("facing", &["north", "east", "south", "west"]))
             {
@@ -342,6 +359,18 @@ impl BlockDefinition {
                 Shape::OpenGate(facing())
             }
             Model::Gate => Shape::Gate(facing()),
+            Model::Door | Model::SignalDoor => {
+                let turns = match (props["open"].as_str(), props["hinge"].as_str()) {
+                    ("true", "left") => 1,
+                    ("true", _) => 3,
+                    _ => 0,
+                };
+                Shape::Boxes(
+                    Parts::checked(&[[0, 0, 13, 16, 16, 16]])
+                        .unwrap()
+                        .rotated(facing() + turns),
+                )
+            }
             Model::Cross => Shape::Cross,
             Model::Elements => Shape::Boxes(self.elements.rotated(facing())),
         }

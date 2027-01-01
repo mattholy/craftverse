@@ -588,22 +588,26 @@ test.describe('offline shoal', () => {
   test('button pulse drives a two-part door and lamp until expiry', async ({ page }) => {
     const host = await page.evaluateHandle(offlineShoal)
     const result = await host.evaluate((h) => {
-      const line = ['sluice', 'strand', 'key', 'strand', 'beacon']
-      line.forEach((item, index) => h.edit(index - 2, 2, item))
-      const pulse = h.act('use', 0, 2)
+      // Face the opening head-on. A diagonal ray can hit the folded panel.
+      h.edit(0, 2, 'sluice')
+      h.edit(1, 2, 'strand')
+      h.edit(2, 2, 'key')
+      h.edit(2, 1, 'strand')
+      h.edit(2, 0, 'beacon')
+      const pulse = h.act('use', 2, 2)
       h.step(2)
       h.reopen()
       const levels = h.sim.ports.map((p) => p.level)
-      const lit = h.target(2, 2).properties.lit
-      const through = h.target(-2, 2).id
+      const lit = h.target(2, 0).properties.lit
+      const through = JSON.parse(h.request(0, 2, null, 0.1)).target.id
       h.step(90)
       return {
         pulse,
         levels,
         lit,
         through,
-        closed: h.target(-2, 2),
-        off: h.target(2, 2).properties.lit,
+        closed: h.target(0, 2),
+        off: h.target(2, 0).properties.lit,
       }
     })
     expect(result).toMatchObject({
@@ -611,7 +615,10 @@ test.describe('offline shoal', () => {
       levels: [14, 0, 14, 15, 14, 14],
       lit: 'true',
       through: 'shoal:block:crust',
-      closed: { id: 'shoal:block:sluice', properties: { open: 'false' } },
+      closed: {
+        id: 'shoal:block:sluice',
+        properties: { half: 'lower', open: 'false', powered: 'false' },
+      },
       off: 'false',
     })
   })

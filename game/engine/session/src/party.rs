@@ -451,7 +451,7 @@ const HEIGHT: usize = 13;
 
 const MAX_PATCH: usize = 262_144;
 const MAX_RECIPES: usize = 512;
-const MAX_RECIPES_BYTES: usize = 128 * 1024;
+const MAX_RECIPES_BYTES: usize = 160 * 1024;
 const MAX_PALETTE_BYTES: usize = 64 * 1024;
 
 // Whole entries only. Tags may expand a single recipe into a large set of
@@ -574,13 +574,18 @@ impl Play {
                     if hidden {
                         continue;
                     }
-                    if matches!(
-                        material.geometry,
-                        Shape::Gate(_) | Shape::OpenGate(_) | Shape::Fence | Shape::Wall
-                    ) {
+                    let door = self.materials.doors.contains_key(&material.state.id);
+                    if door
+                        || matches!(
+                            material.geometry,
+                            Shape::Gate(_) | Shape::OpenGate(_) | Shape::Fence | Shape::Wall
+                        )
+                    {
                         view.models.push((Block(pos), v));
                     }
-                    if !matches!(self.shapes.shape(v), Shape::Empty | Shape::OpenGate(_)) {
+                    if !(door && material.state.properties["open"] == "true")
+                        && !matches!(self.shapes.shape(v), Shape::Empty | Shape::OpenGate(_))
+                    {
                         continue;
                     }
                 }

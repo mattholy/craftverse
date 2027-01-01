@@ -31,7 +31,6 @@
   "circuit": {
     "button": "harbor:block:key",
     "wire": "harbor:block:strand",
-    "door": "harbor:block:sluice",
     "lamp": "harbor:block:beacon",
     "pulse": 90,
     "lever": "harbor:block:latch",

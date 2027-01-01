@@ -186,8 +186,11 @@
       "places": {
         "id": "craftverse:block:oak_door",
         "properties": {
+          "facing": "north",
           "half": "lower",
-          "open": "false"
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3121,7 +3124,11 @@
       "places": {
         "id": "craftverse:block:acacia_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3246,7 +3253,11 @@
       "places": {
         "id": "craftverse:block:bamboo_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3368,7 +3379,11 @@
       "places": {
         "id": "craftverse:block:birch_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3477,7 +3492,11 @@
       "places": {
         "id": "craftverse:block:cherry_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3586,7 +3605,11 @@
       "places": {
         "id": "craftverse:block:crimson_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3687,7 +3710,11 @@
       "places": {
         "id": "craftverse:block:dark_oak_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3804,7 +3831,11 @@
       "places": {
         "id": "craftverse:block:jungle_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -3913,7 +3944,11 @@
       "places": {
         "id": "craftverse:block:mangrove_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -4129,7 +4164,11 @@
       "places": {
         "id": "craftverse:block:pale_oak_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -4238,7 +4277,11 @@
       "places": {
         "id": "craftverse:block:poplar_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -4347,7 +4390,11 @@
       "places": {
         "id": "craftverse:block:spruce_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -4456,7 +4503,11 @@
       "places": {
         "id": "craftverse:block:warped_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8281,7 +8332,11 @@
       "places": {
         "id": "craftverse:block:copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8291,7 +8346,11 @@
       "places": {
         "id": "craftverse:block:exposed_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8301,7 +8360,11 @@
       "places": {
         "id": "craftverse:block:weathered_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8311,7 +8374,11 @@
       "places": {
         "id": "craftverse:block:oxidized_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8321,7 +8388,11 @@
       "places": {
         "id": "craftverse:block:waxed_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8331,7 +8402,11 @@
       "places": {
         "id": "craftverse:block:waxed_exposed_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8341,7 +8416,11 @@
       "places": {
         "id": "craftverse:block:waxed_weathered_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -8351,7 +8430,11 @@
       "places": {
         "id": "craftverse:block:waxed_oxidized_copper_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -9417,7 +9500,11 @@
       "places": {
         "id": "craftverse:block:iron_door",
         "properties": {
-          "facing": "north"
+          "facing": "north",
+          "half": "lower",
+          "hinge": "left",
+          "open": "false",
+          "powered": "false"
         }
       }
     },
@@ -10022,7 +10109,10 @@
       }
     },
     { "id": "craftverse:item:wooden_axe", "limit": 1, "durability": 59 },
-    { "id": "craftverse:item:nether_brick", "limit": 64 }
+    { "id": "craftverse:item:nether_brick", "limit": 64 },
+    { "id": "craftverse:item:iron_ingot", "limit": 64 },
+    { "id": "craftverse:item:copper_ingot", "limit": 64 },
+    { "id": "craftverse:item:honeycomb", "limit": 64 }
   ],
   "tags": [
     {
@@ -15016,6 +15106,301 @@
         ]
       },
       "output": { "item": "craftverse:item:warped_fence_gate", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:acacia_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          { "item": "craftverse:item:acacia_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:acacia_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:bamboo_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          { "item": "craftverse:item:bamboo_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:bamboo_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:birch_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          { "item": "craftverse:item:birch_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:birch_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:cherry_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          { "item": "craftverse:item:cherry_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:cherry_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:copper_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:crimson_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          { "item": "craftverse:item:crimson_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:crimson_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:dark_oak_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          { "item": "craftverse:item:dark_oak_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:dark_oak_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:iron_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          null,
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:iron_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:jungle_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          { "item": "craftverse:item:jungle_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:jungle_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:mangrove_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          { "item": "craftverse:item:mangrove_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mangrove_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:oak_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          { "item": "craftverse:item:oak_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:oak_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:pale_oak_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          { "item": "craftverse:item:pale_oak_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pale_oak_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:poplar_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          { "item": "craftverse:item:poplar_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:poplar_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:spruce_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          { "item": "craftverse:item:spruce_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:spruce_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:warped_door",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          null,
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          { "item": "craftverse:item:warped_planks", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:warped_door", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_door",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_door", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_door", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_door",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_door", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_door", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_door",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_door", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_door", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_door",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_door", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_door", "count": 1 }
     }
   ],
   "stations": [
@@ -15316,6 +15701,38 @@
       "output": { "item": "craftverse:item:nether_brick", "count": 1 },
       "ticks": 600,
       "experienceHundredths": 10
+    },
+    {
+      "id": "craftverse:process:iron_ore_to_ingot",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:iron_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:iron_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:deepslate_iron_ore_to_ingot",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_iron_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:iron_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:copper_ore_to_ingot",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:copper_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:copper_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
+    },
+    {
+      "id": "craftverse:process:deepslate_copper_ore_to_ingot",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:deepslate_copper_ore", "count": 1 }],
+      "output": { "item": "craftverse:item:copper_ingot", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 70
     }
   ],
   "starts": [
@@ -17512,6 +17929,92 @@
       {
         "id": "craftverse:loot_table:warped_fence_gate",
         "drops": [{ "stack": { "item": "craftverse:item:warped_fence_gate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:acacia_door",
+        "drops": [{ "stack": { "item": "craftverse:item:acacia_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bamboo_door",
+        "drops": [{ "stack": { "item": "craftverse:item:bamboo_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:birch_door",
+        "drops": [{ "stack": { "item": "craftverse:item:birch_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cherry_door",
+        "drops": [{ "stack": { "item": "craftverse:item:cherry_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_door",
+        "drops": [{ "stack": { "item": "craftverse:item:crimson_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dark_oak_door",
+        "drops": [{ "stack": { "item": "craftverse:item:dark_oak_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:iron_door",
+        "drops": [{ "stack": { "item": "craftverse:item:iron_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:jungle_door",
+        "drops": [{ "stack": { "item": "craftverse:item:jungle_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mangrove_door",
+        "drops": [{ "stack": { "item": "craftverse:item:mangrove_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_oak_door",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_oak_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:poplar_door",
+        "drops": [{ "stack": { "item": "craftverse:item:poplar_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:spruce_door",
+        "drops": [{ "stack": { "item": "craftverse:item:spruce_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:warped_door",
+        "drops": [{ "stack": { "item": "craftverse:item:warped_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_oxidized_copper_door", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_door",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_door", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_door",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_door", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -18304,8 +18807,11 @@
       },
       {
         "block": "craftverse:block:oak_door",
-        "ticks": 12,
-        "table": "craftverse:loot_table:oak_door"
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:oak_door",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:redstone_lamp",
@@ -20929,6 +21435,192 @@
         "tickSteps": 3,
         "table": "craftverse:loot_table:warped_fence_gate",
         "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:acacia_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:acacia_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:bamboo_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:bamboo_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:birch_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:birch_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:cherry_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:cherry_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:crimson_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:crimson_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:dark_oak_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:dark_oak_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:exposed_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:exposed_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:iron_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 150,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:iron_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 500
+      },
+      {
+        "block": "craftverse:block:jungle_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:jungle_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:mangrove_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:mangrove_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:oxidized_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:pale_oak_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:pale_oak_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:poplar_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:poplar_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:spruce_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:spruce_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:warped_door",
+        "kind": "craftverse:tool_kind:axe",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:warped_door",
+        "worldDrop": true
+      },
+      {
+        "block": "craftverse:block:waxed_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:waxed_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:waxed_exposed_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:waxed_weathered_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_door",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:weathered_copper_door",
+        "worldDrop": true,
+        "level": 1,
+        "unqualifiedTicks": 300
       }
     ],
     "transforms": [

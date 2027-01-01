@@ -167,7 +167,6 @@
   "circuit": {
     "button": "shoal:block:key",
     "wire": "shoal:block:strand",
-    "door": "shoal:block:sluice",
     "lamp": "shoal:block:beacon",
     "pulse": 90,
     "lever": "shoal:block:latch",

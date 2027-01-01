@@ -27,7 +27,6 @@ pub(super) struct Circuit {
     triggers: BTreeMap<StableId, Trigger>,
     pub button: StableId,
     pub wire: StableId,
-    pub door: StableId,
     pub lamp: StableId,
     pulse: u16,
     pub lever: StableId,
@@ -66,7 +65,6 @@ impl Circuit {
         [
             &self.button,
             &self.wire,
-            &self.door,
             &self.lamp,
             &self.lever,
             &self.relay,
@@ -78,22 +76,13 @@ impl Circuit {
         .into_iter()
     }
     fn accepts(&self, m: &materials::Materials, id: &StableId) -> bool {
-        m.gates.contains(id) || self.ids().any(|other| other == id)
+        m.doors.contains_key(id) || m.gates.contains(id) || self.ids().any(|other| other == id)
     }
     fn logic(&self, id: &StableId) -> bool {
         *id == self.relay || *id == self.inverter
     }
     pub fn thin(&self, id: &StableId) -> bool {
-        *id == self.door || *id == self.button || *id == self.wire
-    }
-    fn panel(&self, m: &materials::Materials, top: bool, open: bool) -> Cell {
-        m.resolve(&StateRef {
-            id: self.door.clone(),
-            properties: BTreeMap::from([
-                ("half".into(), if top { "upper" } else { "lower" }.into()),
-                ("open".into(), open.to_string()),
-            ]),
-        })
+        *id == self.button || *id == self.wire
     }
     fn light(&self, m: &materials::Materials, on: bool) -> Cell {
         m.resolve(&StateRef {
@@ -117,12 +106,6 @@ impl Circuit {
             shapes.bind(m.entries[m.initial[id]].voxel.id, Shape::LowerSlab);
         }
         for on in [false, true] {
-            for top in [false, true] {
-                let Some(v) = self.panel(m, top, on) else {
-                    return false;
-                };
-                shapes.bind(v.id, if on { Shape::Empty } else { Shape::Full });
-            }
             if self
                 .light(m, on)
                 .and_then(|v| v.state)
@@ -131,7 +114,7 @@ impl Circuit {
                 return false;
             }
         }
-        self.panel(m, false, false) == Some(m.entries[m.initial[&self.door]].voxel)
+        true
     }
 }
 enum GateInput {
@@ -170,14 +153,7 @@ impl Play {
             let boxes = self
                 .shapes
                 .resolve(at, result, true, |b| self.world.get(b).ok().flatten());
-            if boxes.bounds(at).any(|area| {
-                self.player_intersects(area)
-                    || self
-                        .sim
-                        .cycles
-                        .get(&self.instance)
-                        .is_some_and(|t| t.mobs.iter().any(|m| m.body().intersects(area)))
-            }) {
+            if boxes.bounds(at).any(|area| self.occupied_by_actor(area)) {
                 return None;
             }
         }
@@ -281,7 +257,8 @@ impl Play {
                         self.game.circuit.as_ref().is_some_and(|c| {
                             p.valid_cargo(c, &self.rules)
                                 && c.accepts(&self.materials, &p.id)
-                                && (!self.materials.gates.contains(&p.id)
+                                && (!(self.materials.gates.contains(&p.id)
+                                    || self.materials.doors.contains_key(&p.id))
                                     || (!p.latched && p.until == 0 && p.facing == 0))
                                 && p.pending.is_none_or(|(n, _)| {
                                     c.logic(&p.id) && (1..=c.delay).contains(&n)
@@ -308,7 +285,7 @@ impl Play {
             return None;
         }
         if place && (device || circuit.is_some_and(|c| c.accepts(&self.materials, &state.id))) {
-            let needed = 1 + usize::from(circuit.is_some_and(|c| state.id == c.door));
+            let needed = 1 + usize::from(self.materials.doors.contains_key(&state.id));
             if self
                 .sim
                 .cycles
@@ -318,22 +295,14 @@ impl Play {
                 return None;
             }
         }
-        let Some(c) = circuit else { return Some(None) };
-        if state.id != c.door {
+        if !self.materials.doors.contains_key(&state.id) {
             return Some(None);
         }
-        let top = state.properties.get("half")? == "upper";
-        let b = Block(flow::around(at.0)[if top { 0 } else { 5 }]);
         if place {
-            if Some(v) != c.panel(&self.materials, false, false) {
-                return None;
-            }
-            return Some(Some((b, c.panel(&self.materials, true, false))));
+            return self.place_door(at, v).map(Some);
         }
-        if self.world.get(b).ok()? != c.panel(&self.materials, !top, false) {
-            return None;
-        }
-        Some(Some((b, None)))
+        let [(lower, _), (upper, _)] = self.door_pair(at)?;
+        Some(Some((if lower == at { upper } else { lower }, None)))
     }
     pub(super) fn track_port(&mut self, at: Block, v: Cell) {
         let circuit = self.game.circuit.as_ref();
@@ -484,30 +453,15 @@ impl Play {
                 if let Some(next) = self.gate_change(Block(a), GateInput::Power(p.level > 0)) {
                     edits.push((Block(a), Some(next)));
                 }
-            } else if p.id == c.door {
+            } else if self.materials.doors.contains_key(&p.id) {
                 let b = flow::around(a)[5];
-                let Some(&j) = index.get(&b) else { continue };
-                if ports[j].id != c.door {
-                    continue;
-                }
-                let open = ports[i].level.max(ports[j].level) > 0;
-                if self.world.get(Block(a)) != Ok(c.panel(&self.materials, false, !open))
-                    || self.world.get(Block(b)) != Ok(c.panel(&self.materials, true, !open))
+                if let Some(&j) = index.get(&b)
+                    && ports[j].id == p.id
+                    && let Some(changes) =
+                        self.door_change(Block(a), Some(p.level.max(ports[j].level) > 0))
                 {
-                    continue;
+                    edits.extend(changes);
                 }
-                if !open
-                    && [a, b].into_iter().any(|v| {
-                        self.actor
-                            .body
-                            .intersects(Aabb::new(Block(v), [0; 3], [UNIT; 3]).unwrap())
-                            || t.mobs.iter().any(|m| m.at == v)
-                    })
-                {
-                    continue;
-                }
-                edits.push((Block(a), c.panel(&self.materials, false, open)));
-                edits.push((Block(b), c.panel(&self.materials, true, open)));
             } else if p.id == c.lamp && p.level != t.ports[i].level {
                 let on = if let Some(s) = &self.port_script {
                     let Ok(value) = s.invoke(a, t.tick, p.level) else {
@@ -646,7 +600,12 @@ mod tests {
             let (button, wire, door, lamp) = (
                 c.button.clone(),
                 c.wire.clone(),
-                c.door.clone(),
+                p.materials
+                    .doors
+                    .keys()
+                    .find(|id| matches!(id.name(), "oak_door" | "sluice"))
+                    .unwrap()
+                    .clone(),
                 c.lamp.clone(),
             );
             let mut grant = p
@@ -701,8 +660,15 @@ mod tests {
                 let c = p.game.circuit.as_ref().unwrap();
                 for h in 0..2 {
                     let v = p.world.get(Block([x + 2, y + h, z + 2])).unwrap().unwrap();
-                    assert_eq!(Some(v), c.panel(&p.materials, h == 1, open));
-                    assert_eq!(p.shapes.shape(v) == Shape::Empty, open);
+                    let state = &p.materials.entries[v.id.index() as usize].state;
+                    assert_eq!(state.id, door);
+                    assert_eq!(
+                        state.properties["half"],
+                        if h == 1 { "upper" } else { "lower" }
+                    );
+                    assert_eq!(state.properties["open"], open.to_string());
+                    assert_eq!(state.properties["powered"], open.to_string());
+                    assert!(matches!(p.shapes.shape(v), Shape::Boxes(_)));
                 }
                 assert_eq!(
                     p.world.get(Block([x + 3, y, z + 1])).unwrap(),
@@ -726,11 +692,16 @@ mod tests {
             assert!(p.bind_world("local:save:signal"));
             let before = p.actor.body;
             let opening = Block([x + 2, y, z + 2]);
-            p.actor.body = p.game.actor.body(opening).unwrap();
+            let closed = p.door_change(opening, Some(false)).unwrap()[0].1.unwrap();
+            let parts = p.shapes.resolve(opening, closed, true, |_| None);
+            let panel = parts.boxes()[0];
+            let offset = [0, 1, 2].map(|i| i32::from(panel[i]) * UNIT / 16);
+            p.actor.body = Aabb::new(opening, offset, [128; 3]).unwrap();
             tick(&mut p, 90);
+            let v = p.world.get(opening).unwrap().unwrap();
             assert_eq!(
-                p.shapes.shape(p.world.get(opening).unwrap().unwrap()),
-                Shape::Empty
+                p.materials.entries[v.id.index() as usize].state.properties["open"],
+                "true"
             );
             p.actor.body = before;
             tick(&mut p, 1);

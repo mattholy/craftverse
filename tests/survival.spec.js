@@ -207,6 +207,44 @@ async function craftWithSticks(panel, item, index = 2) {
   return bar.nth(index)
 }
 
+async function useDoor(page, canvas, panel, reopen) {
+  const { bar, take } = await makeSprucePlanks(panel)
+  const name = '云杉木门'
+  await panel.locator('.recipe-book input[type=search]').fill(name)
+  await panel.locator('.recipe-book .results').getByRole('button', { name, exact: true }).click()
+  await take.click({ modifiers: ['Shift'] })
+  await expect(bar.nth(1)).toHaveAttribute('title', '云杉木门 × 3')
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.keyboard.press('2')
+  await expect(page.locator('.hands strong')).toHaveText(name)
+  await digBlock(page, canvas, 5)
+  const use = () => page.mouse.click(640, 400, { button: 'right' })
+  const count = page.locator('.hands span[aria-current=true] b')
+  const lower = '-2023,117,-1016,-1,0,0'
+  const stump = '-2023,116,-1016,0,1,0'
+  await expect(canvas).toHaveAttribute('data-target', stump)
+  await use()
+  await expect(count).toHaveText('2')
+  await expect(canvas).toHaveAttribute('data-target', lower)
+  await use()
+  await expect(canvas).toHaveAttribute('data-target', stump)
+  await reopen()
+  await canvas.click()
+  await expect(canvas).toHaveAttribute('data-target', stump)
+  await look(page, 0, -220)
+  await expect(canvas).toHaveAttribute('data-target', '-2023,117,-1016,0,0,1')
+  await use()
+  await expect(canvas).toHaveAttribute('data-target', lower)
+  // Break the upper half. The lower half must disappear with it.
+  await look(page, -600, 220)
+  await expect(canvas).toHaveAttribute('data-target', '-2023,118,-1016,-1,0,0')
+  await digBlock(page, canvas, 1)
+  await expect(count).toHaveText('3', { timeout: 10000 })
+  await look(page, 600)
+  await expect(canvas).toHaveAttribute('data-target', stump)
+}
+
 async function useFenceGate(page, canvas, panel, reopen) {
   const name = '云杉木栅栏门'
   const slot = await craftWithSticks(panel, name, 1)
@@ -674,6 +712,7 @@ test.describe('survival wood', () => {
   // Keep the same CSS layout while reducing raster work on software WebGPU.
   test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
   for (const [seed, x, y, z, species, goal] of [
+    ['785', -2023, 117, -1016, '云杉', 'a two-block door'],
     ['785', -2023, 117, -1016, '云杉', 'an open fence gate'],
     ['785', -2023, 117, -1016, '云杉', 'a reloaded fence'],
     ['785', -2023, 117, -1016, '云杉', 'reloaded stairs'],
@@ -758,6 +797,7 @@ test.describe('survival wood', () => {
       if (spruce) {
         await canvas.click()
         await gatherAboveTable(page, canvas, x, y, z, 2)
+        if (goal === 'a two-block door') return useDoor(page, canvas, panel, reopen)
         if (goal === 'an open fence gate') return useFenceGate(page, canvas, panel, reopen)
         if (goal === 'a reloaded fence') return recoverFence(page, canvas, panel, reopen)
         if (goal === 'reloaded stairs') return recoverSteps(page, canvas, panel, reopen, true)

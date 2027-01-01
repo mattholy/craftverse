@@ -62,6 +62,19 @@ impl Actor {
         action: Action,
         link: Option<(Block, Option<Voxel>)>,
     ) -> Result<Commit, Rejection> {
+        self.interact_chain(world, shapes, direction, action, link.as_slice())
+    }
+
+    /// The trusted host may retire a supported pair with its base. Extra
+    /// cells must form a contiguous chain, never an arbitrary edit list.
+    pub fn interact_chain(
+        &self,
+        world: &mut World,
+        shapes: &Shapes,
+        direction: [f64; 3],
+        action: Action,
+        links: &[(Block, Option<Voxel>)],
+    ) -> Result<Commit, Rejection> {
         let space = Space { world, shapes };
         if !space
             .overlaps(self.body)
@@ -100,17 +113,23 @@ impl Actor {
                 (b, Some(v))
             }
         };
-        if let Some((b, v)) = link {
+        if links.len() > 2 || (links.len() == 2 && edit.1.is_some()) {
+            return Err(Rejection::WrongTarget);
+        }
+        let mut previous = edit.0;
+        for &(b, v) in links {
             if b.0
                 .into_iter()
-                .zip(edit.0.0)
+                .zip(previous.0)
                 .map(|(a, b)| a.abs_diff(b) as u128)
                 .sum::<u128>()
                 != 1
+                || b == edit.0
                 || v.is_some() != edit.1.is_some()
             {
                 return Err(Rejection::WrongTarget);
             }
+            previous = b;
             if world.get(b).map_err(read_error)?.is_some() == v.is_some() {
                 return Err(Rejection::Occupied);
             }
@@ -119,13 +138,13 @@ impl Actor {
         let after = |p| {
             if p == edit.0 {
                 edit.1
-            } else if let Some((_, cell)) = link.filter(|(at, _)| *at == p) {
+            } else if let Some(&(_, cell)) = links.iter().find(|(at, _)| *at == p) {
                 cell
             } else {
                 world.get(p).ok().flatten()
             }
         };
-        for (b, _) in std::iter::once(edit).chain(link) {
+        for (b, _) in std::iter::once(edit).chain(links.iter().copied()) {
             let [x, y, z] = b.0;
             for [dx, _, dz] in std::iter::once([0; 3]).chain(super::model::SIDES) {
                 let (Some(x), Some(z)) = (x.checked_add(dx), z.checked_add(dz)) else {
@@ -143,7 +162,7 @@ impl Actor {
             }
         }
         world
-            .edit(std::iter::once(edit).chain(link))
+            .edit(std::iter::once(edit).chain(links.iter().copied()))
             .map_err(read_error)
     }
 }

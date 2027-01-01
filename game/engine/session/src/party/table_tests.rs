@@ -420,7 +420,7 @@ fn survival_guest_places_from_selected_slot_and_smelts_in_world() {
 
 #[test]
 fn optional_lists_are_bounded_without_truncating_an_entry_or_the_panel() {
-    let huge = "木".repeat(24_000);
+    let huge = "木".repeat(MAX_RECIPES_BYTES / 5);
     assert_eq!(
         bounded_list(["ok", &huge], 256, MAX_PALETTE_BYTES),
         json!(["ok"])
@@ -549,6 +549,17 @@ fn guest_can_craft_the_last_fence_gate_in_the_full_book() {
     );
 }
 
+#[test]
+fn guest_can_craft_doors_with_the_full_book() {
+    guest_crafts_recipe(
+        json!([{"item":"craftverse:item:warped_planks","count":6}]),
+        "_door",
+        19,
+        "craftverse:recipe:warped_door",
+        json!({"item":"craftverse:item:warped_door","count":3}),
+    );
+}
+
 fn guest_crafts_recipe(items: Value, suffix: &str, count: usize, id: &str, expected: Value) {
     let (mut p, _) = fixture();
     assert!(p.admit("shared", A, "1", "", true));
@@ -581,8 +592,7 @@ fn guest_crafts_recipe(items: Value, suffix: &str, count: usize, id: &str, expec
     assert!(made["slots"].as_array().unwrap().iter().all(Value::is_null));
 }
 
-#[test]
-fn guest_gate_changes_shape_without_changing_color_and_respects_occupants() {
+fn entrance(item: &str) -> (Play, Block, Aabb) {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:save:shared"));
     while p.stream() {}
@@ -594,9 +604,7 @@ fn guest_gate_changes_shape_without_changing_color_and_respects_occupants() {
     }
     let start = p.game.actor.body(Block([x, y, z])).unwrap();
     p.actor.body = start;
-    p.items.backpack =
-        serde_json::from_value(json!([{"item":"craftverse:item:oak_fence_gate","count":1}]))
-            .unwrap();
+    p.items.backpack = serde_json::from_value(json!([{"item":item,"count":1}])).unwrap();
     let event = p.request_edit(0., -0.68, true, "0").unwrap();
     assert_eq!(p.commit_edit(&event), "ok");
     let at = Block([x + 2, y, z]);
@@ -604,6 +612,41 @@ fn guest_gate_changes_shape_without_changing_color_and_respects_occupants() {
     let m = p.party.get_mut(A).unwrap();
     m.actor.body = start;
     m.pitch = -0.51;
+    (p, at, start)
+}
+
+#[test]
+fn guest_door_order_targets_both_halves_once_and_requires_permission() {
+    let (mut p, at, _) = entrance("craftverse:item:oak_door");
+    let models = |p: &mut Play| {
+        let packet = patch(p, A);
+        [at.0, flow::around(at.0)[5]].map(|pos| {
+            packet["models"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|m| m[0] == json!(pos))
+                .unwrap()[1]
+                .clone()
+        })
+    };
+    let closed = json!([[0, 0, 0, 3, 16, 16]]);
+    assert_eq!(models(&mut p), [closed.clone(), closed.clone()]);
+    p.party.get_mut(A).unwrap().pitch = 0.;
+    let request = json!({"panel":{"open":{"slot":0,"target":p.target(0.,0.)}}});
+    assert!(p.set_member_build(A, "1", false));
+    submit(&mut p, A, request.clone(), "denied");
+    assert_eq!(models(&mut p), [closed.clone(), closed]);
+    assert!(p.set_member_build(A, "1", true));
+    let order = submit(&mut p, A, request, "ok");
+    assert_eq!(p.order(A, "1", &order), "ok");
+    let open = json!([[0, 0, 0, 16, 16, 3]]);
+    assert_eq!(models(&mut p), [open.clone(), open]);
+}
+
+#[test]
+fn guest_gate_changes_shape_without_changing_color_and_respects_occupants() {
+    let (mut p, at, start) = entrance("craftverse:item:oak_fence_gate");
     let parts = |p: &mut Play| {
         let packet = patch(p, A);
         packet["models"]

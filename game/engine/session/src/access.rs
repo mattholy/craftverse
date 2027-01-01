@@ -89,7 +89,8 @@ pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
 
 impl Play {
     fn interactive(&self, id: &StableId) -> bool {
-        self.materials.gates.contains(id)
+        self.materials.doors.contains_key(id)
+            || self.materials.gates.contains(id)
             || self.rules.catalog.block_use(id).is_some()
             || self
                 .game
@@ -199,6 +200,11 @@ impl Play {
                 issued: None,
                 marker: self.targets.watch(&self.instance, hit.block),
             });
+        } else if self.materials.doors.contains_key(id) {
+            if !self.toggle_door(hit.block) {
+                return "rejected";
+            }
+            self.input.cancel();
         } else if self.materials.gates.contains(id) {
             if !self.toggle_gate(hit.block, yaw) {
                 return "rejected";

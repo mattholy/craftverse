@@ -203,7 +203,7 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
     let (book, _) = craftverse_content::default_workshop();
     let furnace = "craftverse:station:furnace";
     let processor = book.processor(furnace).unwrap();
-    let check_block = |name: &str, ticks, fuel| {
+    let check_block = |name: &str, ticks: u16, fuel| {
         let id = format!("craftverse:item:{name}");
         let block = book.item(&id).unwrap().places.as_ref().unwrap();
         assert_eq!(block.id.as_str(), format!("craftverse:block:{name}"));
@@ -213,7 +213,7 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
         let faster = book.harvest(block, &axe, false).unwrap();
         assert_eq!(
             (faster.ticks, faster.wear),
-            (if ticks == 225 { 114 } else { 90 }, 1),
+            (ticks.div_ceil(6) * 3, 1),
             "{name}"
         );
         for natural in [true, false] {
@@ -240,6 +240,7 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
         check_block(&format!("{wood}_planks"), 180, fuel);
         check_block(&format!("{wood}_fence"), 180, fuel);
         check_block(&format!("{wood}_fence_gate"), 180, fuel);
+        check_block(&format!("{wood}_door"), 270, fuel);
         let planks = format!("craftverse:item:{wood}_planks");
         for part in parts {
             for prefix in ["", "stripped_"] {
@@ -467,6 +468,10 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
         ("cobbled_deepslate", "deepslate", 10),
         ("sand", "glass", 10),
         ("netherrack", "nether_brick", 10),
+        ("iron_ore", "iron_ingot", 70),
+        ("deepslate_iron_ore", "iron_ingot", 70),
+        ("copper_ore", "copper_ingot", 70),
+        ("deepslate_copper_ore", "copper_ingot", 70),
         ("red_sand", "glass", 10),
         ("oak_leaves", "leaf_litter", 10),
         ("stone_bricks", "cracked_stone_bricks", 10),
