@@ -15,15 +15,15 @@
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
 ![status](https://img.shields.io/badge/status-early%20development-F59E0B?style=for-the-badge)
-![world](https://img.shields.io/badge/world-local%20prototype-94A3B8?style=for-the-badge)
-![mods](https://img.shields.io/badge/mods-static%20validation-22C55E?style=for-the-badge)
+![multiplayer](https://img.shields.io/badge/multiplayer-local%20testing-0284C7?style=for-the-badge)
+![mods](https://img.shields.io/badge/mods-trusted%20packages-22C55E?style=for-the-badge)
 [![license](https://img.shields.io/badge/license-MITNC--1.1-red?style=for-the-badge)](LICENSE)
 
-**面向浏览器的通用体素引擎与第一款方块沙盒游戏**
+**Craftverse · 浏览器里的方块沙盒与可复用的体素引擎**
 
-你的下一款体素游戏，何不跑在浏览器里呢？
+从搭建第一座工坊，到设计一整套游戏规则。
 
-[快速开始](#-运行指南) · [开发指南](#-开发指南) · [项目结构](#项目结构) · [Mod 创作](mod_sdk/README.md) · [公开文档](docs/README.md)
+[运行指南](#-运行指南) · [玩家指南](docs/web-client.md) · [服主管理](server/README.md#服主管理面板) · [Mod 创作](mod_sdk/README.md) · [开发指南](#-开发指南) · [项目结构](#项目结构)
 
 </div>
 
@@ -31,32 +31,34 @@
 
 ## 🌌 简介
 
-**Craftverse Engine** 提供可复用的体素世界、模拟和渲染能力。**Craftverse** 是在它之上开发的第一款游戏。我们的目标是让官方玩法作为默认随游戏提供的基础 Mod，与第三方使用同一套公开接口。更换内容包和世界配置，就能用同一引擎运行另一款体素游戏。
+**Craftverse** 是一款第一人称方块沙盒游戏。你可以在创造模式里搭建自动运转的工坊，也可以在生存模式里采集材料、合成工具、种植小麦，或前往下界探索巨型菌林和熔岩瀑布。单人世界默认保存在浏览器本地。
 
-| 能力              | 愿景                                                                |
-| ----------------- | ------------------------------------------------------------------- |
-| 🧊 **体素世界**   | 浏览器内生成、探索与建造，目标是 4000+ 格世界高度、数十公里渲染距离 |
-| ⚙️ **可复用引擎** | Rust + WASM 的模拟 / 渲染 / 存储核心，可独立演进                    |
-| 👥 **多人联机**   | 房间协作与独立服务器两种联机形态                                    |
-| 🧩 **Mod 生态**   | 纯数据扩展、资源包、光影包与整合包                                  |
-| 🔒 **可携带身份** | 加密身份包，跨设备恢复同一玩家进度                                  |
+**Craftverse Engine** 用 Rust 实现世界生成、模拟与存储，通过 WebAssembly 在浏览器中运行，并使用 WebGPU 渲染。Craftverse 是引擎上的第一款游戏，随游戏提供的[官方基础 Mod](game/content/README.md) 定义方块、配方和世界规则。开发者可以扩展这套玩法，也可以替换整个基础包。
 
 ### 当前进度
 
-目前可以在浏览器中创建本地世界、建造、管理物品、合成工具和保存进度。游戏内可体验随构建提供的界面与主题示例。[Mod SDK](mod_sdk/README.md) 提供静态校验和实验性接口说明。
+| 入口                                                  | 当前可以做什么                                                                                                 |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [单人游戏](docs/web-client.md#单人入口)               | 创建或导入角色，按种子生成世界，保存进度，导出可分享的世界副本。                                               |
+| [好友房间](#本机联机)                                 | 房主从暂停菜单开放世界，审核加入申请、分配建造权限并保存进度。                                                 |
+| [独立服务器](#用-docker-compose-启动多人服和管理面板) | 用 Docker Compose 启动游戏服和管理面板。所有玩家离开后，服务器仍可运行。                                       |
+| [服主管理](server/README.md#服主管理面板)             | 通过网页面板或 [MCP](server/README.md#agent-与-mcp) 查看状态、管理成员与模组、发送公告、重启游戏服和导出世界。 |
+| [Mod 开发](mod_sdk/README.md)                         | 用附加包给官方玩法添加潮光砖，或独立运行海岸玩法，制作海盐砖并保存、重载世界。                                 |
 
-同一构建已能运行官方游戏、附加方块和不依赖官方内容的独立海岸玩法。参见[受信包回归](docs/content-compatibility.md)与[剩余迁移](TODO.md)。本机可验证好友房间与[独立服管理](server/README.md)。公网联机、玩家自行安装和脚本授权尚未开放。
+**开发版范围**　游玩需要支持 WebGPU 的桌面版 Chrome 或 Edge。联机目前限同一台电脑上的浏览器，访客使用简化视图。服主管理面板支持中英文、手机访问和 [HTTPS 反向代理](server/README.md#反向代理)。模组由开发者或服主预先配置，资源包管理目前支持联机方块配色。公网联机、玩家自行安装外部包和脚本授权尚未开放。
+
+**长期目标**　引擎以超过 4,000 格的世界高度和数十公里的渲染距离为目标，实际表现以同场景实测为准。官方玩法逐步迁移到与第三方 Mod 共用的公开接口，详见[开发记录](docs/content-compatibility.md)和[待迁移项](TODO.md)。
 
 ### 项目结构
 
-| 入口                                    | 面向谁       | 内容                         |
-| --------------------------------------- | ------------ | ---------------------------- |
-| [game/](game/README.md)                 | 游戏开发者   | 游戏客户端与官方玩法         |
-| [game/engine/](game/engine/README.md)   | 引擎开发者   | Rust 体素引擎（wgpu / WASM） |
-| [game/content/](game/content/README.md) | 内容开发者   | 官方基础 Mod 与世界模板      |
-| [server/](server/README.md)             | 服务端与服主 | 独立 Rust 多人服务端         |
-| [mod_sdk/](mod_sdk/README.md)           | 第三方作者   | Mod 格式、示例与编程助手指引 |
-| [docs/](docs/README.md)                 | 玩家与开发者 | 公开指南与架构说明           |
+| 入口                                    | 面向谁       | 内容                                      |
+| --------------------------------------- | ------------ | ----------------------------------------- |
+| [game/](game/README.md)                 | 游戏开发者   | 游戏客户端与官方玩法                      |
+| [game/engine/](game/engine/README.md)   | 引擎开发者   | Rust 体素引擎（wgpu / WASM）              |
+| [game/content/](game/content/README.md) | 内容开发者   | 官方基础 Mod 与世界模板                   |
+| [server/](server/README.md)             | 服务端与服主 | 独立 Rust 游戏服、Web 管理面板与 MCP 接口 |
+| [mod_sdk/](mod_sdk/README.md)           | 第三方作者   | Mod 格式、示例与编程助手指引              |
+| [docs/](docs/README.md)                 | 玩家与开发者 | 公开指南与架构说明                        |
 
 ---
 
