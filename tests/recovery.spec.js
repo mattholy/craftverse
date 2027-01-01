@@ -71,7 +71,7 @@ test('no persistence and quota denial still allow emergency export, retry and ro
   await expect(page.locator('[data-save]')).toHaveText('已保存')
   await close(page)
   await selectWorld(page)
-  await button(page, '管理').click()
+  await button(page, '编辑世界').click()
   const tools = page.getByRole('dialog')
   await expect(tools.locator('time')).toHaveCount(2)
   await expect(tools).toContainText('世界快照')
@@ -138,6 +138,6 @@ prototype.createWritable=async function(...args){
     await openPause(next)
     await close(next)
     await selectWorld(next)
-    await expect(button(next, '管理')).toBeVisible()
+    await expect(button(next, '编辑世界')).toBeVisible()
   })
 }

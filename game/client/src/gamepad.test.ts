@@ -43,7 +43,7 @@ it('follows inventory rows on screen even when the hotbar comes first in the DOM
   }
 })
 
-it('keeps Back in the menu, skips unavailable bindings and repeats only navigation', () => {
+function gamepad() {
   let frame: (time: number) => void
   const buttons = Array.from({ length: 16 }, () => ({ pressed: false }))
   vi.stubGlobal('requestAnimationFrame', (tick: typeof frame) => {
@@ -62,6 +62,11 @@ it('keeps Back in the menu, skips unavailable bindings and repeats only navigati
     buttons.forEach((button, i) => (button.pressed = keys.includes(i)))
     frame(time)
   }
+  return tick
+}
+
+it('keeps Back in the menu, skips unavailable bindings and repeats only navigation', () => {
+  const tick = gamepad()
   const pause = vi.fn()
   const settings = ref({ ...defaults })
   const wrapper = mount(
@@ -103,6 +108,53 @@ it('keeps Back in the menu, skips unavailable bindings and repeats only navigati
     expect(select.selectedIndex).toBe(2)
   } finally {
     window.removeEventListener('cv-pause', pause)
+    wrapper.unmount()
+  }
+})
+
+it('pages through read-only content and leaves it at either end', () => {
+  const tick = gamepad()
+  const wrapper = mount(
+    {
+      setup() {
+        useGamepad(ref({ ...defaults }))
+        return () =>
+          h('dialog', { open: true }, [
+            h('div', { class: 'dialog-content' }, [
+              h('select'),
+              h('section', { tabindex: 0, 'data-pad-scroll': '' }),
+            ]),
+            h('button', { 'data-back': '' }),
+          ])
+      },
+    },
+    { attachTo: document.body },
+  )
+  try {
+    const area = wrapper.get('.dialog-content').element
+    const mode = wrapper.get('select').element
+    const packs = wrapper.get('section').element
+    const back = wrapper.get('button').element
+    Object.defineProperty(area, 'clientHeight', { value: 200 })
+    Object.defineProperty(area, 'scrollHeight', { value: 480, configurable: true })
+    mode.focus()
+    tick(0)
+    tick(10, 13)
+    expect(document.activeElement).toBe(packs)
+    tick(500, 13)
+    expect(area.scrollTop).toBeGreaterThan(0)
+    tick(650, 13)
+    tick(800, 13)
+    expect(document.activeElement).toBe(back)
+    tick(900, 12)
+    expect(document.activeElement).toBe(packs)
+    area.scrollTop = 0
+    tick(1400, 12)
+    expect(document.activeElement).toBe(mode)
+    Object.defineProperty(area, 'scrollHeight', { value: 200 })
+    tick(1500, 13)
+    expect(document.activeElement).toBe(back)
+  } finally {
     wrapper.unmount()
   }
 })

@@ -525,7 +525,7 @@ test('a second tab cannot write until the first disappears', async ({ page, cont
 async function exportFile(page, name) {
   await page.evaluate(() => (globalThis.showSaveFilePicker = undefined))
   await selectWorld(page, name)
-  await page.getByText('管理', { exact: true }).click()
+  await page.getByText('编辑世界', { exact: true }).click()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   const download = page.waitForEvent('download')
   await page.getByText('导出世界', { exact: true }).click()

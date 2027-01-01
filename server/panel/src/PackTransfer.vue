@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { NButton, NIcon, NModal } from 'naive-ui'
+import { NButton, NIcon } from 'naive-ui'
 import {
   ArrowForwardOutline,
   ArrowBackOutline,
@@ -13,17 +13,21 @@ import { activate, packKey, packOrder, modList, type VisualKind } from './worldP
 import DefaultResource from './DefaultResource.vue'
 
 type Option = { value: string; label: string; disabledReason?: string }
-const { kind, status, selected, running, labels } = defineProps<{
+const { kind, status, selected, running, labels, disabled } = defineProps<{
   kind: VisualKind | 'mods'
   status: Status
   selected: string[]
   running: boolean
+  disabled: boolean
   labels: Map<string, string>
 }>()
-const emit = defineEmits<{ cancel: []; apply: [values: string[]] }>()
+const emit = defineEmits<{ 'update:selected': [values: string[]] }>()
 const { t } = useI18n()
-// Keep changes local to this dialog until explicitly confirmed.
-const draft = ref(packOrder(kind, selected))
+// The form owns the entire draft across tabs. Only its submit action writes to the server.
+const draft = computed({
+  get: () => packOrder(kind, selected),
+  set: (keys: string[]) => emit('update:selected', packOrder(kind, keys)),
+})
 const options = computed<Option[]>(() => {
   const packs = kind === 'mods' ? modList(status) : status[kind]
   return packs.map((pack) => {
@@ -54,7 +58,8 @@ const columns = computed(() => {
 })
 const lists = ref<HTMLElement>()
 async function toggle(value: string, active: boolean, index: number) {
-  if (active) draft.value.splice(index, 1)
+  if (disabled) return
+  if (active) draft.value = draft.value.filter((key) => key !== value)
   else draft.value = activate(kind, draft.value, value)
   await nextTick()
   // The moved button no longer exists. Keep keyboard focus in the same
@@ -70,25 +75,29 @@ async function toggle(value: string, active: boolean, index: number) {
   target?.focus()
 }
 function move(index: number, delta: -1 | 1) {
-  const value = draft.value[index]
-  if (value === undefined || !draft.value[index + delta]) return
-  draft.value.splice(index, 1)
-  draft.value.splice(index + delta, 0, value)
+  const keys = [...draft.value]
+  const value = keys[index]
+  if (disabled || value === undefined || !keys[index + delta]) return
+  keys.splice(index, 1)
+  keys.splice(index + delta, 0, value)
+  draft.value = keys
+  nextTick(() =>
+    lists.value?.querySelectorAll<HTMLButtonElement>('.active .toggle')[index + delta]?.focus(),
+  )
 }
 </script>
 <template>
-  <NModal
-    :show="true"
-    preset="card"
-    style="width: min(760px, 96vw); max-height: 94dvh; overflow: auto"
-    :title="t('worlds.' + kind)"
-    :mask-closable="false"
-    @update:show="emit('cancel')"
+  <div
+    class="transfer"
+    :class="kind"
+    :data-testid="'transfer-' + kind"
+    :aria-label="t('packages.' + kind)"
+    role="group"
   >
-    <p v-if="kind !== 'mods'" class="hint">
-      {{ t(kind === 'resources' ? 'worlds.order' : 'worlds.shaderHint') }}
-    </p>
-    <p class="hint">{{ t('transfer.versions') }}</p>
+    <div v-if="kind !== 'mods'" class="hint">
+      <strong>{{ t('packages.' + kind) }}</strong>
+      <p>{{ t(kind === 'resources' ? 'worlds.order' : 'worlds.shaderHint') }}</p>
+    </div>
     <div class="columns" ref="lists">
       <section
         v-for="column in columns"
@@ -96,7 +105,7 @@ function move(index: number, delta: -1 | 1) {
         :class="column.key"
         :data-testid="'pack-' + column.key"
       >
-        <h3>
+        <h3 aria-live="polite">
           {{ t('transfer.' + column.key) }}<span>{{ column.items.length }}</span>
         </h3>
         <p v-if="!column.items.length && !(column.active && kind === 'resources')">
@@ -109,7 +118,7 @@ function move(index: number, delta: -1 | 1) {
             <button
               type="button"
               class="toggle"
-              :disabled="!!item.disabledReason"
+              :disabled="disabled || !!item.disabledReason"
               :title="item.disabledReason"
               :aria-label="
                 t(column.active ? 'transfer.remove' : 'transfer.add', { name: item.label })
@@ -123,11 +132,11 @@ function move(index: number, delta: -1 | 1) {
               >
               <NIcon v-if="!column.active"><ArrowForwardOutline /></NIcon>
             </button>
-            <template v-if="column.active && draft.length > 1">
+            <template v-if="column.active && kind === 'resources' && draft.length > 1">
               <NButton
                 quaternary
                 size="small"
-                :disabled="index === 0"
+                :disabled="disabled || index === 0"
                 :aria-label="t('transfer.up', { name: item.label })"
                 @click="move(index, -1)"
               >
@@ -138,7 +147,7 @@ function move(index: number, delta: -1 | 1) {
               <NButton
                 quaternary
                 size="small"
-                :disabled="index === draft.length - 1"
+                :disabled="disabled || index === draft.length - 1"
                 :aria-label="t('transfer.down', { name: item.label })"
                 @click="move(index, 1)"
               >
@@ -152,21 +161,14 @@ function move(index: number, delta: -1 | 1) {
         </ul>
       </section>
     </div>
-    <p v-if="running && kind !== 'mods'" class="detail">{{ t('packages.recheck') }}</p>
-    <div class="row actions">
-      <NButton data-testid="pack-cancel" @click="emit('cancel')">{{ t('common.cancel') }}</NButton>
-      <NButton
-        data-testid="pack-confirm"
-        type="primary"
-        @click="emit('apply', packOrder(kind, draft))"
-        >{{ t('transfer.confirm') }}</NButton
-      >
-    </div>
-  </NModal>
+  </div>
 </template>
 <style scoped>
 .hint {
-  margin-bottom: 12px;
+  margin-bottom: 7px;
+}
+.hint p {
+  font-size: 13px;
 }
 .columns {
   display: grid;
@@ -177,7 +179,7 @@ section {
   border: 1px solid #dce6e0;
   border-radius: 10px;
   overflow: hidden;
-  min-height: min(32dvh, 240px);
+  min-height: min(14dvh, 140px);
 }
 h3 {
   display: flex;
@@ -205,9 +207,8 @@ ul {
   list-style: none;
   margin: 0;
   padding: 6px;
-  max-height: 42dvh;
+  max-height: 27dvh;
   overflow: auto;
-  overscroll-behavior: contain;
 }
 li[data-value] {
   display: flex;
@@ -257,12 +258,8 @@ li[data-value]:focus-within {
   color: #167153;
   font-size: 18px;
 }
-.detail {
-  margin-top: 8px;
-}
-.actions {
-  justify-content: flex-end;
-  margin-top: 20px;
+.mods ul {
+  max-height: 48dvh;
 }
 @media (max-width: 560px) {
   .columns {
@@ -272,8 +269,9 @@ li[data-value]:focus-within {
   section {
     min-height: 0;
   }
-  ul {
-    max-height: 24dvh;
+  ul,
+  .mods ul {
+    max-height: 26dvh;
   }
   .toggle .n-icon {
     transform: rotate(90deg);

@@ -1,14 +1,5 @@
 {
   "fieldMap": {
-    "gate": "当前站在返回门上",
-    "entry": "改用{name}初始入口",
-    "travel": "前往{name}",
-    "refused": "找不到安全落点，已留在原地。",
-    "night": "夜晚",
-    "day": "白天",
-    "rain": "降雨",
-    "clear": "晴朗",
-    "rest": "休息到日出",
     "used": "操作成功",
     "creatures": "H 驯养 · G 繁殖 · T 交易 · V 近战 · B 投掷 · J 挑战",
     "use": "{button}或 R 使用 · 潜行时可将手持方块贴在瞄准面上",
@@ -317,15 +308,29 @@
     "bounds": "起点超出轨道范围",
     "corrupt": "场景数据损坏"
   },
+  "worldTransfer": {
+    "resources": "资源包",
+    "available": "未启用",
+    "active": "已启用",
+    "add": "启用「{name}」",
+    "remove": "停用「{name}」",
+    "up": "上移「{name}」",
+    "down": "下移「{name}」",
+    "order": "上方的资源包优先。每个世界只能启用一个光影效果。",
+    "empty": "没有可启用的包",
+    "none": "此世界尚未启用模组",
+    "locked": "始终启用 · 固定在底部"
+  },
+  "pausedWorld": {
+    "content": "已启用的内容",
+    "readOnly": "只读。请在世界列表的「编辑世界 → 世界配置」中修改。"
+  },
   "worldEditor": {
     "title": "世界配置",
     "basic": "基础设置",
     "version": "{name} 的版本",
     "unavailable": "此版本不含该内容",
-    "incompatible": "切换版本前，请先停用目标版本不支持的内容。",
-    "readOnly": "此处仅供查看。请返回主菜单，在「管理 → 世界配置」中更改启用项、版本和配置。",
-    "none": "此世界未启用模组",
-    "content": "模组与材质包"
+    "incompatible": "切换版本前，请先停用目标版本不支持的内容。"
   },
   "menu": {
     "needCharacter": "请先登录并选择角色。",
@@ -389,14 +394,14 @@
     "deleteNote": "永久删除「{name}」在本站的存档、所有玩家进度和世界快照？此操作无法撤销。",
     "confirmDelete": "确认删除",
     "cleanup": "世界已删除，但部分本地数据未能清理。",
-    "manage": "管理",
+    "manage": "编辑世界",
     "export": "导出世界",
     "import": "导入世界",
     "archive": "选择 .cvworld",
     "migrate": "迁移原世界，保留 ID 和玩家数据",
     "original": "迁移原世界",
     "copy": "创建独立副本",
-    "backupWarning": "清除站点数据可能丢失世界、世界快照和角色。请在「管理」和「角色管理」中分别导出到站点外。",
+    "backupWarning": "清除站点数据可能丢失世界、世界快照和角色。请在「编辑世界」和「角色管理」中分别导出到站点外。",
     "snapshots": "世界快照",
     "currentSave": "当前存档",
     "emptySnapshots": "暂无快照。游玩期间约每 30 分钟保留一份，最多三份。",
@@ -436,11 +441,10 @@
     "stack": "取整组"
   },
   "packs": {
-    "autoCheck": "打开管理页时自动检查 {repo} 的更新",
+    "changed": "已安装的包发生变化，请返回主菜单重新检查更新。",
+    "updates": "有 {count} 个包可更新",
     "permissions": "声明的玩家权限 {ids}",
     "update": "更新",
-    "check": "检查更新",
-    "current": "没有可安装的新版本。",
     "backpack": "{name}（替换背包布局）",
     "findMods": "搜索模组",
     "findTextures": "搜索材质包",
@@ -458,10 +462,7 @@
     "worlds": "已在 {count} 个世界中启用",
     "exportMod": "导出模组",
     "exportTexture": "导出材质包",
-    "metadata": "标识 {id} · 版本 {version}",
     "license": "许可证 {license}",
-    "panels": "包含 {count} 个界面面板",
-    "theme": "包含 {count} 项界面样式",
     "formats": "安装 .cvpack 界面模组、主题或光影后，在世界配置中启用。",
     "storage": "无法读写内容库，请检查站点存储权限和空间。",
     "invalid": "文件无效或不受支持。请选择不超过 256 KiB 的 Manifest V1 界面模组、主题或光影包。",

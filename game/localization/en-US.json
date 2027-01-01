@@ -1,14 +1,5 @@
 {
   "fieldMap": {
-    "gate": "Standing on a return gate",
-    "entry": "Use the entrance to {name}",
-    "travel": "Travel to {name}",
-    "refused": "No safe landing. You stayed in place.",
-    "night": "Night",
-    "day": "Day",
-    "rain": "Rain",
-    "clear": "Clear",
-    "rest": "Rest until dawn",
     "used": "Done",
     "creatures": "H Tame · G Breed · T Trade · V Strike · B Throw · J Challenge",
     "use": "Use {button} or R · Crouch to place a held block against the targeted face",
@@ -317,15 +308,29 @@
     "bounds": "Starting position outside the track",
     "corrupt": "Corrupt scene data"
   },
+  "worldTransfer": {
+    "resources": "Resource packs",
+    "available": "Available",
+    "active": "Enabled",
+    "add": "Enable {name}",
+    "remove": "Disable {name}",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "order": "Packs higher in the list take priority. Only one shader effect can be active per world.",
+    "empty": "No more packs available",
+    "none": "No mods enabled in this world",
+    "locked": "Always enabled · Fixed at the bottom"
+  },
+  "pausedWorld": {
+    "content": "Active packs",
+    "readOnly": "Read only. Choose Edit world → World configuration in the world list to make changes."
+  },
   "worldEditor": {
     "title": "World configuration",
     "basic": "General",
     "version": "Version of {name}",
     "unavailable": "Unavailable in this version",
-    "incompatible": "Disable unsupported content before switching versions.",
-    "readOnly": "Read only. Return to the main menu and choose Manage → World configuration to change active packs, versions or settings.",
-    "none": "No mods enabled in this world",
-    "content": "Mods and resource packs"
+    "incompatible": "Disable unsupported content before switching versions."
   },
   "menu": {
     "needCharacter": "Log in and select a character first.",
@@ -389,14 +394,14 @@
     "deleteNote": "Permanently delete “{name}” from this site, including all player progress and world snapshots? This cannot be undone.",
     "confirmDelete": "Confirm deletion",
     "cleanup": "The world was deleted, but some local data could not be removed.",
-    "manage": "Manage",
+    "manage": "Edit world",
     "export": "Export world",
     "import": "Import world",
     "archive": "Choose .cvworld",
     "migrate": "Migrate original world with ID and player data",
     "original": "Migrate original",
     "copy": "Create independent copy",
-    "backupWarning": "Clearing site data can erase worlds, world snapshots and characters. Back up worlds and characters separately.",
+    "backupWarning": "Clearing site data can erase worlds, snapshots and characters. Use Edit world and Manage characters to export backups.",
     "snapshots": "World snapshots",
     "currentSave": "Current save",
     "emptySnapshots": "No snapshots yet. Up to three are kept about 30 minutes apart while playing.",
@@ -436,11 +441,10 @@
     "stack": "Take stack"
   },
   "packs": {
-    "autoCheck": "Check {repo} for updates when opening this page",
+    "changed": "The installed packages changed. Return to the main menu to check for updates again.",
+    "updates": "Available package updates: {count}",
     "permissions": "Declared player permissions {ids}",
     "update": "Update",
-    "check": "Check for updates",
-    "current": "No newer version available.",
     "backpack": "{name} (replace backpack layout)",
     "findMods": "Search mods",
     "findTextures": "Search texture packs",
@@ -458,10 +462,7 @@
     "worlds": "Enabled in {count} worlds",
     "exportMod": "Export mod",
     "exportTexture": "Export texture pack",
-    "metadata": "ID {id} · Version {version}",
     "license": "License {license}",
-    "panels": "UI panels: {count}",
-    "theme": "Theme properties: {count}",
     "formats": "Install a .cvpack UI mod, theme or lighting effect, then enable it in the world editor.",
     "storage": "Cannot access the library. Check site storage permissions and free space.",
     "invalid": "Invalid or unsupported package. Choose a Manifest V1 interface, theme or lighting pack up to 256 KiB.",

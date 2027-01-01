@@ -73,6 +73,7 @@ export function setEnabled(entry: Entry, kind: Section, world: string, value: bo
   const key = kind === section(entry.files) ? 'worlds' : 'textures'
   const list = (entry[key] ?? []).filter((id) => id !== world)
   if (value) list.push(world)
+  if (!value && kind === 'textures' && entry.resourceOrder) delete entry.resourceOrder[world]
   entry[key] = list
 }
 export function fromDocuments(documents: Documents): Files {
@@ -214,14 +215,23 @@ export interface Entry {
   files: Files
   worlds: string[]
   textures?: string[]
-  checkedRepo?: string
+  resourceOrder?: Record<string, number>
   settings?: Record<string, Record<string, number | boolean>>
 }
-// Themes are applied from first to last. Show the highest priority first,
-// without changing storage order or the order of mod panel registration.
-export function displayEntries(entries: Entry[], kind: Section) {
+// Rank zero is the winning resource. Worlds without explicit ranks retain
+// installation priority, and mod panel registration always uses library order.
+export function displayEntries(entries: Entry[], kind: Section, world?: string) {
   const matches = entries.filter((entry) => hasSection(entry.files, kind))
-  return kind === 'textures' ? matches.reverse() : matches
+  if (kind !== 'textures') return matches
+  matches.reverse()
+  if (world === undefined) return matches
+  const rank = (entry: Entry) => entry.resourceOrder?.[world] ?? Number.MAX_SAFE_INTEGER
+  return matches.sort((a, b) => rank(a) - rank(b))
+}
+export function activeResources(entries: Entry[], world: string) {
+  return displayEntries(entries, 'textures', world).filter((entry) =>
+    enabled(entry, 'textures', world),
+  )
 }
 export function library(): Entry[] {
   const raw = localStorage.getItem(libraryKey)
@@ -258,6 +268,18 @@ export function library(): Entry[] {
     }
     if (!Array.isArray(worlds) || !worlds.every((id) => typeof id === 'string'))
       throw new Error('cv:uiInvalid')
+    const order = entry.resourceOrder
+    if (
+      order !== undefined &&
+      (!order ||
+        typeof order !== 'object' ||
+        Array.isArray(order) ||
+        Object.entries(order).some(
+          ([world, rank]) =>
+            !Number.isSafeInteger(rank) || rank < 0 || !enabled(entry, 'textures', world),
+        ))
+    )
+      throw new Error('cv:uiInvalid')
   }
   return entries
 }
@@ -277,6 +299,7 @@ export function forgetContent(id: string) {
     for (const entry of entries) {
       entry.worlds = entry.worlds.filter((world) => world !== id)
       if (entry.textures) entry.textures = entry.textures.filter((w) => w !== id)
+      if (entry.resourceOrder) delete entry.resourceOrder[id]
       if (entry.settings) delete entry.settings[id]
     }
   })
@@ -306,9 +329,8 @@ export function activeContent(id: string, entries: Entry[]) {
   )
   if (new Set(active.map((e) => manifest(e.files).id)).size !== active.length)
     throw new Error('cv:uiConflict')
-  const shaders = active.filter(
-    (e) => enabled(e, 'textures', id) && e.files.source?.['resources/effects.json'],
-  )
+  const resources = activeResources(active, id)
+  const shaders = resources.filter((e) => e.files.source?.['resources/effects.json'])
   if (shaders.length > 1) throw new Error('cv:uiConflict')
   const shader = shaders[0]
   const field = shader && fields(shader.files).find((f) => f.target === 'bloom.intensity')
@@ -319,16 +341,15 @@ export function activeContent(id: string, entries: Entry[]) {
       .filter((e) => enabled(e, 'mods', id))
       .map((e) => configured(e, id))
       .filter((files) => panelCount(files) > 0),
-    themes: active
-      .filter((e) => enabled(e, 'textures', id) && e.files['ui/theme.json'])
+    // The renderer overlays from the bottom of the displayed stack to the top.
+    themes: resources
+      .filter((e) => e.files['ui/theme.json'])
+      .reverse()
       .map((e) => layer(e.files)),
   }
 }
 export const panelCount = (files: Files) =>
   (files['ui/panels.json'] as { panels: unknown[] }).panels.length
-export const tokenCount = (files: Files) =>
-  Object.keys((files['ui/theme.json'] as { tokens: object } | undefined)?.tokens ?? {}).length
-
 export function displayName(files: Files) {
   const details = info(files)
   // Explicit manifest locales own the public name. Earlier UI packs used

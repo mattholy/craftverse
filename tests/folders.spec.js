@@ -66,7 +66,7 @@ test('world selection uses only site storage and never opens legacy folder handl
   await expect(row).toHaveCount(0)
   await search.fill('hill')
   await row.click()
-  await button('管理').click()
+  await button('编辑世界').click()
   await expect(button('导出世界')).toBeEnabled()
   await expect(page.getByRole('dialog')).not.toContainText('目录')
   expect(

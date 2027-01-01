@@ -4,7 +4,9 @@ import GameDialog from './GameDialog.vue'
 import './menu-controls.css'
 import { useOffline } from './offline'
 import { t, msg } from './i18n'
-import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
+import { computed, ref, shallowRef, onMounted, onUnmounted, defineAsyncComponent, watch } from 'vue'
+import { providePackUpdates } from './ui/packUpdates'
+import { libraryKey } from './ui/packs'
 import IdentityPanel from './identity/IdentityPanel.vue'
 import OnlineMenu from './multiplayer/OnlineMenu.vue'
 import { describe, type Character } from './identity/visits'
@@ -124,6 +126,16 @@ const panelActive = computed(
     materials.value ||
     lighting.value,
 )
+const packUpdates = providePackUpdates()
+const updateCount = packUpdates.count
+const atTitle = computed(() => screen.value === 'home' && !world.value && !panelActive.value)
+function checkPacks() {
+  if (atTitle.value) void packUpdates.refresh()
+}
+function libraryChanged(event: StorageEvent) {
+  if (event.key === null || event.key === libraryKey) checkPacks()
+}
+watch(atTitle, checkPacks, { flush: 'post' })
 async function syncPanel() {
   if (
     world.value &&
@@ -146,9 +158,13 @@ async function syncPanel() {
 onMounted(() => {
   window.addEventListener('vite:preloadError', recoverChunk)
   syncPanel()
+  window.addEventListener('storage', libraryChanged)
+  checkPacks()
   window.addEventListener('hashchange', syncPanel)
 })
 onUnmounted(() => {
+  window.removeEventListener('storage', libraryChanged)
+  packUpdates.stop()
   window.removeEventListener('vite:preloadError', recoverChunk)
   window.removeEventListener('hashchange', syncPanel)
 })
@@ -265,7 +281,20 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
               </button>
             </div>
             <div class="last-row">
-              <button @click="options()">{{ t('menu.options') }}</button>
+              <button
+                class="options-link"
+                @click="options()"
+                :aria-describedby="updateCount ? 'pack-update-count' : undefined"
+                :title="updateCount ? t('packs.updates', { count: updateCount }) : undefined"
+              >
+                {{ t('menu.options') }}
+                <span v-if="updateCount" aria-hidden="true" class="update-count">{{
+                  updateCount
+                }}</span>
+              </button>
+              <span v-if="updateCount" id="pack-update-count" hidden>{{
+                t('packs.updates', { count: updateCount })
+              }}</span>
               <button @click="notice = 'menu.quit'">{{ t('menu.quit') }}</button>
             </div>
           </div>
@@ -586,6 +615,30 @@ h2 {
 }
 .last-row button {
   flex: 1;
+}
+.last-row .options-link {
+  position: relative;
+  overflow: visible;
+}
+.update-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translate(25%, -35%);
+  z-index: 1;
+  pointer-events: none;
+  min-width: 1.55em;
+  padding-inline: 0.3em;
+  box-sizing: border-box;
+  font: bold 0.8em/1.55 monospace;
+  text-align: center;
+  text-shadow: 0 1px #570c0a;
+  color: white;
+  background: #ce2e2a;
+  border-radius: 1em;
+  box-shadow:
+    0 0 0 2px #2a1419,
+    inset 0 2px #ff6756;
 }
 .shortcuts button {
   flex: 1;

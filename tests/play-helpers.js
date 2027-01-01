@@ -59,6 +59,36 @@ export async function openPause(page) {
   await expect(session).toBeVisible()
 }
 
+// Travel and rest are public host commands, with no controls in world settings.
+// Observe the current host during the pause event. Restore its method before
+// returning so the UI, checkpoint writer and renderer run unmodified.
+export async function pauseHost(page) {
+  const host = await page.evaluateHandle(async () => {
+    const assets = performance.getEntriesByType('resource').map((r) => r.name)
+    const gpu = await import(assets.find((url) => /\/gpu-[^/]+\.js$/.test(url)))
+    const { Play } = Object.values(gpu).find((module) => module.Play)
+    const original = Play.prototype.command
+    let command
+    try {
+      Play.prototype.command = function (...args) {
+        command = (action) => original.call(this, this.epoch(), JSON.stringify(action))
+        return original.apply(this, args)
+      }
+      globalThis.dispatchEvent(new Event('cv-pause'))
+    } finally {
+      Play.prototype.command = original
+    }
+    if (!command) throw new Error('Expected a running world')
+    return command
+  })
+  await expect(page.locator('.resume')).toBeVisible()
+  return (action) =>
+    host.evaluate((command, action) => {
+      const result = command(action)
+      return result === 'ok' ? result : JSON.parse(result)
+    }, action)
+}
+
 export async function dualSense(page) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', {

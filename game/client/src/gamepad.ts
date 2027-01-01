@@ -5,14 +5,25 @@ import type { Settings } from './settings'
 function topDialog() {
   return Array.from(document.querySelectorAll('dialog[open]')).at(-1)
 }
+
+// A read-only panel has no buttons to focus as it scrolls out of view.
+// Let the D-pad page through its menu before moving on to the next control.
+function scrollArea(el: HTMLElement) {
+  return el.hasAttribute('data-pad-scroll')
+    ? el.closest<HTMLElement>('.dialog-content, .entries')
+    : null
+}
 function navigate(step: number, horizontal: boolean, activate: boolean) {
   const root = topDialog() ?? document.querySelector('.session,main')
   if (!root) return
   const widgets = Array.from(
     root.querySelectorAll<HTMLElement>(
-      ':is(button:enabled, a[href], select:enabled, input:enabled)',
+      ':is(button:enabled, a[href], select:enabled, input:enabled, [data-pad-scroll][tabindex="0"])',
     ),
-  ).filter((el) => el.getClientRects().length)
+  ).filter((el) => {
+    const area = scrollArea(el)
+    return el.getClientRects().length && (!area || area.scrollHeight > area.clientHeight)
+  })
   const current = document.activeElement as HTMLElement
   const index = widgets.indexOf(current)
   if (index < 0) {
@@ -29,6 +40,14 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
     current.click()
     return
   }
+  const area = scrollArea(current)
+  if (!horizontal && area) {
+    const limit = area.scrollHeight - area.clientHeight
+    if (step > 0 ? area.scrollTop < limit - 1 : area.scrollTop > 1) {
+      area.scrollTop += step * Math.round(area.clientHeight * 0.7)
+      return
+    }
+  }
   if (horizontal && current instanceof HTMLSelectElement) {
     let next = current.selectedIndex + step
     while (current.options[next]?.disabled) next += step
@@ -38,7 +57,14 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
   } else if (horizontal && current instanceof HTMLInputElement && current.type === 'range') {
     current.stepUp(step)
     current.dispatchEvent(new Event('input', { bubbles: true }))
-  } else widgets[(index + step + widgets.length) % widgets.length]?.focus()
+  } else {
+    const next = widgets[(index + step + widgets.length) % widgets.length]
+    const destination = next && scrollArea(next)
+    if (destination) {
+      next.focus({ preventScroll: true })
+      destination.scrollTop = step > 0 ? 0 : destination.scrollHeight
+    } else next?.focus()
+  }
 }
 
 export function useGamepad(settings: Ref<Settings>) {

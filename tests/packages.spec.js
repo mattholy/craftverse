@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openPause, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
+import { openPause, pauseHost, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 import { offlineShoal } from './offline-shoal.js'
 
 test.skip(!process.env.CV_GAME_CONFIG, 'Requires the host profiles from tests/fixtures/games.json')
@@ -425,24 +425,26 @@ test.describe('offline shoal', () => {
   })
 
   test('dimension and character mode survive a cold reload', async ({ page }) => {
-    const dimension = page.locator('.world-actions strong')
+    await page.locator('.resume').click()
+    const command = await pauseHost(page)
     const mode = page.getByLabel('角色模式')
+    expect((await command('atlas')).instance).toBe('shoal:world:inlet')
+    expect(await command({ travel: 'shoal:world:clouds', entry: false })).toBe('ok')
+    expect((await command('atlas')).instance).toBe('shoal:world:clouds')
     await page.locator('.world-settings').click()
-    await expect(dimension).toHaveText('潮汐湾')
-    await page.locator('[data-travel="shoal:world:clouds"]').click()
-    await expect(dimension).toHaveText('云海')
+    await expect(page.locator('.game-dialog')).not.toContainText(/潮汐湾|云海/)
     await mode.selectOption('adventure')
     await page.keyboard.press('Escape')
     await leave(page)
     await page.reload()
     await enter(page, 'shoal')
-    await page.keyboard.press('Escape')
+    const reopened = await pauseHost(page)
     await page.locator('.world-settings').click()
     await expect(mode).toHaveValue('adventure')
     await mode.selectOption('base')
-    await expect(dimension).toHaveText('云海')
-    await page.locator('[data-travel="shoal:world:inlet"]').click()
-    await expect(dimension).toHaveText('潮汐湾')
+    expect((await reopened('atlas')).instance).toBe('shoal:world:clouds')
+    expect(await reopened({ travel: 'shoal:world:inlet', entry: false })).toBe('ok')
+    expect((await reopened('atlas')).instance).toBe('shoal:world:inlet')
   })
 
   test('irrigation, crop age and spreading fire resume after a checkpoint', async ({ page }) => {

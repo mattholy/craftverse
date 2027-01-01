@@ -295,8 +295,9 @@
     "nameHint": "为世界命名，最多 48 个字符",
     "seed": "世界种子",
     "shuffle": "随机生成种子",
+    "basic": "基础设置",
     "mods": "模组",
-    "resources": "材质包",
+    "resources": "资源包",
     "shaders": "光影包",
     "none": "请先在模组与资源包中安装",
     "file": "选择 .cvworld 文件",
@@ -329,7 +330,6 @@
     "add": "激活 {name}",
     "remove": "停用 {name}",
     "up": "上移 {name}",
-    "down": "下移 {name}",
-    "confirm": "确认"
+    "down": "下移 {name}"
   }
 }

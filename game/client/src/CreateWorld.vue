@@ -6,6 +6,7 @@ import { configureWorld, create, type World } from './worlds'
 import {
   choosePack,
   chooseVersion,
+  moveResource,
   packChoices,
   type PackChoice,
   type PackDraft,
@@ -58,8 +59,7 @@ try {
 } catch {
   // Still allow world creation if the local UI library is unavailable.
 }
-// Revisions can be installed on either side of another resource. The editor
-// must show the same stacking order as the renderer and the pause menu.
+// Preserve mod registration order when the selected revision changes.
 const choices = computed(() => {
   const byEntry = new Map(groups.value.map((choice) => [choice.selected, choice]))
   return (draft.value?.entries ?? []).flatMap((entry) => byEntry.get(entry) ?? [])
@@ -75,12 +75,17 @@ const pages = computed(() =>
 const tabs = computed(() => [
   { key: 'base', title: t('worldEditor.basic') },
   ...pages.value.map((p) => ({ key: p.key, title: displayName(p.entry.files) })),
-  { key: 'packages', title: t('worldEditor.content') },
+  { key: 'mods', title: t('settings.mods') },
+  { key: 'textures', title: t('worldTransfer.resources') },
 ])
 const selected = computed(() => pages.value.find((p) => p.key === tab.value))
 
-function toggle(entry: Entry, kind: Section, event: Event) {
-  choosePack(draft.value!.entries, id, entry, kind, (event.target as HTMLInputElement).checked)
+function toggle(entry: Entry, kind: Section, value: boolean) {
+  choosePack(draft.value!.entries, id, entry, kind, value)
+  error.value = undefined
+}
+function move(entry: Entry, delta: -1 | 1) {
+  moveResource(draft.value!.entries, id, entry, delta)
   error.value = undefined
 }
 function switchVersion(choice: PackChoice, version: string) {
@@ -157,6 +162,7 @@ onMounted(() => form.value?.focus())
         v-for="(item, index) in tabs"
         :id="'editor-tab-' + index"
         :key="item.key"
+        :data-kind="item.key"
         type="button"
         role="tab"
         class="quiet"
@@ -176,7 +182,20 @@ onMounted(() => form.value?.focus())
       :aria-labelledby="'editor-tab-' + tabs.findIndex((item) => item.key === tab)"
       :key="tab"
     >
-      <fieldset :disabled="busy">
+      <template v-if="tab === 'mods' || tab === 'textures'">
+        <WorldChoices
+          v-if="draft"
+          :kind="tab"
+          :choices="choices"
+          :world="id"
+          :busy="busy"
+          @toggle="toggle"
+          @move="move"
+          @version="switchVersion"
+        />
+        <p v-else role="alert">{{ t('packs.storage') }}</p>
+      </template>
+      <fieldset v-else :disabled="busy">
         <template v-if="tab === 'base'">
           <label
             >{{ t('menu.name') }}
@@ -211,17 +230,6 @@ onMounted(() => form.value?.focus())
             <small v-if="checking">{{ t('diagnostics.checking') }}</small>
             <small v-else-if="missing">{{ t('menu.storageOnly') }}</small>
           </template>
-        </template>
-        <template v-else-if="tab === 'packages'">
-          <WorldChoices
-            v-if="draft"
-            :choices="choices"
-            :world="id"
-            :busy="busy"
-            @toggle="toggle"
-            @version="switchVersion"
-          />
-          <p v-else role="alert">{{ t('packs.storage') }}</p>
         </template>
         <template v-else-if="selected">
           <label
@@ -290,6 +298,14 @@ onMounted(() => form.value?.focus())
   text-align: left;
   font-size: calc(9 * var(--unit));
   margin: calc(12 * var(--unit)) 0;
+}
+.new-world .entries > .world-content {
+  width: min(95%, calc(600 * var(--unit)));
+  flex: 1;
+  min-height: 0;
+  text-align: left;
+  font-size: calc(9 * var(--unit));
+  margin: calc(6 * var(--unit)) 0;
 }
 .new-world fieldset label {
   display: grid;

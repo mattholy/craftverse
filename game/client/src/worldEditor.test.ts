@@ -8,7 +8,17 @@ import CreateWorld from './CreateWorld.vue'
 import { choosePack, chooseVersion, packChoices, publishWithPacks } from './worldEditor'
 import { configureWorld, create } from './worlds'
 import { empty } from './storage'
-import { activeContent, fromDocuments, library, libraryKey, type Entry } from './ui/packs'
+import {
+  activeContent,
+  activeResources,
+  forgetContent,
+  fromDocuments,
+  library,
+  libraryKey,
+  manifest,
+  type Entry,
+} from './ui/packs'
+import { resolveThemes } from './ui/theme'
 
 vi.mock('./worlds', () => ({ configureWorld: vi.fn(), create: vi.fn() }))
 const world = {
@@ -19,6 +29,10 @@ const world = {
   night: false,
 }
 const other = crypto.randomUUID()
+const mods = '[role="tab"][data-kind="mods"]'
+const resources = '[role="tab"][data-kind="textures"]'
+const modRow = '[data-kind="mods"] [data-package="test"]'
+const resourceRow = '[data-kind="textures"] [data-package="test"]'
 afterEach(() => {
   localStorage.removeItem(libraryKey)
   vi.unstubAllGlobals()
@@ -85,25 +99,23 @@ it('renders only enabled sections of mixed packs and keeps hidden fields out of 
     props: { worlds: [world], original: world, revision: 1, checking: false, missing: false },
   })
   const tabs = () => editor.findAll('[role="tab"]')
-  const choices = () => tabs().at(-1)!.trigger('click')
   const options = () => tabs()[1]!.trigger('click')
-  const toggle = (index: number, checked: boolean) =>
-    editor.findAll('.world-content input')[index]!.setValue(checked)
   try {
-    expect(tabs()).toHaveLength(2)
-    await choices()
-    await toggle(0, true)
+    expect(tabs()).toHaveLength(3)
+    await editor.get(mods).trigger('click')
+    expect(editor.get(modRow + ' img').attributes('src')).toContain('data:image/png;base64,')
+    await editor.get(modRow + ' [data-action=add]').trigger('click')
     await options()
     expect(editor.find('input[type=checkbox]').exists()).toBe(true)
     expect(editor.find('input[type=range]').exists()).toBe(false)
-    await choices()
-    await toggle(1, true)
+    await editor.get(resources).trigger('click')
+    await editor.get(resourceRow + ' [data-action=add]').trigger('click')
     await options()
-    expect(tabs()).toHaveLength(3)
+    expect(tabs()).toHaveLength(4)
     expect(editor.find('input[type=checkbox]').exists()).toBe(true)
     expect(editor.find('input[type=range]').exists()).toBe(true)
-    await choices()
-    await toggle(0, false)
+    await editor.get(mods).trigger('click')
+    await editor.get(modRow + ' [data-action=remove]').trigger('click')
     await options()
     expect(editor.find('input[type=checkbox]').exists()).toBe(false)
     await editor.get('input[type=range]').setValue('67')
@@ -134,9 +146,6 @@ it('switches shader and package versions only within the edited world', () => {
   expect(activeContent(other, entries).bloom).toBe(0.07)
 })
 
-const modRow = '[data-kind="mods"] [data-package="test"]'
-const resourceRow = '[data-kind="textures"] [data-package="test"]'
-
 it('groups versions by ID, keeps the active selection and discards switches on cancel', async () => {
   const first = mixed('test', 2)
   first.worlds.push(world.id)
@@ -155,25 +164,21 @@ it('groups versions by ID, keeps the active selection and discards switches on c
   })
   const tabs = () => editor.findAll('[role="tab"]')
   try {
-    await tabs().at(-1)!.trigger('click')
+    await editor.get(mods).trigger('click')
     expect(editor.findAll(modRow)).toHaveLength(1)
-    expect(editor.findAll(resourceRow)).toHaveLength(1)
     expect(editor.findAll(modRow + ' option').map((o) => o.text())).toEqual(['10.0.0', '2.0.0'])
-    const layers = () =>
-      editor
-        .findAll('[data-kind="textures"] [data-package]')
-        .map((row) => row.attributes('data-package'))
-    expect(layers()).toEqual(['between', 'test'])
     expect(editor.get<HTMLSelectElement>(modRow + ' select').element.value).toBe('2.0.0')
+    await editor.get(resources).trigger('click')
+    expect(editor.findAll(resourceRow)).toHaveLength(1)
     await editor.get(resourceRow + ' select').setValue('10.0.0')
-    expect(layers()).toEqual(['test', 'between'])
+    expect(editor.find(resourceRow + ' [data-action=remove]').exists()).toBe(true)
+    await editor.get(mods).trigger('click')
     expect(editor.get<HTMLSelectElement>(modRow + ' select').element.value).toBe('10.0.0')
-    for (const row of [modRow, resourceRow])
-      expect(editor.get<HTMLInputElement>(row + ' input').element.checked).toBe(true)
+    expect(editor.find(modRow + ' [data-action=remove]').exists()).toBe(true)
     await tabs()[1]!.trigger('click')
     expect(editor.get<HTMLInputElement>('input[type=range]').element.value).toBe('78')
     await editor.get('input[type=range]').setValue('88')
-    await tabs().at(-1)!.trigger('click')
+    await editor.get(mods).trigger('click')
     await editor.get(modRow + ' select').setValue('2.0.0')
     await tabs()[1]!.trigger('click')
     expect(editor.get<HTMLInputElement>('input[type=range]').element.value).toBe('26')
@@ -202,18 +207,24 @@ it('starts new worlds on the latest version without enabling it and blocks incom
   const editor = mount(CreateWorld, { props: { worlds: [], checking: false, missing: false } })
   const tabs = () => editor.findAll('[role="tab"]')
   try {
-    await tabs().at(-1)!.trigger('click')
+    await editor.get(resources).trigger('click')
     expect(editor.get<HTMLSelectElement>(resourceRow + ' select').element.value).toBe('2.0.0')
-    expect(editor.get<HTMLInputElement>(modRow + ' input').element.disabled).toBe(true)
+    await editor.get(mods).trigger('click')
+    expect(editor.get<HTMLButtonElement>(modRow + ' [data-action=add]').element.disabled).toBe(true)
     await editor.get(modRow + ' select').setValue('1.0.0')
     await tabs()[0]!.trigger('click')
-    await tabs().at(-1)!.trigger('click')
-    expect(tabs()).toHaveLength(2)
-    expect(editor.get<HTMLInputElement>(modRow + ' input').element.disabled).toBe(false)
-    await editor.get(modRow + ' input').setValue(true)
+    await editor.get(mods).trigger('click')
+    expect(tabs()).toHaveLength(3)
+    expect(editor.get<HTMLButtonElement>(modRow + ' [data-action=add]').element.disabled).toBe(
+      false,
+    )
+    await editor.get(modRow + ' [data-action=add]').trigger('click')
+    await editor.get(resources).trigger('click')
     expect(editor.get<HTMLOptionElement>(resourceRow + ' option').element.disabled).toBe(true)
-    await editor.get(resourceRow + ' input').setValue(true)
-    await editor.get(modRow + ' input').setValue(false)
+    await editor.get(resourceRow + ' [data-action=add]').trigger('click')
+    await editor.get(mods).trigger('click')
+    await editor.get(modRow + ' [data-action=remove]').trigger('click')
+    await editor.get(resources).trigger('click')
     await editor.get(resourceRow + ' select').setValue('2.0.0')
     await editor.trigger('submit')
     const [created, draft] = vi.mocked(create).mock.calls[0]!
@@ -226,6 +237,111 @@ it('starts new worlds on the latest version without enabling it and blocks incom
     expect(activeContent(other, draft!.entries).mods).toHaveLength(1)
   } finally {
     editor.unmount()
+  }
+})
+
+function theme(id: string, surface: string, version = 1): Entry {
+  const files = fromDocuments({
+    'manifest.cv.json': JSON.stringify({
+      format: 1,
+      id,
+      version: [version, 0, 0],
+      type: ['resource'],
+      resources: ['theme'],
+      short_desc: id,
+      icon: 'assets/icon.png',
+    }),
+    'assets/icon.png': icon.split(',')[1]!,
+    'resources/ui/theme.json': JSON.stringify({ format: 1, tokens: { surface } }),
+  })
+  return { files, worlds: version === 1 ? [world.id, other] : [] }
+}
+
+it('moves resources in the draft, pins the base, and preserves priority across revision switches', async () => {
+  const initial = JSON.stringify([
+    theme('sky', '#16334a'),
+    theme('sand', '#473725'),
+    theme('sky', '#172945', 2),
+  ])
+  localStorage.setItem(libraryKey, initial)
+  const editor = mount(CreateWorld, {
+    attachTo: document.body,
+    props: { worlds: [world], original: world, revision: 1, checking: false, missing: false },
+  })
+  const list = () =>
+    editor.findAll('[data-side=active] [data-package]').map((row) => row.attributes('data-package'))
+  const sky = '[data-package=sky] '
+  try {
+    await editor.get(resources).trigger('click')
+    expect(list()).toEqual(['sand', 'sky'])
+    expect(editor.find('[data-side=active] [data-builtin]').exists()).toBe(true)
+    expect(editor.find('[data-builtin] button').exists()).toBe(false)
+    expect(editor.get<HTMLButtonElement>(sky + '[data-action=down]').element.disabled).toBe(true)
+    await editor.get(sky + 'select').setValue('2.0.0')
+    expect(list()).toEqual(['sand', 'sky'])
+    await editor.get(sky + '[data-action=up]').trigger('click')
+    expect(list()).toEqual(['sky', 'sand'])
+    expect(editor.get<HTMLButtonElement>(sky + '[data-action=up]').element.disabled).toBe(true)
+    expect(document.activeElement).toBe(editor.get(sky + '[data-action=down]').element)
+    await editor.get(sky + '[data-action=down]').trigger('click')
+    expect(list()).toEqual(['sand', 'sky'])
+    await editor.get(sky + '[data-action=remove]').trigger('click')
+    expect(list()).toEqual(['sand'])
+    expect(document.activeElement).toBe(editor.get(sky + '[data-action=add]').element)
+    await editor.get('[data-side=available] ' + sky + '[data-action=add]').trigger('click')
+    expect(list()).toEqual(['sky', 'sand'])
+    await editor.get('[data-back]').trigger('click')
+    expect(configureWorld).not.toHaveBeenCalled()
+    expect(localStorage.getItem(libraryKey)).toBe(initial)
+  } finally {
+    editor.unmount()
+  }
+})
+
+it('commits resource order for only one world, applies it on reload and emits no lifecycle event', async () => {
+  vi.stubGlobal('navigator', { locks: { request: (_key: string, run: () => unknown) => run() } })
+  const initial = JSON.stringify([theme('sky', '#16334a'), theme('sand', '#473725')])
+  localStorage.setItem(libraryKey, initial)
+  const editor = mount(CreateWorld, {
+    props: { worlds: [world], original: world, revision: 1, checking: false, missing: false },
+  })
+  const notify = vi.fn()
+  window.addEventListener('cv-pack-lifecycle', notify)
+  const surface = (id: string) =>
+    resolveThemes(activeContent(id, library()).themes).style['--cv-surface']
+  try {
+    await editor.get(resources).trigger('click')
+    await editor.get('[data-package=sand] [data-action=down]').trigger('click')
+    await editor.trigger('submit')
+    const draft = vi.mocked(configureWorld).mock.calls[0]![3]!
+    expect(surface(world.id)).toBe('#473725')
+    await publishWithPacks(world, empty(), draft, async () => {})
+    expect(notify).not.toHaveBeenCalled()
+    expect(library().map(({ files }) => manifest(files).id)).toEqual(['sky', 'sand'])
+    expect(activeResources(library(), world.id).map(({ files }) => manifest(files).id)).toEqual([
+      'sky',
+      'sand',
+    ])
+    expect(surface(world.id)).toBe('#16334a')
+    expect(surface(other)).toBe('#473725')
+    await forgetContent(world.id)
+    expect(library().every((entry) => !Object.hasOwn(entry.resourceOrder ?? {}, world.id))).toBe(
+      true,
+    )
+    expect(surface(other)).toBe('#473725')
+  } finally {
+    window.removeEventListener('cv-pack-lifecycle', notify)
+    editor.unmount()
+  }
+})
+
+it('rejects invalid ranks and ranks left on inactive resources', () => {
+  for (const resourceOrder of [{ [world.id]: -1 }, { [world.id]: '1' }, { missing: 1 }]) {
+    localStorage.setItem(
+      libraryKey,
+      JSON.stringify([{ ...theme('sky', '#16334a'), resourceOrder }]),
+    )
+    expect(() => library()).toThrow('cv:uiInvalid')
   }
 })
 
@@ -303,9 +419,16 @@ it('reads the active part of a mixed package without exposing any mutation contr
   const entry = mixed()
   entry.textures!.push(world.id)
   entry.settings![world.id] = { glow: 63, meter: false }
-  const paused = mount(WorldContent, { props: { world: world.id, entries: [entry] } })
+  const sky = theme('sky', '#16334a')
+  entry.resourceOrder = { [world.id]: 0 }
+  sky.resourceOrder = { [world.id]: 1 }
+  const paused = mount(WorldContent, { props: { world: world.id, entries: [entry, sky] } })
   try {
     expect(paused.find('[data-kind="mods"] [data-package]').exists()).toBe(false)
+    const rows = paused.findAll('[data-kind="textures"] article')
+    expect(rows.map((row) => row.attributes('data-package'))).toEqual(['test', 'sky', undefined])
+    expect(rows[2]!.attributes('data-builtin')).toBeDefined()
+    expect(rows[0]!.get('img').attributes('src')).toContain('data:image/png;base64,')
     expect(paused.get('[data-kind="textures"] dd').text()).toBe('63')
     expect(paused.findAll('dt')).toHaveLength(1)
     expect(paused.find('input, button, select, textarea, [contenteditable]').exists()).toBe(false)

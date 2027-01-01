@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { start, openWorldList, selectWorld } from './play-helpers.js'
+import { start, openWorldList, pauseHost, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: process.env.CV_EDGE
     ? { channel: 'msedge' }
@@ -50,16 +50,10 @@ test('creative tabs cover the palette and hotbar changes survive reload', async 
 
 test('a reload in a second dimension keeps the world and return destination', async ({ page }) => {
   const canvas = await start(page)
-  const open = async () => {
-    await page.keyboard.press('Escape')
-    await page.locator('.world-settings').click()
-  }
-  await open()
-  const current = page.locator('.world-actions strong')
-  await expect(current).toHaveText('主世界')
-  await page.getByRole('button', { name: '前往下界', exact: true }).click()
-  await expect(current).toHaveText('下界')
-  await page.keyboard.press('Escape')
+  const command = await pauseHost(page)
+  expect((await command('atlas')).instance).toBe('craftverse:world:overworld')
+  expect(await command({ travel: 'craftverse:world:nether', entry: false })).toBe('ok')
+  expect((await command('atlas')).instance).toBe('craftverse:world:nether')
   await page.locator('.resume').click()
   await expect
     .poll(async () => Number((await canvas.getAttribute('data-eye')).split(',')[0]))
@@ -73,12 +67,12 @@ test('a reload in a second dimension keeps the world and return destination', as
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  await open()
-  await expect(current).toHaveText('下界')
-  await page.getByRole('button', { name: '前往终末之地', exact: true }).click()
-  await expect(current).toHaveText('终末之地')
-  await page.getByRole('button', { name: '前往主世界', exact: true }).click()
-  await expect(current).toHaveText('主世界')
+  const reopened = await pauseHost(page)
+  expect((await reopened('atlas')).instance).toBe('craftverse:world:nether')
+  expect(await reopened({ travel: 'craftverse:world:end', entry: false })).toBe('ok')
+  expect((await reopened('atlas')).instance).toBe('craftverse:world:end')
+  expect(await reopened({ travel: 'craftverse:world:overworld', entry: false })).toBe('ok')
+  expect((await reopened('atlas')).instance).toBe('craftverse:world:overworld')
 })
 
 test('night start advances to dawn and reopening keeps the new clock', async ({ page }) => {
@@ -93,19 +87,23 @@ test('night start advances to dawn and reopening keeps the new clock', async ({ 
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
-    await page.keyboard.press('Escape')
-    await page.locator('.world-settings').click()
+    return pauseHost(page)
   }
-  await waitForWorld()
-  await expect(page.locator('.world-actions')).toContainText('夜晚')
-  await page.getByRole('button', { name: '休息到日出' }).click()
-  await expect(page.locator('.world-actions')).toContainText('白天')
+  const command = await waitForWorld()
+  expect((await command('climate')).night).toBe(true)
+  await page.locator('.world-settings').click()
+  const dialog = page.getByRole('dialog', { name: '世界设置' })
+  await expect(dialog.getByLabel('角色模式')).toBeVisible()
+  await expect(dialog.locator('.world-actions, [data-travel]')).toHaveCount(0)
+  await expect(dialog).not.toContainText(/主世界|夜晚|晴朗|降雨|休息到日出|前往下界/)
   await page.keyboard.press('Escape')
+  expect(await command('rest')).toBe('ok')
+  expect((await command('climate')).night).toBe(false)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()
   await selectWorld(page)
   await page.getByRole('button', { name: '进入' }).click()
-  await waitForWorld()
-  await expect(page.locator('.world-actions')).toContainText('白天')
+  const reopened = await waitForWorld()
+  expect((await reopened('climate')).night).toBe(false)
 })

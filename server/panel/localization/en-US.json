@@ -295,8 +295,9 @@
     "nameHint": "Choose a name, up to 48 characters",
     "seed": "World seed",
     "shuffle": "Generate a random seed",
+    "basic": "General",
     "mods": "Mods",
-    "resources": "Resource packs",
+    "resources": "Resources",
     "shaders": "Shader packs",
     "none": "Install packages under Mods & resources first",
     "file": "Select a .cvworld file",
@@ -329,7 +330,6 @@
     "add": "Activate {name}",
     "remove": "Deactivate {name}",
     "up": "Move {name} up",
-    "down": "Move {name} down",
-    "confirm": "Confirm"
+    "down": "Move {name} down"
   }
 }

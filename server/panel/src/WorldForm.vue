@@ -10,14 +10,10 @@ import {
   NAlert,
   NRadioButton,
   NRadioGroup,
+  NTabs,
+  NTab,
 } from 'naive-ui'
-import {
-  ShuffleOutline,
-  FolderOpenOutline,
-  CubeOutline,
-  ColorPaletteOutline,
-  SunnyOutline,
-} from '@vicons/ionicons5'
+import { ShuffleOutline, FolderOpenOutline } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import { usePanel, type Slot, type Status } from './panel'
 import PackTransfer from './PackTransfer.vue'
@@ -28,7 +24,6 @@ import {
   modOptions,
   packKey,
   packOrder,
-  type VisualKind,
 } from './worldPacks'
 
 const { status, operation, world } = defineProps<{
@@ -50,7 +45,20 @@ const initial = selectedMods(status, baseline)
 const mods = ref([...initial])
 const resources = ref([...(previous?.resources ?? [])])
 const shaders = ref([...(previous?.shaders ?? [])])
-const transfer = ref<'mods' | VisualKind>()
+const tabs = ['basic', 'mods', 'resources'] as const
+const tab = ref<(typeof tabs)[number]>('basic')
+function navigate(event: KeyboardEvent, index: number) {
+  const next = {
+    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+    ArrowRight: (index + 1) % tabs.length,
+    Home: 0,
+    End: tabs.length - 1,
+  }[event.key]
+  if (typeof next !== 'number') return
+  event.preventDefault()
+  tab.value = tabs[next]!
+  document.getElementById('world-tab-' + tab.value)?.focus()
+}
 const choices = { mods, resources, shaders }
 const labels = computed(() => {
   const names = new Map(modOptions(status).map((p) => [p.value, p.label]))
@@ -77,7 +85,6 @@ const full = computed(() => operation !== 'edit' && status.worlds.length >= 5)
 const selection = computed(() => resolveMods(status, mods.value, baseline))
 watch(locked, (running) => {
   if (!running) return
-  if (transfer.value === 'mods') transfer.value = undefined
   mods.value = [...initial]
 })
 const picker = ref<HTMLInputElement>()
@@ -102,11 +109,6 @@ const blocked = computed(
     full.value ||
     (operation === 'import' && !archive.value),
 )
-function apply(values: string[]) {
-  const kind = transfer.value
-  if (kind && !(kind === 'mods' && locked.value)) choices[kind].value = values
-  transfer.value = undefined
-}
 function randomSeed() {
   seed.value = crypto.getRandomValues(new BigUint64Array(1))[0]!.toString()
 }
@@ -164,7 +166,7 @@ function encode(file: File) {
   })
 }
 async function submit() {
-  if (blocked.value || !selection.value || transfer.value) return
+  if (blocked.value || !selection.value) return
   error.value = ''
   const common = {
     name: name.value.trim(),
@@ -178,6 +180,7 @@ async function submit() {
   }
   if (operation === 'create') {
     if (!/^\d{1,20}$/.test(seed.value) || BigInt(seed.value) > 18446744073709551615n) {
+      tab.value = 'basic'
       error.value = 'errors.seed'
       return
     }
@@ -201,158 +204,151 @@ async function submit() {
   <NModal
     :show="true"
     preset="card"
-    style="width: min(620px, 94vw); max-height: 92dvh; overflow: auto"
+    style="width: min(880px, 96vw); max-height: 94dvh"
+    :content-style="{ minHeight: 0, display: 'flex' }"
     :mask-closable="false"
-    :close-on-esc="!busy && !transfer"
+    :close-on-esc="!busy"
     :closable="!busy"
     :title="t('worlds.' + operation)"
     @update:show="emit('close')"
   >
     <NForm label-placement="top" :disabled="busy" @submit.prevent="submit">
-      <div v-if="operation === 'import'" class="archive">
-        <input
-          ref="picker"
-          hidden
-          type="file"
-          accept=".cvworld"
-          :aria-label="t('worlds.file')"
-          @change="choose"
-        />
-        <NButton @click="picker?.click()" :disabled="busy"
-          ><template #icon
-            ><NIcon><FolderOpenOutline /></NIcon></template
-          >{{ t('worlds.file') }}</NButton
-        >
-        <strong v-if="archive">{{ archive.name }}</strong>
-        <p v-if="pins.length">{{ t('worlds.pins') }} · {{ pins.join(', ') }}</p>
-        <p>{{ t('worlds.importMode') }}</p>
-        <p>{{ t('worlds.importCopy') }}</p>
-      </div>
-      <NFormItem
-        :label="t('worlds.name')"
-        required
-        :show-feedback="duplicate"
-        :validation-status="duplicate ? 'error' : undefined"
-        :feedback="duplicate ? t('worlds.duplicate') : undefined"
+      <NTabs
+        v-model:value="tab"
+        type="segment"
+        :aria-label="t('worlds.' + operation)"
+        role="tablist"
       >
-        <NInput
-          v-model:value="name"
-          :maxlength="48"
-          :placeholder="t('worlds.nameHint')"
-          show-count
-          :input-props="{ 'aria-label': t('worlds.name'), required: true }"
-        />
-      </NFormItem>
-      <template v-if="operation === 'create'">
-        <NFormItem :label="t('worlds.seed')" required :show-feedback="false">
-          <NInput
-            v-model:value="seed"
-            :placeholder="t('worlds.seed')"
-            :input-props="{ 'aria-label': t('worlds.seed'), inputmode: 'numeric', required: true }"
-          >
-            <template #suffix>
-              <NButton
-                text
-                :title="t('worlds.shuffle')"
-                :aria-label="t('worlds.shuffle')"
-                :disabled="busy"
-                @click="randomSeed"
-                ><NIcon size="20"><ShuffleOutline /></NIcon
-              ></NButton>
+        <NTab
+          v-for="(id, index) in tabs"
+          :id="'world-tab-' + id"
+          :key="id"
+          :name="id"
+          :data-testid="'world-' + id"
+          role="tab"
+          :aria-controls="'world-pane-' + id"
+          :aria-selected="tab === id"
+          :tabindex="tab === id ? 0 : -1"
+          @keydown="navigate($event, index)"
+          >{{ t('worlds.' + id) }}</NTab
+        >
+      </NTabs>
+      <div class="body" :key="tab">
+        <div role="tabpanel" :id="'world-pane-' + tab" :aria-labelledby="'world-tab-' + tab">
+          <div v-if="tab === 'basic'" class="basic">
+            <div v-if="operation === 'import'" class="archive">
+              <input
+                ref="picker"
+                hidden
+                type="file"
+                accept=".cvworld"
+                :aria-label="t('worlds.file')"
+                @change="choose"
+              />
+              <NButton @click="picker?.click()" :disabled="busy"
+                ><template #icon
+                  ><NIcon><FolderOpenOutline /></NIcon></template
+                >{{ t('worlds.file') }}</NButton
+              >
+              <strong v-if="archive">{{ archive.name }}</strong>
+              <p v-if="pins.length">{{ t('worlds.pins') }} · {{ pins.join(', ') }}</p>
+              <p>{{ t('worlds.importMode') }}</p>
+              <p>{{ t('worlds.importCopy') }}</p>
+            </div>
+            <NFormItem
+              :label="t('worlds.name')"
+              required
+              :show-feedback="duplicate"
+              :validation-status="duplicate ? 'error' : undefined"
+              :feedback="duplicate ? t('worlds.duplicate') : undefined"
+            >
+              <NInput
+                v-model:value="name"
+                :maxlength="48"
+                :placeholder="t('worlds.nameHint')"
+                show-count
+                :input-props="{ 'aria-label': t('worlds.name'), required: true }"
+              />
+            </NFormItem>
+            <template v-if="operation === 'create'">
+              <NFormItem :label="t('worlds.seed')" required :show-feedback="false">
+                <NInput
+                  v-model:value="seed"
+                  :placeholder="t('worlds.seed')"
+                  :input-props="{
+                    'aria-label': t('worlds.seed'),
+                    inputmode: 'numeric',
+                    required: true,
+                  }"
+                >
+                  <template #suffix>
+                    <NButton
+                      text
+                      :title="t('worlds.shuffle')"
+                      :aria-label="t('worlds.shuffle')"
+                      :disabled="busy"
+                      @click="randomSeed"
+                      ><NIcon size="20"><ShuffleOutline /></NIcon
+                    ></NButton>
+                  </template>
+                </NInput>
+              </NFormItem>
+              <NFormItem :label="t('worlds.mode')" :show-feedback="false">
+                <NRadioGroup v-model:value="mode" :aria-label="t('worlds.mode')">
+                  <NRadioButton value="creative">{{ t('worlds.creative') }}</NRadioButton>
+                  <NRadioButton value="survival">{{ t('worlds.survival') }}</NRadioButton>
+                </NRadioGroup>
+              </NFormItem>
             </template>
-          </NInput>
-        </NFormItem>
-        <NFormItem :label="t('worlds.mode')" :show-feedback="false">
-          <NRadioGroup v-model:value="mode" :aria-label="t('worlds.mode')">
-            <NRadioButton value="creative">{{ t('worlds.creative') }}</NRadioButton>
-            <NRadioButton value="survival">{{ t('worlds.survival') }}</NRadioButton>
-          </NRadioGroup>
-        </NFormItem>
-      </template>
-      <div class="choices">
-        <NButton
-          data-testid="world-mods"
-          :disabled="busy || locked"
-          :secondary="!!mods.length"
-          :type="mods.length ? 'primary' : 'default'"
-          @click="transfer = 'mods'"
-        >
-          <template #icon
-            ><NIcon><CubeOutline /></NIcon
-          ></template>
-          {{ mods.length ? t('worlds.modsActive', { count: mods.length }) : t('worlds.mods') }}
-        </NButton>
-        <NButton
-          data-testid="world-resources"
-          :disabled="busy"
-          :secondary="!!resources.length"
-          :type="resources.length ? 'primary' : 'default'"
-          @click="transfer = 'resources'"
-        >
-          <template #icon
-            ><NIcon><ColorPaletteOutline /></NIcon
-          ></template>
-          {{
-            resources.length
-              ? t('worlds.resourcesActive', { count: resources.length })
-              : t('worlds.resources')
-          }}
-        </NButton>
-        <NButton
-          data-testid="world-shaders"
-          :disabled="busy"
-          :secondary="!!shaders.length"
-          :type="shaders.length ? 'primary' : 'default'"
-          @click="transfer = 'shaders'"
-        >
-          <template #icon
-            ><NIcon><SunnyOutline /></NIcon
-          ></template>
-          {{
-            shaders.length
-              ? t('worlds.shadersActive', { count: shaders.length })
-              : t('worlds.shaders')
-          }}
-        </NButton>
+            <div v-if="summary.length" class="selection" data-testid="pack-summary">
+              <span v-for="item in summary" :key="item.key">{{ item.label ?? item.key }}</span>
+            </div>
+          </div>
+          <div v-else class="packs">
+            <p v-if="locked && tab === 'mods'">{{ t('worlds.modsLocked') }}</p>
+            <p v-else>{{ t('transfer.versions') }}</p>
+            <PackTransfer
+              v-for="kind in tab === 'mods'
+                ? (['mods'] as const)
+                : (['resources', 'shaders'] as const)"
+              :key="kind"
+              :kind="kind"
+              :status="status"
+              :labels="labels"
+              :running="locked"
+              :disabled="busy || (locked && kind === 'mods')"
+              v-model:selected="choices[kind].value"
+            />
+            <p v-if="locked && tab === 'resources'" class="detail">{{ t('packages.recheck') }}</p>
+          </div>
+        </div>
       </div>
-      <div v-if="summary.length" class="selection" data-testid="pack-summary">
-        <span v-for="item in summary" :key="item.key">{{ item.label ?? item.key }}</span>
-      </div>
-      <p v-if="locked" class="detail">{{ t('worlds.modsLocked') }} {{ t('packages.recheck') }}</p>
-      <NAlert v-if="error || full || missing || !selection" type="error" role="alert">
-        {{
-          t(
-            error ||
-              (full ? 'errors.worldLimit' : missing ? 'errors.missing' : 'worlds.invalidMods'),
-          )
-        }}
-      </NAlert>
-      <div class="row" style="justify-content: flex-end">
-        <NButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</NButton>
-        <NButton type="primary" attr-type="submit" :loading="busy" :disabled="blocked">
+      <footer>
+        <NAlert v-if="error || full || missing || !selection" type="error" role="alert">
           {{
             t(
-              operation === 'edit'
-                ? 'common.apply'
-                : operation === 'create'
-                  ? 'worlds.submitCreate'
-                  : 'worlds.submitImport',
+              error ||
+                (full ? 'errors.worldLimit' : missing ? 'errors.missing' : 'worlds.invalidMods'),
             )
           }}
-        </NButton>
-      </div>
+        </NAlert>
+        <div class="row" style="justify-content: flex-end">
+          <NButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</NButton>
+          <NButton type="primary" attr-type="submit" :loading="busy" :disabled="blocked">
+            {{
+              t(
+                operation === 'edit'
+                  ? 'common.apply'
+                  : operation === 'create'
+                    ? 'worlds.submitCreate'
+                    : 'worlds.submitImport',
+              )
+            }}
+          </NButton>
+        </div>
+      </footer>
     </NForm>
   </NModal>
-  <PackTransfer
-    v-if="transfer"
-    :labels="labels"
-    :kind="transfer"
-    :status="status"
-    :selected="choices[transfer].value"
-    :running="locked"
-    @cancel="transfer = undefined"
-    @apply="apply"
-  />
 </template>
 <style scoped>
 .selection {
@@ -370,31 +366,37 @@ async function submit() {
   background: #e6f3ed;
   color: #176249;
 }
-.choices {
+.n-form {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
 }
-.choices :deep(.n-button) {
-  height: auto;
-  min-height: 42px;
-  white-space: normal;
-  padding: 9px 12px;
+.n-form :deep([role='tab']:focus-visible) {
+  outline: 2px solid #167153;
+  outline-offset: -2px;
 }
-.choices :deep(.n-button__content) {
-  line-height: 1.45;
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
 }
-@media (max-width: 600px) {
-  .choices {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-}
-.n-form,
+.basic,
+.packs,
+footer,
 .archive {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+.basic {
+  max-width: 570px;
+  margin-inline: auto;
+  padding: 6px 3px;
+}
+.packs {
+  padding-right: 4px;
 }
 .archive {
   gap: 6px;

@@ -53,7 +53,7 @@ test('measure live cvworld streaming with 512 dense journal regions', async ({ b
         globalThis.showSaveFilePicker = () => dir.getFileHandle('sample.cvworld', { create: true })
         return bytes
       })
-      await page.getByRole('button', { name: '管理', exact: true }).click()
+      await page.getByRole('button', { name: '编辑世界', exact: true }).click()
       const exportButton = page.getByRole('button', { name: '导出世界' })
       await expect(exportButton).toBeEnabled()
       const client = await page.context().newCDPSession(page)

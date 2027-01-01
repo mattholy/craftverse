@@ -34,7 +34,6 @@ import UiPanel from './ui/UiPanel.vue'
 import { createUi, type Recipe, type View } from './ui/host'
 import Inventory from './Inventory.vue'
 import BlockPanel, { type BlockPanelView, type TableOperation } from './BlockPanel.vue'
-import WorldActions from './WorldActions.vue'
 import { type PersonalItems, restore } from './checkpoint'
 import { digest } from './storage'
 import { persist } from './quota'
@@ -671,10 +670,6 @@ function pause() {
   stop()
 }
 const bag = ref<InstanceType<typeof Inventory>>()
-function worldChanged() {
-  saves?.mark()
-  refresh()
-}
 function resume() {
   if (signal.aborted || error.value || exiting.value) return
   if (inventory.value && bag.value && !bag.value.settle()) return
@@ -1346,17 +1341,21 @@ onBeforeUnmount(() => {
       <ChatPanel :chat="chat" />
     </template>
   </GameDialog>
-  <GameDialog v-if="panel === 'world'" :title="t('settings.world')" @close="panel = undefined">
-    <div class="pause-options">
-      <WorldActions v-if="host" :host="host" :label="ui.dimension" @change="worldChanged" />
-      <label v-if="modes.length > 1"
-        >{{ t('fieldMap.policy') }}
+  <GameDialog
+    v-if="panel === 'world'"
+    class="world-overview"
+    :title="t('settings.world')"
+    @close="panel = undefined"
+  >
+    <div class="world-options">
+      <label v-if="modes.length > 1">
+        <span>{{ t('fieldMap.policy') }}</span>
         <select :value="mode" :disabled="exiting || mode === 'hardcore'" @change="changeMode">
           <option v-for="name in modes" :key="name" :value="name">
             {{ t(`fieldMap.${name}`) }}
           </option>
-        </select></label
-      >
+        </select>
+      </label>
       <WorldContent v-bind="content" />
       <small v-if="bloomProblem" role="status">{{ t(bloomProblem) }}</small>
       <small v-if="!protectedStorage">{{ t('play.temporary') }}</small>
@@ -1595,17 +1594,47 @@ onBeforeUnmount(() => {
 .session p {
   margin: 0 6px;
 }
+.game-dialog.world-overview {
+  width: calc(328 * var(--unit));
+}
+.world-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8em;
+}
+.world-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3em 1em;
+  flex-wrap: wrap;
+  color: #ffe297;
+}
+.world-options select {
+  flex: 1 1 11em;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 14em;
+  font: inherit;
+  padding: 0.25em 0.5em;
+  color: white;
+  background: #101019;
+  border: 2px solid #aaa9b4;
+  cursor: pointer;
+}
+.world-options select:disabled {
+  color: #bcc0cd;
+  cursor: default;
+}
+.world-options > small {
+  color: #ffce92;
+}
 .pause-options {
   display: grid;
   gap: 12px;
   text-align: center;
 }
-.pause-options label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.pause-options :is(button, select) {
+.pause-options button {
   font: inherit;
 }
 .save-status {

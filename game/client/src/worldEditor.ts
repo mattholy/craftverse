@@ -7,6 +7,7 @@ import { createUi } from './ui/host'
 import { notifyPackChanges, packChanges } from './ui/packLifecycle'
 import {
   activeContent,
+  activeResources,
   enabled,
   hasSection,
   library,
@@ -32,8 +33,8 @@ export interface PackChoice {
 
 const sections = ['mods', 'textures'] as const
 
-// Sort copies of the groups, never the library itself: installation order
-// determines resource priority. An existing world keeps its enabled version.
+// Sort copies of groups, never the library itself. An existing world keeps
+// its enabled version and the renderer retains its default installation order.
 export function packChoices(entries: Entry[], world: string): PackChoice[] {
   const groups = new Map<string, Entry[]>()
   for (const entry of entries) {
@@ -53,6 +54,22 @@ export function supportsSelection(current: Entry, target: Entry, world: string) 
   return sections.every((kind) => !enabled(current, kind, world) || hasSection(target.files, kind))
 }
 
+function rankResources(resources: Entry[], world: string) {
+  resources.forEach((entry, index) => {
+    entry.resourceOrder ??= {}
+    entry.resourceOrder[world] = index
+  })
+}
+
+export function moveResource(entries: Entry[], world: string, entry: Entry, delta: -1 | 1) {
+  const resources = activeResources(entries, world)
+  const index = resources.indexOf(entry)
+  if (index < 0 || !resources[index + delta]) return
+  resources.splice(index, 1)
+  resources.splice(index + delta, 0, entry)
+  rankResources(resources, world)
+}
+
 export function chooseVersion(
   entries: Entry[],
   world: string,
@@ -60,10 +77,19 @@ export function chooseVersion(
   version: string,
 ) {
   const next = choice.versions.find((entry) => manifest(entry.files).version === version)
-  if (!next || !supportsSelection(choice.selected, next, world)) return
+  if (!next || next === choice.selected || !supportsSelection(choice.selected, next, world)) return
   // Snapshot both toggles before choosePack disables the previous version.
   const active = sections.filter((kind) => enabled(choice.selected, kind, world))
+  const stack = active.includes('textures')
+    ? activeResources(entries, world).map((entry) => (entry === choice.selected ? next : entry))
+    : undefined
   for (const kind of active) choosePack(entries, world, next, kind, true)
+  // A revision that introduces a shader may also have displaced another one.
+  if (stack)
+    rankResources(
+      stack.filter((entry) => enabled(entry, 'textures', world)),
+      world,
+    )
   choice.selected = next
 }
 
@@ -78,7 +104,7 @@ export function choosePack(
   const key = packKey(current.files)
   const target = entries.find((e) => packKey(e.files) === key)
   if (!target) throw new Error('cv:worldChanged')
-  if (!hasSection(target.files, kind)) return
+  if (!hasSection(target.files, kind) || enabled(target, kind, world) === active) return
   if (active) {
     const shader = kind === 'textures' && target.files.source?.['resources/effects.json']
     for (const other of entries) {
@@ -95,6 +121,10 @@ export function choosePack(
     }
   }
   setEnabled(target, kind, world, active)
+  if (kind === 'textures' && active) {
+    const others = activeResources(entries, world).filter((entry) => entry !== target)
+    rankResources([target, ...others], world)
+  }
 }
 
 async function preview(world: World, save: Revision) {

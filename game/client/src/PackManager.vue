@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import PackDescription from '../../../shared/cvpack/PackDescription.vue'
-import { compareVersions, updateUrl } from '../../../shared/cvpack/manifest'
+import { usePackUpdates } from './ui/packUpdates'
 import builtinIcon from '../../builtin/trail/icon.png?inline'
 import { i18n, t, type Message } from './i18n'
 import GameDialog from './GameDialog.vue'
@@ -13,8 +13,6 @@ import {
   packKey,
   hasSection,
   displayName,
-  panelCount,
-  tokenCount,
   library,
   libraryKey,
   manifest,
@@ -66,7 +64,7 @@ const related = computed(() => entries.value.filter((e) => manifest(e.files).id 
 const worldCount = computed(
   () => new Set(related.value.flatMap((e) => [...e.worlds, ...(e.textures ?? [])])).size,
 )
-const updates = shallowRef(new Map<string, Files>())
+const updates = usePackUpdates()
 function summary(files: Files) {
   const details = metadata(files)
   if (details?.default_locale) return details.short_desc
@@ -74,68 +72,10 @@ function summary(files: Files) {
   const text = files[locale === 'en-US' ? 'localization/en-US.json' : 'localization/zh-CN.json']
   return text?.short_desc ?? details?.short_desc ?? text?.intro ?? ''
 }
-const checking = ref(false)
-async function check(files: Files, automatic = false) {
-  const url = updateUrl(metadata(files)?.repo)
-  if (!url || life.signal.aborted) return
-  const visible = () => !automatic && selected.value?.files === files
-  if (!automatic) {
-    checking.value = true
-    problem.value = undefined
-  }
-  try {
-    const next = await githubPack(url, AbortSignal.any([life.signal, AbortSignal.timeout(15000)]))
-    if (life.signal.aborted || !entries.value.some((item) => item.files === files)) return
-    if (manifest(next).id !== manifest(files).id || metadata(next)?.repo !== metadata(files)?.repo)
-      throw new Error()
-    if (
-      compareVersions(manifest(next).version, manifest(files).version) > 0 &&
-      !entries.value.some((e) => packKey(e.files) === packKey(next))
-    )
-      updates.value = new Map(updates.value).set(packKey(files), next)
-    else if (visible()) problem.value = 'packs.current'
-  } catch {
-    if (visible()) problem.value = 'packs.network'
-  } finally {
-    if (!automatic) checking.value = false
-  }
-}
-async function setAutoCheck(event: Event) {
-  const entry = selected.value
-  const repo = details.value?.repo
-  const checkbox = event.target as HTMLInputElement
-  const enabled = checkbox.checked
-  if (!entry || !repo || busy.value) return
-  busy.value = true
-  try {
-    const key = packKey(entry.files)
-    entries.value = await updateLibrary((items) => {
-      const item = items.find((e) => packKey(e.files) === key)
-      if (!item || metadata(item.files)?.repo !== repo) throw new Error()
-      if (enabled) item.checkedRepo = repo
-      else delete item.checkedRepo
-    })
-    const files = entries.value.find((e) => packKey(e.files) === key)?.files
-    if (enabled && files) void check(files, true)
-  } catch {
-    checkbox.checked = !enabled
-    problem.value = 'packs.storage'
-  } finally {
-    busy.value = false
-  }
-}
-async function checkOnOpen() {
-  // A package cannot opt itself in. Fetch serially, only from the exact
-  // repository the player chose, and leave every world's version unchanged.
-  for (const { checkedRepo, files } of packs.value) {
-    if (life.signal.aborted) return
-    if (checkedRepo && checkedRepo === metadata(files)?.repo) await check(files, true)
-  }
-}
-const update = computed(() => selected.value && updates.value.get(packKey(selected.value.files)))
+const update = computed(() => selected.value && updates.candidate(selected.value.files))
 function applyUpdate() {
   const next = update.value
-  if (next) void install(async () => next)
+  if (next && selected.value) void install(async () => next, selected.value.files)
 }
 function dropped(event: DragEvent) {
   if (panel.value || busy.value) return
@@ -148,18 +88,18 @@ const isMod = computed(() => props.kind === 'mods')
 function reload() {
   try {
     entries.value = library()
+    updates.sync(entries.value)
     problem.value = undefined
   } catch {
+    updates.sync([])
     problem.value = 'packs.storage'
   }
 }
 reload()
-void checkOnOpen()
 window.addEventListener(
   'storage',
   (event) => {
     if (event.key !== null && event.key !== libraryKey) return
-    updates.value = new Map()
     if (panel.value === 'remove') open()
     reload()
   },
@@ -169,7 +109,7 @@ function open(value?: typeof panel.value) {
   panel.value = value
   problem.value = undefined
 }
-async function install(source: () => Promise<Files>) {
+async function install(source: () => Promise<Files>, current?: Files) {
   if (busy.value) return
   busy.value = true
   problem.value = undefined
@@ -189,17 +129,26 @@ async function install(source: () => Promise<Files>) {
     entries.value = await updateLibrary((items) => {
       life.signal.throwIfAborted()
       if (items.some((item) => packKey(item.files) === id)) throw new Error('duplicate')
+      if (current) {
+        updates.sync(items)
+        if (updates.candidate(current) !== files) throw new Error('stale')
+      }
       items.push({ files, worlds: [] })
     })
     query.value = ''
-    updates.value = new Map()
+    updates.sync(entries.value)
     choice.value = id
     open()
     const kind = section(files)
     if (!hasSection(files, props.kind)) emit('select', kind)
   } catch (e) {
-    problem.value =
-      e instanceof Error && e.message === 'duplicate' ? 'packs.duplicate' : 'packs.storage'
+    if (e instanceof Error && e.message === 'stale') {
+      reload()
+      problem.value = 'packs.changed'
+    } else {
+      problem.value =
+        e instanceof Error && e.message === 'duplicate' ? 'packs.duplicate' : 'packs.storage'
+    }
   } finally {
     busy.value = false
   }
@@ -224,7 +173,7 @@ async function remove() {
   busy.value = true
   try {
     entries.value = await uninstallPack(manifest(target.files).id, related.value)
-    updates.value = new Map()
+    updates.sync(entries.value)
     open()
   } catch (error) {
     problem.value =
@@ -264,7 +213,7 @@ function save() {
           <span class="pack-icon">
             <img alt="" :src="metadata(entry.files)?.icon ?? builtinIcon" />
             <span
-              v-if="updates.has(packKey(entry.files))"
+              v-if="updates.candidate(entry.files)"
               class="badge"
               role="img"
               :aria-label="t('packs.update')"
@@ -295,7 +244,7 @@ function save() {
       </div>
     </div>
     <div class="pack-main">
-      <section class="pack-details" aria-live="polite">
+      <section :key="selected && packKey(selected.files)" class="pack-details" aria-live="polite">
         <template v-if="baseSelected">
           <h3>{{ baseName }}</h3>
           <p>{{ t('packs.baseInfo', { format: base.format }) }}</p>
@@ -304,49 +253,18 @@ function save() {
           </p>
         </template>
         <template v-else-if="info && selected">
-          <h3>{{ displayName(selected.files) }}</h3>
-          <p>{{ t('packs.metadata', { id: info.id, version: info.version }) }}</p>
-          <p>
-            {{
-              t(isMod ? 'packs.panels' : 'packs.theme', {
-                count: isMod ? panelCount(selected.files) : tokenCount(selected.files),
-              })
-            }}
-          </p>
-          <p v-if="info.license">{{ t('packs.license', { license: info.license }) }}</p>
-          <p v-if="details?.permissions.length">
+          <PackDescription v-if="details?.description" :text="details.description" />
+          <p v-else>{{ summary(selected.files) || displayName(selected.files) }}</p>
+          <small v-if="details?.permissions.length">
             {{ t('packs.permissions', { ids: details.permissions.join(', ') }) }}
-          </p>
-          <label v-if="details?.repo" class="auto-check">
-            <input
-              type="checkbox"
-              :checked="selected.checkedRepo === details.repo"
-              :disabled="busy"
-              @change="setAutoCheck"
-            />
-            {{ t('packs.autoCheck', { repo: details.repo }) }}
-          </label>
-          <PackDescription
-            v-if="details?.description"
-            :name="displayName(selected.files)"
-            :text="details.description"
-          />
-          <p v-else>{{ summary(selected.files) }}</p>
+          </small>
+          <small v-if="info.license">{{ t('packs.license', { license: info.license }) }}</small>
         </template>
         <p v-else-if="!packs.length">{{ t('packs.formats') }}</p>
       </section>
       <div class="pack-footer">
         <button v-if="update" type="button" :disabled="busy" @click="applyUpdate">
           {{ t('packs.update') }} · {{ manifest(update).version }}
-        </button>
-        <button
-          v-else-if="details?.repo"
-          type="button"
-          :title="details.repo"
-          :disabled="busy || checking"
-          @click="selected && check(selected.files)"
-        >
-          {{ t(checking ? 'app.loading' : 'packs.check') }}
         </button>
         <button v-if="selected" type="button" :disabled="busy" @click="save">
           {{ t(isMod ? 'packs.exportMod' : 'packs.exportTexture') }}
@@ -535,12 +453,11 @@ function save() {
 .pack-details {
   flex: 1;
 }
-.pack-details .auto-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5em;
-  font-size: 0.82em;
-  max-width: 100%;
+.pack-details > small {
+  display: block;
+  margin-top: 1em;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
 }
 .pack-footer {
   display: flex;
