@@ -1,7 +1,7 @@
 {
   "dimension_overworld": "Overworld",
-  "dimension_nether": "Ember Depths",
-  "dimension_end": "Sky Frontier",
+  "dimension_nether": "Nether",
+  "dimension_end": "The End",
   "item_sand": "Sand",
   "item_resin": "Resin jar",
   "item_jar": "Empty jar",

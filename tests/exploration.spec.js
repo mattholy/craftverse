@@ -55,10 +55,10 @@ test('a reload in a second dimension keeps the world and return destination', as
     await page.locator('.world-settings').click()
   }
   await open()
-  const home = await page.locator('.world-actions strong').innerText()
-  await page.getByRole('button', { name: '前往熔岩深界' }).click()
-  const below = await page.locator('.world-actions strong').innerText()
-  expect(below).not.toEqual(home)
+  const current = page.locator('.world-actions strong')
+  await expect(current).toHaveText('主世界')
+  await page.getByRole('button', { name: '前往下界', exact: true }).click()
+  await expect(current).toHaveText('下界')
   await page.keyboard.press('Escape')
   await page.locator('.resume').click()
   await expect
@@ -74,11 +74,11 @@ test('a reload in a second dimension keeps the world and return destination', as
     timeout: 15000,
   })
   await open()
-  await expect(page.locator('.world-actions strong')).toHaveText(below)
-  await page.getByRole('button', { name: '前往浮空边境' }).click()
-  await expect(page.locator('.world-actions strong')).not.toHaveText(below)
-  await page.getByRole('button', { name: '前往主世界' }).click()
-  await expect(page.locator('.world-actions strong')).toHaveText(home)
+  await expect(current).toHaveText('下界')
+  await page.getByRole('button', { name: '前往终末之地', exact: true }).click()
+  await expect(current).toHaveText('终末之地')
+  await page.getByRole('button', { name: '前往主世界', exact: true }).click()
+  await expect(current).toHaveText('主世界')
 })
 
 test('night start advances to dawn and reopening keeps the new clock', async ({ page }) => {

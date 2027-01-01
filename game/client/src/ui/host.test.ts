@@ -97,6 +97,21 @@ it('lets independent roots define localized tabs and refuses malformed or add-on
   }
 })
 
+it('keeps the official world names tied to their world IDs when switching languages', async () => {
+  const { i18n } = await import('../i18n')
+  const { dimension } = packageView(await loadProfile(profiles.default!))
+  const ids = ['craftverse:world:overworld', 'craftverse:world:nether', 'craftverse:world:end']
+  const previous = i18n.global.locale.value
+  try {
+    i18n.global.locale.value = 'zh-CN'
+    expect(ids.map(dimension)).toEqual(['主世界', '下界', '终末之地'])
+    i18n.global.locale.value = 'en-US'
+    expect(ids.map(dimension)).toEqual(['Overworld', 'Nether', 'The End'])
+  } finally {
+    i18n.global.locale.value = previous
+  }
+})
+
 it('looks up a shared local name by both package and content type', () => {
   const root = {
     manifest: '{"id":"aerie"}',
