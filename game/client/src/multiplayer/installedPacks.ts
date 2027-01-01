@@ -1,5 +1,6 @@
 // The multiplayer library contains only files installed by the player. A
 // server supplies requirements, never bytes, credentials or settings.
+import { normalize } from '../../../../shared/cvpack/manifest'
 import validateManifest from 'virtual:cv-manifest-schema'
 import {
   github,
@@ -146,7 +147,7 @@ async function verify(req: Requirement, files: Files): Promise<Installed> {
   const manifest = files['manifest.json']
   if (!manifest) throw invalid()
   const info = JSON.parse(manifest)
-  if (info.version !== req.version || info.type !== req.kind || info.id?.length > 60)
+  if (info.version !== req.version || info.type !== req.kind || info.id?.length > 64)
     throw invalid()
   if (req.kind === 'resource') {
     if (Object.keys(files).length !== 2 || !files['resource.json'] || !validateManifest(info))
@@ -221,6 +222,11 @@ export async function loadInstalled(req: Requirement): Promise<Installed | undef
 }
 
 async function save(req: Requirement, files: Files, signal?: AbortSignal) {
+  try {
+    files = normalize(files)
+  } catch {
+    throw invalid()
+  }
   const blob = new Blob([JSON.stringify(files)])
   if (blob.size > 2 * maxBytes) throw invalid()
   await verify(req, files).catch(() => {

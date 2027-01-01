@@ -46,16 +46,51 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const hash = (value: object) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-const { cvpack }: { cvpack(data: Record<string, string>): Uint8Array<ArrayBuffer> } = createRequire(
-  import.meta.url,
-)('../../../../scripts/cvpack-fixture.mjs')
+const { cvpack: zip }: { cvpack(data: Record<string, string | Buffer>): Uint8Array<ArrayBuffer> } =
+  createRequire(import.meta.url)('../../../../scripts/cvpack-fixture.mjs')
+// Exercise the distribution format while comparing the independent host's
+// exact internal registration bytes, including original data-file whitespace.
+const icon = readFileSync(resolve(import.meta.dirname, '../../../builtin/trail/icon.png'))
+function cvpack(data: Record<string, string>) {
+  const { 'manifest.json': text, ...files } = data
+  if (!text?.startsWith('{')) return zip({ 'manifest.cv.json': text! })
+  const { type, version, ...m } = JSON.parse(text)
+  delete m.graph
+  const resource = type !== 'mod'
+  const doc = {
+    ...m,
+    version: version.split('.').map(Number),
+    type: [resource ? 'resource' : 'mod'],
+    short_desc: m.name,
+    icon: 'assets/icon.png',
+    ...(resource ? { resources: [type === 'shader' ? 'shader' : 'textures'] } : {}),
+  }
+  return zip({
+    'manifest.cv.json': JSON.stringify(doc),
+    'assets/icon.png': icon,
+    ...Object.fromEntries(
+      Object.entries(files).map(([k, v]) => [resource ? 'resources/' + k : k, v]),
+    ),
+  })
+}
 const archive = (data: Record<string, string>) => [new File([cvpack(data)], 'download.cvpack')]
 
 test.each(['bay', 'salt-coast'])(
-  'local %s uses the launcher digest and verifies each read',
+  'local %s matches normalized server bytes and verifies each read',
   async (name) => {
     const cwd = resolve(import.meta.dirname, '../../../../tests/fixtures/packs', name)
-    const expected = pack(cwd)
+    const { digest, ...internal } = pack(cwd)
+    expect(hash(internal)).toBe(digest)
+    const m = JSON.parse(internal.manifest)
+    internal.manifest = JSON.stringify({
+      format: 1,
+      id: m.id,
+      name: m.name,
+      version: m.version,
+      type: 'mod',
+      dependencies: m.dependencies,
+    })
+    const expected = { ...internal, digest: hash(internal) }
     const { id, version } = JSON.parse(expected.manifest)
     const req: Requirement = { kind: 'mod', id, version, digest: expected.digest }
     const files = archive(
@@ -201,7 +236,14 @@ const shader = {
   name: 'Mist',
   graph: 'effects.json',
 }
-const manifest = JSON.stringify(shader) + '\n'
+const manifest = JSON.stringify({
+  format: 1,
+  id: shader.id,
+  name: shader.name,
+  version: shader.version,
+  type: shader.type,
+  graph: shader.graph,
+})
 const bloom = { op: 'bloom', input: 'color', output: 'glow' }
 const effect = JSON.stringify({ passes: [bloom] }) + '\n'
 function requirement(effects: string): Requirement {

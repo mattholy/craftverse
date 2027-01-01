@@ -18,16 +18,16 @@ assert(
 const validUi = ajv.compile(json('mod_sdk/schemas/ui.schema.json'))
 const validTheme = ajv.compile(json('mod_sdk/schemas/theme.schema.json'))
 for (const id of ['pine', 'trail']) {
-  const sample = json(`game/content/builtin/${id}/manifest.json`)
+  const sample = json(`game/builtin/${id}/manifest.json`)
   assert(validManifest(sample) && sample.id === id)
 }
-for (const path of ['game/content/ui.json', 'game/content/builtin/trail/ui/panels.json']) {
+for (const path of ['game/content/ui.json', 'game/builtin/trail/ui/panels.json']) {
   const ui = json(path)
   assert(validUi(ui), ajv.errorsText(validUi.errors))
   ui.panels[0].children[0].style = 'position:fixed'
   assert(!validUi(ui))
 }
-assert(validTheme(json('game/content/builtin/pine/ui/theme.json')))
+assert(validTheme(json('game/builtin/pine/ui/theme.json')))
 assert(!validTheme({ format: 1, tokens: { surface: 'url(external)' } }))
 const samples = json('tests/fixtures/packs/manifests.json')
 for (const [group, cases] of Object.entries(samples)) {

@@ -9,7 +9,7 @@ import tempfile
 
 root = Path.cwd()
 fixtures = root / "tests/fixtures/packs"
-builtin = root / "game/content/builtin"
+builtin = root / "game/builtin"
 version = os.environ["CV_VERSION"]
 sha = os.environ["GITHUB_SHA"]
 target = sys.argv[1]

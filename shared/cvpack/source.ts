@@ -1,11 +1,11 @@
-// Shared by the panel and multiplayer client. Only known SDK JSON paths are
+// Shared by the panel and multiplayer client. Only known SDK payloads are
 // downloaded and neither site sends credentials. Each caller checks the data.
 import { unpack } from './archive.ts'
 export type Files = Record<string, string>
 export const maxBytes = 8 * 1024 * 1024
 export const maxFiles = 2048
 const supported =
-  /^(?:(?:manifest|resource|effects|game|ui|world)|data\/(?:blocks\/[a-z][a-z0-9_]*|workshop|worldgen)|ui\/(?:creative|panels|actions|sounds|theme)|localization\/(?:zh-CN|en-US))\.json$/
+  /^(?:(?:game|ui|world)|data\/(?:blocks\/[a-z][a-z0-9_]*|workshop|worldgen)|ui\/(?:creative|panels|actions|sounds|theme)|localization\/(?:zh-CN|en-US))\.json$/
 
 const extension = '.cvpack'
 const invalid = () => new Error('packageInvalid')
@@ -18,7 +18,18 @@ async function archive(bytes: Uint8Array): Promise<Files> {
     if (error instanceof Error && error.message === 'packageSize') throw error
     throw invalid()
   })
-  if (Object.keys(files).some((path) => !supported.test(path))) throw invalid()
+
+  if (
+    Object.keys(files).some(
+      (path) =>
+        !supported.test(path) &&
+        !/^(?:manifest\.cv\.json|LICENSE|ui\/config\.json|resources\/(?:ui\/theme|effects|resource)\.json|assets\/.*\.png|.*\.md)$/.test(
+          path,
+        ),
+    )
+  )
+    throw invalid()
+
   return files
 }
 
@@ -125,7 +136,8 @@ export async function github(input: string, signal: AbortSignal, download = fetc
   }
   async function release(route: string, name: string) {
     const info = await index(api + '/releases/' + route)
-    if (info.draft || !Array.isArray(info.assets)) throw new Error('github')
+    if (info.draft || (route === 'latest' && info.prerelease) || !Array.isArray(info.assets))
+      throw new Error('github')
     const choices = info.assets.filter((item: { name: string }) =>
       name ? item.name === name : item.name.endsWith(extension),
     )

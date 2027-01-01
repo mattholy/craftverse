@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openPause, start, selectWorld } from './play-helpers.js'
+import { openPause, start, selectWorld, openWorldList } from './play-helpers.js'
 
 test.use({
   launchOptions: {
@@ -165,8 +165,25 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   const close = () => dialog.locator('[data-back]').click()
   const { cvpack } = await import('../scripts/cvpack-fixture.mjs')
   const { unpack } = await import('../shared/cvpack/archive.ts')
-  const documents = (data) =>
-    Object.fromEntries(Object.entries(data).map(([path, value]) => [path, JSON.stringify(value)]))
+  const { readFile } = await import('node:fs/promises')
+  const icon = await readFile('game/builtin/trail/icon.png')
+  const documents = (data) => {
+    const { 'manifest.json': m, ...docs } = data
+    const result = {
+      'manifest.cv.json': JSON.stringify({
+        ...m,
+        version: m.version.split('.').map(Number),
+        type: [m.type],
+        short_desc: m.name,
+        icon: 'assets/icon.png',
+        ...(m.type === 'resource' ? { resources: ['theme'] } : {}),
+      }),
+      'assets/icon.png': icon,
+    }
+    for (const [path, value] of Object.entries(docs))
+      result[path === 'ui/theme.json' ? 'resources/' + path : path] = JSON.stringify(value)
+    return result
+  }
   const picker = page.locator('.pack-manager input[accept=".cvpack"]')
   const file = (data) =>
     picker.setInputFiles({
@@ -202,13 +219,15 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await search.fill('absent')
   await expect(button('删除')).toBeDisabled()
   await search.fill('白桦')
-  const { readFile } = await import('node:fs/promises')
   const checkDownload = async (name, expected) => {
     const download = page.waitForEvent('download')
     await button(name).click()
     const result = await download
     expect(result.suggestedFilename()).toBe(expected['manifest.json'].id + '.cvpack')
-    expect(await unpack(await readFile(await result.path()))).toEqual(documents(expected))
+    expect(await unpack(await readFile(await result.path()))).toEqual({
+      ...documents(expected),
+      'assets/icon.png': icon.toString('base64'),
+    })
   }
   await checkDownload('导出模组', mod)
   await button('完成').click()
@@ -286,4 +305,147 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await button('继续').click()
   await expect(hud).toHaveCount(0)
   await expect(page.locator('.hotbar')).not.toHaveAttribute('data-theme', 'lagoon')
+})
+
+test('install, configure, use and remove an independently built backpack', async ({ page }) => {
+  test.skip(!process.env.CV_BACKPACK, 'Pass the external SDK .cvpack via CV_BACKPACK')
+  test.setTimeout(120000)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const tab = (name) => page.getByRole('tab', { name, exact: true })
+  const inventory = page.locator(
+    '[data-ui="backpack:ui:backpack"][data-panel="backpack:panel:storage"]',
+  )
+  const meter = page.locator('[data-ui="backpack:ui:backpack"] progress')
+  const openInventory = async () => {
+    await page.keyboard.press('e')
+    await page.locator('.personal-tab').click()
+  }
+  await page.goto('./')
+  await settings(page)
+  await button('模组').click()
+  await page.locator('.pack-manager input[type=file]').setInputFiles(process.env.CV_BACKPACK)
+  await expect(page.locator('.pack-details')).toContainText('backpack:ui:backpack')
+  await expect(page.locator('.pack-row[aria-pressed=true] img')).toHaveJSProperty(
+    'naturalWidth',
+    96,
+  )
+  await expect(page.locator('.pack-details pre code')).toContainText('cvpack.py')
+  await page.screenshot({ path: 'dist/p19/manager.png' })
+  await done(page)
+  await openWorldList(page)
+  await button('新建世界').click()
+  await page.getByLabel('种子').fill('42')
+  await tab('模组与材质包').click()
+  await page.getByLabel(/随行背包/).check()
+  await tab('随行背包').click()
+  await page.getByRole('slider', { name: '每行格数' }).press('ArrowRight')
+  await page.screenshot({ path: 'dist/p19/config.png' })
+  await button('创建').click()
+  await expect(meter).toBeVisible({ timeout: 20000 })
+  await openInventory()
+  await expect(inventory).toBeVisible()
+  const columns = () =>
+    inventory
+      .locator('.cells')
+      .evaluate((el) => globalThis.getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  expect(await columns()).toBe(7)
+  await inventory.locator('.cell').first().press('Shift+Enter')
+  await exit(page)
+  await page.reload()
+  await enter(page)
+  await openInventory()
+  expect(await columns()).toBe(7)
+  await expect(inventory.locator('.cell').nth(9)).toHaveAccessibleName(/云杉原木 × 12/)
+  await exit(page)
+  await settings(page)
+  await button('模组').click()
+  await page.getByRole('searchbox').fill('backpack')
+  await button('删除').click()
+  await button('确认删除').click()
+  await expect(button('删除')).toBeDisabled()
+  await done(page)
+  await enter(page)
+  await expect(meter).toHaveCount(0)
+  await openInventory()
+  await expect(page.locator('.backpack')).toHaveAttribute('data-panel', 'craftverse:panel:backpack')
+  await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/云杉原木 × 12/)
+})
+
+test('a mixed package checks a confirmed Release source and uninstalls both views together', async ({
+  page,
+}) => {
+  const { cvpack } = await import('../scripts/cvpack-fixture.mjs')
+  const { readFile } = await import('node:fs/promises')
+  const icon = await readFile('game/builtin/trail/icon.png')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const payload = (version) =>
+    cvpack({
+      'manifest.cv.json': JSON.stringify({
+        format: 1,
+        id: 'river-1',
+        name: 'River',
+        version: [1, 0, version],
+        type: ['resource', 'mod'],
+        resources: ['theme'],
+        icon: 'assets/icon.png',
+        short_desc: 'River',
+        permission: ['open'],
+        repo: 'https://github.com/example/river',
+      }),
+      'assets/icon.png': icon,
+      'ui/panels.json': JSON.stringify({
+        format: 1,
+        id: 'river-1:ui:pack',
+        panels: [
+          {
+            id: 'river-1:panel:menu',
+            title: 'title',
+            target: 'menu',
+            children: [{ type: 'text', label: 'title' }],
+          },
+        ],
+      }),
+      'localization/zh-CN.json': JSON.stringify({ title: 'River' }),
+      'resources/ui/theme.json': JSON.stringify({ format: 1, tokens: { surface: '#102342' } }),
+    })
+  const update = payload(2)
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  let checks = 0
+  await page.route('https://api.github.com/repos/example/river/releases/latest', (route) => {
+    checks++
+    return route.fulfill({
+      headers,
+      json: { assets: [{ id: 123, size: update.length, name: 'release.cvpack' }] },
+    })
+  })
+  await page.route('https://api.github.com/repos/example/river/releases/assets/123', (route) =>
+    route.fulfill({ headers, body: update }),
+  )
+  await page.goto('./')
+  await settings(page)
+  await button('模组').click()
+  await page.locator('.pack-manager input[type=file]').setInputFiles({
+    name: 'river.cvpack',
+    mimeType: 'application/octet-stream',
+    buffer: payload(1),
+  })
+  await expect(page.locator('.pack-details')).toContainText('river-1:permission:open')
+  expect(checks).toBe(0)
+  await page.getByRole('checkbox', { name: /example\/river/ }).check()
+  await expect(page.locator('.pack-row .badge')).toBeVisible()
+  await button('完成').click()
+  await button('材质包').click()
+  const rows = page.locator('.pack-row').filter({ hasText: 'River' })
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.badge')).toBeVisible()
+  expect(checks).toBe(2)
+  await rows.first().click()
+  await page.locator('.pack-footer button').filter({ hasText: '1.0.2' }).click()
+  await expect(rows).toHaveCount(2)
+  await button('删除').click()
+  await page.getByRole('dialog').getByRole('button', { name: /删除/ }).click()
+  await expect(rows).toHaveCount(0)
+  await button('完成').click()
+  await button('模组').click()
+  await expect(rows).toHaveCount(0)
 })

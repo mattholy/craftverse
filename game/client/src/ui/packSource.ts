@@ -1,30 +1,33 @@
 import { archive } from '../../../../shared/cvpack/archive'
-import { github, local, type Files as Documents } from '../../../../shared/cvpack/source'
-import { limit, section, validatePack, type Files } from './packs'
-
-// The common .cvpack reader handles the container. UI extensions keep their
-// narrower file allowlist, decoded size limit and host-specific validation.
-function read(documents: Documents): Files {
-  if (!documents['manifest.json'] || new Blob(Object.values(documents)).size > limit)
-    throw new Error('cv:uiInvalid')
-  const files = Object.fromEntries(
-    Object.entries(documents).map(([path, text]) => [path, JSON.parse(text)]),
-  ) as Files
-  if (!files['manifest.json']) throw new Error('cv:uiInvalid')
-  validatePack(files, section(files))
-  return files
-}
+import { github, local } from '../../../../shared/cvpack/source'
+import { fromDocuments, manifest, type Files } from './packs'
+import builtinIcon from '../../../builtin/trail/icon.png?inline'
 
 export async function localPack(file: File) {
-  return read(await local([file]))
+  return fromDocuments(await local([file]))
 }
-
 export async function githubPack(input: string, signal: AbortSignal) {
-  return read(await github(input, signal))
+  return fromDocuments(await github(input, signal))
 }
 
 export function exportPack(files: Files) {
-  return archive(
-    Object.fromEntries(Object.entries(files).map(([path, doc]) => [path, JSON.stringify(doc)])),
-  )
+  if (files.source) return archive(files.source)
+  const m = manifest(files)
+  const icon = 'assets/' + m.id + '/icon.png'
+  const docs: Record<string, string> = {
+    'manifest.cv.json': JSON.stringify({
+      ...m,
+      type: [m.type],
+      version: m.version.split('.').map(Number),
+      icon,
+      short_desc: files['localization/zh-CN.json']?.intro ?? m.name,
+      ...(m.type === 'resource' ? { resources: ['theme'] } : {}),
+    }),
+    [icon]: builtinIcon.split(',')[1]!,
+  }
+  for (const [key, value] of Object.entries(files)) {
+    if (key !== 'manifest.json')
+      docs[key === 'ui/theme.json' ? 'resources/' + key : key] = JSON.stringify(value)
+  }
+  return archive(docs)
 }

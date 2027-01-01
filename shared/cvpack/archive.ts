@@ -74,14 +74,16 @@ export async function unpack(bytes: Uint8Array): Promise<Record<string, string>>
     const path = utf8.decode(bytes.subarray(pos + 46, pos + 46 + n))
     const dir = path.endsWith('/')
     if (
-      names.has(path) ||
-      !/^(?:[a-zA-Z0-9_-]+\/)*(?:[a-zA-Z0-9_-]+\.json)?$/.test(path) ||
+      names.has(path.toLowerCase()) ||
+      !/^(?:[a-zA-Z0-9_-]+\/)*(?:[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.(?:json|md|png)|LICENSE)?$/.test(
+        path,
+      ) ||
       !path ||
       (dir && size) ||
       (kind && kind !== (dir ? 0x4000 : 0x8000))
     )
       throw invalid()
-    names.add(path)
+    names.add(path.toLowerCase())
     if (
       start + 30 > index ||
       u32(start) !== 0x04034b50 ||
@@ -114,7 +116,7 @@ export async function unpack(bytes: Uint8Array): Promise<Record<string, string>>
     entries.push({ path, start, data, stop, size, length, method, crc, dir })
     pos += 46 + n + u16(pos + 30) + u16(pos + 32)
   }
-  if (pos !== end || !names.has('manifest.json')) throw invalid()
+  if (pos !== end || names.has('manifest.json') || !names.has('manifest.cv.json')) throw invalid()
   const files: Record<string, string> = {}
   let next = 0
   for (const entry of entries.sort((a, b) => a.start - b.start)) {
@@ -123,9 +125,17 @@ export async function unpack(bytes: Uint8Array): Promise<Record<string, string>>
     const input = bytes.subarray(entry.data, entry.data + entry.length)
     const raw = entry.method === 8 ? await inflate(input, entry.size) : input
     if (crc32(raw) !== entry.crc) throw invalid()
-    if (!entry.dir) files[entry.path] = utf8.decode(raw)
+    if (!entry.dir) {
+      if (entry.path.endsWith('.png')) {
+        if (raw.length > 128 * 1024) throw tooLarge()
+        let binary = ''
+        for (let i = 0; i < raw.length; i += 8192)
+          binary += String.fromCharCode(...raw.subarray(i, i + 8192))
+        files[entry.path] = btoa(binary)
+      } else files[entry.path] = utf8.decode(raw)
+    }
   }
-  if (next !== index) throw invalid()
+  if (next !== index || !Object.hasOwn(files, 'manifest.cv.json')) throw invalid()
   return files
 }
 
@@ -135,7 +145,9 @@ export function archive(files: Record<string, string>): Uint8Array<ArrayBuffer> 
   const encode = new TextEncoder()
   const items = Object.entries(files).map(([name, text]) => ({
     name: encode.encode(name),
-    body: encode.encode(text),
+    body: name.endsWith('.png')
+      ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+      : encode.encode(text),
   }))
   const length = items.reduce((n, item) => n + 76 + 2 * item.name.length + item.body.length, 22)
   if (length > maxBytes || items.length > 2048) throw tooLarge()
@@ -170,4 +182,39 @@ export function archive(files: Record<string, string>): Uint8Array<ArrayBuffer> 
   u32(dir + 12, dir - index)
   u32(dir + 16, index)
   return result
+}
+
+// Bound the decoded dimensions before the host hands the icon to an image
+// decoder. Require a complete, single-frame PNG and check every chunk CRC.
+export function png(text: string) {
+  if (text.length > 174764) return false
+  const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+  if (
+    raw.length < 57 ||
+    raw.length > 131072 ||
+    utf8.decode(raw.slice(1, 8)) !== 'PNG\r\n\x1a\n' ||
+    raw[0] !== 137
+  )
+    return false
+  const view = new DataView(raw.buffer)
+  let data = false
+  for (let p = 8; p + 12 <= raw.length; ) {
+    const size = view.getUint32(p),
+      end = p + 8 + size
+    if (end + 4 > raw.length || view.getUint32(end) !== crc32(raw.subarray(p + 4, end)))
+      return false
+    const kind = utf8.decode(raw.subarray(p + 4, p + 8))
+    if (p === 8) {
+      if (
+        kind !== 'IHDR' ||
+        size !== 13 ||
+        ![view.getUint32(16), view.getUint32(20)].every((n) => n >= 1 && n <= 512)
+      )
+        return false
+    } else if (kind === 'IHDR' || kind === 'acTL') return false
+    if (kind === 'IDAT' && size) data = true
+    if (kind === 'IEND') return data && size === 0 && end + 4 === raw.length
+    p = end + 4
+  }
+  return false
 }
