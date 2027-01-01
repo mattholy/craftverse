@@ -397,7 +397,7 @@
     "remove": "Remove selected package",
     "confirm": "Remove {name} and disable it in {count} worlds? World saves will be kept.",
     "modsTotal": "Mods: {count} · {bytes} bytes",
-    "texturesTotal": "Texture packs: {count} · {bytes} bytes",
+    "texturesTotal": "Texture packs: {count} · Additional storage: {bytes} bytes",
     "worlds": "Enabled in {count} worlds",
     "exportMod": "Export mod",
     "exportTexture": "Export texture pack",
@@ -409,7 +409,12 @@
     "storage": "Cannot access the library. Check site storage permissions and free space.",
     "invalid": "Invalid or unsupported file. Choose a UI mod or theme pack up to 256 KiB.",
     "duplicate": "This package ID is already installed. Remove the old version first.",
-    "network": "Could not load the package. Check the public GitHub URL, files and connection."
+    "network": "Could not load the package. Check the public GitHub URL, files and connection.",
+    "defaultName": "{name} Default Pack",
+    "builtin": "Built-in",
+    "baseInfo": "Built-in textures · Format {format}",
+    "baseMappings": "Mappings · {blocks} blocks, {items} items, {gui} interface elements",
+    "always": "Enabled by default"
   },
   "settings": {
     "video": "Video settings",

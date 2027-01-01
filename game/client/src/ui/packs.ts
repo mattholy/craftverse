@@ -1,8 +1,6 @@
 import { i18n } from '../i18n'
 import validate from 'virtual:cv-manifest-schema'
 import validPanels from 'virtual:cv-ui-schema'
-import pineManifest from '../../../../mod_sdk/examples/pine/manifest.json'
-import theme from '../../../../mod_sdk/examples/pine/ui/theme.json'
 import { localizedLabels } from './labels'
 import { trail } from './mod'
 import { resolveThemes } from './theme'
@@ -22,7 +20,6 @@ export const paths = {
 export const limit = 256 * 1024
 export const size = (files: Files) => new Blob([JSON.stringify(files)]).size
 export const libraryKey = 'craftverse.ui.packages.1'
-const pine = { 'manifest.json': pineManifest, 'ui/theme.json': theme }
 export const manifest = (files: Files) => files['manifest.json']
 export const layer = (files: Files) => ({
   owner: manifest(files).id,
@@ -81,10 +78,7 @@ export function library(): Entry[] {
       const match = /^craftverse\.world\.([0-9a-f-]{36})\.trail$/.exec(key)
       return match && localStorage.getItem(key) === '1' ? [match[1]!] : []
     })
-    return [
-      { files: trail, worlds },
-      { files: pine, worlds: [] },
-    ]
+    return [{ files: trail, worlds }]
   }
   const entries: Entry[] = JSON.parse(raw)
   for (const { files, worlds } of entries) {

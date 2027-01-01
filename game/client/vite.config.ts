@@ -4,7 +4,7 @@ import { writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import Ajv from 'ajv/dist/2020.js'
 import standaloneCode from 'ajv/dist/standalone/index.js'
-import { defaultTiles } from './default-tiles.ts'
+import { defaultPackInfo, defaultTiles } from './default-tiles.ts'
 import vue from '@vitejs/plugin-vue'
 import { library } from './library.ts'
 import { defineConfig } from 'vite'
@@ -104,6 +104,7 @@ export default defineConfig({
   define: {
     __SHA__: JSON.stringify(sha),
     __DIRTY__: process.env.CV_DIRTY === 'true',
+    __DEFAULT_PACK__: JSON.stringify(defaultPackInfo()),
     __BUILD__: JSON.stringify(version),
     __RENDER_PROBE__: process.env.CV_RENDER_PROBE === '1',
   },

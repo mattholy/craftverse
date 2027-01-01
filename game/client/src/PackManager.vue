@@ -33,6 +33,13 @@ const busy = ref(false)
 const life = new AbortController()
 onBeforeUnmount(() => life.abort())
 const packs = computed(() => entries.value.filter((e) => section(e.files) === props.kind))
+const base = __DEFAULT_PACK__
+const baseName = computed(() => t('packs.defaultName', { name: base.name }))
+const showBase = computed(
+  () =>
+    props.kind === 'textures' &&
+    (baseName.value + ' default').toLowerCase().includes(query.value.trim().toLowerCase()),
+)
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
   return packs.value.filter(({ files }) =>
@@ -42,8 +49,11 @@ const matches = computed(() => {
   )
 })
 const selected = computed(
-  () => matches.value.find((e) => manifest(e.files).id === choice.value) ?? matches.value[0],
+  () =>
+    matches.value.find((e) => manifest(e.files).id === choice.value) ??
+    (showBase.value ? undefined : matches.value[0]),
 )
+const baseSelected = computed(() => showBase.value && !selected.value)
 const info = computed(() => selected.value && manifest(selected.value.files))
 const bytes = computed(() => packs.value.reduce((n, e) => n + size(e.files), 0))
 const isMod = computed(() => props.kind === 'mods')
@@ -152,6 +162,16 @@ function save() {
       />
       <div class="pack-rows" role="group" :aria-label="t(`settings.${kind}`)">
         <button
+          v-if="showBase"
+          class="pack-row"
+          type="button"
+          :aria-pressed="baseSelected"
+          @click="choice = ''"
+        >
+          <span>{{ baseName }}</span
+          ><small>{{ t('packs.builtin') }}</small>
+        </button>
+        <button
           v-for="entry in matches"
           :key="manifest(entry.files).id"
           type="button"
@@ -162,13 +182,20 @@ function save() {
           <span>{{ displayName(entry.files) }}</span>
           <small>{{ manifest(entry.files).version }}</small>
         </button>
-        <p v-if="!matches.length">
+        <p v-if="!showBase && !matches.length">
           {{ t(packs.length ? 'packs.noMatch' : isMod ? 'packs.noMods' : 'packs.noTextures') }}
         </p>
       </div>
     </div>
     <section class="pack-details" aria-live="polite">
-      <template v-if="info && selected">
+      <template v-if="baseSelected">
+        <h3>{{ baseName }}</h3>
+        <p>{{ t('packs.baseInfo', { format: base.format }) }}</p>
+        <p>
+          {{ t('packs.baseMappings', { blocks: base.blocks, items: base.items, gui: base.gui }) }}
+        </p>
+      </template>
+      <template v-else-if="info && selected">
         <h3>{{ displayName(selected.files) }}</h3>
         <p>{{ t('packs.metadata', { id: info.id, version: info.version }) }}</p>
         <p>
@@ -199,9 +226,13 @@ function save() {
     </div>
     <div class="pack-stats" role="status">
       <span>{{
-        t(isMod ? 'packs.modsTotal' : 'packs.texturesTotal', { count: packs.length, bytes })
+        t(isMod ? 'packs.modsTotal' : 'packs.texturesTotal', {
+          count: packs.length + (isMod ? 0 : 1),
+          bytes,
+        })
       }}</span>
-      <span v-if="selected">{{ t('packs.worlds', { count: selected.worlds.length }) }}</span>
+      <span v-if="baseSelected">{{ t('packs.always') }}</span>
+      <span v-else-if="selected">{{ t('packs.worlds', { count: selected.worlds.length }) }}</span>
       <span role="alert" v-if="problem && !panel">{{ t(problem) }}</span>
     </div>
     <GameDialog

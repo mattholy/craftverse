@@ -208,6 +208,20 @@ export function readPack(root = resources) {
   }
 }
 
+// Only the checked-in mapping and pack description belong in static builds.
+export function defaultPackInfo() {
+  const pack = resolve(resources, 'default')
+  const { description, min_format } = json(resolve(pack, 'pack.mcmeta')).pack
+  const spec: Sources = json(resolve(pack, 'sources.json'))
+  return {
+    name: description,
+    format: min_format.join('.'),
+    blocks: Object.values(spec.blocks).filter((v) => v !== null).length,
+    items: Object.keys(spec.items).length,
+    gui: Object.keys(spec.gui).length,
+  }
+}
+
 export function defaultTiles(): Plugin {
   function serve(server: { middlewares: Connect.Server; config: { base: string } }) {
     if (process.env.CV_LOCAL_PACK === '0') return

@@ -397,7 +397,7 @@
     "remove": "删除所选内容",
     "confirm": "删除「{name}」并在 {count} 个世界中停用？世界存档会保留。",
     "modsTotal": "共 {count} 个模组 · {bytes} 字节",
-    "texturesTotal": "共 {count} 个材质包 · {bytes} 字节",
+    "texturesTotal": "共 {count} 个材质包 · 额外安装 {bytes} 字节",
     "worlds": "已在 {count} 个世界中启用",
     "exportMod": "导出模组",
     "exportTexture": "导出材质包",
@@ -409,7 +409,12 @@
     "storage": "无法读写内容库，请检查站点存储权限和空间。",
     "invalid": "文件格式无效或不受支持。请选择不超过 256 KiB 的界面模组或主题材质包。",
     "duplicate": "相同标识的包已安装。请先删除旧版本。",
-    "network": "无法读取 GitHub 内容，请检查公开网址、包文件和网络连接。"
+    "network": "无法读取 GitHub 内容，请检查公开网址、包文件和网络连接。",
+    "defaultName": "{name} 默认材质包",
+    "builtin": "内置",
+    "baseInfo": "内置基础材质 · 格式 {format}",
+    "baseMappings": "资源映射 · {blocks} 个方块、{items} 个物品、{gui} 项界面素材",
+    "always": "默认启用"
   },
   "settings": {
     "video": "视频设置",
