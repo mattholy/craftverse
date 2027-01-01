@@ -26,6 +26,12 @@ export async function request(
   if (!response.ok) throw new Error('cv:roomPath')
   const result: Result = await response.json()
   if (result.error) throw new Error(result.error === 'full' ? 'cv:roomFull' : 'cv:roomExpired')
+  if (
+    op === 'ice' &&
+    result.iceTransportPolicy === 'relay' &&
+    !result.iceServers?.some(({ urls }) => /^turns?:[^/]/i.test(urls))
+  )
+    throw new Error('cv:roomPath')
   return result
 }
 export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

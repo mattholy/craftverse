@@ -1,3 +1,4 @@
+import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
 import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
@@ -370,6 +371,7 @@ try {
       name,
     )
   }
+  await checkRoomPath(guest, joinRoom)
   await guestProfile('coast')
   await joinRoom()
   await expect(guest.getByRole('status')).toContainText(/pack/i, { timeout: 20000 })
@@ -491,6 +493,16 @@ try {
   await recovered.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(roomPose).toHaveCount(0)
   console.log('Coast room restored its last checkpoint after a renderer crash')
+  await checkRoomPacks({
+    origin,
+    recovered,
+    guest,
+    guestProfile,
+    connect: async (code) => {
+      invitation = code
+      await joinRoom()
+    },
+  })
   await other.page.reload()
   await expect(other.page.locator('footer')).toHaveAttribute('data-state', 'ready')
   expect(await storage(other.page)).toEqual(other.storage)

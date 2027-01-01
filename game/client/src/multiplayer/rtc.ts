@@ -20,6 +20,7 @@ export class Pipe {
   private queue: string[] = []
   private wake?: () => void
   private alive = 0
+  private started = false
   private timer = window.setTimeout(() => this.close(), 45000)
   constructor(
     readonly pc: RTCPeerConnection,
@@ -100,6 +101,7 @@ export class Pipe {
       await new Promise<void>((done) => {
         this.wake = done
       })
+    this.life.signal.throwIfAborted()
     const line = this.queue.shift()
     if (!line) throw new Error('cv:roomPath')
     return JSON.parse(line)
@@ -132,7 +134,8 @@ export class Pipe {
     return path
   }
   admitted() {
-    if (this.alive) return
+    if (this.started || this.life.signal.aborted) return
+    this.started = true
     clearTimeout(this.timer)
     this.alive = Date.now()
     const heartbeat = setInterval(() => {
