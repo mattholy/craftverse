@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Craftverse Manifest V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "version",
+    "short_desc",
+    "type",
+    "icon"
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9_-]+(?![\\s\\S])"
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "not": {
+        "pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"
+      }
+    },
+    "requirement": {
+      "type": "string",
+      "pattern": "^(?:[*]|[=~^]?(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2})(?![\\s\\S])"
+    },
+    "requirements": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/requirement"
+      }
+    }
+  },
+  "properties": {
+    "format": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "version": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 999999999
+      }
+    },
+    "type": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "mod",
+          "resource"
+        ]
+      }
+    },
+    "short_desc": {
+      "type": "string",
+      "$ref": "#/$defs/text",
+      "maxLength": 160
+    },
+    "name": {
+      "type": "string",
+      "$ref": "#/$defs/text",
+      "maxLength": 96
+    },
+    "author": {
+      "type": "string",
+      "$ref": "#/$defs/text",
+      "maxLength": 128
+    },
+    "license": {
+      "type": "string",
+      "$ref": "#/$defs/text",
+      "maxLength": 128
+    },
+    "long_desc": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*[.]md(?![\\s\\S])"
+    },
+    "repo": {
+      "description": "建议填写公开仓库的 HTTPS URL。任意无效值只关闭更新检查，由宿主单独解析。"
+    },
+    "engine": {
+      "$ref": "#/$defs/requirement"
+    },
+    "dependencies": {
+      "$ref": "#/$defs/requirements"
+    },
+    "conflicts": {
+      "$ref": "#/$defs/requirements"
+    },
+    "resources": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "textures",
+          "models",
+          "sounds",
+          "localization",
+          "theme",
+          "shader"
+        ]
+      }
+    },
+    "script": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "abi",
+        "entry",
+        "capabilities"
+      ],
+      "properties": {
+        "abi": {
+          "const": 2
+        },
+        "entry": {
+          "const": "scripts/main.wasm"
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "events",
+              "schedule",
+              "state"
+            ]
+          }
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999999
+        }
+      },
+      "if": {
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "contains": {
+              "const": "state"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "state_version": true
+        },
+        "required": [
+          "state_version"
+        ]
+      },
+      "else": {
+        "properties": {
+          "state_version": false
+        }
+      }
+    },
+    "icon": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+[.]png(?![\\s\\S])"
+    },
+    "permission": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "config": {
+      "const": "ui/config.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "type": "array",
+            "contains": {
+              "const": "resource"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "resources": true
+        },
+        "required": [
+          "resources"
+        ]
+      },
+      "else": {
+        "properties": {
+          "resources": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "type": "array",
+            "contains": {
+              "const": "mod"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "script": false,
+          "permission": false
+        }
+      }
+    }
+  ]
+}

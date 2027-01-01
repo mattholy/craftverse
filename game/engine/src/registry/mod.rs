@@ -13,14 +13,28 @@ pub(crate) fn valid_name(value: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
+pub(crate) fn valid_package_id(value: &str) -> bool {
+    (1..=64).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+}
+
 impl TryFrom<String> for StableId {
     type Error = String;
 
     fn try_from(value: String) -> Result<Self, String> {
         let mut parts = value.split(':');
-        if parts.next().is_some_and(valid_name)
-            && parts.next().is_some_and(|kind| Self::KINDS.contains(&kind))
-            && parts.next().is_some_and(valid_name)
+        let package = parts.next().unwrap_or_default();
+        let kind = parts.next().unwrap_or_default();
+        let name = parts.next().unwrap_or_default();
+        if valid_package_id(package)
+            && Self::KINDS.contains(&kind)
+            && (if kind == "permission" {
+                valid_package_id(name)
+            } else {
+                valid_name(name)
+            })
             && parts.next().is_none()
         {
             Ok(Self(value))
@@ -57,6 +71,7 @@ impl StableId {
         "attribute",
         "effect",
         "setting",
+        "ui",
         "panel",
         "action",
         "sound",

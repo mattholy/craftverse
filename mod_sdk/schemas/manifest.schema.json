@@ -5,8 +5,8 @@
   "additionalProperties": false,
   "required": ["format", "type", "id", "name", "version"],
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-    "requirement": { "type": "string", "pattern": "^(?:[*]|[=~^]?(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2})$" },
+    "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}(?![\\s\\S])" },
+    "requirement": { "type": "string", "pattern": "^(?:[*]|[=~^]?(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2})(?![\\s\\S])" },
     "requirements": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/id" },
@@ -18,25 +18,26 @@
     "type": { "enum": ["mod", "resource", "shader", "modpack"] },
     "id": { "$ref": "#/$defs/id" },
     "name": { "type": "string", "minLength": 1 },
-    "version": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2}$" },
+    "version": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,8})(?:[.](?:0|[1-9][0-9]{0,8})){2}(?![\\s\\S])" },
     "engine": { "$ref": "#/$defs/requirement" },
     "license": { "type": "string", "minLength": 1 },
     "dependencies": { "$ref": "#/$defs/requirements" },
     "conflicts": { "$ref": "#/$defs/requirements" },
+    "permission": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
     "script": {
       "type": "object",
       "additionalProperties": false,
       "required": ["entry", "capabilities"],
       "properties": {
         "entry": { "const": "scripts/main.wasm" },
-        "capabilities": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+        "capabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])" } }
       }
     },
     "graph": { "const": "effects.json" }
   },
   "allOf": [
     { "if": { "properties": { "type": { "const": "shader" } } }, "then": { "required": ["graph"] }, "else": { "properties": { "graph": false } } },
-    { "if": { "properties": { "type": { "const": "mod" } } }, "else": { "properties": { "script": false } } },
+    { "if": { "properties": { "type": { "const": "mod" } } }, "else": { "properties": { "script": false, "permission": false } } },
     { "if": { "properties": { "type": { "const": "modpack" } } }, "then": { "required": ["dependencies"], "properties": { "dependencies": { "type": "object", "minProperties": 1 } } } }
   ]
 }

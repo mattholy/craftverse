@@ -300,6 +300,7 @@ fn typed_names_are_distinct_and_reserved_kinds_do_not_create_blocks() {
         "structure",
         "structure_segment",
         "particle",
+        "ui",
         "permission",
     ] {
         let id = StableId::new("workshop", kind, "wind_brick").unwrap();
@@ -321,6 +322,9 @@ fn typed_names_are_distinct_and_reserved_kinds_do_not_create_blocks() {
         );
         assert!(names.insert(id));
     }
+    assert!(StableId::new("9-example", "permission", "open-2").is_ok());
+    assert!(StableId::new("Example", "ui", "backpack").is_err());
+    assert!(StableId::new(&"x".repeat(65), "ui", "backpack").is_err());
     for bad in [
         "p:stone",
         "p::stone",
@@ -356,12 +360,19 @@ fn sdk_and_host_accept_the_same_kinds() {
         "../../../mod_sdk/schemas/content-id.schema.json"
     ))
     .unwrap();
+    let package = "[a-z0-9_-]{1,64}";
     let name = "[a-z][a-z0-9_]*";
+    let kinds: Vec<_> = StableId::KINDS
+        .iter()
+        .copied()
+        .filter(|&k| k != "permission")
+        .collect();
+    assert!(StableId::KINDS.contains(&"permission"));
     assert_eq!(
         schema["pattern"],
         format!(
-            r"^{name}:(?:{}):{name}(?![\s\S])",
-            StableId::KINDS.join("|")
+            r"^{package}:(?:permission:{package}|(?:{}):{name})(?![\s\S])",
+            kinds.join("|")
         )
     );
 }

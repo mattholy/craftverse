@@ -1,7 +1,7 @@
 use super::{Kind, Manifest, manifest::requirement};
 use crate::{
     VERSION,
-    registry::{Source, valid_name},
+    registry::{Source, valid_package_id},
     save::Extension,
 };
 use semver::{Version, VersionReq};
@@ -173,7 +173,7 @@ pub(super) fn select<'a>(
     roots: &BTreeMap<String, String>,
 ) -> Result<(Lock, Vec<Candidate<'a>>), ResolveError> {
     for (id, req) in roots {
-        if !valid_name(id) || !requirement(req) {
+        if !valid_package_id(id) || !requirement(req) {
             return Err(ResolveError::InvalidRoot(id.clone()));
         }
     }

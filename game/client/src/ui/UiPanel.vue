@@ -7,7 +7,13 @@ const role = computed(() => props.panel.role ?? 'extension')
 const title = computed(() => props.panel.title())
 </script>
 <template>
-  <section class="ui-panel" :class="role" :data-panel="panel.id" :aria-label="title">
+  <section
+    class="ui-panel"
+    :class="role"
+    :data-ui="panel.ui"
+    :data-panel="panel.id"
+    :aria-label="title"
+  >
     <h3>{{ title }}</h3>
     <template v-for="(child, i) in panel.children" :key="i">
       <small v-if="child.type === 'text'">{{ child.label() }}</small>

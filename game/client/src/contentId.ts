@@ -22,6 +22,7 @@ export const contentKinds = [
   'attribute',
   'effect',
   'setting',
+  'ui',
   'panel',
   'action',
   'sound',
@@ -34,14 +35,15 @@ export type ContentKind = (typeof contentKinds)[number]
 // caller selects the expected type before looking up a name or a resource.
 export function contentName(id: unknown, type: ContentKind, owner?: string): string | undefined {
   if (typeof id !== 'string' || !contentKinds.includes(type)) return
-  const parts = /^([a-z][a-z0-9_]*):([a-z_]+):([a-z][a-z0-9_]*)$/.exec(id)
+  const parts = /^([a-z0-9_-]{1,64}):([a-z_]+):([a-z0-9_-]+)$/.exec(id)
   if (!parts || parts[2] !== type || (owner !== undefined && owner !== parts[1])) return
   const name = parts[3]!
+  if (type === 'permission' ? name.length > 64 : !/^[a-z][a-z0-9_]*$/.test(name)) return
   if ((type === 'action' || type === 'sound') && name.length > 48) return
   if (type === 'item' && (parts[1]!.length > 64 || name.length > 64)) return
   return name
 }
 
 export function isPackageId(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z][a-z0-9_]*$/.test(value)
+  return typeof value === 'string' && /^[a-z0-9_-]{1,64}$/.test(value)
 }

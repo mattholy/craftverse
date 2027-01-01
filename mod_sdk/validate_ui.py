@@ -37,7 +37,9 @@ def validate(root):
         checked(root / "ui/theme.json", "theme", 4096)
         return owner
     check(manifest["type"] == "mod", "type")
-    panels = checked(root / "ui/panels.json", "ui", 32768)["panels"]
+    ui = checked(root / "ui/panels.json", "ui", 32768)
+    check("id" not in ui or ui["id"].split(":")[0] == owner, "namespace")
+    panels = ui["panels"]
     locales = [read(root / "localization" / (tag + ".json")) for tag in ("zh-CN", "en-US")]
     for labels in locales:
         check(isinstance(labels, dict) and len(labels) <= 128, "labels")

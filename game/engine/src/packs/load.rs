@@ -1,5 +1,6 @@
 use super::{
     Kind, Layers, Lock, Package, Profile, ResolveError,
+    permissions::Permissions,
     resolve::{Candidate, select},
 };
 use crate::registry::{RegistrationError, Registry, Source, valid_name};
@@ -31,6 +32,7 @@ pub struct Active {
     catalog: Catalog,
     workshop: Workshop,
     scripts: BTreeMap<String, Program>,
+    pub(super) permissions: Permissions,
 }
 
 impl Default for Active {
@@ -46,6 +48,7 @@ impl Default for Active {
             catalog: Catalog::default(),
             workshop: Workshop::default(),
             scripts: BTreeMap::new(),
+            permissions: Permissions::default(),
         }
     }
 }
@@ -203,6 +206,7 @@ impl Active {
         catalog
             .validate_bindings(&registry)
             .map_err(LoadError::World)?;
+        let permissions = self.next_permissions(&lock, &registry)?;
         *self = Self {
             lock,
             registry,
@@ -210,6 +214,7 @@ impl Active {
             catalog,
             workshop,
             scripts,
+            permissions,
         };
         Ok(())
     }

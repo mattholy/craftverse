@@ -85,6 +85,7 @@ function bind(node: Node, ports: Ports, target: Target, current: () => boolean) 
 
 export type Widget = ReturnType<typeof bind>
 export interface Panel {
+  ui?: string
   id: string
   target: Target
   replace?: string
@@ -93,7 +94,7 @@ export interface Panel {
   children: Widget[]
 }
 
-function parse(raw: string): Definition[] {
+function parse(raw: string): { id?: string; panels: Definition[] } {
   if (raw.length > 32768 || new TextEncoder().encode(raw).length > 32768)
     throw new Error('cv:uiInvalid')
   let value
@@ -103,7 +104,7 @@ function parse(raw: string): Definition[] {
     throw new Error('cv:uiInvalid')
   }
   if (!validate(value)) throw new Error('cv:uiInvalid')
-  return value.panels
+  return value
 }
 
 // Register a whole document or nothing. Disabling an override reveals its
@@ -114,7 +115,10 @@ export class UiRegistry {
   private readonly overrides = new Map<string, Panel>()
 
   register(raw: string, grant: Grant) {
-    const definitions = parse(raw)
+    const { id: ui, panels: definitions } = parse(raw)
+    if (ui && ui.split(':')[0] !== grant.owner) throw new Error('cv:uiDenied')
+    if (ui && Array.from(this.panels.values()).some((panel) => panel.ui === ui))
+      throw new Error('cv:uiConflict')
     if (this.panels.size + definitions.length > 32) throw new Error('cv:uiInvalid')
     const pending = new Map<string, Panel>()
     const replacements = new Set<string>()
@@ -129,7 +133,14 @@ export class UiRegistry {
       if (id.split(':')[0] !== grant.owner) throw new Error('cv:uiDenied')
       if (this.panels.has(id) || pending.has(id)) throw new Error('cv:uiConflict')
       const ports = port(grant.targets, target)
-      const panel: Panel = { id, target, replace, title: port(ports.labels, title), children: [] }
+      const panel: Panel = {
+        ui,
+        id,
+        target,
+        replace,
+        title: port(ports.labels, title),
+        children: [],
+      }
       // A queued click from a removed panel cannot target a new instance with the same ID.
       const current = () => this.panels.get(id) === panel && !this.overrides.has(id)
       const widgets = children.map((node) => bind(node, ports, target, current))

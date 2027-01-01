@@ -1,4 +1,4 @@
-use crate::registry::{RegistrationError, Source, valid_name};
+use crate::registry::{RegistrationError, Source, valid_name, valid_package_id};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,6 +37,9 @@ pub struct Manifest {
     pub dependencies: BTreeMap<String, String>,
     #[serde(default)]
     pub conflicts: BTreeMap<String, String>,
+    /// Local permission names only. The host owns all player grants.
+    #[serde(default, deserialize_with = "present")]
+    pub permission: Option<Vec<String>>,
     #[serde(flatten)]
     pub kind: Kind,
 }
@@ -75,7 +78,12 @@ impl Manifest {
             Kind::Modpack {} => !pack.dependencies.is_empty(),
         };
         if pack.format != 1
-            || !valid_name(&pack.id)
+            || !valid_package_id(&pack.id)
+            || pack.permission.as_ref().is_some_and(|names| {
+                !matches!(pack.kind, Kind::Mod { .. })
+                    || !names.iter().all(|name| valid_package_id(name))
+                    || names.iter().collect::<BTreeSet<_>>().len() != names.len()
+            })
             || pack.name.is_empty()
             || !version(&pack.version)
             || !requirement(&pack.engine)
@@ -84,7 +92,7 @@ impl Manifest {
                 .dependencies
                 .iter()
                 .chain(&pack.conflicts)
-                .all(|(id, req)| valid_name(id) && requirement(req))
+                .all(|(id, req)| valid_package_id(id) && requirement(req))
             || !valid_kind
         {
             return Err(RegistrationError::new(source.path, "invalid pack manifest"));

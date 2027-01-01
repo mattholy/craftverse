@@ -12,7 +12,9 @@ test('content IDs use the SDK vocabulary and match both owner and kind', () => {
     expect(contentName(id, kind === 'world' ? 'block' : 'world')).toBeUndefined()
   }
   expect(new Set(contentKinds).size).toBe(contentKinds.length)
-  expect(schema.pattern).toContain('(?:' + contentKinds.join('|') + ')')
+  expect(schema.pattern).toContain(
+    '(?:' + contentKinds.filter((kind) => kind !== 'permission').join('|') + ')',
+  )
   for (const id of [
     'aerie:reef',
     'aerie::reef',
@@ -22,5 +24,22 @@ test('content IDs use the SDK vocabulary and match both owner and kind', () => {
   ]) {
     expect(pattern.test(id)).toBe(false)
     expect(contentName(id, 'world')).toBeUndefined()
+  }
+})
+
+test('UI identities and declared permissions use the public namespace rules', () => {
+  const pattern = new RegExp(schema.pattern)
+  for (const id of ['my-pack:ui:backpack', '9_world:permission:open-2', 'abc:permission:1']) {
+    expect(pattern.test(id)).toBe(true)
+    expect(contentName(id, id.includes(':ui:') ? 'ui' : 'permission')).toBe(id.split(':')[2])
+  }
+  for (const id of [
+    'Upper:ui:backpack',
+    'abc:permission:Open',
+    'x'.repeat(65) + ':permission:open',
+    'abc:permission:' + 'x'.repeat(65),
+  ]) {
+    expect(pattern.test(id)).toBe(false)
+    expect(contentName(id, id.includes(':ui:') ? 'ui' : 'permission')).toBeUndefined()
   }
 })

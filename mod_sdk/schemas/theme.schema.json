@@ -11,12 +11,12 @@
       "properties": {
         "surface": { "$ref": "#/$defs/dark" },
         "slot": { "$ref": "#/$defs/dark" },
-        "accent": { "type": "string", "pattern": "^#([a-fA-F][0-9A-Fa-f]){3}$" },
+        "accent": { "type": "string", "pattern": "^#([a-fA-F][0-9A-Fa-f]){3}(?![\\s\\S])" },
         "radius": { "type": "integer", "minimum": 0, "maximum": 8 }
       }
     }
   },
   "$defs": {
-    "dark": { "type": "string", "pattern": "^#([0-4][0-9a-fA-F]){3}$" }
+    "dark": { "type": "string", "pattern": "^#([0-4][0-9a-fA-F]){3}(?![\\s\\S])" }
   }
 }

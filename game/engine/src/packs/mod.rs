@@ -7,6 +7,7 @@ pub use resolve::{Lock, Locked, Package, ResolveError, resolve};
 
 mod load;
 pub use load::{Active, LoadError};
+mod permissions;
 
 mod effect;
 pub use effect::validate_effect;
