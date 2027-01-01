@@ -1,5 +1,6 @@
 import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
 import { coastOrders, rejectedOrders } from './guest-orders.mjs'
+import { isolated, roomTravel, separate } from './guest-travel.mjs'
 import { weakNetwork } from './weak-network.mjs'
 import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
@@ -279,8 +280,7 @@ try {
     await expect(form.locator('.replica')).toHaveAttribute('data-scope', name, { timeout: 12000 })
     await expect(form.locator('canvas')).toHaveAttribute('data-tiles', /^[1-9]/, { timeout: 12000 })
   }
-  await travel(other.form, 'nether')
-  await expect(form.locator('.replica')).toHaveAttribute('data-scope', 'craftverse:world:overworld')
+  await separate(form, other.form, travel, 1)
   const duplicate = await page.context().newPage()
   await duplicate.goto(origin + '/')
   await duplicate.getByRole('button', { name: '多人游戏' }).click()
@@ -297,16 +297,16 @@ try {
   await joinServer(form)
   await expect(peers).toHaveCount(2)
   await expect(extra.locator('li')).toHaveCount(0)
+  await isolated(form, 'end')
   await duplicate.close()
   await panelMembers({ page, form, other, joinServer, api })
   await other.form.getByRole('button', { name: 'Leave server' }).click()
   await expect(peers).toHaveCount(1)
   await joinServer(other.form)
   await expect(peers).toHaveCount(2)
-  await expect(other.form.locator('.replica')).toHaveAttribute(
-    'data-scope',
-    'craftverse:world:nether',
-  )
+  await isolated(other.form, 'nether')
+  await isolated(form, 'end')
+  console.log('Dedicated guests restored isolated dimensions after takeover and reconnect')
   await other.form.getByRole('button', { name: 'Leave server' }).click()
   await expect(peers).toHaveCount(1)
   await form.getByRole('button', { name: '离开服务器' }).click()
@@ -399,7 +399,7 @@ try {
   await expect(guest.locator('.replica')).not.toHaveAttribute('data-sum', initialSurface)
   await rejectedOrders(guest)
   await walk(guest)
-  await travel(guest, 'end')
+  await roomTravel({ origin, invitation, guest, admit, travel })
   const roomPose = guest.locator('.replica')
   await expect(roomPose).toHaveAttribute('data-last', '6')
   await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
@@ -409,6 +409,7 @@ try {
   await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(roomPose).toHaveAttribute('data-last', '6')
   await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:world:end')
+  await isolated(guest, 'end')
   const route = await guest.locator('output').innerText()
   const lanes = await page.evaluate(() => globalThis.lanes)
   for (const name of ['control', 'chunks', 'motion']) {
