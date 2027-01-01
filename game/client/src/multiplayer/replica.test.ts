@@ -25,10 +25,12 @@ test('absolute poses survive gaps and reordering without using client coordinate
       forward: 1,
       right: 0,
       jump: false,
+      sprint: true,
+      crouch: false,
       yaw: 1,
       pitch: 0,
     })
-  game.move(new Set(['KeyW']))
+  game.move(new Set(['KeyW', 'ShiftRight']))
 })
 test('delta gap waits for a full baseline; late scope cannot replace it', () => {
   const g = new Replica()

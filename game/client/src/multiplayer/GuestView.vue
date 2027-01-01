@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, watchEffect, onMounted, onUnmounted, ref } from 'vue'
+import KeyGuide from '../KeyGuide.vue'
+import { binding, preferences, directions } from '../settings'
 import { view } from './view'
 import { t } from '../i18n'
 import type { Replica } from './replica'
@@ -11,6 +13,13 @@ const horizon = computed(() =>
     0,
   ),
 )
+const settings = preferences()
+const movement = [
+  ...directions.map((k) => settings[k]),
+  settings.jump,
+  settings.sprint,
+  settings.crouch,
+]
 const keys = new Set<string>()
 const screen = ref<HTMLCanvasElement>()
 let draw: ReturnType<typeof view> | undefined
@@ -21,7 +30,7 @@ watchEffect(() => {
 })
 let timer = 0
 function key(e: KeyboardEvent) {
-  if (!['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space'].includes(e.code)) return
+  if (!movement.includes(binding(e.code))) return
   e.preventDefault()
   if (e.type === 'keydown') keys.add(e.code)
   else keys.delete(e.code)
@@ -31,7 +40,7 @@ function turn(e: PointerEvent) {
   game.turn(e)
 }
 onMounted(() => {
-  timer = window.setInterval(() => game.move(keys), 50)
+  timer = window.setInterval(() => game.move(keys, performance.now(), settings), 50)
 })
 onUnmounted(() => clearInterval(timer))
 </script>
@@ -61,6 +70,7 @@ onUnmounted(() => clearInterval(timer))
         @keyup="key"
         @blur="keys.clear()"
       />
+      <KeyGuide v-if="settings.guide" guest :settings="settings" />
     </div>
     <p>{{ pose.scope }} · {{ pose.eye.map((n) => n.toFixed(1)).join(' / ') }}</p>
     <small>{{ t('online.presence') }}</small>

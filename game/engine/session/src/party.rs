@@ -140,7 +140,7 @@ impl Play {
                 destinations: Default::default(),
                 actor: Actor {
                     body,
-                    eye_height: self.actor.eye_height,
+                    eye_height: self.game.actor.eye,
                     reach: self.actor.reach,
                 },
                 items: self.initial.clone(),
@@ -246,6 +246,10 @@ struct Drive {
     forward: i8,
     right: i8,
     jump: bool,
+    #[serde(default)]
+    crouch: bool,
+    #[serde(default)]
+    sprint: bool,
 }
 impl Play {
     pub(super) fn visitors(&self) -> Vec<[f32; 4]> {
@@ -323,13 +327,15 @@ impl Play {
                         changed |= p.advance_simulation()
                     }
                     let scale = if held { 100. } else { 0. };
-                    changed |= p.step(
+                    changed |= p.step_input(
                         m.yaw,
                         f32::from(d.right) * scale,
                         f32::from(d.forward) * scale,
-                        held && d.jump,
-                        false,
-                        false,
+                        if held {
+                            buttons(d.jump, d.crouch, false, d.sprint)
+                        } else {
+                            0
+                        },
                     );
                 }
                 p.remote = false;
@@ -921,6 +927,32 @@ fn concurrent_travel() {
         assert_eq!(new_pose["scope"], dest);
     }
 }
+#[test]
+fn guest_gait_is_authoritative_and_expires() {
+    let mut p = Play::new(42, true);
+    let key = "player/mover";
+    let start = p.eye();
+    assert!(p.admit("room", key, "1", "", false));
+    let mut drive =
+        json!({"seq":1,"tick":0,"yaw":0,"pitch":0,"forward":1,"right":0,"jump":false,"sprint":200});
+    assert!(!p.drive(key, "1", &drive.to_string()));
+    drive["sprint"] = true.into();
+    assert!(p.drive(key, "1", &drive.to_string()));
+    p.party_tick(false);
+    let guest = p.member(key, |p, _| p.eye()).unwrap();
+    assert_eq!((guest[0] - start[0]) * UNIT as f32, 330.);
+    drive["seq"] = 2.into();
+    drive["crouch"] = true.into();
+    drive["forward"] = 0.into();
+    assert!(p.drive(key, "1", &drive.to_string()));
+    p.party_tick(false);
+    assert!(p.member(key, |p, _| p.eye()).unwrap()[1] < start[1]);
+    assert_eq!(p.eye(), start);
+    p.clock = 7;
+    p.party_tick(false);
+    assert_eq!(p.member(key, |p, _| p.eye()).unwrap()[1], start[1]);
+}
+
 #[test]
 fn input_window_rejects_future_and_recovers() {
     let mut p = Play::new(42, true);

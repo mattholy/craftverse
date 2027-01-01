@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KeyGuide from './KeyGuide.vue'
 import GameDialog from './GameDialog.vue'
 import ChatPanel from './multiplayer/ChatPanel.vue'
 import { Chat } from './multiplayer/chat'
@@ -22,7 +23,7 @@ import {
   valid,
   type Settings,
 } from './settings'
-import { failure, msg, t, type Message } from './i18n'
+import { failure, msg, t, keyName, type Message } from './i18n'
 import { trailEnabled } from './ui/worldTrail'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
@@ -74,6 +75,7 @@ const exiting = ref(false)
 let autosave = 0
 let timer = 0
 const locked = ref(false)
+const flying = ref(false)
 const lockError = ref(false)
 let yaw = 0
 let pitch = -0.48
@@ -420,8 +422,7 @@ function tick(now: number) {
   remainder += dt * 60
   flight ||= controls.takeFlight()
   while (host && remainder >= 1) {
-    if (host.step(yaw, movement[0], movement[1], controls.rise, controls.descend, flight))
-      saves?.mark()
+    if (host.step_input(yaw, movement[0], movement[1], controls.buttons(flight))) saves?.mark()
     if (!creative && dig && released) interact(false)
     flight = false
     remainder--
@@ -528,7 +529,8 @@ function draw() {
     const eye = host.eye()
     el.dataset.stream = host.pressure().join(',')
     el.dataset.eye = eye.join(',')
-    el.dataset.flying = String(host.flying())
+    flying.value = host.flying()
+    el.dataset.flying = String(flying.value)
     const target = host.target(yaw, pitch)
     el.dataset.target = target.join(',')
     el.dataset.edits = String(edits)
@@ -829,6 +831,14 @@ onBeforeUnmount(() => {
     :class="{ night: legacyNight }"
     :aria-label="world.name"
   ></canvas>
+  <KeyGuide
+    v-if="settings.guide && !hidden && !paused && !error && stage === 'playing'"
+    :settings="settings"
+    :pad="usingPad"
+    :creative="creative"
+    :flying="flying"
+    :locked="locked"
+  />
   <div
     class="extra-hud"
     :style="theme.style"
@@ -1024,10 +1034,9 @@ onBeforeUnmount(() => {
           <p>
             {{
               t(usingPad ? 'settings.padGame' : 'settings.keysGame', {
-                jump:
-                  settings.jump === 'Space'
-                    ? t('settings.space')
-                    : settings.jump.replace('Key', ''),
+                jump: keyName(settings.jump),
+                crouch: keyName(settings.crouch),
+                sprint: keyName(settings.sprint),
               })
             }}
           </p>

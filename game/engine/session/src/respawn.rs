@@ -73,6 +73,7 @@ impl Play {
         )?;
         self.end_trials();
         self.actor.body = body;
+        self.actor.eye_height = self.game.actor.eye;
         self.vertical = 0;
         self.grounded = true;
         self.flying = false;

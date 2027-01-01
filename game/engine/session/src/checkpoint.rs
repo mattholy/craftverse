@@ -16,6 +16,8 @@ struct Body {
     atlas: atlas::Atlas,
     base: [i64; 3],
     offset: [i32; 3],
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    crouched: bool,
     flying: bool,
     grounded: bool,
     vertical: i32,
@@ -105,6 +107,7 @@ impl Play {
             atlas: self.atlas.clone(),
             base: base.0,
             offset,
+            crouched: self.actor.body.size()[1] < self.game.actor.height,
             flying: self.flying,
             grounded: self.grounded,
             vertical: self.vertical,
@@ -208,8 +211,8 @@ impl Play {
         let Some(target) = self.destination(id) else {
             return false;
         };
-        let head =
-            player.base[1] + i64::from((player.offset[1] + self.game.actor.height - 1) / UNIT);
+        let height = self.game.actor.height_for(player.crouched);
+        let head = player.base[1] + i64::from((player.offset[1] + height - 1) / UNIT);
         if !target.bounds.heights().contains(&player.base[1])
             || !target.bounds.heights().contains(&head)
         {
@@ -218,11 +221,7 @@ impl Play {
         let Ok(body) = Aabb::new(
             Block(player.base),
             player.offset,
-            [
-                2 * self.game.actor.half,
-                self.game.actor.height,
-                2 * self.game.actor.half,
-            ],
+            [2 * self.game.actor.half, height, 2 * self.game.actor.half],
         ) else {
             return false;
         };
@@ -235,6 +234,7 @@ impl Play {
             self.journey.active = Some(self.instance.clone())
         }
         self.actor.body = body;
+        self.actor.eye_height = self.game.actor.eye_for(height);
         self.atlas = player.atlas;
 
         self.flying = player.flying;

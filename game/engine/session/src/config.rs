@@ -43,6 +43,12 @@ pub(super) struct BodySpec {
     pub height: i32,
     pub eye: i32,
     pub reach: f64,
+    #[serde(rename = "sprintSpeed")]
+    pub sprint_speed: Option<u8>,
+    #[serde(rename = "crouchSpeed")]
+    pub crouch_speed: Option<u8>,
+    #[serde(rename = "crouchHeight")]
+    crouch_height: Option<i32>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +81,17 @@ pub(super) struct Game {
     pub actor: BodySpec,
 }
 impl BodySpec {
+    pub fn height_for(&self, crouch: bool) -> i32 {
+        if crouch {
+            self.crouch_height.unwrap_or((self.height * 5 / 6).max(2))
+        } else {
+            self.height
+        }
+    }
+    pub fn eye_for(&self, height: i32) -> i32 {
+        (self.eye * height / self.height).max(1)
+    }
+
     pub fn body(&self, feet: Block) -> Option<Aabb> {
         Aabb::new(
             feet,
@@ -189,6 +206,9 @@ impl Game {
             && (1..=512).contains(&a.half)
             && (2..=4096).contains(&a.height)
             && (1..a.height).contains(&a.eye)
+            && (2..=a.height).contains(&a.height_for(true))
+            && a.sprint_speed.is_none_or(|v| (79..=210).contains(&v))
+            && a.crouch_speed.is_none_or(|v| (1..78).contains(&v))
             && (0.1..=32.).contains(&a.reach)
             && matches!(self.spawn.as_str(), "land" | "template")
             && self

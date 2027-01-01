@@ -568,7 +568,19 @@ impl Play {
         descend: bool,
         toggle: bool,
     ) -> bool {
-        if self.dead() || self.epoch == 0 || ![yaw, right, forward].into_iter().all(f32::is_finite)
+        self.step_input(yaw, right, forward, buttons(rise, descend, toggle, false))
+    }
+
+    /// Held jump/ascend, crouch/descend, flight toggle edge and sprint, respectively.
+    pub fn step_input(&mut self, yaw: f32, right: f32, forward: f32, input: u8) -> bool {
+        let rise = input & RISE != 0;
+        let descend = input & LOWER != 0;
+        let toggle = input & FLIGHT != 0;
+        let sprint = input & SPRINT != 0;
+        if input & !(RISE | LOWER | FLIGHT | SPRINT) != 0
+            || self.dead()
+            || self.epoch == 0
+            || ![yaw, right, forward].into_iter().all(f32::is_finite)
         {
             return false;
         }
@@ -586,6 +598,7 @@ impl Play {
             self.vertical = 0;
         }
         let wet = self.submerged(0);
+        let crouched = self.posture(descend && !self.flying && !wet);
         self.vertical = if self.flying {
             (rise as i32 - descend as i32) * 160
         } else if wet {
@@ -599,6 +612,10 @@ impl Play {
             210.
         } else if wet {
             48.
+        } else if crouched {
+            f32::from(self.game.actor.crouch_speed.unwrap_or(32))
+        } else if sprint && !self.exhausted() {
+            f32::from(self.game.actor.sprint_speed.unwrap_or(110))
         } else {
             78.
         };
@@ -640,6 +657,44 @@ impl Play {
     }
 }
 
+const RISE: u8 = 1;
+const LOWER: u8 = 2;
+const FLIGHT: u8 = 4;
+const SPRINT: u8 = 8;
+
+fn buttons(rise: bool, lower: bool, flight: bool, sprint: bool) -> u8 {
+    ((rise as u8) * RISE)
+        | ((lower as u8) * LOWER)
+        | ((flight as u8) * FLIGHT)
+        | ((sprint as u8) * SPRINT)
+}
+
+impl Play {
+    fn posture(&mut self, crouch: bool) -> bool {
+        let spec = &self.game.actor;
+        let height = spec.height_for(crouch);
+        let current = self.actor.body;
+        if current.size()[1] != height {
+            let (feet, offset) = current.origin();
+            let Ok(body) = Aabb::new(feet, offset, [2 * spec.half, height, 2 * spec.half]) else {
+                return current.size()[1] < spec.height;
+            };
+            // Never expand into a ceiling or an unloaded cell.
+            if !crouch
+                && !self
+                    .space()
+                    .overlaps(body)
+                    .is_ok_and(|hits| hits.is_empty())
+            {
+                return true;
+            }
+            self.actor.body = body;
+            self.actor.eye_height = spec.eye_for(height);
+        }
+        crouch
+    }
+}
+
 fn direction(yaw: f32, pitch: f32) -> [f64; 3] {
     let (sy, cy) = yaw.sin_cos();
     let (sp, cp) = pitch.sin_cos();
@@ -670,6 +725,44 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn grounded_gaits_and_clearance() {
+        let mut p = Play::new(42, true);
+        let start = p.eye();
+        let body = p.actor.body;
+        for (flags, units) in [(0, 78), (SPRINT, 110), (LOWER | SPRINT, 32)] {
+            p.actor.body = body;
+            p.step_input(0., 0., 100., flags);
+            assert_eq!((p.eye()[0] - start[0]) * UNIT as f32, units as f32);
+        }
+        assert!(p.eye()[1] < start[1]);
+        assert!(p.actor.body.size()[1] < body.size()[1]);
+        let mut q = Play::new(42, true);
+        assert!(q.restore_player(&p.player()));
+        assert_eq!(p.eye(), q.eye());
+        q.step_input(0., 0., 0., 0);
+        assert_eq!(q.eye()[1], start[1]);
+        q.step_input(0., 0., 0., FLIGHT | RISE);
+        let y = q.eye()[1];
+        q.step_input(0., 0., 0., LOWER);
+        assert!(q.eye()[1] < y);
+        assert_eq!(q.actor.body.size(), body.size());
+
+        // Move the crouched box half a block up, underneath a full block.
+        let (feet, mut offset) = p.actor.body.origin();
+        offset[1] = UNIT / 2;
+        p.actor.body = Aabb::new(feet, offset, p.actor.body.size()).unwrap();
+        let [x, y, z] = feet.0;
+        let roof = Block([x, y + 2, z]);
+        p.world
+            .set(roof, Some(p.voxel(p.materials.build[1].1)))
+            .unwrap();
+        assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
+        assert!(p.posture(false));
+        p.world.set(roof, None).unwrap();
+        assert!(!p.posture(false));
+    }
+
     #[test]
     fn spawn_jump_flight_and_landing() {
         for seed in [42, u64::MAX] {

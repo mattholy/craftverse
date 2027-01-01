@@ -89,7 +89,14 @@ export function useGamepad(settings: Ref<Settings>) {
     }
     const pressed = active & ~held
     held = active
-    if (!pressed) return
+    if (!pressed) {
+      if (
+        pad.buttons.some((b) => b.pressed) ||
+        pad.axes.some((axis) => Math.abs(axis) > settings.value.deadzone / 100)
+      )
+        usingPad.value = true
+      return
+    }
     usingPad.value = true
     if (pressed & (4 | (1 << (1 - confirm)))) {
       const cancel = document.querySelector<HTMLElement>('dialog[open] [data-back]')

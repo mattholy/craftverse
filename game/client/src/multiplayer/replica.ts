@@ -1,3 +1,4 @@
+import { defaults, held } from '../settings'
 import { Chat } from './chat'
 import { shallowRef } from 'vue'
 import { contentName } from '../contentId'
@@ -208,7 +209,7 @@ export class Replica {
     this.pose.value = p
     if (this.receipt.value && p.last >= this.submitted) this.pending.value = false
   }
-  move(keys: Set<string>, now = performance.now()) {
+  move(keys: Set<string>, now = performance.now(), settings = defaults) {
     const p = this.pose.value
     if (!p) return
     const down = (key: string) => Number(keys.has(key))
@@ -223,9 +224,11 @@ export class Replica {
         seq: this.seq,
         yaw: this.yaw,
         pitch: this.pitch,
-        right: down('KeyD') - down('KeyA'),
-        forward: down('KeyW') - down('KeyS'),
-        jump: keys.has('Space'),
+        right: down(settings.right) - down(settings.left),
+        forward: down(settings.forward) - down(settings.back),
+        jump: keys.has(settings.jump),
+        sprint: held(keys, settings.sprint),
+        crouch: held(keys, settings.crouch),
       }),
     )
   }

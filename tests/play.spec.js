@@ -248,18 +248,18 @@ test('a lamp tower crosses sections with live GPU uploads and returns to the ori
     // off. Counter with descend while placing so the eye stays in reach.
     key('Space', true)
     for (let i = 0; i < 18; i++) {
-      key('ShiftLeft', false)
+      key('ControlLeft', false)
       for (let n = 0; n < 40 && y() - base <= i + 1.15; n++) await frame()
-      key('ShiftLeft', true)
+      key('ControlLeft', true)
       await edit(2)
     }
     key('Space', false)
-    key('ShiftLeft', false)
+    key('ControlLeft', false)
     const top = surface()
     for (let i = 18; i > 0; i--) {
-      key('ShiftLeft', true)
+      key('ControlLeft', true)
       for (let n = 0; n < 40 && y() - base >= i + 1.65; n++) await frame()
-      key('ShiftLeft', false)
+      key('ControlLeft', false)
       await edit(0)
     }
     return {

@@ -223,7 +223,9 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await press(0)
   await expect(page.getByRole('button', { name: '键鼠与手柄' })).toBeFocused()
   await press(0)
-  await expect(page.locator('footer')).toContainText('B / ○ 确认')
+  await expect(page.locator('.key-guide .hint-row').filter({ hasText: '确认' })).toContainText(
+    'B / ○',
+  )
   await press(1)
   await expect(page.getByText('新建世界')).toBeEnabled()
   await press(1)
@@ -368,4 +370,42 @@ test('a stale world selection cannot start a guest session after the character d
   await expect(page.getByRole('button', { name: '多人游戏' })).toBeDisabled()
   await openWorldList(page)
   await expect(page.locator('.last-character')).toContainText('暂无记录')
+})
+
+test('the controls guide defaults on, persists its switch and follows remapped keys', async ({
+  page,
+}) => {
+  await page.goto('./')
+  const guide = page.locator('.key-guide')
+  await expect(guide).toContainText('Enter')
+  await page.getByText('选项…').click()
+  await page.getByText('界面与声音').click()
+  const toggle = page.getByLabel('始终展示键位指南')
+  await expect(toggle).toBeChecked()
+  await toggle.uncheck()
+  await page.reload()
+  await expect(page.locator('.home')).toBeVisible()
+  await expect(guide).toHaveCount(0)
+  await page.getByText('选项…').click()
+  await page.getByText('界面与声音').click()
+  await toggle.check()
+  await page.getByText('完成', { exact: true }).click()
+  await page.getByText('键鼠与手柄').click()
+  await expect(page.getByLabel('奔跑')).toHaveValue('Shift')
+  await expect(page.getByLabel('下蹲 / 下降')).toHaveValue('Control')
+  await page.getByLabel('奔跑').selectOption('KeyZ')
+  await page.getByLabel('交换破坏和放置键').check()
+  await page.reload()
+  await openWorldList(page)
+  await page.getByText('新建世界').click()
+  await page.getByText('创建', { exact: true }).click()
+  await expect(guide).toContainText('奔跑', { timeout: 15000 })
+  await expect(guide.locator('kbd[data-key="Z"]')).toBeVisible()
+  await expect(
+    guide.locator('.hint-row').filter({ hasText: '破坏' }).getByRole('img'),
+  ).toHaveAccessibleName('鼠标右键')
+  await page.keyboard.press('F1')
+  await expect(guide).toBeHidden()
+  await page.keyboard.press('F1')
+  await expect(guide).toBeVisible()
 })

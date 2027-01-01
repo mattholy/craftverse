@@ -87,6 +87,7 @@ declare module '*/generated/gpu.js' {
     commit_edit(event: string): string
     walking_surface(): boolean
     flying(): boolean
+    step_input(yaw: number, right: number, forward: number, input: number): boolean
     step(
       yaw: number,
       right: number,

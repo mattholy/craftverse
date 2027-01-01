@@ -1,4 +1,4 @@
-import { defaults, directions, type Settings } from './settings'
+import { binding, held, defaults, directions, type Settings } from './settings'
 type Pad = Pick<Gamepad, 'connected' | 'mapping' | 'axes' | 'buttons' | 'index'>
 type Pair = [number, number]
 export interface Input {
@@ -39,6 +39,16 @@ export class Controls {
   }
   rise = false
   descend = false
+  sprint = false
+  // Play.step_input uses the same flag bits on the authority.
+  buttons(flight: boolean) {
+    return (
+      Number(this.rise) |
+      (Number(this.descend) << 1) |
+      (Number(flight) << 2) |
+      (Number(this.sprint) << 3)
+    )
+  }
   private lastJump = -Infinity
   private toggle = false
   private pressed = false
@@ -56,7 +66,7 @@ export class Controls {
   private padActive = false
 
   private releaseDesktop() {
-    this.rise = this.descend = false
+    this.rise = this.descend = this.sprint = false
     this.lastJump = -Infinity
     this.held.clear()
     this.dx = this.dy = 0
@@ -80,10 +90,13 @@ export class Controls {
     this.source = 'desktop'
   }
 
+  moves(code: string) {
+    return directions.some((k) => this.settings[k] === code)
+  }
   key(code: string, down: boolean, now = performance.now()) {
     if (this.settings.mouse && (code === 'Mouse0' || code === 'Mouse2'))
       code = code === 'Mouse0' ? 'Mouse2' : 'Mouse0'
-    if ([this.settings.jump, 'ShiftLeft', 'ShiftRight'].includes(code)) {
+    if ([this.settings.jump, this.settings.sprint, this.settings.crouch].includes(binding(code))) {
       this.desktop()
       if (down && code === this.settings.jump && !this.held.has(code)) {
         if (now - this.lastJump <= 300) {
@@ -94,10 +107,11 @@ export class Controls {
       if (down) this.held.add(code)
       else this.held.delete(code)
       this.rise = this.held.has(this.settings.jump)
-      this.descend = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
+      this.descend = held(this.held, this.settings.crouch)
+      this.sprint = held(this.held, this.settings.sprint)
       return
     }
-    if (![...directions.map((k) => this.settings[k]), 'Mouse0', 'Mouse2'].includes(code)) return
+    if (!this.moves(code) && code !== 'Mouse0' && code !== 'Mouse2') return
     if (down) {
       this.desktop()
       if (!this.held.has(code) && (code === 'Mouse0' || code === 'Mouse2'))
@@ -204,6 +218,7 @@ export function bindControls(target: Window, controls: Controls, ownsMouse = () 
   target.addEventListener(
     'keydown',
     (e) => {
+      if (e.ctrlKey && controls.moves(e.code)) e.preventDefault()
       if (!e.repeat) controls.key(e.code, true)
     },
     options,

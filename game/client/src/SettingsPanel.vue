@@ -27,7 +27,7 @@ export function horizonStatus(range: Uint32Array) {
 
 <script setup lang="ts">
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
-import { applyLocale } from './i18n'
+import { applyLocale, keyName } from './i18n'
 import WorldContent from './WorldContent.vue'
 import type { World } from './worlds'
 import type { PackAction } from './packActions'
@@ -36,6 +36,7 @@ import {
   budgets,
   defaults,
   controls,
+  modifiers,
   padCodes,
   activeVideo,
   qualities,
@@ -186,8 +187,16 @@ watch(
         <label v-for="k in controls" :key="k"
           >{{ t(`settings.${k}`)
           }}<select v-model="draft[k]">
-            <option v-for="key in k === 'jump' ? ['Space', ...keys] : keys" :key="key" :value="key">
-              {{ key === 'Space' ? t('settings.space') : key.replace('Key', '') }}
+            <option
+              v-for="key in k === 'jump'
+                ? ['Space', ...keys]
+                : k === 'sprint' || k === 'crouch'
+                  ? [...modifiers, ...keys]
+                  : keys"
+              :key="key"
+              :value="key"
+            >
+              {{ keyName(key) }}
             </option>
           </select></label
         >
@@ -311,6 +320,7 @@ watch(
           <span>{{ t('settings.volume', { value: draft.volume }) }}</span>
           <input type="range" v-model.number="draft.volume" min="0" max="100" step="5"
         /></label>
+        <label>{{ t('settings.guide') }}<input type="checkbox" v-model="draft.guide" /></label>
         <label
           >{{ t('settings.theme') }}
           <select v-model="draft.theme">

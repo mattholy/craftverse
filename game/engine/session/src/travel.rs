@@ -240,6 +240,7 @@ impl Play {
             .insert(old.id, (base.0, off, self.flying));
         self.journey.active = Some(id);
         self.actor.body = body;
+        self.actor.eye_height = self.game.actor.eye;
         self.flying = flight;
         self.grounded = !flight;
         self.vertical = 0;

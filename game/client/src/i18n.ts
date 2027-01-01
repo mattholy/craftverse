@@ -13,6 +13,17 @@ export interface Message {
   params?: Params
 }
 
+const keyNames: Record<string, string> = {
+  Control: 'Ctrl',
+  ArrowUp: '↑',
+  ArrowLeft: '←',
+  ArrowDown: '↓',
+  ArrowRight: '→',
+}
+export function keyName(code: string) {
+  return code === 'Space' ? t('settings.space') : (keyNames[code] ?? code.replace(/^Key/, ''))
+}
+
 export function selectLocale(preferences: readonly string[]): Locale {
   const locales = Object.keys(messages) as Locale[]
   for (const tag of preferences) {

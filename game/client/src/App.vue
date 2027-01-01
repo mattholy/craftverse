@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KeyGuide from './KeyGuide.vue'
 import GameDialog from './GameDialog.vue'
 import './menu-controls.css'
 import { useOffline } from './offline'
@@ -268,17 +269,13 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         </div>
       </section>
       <footer :title="commit" aria-live="polite" :data-state="state">
-        <div class="hint">
-          {{
-            t(
-              usingPad
-                ? settings.confirm
-                  ? 'settings.padEast'
-                  : 'settings.pad'
-                : 'settings.desktop',
-            )
-          }}
-        </div>
+        <KeyGuide
+          v-if="screen === 'home' && settings.guide"
+          class="hint"
+          menu
+          :settings="settings"
+          :pad="usingPad"
+        />
         {{ version === 'local-dev' ? t('app.development') : version }} · {{ t(`app.${state}`) }}
         <template v-if="state === 'failed'"
           >{{ detail && t(detail) }}

@@ -37,9 +37,12 @@ export const defaults = {
   scale: 100,
   reduce: false,
   cues: false,
+  guide: true,
   mouse: false,
   inventory: 'KeyE',
   jump: 'Space',
+  sprint: 'Shift',
+  crouch: 'Control',
   bindings: {} as Record<string, { key: string; pad: string }>,
   theme: 'default' as 'default' | 'pine',
   forward: 'KeyW',
@@ -57,7 +60,17 @@ export const defaults = {
 export type Settings = typeof defaults
 export const directions = ['forward', 'left', 'back', 'right'] as const
 export const settingsKey = 'craftverse.settings.1'
-export const controls = [...directions, 'inventory', 'jump'] as const
+export const controls = [...directions, 'inventory', 'jump', 'sprint', 'crouch'] as const
+export const modifiers = ['Shift', 'Control']
+export function binding(code: string) {
+  return code.replace(/^(Shift|Control)(Left|Right)$/, '$1')
+}
+export function held(keys: Set<string>, key: string) {
+  return (
+    keys.has(key) ||
+    (modifiers.includes(key) && (keys.has(key + 'Left') || keys.has(key + 'Right')))
+  )
+}
 export const shortcuts: Record<string, string> = {
   KeyJ: 'trial',
   KeyU: 'insert',
@@ -97,12 +110,13 @@ export function valid(s: Settings, active: string[] = []) {
     (s.customVideo === null ? s.quality !== 'custom' : validVideo(s.customVideo)) &&
     typeof s.fps === 'boolean' &&
     [75, 100, 125, 150].includes(s.scale) &&
-    [s.reduce, s.cues, s.mouse].every((v) => typeof v === 'boolean') &&
+    [s.reduce, s.cues, s.mouse, s.guide].every((v) => typeof v === 'boolean') &&
     keys.every((k) => !Object.hasOwn(shortcuts, k)) &&
     (s.theme === 'default' || s.theme === 'pine') &&
     controls.every(
       (key) =>
         (key === 'jump' && s[key] === 'Space') ||
+        ((key === 'sprint' || key === 'crouch') && modifiers.includes(s[key])) ||
         /^Key[A-Z]$|^Arrow(Up|Left|Down|Right)$/.test(s[key]),
     ) &&
     new Set(keys).size === keys.length &&
