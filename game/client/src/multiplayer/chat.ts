@@ -2,10 +2,11 @@ import { shallowRef } from 'vue'
 export function validChat(text: unknown): text is string {
   return typeof text === 'string' && text.length <= 160 && !!text.trim() && !/\p{Cc}/u.test(text)
 }
+type Line = { name: string; id: string; text: string; system?: boolean }
 export class Chat {
-  lines = shallowRef<{ name: string; id: string; text: string }[]>([])
+  lines = shallowRef<Line[]>([])
   send?: (text: string) => void
-  receive(line: { name: string; id: string; text: string }) {
+  receive(line: Line) {
     if (
       typeof line.name === 'string' &&
       line.name.length <= 32 &&

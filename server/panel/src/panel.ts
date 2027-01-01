@@ -1,0 +1,250 @@
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  provide,
+  ref,
+  shallowRef,
+  inject,
+  type InjectionKey,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useDialog, useMessage } from 'naive-ui'
+import zh from '../localization/zh-CN.json'
+
+export type Session = 'guest' | 'change' | 'ready'
+export type Section = 'overview' | 'members' | 'packages' | 'chat' | 'security'
+export type Member = {
+  id: string
+  name: string
+  banned: boolean
+  online: boolean
+  permissions: string[]
+}
+export type Line = { name: string; text: string; at: number; system: boolean }
+export type Status = {
+  members: Member[]
+  chat: Line[]
+  online: number
+  tps: number
+  uptime: number
+  world: string
+  address: string
+  persistent: boolean
+  profiles: {
+    id: string
+    active: boolean
+    packages: { id: string; version: string; digest: string }[]
+  }[]
+  resources: { id: string; version: string; enabled: boolean }[]
+  audit: { at: number; action: string; source: string }[]
+  auditPending: boolean
+  token: boolean
+}
+export const permissions = {
+  build: 'server:permission:build',
+  chat: 'server:permission:chat',
+} as const
+
+async function post(name: string, payload: object = {}) {
+  const result = await fetch('./api/' + name, {
+    method: 'POST',
+    credentials: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(name === 'export' ? 120000 : 30000),
+  })
+  if (!result.ok) {
+    const code = (await result.json().catch(() => null))?.error
+    throw new Error(code || (result.status === 401 ? 'auth' : 'failed'))
+  }
+  return result
+}
+
+function errorKey(e: unknown) {
+  return e instanceof Error && Object.hasOwn(zh.errors, e.message)
+    ? 'errors.' + e.message
+    : 'errors.failed'
+}
+
+function createPanel() {
+  const { t, locale } = useI18n()
+  const dialog = useDialog()
+  const message = useMessage()
+  const state = ref<Session>()
+  const pending = ref('')
+  const issue = ref('')
+  const disconnected = ref(false)
+  const page = ref<Section>('overview')
+  const data = shallowRef<Status>()
+  const profile = computed(() => data.value?.profiles.find((x) => x.active))
+  const samples = ref<number[]>([])
+  let request = 0
+  let timer = 0
+
+  function reset() {
+    clearTimeout(timer)
+    request++
+    dialog.destroyAll()
+    data.value = undefined
+    samples.value = []
+    disconnected.value = false
+    page.value = 'overview'
+    state.value = 'guest'
+  }
+  async function refresh() {
+    clearTimeout(timer)
+    if (state.value !== 'ready') return
+    const serial = ++request
+    try {
+      const status: Status = await (await post('status')).json()
+      if (serial !== request) return
+      if (!data.value || data.value.world !== status.world || data.value.uptime > status.uptime)
+        samples.value = []
+      data.value = status
+      samples.value = [...samples.value.slice(-39), status.tps]
+      disconnected.value = false
+    } catch (e) {
+      if (serial !== request) return
+      if (errorKey(e) === 'errors.auth') {
+        reset()
+        issue.value = 'errors.expired'
+      } else disconnected.value = true
+    } finally {
+      if (serial === request) timer = window.setTimeout(refresh, 3000)
+    }
+  }
+
+  async function authenticate(
+    name: 'session' | 'login' | 'password' | 'logout',
+    body: object = {},
+  ) {
+    if (pending.value) return false
+    // A previous status request may refer to the session this change invalidates.
+    clearTimeout(timer)
+    request++
+    pending.value = name
+    issue.value = ''
+    try {
+      const result = await post(name, body)
+      if (name === 'logout') reset()
+      else {
+        state.value = (await result.json()).state as Session
+      }
+      return true
+    } catch (e) {
+      if (name === 'session' || (name === 'logout' && errorKey(e) === 'errors.auth')) reset()
+      if (name === 'logout' && state.value === 'ready') message.error(t(errorKey(e)))
+      else issue.value = errorKey(e)
+      return false
+    } finally {
+      pending.value = ''
+      void refresh()
+    }
+  }
+  type Mutation =
+    | 'member'
+    | 'profile'
+    | 'resource'
+    | 'save'
+    | 'restart'
+    | 'export'
+    | 'chat'
+    | 'command'
+    | 'token'
+  async function act(name: Mutation, body: object = {}) {
+    if (pending.value || state.value !== 'ready') return
+    pending.value = name
+    clearTimeout(timer)
+    request++
+    try {
+      const result = await post(name, body)
+      let response: { token?: string; online?: number } = {}
+      if (name === 'export') {
+        const url = URL.createObjectURL(await result.blob())
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'world-' + new Date().toISOString().slice(0, 10) + '.cvworld'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 30000)
+      } else if (result.status !== 204) response = await result.json()
+      if (name === 'command' && typeof response.online === 'number')
+        message.info(t('chat.result', { count: response.online }))
+      else if (
+        !data.value?.persistent &&
+        (name === 'save' || (name === 'command' && 'text' in body && body.text === '/save'))
+      )
+        message.info(t('overview.tempSaved'))
+      else if (name !== 'chat') message.success(t('success.' + name))
+      return response
+    } catch (e) {
+      if (errorKey(e) === 'errors.auth') {
+        reset()
+        issue.value = 'errors.expired'
+      } else message.error(t(errorKey(e)))
+    } finally {
+      pending.value = ''
+      void refresh()
+    }
+  }
+  function confirm(title: string, content: string, run: () => Promise<unknown>, danger = false) {
+    dialog.warning({
+      title,
+      content,
+      positiveText: title,
+      negativeText: t('common.cancel'),
+      positiveButtonProps: { type: danger ? 'error' : 'primary' },
+      onPositiveClick: async () => {
+        await run()
+      },
+    })
+  }
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value)
+      message.success(t('common.copied'))
+    } catch {
+      dialog.info({ title: t('errors.copy'), content: value, positiveText: t('common.done') })
+    }
+  }
+  function time(ms: number) {
+    return new Date(ms).toLocaleTimeString(locale.value, {
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  }
+  onMounted(() => authenticate('session'))
+  onUnmounted(() => {
+    clearTimeout(timer)
+    request++
+  })
+  return {
+    state,
+    pending,
+    issue,
+    disconnected,
+    page,
+    data,
+    profile,
+    samples,
+    refresh,
+    authenticate,
+    act,
+    confirm,
+    copy,
+    time,
+  }
+}
+const key: InjectionKey<ReturnType<typeof createPanel>> = Symbol()
+export function panelRoot() {
+  const panel = createPanel()
+  provide(key, panel)
+  return panel
+}
+export function usePanel() {
+  return inject(key)!
+}

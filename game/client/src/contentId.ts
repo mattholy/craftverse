@@ -26,6 +26,7 @@ export const contentKinds = [
   'action',
   'sound',
   'hint',
+  'permission',
 ] as const
 export type ContentKind = (typeof contentKinds)[number]
 

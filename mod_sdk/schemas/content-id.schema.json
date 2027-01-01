@@ -2,5 +2,5 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Craftverse 内容 ID",
   "type": "string",
-  "pattern": "^[a-z][a-z0-9_]*:(?:world|item|block|entity|structure|structure_segment|particle|dimension|template|biome|vegetation|resource|save|tag|recipe|station|process|start|tool_kind|loot_table|attribute|effect|setting|panel|action|sound|hint):[a-z][a-z0-9_]*(?![\\s\\S])"
+  "pattern": "^[a-z][a-z0-9_]*:(?:world|item|block|entity|structure|structure_segment|particle|dimension|template|biome|vegetation|resource|save|tag|recipe|station|process|start|tool_kind|loot_table|attribute|effect|setting|panel|action|sound|hint|permission):[a-z][a-z0-9_]*(?![\\s\\S])"
 }

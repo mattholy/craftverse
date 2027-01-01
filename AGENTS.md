@@ -19,7 +19,7 @@ Craftverse Engine 是面向浏览器的通用体素游戏引擎，用 Rust 和 W
 版本是钉死的，换版本会破坏构建与 CI：
 
 - Node.js **24.24.0**（`.node-version`）、pnpm **10.34.10**（`corepack enable`）、Rust **1.101.0** + `wasm32-unknown-unknown`（`rust-toolchain.toml` 自动安装）。
-- JS 只有一个包：pnpm workspace 仅含 `game/client`（`@craftverse/client`）。Rust workspace 见根 `Cargo.toml`：`craftverse-engine`、`craftverse-simulation`、`craftverse-headless`、`craftverse-session`、`craftverse-renderer`、`craftverse-content`、`craftverse-wasm-bindings`、`craftverse-server`。
+- pnpm workspace 包含 `game/client`（`@craftverse/client`）与 `server/panel`（`@craftverse/panel`）。Rust workspace 见根 `Cargo.toml`：`craftverse-engine`、`craftverse-simulation`、`craftverse-headless`、`craftverse-session`、`craftverse-renderer`、`craftverse-content`、`craftverse-wasm-bindings`、`craftverse-server`。
 - 依赖安装用 `pnpm install --frozen-lockfile`。要提交 `Cargo.lock` 与 `pnpm-lock.yaml`，不提交构建输出、生成绑定与本地凭据（`.cv-builds/`、`game/client/src/generated/`、`dist/` 均已忽略）。
 
 ## 常用命令
@@ -98,7 +98,7 @@ Craftverse 官方游戏是 Craftverse Engine 的第一个使用者。将 `game/c
 ### 国际化
 
 - 所有面向玩家、服主和命令行使用者的文案都要国际化，包括状态、报错、重试提示、无障碍标签和动态消息。新增功能同步更新所有语言，保持键和命名占位符一致。不要在业务逻辑里拼接句子或用译文判断状态。
-- 客户端和无窗口游戏宿主使用 `game/localization/<语言标签>.json`，独立服务端使用 `server/localization/<语言标签>.json`。目前提供 `zh-CN.json`、`en-US.json`，缺省和缺键回退到 `zh-CN`。
+- 客户端和无窗口游戏宿主使用 `game/localization/<语言标签>.json`，独立服务端使用 `server/localization/<语言标签>.json`，服主管理面板使用 `server/panel/localization/<语言标签>.json`。目前提供 `zh-CN.json`、`en-US.json`，缺省和缺键回退到 `zh-CN`。
 - Vue 通过 `game/client/src/i18n.ts` 调用 vue-i18n。按浏览器偏好逐项匹配完整标签和主语言，响应 `languagechange`。异步状态保留消息键和参数，显示时再翻译。Worker 和 Rust/WASM 返回稳定的 `cv:<错误码>[:<参数>]`，浏览器端统一翻译。
 - 原生 Rust 在宿主输出边界用 `craftverse_engine::localization::Messages` 读取编译时嵌入的 JSON，语言优先级为 `CV_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG`。协议字段、存档、注册 ID、机器输出和内部调试信息保持稳定，不能把底层原始报错直接当作用户提示。
 - 提交前运行 `pnpm check`（含语言包与 Vue 模板校验）、`pnpm test:js`。涉及界面或 Rust 输出时复验对应的浏览器或原生测试，覆盖中英文和不支持的语言。
@@ -106,7 +106,7 @@ Craftverse 官方游戏是 Craftverse Engine 的第一个使用者。将 `game/c
 ## 独立服务器
 
 - 架构设计必须优先考虑扩展性，尤其是第三方 Mod：服务端规则与校验同样要为 Mod 留出正式扩展点，不要把玩法规则写死在服务端内部，避免日后无法被 Mod 扩展或替换。
-- `server/` 为独立 Rust 服务端（`craftverse-server`），须在无浏览器、无 GPU 环境运行；目前 `cargo run -p craftverse-server` 仅打印版本。网络与部署规划见 `server/README.md`。
+- `server/` 为独立 Rust 服务端（`craftverse-server`），须在无浏览器、无 GPU 环境运行；使用 `pnpm dev:server` 构建并启动游戏服与管理面板。直接打包 Rust 服务端前先运行 `pnpm build:panel` 嵌入前端。改动管理功能后运行 `pnpm test:panel`，联机权限另跑 `pnpm test:multiplayer`。网络、凭据与部署见 `server/README.md`。
 
 ## Mod开发
 

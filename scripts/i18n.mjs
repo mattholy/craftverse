@@ -36,6 +36,7 @@ function check(root) {
 
 const game = check('game')
 const server = check('server')
+check('server/panel')
 const sources = [
   'game/client/src/**/*.{ts,vue}',
   'game/engine/renderer/src/**/*.rs',
@@ -47,7 +48,11 @@ for (const file of globSync(sources, { exclude: ['**/generated/**', '**/*.test.t
   }
 }
 for (const [file, keys, section] of [
-  ['server/src/main.rs', server, 'server'],
+  ...globSync(['server/src/**/*.rs', 'server/panel/backend/*.rs']).map((file) => [
+    file,
+    server,
+    'server',
+  ]),
   ['game/engine/headless/src/main.rs', game, 'cli'],
 ]) {
   for (const [, code] of read(file).matchAll(/messages\.(?:text|with_value)\("([\w-]+)"/g)) {

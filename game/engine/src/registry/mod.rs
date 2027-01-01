@@ -61,6 +61,7 @@ impl StableId {
         "action",
         "sound",
         "hint",
+        "permission",
     ];
 
     pub fn new(package: &str, kind: &str, name: &str) -> Result<Self, String> {

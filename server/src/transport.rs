@@ -1,13 +1,18 @@
+use crate::panel;
 use crate::players::{Participant, Players};
 use craftverse_engine::localization::Messages;
-use craftverse_session::Play;
 use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 use tokio::{sync::Semaphore, time::timeout};
 use wtransport::{Endpoint, Identity, ServerConfig, endpoint::IncomingSession};
 
 const DEADLINE: Duration = Duration::from_secs(12);
 
-pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Result<(), String> {
+pub fn run(
+    messages: &Messages,
+    library: panel::Library,
+    seed: u64,
+    port: u16,
+) -> Result<(), String> {
     let origin = std::env::var("CV_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".into());
     let local = origin.split_once("://").is_some_and(|(scheme, host)| {
         matches!(scheme, "http" | "https")
@@ -18,6 +23,11 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
     if !local {
         return Err(messages.text("origin").into());
     }
+    let bind = match std::env::var("CV_BIND").as_deref() {
+        Err(_) | Ok("127.0.0.1") => Ipv4Addr::LOCALHOST,
+        Ok("0.0.0.0") => Ipv4Addr::UNSPECIFIED,
+        _ => return Err(messages.text("listen").into()),
+    };
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -31,16 +41,18 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
             .map(|b| format!("{b:02x}"))
             .collect::<String>();
         let config = ServerConfig::builder()
-            .with_bind_address((Ipv4Addr::LOCALHOST, port).into())
+            .with_bind_address((bind, port).into())
             .with_identity(identity)
             .keep_alive_interval(Some(Duration::from_secs(3)))
             .build();
         let endpoint = Endpoint::server(config).map_err(|_| messages.text("listen"))?;
         let addr = endpoint.local_addr().map_err(|_| messages.text("listen"))?;
-        let instance = play.instance();
-        let players = Players::new(play, *hash.as_ref(), &catalog).ok_or(messages.text("world"))?;
+        let address = format!("https://127.0.0.1:{}/play#{pin}", addr.port());
+        let (panel, initial) =
+            panel::start(messages, library, seed, *hash.as_ref(), address.clone()).await?;
+        let instance = panel.instance();
         println!(
-            "{} https://{addr}/play#{pin}",
+            "{} {address}",
             messages.with_value(
                 if std::env::var_os("CV_WORLD_DIR").is_some() {
                     "persistent"
@@ -52,7 +64,8 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
         );
         println!("{}", messages.with_value("allowed", &origin));
 
-        players.start();
+        panel::announce(messages, &panel, initial);
+        panel.current().0.start();
         let slots = Arc::new(Semaphore::new(16));
         loop {
             let incoming = endpoint.accept().await;
@@ -61,7 +74,7 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
                 continue;
             };
             let allowed = origin.clone();
-            let peers = players.clone();
+            let (peers, catalog) = panel.current();
             tokio::spawn(async move {
                 let _slot = slot;
                 if let Ok(Some(member)) =

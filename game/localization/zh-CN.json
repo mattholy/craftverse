@@ -194,6 +194,7 @@
     "strike": "攻击",
     "chat": "发消息",
     "send": "发送",
+    "notice": "服务器公告　{text}",
     "line": "{name} · #{id}　{text}",
     "metrics": "Ping {ping} ms · 抖动 {jitter} ms · 快照丢失 {loss}% · 宿主约 {tps} TPS",
     "gift": "选择要转交的物品",
@@ -203,6 +204,7 @@
   },
   "errors": {
     "joinIdentity": "无法解锁当前角色，请检查本地口令。",
+    "joinBanned": "此角色已被服务器封禁。",
     "joinDenied": "角色验证失败或已在线。请先断开原连接。",
     "serverVersion": "协议版本不同，请同步更新客户端和服务端。",
     "serverPacks": "缺少所需玩法包或包内容不一致，请检查配置。",

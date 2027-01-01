@@ -34,8 +34,11 @@
 | structure | 自然生成的建筑或其它结构。默认世界尚未启用建筑生成。 |
 | structure_segment | 预留给由方块和实体组成的结构组件。尚无组件加载接口。 |
 | particle | 预留给粒子定义。当前没有粒子渲染接口。 |
+| permission | 宿主授权项。独立服使用 `server:permission:build` 管理建造、使用物品与旅行，使用 `server:permission:chat` 管理发送聊天消息。 |
 
 已有配方类型包括 `dimension`、`template`、`biome`、`vegetation`、`resource`。工坊和生存采用 `tag`、`recipe`、`station`、`process`、`start`、`tool_kind`、`loot_table`、`attribute`、`effect`。客户端和设置使用 `panel`、`action`、`sound`、`hint`、`setting`。宿主使用 `save` 区分存档范围，同一世界 ID 可以出现在不同存档中。未来的世界渲染配置以完整 `world` ID 为绑定目标，当前不接受额外渲染字段。
+
+权限也遵循三段式 ID。例如 `coast:permission:build` 与 `server:permission:build` 是两个不同的 ID。当前独立服只接受上表中已实现的两项权限，权限列表整体替换，未知项、错误类别和重复项均拒绝。包不能给玩家授予权限、覆盖宿主权限或自行注册新的权限处理器。授权按玩家的完整公钥保存，不随世界包导出。
 
 ### 组合与引用规则
 

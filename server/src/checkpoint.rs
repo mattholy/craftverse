@@ -1,17 +1,27 @@
-//! Optional development world directory. Serialize under the same lock as the live authority.
+//! Serialize under the same lock as the live authority. Keep a region index even
+//! for temporary worlds once a panel operation consumes Play's dirty region set.
 use craftverse_session::Play;
 use std::{
     collections::BTreeMap,
     fs::{self, File},
-    io::Write,
+    io::{BufWriter, Write},
     path::PathBuf,
 };
 
-pub struct Store {
+struct Disk {
     _lock: File,
     root: PathBuf,
+}
+
+pub struct Store {
+    disk: Option<Disk>,
     records: BTreeMap<String, String>,
 }
+
+fn configuration(play: &Play) -> Option<String> {
+    serde_json::to_string(&(play.package_lock(), play.recipe())).ok()
+}
+
 impl Store {
     pub fn open(root: PathBuf, p: &mut Play) -> Option<(Self, u64)> {
         fs::create_dir_all(&root).ok()?;
@@ -22,67 +32,113 @@ impl Store {
             .open(root.join("session.lock"))
             .ok()?;
         lock.try_lock().ok()?;
+        let path = root.join("world.json");
         let mut store = Self {
-            _lock: lock,
-            root,
+            disk: Some(Disk { _lock: lock, root }),
             records: BTreeMap::new(),
         };
-        let path = store.root.join("world.json");
-        let config = serde_json::to_string(&(p.package_lock(), p.recipe())).ok()?;
         let world = if path.try_exists().ok()? {
             store.records = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-            if store.records.get("config")? != &config {
-                return None;
-            }
-            let spawn = p.player();
-            for (key, data) in &store.records {
-                if key != "config"
-                    && key != "world"
-                    && !key.starts_with("player/")
-                    && !p.restore_region(key, data)
-                {
-                    return None;
-                }
-            }
-            if !p.restore_player(&spawn) {
-                return None;
-            }
-            for (key, data) in &store.records {
-                if key.starts_with("player/") {
-                    if !p.admit("temporary", key, "restore", data, false) {
-                        return None;
-                    }
-                    p.depart(key, "restore");
-                }
-            }
+            store.restore(p)?;
             store.records.get("world")?.parse().ok()?
         } else {
             let id = getrandom::u64().ok()?;
             store.records.insert("world".into(), id.to_string());
-            store.records.insert("config".into(), config);
+            store.records.insert("config".into(), configuration(p)?);
             store.save(p)?;
             id
         };
         Some((store, world))
     }
+
+    fn restore(&self, p: &mut Play) -> Option<()> {
+        if self.records.get("config")? != &configuration(p)? {
+            return None;
+        }
+        let spawn = p.player();
+        for (key, data) in &self.records {
+            if key != "config"
+                && key != "world"
+                && !key.starts_with("player/")
+                && !p.restore_region(key, data)
+            {
+                return None;
+            }
+        }
+        if !p.restore_player(&spawn) {
+            return None;
+        }
+        for (key, data) in &self.records {
+            if key.starts_with("player/") {
+                if !p.admit("temporary", key, "restore", data, false) {
+                    return None;
+                }
+                p.depart(key, "restore");
+            }
+        }
+        Some(())
+    }
+
+    pub fn resume(&self, mut fresh: Play) -> Option<Play> {
+        self.restore(&mut fresh)?;
+        Some(fresh)
+    }
+
     pub fn save(&mut self, p: &mut Play) -> Option<()> {
+        if self.records.get("config")? != &configuration(p)? {
+            return None;
+        }
         for region in p.take_regions() {
             self.records.insert(region.clone(), p.region(&region)?);
         }
         let players: BTreeMap<String, String> = serde_json::from_str(&p.party_records()).ok()?;
         self.records.extend(players);
-        let temp = self
+        let Some(disk) = &self.disk else {
+            return Some(());
+        };
+        let temp = disk
             .root
             .join(format!(".{:016x}.tmp", getrandom::u64().ok()?));
-        let mut file = File::create_new(&temp).ok()?;
-        file.write_all(&serde_json::to_vec(&self.records).ok()?)
-            .ok()?;
-        file.sync_all().ok()?;
-        fs::rename(temp, self.root.join("world.json")).ok()?;
+        let mut file = BufWriter::new(File::create_new(&temp).ok()?);
+        let written = serde_json::to_writer(&mut file, &self.records).is_ok()
+            && file.flush().is_ok()
+            && file.get_ref().sync_all().is_ok();
+        drop(file);
+        if !written || fs::rename(&temp, disk.root.join("world.json")).is_err() {
+            let _ = fs::remove_file(temp);
+            return None;
+        }
         #[cfg(unix)]
-        File::open(&self.root).ok()?.sync_all().ok()?;
+        File::open(&disk.root).ok()?.sync_all().ok()?;
         Some(())
     }
+
+    /// Only game data can leave this server. Player records and internal
+    /// metadata never reach the archive encoder.
+    pub(super) fn public_records(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.records
+            .iter()
+            .filter(|(key, _)| key.starts_with("surface/") || *key == "simulation")
+            .map(|(key, text)| (key.as_str(), text.as_str()))
+    }
+}
+
+pub(super) fn snapshot<'a>(play: &mut Play, store: &'a mut Option<Store>) -> Option<&'a Store> {
+    if store.is_none() {
+        *store = Some(Store {
+            disk: None,
+            records: BTreeMap::from([("config".into(), configuration(play)?)]),
+        });
+    }
+    let store = store.as_mut()?;
+    store.save(play)?;
+    Some(store)
+}
+
+/// Stage a replacement before dropping the live world. A mismatched package
+/// set, recipe, or failed checkpoint leaves the running Play available.
+pub fn reload(play: &mut Play, store: &mut Option<Store>, fresh: Play) -> Option<Play> {
+    snapshot(play, store)?.resume(fresh)
 }
 
 #[cfg(test)]

@@ -10,9 +10,16 @@
     "created": "已创建检测数据",
     "restored": "已恢复检测数据",
     "usage": "用法为 pnpm dev:server [配置名] [端口] [种子]",
-    "world": "无法创建临时世界，请检查玩法包、依赖和创造模式支持",
+    "world": "无法打开世界，请检查存档、玩法包、依赖和创造模式支持",
     "listen": "无法监听本机端口，请检查端口是否被占用",
     "persistent": "持久世界 {value} 已启动，本机监听地址",
-    "ready": "临时世界 {value} 已启动，本机监听地址"
+    "ready": "临时世界 {value} 已启动，本机监听地址",
+    "panelBuild": "请先执行 pnpm build:panel，再编译服务端。",
+    "auditPending": "管理操作已生效，但管理记录尚未写入磁盘。请检查数据目录的权限和可用空间。",
+    "panelPort": "无法监听管理端口，请检查 CV_PANEL_BIND 和 CV_PANEL_PORT。",
+    "panelStorage": "无法打开管理目录。请检查目录权限、占用状态、密钥和审计文件。",
+    "panel": "服主管理面板 {value}",
+    "temporary": "首次登录临时密码 {value}（请立即修改，切勿分享）",
+    "panelUrl": "CV_PANEL_URL 须使用外部 HTTPS 地址或本机 HTTP 地址，可包含路径前缀。"
   }
 }

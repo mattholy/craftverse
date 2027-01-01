@@ -328,6 +328,35 @@ fn tiles_only_affect_the_render_palette() {
     );
 }
 
+/// A native host can layer data-only colour packs over its existing palette.
+/// State indices, collision, masking, save data and the network catalog stay unchanged.
+#[cfg(not(target_arch = "wasm32"))]
+impl Play {
+    pub fn palette(&self) -> Vec<(String, u32)> {
+        self.materials
+            .entries
+            .iter()
+            .map(|e| (e.state.id.as_str().to_string(), e.rgb))
+            .collect()
+    }
+    pub fn apply_palette(&mut self, palette: &[(String, u32)]) -> bool {
+        if palette.len() != self.materials.entries.len()
+            || self
+                .materials
+                .entries
+                .iter()
+                .zip(palette)
+                .any(|(entry, (id, color))| entry.state.id.as_str() != id || *color > 0xffffff)
+        {
+            return false;
+        }
+        for (entry, (_, color)) in self.materials.entries.iter_mut().zip(palette) {
+            entry.rgb = *color;
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 mod model_tests {
     use super::*;

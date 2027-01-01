@@ -56,7 +56,33 @@ impl Member {
         }
     }
 }
+impl Permissions {
+    fn remote(build: bool) -> Self {
+        Self {
+            dig: build,
+            place: build,
+            use_items: build,
+            modes: false,
+        }
+    }
+}
+
 impl Play {
+    /// Update a live host grant without replacing position, receipts or subscription baselines.
+    pub fn set_member_build(&mut self, key: &str, session: &str, build: bool) -> bool {
+        let Some(m) = self
+            .party
+            .get_mut(key)
+            .filter(|m| !session.is_empty() && m.session == session)
+        else {
+            return false;
+        };
+        m.input.cancel();
+        m.history.clear();
+        m.permissions = Permissions::remote(build);
+        true
+    }
+
     fn member<T>(&mut self, key: &str, run: impl FnOnce(&mut Play, &mut Member) -> T) -> Option<T> {
         let mut member = self.party.remove(key)?;
         member.swap(self);
@@ -86,12 +112,7 @@ impl Play {
         {
             return false;
         }
-        let rights = Permissions {
-            dig: build,
-            place: build,
-            use_items: build,
-            modes: false,
-        };
+        let rights = Permissions::remote(build);
         if let Some(m) = self.party.get_mut(key) {
             m.input.cancel();
             m.baseline = Baseline::default();
@@ -825,4 +846,35 @@ fn member_slots_restore_only_placeable_items() {
         q.party[key].slots[0].as_ref().unwrap().as_str(),
         "craftverse:item:stone"
     );
+}
+
+#[test]
+fn member_rights_change_live_without_resetting_progress() {
+    let mut play = Play::new(42, true);
+    assert!(play.bind_world("local:save:testing"));
+    let key = "player/tester";
+    assert!(play.admit("world", key, "1", "", false));
+    let edit = |p: &Play, n| {
+        json!({"n":n,"tick":p.clock,"scope":p.instance(),"action":{"edit":{
+            "target":p.target(0.,-0.48),"place":false,"item":""
+        }}})
+        .to_string()
+    };
+    assert_eq!(play.order(key, "1", &edit(&play, 1)), "denied");
+    play.party_tick(true);
+    let patch = play.patch_for(key, "1").unwrap();
+    let base = serde_json::from_str::<Value>(&patch).unwrap()["revision"].clone();
+    assert!(!play.set_member_build(key, "2", true));
+    assert!(play.set_member_build(key, "1", true));
+    assert_eq!(play.order(key, "1", &edit(&play, 2)), "ok");
+    let patch = play.patch_for(key, "1").unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&patch).unwrap()["base"], base);
+    play.party_tick(true);
+    assert!(play.set_member_build(key, "1", false));
+    assert_eq!(play.order(key, "1", &edit(&play, 3)), "denied");
+    assert!(play.admit("world", key, "2", "", false));
+    assert!(!play.set_member_build(key, "1", true));
+    assert_eq!(play.order(key, "1", &edit(&play, 4)), "denied");
+    play.depart(key, "2");
+    assert!(!play.set_member_build(key, "", true));
 }

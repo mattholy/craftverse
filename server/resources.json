@@ -1,0 +1,11 @@
+[
+  {
+    "id": "meadow:resource:autumn",
+    "version": "1.0.0",
+    "colors": {
+      "craftverse:block:grass_block": [205, 157, 74],
+      "craftverse:block:dirt": [143, 90, 58],
+      "craftverse:block:stone": [129, 116, 107]
+    }
+  }
+]

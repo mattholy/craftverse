@@ -1,4 +1,8 @@
 mod checkpoint;
+mod export;
+mod members;
+#[path = "../panel/backend/mod.rs"]
+mod panel;
 mod players;
 mod transport;
 mod world;
@@ -26,9 +30,8 @@ fn run(messages: &Messages) -> Result<(), String> {
         if args.next().is_some() {
             return Err(usage());
         }
-        let (play, catalog) =
-            world::open(io::stdin().lock(), seed).ok_or(messages.text("world"))?;
-        return transport::run(messages, play, catalog, port);
+        let library = panel::Library::read(io::stdin().lock()).ok_or(messages.text("world"))?;
+        return transport::run(messages, library, seed, port);
     }
     let version = option_env!("CV_VERSION").unwrap_or(craftverse_engine::VERSION);
     let sha = option_env!("GITHUB_SHA").unwrap_or_else(|| messages.text("unknown"));

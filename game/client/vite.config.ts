@@ -93,6 +93,8 @@ export default defineConfig({
         '.env.*',
         '*.{crt,pem}',
         '**/.git/**',
+        '**/.cv-admin/**',
+        '**/{admin.asc,admin.pub.asc,auth.json,members.json,audit.json}',
         '**/resources/.mc/**',
         '**/resources/default/assets/**',
       ],

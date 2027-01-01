@@ -9,7 +9,7 @@
   "packageManager": "pnpm@10.34.10",
   "scripts": {
     "resources": "node game/client/default-tiles.ts",
-    "dev:server": "node scripts/server.mjs",
+    "dev:server": "pnpm build:panel && node scripts/server.mjs",
     "dev": "node scripts/build.mjs dev",
     "build": "node scripts/build.mjs build",
     "check": "pnpm check:js && pnpm check:rust && pnpm check:wasm && pnpm check:docs",
@@ -19,7 +19,7 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write . && cargo fmt --all",
     "format:check": "prettier --check .",
-    "types": "pnpm --filter @craftverse/client exec vue-tsc --noEmit",
+    "types": "pnpm --filter @craftverse/client exec vue-tsc --noEmit && pnpm --filter @craftverse/panel exec vue-tsc --noEmit",
     "check:i18n": "node scripts/i18n.mjs",
     "check:js": "pnpm types && pnpm lint && pnpm check:i18n && pnpm format:check",
     "check:rust": "cargo fmt --all -- --check && cargo check --locked --workspace --all-targets && cargo clippy --locked --workspace --all-targets -- -D warnings",
@@ -27,7 +27,7 @@
     "test:js": "pnpm --filter @craftverse/client exec vitest run",
     "test:native": "node scripts/native-test.mjs",
     "test:replay": "node scripts/replay.mjs",
-    "test:multiplayer": "node scripts/test-multiplayer.mjs",
+    "test:multiplayer": "pnpm build:panel && node scripts/test-multiplayer.mjs",
     "test:packages": "node scripts/packages.mjs",
     "test:browser": "node scripts/build.mjs test:browser",
     "smoke": "node scripts/build.mjs smoke",
@@ -36,7 +36,9 @@
     "smoke:inner": "node scripts/smoke.mjs",
     "test:browser:inner": "pnpm build && playwright test",
     "wasm:inner": "node scripts/wasm.mjs",
-    "test:matrix": "node scripts/matrix.mjs"
+    "test:matrix": "node scripts/matrix.mjs",
+    "build:panel": "pnpm --filter @craftverse/panel build",
+    "test:panel": "pnpm build:panel && cargo build --locked --release -p craftverse-server && node scripts/test-panel.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

@@ -25,6 +25,7 @@ export default [
   {
     files: [
       'game/client/src/**/*.{ts,vue}',
+      'server/panel/src/**/*.{ts,vue}',
       'scripts/performance.mjs',
       'scripts/pages-rehearsal.mjs',
     ],

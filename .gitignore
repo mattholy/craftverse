@@ -20,3 +20,4 @@ test-results/
 /.cv-builds/
 /.mimocode/
 /.pnpm-store/
+.cv-admin/

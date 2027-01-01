@@ -300,6 +300,7 @@ fn typed_names_are_distinct_and_reserved_kinds_do_not_create_blocks() {
         "structure",
         "structure_segment",
         "particle",
+        "permission",
     ] {
         let id = StableId::new("workshop", kind, "wind_brick").unwrap();
         assert_eq!(

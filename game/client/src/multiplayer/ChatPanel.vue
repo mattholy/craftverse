@@ -13,7 +13,12 @@ function post() {
 <template>
   <div class="chat" @keydown.stop>
     <div class="log" aria-live="polite">
-      <p v-for="(line, i) in chat.lines.value" :key="i">{{ t('online.line', line) }}</p>
+      <p v-for="(line, i) in chat.lines.value" :key="i">
+        <strong v-if="line.system === true">{{ t('online.notice', { text: line.text }) }}</strong>
+        <template v-else>{{
+          t('online.line', { name: line.name, id: line.id, text: line.text })
+        }}</template>
+      </p>
     </div>
     <div class="send">
       <input

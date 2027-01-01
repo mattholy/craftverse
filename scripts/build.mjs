@@ -13,6 +13,7 @@ const run = (...args) =>
 const mode = process.argv[2]
 if (mode === 'smoke' || mode === 'test:browser' || mode === 'wasm') run(mode + ':inner')
 else {
+  if (mode === 'build') run('build:panel')
   if (mode === 'build')
     execFileSync('cargo', ['build', '--workspace', '--locked'], { env, stdio: 'inherit' })
   run('wasm:inner')

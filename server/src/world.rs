@@ -37,6 +37,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn alternate_game_palette_updates_the_live_guest_and_restores_cleanly() {
+        use serde_json::Value;
+        let (mut play, _) = open(&profile("coast")[..], 42).unwrap();
+        let key = "player/observer";
+        assert!(play.admit("world", key, "1", "", false));
+        let patch = |play: &mut Play| {
+            serde_json::from_str::<Value>(&play.patch_for(key, "1").unwrap()).unwrap()
+        };
+        let initial = patch(&mut play);
+        let original = play.palette();
+        let mut layer = original.clone();
+        for (_, rgb) in &mut layer {
+            *rgb = 0x123456;
+        }
+        assert!(play.apply_palette(&layer));
+        let update = patch(&mut play);
+        assert_eq!(update["base"], initial["revision"]);
+        let edits = update["edits"].as_array().unwrap();
+        assert!(!edits.is_empty() && edits.iter().all(|edit| edit[3] == 0x123456));
+        let mut invalid = original.clone();
+        invalid.last_mut().unwrap().0.clear();
+        assert!(!play.apply_palette(&invalid));
+        assert_eq!(play.palette(), layer);
+        assert!(play.apply_palette(&original));
+        assert_eq!(patch(&mut play)["sum"], initial["sum"]);
+    }
+
+    #[test]
     fn exclusive_edits_and_durable_transfer() {
         use serde_json::{Value, json};
         let bytes = profile("default");

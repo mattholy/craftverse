@@ -45,7 +45,7 @@
 
 目前可以在浏览器中创建本地世界、建造、管理物品、合成工具和保存进度。游戏内可体验随构建提供的界面与主题示例。[Mod SDK](mod_sdk/README.md) 提供静态校验和实验性接口说明。
 
-同一构建已能运行官方游戏、附加方块和不依赖官方内容的独立海岸玩法。参见[受信包回归](docs/content-compatibility.md)与[剩余迁移](TODO.md)。玩家自行安装、脚本授权和真实联机尚未开放。
+同一构建已能运行官方游戏、附加方块和不依赖官方内容的独立海岸玩法。参见[受信包回归](docs/content-compatibility.md)与[剩余迁移](TODO.md)。本机可验证好友房间与[独立服管理](server/README.md)。公网联机、玩家自行安装和脚本授权尚未开放。
 
 ### 项目结构
 
@@ -62,9 +62,42 @@
 
 ## 🚀 运行指南
 
+### 用 Docker Compose 启动多人服和管理面板
+
+在仓库根目录执行下面的命令。首次启动时，从容器日志中读取临时密码，打开 [管理面板](http://127.0.0.1:8081/) 登录并设置新密码。请限制日志访问，不要把含密码的启动日志发给他人。
+
+```bash
+docker compose up -d --build server
+docker compose logs server
+```
+
+仓库中的 [compose.yaml](compose.yaml) 从源码构建。两个端口默认只发布到宿主机回环地址。TCP 8081 提供 HTTP 面板和 `/mcp`，UDP 25565 提供 WebTransport 游戏连接。命名卷同时保存世界、成员、管理员密钥和凭据，重建容器时请保留它。
+
+```yaml
+services:
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - '127.0.0.1:8081:8081/tcp'
+      - '127.0.0.1:25565:25565/udp'
+    environment:
+      CV_ORIGIN: ${CV_ORIGIN:-http://localhost:5173}
+      CV_PANEL_URL:
+    volumes:
+      - worlds:/data
+volumes:
+  worlds:
+```
+
+- 游戏客户端另行启动。当前开发版支持本机网页联机，`CV_ORIGIN` 填游戏网页的准确来源。将控制台的完整游戏地址（含证书指纹）粘贴到「多人游戏」。
+- 在面板前使用反向代理时，将 `CV_PANEL_URL` 设为服主实际访问的完整 HTTPS 地址（例如 `https://admin.example.org/ops/cv/`），重新运行 `docker compose up -d server`。代理须保留外部 Host、Origin、Authorization 和路径前缀。该例的 Agent 地址为 `https://admin.example.org/ops/cv/mcp`。HTTP 代理只处理管理流量。详见[反向代理示例与服主指南](server/README.md#反向代理)。
+- 使用面板前请先阅读[权限、存档和 MCP 说明](server/README.md)。游戏内重启会断开玩家并重载世界，面板连接保留。
+
 ### 使用 Release 中的 Docker 镜像（发布计划）
 
-当前原型可按下文从源码运行。以下为正式发布时的命令示例，当前可通过 [本机开发服](server/README.md) 验证多人连接和在线名单。镜像随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
+镜像计划随 [GitHub Release](https://github.com/mattholy/craftverse/releases) 一并发布，推荐从 Release 正文复制完整拉取命令与不可变 digest。
 
 | 镜像                                        | 用途                                                            |
 | ------------------------------------------- | --------------------------------------------------------------- |
@@ -81,20 +114,7 @@ docker run --rm -p 8080:80 ghcr.io/mattholy/craftverse-client:<版本>
 # 浏览器打开 http://localhost:8080
 ```
 
-#### 启动多人服务端
-
-```bash
-docker volume create craftverse-worlds
-
-docker run -d --name craftverse-server \
-  -p 25565:25565 \
-  -v craftverse-worlds:/data \
-  ghcr.io/mattholy/craftverse-server:<版本>
-```
-
-- 端口、数据目录与启动参数 **以对应版本的 [Release 说明](https://github.com/mattholy/craftverse/releases) 为准**（示例中的 `8080` / `25565` / `/data` 仅作演示）。
-- 生产或长期运行请使用 Release 给出的 **digest**（`ghcr.io/...@sha256:...`），避免漂移。
-- 拉取报错时先确认版本号存在，并按 GHCR 要求处理匿名拉取限流或登录。
+服务端镜像发布后，可将上方 Compose 示例中的 `build` 段替换为 Release 提供的 `image`（含 digest），并核对该版本的端口与数据目录。
 
 #### 发布物一览
 
@@ -147,14 +167,15 @@ pnpm preview
 
 #### 常用命令
 
-| 命令          | 用途                                 |
-| ------------- | ------------------------------------ |
-| `pnpm dev`    | 启动客户端开发服务器                 |
-| `pnpm build`  | 构建原生目标和客户端                 |
-| `pnpm check`  | JS / Rust / WASM / 文档 静态检查     |
-| `pnpm test`   | 运行测试（JS + 原生 + 冒烟）         |
-| `pnpm format` | 统一 Prettier 与 rustfmt 格式        |
-| `pnpm wasm`   | 重新生成 `engine.wasm` / `engine.js` |
+| 命令              | 用途                                 |
+| ----------------- | ------------------------------------ |
+| `pnpm dev`        | 启动客户端开发服务器                 |
+| `pnpm dev:server` | 构建管理面板并启动本机独立服         |
+| `pnpm build`      | 构建原生目标和客户端                 |
+| `pnpm check`      | JS / Rust / WASM / 文档 静态检查     |
+| `pnpm test`       | 运行测试（JS + 原生 + 冒烟）         |
+| `pnpm format`     | 统一 Prettier 与 rustfmt 格式        |
+| `pnpm wasm`       | 重新生成 `engine.wasm` / `engine.js` |
 
 ### 想先做一块方块？
 
@@ -188,13 +209,14 @@ pnpm exec playwright install chromium --only-shell
 # Linux CI 额外加 --with-deps
 ```
 
-| 检查项         | 命令                | 说明                                       |
-| -------------- | ------------------- | ------------------------------------------ |
-| 启动与恢复     | `pnpm test:js`      | Vue 启动成功与受控恢复                     |
-| 原生引擎       | `pnpm test:native`  | 无窗口 Rust 探针                           |
-| 浏览器冒烟     | `pnpm smoke`        | 在 `/` 与 `/craftverse/` 构建并跑 Chromium |
-| 文档与 Schema  | `pnpm check:docs`   | 公开链接、SDK Schema、错误命名空间         |
-| 全量浏览器测试 | `pnpm test:browser` | `build` + Playwright                       |
+| 检查项         | 命令                | 说明                                        |
+| -------------- | ------------------- | ------------------------------------------- |
+| 启动与恢复     | `pnpm test:js`      | Vue 启动成功与受控恢复                      |
+| 原生引擎       | `pnpm test:native`  | 无窗口 Rust 探针                            |
+| 浏览器冒烟     | `pnpm smoke`        | 在 `/` 与 `/craftverse/` 构建并跑 Chromium  |
+| 管理面板       | `pnpm test:panel`   | 登录、改密、游戏管理、MCP 与 HTTPS 反向代理 |
+| 文档与 Schema  | `pnpm check:docs`   | 公开链接、SDK Schema、错误命名空间          |
+| 全量浏览器测试 | `pnpm test:browser` | `build` + Playwright                        |
 
 失败证据保存在 `test-results/`。
 
@@ -223,7 +245,7 @@ pnpm exec playwright install chromium --only-shell
 | 调整光照与后处理       | **Shader Pack**（光影包）              |
 | 分享一组扩展配置       | **Modpack**（整合包）                  |
 
-### 联机（规划中）
+### 本机联机
 
 - **加入房间**：房主本地世界开房，浏览器负责模拟与保存。
 - **加入独立服务器**：连接原生 Rust 服务端，世界保存在服务器上。

@@ -4,9 +4,11 @@ import { execFileSync, spawn } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
+import { panelClient } from './panel-test-client.mjs'
+import { panelMembers } from './panel-members.mjs'
 import { library } from '../game/client/library.ts'
 import {
   ensureCharacter,
@@ -23,6 +25,12 @@ const sockets = new Set()
 const browsers = []
 let site
 let host
+async function stopHost() {
+  if (!host || host.exitCode !== null || host.signalCode !== null) return
+  const stopped = once(host, 'exit')
+  host.kill()
+  await stopped // The previous process holds the world and management directory locks.
+}
 try {
   // Trust only the HTTPS page's ephemeral key. WebTransport verifies its own certificate.
   execFileSync(
@@ -67,21 +75,30 @@ try {
   })
   const origin = 'https://127.0.0.1:' + site.httpServer.address().port
   const games = library(process.cwd(), 'tests/fixtures/games.json')
+  let api
   async function start(profile) {
-    host?.kill()
+    await stopHost()
     host = spawn('target/release/craftverse-server', ['--serve'], {
       env: {
         ...process.env,
         CV_ORIGIN: origin,
+        CV_PANEL_PORT: '0',
+        CV_PANEL_URL: undefined,
+        CV_BIND: '127.0.0.1',
+        CV_PANEL_BIND: '127.0.0.1',
+        CV_ADMIN_DIR: join(tmp, 'world-' + profile, '.cv-admin'),
         CV_ROLE: 'builder',
         CV_WORLD_DIR: join(tmp, 'world-' + profile),
       },
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     host.stdin.end(JSON.stringify(games[profile]))
-    const lines = createInterface({ input: host.stdout })
-    const line = (await lines[Symbol.asyncIterator]().next()).value
-    return line.match(/https:\/\/[^ ]+#[a-f0-9]{64}/)[0]
+    const panel = await panelClient(host)
+    if (profile === 'default') {
+      await panel.bootstrap()
+      api = panel.api
+    }
+    return panel.game
   }
   const address = await start('default')
   async function storage(page) {
@@ -276,6 +293,7 @@ try {
   await expect(peers).toHaveCount(2)
   await expect(extra.locator('li')).toHaveCount(0)
   await duplicate.close()
+  await panelMembers({ page, form, other, joinServer, api })
   await other.form.getByRole('button', { name: 'Leave server' }).click()
   await expect(peers).toHaveCount(1)
   await joinServer(other.form)
@@ -497,7 +515,7 @@ try {
   console.error(error)
   throw error
 } finally {
-  host?.kill()
+  await stopHost()
   for (const socket of sockets) socket.destroy()
   await site?.close()
   rmSync(tmp, { recursive: true, force: true })
