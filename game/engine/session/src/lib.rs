@@ -220,7 +220,7 @@ impl Play {
             return if self.pin() { "ok" } else { "rejected" }.into();
         }
         if action == r#""cancel""# {
-            self.input.cancel();
+            self.cancel_input();
             return "ok".into();
         }
         if action == r#""respawn""# {
@@ -236,7 +236,7 @@ impl Play {
         }
         if let Ok(aim) = serde_json::from_str::<mob::Aim>(action) {
             if self.permit().use_items && !self.dead() && self.perform(aim).is_some() {
-                self.input.cancel();
+                self.cancel_input();
                 self.sim.dirty = true;
                 return "ok".into();
             }
@@ -700,9 +700,11 @@ impl Play {
             self.explore();
         }
         let changed = self.metabolism(actual);
+        let settled = self.maintain_table();
         let picked_up = self.collect_drops();
         (self.rules.portable && self.rules.processor().step(&mut self.items.workshop.kiln))
             || simulated
+            || settled
             || picked_up
             || changed
             || previous != (self.actor.body, self.vertical, self.grounded, self.flying)

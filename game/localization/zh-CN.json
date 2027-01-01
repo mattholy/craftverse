@@ -643,7 +643,7 @@
     "processing": "加工",
     "readOnly": "只读",
     "unavailable": "材料或空间不足",
-    "rejected": "暂时无法合成",
+    "rejected": "操作未完成，物品已保留",
     "output": "产物",
     "close": "关闭"
   },

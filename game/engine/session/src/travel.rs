@@ -210,6 +210,9 @@ impl Play {
             self.journey.stops.get(&id).copied()
         };
         let preferred = last.map_or(target.entry, |(xyz, _, _)| Block(xyz));
+        // A view swap while processing another actor is not a journey.
+        // Only settle this traveller, while the origin dimension is live.
+        self.close_panel();
         self.change_instance(target);
         if !entry && self.journey.gates.contains(&id) && !self.gate_exists(preferred) {
             self.change_instance(old);

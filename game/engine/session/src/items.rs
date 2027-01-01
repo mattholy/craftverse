@@ -7,6 +7,9 @@ use craftverse_engine::{
 };
 use serde::{Deserialize, Serialize};
 
+mod table;
+pub(super) use table::TableRequest;
+
 pub(super) struct Rules {
     pub life: Option<craftverse_engine::workshop::vitals::Life>,
     paused_life: Option<craftverse_engine::workshop::vitals::Life>,
@@ -97,6 +100,8 @@ pub(super) struct Workshop {
     pub life: Option<life::State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     cursor: Slot,
+    #[serde(default, skip_serializing_if = "table::Table::empty")]
+    pub(super) table: table::Table,
     chest: [Slot; 12],
     grid: [Slot; 4],
     ground: Vec<Drop>,
@@ -117,6 +122,7 @@ impl Default for Workshop {
             paused_life: None,
             life: None,
             cursor: None,
+            table: Default::default(),
             chest: Default::default(),
             grid: Default::default(),
             ground: vec![],
@@ -138,7 +144,7 @@ enum Group {
 type Address = (Group, usize);
 
 #[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
 enum Action {
     Click {
         slot: Address,
@@ -182,6 +188,8 @@ enum Action {
     ClearGrid,
     Recipe(StableId),
     Craft,
+    #[serde(rename = "craft_all")]
+    CraftAll,
     Collect,
 }
 
@@ -255,7 +263,8 @@ impl Items {
             && self
                 .backpack
                 .iter()
-                .chain([&self.workshop.cursor])
+                .chain([&self.workshop.cursor, &self.workshop.table.cursor])
+                .chain(&self.workshop.table.slots)
                 .chain(&self.workshop.chest)
                 .chain(&self.workshop.grid)
                 .flatten()
@@ -276,21 +285,32 @@ impl Items {
         }
     }
 
-    // Mutate only the candidate. Invalid addresses, a failed exchange or a
-    // partial craft output discard the entire candidate before publication.
-    fn apply(
-        &mut self,
-        action: Action,
-        feet: [i64; 3],
-        instance: Option<&StableId>,
-        rules: &Rules,
-    ) -> Option<()> {
-        let old = self.workshop.kiln.clone();
+    fn hand(&mut self, table: bool) -> &mut Slot {
+        if table {
+            &mut self.workshop.table.cursor
+        } else {
+            &mut self.workshop.cursor
+        }
+    }
+
+    fn gesture_slot(&mut self, rules: &Rules, table: bool, addr: Address) -> Option<&mut Slot> {
+        if !table {
+            return self.slot(rules, addr);
+        }
+        match addr {
+            (Group::Backpack, i) => self.backpack.get_mut(i),
+            (Group::Grid, i) => self.workshop.table.slots.get_mut(i),
+            _ => None,
+        }
+    }
+
+    // Both screens share stack semantics but never share a cursor or a grid.
+    fn gesture(&mut self, rules: &Rules, action: Action, table: bool) -> Option<()> {
         let book = &rules.catalog;
         match action {
             Action::Click { slot, right } => {
-                let mut hand = self.workshop.cursor.take();
-                let target = self.slot(rules, slot)?;
+                let mut hand = self.hand(table).take();
+                let target = self.gesture_slot(rules, table, slot)?;
                 if let Some(held) = &hand {
                     let limit = book.limit(&hand);
                     if target.as_ref().is_some_and(|t| !t.matches(held)) {
@@ -309,8 +329,103 @@ impl Items {
                     let n = s.count.get();
                     hand = take(target, if right { n.div_ceil(2) } else { n });
                 }
-                self.workshop.cursor = hand;
+                *self.hand(table) = hand;
             }
+            Action::Spread { slots, right, fill } => {
+                if fill && (table || !rules.creative) {
+                    return None;
+                }
+                let mut hand = self.hand(table).take();
+                let stack = hand.as_ref()?;
+                let count = usize::from(stack.count.get());
+                let limit = book.limit(&hand);
+                if slots.is_empty() || slots.len() > 276 {
+                    return None;
+                }
+                // Check even the trailing addresses when supply runs out early.
+                for &addr in &slots {
+                    self.gesture_slot(rules, table, addr)?;
+                }
+                let mut valid = Vec::new();
+                for addr in slots {
+                    let slot = self.gesture_slot(rules, table, addr)?;
+                    if !valid.contains(&addr)
+                        && slot
+                            .as_ref()
+                            .is_none_or(|t| t.matches(stack) && t.count.get() < limit)
+                    {
+                        valid.push(addr);
+                        if !fill && valid.len() == count {
+                            break;
+                        }
+                    }
+                }
+                let each = count.checked_div(valid.len())? as u16;
+                for addr in valid {
+                    if fill {
+                        let mut copy = hand.clone()?;
+                        copy.count = limit.try_into().ok()?;
+                        *self.gesture_slot(rules, table, addr)? = Some(copy);
+                        continue;
+                    }
+                    transfer(
+                        &mut hand,
+                        self.gesture_slot(rules, table, addr)?,
+                        if right { 1 } else { each },
+                        limit,
+                        false,
+                    );
+                }
+                *self.hand(table) = hand;
+            }
+            Action::Gather => {
+                let mut hand = self.hand(table).take();
+                let limit = book.limit(&hand);
+                let bar_size = self.backpack.len().min(9);
+                let (bar, main) = self.backpack.split_at_mut(bar_size);
+                let w = &mut self.workshop;
+                let extra: &mut [Slot] = if table {
+                    &mut w.table.slots
+                } else {
+                    &mut w.grid
+                };
+                let chest: &mut [Slot] = if table { &mut [] } else { &mut w.chest };
+                for slot in main.iter_mut().chain(bar).chain(extra).chain(chest) {
+                    transfer(slot, &mut hand, limit, limit, false);
+                    if hand.as_ref()?.count.get() == limit {
+                        break;
+                    }
+                }
+                *self.hand(table) = hand;
+            }
+            Action::Hotbar { from, index } => {
+                (index < 9).then_some(())?;
+                let mut held = self.gesture_slot(rules, table, from)?.take();
+                std::mem::swap(&mut held, self.backpack.get_mut(index)?);
+                *self.gesture_slot(rules, table, from)? = held;
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    // Mutate only the candidate. Invalid addresses, a failed exchange or a
+    // partial craft output discard the entire candidate before publication.
+    fn apply(
+        &mut self,
+        action: Action,
+        feet: [i64; 3],
+        instance: Option<&StableId>,
+        rules: &Rules,
+    ) -> Option<()> {
+        let old = self.workshop.kiln.clone();
+        let book = &rules.catalog;
+        match action {
+            Action::Click { .. }
+            | Action::Spread { .. }
+            | Action::Gather
+            | Action::Hotbar { .. } => self.gesture(rules, action, false)?,
+            Action::CraftAll => return None,
             Action::Clone(addr) => {
                 rules.creative.then_some(())?;
                 let mut stack = self.slot(rules, addr)?.clone();
@@ -355,73 +470,6 @@ impl Items {
                         deposit(source, main, limit);
                     }
                 }
-            }
-            Action::Spread { slots, right, fill } => {
-                if fill && !rules.creative {
-                    return None;
-                }
-                let mut hand = self.workshop.cursor.take();
-                let stack = hand.as_ref()?;
-                let count = usize::from(stack.count.get());
-                let limit = book.limit(&hand);
-                if slots.is_empty() || slots.len() > 276 {
-                    return None;
-                }
-                let mut valid = Vec::new();
-                for addr in slots {
-                    let slot = self.slot(rules, addr)?;
-                    if !valid.contains(&addr)
-                        && slot
-                            .as_ref()
-                            .is_none_or(|t| t.matches(stack) && t.count.get() < limit)
-                    {
-                        valid.push(addr);
-                        if !fill && valid.len() == count {
-                            break;
-                        }
-                    }
-                }
-                let each = count.checked_div(valid.len())? as u16;
-                for addr in valid {
-                    if fill {
-                        let mut copy = hand.clone()?;
-                        copy.count = limit.try_into().ok()?;
-                        *self.slot(rules, addr)? = Some(copy);
-                        continue;
-                    }
-                    transfer(
-                        &mut hand,
-                        self.slot(rules, addr)?,
-                        if right { 1 } else { each },
-                        limit,
-                        false,
-                    );
-                }
-                self.workshop.cursor = hand;
-            }
-            Action::Gather => {
-                let mut hand = self.workshop.cursor.take();
-                let limit = book.limit(&hand);
-                let bar_size = self.backpack.len().min(9);
-                let (bar, main) = self.backpack.split_at_mut(bar_size);
-                for slot in main
-                    .iter_mut()
-                    .chain(bar)
-                    .chain(&mut self.workshop.grid)
-                    .chain(&mut self.workshop.chest)
-                {
-                    transfer(slot, &mut hand, limit, limit, false);
-                    if hand.as_ref()?.count.get() == limit {
-                        break;
-                    }
-                }
-                self.workshop.cursor = hand;
-            }
-            Action::Hotbar { from, index } => {
-                (index < 9).then_some(())?;
-                let mut held = self.slot(rules, from)?.take();
-                std::mem::swap(&mut held, self.backpack.get_mut(index)?);
-                *self.slot(rules, from)? = held;
             }
             Action::Offhand(from) => {
                 let mut source = self.slot(rules, from)?.take();
@@ -635,6 +683,9 @@ impl Play {
         }
         self.input.cancel();
         self.items = items;
+        // Restore order varies by host. Never spawn overflow before the
+        // actor position, world journal and dimension have been restored.
+        self.items.return_table(&self.rules);
         true
     }
     pub fn items(&self) -> String {
@@ -688,6 +739,10 @@ impl Play {
         let Ok(action) = serde_json::from_str(json) else {
             return false;
         };
+        if self.input.panel.is_some() {
+            // The personal inventory never gets to act on a workbench view.
+            return false;
+        }
         let mut next = self.items.clone();
         next.backpack
             .resize(next.backpack.len().max(self.rules.capacity), None);

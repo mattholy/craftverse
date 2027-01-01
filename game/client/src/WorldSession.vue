@@ -30,9 +30,9 @@ import WorldContent from './WorldContent.vue'
 import { library, activeContent, type Files, type Entry } from './ui/packs'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
-import { createUi, type Recipe, type Stack, type View } from './ui/host'
+import { createUi, type Recipe, type View } from './ui/host'
 import Inventory from './Inventory.vue'
-import BlockPanel, { type BlockPanelView } from './BlockPanel.vue'
+import BlockPanel, { type BlockPanelView, type TableOperation } from './BlockPanel.vue'
 import WorldActions from './WorldActions.vue'
 import { type PersonalItems, restore } from './checkpoint'
 import { digest } from './storage'
@@ -225,50 +225,33 @@ function readPanel(): BlockPanelView | null {
   return view
 }
 
-// A workbench selection is only a preview. The host rechecks the entire
-// transaction when the player takes the result, including output capacity.
+// Keep only the selection and failure feedback in the client. The live
+// backpack, cursor, nine slots and result all come from the same snapshot.
 const table = shallowRef<{
   recipes: Recipe[]
   chosen?: Recipe
-  preview?: { slots: (Stack | null)[]; output: Stack }
   rejected?: boolean
 }>()
 
 function chooseRecipe(chosen: Recipe) {
-  if (!host || !table.value) return
-  const data = chosen.available
-    ? host.command(host.epoch(), JSON.stringify({ table_preview: chosen.id }))
-    : ''
-  const preview = data.startsWith('{') ? JSON.parse(data) : undefined
-  table.value = {
-    recipes: table.value.recipes,
-    chosen,
-    preview,
-    rejected: chosen.available && !preview,
-  }
+  if (!table.value) return
+  if (chosen.available) operateTable({ recipe: chosen.id })
+  else table.value = { recipes: table.value.recipes, chosen }
 }
 
 function displayPanel(view: BlockPanelView) {
   const previous = blockPanel.value
   blockPanel.value = view
   if (creative || view.kind !== 'crafting' || !host) return
-  // A pickup or transfer can change the bag while the player is browsing.
-  if (previous && JSON.stringify(previous.backpack) === JSON.stringify(view.backpack)) return
+  if (previous && previous.revision === view.revision) return
   const data = host.command(host.epoch(), '"table_book"')
-  if (!data.startsWith('[')) {
-    table.value = undefined
-    return
-  }
-  const recipes: Recipe[] = JSON.parse(data)
-  const chosen = recipes.find((recipe) => recipe.id === table.value?.chosen?.id)
-  table.value = { recipes }
-  if (chosen) chooseRecipe(chosen)
+  table.value = data.startsWith('[') ? { recipes: JSON.parse(data) } : undefined
 }
 
-function takeResult() {
-  const current = table.value
-  if (!host || !current?.chosen || !current.preview) return
-  const result = host.command(host.epoch(), JSON.stringify({ table_craft: current.chosen.id }))
+function operateTable(action: TableOperation | { recipe: string }) {
+  const revision = blockPanel.value?.revision
+  if (!host || !table.value || revision === undefined) return
+  const result = host.command(host.epoch(), JSON.stringify({ table: { revision, action } }))
   if (result === 'ok') saves?.mark()
   const view = readPanel()
   if (!view) {
@@ -276,8 +259,7 @@ function takeResult() {
     return
   }
   displayPanel(view)
-  if (result !== 'ok' && table.value)
-    table.value = { ...table.value, preview: undefined, rejected: true }
+  if (result !== 'ok' && table.value) table.value = { recipes: table.value.recipes, rejected: true }
 }
 
 function useTarget() {
@@ -337,6 +319,7 @@ function closePanel() {
   if (!blockPanel.value) return
   cancelAnimationFrame(frame)
   host?.command(host.epoch(), '"cancel"')
+  if (table.value) saves?.mark()
   blockPanel.value = undefined
   table.value = undefined
 }
@@ -1239,10 +1222,9 @@ onBeforeUnmount(() => {
       :view="blockPanel"
       :recipes="table?.recipes"
       :chosen="table?.chosen"
-      :preview="table?.preview"
       :rejected="table?.rejected"
       @choose="chooseRecipe"
-      @craft="takeResult"
+      @operate="operateTable"
       :ui="ui"
       :icons="icons"
       :palette="items"

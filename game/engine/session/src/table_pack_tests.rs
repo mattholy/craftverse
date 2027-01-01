@@ -10,6 +10,31 @@ fn command(p: &mut Play, action: Value) -> String {
     p.command(p.epoch(), &action.to_string())
 }
 
+pub(super) fn panel(p: &mut Play) -> Value {
+    serde_json::from_str(&command(p, json!("block_panel"))).unwrap()
+}
+
+fn operate(p: &mut Play, action: Value) -> String {
+    let revision = panel(p)["revision"].as_u64().unwrap();
+    command(p, json!({"table":{"revision":revision,"action":action}}))
+}
+
+pub(super) fn click(p: &mut Play, group: &str, i: usize, right: bool) {
+    assert_eq!(
+        operate(p, json!({"click":{"slot":[group,i],"right":right}})),
+        "ok"
+    );
+}
+
+fn restore(p: &mut Play, q: &mut Play) {
+    for key in p.take_regions() {
+        assert!(q.restore_region(&key, &p.region(&key).unwrap()));
+    }
+    assert!(q.restore_player(&p.player()));
+    assert!(q.restore_items(&p.items()));
+    assert!(q.bind_world(SAVE));
+}
+
 fn slot(p: &Play, item: &str) -> usize {
     p.items
         .backpack
@@ -18,7 +43,7 @@ fn slot(p: &Play, item: &str) -> usize {
         .unwrap()
 }
 
-fn count(p: &Play, item: &str) -> u16 {
+pub(super) fn count(p: &Play, item: &str) -> u16 {
     p.items
         .backpack
         .iter()
@@ -112,12 +137,7 @@ fn produce(p: &mut Play, mut q: Play, recipe: &str, other: &str, output: &str) {
     assert_eq!(p.command(p.epoch(), &craft), "ok");
     assert_eq!(count(p, output), old + 1);
     // Reopening restores the paid output, not the grant or the consumed inputs.
-    for key in p.take_regions() {
-        assert!(q.restore_region(&key, &p.region(&key).unwrap()));
-    }
-    assert!(q.restore_player(&p.player()));
-    assert!(q.restore_items(&p.items()));
-    assert!(q.bind_world(SAVE));
+    restore(p, &mut q);
     assert_eq!(q.items.backpack, p.items.backpack);
     denied(&mut q);
     assert_eq!(q.command(q.epoch(), USE), "ok");
@@ -147,7 +167,7 @@ fn addon_reuses_one_shape_at_two_different_tables() {
             {"stack":{"item":"craftverse:item:stone","count":1}},
             {"stack":{"item":"craftverse:item:dirt","count":1}},
             {"stack":{"item":"craftverse:item:oak_planks","count":4}},
-            {"stack":{"item":"craftverse:item:sand","count":1}}
+            {"stack":{"item":"craftverse:item:sand","count":2}}
         ]}],
         "harvest":[{"block":"bay:block:brick","ticks":2,"table":"bay:loot_table:brick"}]
     });
@@ -197,16 +217,20 @@ fn addon_reuses_one_shape_at_two_different_tables() {
     })
     .to_string();
     let open = || Play::open(4, false, &selection).unwrap();
-    for (base, item, allowed, forbidden, output) in [
+    let polish = "bay:recipe:polish";
+    let bench = "craftverse:recipe:crafting_table";
+    for (base, spare, item, allowed, forbidden, output) in [
         (
-            "bay:recipe:polish",
+            polish,
+            bench,
             "bay:item:brick",
             brick,
             glass,
             "bay:item:brick",
         ),
         (
-            "craftverse:recipe:crafting_table",
+            bench,
+            polish,
             "craftverse:item:crafting_table",
             glass,
             brick,
@@ -228,13 +252,53 @@ fn addon_reuses_one_shape_at_two_different_tables() {
         assert!(view["output"].is_null());
         assert_eq!(command(&mut p, json!("craft")), "rejected");
         assert_eq!(command(&mut p, json!("cleargrid")), "ok");
+        // The same manually occupied ninth cell gives a different result on
+        // each bench. Neither the book nor the old shortcut may cross scopes.
+        assert_eq!(p.command(p.epoch(), USE), "ok");
+        let i = slot(&p, sand);
+        click(&mut p, "backpack", i, false);
+        click(&mut p, "grid", 8, false);
+        let filled = panel(&mut p);
+        assert_eq!(filled["output"]["item"], output);
+        assert_eq!(count(&p, sand), 0);
+        let book: Value = serde_json::from_str(&p.command(p.epoch(), BOOK)).unwrap();
+        assert!(
+            book.as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["id"] == allowed && r["available"] == true)
+        );
+        assert_eq!(operate(&mut p, json!({"recipe":forbidden})), "rejected");
+        // The unused drops still suffice to make another table or brick.
+        assert_eq!(command(&mut p, json!({"table_craft":spare})), "rejected");
+        assert_eq!(panel(&mut p), filled);
+        assert_eq!(operate(&mut p, json!({"quick":["grid",8]})), "ok");
+        assert!(panel(&mut p)["output"].is_null());
+        assert_eq!(count(&p, sand), 2);
+        assert_eq!(operate(&mut p, json!({"recipe":allowed})), "ok");
+        assert_eq!(panel(&mut p)["output"]["item"], output);
+        assert_eq!(count(&p, sand), 1);
+        // Top up the book's single portion, take one item to the cursor and
+        // close with one unspent ingredient still on the bench.
+        let remaining = slot(&p, sand);
+        click(&mut p, "backpack", remaining, false);
+        click(&mut p, "grid", 0, false);
+        assert_eq!(count(&p, sand), 0);
+        assert_eq!(operate(&mut p, json!("craft")), "ok");
+        let paid = panel(&mut p);
+        assert_eq!(paid["cursor"], json!({"item":output,"count":1}));
+        assert_eq!(paid["slots"][0], json!({"item":sand,"count":1}));
+        assert_eq!(paid["output"]["item"], output);
+        assert_eq!(command(&mut p, json!("cancel")), "ok");
+        assert_eq!(count(&p, sand), 1);
+        assert_eq!(count(&p, output), 1);
         produce(&mut p, open(), allowed, forbidden, output);
         assert_eq!(count(&p, sand), 0);
+        assert_eq!(count(&p, output), 2);
     }
 }
 
-#[test]
-fn standalone_ninth_ingredient_is_the_personal_recipe_remainder() {
+fn standalone_pair() -> (Play, Play) {
     let mut selection = ecology::tests::selection();
     selection["roots"] = json!({"shoal":"*"});
     selection["packages"].as_array_mut().unwrap().truncate(1);
@@ -266,6 +330,12 @@ fn standalone_ninth_ingredient_is_the_personal_recipe_remainder() {
         "shoal:recipe:pack",
         "shoal:item:salt_brick",
     );
+    (p, open())
+}
+
+#[test]
+fn standalone_ninth_ingredient_is_the_personal_recipe_remainder() {
+    let (mut p, restored) = standalone_pair();
     assert_eq!(count(&p, "shoal:item:salt"), 0);
     assert_eq!(count(&p, "shoal:item:wrap"), 2);
     // Chisel, carrots and wrappers occupy three of the four slots even after
@@ -283,7 +353,7 @@ fn standalone_ninth_ingredient_is_the_personal_recipe_remainder() {
     assert_eq!(command(&mut p, json!({"drop":["backpack",chisel]})), "ok");
     produce(
         &mut p,
-        open(),
+        restored,
         recipe,
         "shoal:recipe:unknown",
         "shoal:item:carrots_seeds",
@@ -291,4 +361,68 @@ fn standalone_ninth_ingredient_is_the_personal_recipe_remainder() {
     assert_eq!(count(&p, "shoal:item:carrots"), 1);
     assert_eq!(count(&p, "shoal:item:wrap"), 1);
     assert_eq!(count(&p, "shoal:item:salt"), 1);
+}
+
+#[test]
+fn standalone_manual_grid_survives_a_checkpoint_and_reserves_remainders() {
+    let (mut p, mut restored) = standalone_pair();
+    let carrots = "shoal:item:carrots";
+    let wrap = "shoal:item:wrap";
+    let seeds = "shoal:item:carrots_seeds";
+    let salt = "shoal:item:salt";
+    assert_eq!(p.command(p.epoch(), USE), "ok");
+    let food = slot(&p, carrots);
+    click(&mut p, "backpack", food, false);
+    let slots = (0..8).map(|i| json!(["grid", i])).collect::<Vec<_>>();
+    assert_eq!(
+        operate(&mut p, json!({"spread":{"slots":slots,"right":true}})),
+        "ok"
+    );
+    click(&mut p, "backpack", food, false);
+    let packaging = slot(&p, wrap);
+    click(&mut p, "backpack", packaging, false);
+    click(&mut p, "grid", 8, true);
+    let filled = panel(&mut p);
+    assert_eq!(filled["cursor"], json!({"item":wrap,"count":1}));
+    assert_eq!(filled["slots"][8], filled["cursor"]);
+    assert_eq!(filled["output"]["item"], seeds);
+    assert_eq!(count(&p, wrap), 0);
+    assert_eq!(count(&p, carrots), 1);
+
+    // Save with both the cursor and the ninth cell occupied. Reopening returns
+    // both, without mutating the still-open session or paying out its preview.
+    restore(&mut p, &mut restored);
+    assert_eq!(panel(&mut p), filled);
+    assert!(panel(&mut restored).is_null());
+    for _ in 0..2 {
+        assert_eq!(restored.command(restored.epoch(), USE), "ok");
+        let empty = panel(&mut restored);
+        assert!(empty["cursor"].is_null());
+        assert_eq!(empty["slots"], json!(vec![Value::Null; 9]));
+        assert_eq!(command(&mut restored, json!("cancel")), "ok");
+        assert_eq!(count(&restored, carrots), 9);
+        assert_eq!(count(&restored, wrap), 2);
+        assert_eq!(count(&restored, seeds), 0);
+        assert_eq!(count(&restored, salt), 0);
+    }
+
+    // The wrapper in hand cannot be overwritten by the result. With the
+    // wrapper put away there is room for salt, but not both salt and seeds.
+    assert_eq!(operate(&mut p, json!("craft")), "rejected");
+    assert_eq!(panel(&mut p), filled);
+    click(&mut p, "backpack", packaging, false);
+    let ready = panel(&mut p);
+    assert_eq!(operate(&mut p, json!("craft_all")), "rejected");
+    assert_eq!(panel(&mut p), ready);
+    assert_eq!(operate(&mut p, json!("craft")), "ok");
+    let crafted = panel(&mut p);
+    assert_eq!(crafted["cursor"], json!({"item":seeds,"count":1}));
+    assert!(crafted["output"].is_null());
+    assert_eq!(crafted["slots"], json!(vec![Value::Null; 9]));
+    assert_eq!(count(&p, carrots), 1);
+    assert_eq!(count(&p, wrap), 1);
+    assert_eq!(count(&p, salt), 1);
+    assert_eq!(count(&p, seeds), 0);
+    assert_eq!(operate(&mut p, json!("craft")), "rejected");
+    assert_eq!(panel(&mut p), crafted);
 }

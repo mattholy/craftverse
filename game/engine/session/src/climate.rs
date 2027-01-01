@@ -145,7 +145,7 @@ impl Play {
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
         let day = self.game.climate.as_ref().unwrap().day;
         t.dawn = t.dawn.saturating_add(day - t.dawn % day);
-        self.input.cancel();
+        self.cancel_input();
         self.sim.dirty = true;
         true
     }

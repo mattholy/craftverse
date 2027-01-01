@@ -20,6 +20,15 @@ pub(super) struct WorldDrop {
 }
 
 impl WorldDrop {
+    fn new(at: Block, stack: Stack) -> Self {
+        Self {
+            at: at.0,
+            stack,
+            height: INSET,
+            velocity: 0,
+            age: 0,
+        }
+    }
     fn body(&self) -> Aabb {
         Aabb::new(Block(self.at), [INSET, self.height, INSET], [WIDTH; 3]).unwrap()
     }
@@ -42,6 +51,37 @@ impl WorldDrop {
                 play.materials.entries[v.id.index() as usize].render()
             });
         (min, material)
+    }
+}
+
+impl climate::Simulation {
+    // Reuse the world's pickup delay, lifetime and per-dimension limit.
+    // Once full, leave every unaccepted stack with its current owner.
+    pub(super) fn return_drops<'a>(
+        &mut self,
+        id: &StableId,
+        at: Block,
+        slots: impl Iterator<Item = &'a mut Option<Stack>>,
+        climate: bool,
+    ) -> bool {
+        let drops = self.drops.entry(id.clone()).or_default();
+        let before = drops.len();
+        for slot in slots {
+            if drops.len() >= LIMIT {
+                break;
+            }
+            if let Some(stack) = slot.take() {
+                drops.push(WorldDrop::new(at, stack));
+            }
+        }
+        if drops.len() == before {
+            return false;
+        }
+        if climate {
+            self.cycles.entry(id.clone()).or_default();
+        }
+        self.dirty = true;
+        true
     }
 }
 
@@ -76,13 +116,7 @@ impl Play {
             self.sim.cycles.entry(self.instance.clone()).or_default();
         }
         let drops = self.sim.drops.entry(self.instance.clone()).or_default();
-        drops.extend(stacks.into_iter().map(|stack| WorldDrop {
-            at: at.0,
-            stack,
-            height: INSET,
-            velocity: 0,
-            age: 0,
-        }));
+        drops.extend(stacks.into_iter().map(|stack| WorldDrop::new(at, stack)));
         self.sim.dirty = true;
         "ok"
     }

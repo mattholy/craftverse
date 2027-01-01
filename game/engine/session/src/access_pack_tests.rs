@@ -70,7 +70,8 @@ fn replay(
     assert!(q.restore_player(&p.player()));
     assert!(q.restore_items(&p.items()));
     assert!(q.bind_world(SAVE));
-    assert_eq!(use_block(&mut q), view);
+    let restored = use_block(&mut q);
+    assert_eq!(restored, view);
     q.set_permissions(Permissions {
         use_items: false,
         ..Permissions::LOCAL
@@ -79,7 +80,15 @@ fn replay(
     assert_eq!(q.command(q.epoch(), USE), "rejected");
     assert_eq!(q.command(q.epoch(), PANEL), "null");
     q.set_permissions(Permissions::LOCAL);
-    assert_eq!(use_block(&mut q), view);
+    let reopened = use_block(&mut q);
+    let mut expected = restored;
+    if binding["kind"] == "crafting" {
+        // The same stacks do not make a prior session's click valid again.
+        let revision = reopened["revision"].as_u64().unwrap();
+        assert!(revision > expected["revision"].as_u64().unwrap());
+        expected["revision"] = json!(revision);
+    }
+    assert_eq!(reopened, expected);
 }
 
 #[test]

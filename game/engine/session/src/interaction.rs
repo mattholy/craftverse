@@ -20,7 +20,7 @@ impl Permissions {
 }
 impl Play {
     pub fn set_permissions(&mut self, permissions: Permissions) {
-        self.input.cancel();
+        self.cancel_input();
         self.permissions = permissions;
     }
 }
@@ -128,7 +128,7 @@ impl Play {
         place: bool,
         item: &str,
     ) -> Option<String> {
-        self.input.panel = None;
+        self.close_panel();
         self.input.pending = None;
         self.input.serial = self.input.serial.checked_add(1)?;
         let index = if self.creative && !place && item.is_empty() {

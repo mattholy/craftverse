@@ -378,7 +378,7 @@ impl Play {
         .to_vec()
     }
     pub fn close(&mut self) -> Vec<u32> {
-        self.input.cancel();
+        self.cancel_input();
         self.epoch = 0;
         self.clear_window()
     }

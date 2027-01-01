@@ -77,9 +77,9 @@ impl Play {
         else {
             return false;
         };
-        m.input.cancel();
         m.history.clear();
         m.permissions = Permissions::remote(build);
+        self.member(key, |p, _| p.cancel_input());
         true
     }
 
@@ -114,12 +114,12 @@ impl Play {
         }
         let rights = Permissions::remote(build);
         if let Some(m) = self.party.get_mut(key) {
-            m.input.cancel();
             m.baseline = Baseline::default();
             m.history.clear();
             m.drive = Drive::default();
             m.session = session.into();
             m.permissions = rights;
+            self.member(key, |p, _| p.cancel_input());
             return true;
         }
         if self.party.len() >= 64 {
@@ -214,7 +214,7 @@ impl Play {
             m.drive = Drive::default();
             m.history.clear();
             m.baseline = Baseline::default();
-            m.input.cancel()
+            self.member(key, |p, _| p.cancel_input());
         }
     }
     pub fn party_records(&mut self) -> String {
@@ -1120,3 +1120,6 @@ fn remote_game_orders_cannot_drive_a_local_workbench() {
     assert_eq!(order(&mut p, 2, action), "rejected");
     assert_eq!(p.member(key, |actor, _| actor.items()).unwrap(), snapshot);
 }
+
+#[cfg(test)]
+mod table_tests;

@@ -1,7 +1,7 @@
 //! Recipe selection, placement and settlement share a host-selected grid and station.
 mod placement;
 use crate::{
-    inventory::{Slot, Stack, deposit, take},
+    inventory::{Slot, Stack, take},
     registry::StableId,
     workshop::{UseKind, Workshop},
 };
@@ -358,30 +358,117 @@ impl<'a, const N: usize> Crafting<'a, N> {
     pub fn preview(&self, grid: &[Slot; N]) -> Option<&'a Stack> {
         Some(&self.find(grid)?.0.output)
     }
-    /// Recheck the live grid and reserve space for every product before
-    /// consuming any input, including when only the remainder would overflow.
     pub fn craft(&self, grid: &mut [Slot; N], bag: &mut [Slot]) -> bool {
+        self.settle(grid, bag, None, false)
+    }
+
+    pub fn craft_to_cursor(
+        &self,
+        grid: &mut [Slot; N],
+        bag: &mut [Slot],
+        cursor: &mut Slot,
+    ) -> bool {
+        self.settle(grid, bag, Some(cursor), false)
+    }
+
+    pub fn craft_all(&self, grid: &mut [Slot; N], bag: &mut [Slot]) -> bool {
+        self.settle(grid, bag, None, true)
+    }
+
+    // Recheck live inputs. Output and remainder are reserved together before
+    // publishing any changes. Only a whole output may be added to the cursor.
+    fn settle(
+        &self,
+        grid: &mut [Slot; N],
+        bag: &mut [Slot],
+        mut cursor: Option<&mut Slot>,
+        all: bool,
+    ) -> bool {
         let Some((recipe, costs)) = self.find(grid) else {
             return false;
         };
-        if !bag.iter().flatten().all(|s| self.book.valid(s)) {
+        if !bag
+            .iter()
+            .chain(cursor.as_deref())
+            .flatten()
+            .all(|s| self.book.valid(s))
+        {
             return false;
         }
-        let mut next = bag.to_vec();
-        for product in std::iter::once(&recipe.output).chain(&recipe.remainder) {
-            let mut result = Some(product.clone());
-            let limit = self.book.limit(&result);
-            deposit(&mut result, &mut next, limit);
-            if result.is_some() {
-                return false;
+        let reserve = |copies: u16| {
+            let mut next = bag.to_vec();
+            let mut hand = cursor.as_deref().cloned().flatten();
+            for (i, product) in std::iter::once(&recipe.output)
+                .chain(&recipe.remainder)
+                .enumerate()
+            {
+                let slots = if i == 0 && cursor.is_some() {
+                    std::slice::from_mut(&mut hand)
+                } else {
+                    &mut next[..]
+                };
+                let limit = self.book.limit(&Some(product.clone()));
+                let mut count = u32::from(product.count.get()) * u32::from(copies);
+                for vacant in [false, true] {
+                    for dest in slots.iter_mut().filter(|slot| slot.is_none() == vacant) {
+                        if dest.as_ref().is_some_and(|s| !s.matches(product)) {
+                            continue;
+                        }
+                        let current = dest.as_ref().map_or(0, |s| s.count.get());
+                        let amount = count.min(u32::from(limit - current));
+                        if amount > 0 {
+                            let stack = dest.get_or_insert_with(|| product.clone());
+                            stack.count = (current + amount as u16).try_into().ok()?;
+                            count -= amount;
+                        }
+                        if count == 0 {
+                            break;
+                        }
+                    }
+                    if count == 0 {
+                        break;
+                    }
+                }
+                if count != 0 {
+                    return None;
+                }
+            }
+            Some((next, hand))
+        };
+        // A mod may have stacks up to u16::MAX. Bound bulk crafting to a
+        // logarithmic number of reservations, not a loop per crafted item.
+        let mut high = if all {
+            grid.iter()
+                .zip(costs)
+                .filter_map(|(slot, n)| slot.as_ref()?.count.get().checked_div(n))
+                .min()
+                .unwrap_or(0)
+        } else {
+            1
+        };
+        let mut count = 0;
+        let mut plan = None;
+        while count < high {
+            let n = count + (high - count).div_ceil(2);
+            if let Some(next) = reserve(n) {
+                count = n;
+                plan = Some(next);
+            } else {
+                high = n - 1;
             }
         }
+        let Some((next, hand)) = plan else {
+            return false;
+        };
         for (slot, n) in grid.iter_mut().zip(costs) {
             if n > 0 {
-                take(slot, n);
+                take(slot, n * count);
             }
         }
         bag.clone_from_slice(&next);
+        if let Some(dest) = cursor.take() {
+            *dest = hand;
+        }
         true
     }
 }

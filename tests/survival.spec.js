@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { checkBlockPanels } from './block-panels.js'
+import { checkBlockPanels, simulatePanelPad } from './block-panels.js'
 import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: {
@@ -101,38 +101,96 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
 })
 
-async function craftChest(page, panel) {
+async function craftChest(page, panel, pad) {
+  const grid = panel.locator('[data-panel-group="workspace"]')
+  const cells = grid.locator('.slot')
+  const first = panel.locator('[data-panel-group="bar"] .slot').first()
+  const occupied = panel
+    .locator('[data-panel-group="bag"], [data-panel-group="bar"]')
+    .locator('.slot:not([title="空格"])')
+  const cursor = panel.locator('.table-cursor')
+  const take = panel.locator('.output button')
+  const shift = { modifiers: ['Shift'] }
+
+  // Leave one log on the cursor and one in the ninth cell. Both must come back once.
+  await expect(first).toHaveAttribute('title', '云杉原木 × 2')
+  await first.click()
+  await cells.nth(8).click({ button: 'right' })
+  await expect(occupied).toHaveCount(0)
+  await expect(cursor).toHaveAttribute('title', '云杉原木 × 1')
+  await expect(cells.nth(8)).toHaveAttribute('title', '云杉原木 × 1')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await page.keyboard.press('r')
+  await expect(grid.getByTitle('空格')).toHaveCount(9)
+  await expect(cursor).toHaveCount(0)
+  await expect(take).toBeDisabled()
+  await expect(occupied).toHaveCount(1)
+  await expect(first).toHaveAttribute('title', '云杉原木 × 2')
+
+  // The same focus targets work with a standard controller, including
+  // half-stack pickup, directional navigation and quick transfer.
+  await first.focus()
+  await pad(2)
+  await expect(cursor).toHaveAttribute('title', '云杉原木 × 1')
+  await cells.nth(7).focus()
+  await pad(15)
+  await expect(cells.nth(8)).toBeFocused()
+  await pad(0)
+  await expect(cursor).toHaveCount(0)
+  await expect(cells.nth(8)).toHaveAttribute('title', '云杉原木 × 1')
+  await pad(3)
+  await expect(grid.getByTitle('空格')).toHaveCount(9)
+  await expect(first).toHaveAttribute('title', '云杉原木 × 2')
+
+  // The book places one real input. Stack the other log by hand and take both batches.
   await panel.locator('.recipe-toggle').click()
   const search = panel.locator('.recipe-book input[type=search]')
   const results = panel.locator('.recipe-book .results')
-  const bar = panel.locator('[data-panel-group="bar"]')
-  const take = panel.locator('.output button')
   await search.fill('云杉木板')
   await results.getByRole('button', { name: '云杉木板', exact: true }).click()
   await expect(take).toHaveAccessibleName('合成 云杉木板 × 4')
-  await expect(bar.getByTitle('云杉原木 × 2')).toHaveCount(1)
-  await take.click()
-  await expect(bar.getByTitle('云杉原木 × 1')).toHaveCount(1)
-  await expect(bar.getByTitle('云杉木板 × 4')).toHaveCount(1)
-  await take.click()
-  await expect(bar.getByTitle('云杉木板 × 8')).toHaveCount(1)
-  await expect(bar.getByTitle(/原木/)).toHaveCount(0)
+  await expect(first).toHaveAttribute('title', '云杉原木 × 1')
+  await first.click()
+  await grid.getByTitle('云杉原木 × 1').click()
+  await expect(grid.getByTitle('云杉原木 × 2')).toHaveCount(1)
+  await expect(occupied).toHaveCount(0)
+  await take.click(shift)
+  await expect(cursor).toHaveCount(0)
+  await expect(occupied).toHaveCount(1)
+  await expect(first).toHaveAttribute('title', '云杉木板 × 8')
   await expect(take).toBeDisabled()
 
+  // Trace the rim, remove one corner and let the recipe book reuse the other seven.
+  await first.click()
+  await cells.first().hover()
+  await page.mouse.down({ button: 'right' })
+  for (const i of [1, 2, 5, 8, 7, 6, 3]) await cells.nth(i).hover()
+  await page.mouse.up({ button: 'right' })
+  await expect(cursor).toHaveCount(0)
+  await expect(grid.getByTitle('云杉木板 × 1')).toHaveCount(8)
+  await expect(cells.nth(4)).toHaveAttribute('title', '空格')
+  await expect(take).toHaveAccessibleName('合成 箱子 × 1')
+  await cells.nth(8).click(shift)
+  await expect(take).toBeDisabled()
+  await expect(grid.getByTitle('云杉木板 × 1')).toHaveCount(7)
+  await expect(occupied).toHaveAttribute('title', '云杉木板 × 1')
   await search.fill('箱子')
   await results.getByRole('button', { name: '箱子', exact: true }).click()
-  const grid = panel.locator('[data-panel-group="workspace"]')
   await expect(grid.getByTitle('云杉木板 × 1')).toHaveCount(8)
-  await expect(grid.locator('.slot').nth(4)).toHaveAttribute('title', '空格')
-  await expect(bar.getByTitle('云杉木板 × 8')).toHaveCount(1)
+  await expect(grid.locator('.slot.ghost')).toHaveCount(0)
+  await expect(cells.nth(4)).toHaveAttribute('title', '空格')
+  await expect(occupied).toHaveCount(0)
   await expect(take).toHaveAccessibleName('合成 箱子 × 1')
   await take.click()
-  await expect(bar.getByTitle('箱子 × 1')).toHaveCount(1)
-  await expect(bar.getByTitle(/木板/)).toHaveCount(0)
+  await expect(cursor).toHaveAttribute('title', '箱子 × 1')
+  await expect(occupied).toHaveCount(0)
+  await first.click()
+  await expect(cursor).toHaveCount(0)
   await results.getByRole('button', { name: /箱子.*不足/ }).click()
   await expect(take).toBeDisabled()
   await expect(grid.locator('.slot.ghost')).toHaveCount(8)
-  await expect(bar.getByTitle('箱子 × 1')).toHaveCount(1)
+  await expect(occupied).toHaveAttribute('title', '箱子 × 1')
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 }
@@ -146,6 +204,7 @@ test.describe('survival wood', () => {
   ]) {
     test(`from spawn to a placed workbench, seed ${seed}`, async ({ page }) => {
       const makeChest = seed === '785'
+      const pad = makeChest && (await simulatePanelPad(page))
       test.setTimeout(makeChest ? 320000 : 210000)
       await simulateLock(page)
       await page.setViewportSize({ width: 1280, height: 800 })
@@ -223,7 +282,7 @@ test.describe('survival wood', () => {
         await look(page, 632)
         await expect(canvas).toHaveAttribute('data-target', target)
         await page.mouse.click(640, 400, { button: 'right' })
-        await craftChest(page, panel)
+        await craftChest(page, panel, pad)
         await page.keyboard.press('e')
         await expect(bag.first()).toHaveAccessibleName(/箱子 × 1/)
         await bag.first().click()

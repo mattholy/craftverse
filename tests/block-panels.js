@@ -1,8 +1,7 @@
 import { expect } from '@playwright/test'
 import { simulateLock, start } from './play-helpers.js'
 
-export async function checkBlockPanels(page, localPack) {
-  await simulateLock(page)
+export async function simulatePanelPad(page) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', {
       value: () => [
@@ -17,7 +16,7 @@ export async function checkBlockPanels(page, localPack) {
       ],
     })
   })
-  const pad = (key) =>
+  return (key) =>
     page.evaluate(async (key) => {
       const frame = () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve))
       await frame()
@@ -27,6 +26,11 @@ export async function checkBlockPanels(page, localPack) {
       globalThis.panelPad = -1
       await frame()
     }, key)
+}
+
+export async function checkBlockPanels(page, localPack) {
+  await simulateLock(page)
+  const pad = await simulatePanelPad(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const canvas = await start(page)
   await page.keyboard.press('e')

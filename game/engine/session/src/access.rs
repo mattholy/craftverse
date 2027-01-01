@@ -19,6 +19,8 @@ pub(super) enum Request {
 pub(super) enum TableAction {
     #[serde(rename = "table_book")]
     Book,
+    #[serde(rename = "table")]
+    Operate(items::TableRequest),
     #[serde(rename = "table_preview")]
     Preview(StableId),
     #[serde(rename = "table_craft")]
@@ -28,17 +30,21 @@ pub(super) enum TableAction {
 // The host watches only open targets. All viewers of one block lose access
 // when it is replaced, even if a new block of the same type occupies the cell.
 #[derive(Default)]
-pub(super) struct Targets(BTreeMap<(StableId, Block), Arc<()>>);
+pub(super) struct Targets {
+    markers: BTreeMap<(StableId, Block), Arc<()>>,
+    revision: u32,
+}
 
 impl Targets {
     fn watch(&mut self, dimension: &StableId, block: Block) -> Weak<()> {
-        self.0.retain(|_, marker| Arc::weak_count(marker) != 0);
-        Arc::downgrade(self.0.entry((dimension.clone(), block)).or_default())
+        self.markers
+            .retain(|_, marker| Arc::weak_count(marker) != 0);
+        Arc::downgrade(self.markers.entry((dimension.clone(), block)).or_default())
     }
 
     pub(super) fn changed(&mut self, dimension: &StableId, commit: &Commit) {
-        if !self.0.is_empty() {
-            self.0.retain(|(dim, at), marker| {
+        if !self.markers.is_empty() {
+            self.markers.retain(|(dim, at), marker| {
                 Arc::weak_count(marker) != 0
                     && (dim != dimension || !commit.changes.contains_key(at))
             });
@@ -54,6 +60,9 @@ pub(super) struct Grant {
     yaw: f32,
     pitch: f32,
     marker: Weak<()>,
+    // Issued only to a reader of this live grant. World pickups and gifts
+    // can replace its backpack without going through a panel action.
+    issued: Option<(u32, Vec<Slot>)>,
 }
 
 pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
@@ -99,7 +108,7 @@ impl Play {
     }
 
     pub(super) fn use_block(&mut self, request: Request) -> &'static str {
-        self.input.panel = None;
+        self.close_panel();
         let Request::Use {
             yaw,
             pitch,
@@ -139,7 +148,7 @@ impl Play {
             return "pass";
         }
         if self.rules.catalog.block_use(id).is_some() {
-            if self.input.world.is_none() {
+            if self.input.world.is_none() || !self.items.workshop.table.empty() {
                 return "rejected";
             }
             let id = id.clone();
@@ -150,6 +159,7 @@ impl Play {
                 id,
                 yaw,
                 pitch,
+                issued: None,
                 marker: self.targets.watch(&self.instance, hit.block),
             });
         } else if self.press(yaw, pitch).is_some() {
@@ -177,23 +187,42 @@ impl Play {
         Some(grant)
     }
 
-    // A preview is a disposable plan, not an inventory. Never accept a block,
-    // a grid or a precomputed output from a caller. Replan against live stock
-    // on every click and publish only the backpack after a complete craft.
+    pub(super) fn maintain_table(&mut self) -> bool {
+        if self.input.panel.is_some() {
+            if self.authorized().is_some() {
+                return false;
+            }
+            self.input.panel = None;
+        }
+        !self.items.workshop.table.empty() && self.return_table()
+    }
+
     pub(super) fn table_action(&mut self, action: TableAction) -> Option<String> {
         let Some(grant) = self.authorized() else {
-            self.input.panel = None;
+            self.close_panel();
             return None;
         };
         let table = self.rules.catalog.workbench(&grant.id)?;
+        let personal = &self.items.workshop.table;
+        if let TableAction::Operate(request) = action {
+            let (revision, stock) = grant.issued.as_ref()?;
+            if *revision != request.revision || stock != &self.items.backpack || self.creative {
+                return None;
+            }
+            let next = self.items.at_table(&self.rules, &table, request)?;
+            self.input.panel.as_mut()?.issued = None;
+            self.items = next;
+            return Some("ok".into());
+        }
         let mut bag = self.items.backpack.clone();
         bag.resize(self.rules.capacity, None);
-        let mut grid = Default::default();
+        let mut grid = personal.slots.clone();
         let id = match &action {
             TableAction::Book => {
                 return serde_json::to_string(&table.recipe_book(&grid, &bag)).ok();
             }
-            TableAction::Preview(id) | TableAction::Craft(id) => id,
+            TableAction::Preview(id) | TableAction::Craft(id) if personal.empty() => id,
+            _ => return None,
         };
         table.place_recipe(id, &mut grid, &mut bag)?;
         if matches!(action, TableAction::Preview(_)) {
@@ -203,12 +232,15 @@ impl Play {
         if !table.craft(&mut grid, &mut bag) || grid.iter().any(Option::is_some) {
             return None;
         }
+        self.input.panel.as_mut()?.issued = None;
         self.items.backpack = bag;
         Some("ok".into())
     }
 
-    fn snapshot(&self) -> Option<String> {
-        let grant = self.authorized()?;
+    fn snapshot(&mut self) -> Option<String> {
+        self.authorized()?;
+        let grant = self.input.panel.as_mut()?;
+        let personal = &self.items.workshop.table;
         let book = &self.rules.catalog;
         let port = self.sim.cycles.get(&self.instance).and_then(|c| {
             c.ports
@@ -218,7 +250,18 @@ impl Play {
         let empty = |n| vec![None::<craftverse_engine::inventory::Stack>; n];
         let (kind, slots, output, progress): (_, Vec<Slot>, Slot, _) =
             match &book.block_use(&grant.id)?.kind {
-                UseKind::Crafting => ("crafting", empty(9), None, 0),
+                UseKind::Crafting => {
+                    if grant
+                        .issued
+                        .as_ref()
+                        .is_none_or(|(_, stock)| *stock != self.items.backpack)
+                    {
+                        self.targets.revision = self.targets.revision.checked_add(1)?;
+                        grant.issued = Some((self.targets.revision, self.items.backpack.clone()));
+                    }
+                    let output = book.workbench(&grant.id)?.preview(&personal.slots).cloned();
+                    ("crafting", personal.slots.to_vec(), output, 0)
+                }
                 UseKind::Storage { slots } => {
                     let cargo = port.map_or_else(|| empty(*slots), |p| p.cargo.clone());
                     if cargo.len() != *slots {
@@ -241,7 +284,9 @@ impl Play {
         Some(
             serde_json::json!({
                 "block":grant.id, "kind":kind, "slots":slots, "output":output,
-                "progress":progress, "backpack":backpack
+                "progress":progress, "backpack":backpack,
+                "revision":grant.issued.as_ref().map(|(n,_)|n),
+                "cursor":personal.cursor,"cursorLimit":book.limit(&personal.cursor)
             })
             .to_string(),
         )
@@ -249,7 +294,7 @@ impl Play {
 
     pub(super) fn block_panel(&mut self) -> String {
         self.snapshot().unwrap_or_else(|| {
-            self.input.panel = None;
+            self.close_panel();
             "null".into()
         })
     }
@@ -350,5 +395,163 @@ mod tests {
         assert!(view(&mut p).is_null());
         assert_eq!(use_slot(&mut p, 0), "ok");
         assert_eq!(view(&mut p)["kind"], "crafting");
+    }
+
+    fn operation(p: &mut Play, revision: &Value, action: Value) -> String {
+        let cmd = json!({"table":{"revision":revision,"action":action}});
+        p.command(p.epoch(), &cmd.to_string())
+    }
+
+    fn stack(name: &str, count: u16) -> Slot {
+        serde_json::from_value(json!({"item":format!("craftverse:item:{name}"),"count":count}))
+            .unwrap()
+    }
+
+    #[test]
+    fn stale_or_out_of_scope_gestures_never_touch_live_inventory() {
+        let mut p = setup();
+        p.items.backpack[0] = stack("spruce_planks", 5);
+        assert_eq!(use_slot(&mut p, 0), "ok");
+        let take = json!({"click":{"slot":["backpack",0],"right":true}});
+        let first = view(&mut p);
+        // An asynchronous pickup after the screen was rendered.
+        p.items.backpack[1] = stack("spruce_planks", 1);
+        assert_eq!(
+            operation(&mut p, &first["revision"], take.clone()),
+            "rejected"
+        );
+        let current = view(&mut p);
+        assert_ne!(current["revision"], first["revision"]);
+        assert_eq!(operation(&mut p, &current["revision"], take.clone()), "ok");
+        assert_eq!(operation(&mut p, &current["revision"], take), "rejected");
+        let held = view(&mut p);
+        assert_eq!(held["cursor"]["count"], 3);
+        assert_eq!(held["backpack"][0]["count"], 2);
+        let before = p.items();
+        for bad in [
+            json!({"click":{"slot":["grid",9],"right":false}}),
+            json!({"hotbar":{"from":["grid",1],"index":9}}),
+            json!({"quick":["chest",0]}),
+            json!({"spread":{"slots":[["grid",1],["grid",2],["grid",3],["kiln",0]],"right":true}}),
+            json!({"spread":{"slots":[["grid",1]],"right":true,"fill":true}}),
+            json!({"click":{"slot":["grid",0],"right":true,"count":64}}),
+            json!({"palette":"craftverse:item:stone"}),
+            json!("craft_all"),
+        ] {
+            assert_eq!(operation(&mut p, &held["revision"], bad), "rejected");
+            assert_eq!(p.items(), before);
+        }
+        let drag = json!({"spread":{"slots":[["grid",2],["grid",2],["grid",5]],"right":false}});
+        assert_eq!(operation(&mut p, &held["revision"], drag), "ok");
+        let laid = view(&mut p);
+        assert_eq!(laid["cursor"]["count"], 1);
+        assert_eq!(laid["output"]["count"], 4);
+        // Incompatible sticks do not overwrite the planks on the cursor.
+        assert_eq!(
+            operation(&mut p, &laid["revision"], json!("craft")),
+            "rejected"
+        );
+        assert_eq!(view(&mut p), laid);
+        assert_eq!(operation(&mut p, &laid["revision"], json!("gather")), "ok");
+        let gathered = view(&mut p);
+        assert_eq!(gathered["cursor"]["count"], 6);
+        assert!(gathered["output"].is_null());
+    }
+
+    #[test]
+    fn batch_is_limited_by_output_space_and_a_partial_cursor_cannot_split_a_product() {
+        let mut p = setup();
+        p.items.backpack = vec![stack("stone", 64); p.rules.capacity];
+        p.items.backpack[0] = stack("spruce_log", 5);
+        p.items.backpack[1] = stack("spruce_planks", 54);
+        assert_eq!(use_slot(&mut p, 0), "ok");
+        let move_log = json!({"hotbar":{"from":["grid",8],"index":0}});
+        let open = view(&mut p);
+        assert_eq!(operation(&mut p, &open["revision"], move_log), "ok");
+        p.items.backpack[0] = stack("stone", 64);
+        let laid = view(&mut p);
+        assert_eq!(
+            operation(&mut p, &laid["revision"], json!("craft_all")),
+            "ok"
+        );
+        let partial = view(&mut p);
+        assert_eq!(partial["slots"][8]["count"], 3);
+        assert_eq!(partial["backpack"][1]["count"], 62);
+        assert_eq!(
+            operation(&mut p, &partial["revision"], json!("craft_all")),
+            "rejected"
+        );
+        let take = json!({"click":{"slot":["backpack",1],"right":false}});
+        assert_eq!(operation(&mut p, &partial["revision"], take), "ok");
+        let held = view(&mut p);
+        assert_eq!(
+            operation(&mut p, &held["revision"], json!("craft")),
+            "rejected"
+        );
+        assert_eq!(view(&mut p), held);
+    }
+
+    #[test]
+    fn a_full_world_preserves_unreturned_stacks_across_save_then_retries_once() {
+        let mut p = setup();
+        p.items.backpack = vec![stack("stone", 64); p.rules.capacity];
+        p.items.backpack[0] = stack("spruce_log", 5);
+        assert_eq!(use_slot(&mut p, 0), "ok");
+        let open = view(&mut p);
+        assert_eq!(
+            operation(
+                &mut p,
+                &open["revision"],
+                json!({"click":{"slot":["backpack",0],"right":false}})
+            ),
+            "ok"
+        );
+        let held = view(&mut p);
+        assert_eq!(
+            operation(
+                &mut p,
+                &held["revision"],
+                json!({"click":{"slot":["grid",8],"right":true}})
+            ),
+            "ok"
+        );
+        p.items.backpack[0] = stack("stone", 64);
+        let mut full = vec![stack("stone", 1); 255];
+        assert!(
+            p.sim
+                .return_drops(&p.instance, p.actor.body.origin().0, full.iter_mut(), true)
+        );
+        for _ in 0..2 {
+            assert_eq!(p.command(p.epoch(), r#""cancel""#), "ok");
+        }
+        assert!(p.items.workshop.table.cursor.is_none());
+        assert_eq!(p.items.workshop.table.slots[8], stack("spruce_log", 1));
+        assert_eq!(use_slot(&mut p, 0), "rejected");
+        assert_eq!(p.sim.drops[&p.instance].len(), 256);
+        assert_eq!(
+            Some(p.sim.drops[&p.instance].last().unwrap().stack.clone()),
+            stack("spruce_log", 4)
+        );
+        let mut q = Play::new(42, false);
+        for key in p.take_regions() {
+            assert!(q.restore_region(&key, &p.region(&key).unwrap()));
+        }
+        assert!(q.restore_items(&p.items()));
+        assert!(q.restore_player(&p.player()));
+        assert!(q.bind_world("local:save:access"));
+        assert_eq!(p.items(), q.items());
+        assert!(view(&mut q).is_null());
+        q.sim.drops.get_mut(&q.instance).unwrap().remove(0);
+        q.step(0., 0., 0., false, false, false);
+        assert!(q.items.workshop.table.empty());
+        assert_eq!(q.command(q.epoch(), r#""cancel""#), "ok");
+        let logs: Vec<_> = q.sim.drops[&q.instance]
+            .iter()
+            .filter(|d| d.stack.item.as_str() == "craftverse:item:spruce_log")
+            .map(|d| d.stack.count.get())
+            .collect();
+        assert_eq!(logs, [4, 1]);
+        assert!(q.valid_drops(&q.sim));
+        assert!(q.take_regions().iter().any(|name| name == "simulation"));
     }
 }

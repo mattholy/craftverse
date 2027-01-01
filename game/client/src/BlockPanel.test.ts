@@ -97,7 +97,7 @@ const recipe: Recipe = {
 }
 const ui = { name: (item: string) => (item === brick ? 'Brick' : item === clay ? 'Clay' : 'Sand') }
 
-it('requests a preview first and takes one batch only on output activation', async () => {
+it('uses only the filled grid from the host and asks for one or all batches', async () => {
   i18n.global.locale.value = 'en-US'
   root.dataset.localPack = ''
   root.style.setProperty('--pack-panel_crafting', 'url(crafting.png)')
@@ -105,7 +105,9 @@ it('requests a preview first and takes one batch only on output activation', asy
   root.style.setProperty('--pack-recipe_button', 'url(button.png)')
   const table = view('crafting', 9)
   table.backpack[0] = { item: sand, count: 8 }
-  const preview = {
+  const filled = {
+    ...table,
+    backpack: Array(36).fill(null),
     slots: recipe.inputs.map((input) => input && { item: sand, count: input.count }),
     output: recipe.output,
   }
@@ -117,7 +119,7 @@ it('requests a preview first and takes one batch only on output activation', asy
       view: table,
       recipes: [recipe],
       onChoose(chosen: Recipe) {
-        void panel.setProps({ chosen, preview })
+        void panel.setProps({ chosen, view: filled })
       },
     },
   })
@@ -136,24 +138,25 @@ it('requests a preview first and takes one batch only on output activation', asy
     await result.trigger('click')
     await panel.vm.$nextTick()
     expect(panel.emitted('choose')).toEqual([[recipe]])
-    expect(panel.emitted('craft')).toBeUndefined()
+    expect(panel.emitted('operate')).toBeUndefined()
     expect(panel.findAll('.workspace abbr')).toHaveLength(8)
     expect(panel.get('.workspace abbr').text()).toBe('Sand')
     expect(panel.get('.workspace .slot').attributes('title')).toBe('Sand × 1')
-    expect(panel.get('.bar .slot').attributes('title')).toBe('Sand × 8')
+    expect(panel.get('.bar .slot').attributes('title')).toBe('Empty')
     expect(table.slots.every((stack) => !stack)).toBe(true)
     expect(output.attributes('aria-label')).toBe('Craft Brick × 4')
     expect(output.attributes('disabled')).toBeUndefined()
     expect(document.activeElement).toBe(output.element)
     await output.trigger('click')
-    expect(panel.emitted('craft')).toHaveLength(1)
+    await output.trigger('click', { shiftKey: true })
+    expect(panel.emitted('operate')).toEqual([['craft'], ['craft_all']])
     const exhausted = { ...recipe, available: false }
-    await panel.setProps({ recipes: [exhausted], chosen: exhausted, preview: undefined })
+    await panel.setProps({ recipes: [exhausted], chosen: exhausted, view: view('crafting', 9) })
     await panel.vm.$nextTick()
     expect(document.activeElement).toBe(result.element)
     expect(output.attributes('disabled')).toBeDefined()
     await output.trigger('click')
-    expect(panel.emitted('craft')).toHaveLength(1)
+    expect(panel.emitted('operate')).toHaveLength(2)
   } finally {
     panel.unmount()
   }
@@ -190,17 +193,17 @@ it('shows the 3×3 ghost and localized text without a pack or ingredients', asyn
     const output = panel.get('.output button')
     expect(output.attributes('disabled')).toBeDefined()
     await output.trigger('click')
-    expect(panel.emitted('craft')).toBeUndefined()
+    expect(panel.emitted('operate')).toBeUndefined()
     ;(result.element as HTMLButtonElement).focus()
     await result.trigger('keydown', { key: 'Tab' })
-    expect(document.activeElement).toBe(panel.get('header button').element)
+    expect(document.activeElement).toBe(panel.get('.workspace .slot').element)
     await toggle.trigger('click')
     expect(slots[0]!.attributes('title')).toBe('Clay × 1')
     await vi.advanceTimersByTimeAsync(1000)
     expect(slots[0]!.attributes('title')).toBe('Sand × 1')
     i18n.global.locale.value = 'en-US'
     await panel.setProps({ rejected: true })
-    expect(panel.get('[role="status"]').text()).toBe('Couldn’t craft this item')
+    expect(panel.get('[role="status"]').text()).toBe('No items were moved')
     expect(output.attributes('disabled')).toBeDefined()
   } finally {
     panel.unmount()
@@ -222,4 +225,141 @@ it('keeps nonstandard capacities visible without drawing unbound slots', async (
     expect(panel.get(group('bag')).findAll('.slot')).toHaveLength(41)
   }
   panel.unmount()
+})
+
+it('sends only authorized addresses, including the physical bag offset, to the host', async () => {
+  const table = view('crafting', 9)
+  table.backpack[9] = { item: sand, count: 3 }
+  const panel = mount(BlockPanel, {
+    attachTo: document.body,
+    props: { ui, icons: {}, view: table, recipes: [] },
+  })
+  try {
+    const ninth = panel.get('.workspace button:last-child')
+    const first = panel.get('.bar button')
+    const tenth = panel.get('.bag button')
+    expect(panel.findAll('button.slot')).toHaveLength(45)
+    expect(ninth.attributes('data-slot')).toBe('["grid",8]')
+    await tenth.trigger('mousedown', { button: 2 })
+    await first.trigger('mousedown', { button: 0 })
+    // Mouse press actions shouldn't be submitted twice on click.
+    await first.trigger('click', { detail: 1 })
+    await ninth.trigger('mousedown', { button: 0, shiftKey: true })
+    await ninth.trigger('keydown', { code: 'Digit3' })
+    await ninth.trigger('keydown', { code: 'Space' })
+    await first.trigger('keydown', { code: 'Enter', shiftKey: true })
+    // Synthetic pad actions take the keyboard path, without a pointer press.
+    await ninth.trigger('click')
+    await tenth.trigger('contextmenu')
+    await panel.get('.recipe-toggle').trigger('click')
+    await panel.get('input').trigger('keydown', { code: 'Digit6' })
+    expect(panel.emitted('operate')).toEqual([
+      [{ click: { slot: ['backpack', 9], right: true } }],
+      [{ click: { slot: ['backpack', 0], right: false } }],
+      [{ quick: ['grid', 8] }],
+      [{ hotbar: { from: ['grid', 8], index: 2 } }],
+      [{ click: { slot: ['grid', 8], right: true } }],
+      [{ quick: ['backpack', 0] }],
+      [{ click: { slot: ['grid', 8], right: false } }],
+      [{ click: { slot: ['backpack', 9], right: true } }],
+    ])
+    expect(table.backpack[9]?.count).toBe(3)
+    await panel.setProps({ recipes: undefined })
+    expect(panel.findAll('button.slot')).toHaveLength(0)
+    await panel.get('.workspace .slot').trigger('mousedown', { button: 2 })
+    expect(panel.emitted('operate')).toHaveLength(8)
+  } finally {
+    panel.unmount()
+  }
+})
+
+it('previews capped and single-item spreads without moving anything until release', async () => {
+  i18n.global.locale.value = 'en-US'
+  const table = view('crafting', 9)
+  table.cursor = { item: sand, count: 7 }
+  table.cursorLimit = 8
+  table.slots[0] = { item: sand, count: 7 }
+  table.slots[1] = { item: brick, count: 1 }
+  table.slots[2] = { item: sand, count: 8 }
+  const panel = mount(BlockPanel, {
+    attachTo: document.body,
+    props: { ui, icons: {}, view: table, recipes: [] },
+  })
+  try {
+    const cells = panel.findAll('.workspace button')
+    const cursor = panel.get('.table-cursor')
+    expect(cursor.attributes('title')).toBe('Sand × 7')
+    const bar = panel.get('.bar button')
+    for (const button of [0, 2]) {
+      await cells[0]!.trigger('mousedown', { button })
+      for (const i of [1, 2, 0]) await cells[i]!.trigger('mouseenter')
+      await bar.trigger('mouseenter')
+      expect(panel.findAll('.marked')).toHaveLength(2)
+      expect(cells[0]!.attributes('title')).toBe('Sand × 8')
+      expect(bar.attributes('title')).toBe(button === 0 ? 'Sand × 3' : 'Sand × 1')
+      expect(cursor.get('b').text()).toBe(button === 0 ? '3' : '5')
+      expect(table.slots[0]?.count).toBe(7)
+      expect(panel.emitted('operate')?.length ?? 0).toBe(button === 0 ? 0 : 1)
+      window.dispatchEvent(new MouseEvent('mouseup', { button }))
+      await panel.vm.$nextTick()
+      expect(panel.findAll('.marked')).toHaveLength(0)
+      expect(panel.emitted('operate')?.at(-1)).toEqual([
+        {
+          spread: {
+            slots: [
+              ['grid', 0],
+              ['backpack', 0],
+            ],
+            right: button === 2,
+          },
+        },
+      ])
+    }
+    await bar.trigger('mousedown', { button: 2 })
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 2 }))
+    expect(panel.emitted('operate')?.at(-1)).toEqual([
+      { click: { slot: ['backpack', 0], right: true } },
+    ])
+    await bar.trigger('mousedown', { button: 0, detail: 2 })
+    expect(panel.emitted('operate')?.at(-1)).toEqual(['gather'])
+  } finally {
+    panel.unmount()
+  }
+})
+
+it('cancels an unfinished drag on blur or a revision change and never hides a real stack under ghosts', async () => {
+  i18n.global.locale.value = 'en-US'
+  const table = view('crafting', 9)
+  table.revision = 3
+  table.cursor = { item: sand, count: 3 }
+  table.cursorLimit = 8
+  table.slots[8] = { item: clay, count: 1 }
+  const missing = { ...recipe, available: false }
+  const panel = mount(BlockPanel, {
+    attachTo: document.body,
+    props: { ui, icons: {}, view: table, recipes: [missing], chosen: missing },
+  })
+  try {
+    const cells = panel.findAll('.workspace button')
+    expect(cells[8]!.attributes('title')).toBe('Clay × 1')
+    expect(panel.find('.ghost').exists()).toBe(false)
+    expect(panel.get('[role="status"]').text()).toBe('Need materials or space')
+    for (const cancel of ['blur', 'revision']) {
+      await cells[0]!.trigger('mousedown', { button: 0 })
+      await cells[1]!.trigger('mouseenter')
+      expect(panel.findAll('.marked')).toHaveLength(2)
+      if (cancel === 'blur') window.dispatchEvent(new Event('blur'))
+      else await panel.setProps({ view: { ...table, revision: 4 } })
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      await panel.vm.$nextTick()
+      expect(panel.findAll('.marked')).toHaveLength(0)
+      expect(panel.emitted('operate')).toBeUndefined()
+    }
+    await panel.setProps({ view: view('storage', 27) })
+    expect(panel.findAll('button.slot')).toHaveLength(0)
+    expect(panel.find('.recipe-toggle').exists()).toBe(false)
+    expect(panel.find('.table-cursor').exists()).toBe(false)
+  } finally {
+    panel.unmount()
+  }
 })
