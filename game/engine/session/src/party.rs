@@ -180,7 +180,16 @@ impl Play {
     pub fn party_records(&mut self) -> String {
         let mut records = BTreeMap::new();
         for key in self.party.keys().cloned().collect::<Vec<_>>() {
-            let data=self.member(&key,|p,m|json!({"yaw":m.yaw,"pitch":m.pitch,"selected":m.selected,"slots":m.slots,"body":p.player(),"backpack":p.items.backpack,"workshop":p.items.workshop}).to_string()).unwrap();
+            let data = self
+                .member(&key, |p, m| {
+                    let record = json!({
+                     "yaw":m.yaw,"pitch":m.pitch,"selected":m.selected,
+                     "slots":m.slots,"body":p.player(),
+                     "backpack":p.items.backpack,"workshop":p.items.workshop
+                    });
+                    record.to_string()
+                })
+                .unwrap();
             records.insert(key, data);
         }
         serde_json::to_string(&records).unwrap()
@@ -293,17 +302,33 @@ impl Play {
         }
         let local = self.eye();
         let instance = self.instance.clone();
-        self.member(key,|p,m|{
-   let eye=p.eye();
-   if let Some(serial)=p.strike_target(m.yaw,m.pitch){
-    if m.history.len()>=5{m.history.pop_front();}
-    m.history.push_back((p.clock,p.instance.clone(),serial));
-   }
-   let mut peers=p.visitors();
-   if local_yaw.is_finite() && instance==p.instance{peers.push([local[0],local[1],local[2],local_yaw])}
-   peers.retain(|a|(a[0]-eye[0]).abs()<32.&&(a[2]-eye[2]).abs()<32.);
-   json!({"last":p.receipts.last,"tick":p.clock,"ack":m.drive.seq,"eye":eye,"yaw":m.yaw,"pitch":m.pitch,"scope":p.instance,"target":p.target(m.yaw,m.pitch),"peers":peers,"build":p.permissions.dig}).to_string()
-  })
+        self.member(key, |p, m| {
+            let eye = p.eye();
+            if let Some(serial) = p.strike_target(m.yaw, m.pitch) {
+                if m.history.len() >= 5 {
+                    m.history.pop_front();
+                }
+                m.history.push_back((p.clock, p.instance.clone(), serial));
+            }
+            let mut peers = p.visitors();
+            if local_yaw.is_finite() && instance == p.instance {
+                peers.push([local[0], local[1], local[2], local_yaw])
+            }
+            peers.retain(|a| (a[0] - eye[0]).abs() < 32. && (a[2] - eye[2]).abs() < 32.);
+            let packet = json!({
+            "last":p.receipts.last,
+            "tick":p.clock,
+            "ack":m.drive.seq,
+            "eye":eye,
+            "yaw":m.yaw,
+            "pitch":m.pitch,
+            "scope":p.instance,
+            "target":p.target(m.yaw,m.pitch),
+            "peers":peers,
+            "build":p.permissions.dig
+            });
+            packet.to_string()
+        })
     }
 }
 
@@ -315,7 +340,7 @@ struct Baseline {
 }
 impl Play {
     // Flood from the eye through connected air. Unloaded and enclosed voxels never leave the host.
-    fn exposed(&self) -> BTreeMap<[i64; 3], u32> {
+    fn exposed(&self, aim: Option<Block>) -> BTreeMap<[i64; 3], u32> {
         const W: usize = 19;
         const H: usize = 13;
         let eye = self.eye();
@@ -343,7 +368,9 @@ impl Play {
             let pos = [a, b, c];
             match self.world.get(Block(pos)) {
                 Ok(Some(v)) => {
-                    tiles.insert(pos, self.materials.entries[v.id.index() as usize].rgb);
+                    let material = &self.materials.entries[v.id.index() as usize];
+                    let hidden = self.mask.contains(&material.state.id) && aim != Some(Block(pos));
+                    tiles.insert(pos, if hidden { 0x777777 } else { material.rgb });
                 }
                 Ok(None) => queue.extend([
                     [a - 1, b, c],
@@ -365,33 +392,70 @@ impl Play {
         if !self.current(key, id) {
             return None;
         }
-        self.member(key,|p,m|{
-   let old=&mut m.baseline;
-   let tiles=p.exposed();
-   let scope=p.instance();
-   let full=old.scope!=scope||old.revision.is_multiple_of(8);
-   let mut edits=Vec::new();
-   for (&[x,y,z],&rgb) in &tiles{
-     if full||old.tiles.get(&[x,y,z])!=Some(&rgb){edits.push([x,y,z,i64::from(rgb)]);}
-   }
-   if !full{
-     for &[x,y,z] in old.tiles.keys(){
-       if !tiles.contains_key(&[x,y,z]){edits.push([x,y,z,-1])}
-     }
-   }
-   let base=if full{0}else{old.revision};
-   old.tiles=tiles;
-   old.scope=scope;
-   old.revision+=1;
-   let block=p.materials.build.first().map(|(id,_)|id);
-   let visible=|pos:[i64;3]|old.tiles.contains_key(&pos)||flow::around(pos).iter().any(|a|old.tiles.contains_key(a));
-   let cycle=p.sim.cycles.get(&p.instance);
-   let mobs:Vec<_>=cycle.into_iter().flat_map(|c|&c.mobs).filter(|m|visible(m.at)).take(64).map(|m|json!([m.at,p.kind(&m.kind).color,m.hp])).collect();
-   let devices:Vec<_>=cycle.into_iter().flat_map(|c|&c.ports).filter(|v|old.tiles.contains_key(&v.at)).take(64).map(|v|json!([v.at,v.level,v.process.as_ref().map(|m|m.elapsed)])).collect();
-   let weather=serde_json::from_str::<Value>(&p.climate_view()).ok();
-   let vitals=p.items.workshop.life.as_ref().map(|l|l.view(&p.rules));
-   json!({"mobs":mobs,"devices":devices,"weather":weather,"vitals":vitals,"kiln":p.kiln_progress(),"block":block,"creative":p.creative,"bag":p.items.backpack,"travel":p.game.travel,"scope":old.scope,"tick":p.clock,"base":base,"revision":old.revision,"edits":edits}).to_string()
-  })
+        self.member(key, |p, m| {
+            let old = &mut m.baseline;
+            let tiles = p.exposed(p.pick(m.yaw, m.pitch).map(|hit| hit.block));
+            let scope = p.instance();
+            let full = old.scope != scope || old.revision.is_multiple_of(8);
+            let mut edits = Vec::new();
+            for (&[x, y, z], &rgb) in &tiles {
+                if full || old.tiles.get(&[x, y, z]) != Some(&rgb) {
+                    edits.push([x, y, z, i64::from(rgb)]);
+                }
+            }
+            if !full {
+                for &[x, y, z] in old.tiles.keys() {
+                    if !tiles.contains_key(&[x, y, z]) {
+                        edits.push([x, y, z, -1])
+                    }
+                }
+            }
+            let base = if full { 0 } else { old.revision };
+            old.tiles = tiles;
+            old.scope = scope;
+            old.revision += 1;
+            let block = p.materials.build.first().map(|(id, _)| id);
+            let visible = |pos: [i64; 3]| {
+                old.tiles.contains_key(&pos)
+                    || flow::around(pos).iter().any(|a| old.tiles.contains_key(a))
+            };
+            let cycle = p.sim.cycles.get(&p.instance);
+            let mobs: Vec<_> = cycle
+                .into_iter()
+                .flat_map(|c| &c.mobs)
+                .filter(|m| visible(m.at))
+                .take(64)
+                .map(|m| json!([m.at, p.kind(&m.kind).color, m.hp]))
+                .collect();
+            let devices: Vec<_> = cycle
+                .into_iter()
+                .flat_map(|c| &c.ports)
+                .filter(|v| old.tiles.contains_key(&v.at))
+                .take(64)
+                .map(|v| json!([v.at, v.level, v.process.as_ref().map(|m| m.elapsed)]))
+                .collect();
+            let weather = serde_json::from_str::<Value>(&p.climate_view()).ok();
+            let vitals = p.items.workshop.life.as_ref().map(|l| l.view(&p.rules));
+            let far = (!full && old.revision % 4 == 2).then(|| p.skyline());
+            let packet = json!({
+            "far":far,
+            "mobs":mobs,
+            "devices":devices,
+            "weather":weather,
+            "vitals":vitals,
+            "kiln":p.kiln_progress(),
+            "block":block,
+            "creative":p.creative,
+            "bag":p.items.backpack,
+            "travel":p.game.travel,
+            "scope":old.scope,
+            "tick":p.clock,
+            "base":base,
+            "revision":old.revision,
+            "edits":edits
+            });
+            packet.to_string()
+        })
     }
 }
 
@@ -528,4 +592,103 @@ impl Play {
         })
         .unwrap()
     }
+}
+
+impl Play {
+    pub fn mask_materials(&mut self, ids: &str) -> bool {
+        let mut mask = BTreeSet::new();
+        for id in ids.split(',') {
+            let Some(entry) = self
+                .materials
+                .entries
+                .iter()
+                .find(|m| m.state.id.as_str() == id)
+            else {
+                return false;
+            };
+            mask.insert(entry.state.id.clone());
+        }
+        self.mask = mask;
+        true
+    }
+    // Lower priority than the first near baseline. No cave sampler, cell IDs or journal on the wire.
+    fn skyline(&self) -> Vec<[i64; 4]> {
+        let mut out = Vec::new();
+        let [x, _, z] = self.actor.body.origin().0.0;
+        if self.instance != self.start_id || self.deep_at(self.actor.body.origin().0).is_some() {
+            return out;
+        }
+        let sampler = self.sampler();
+        for i in -8i64..=8 {
+            for j in -8i64..=8 {
+                if i.abs().max(j.abs()) < 3 {
+                    continue;
+                }
+                let (u, v) = (x + 4 * i, z + 4 * j);
+                let col = self.column_data(sampler.as_ref(), u, v);
+                if col[0] == i32::MIN {
+                    continue;
+                }
+                let mut y = i64::from(col[1]);
+                let mut index = if col[1] > col[0] { col[6] } else { col[2] } as usize;
+                let mut omit = false;
+                for a in [u - 2, u + 1] {
+                    for b in [v - 2, v + 1] {
+                        let Some(changes) = self.window.journal.get(&Block([a, y, b]).into())
+                        else {
+                            continue;
+                        };
+                        for (at, cell) in changes {
+                            let [r, h, s] = at.0;
+                            if !(u - 2..u + 2).contains(&r) || !(v - 2..v + 2).contains(&s) || h < y
+                            {
+                                continue;
+                            }
+                            if let Some(voxel) = cell {
+                                index = voxel.id.index() as usize;
+                                y = h;
+                                omit = false
+                            } else if r == u && s == v {
+                                omit = true
+                            }
+                        }
+                    }
+                }
+                let material = &self.materials.entries[index];
+                if !omit {
+                    out.push([
+                        u,
+                        y,
+                        v,
+                        if self.mask.contains(&material.state.id) {
+                            0x777777
+                        } else {
+                            i64::from(material.rgb)
+                        },
+                    ])
+                }
+            }
+        }
+        out
+    }
+}
+
+#[test]
+fn authorized_surface() {
+    let mut p = Play::new(42, true);
+    while p.stream() {}
+    let hit = p.pick(0., -0.48).unwrap().block;
+    let before = p.exposed(None);
+    let voxel = p.world.get(hit).unwrap().unwrap();
+    let material = p.materials.entries[voxel.id.index() as usize]
+        .state
+        .id
+        .clone();
+    assert!(p.mask_materials(material.as_str()));
+    assert_eq!(p.exposed(None)[&hit.0], 0x777777);
+    assert_eq!(p.exposed(Some(hit))[&hit.0], before[&hit.0]);
+    assert!(!p.mask_materials("bad:absent"));
+    assert!(!p.skyline().is_empty());
+    let buried = [hit.0[0], hit.0[1] - 10, hit.0[2]];
+    assert!(!before.contains_key(&buried));
 }

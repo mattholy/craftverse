@@ -35,7 +35,7 @@ export function view(canvas: HTMLCanvasElement) {
    gl_Position=vec4(dot(d,right)*0.78,dot(d,up)*1.39,z*1.001-0.075,z);
    tint=color*float[6](0.76,0.82,0.55,1.08,0.86,0.93)[face];
    if(all(equal(origin,target)))tint+=vec3(0.12,0.12,0.06);
-   haze=smoothstep(6.,22.,length(d));
+   haze=smoothstep(10.,44.,length(d));
  }`,
   )
   shader(
@@ -79,6 +79,7 @@ export function view(canvas: HTMLCanvasElement) {
         (rgb & 255) / 255,
       )
     }
+    for (const [x, y, z, c] of game.far.value) box(x! - 2, y! - 8, z! - 2, 4, 9, 4, c!)
     for (const [x, y, z, c] of game.tiles.value.values()) box(x!, y!, z!, 1, 1, 1, c!)
     for (const [[x, y, z], color, hp] of game.mobs.value) {
       box(x + 0.1, y + 0.2, z + 0.1, 0.8, 0.5, 0.8, color)

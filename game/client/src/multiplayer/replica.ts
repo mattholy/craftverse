@@ -42,6 +42,7 @@ export class Replica {
       },
     })
   }
+  far = shallowRef<number[][]>([])
   mobs = shallowRef<[Point, number, number][]>([])
   devices = shallowRef<[Point, number, number | null][]>([])
   weather = shallowRef<{ rain: boolean; night: boolean }>()
@@ -67,7 +68,8 @@ export class Replica {
       else tiles.set(k, tile)
     }
     if (tiles.size > 5000) return
-    const { bag, travel, block, creative, mobs, devices, weather, kiln } = JSON.parse(data)
+    const { bag, travel, block, creative, mobs, devices, weather, kiln, far } = JSON.parse(data)
+    if (Array.isArray(far) && far.length <= 289) this.far.value = far
     this.mobs.value = mobs ?? []
     this.devices.value = devices ?? []
     this.weather.value = weather
@@ -110,6 +112,7 @@ export class Replica {
       this.scope = p.scope
       this.since = this.pose.value ? p.tick : 0
       this.revision = 0
+      this.far.value = []
       this.mobs.value = []
       this.devices.value = []
       this.weather.value = undefined

@@ -10,6 +10,11 @@ pub fn open(input: impl Read, seed: u64) -> Option<(Play, [u8; 66])> {
         return None;
     }
     let (mut play, catalog) = Play::open_host(seed, true, &selection)?;
+    if let Ok(mask) = std::env::var("CV_MASK")
+        && !play.mask_materials(&mask)
+    {
+        return None;
+    }
     play.bind_world("local:temporary")
         .then_some((play, catalog))
 }
