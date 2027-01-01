@@ -496,3 +496,54 @@ fn a_fueled_circuit_machine_requires_its_processing_binding() {
     let selection = json!({"root":"craftverse","roots":{"craftverse":"*"},"packages":[pack]});
     assert!(Play::open(42, false, &selection.to_string()).is_none());
 }
+
+#[test]
+fn furnace_atlas_changes_only_the_front_and_keeps_the_item_cold() {
+    let (mut p, at) = official(1, 1);
+    let id = "craftverse:block:furnace";
+    let mut rows = vec![TileBinding::Block(id.into())];
+    for lit in ["false", "true"] {
+        for (rotation, facing) in [(0, "north"), (90, "east"), (180, "south"), (270, "west")] {
+            rows.push(
+                serde_json::from_value(json!({
+                    "state":{"id":id,"properties":{"facing":facing,"lit":lit}},
+                    "rotation":rotation
+                }))
+                .unwrap(),
+            );
+        }
+    }
+    let (count, layers) = p.bind_tile_models(&rows).unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(layers[0], [-1; 6]);
+    assert_eq!(layers[1], [0, 0, 1, 2, 0, 0]);
+    for (i, front) in [5, 0, 4, 1, 5, 0, 4, 1].into_iter().enumerate() {
+        let base = 3 * (i as i32 + 1);
+        let mut faces = [base, base, base + 1, base + 1, base, base];
+        faces[front] = base + 2;
+        assert_eq!(layers[i + 2], faces);
+    }
+    let tile = |p: &Play| {
+        let voxel = p.world.get(at).unwrap().unwrap();
+        p.materials.entries[voxel.id.index() as usize].render() >> 24
+    };
+    let item = p
+        .materials
+        .build
+        .iter()
+        .position(|(item, _)| item.as_str() == "craftverse:item:furnace")
+        .unwrap();
+    assert_eq!(tile(&p), 5);
+    open(&mut p, 0.);
+    load(&mut p);
+    tick(&mut p, 1);
+    assert_eq!(tile(&p), 9);
+    assert_eq!(p.item_tiles()[item], 2);
+    if let TileBinding::Oriented { rotation, .. } = &mut rows[1] {
+        *rotation = 45;
+    }
+    assert!(p.bind_tile_models(&rows).is_none());
+    assert_eq!(tile(&p), 9);
+    tick(&mut p, 899);
+    assert_eq!(tile(&p), 5);
+}

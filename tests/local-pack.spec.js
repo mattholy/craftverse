@@ -22,6 +22,28 @@ test('local sky supplies the sun and eight distinct moon phases', async ({ reque
   }
 })
 
+test('local furnace selects a distinct front in each horizontal orientation', async ({
+  request,
+}) => {
+  const response = await request.get('./__cv_local_pack.json')
+  const { blocks, oriented } = await response.json()
+  const id = 'craftverse:block:furnace'
+  const [side, top, bottom] = blocks[id]
+  const variants = oriented.filter(({ state }) => state.id === id)
+  expect(variants).toHaveLength(8)
+  expect(top.png === bottom.png).toBe(true)
+  const fronts = new Set()
+  for (const lit of ['false', 'true']) {
+    const rows = variants.filter(({ state }) => state.properties.lit === lit)
+    expect(new Set(rows.map(({ front }) => front.png)).size).toBe(1)
+    fronts.add(rows[0].front.png)
+    expect(
+      Object.fromEntries(rows.map(({ state, rotation }) => [state.properties.facing, rotation])),
+    ).toEqual({ north: 0, east: 90, south: 180, west: 270 })
+  }
+  expect(new Set([side.png, top.png, ...fronts]).size).toBe(4)
+})
+
 async function textured(element, property = 'backgroundImage') {
   await expect
     .poll(() =>

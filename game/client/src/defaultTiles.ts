@@ -46,7 +46,7 @@ export function panelTexture(key: 'crafting' | 'storage' | 'processing' | 'progr
   )
 }
 
-async function decode({ png, uv, tint }: Face, size = 16) {
+export async function decode({ png, uv, tint }: Face, size = 16) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
@@ -83,7 +83,12 @@ type Preview = [cross: boolean, parts: Box[]]
 
 // Project the same boxes that the host uses for placement and ray casts.
 // Paint from the far corner towards the eye, cropping UVs in block space.
-function icon(side: HTMLCanvasElement, top: HTMLCanvasElement, preview?: Preview) {
+export function icon(
+  side: HTMLCanvasElement,
+  top: HTMLCanvasElement,
+  preview?: Preview,
+  front = side,
+) {
   if (preview?.[0]) return 'url(' + side.toDataURL() + ')'
   const canvas = document.createElement('canvas')
   canvas.width = 64
@@ -98,7 +103,7 @@ function icon(side: HTMLCanvasElement, top: HTMLCanvasElement, preview?: Preview
     ctx.drawImage(top, x, z, r - x, s - z, x, z, r - x, s - z)
     ctx.filter = 'brightness(80%)'
     ctx.setTransform(2, 1.125, 0, 2.25, 32 - s * 2, s * 1.125)
-    ctx.drawImage(side, x, 16 - t, r - x, t - y, x, 16 - t, r - x, t - y)
+    ctx.drawImage(front, x, 16 - t, r - x, t - y, x, 16 - t, r - x, t - y)
     ctx.filter = 'brightness(62%)'
     ctx.setTransform(2, -1.125, 0, 2.25, r * 2, 18 + r * 1.125)
     ctx.drawImage(side, 16 - s, 16 - t, s - z, t - y, 16 - s, 16 - t, s - z, t - y)
@@ -138,19 +143,26 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
     scene.play_sky(sky)
   }
   const cache = new Map<string, ReturnType<typeof decode>>()
+  // Every GPU row holds three images. Oriented models share the top
+  // with the underside, leaving the third image for the selected front.
+  const rows = [
+    ...Object.entries(pack.blocks).map(([id, faces]) => ({ id, faces })),
+    ...(pack.oriented ?? []).map(({ state, rotation, front }) => ({
+      id: { state, rotation },
+      faces: [...pack.blocks[state.id]!.slice(0, 2), front],
+    })),
+  ]
   const ready = await Promise.all(
-    Object.entries(pack.blocks)
-      .slice(0, 1365)
-      .map(async ([id, faces]) => {
-        const pixels = await Promise.all(
-          faces.map((face) => {
-            const key = JSON.stringify(face)
-            if (!cache.has(key)) cache.set(key, decode(face))
-            return cache.get(key)!
-          }),
-        )
-        return { id, pixels }
-      }),
+    rows.slice(0, 1365).map(async ({ id, faces }) => {
+      const pixels = await Promise.all(
+        faces.map((face) => {
+          const key = JSON.stringify(face)
+          if (!cache.has(key)) cache.set(key, decode(face))
+          return cache.get(key)!
+        }),
+      )
+      return { id, pixels }
+    }),
   )
   signal.throwIfAborted()
   const rgba = new Uint8Array(ready.length * 3072)
@@ -163,7 +175,12 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
     const block = ready[tile - 1]
     const id = directory[i]!
     if (block && (!pack.items[id] || pack.items[id]!.includes(':'))) {
-      icons[id] = icon(block.pixels[0]!.canvas, block.pixels[1]!.canvas, previews[id])
+      icons[id] = icon(
+        block.pixels[0]!.canvas,
+        block.pixels[1]!.canvas,
+        previews[id],
+        typeof block.id === 'string' ? undefined : block.pixels[2]!.canvas,
+      )
     }
   })
   return { count, icons }

@@ -43,29 +43,77 @@ impl Play {
     }
 }
 
+/// One three-image atlas row. Exact states override the block's fallback
+/// row. Orientable models have a shared cap and a north-facing front at 0°.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum TileBinding {
+    Block(String),
+    Oriented { state: StateRef, rotation: u16 },
+}
+
 impl Play {
-    /// Optional renderer bindings are scoped to one frozen palette. No catalog,
-    /// persistence, ordering or authorization data comes from the tile pack.
     pub fn bind_tiles(&mut self, ids: &[String]) -> u32 {
         if ids.len() > 1365 {
             return 0;
         }
-        let index = ids
+        let rows = ids
             .iter()
-            .enumerate()
-            .map(|(i, id)| (id.as_str(), i as u16 + 1))
-            .collect::<BTreeMap<_, _>>();
+            .cloned()
+            .map(TileBinding::Block)
+            .collect::<Vec<_>>();
+        self.bind_tile_models(&rows).map_or(0, |(count, _)| count)
+    }
+
+    /// Palette-only bindings. Validate the entire table before changing any
+    /// entries. Index zero selects the untextured color for all six faces.
+    pub fn bind_tile_models(&mut self, rows: &[TileBinding]) -> Option<(u32, Vec<[i32; 6]>)> {
+        if rows.len() > 1365 {
+            return None;
+        }
+        let mut blocks = BTreeMap::new();
+        let mut states = BTreeMap::new();
+        let mut layers = vec![[-1; 6]];
+        for (i, row) in rows.iter().enumerate() {
+            let tile = i as u16 + 1;
+            let base = i as i32 * 3;
+            // Same order as mesh faces: +X, -X, +Y, -Y, +Z, -Z.
+            let faces = match row {
+                TileBinding::Block(id) => {
+                    blocks.insert(id.as_str(), tile);
+                    [0, 0, 1, 2, 0, 0]
+                }
+                TileBinding::Oriented { state, rotation } => {
+                    let front = match rotation {
+                        0 => 5,
+                        90 => 0,
+                        180 => 4,
+                        270 => 1,
+                        _ => return None,
+                    };
+                    if states.insert(state, tile).is_some() {
+                        return None;
+                    }
+                    let mut faces = [0, 0, 1, 1, 0, 0];
+                    faces[front] = 2;
+                    faces
+                }
+            };
+            layers.push(faces.map(|n| base + n));
+        }
         let mut matched = BTreeSet::new();
         for entry in &mut self.materials.entries {
-            entry.tile = index
-                .get(entry.state.id.as_str())
+            let id = entry.state.id.as_str();
+            entry.tile = states
+                .get(&entry.state)
+                .or_else(|| blocks.get(id))
                 .copied()
                 .unwrap_or_default();
             if entry.tile > 0 {
-                matched.insert(entry.tile);
+                matched.insert(id);
             }
         }
-        matched.len() as u32
+        Some((matched.len() as u32, layers))
     }
 }
 pub(super) struct Materials {

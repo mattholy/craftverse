@@ -6,13 +6,18 @@ import { contentName } from './src/contentId.ts'
 
 const resources = resolve(import.meta.dirname, '../content/resources')
 type Rect = [number, number, number, number]
+type Oriented = { side: string; top: string; front: string; litFront: string }
+type Properties = Record<string, string>
 type Sources = {
-  blocks: Record<string, null | string | string[] | { texture: string; uv: Rect[] }>
+  blocks: Record<string, null | string | string[] | Oriented | { texture: string; uv: Rect[] }>
   items: Record<string, string>
   gui: Record<string, string>
   celestial?: string[]
   clouds?: string
   tints?: Record<string, string>
+}
+function oriented(v: Sources['blocks'][string]): v is Oriented {
+  return !!v && typeof v === 'object' && 'front' in v
 }
 function json(file: string) {
   return JSON.parse(readFileSync(file, 'utf8'))
@@ -73,8 +78,19 @@ export function preparePack(root = resources, missingOnly = false) {
     }
     return 'craftverse:' + to
   }
-  function model(file: string, data: unknown) {
-    files.set(resolve(target, file + '.json'), Buffer.from(JSON.stringify(data, null, 2) + '\n'))
+  const upgrades = new Set<string>()
+  const encode = (data: unknown) => Buffer.from(JSON.stringify(data, null, 2) + '\n')
+  function model(file: string, data: unknown, previous: unknown[] = []) {
+    const path = resolve(target, file + '.json')
+    files.set(path, encode(data))
+    // Only refresh an exact match for old generated metadata. Never replace
+    // edited models or textures when bootstrapping an existing preview.
+    if (
+      missingOnly &&
+      existsSync(path) &&
+      previous.some((v) => readFileSync(path).equals(encode(v)))
+    )
+      upgrades.add(path)
   }
   for (const [id, value] of Object.entries(spec.blocks)) {
     const name = local(id, 'block')
@@ -96,6 +112,41 @@ export function preparePack(root = resources, missingOnly = false) {
         ],
       ),
     )
+    if (oriented(value)) {
+      const states = Object.fromEntries(
+        def.states.map(({ properties }: { properties: Properties }) => {
+          const y = ['north', 'east', 'south', 'west'].indexOf(properties.facing!) * 90
+          if (y < 0 || !['true', 'false'].includes(properties.lit!))
+            throw new Error('Invalid orientation: ' + id)
+          return [
+            Object.entries(properties)
+              .map(([k, v]) => k + '=' + v)
+              .join(','),
+            {
+              model: properties.lit === 'true' ? ref + '_on' : ref,
+              y,
+            },
+          ]
+        }),
+      )
+      model('blockstates/' + name, { variants: states }, [
+        { variants },
+        { variants: { '': { model: ref } } },
+      ])
+      const parent = 'minecraft:block/orientable'
+      const side = texture('block/' + value.side, base + '_wall')
+      const top = texture('block/' + value.top, base + '_top')
+      const front = texture('block/' + value.front, base + '_front')
+      const on = texture('block/' + value.litFront, base + '_front_on')
+      model('models/' + base, { parent, textures: { side, top, front } }, [
+        {
+          parent: 'minecraft:block/cube_bottom_top',
+          textures: { side: ref + '_side', top: ref + '_top', bottom: ref + '_bottom' },
+        },
+      ])
+      model('models/' + base + '_on', { parent, textures: { side, top, front: on } })
+      continue
+    }
     model('blockstates/' + name, { variants })
     const parent = shape === 'cube' ? undefined : 'craftverse:block/' + shape
     const elements = def?.elements?.map((p: number[]) => ({ from: p.slice(0, 3), to: p.slice(3) }))
@@ -147,7 +198,7 @@ export function preparePack(root = resources, missingOnly = false) {
     texture(path, path)
   }
   for (const [path, bytes] of files) {
-    if (missingOnly && existsSync(path)) continue
+    if (missingOnly && existsSync(path) && !upgrades.has(path)) continue
     write(path, bytes)
     if (sha(readFileSync(path)) !== sha(bytes))
       throw new Error('Resource verification failed: ' + path)
@@ -173,6 +224,11 @@ export function readPack(root = resources) {
   const model = (ref: string) => json(resolve(assets, 'models', resourcePath(ref) + '.json'))
   const png = (path: string) =>
     readFileSync(resolve(assets, 'textures', pathName(path) + '.png')).toString('base64')
+  const oriented: {
+    state: { id: string; properties: Properties }
+    rotation: number
+    front: { png: string }
+  }[] = []
   const blocks = Object.fromEntries(
     Object.keys(spec.blocks)
       .filter((id) => spec.blocks[id] !== null)
@@ -181,7 +237,20 @@ export function readPack(root = resources) {
         const { textures: t, craftverse_uv: uv } = model(
           state.variants[Object.keys(state.variants)[0]!].model,
         )
-        const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom]
+        if (t.front) {
+          for (const [key, variant] of Object.entries(
+            state.variants as Record<string, { model: string; y?: number }>,
+          )) {
+            const front = model(variant.model).textures.front
+            const properties = Object.fromEntries(key.split(',').map((pair) => pair.split('=')))
+            oriented.push({
+              state: { id, properties },
+              rotation: variant.y ?? 0,
+              front: { png: png(resourcePath(front)) },
+            })
+          }
+        }
+        const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom ?? t.top]
         const source = spec.blocks[id]
         return [
           id,
@@ -210,6 +279,7 @@ export function readPack(root = resources) {
   }
   return {
     blocks,
+    oriented,
     items,
     gui,
     celestial: spec.celestial?.map(png),
@@ -237,9 +307,19 @@ export function previewPack(root = resources) {
   if (existsSync(source)) {
     const spec: Sources = json(resolve(root, 'default/sources.json'))
     const target = resolve(root, 'default/assets/craftverse')
-    const missingBlock = Object.keys(spec.blocks).some(
-      (id) => !existsSync(resolve(target, 'blockstates', local(id, 'block') + '.json')),
-    )
+    const missingBlock = Object.entries(spec.blocks).some(([id, value]) => {
+      const name = local(id, 'block')
+      return (
+        !existsSync(resolve(target, 'blockstates', name + '.json')) ||
+        (oriented(value) &&
+          [
+            'models/block/' + name + '_on.json',
+            ...['wall', 'front', 'front_on', 'top'].map(
+              (face) => 'textures/block/' + name + '_' + face + '.png',
+            ),
+          ].some((file) => !existsSync(resolve(target, file))))
+      )
+    })
     const catalog: { id: string }[] = json(resolve(root, '../data/workshop.json')).items
     const missingItem = catalog.some(({ id }) => {
       const name = local(id, 'item')

@@ -1,4 +1,4 @@
-//! Renderer-only side/top/bottom layers. A missing layer uses the palette color.
+//! Renderer-only face layers. A missing layer uses the palette color.
 use craftverse_engine::texture::{Texture as Pixels, mip_chain};
 use wgpu::util::DeviceExt;
 use wgpu::*;
@@ -8,6 +8,7 @@ pub(super) fn bind(
     queue: &Queue,
     pipeline: &RenderPipeline,
     rgba: &[u8],
+    layers: &[[i32; 6]],
 ) -> BindGroup {
     let size = Extent3d {
         width: 64,
@@ -81,6 +82,11 @@ pub(super) fn bind(
         mipmap_filter: MipmapFilterMode::Linear,
         ..Default::default()
     });
+    let faces = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("play tile faces"),
+        contents: bytemuck::cast_slice(layers),
+        usage: BufferUsages::STORAGE,
+    });
     device.create_bind_group(&BindGroupDescriptor {
         label: Some("play tiles"),
         layout: &pipeline.get_bind_group_layout(1),
@@ -92,6 +98,10 @@ pub(super) fn bind(
             BindGroupEntry {
                 binding: 1,
                 resource: BindingResource::Sampler(&sampler),
+            },
+            BindGroupEntry {
+                binding: 2,
+                resource: faces.as_entire_binding(),
             },
         ],
     })

@@ -19,6 +19,7 @@ struct View {
 
 @group(1) @binding(0) var tiles: texture_2d_array<f32>;
 @group(1) @binding(1) var tile_sampler: sampler;
+@group(1) @binding(2) var<storage, read> face_layers: array<i32>;
 @group(2) @binding(0) var atlas: texture_2d<f32>;
 
 @vertex fn vertex(@builtin(vertex_index) index: u32,
@@ -58,7 +59,7 @@ struct View {
         // Exact meshes may share a batch with boxes after an edit.
         return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0u,vec2f(),-1,0.);
     }
-    var layer = (group_id - 1) * 3 + select(0, i32(face) - 1, face / 2u == 1u);
+    let layer = face_layers[u32(group_id) * 6u + face];
     let corner = array(0u,1u,3u,0u,3u,2u)[id%6u];
     var uv = extent * vec2f(f32(corner & 1u),f32(corner >> 1u));
     let side = 1.-f32(face & 1u);

@@ -29,7 +29,12 @@
     "craftverse:block:repeater": "repeater",
     "craftverse:block:redstone_torch": "redstone_torch",
     "craftverse:block:hopper": ["hopper_outside", "hopper_top", "hopper_outside"],
-    "craftverse:block:furnace": ["furnace_front", "furnace_top", "furnace_top"],
+    "craftverse:block:furnace": {
+      "side": "furnace_side",
+      "top": "furnace_top",
+      "front": "furnace_front",
+      "litFront": "furnace_front_on"
+    },
     "craftverse:block:wheat": "wheat_stage7",
     "craftverse:block:chest": {
       "texture": "entity/chest/normal",

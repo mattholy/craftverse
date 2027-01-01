@@ -38,6 +38,7 @@ mod landmarks;
 mod legacy;
 mod life;
 mod materials;
+pub use materials::TileBinding;
 mod mob;
 mod respawn;
 mod signal;

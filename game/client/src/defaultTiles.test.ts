@@ -6,6 +6,60 @@ import { preparePack, previewPack, readPack } from '../default-tiles'
 import sources from '../../content/resources/default/sources.json'
 
 describe('local base resource pack', () => {
+  it('upgrades generated cube models and keeps user-edited textures across relaunches', () => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'cv-facing-'))
+    const root = resolve(dir, 'resources')
+    const put = (path: string, data: unknown) => {
+      const file = resolve(root, path)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, Buffer.isBuffer(data) ? data : JSON.stringify(data))
+    }
+    try {
+      const id = 'craftverse:block:kiln'
+      put('default/pack.mcmeta', { pack: { description: 'test' } })
+      const mapping = (value: unknown) =>
+        put('default/sources.json', { blocks: { [id]: value }, items: {}, gui: {} })
+      mapping(['dark', 'cap', 'cap'])
+      put('../data/blocks/kiln.json', {})
+      put('../data/workshop.json', { items: [] })
+      const png = (n: number) => {
+        const data = Buffer.alloc(34, n)
+        data.writeUInt32BE(0x89504e47)
+        return data
+      }
+      for (const [i, face] of ['dark', 'glow', 'wall', 'cap'].entries()) {
+        put('.mc/assets/minecraft/textures/block/' + face + '.png', png(i))
+      }
+      preparePack(root)
+      const generated = 'default/assets/craftverse/'
+      put(generated + 'textures/block/kiln_top.png', png(4))
+      const states = ['false', 'true'].flatMap((lit) =>
+        ['north', 'east', 'south', 'west'].map((facing) => ({ properties: { facing, lit } })),
+      )
+      put('../data/blocks/kiln.json', { definition: { states } })
+      mapping({ front: 'dark', litFront: 'glow', side: 'wall', top: 'cap' })
+      const pack = previewPack(root)!
+      expect(pack.blocks[id]!.map((face) => face.png)).toEqual(
+        [2, 4, 4].map((i) => png(i).toString('base64')),
+      )
+      expect(pack.oriented).toEqual(
+        states.map(({ properties }, i) => ({
+          state: { id, properties },
+          rotation: (i % 4) * 90,
+          front: { png: png(i < 4 ? 0 : 1).toString('base64') },
+        })),
+      )
+      put(generated + 'textures/block/kiln_front_on.png', png(5))
+      rmSync(resolve(root, generated + 'models/block/kiln_on.json'))
+      expect(previewPack(root)!.oriented[4]!.front.png).toEqual(png(5).toString('base64'))
+      expect(readFileSync(resolve(root, '.mc/assets/minecraft/textures/block/glow.png'))).toEqual(
+        png(1),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('resolves block, sprite and GUI IDs without changing source bytes', () => {
     const dir = mkdtempSync(resolve(tmpdir(), 'cv-pack-'))
     const root = resolve(dir, 'resources')

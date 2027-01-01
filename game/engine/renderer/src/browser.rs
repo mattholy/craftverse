@@ -3,7 +3,7 @@ use crate::graph::{FRAME, MATERIAL_FRAME, Pass, Stage, schedule};
 use crate::island::{Block, Island};
 use crate::material::{Kind, Materials, TILE};
 use crate::play::{
-    Play,
+    Play, TileBinding,
     view::{Key, Patch},
 };
 use crate::{
@@ -148,7 +148,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
         return Err(format!("cv:pipeline:{e}").into());
     }
     let play_tiles =
-        play.then(|| crate::play_tiles::bind(&device, &queue, &pipeline, &[255; 1024]));
+        play.then(|| crate::play_tiles::bind(&device, &queue, &pipeline, &[255; 1024], &[[-1; 6]]));
     Ok(Scene {
         celestial: play.then(|| crate::play_tiles::sky(&device, &queue, &sky, &pipeline, &[0; 4])),
         play_tiles,
@@ -294,19 +294,22 @@ impl Scene {
         if self.play_tiles.is_none() || !self.parts.is_empty() || ids.len() > 160 * 1024 {
             return 0;
         }
-        let Ok(names) = serde_json::from_str::<Vec<String>>(ids) else {
+        let Ok(names) = serde_json::from_str::<Vec<TileBinding>>(ids) else {
             return 0;
         };
         if !(1..=1365).contains(&names.len()) || pixels.len() != names.len() * 3072 {
             return 0;
         }
-        let matched = world.bind_tiles(&names);
+        let Some((matched, layers)) = world.bind_tile_models(&names) else {
+            return 0;
+        };
         if matched > 0 {
             self.play_tiles = Some(crate::play_tiles::bind(
                 &self.device,
                 &self.queue,
                 &self.pipeline,
                 pixels,
+                &layers,
             ));
         }
         matched
