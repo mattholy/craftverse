@@ -1,7 +1,7 @@
 {
   "server": {
-    "origin": "CV_ORIGIN must be a local page origin with a port",
-    "allowed": "Allowed page origin is {value}",
+    "origin": "Set CV_ORIGIN to one or more local HTTP or HTTPS origins with ports, separated by commas.",
+    "allowed": "Allowed game origins: {value}",
     "banner": "Craftverse headless probe",
     "unknown": "Unknown commit",
     "directory": "Missing directory. Use --probe <directory>",

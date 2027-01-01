@@ -1,7 +1,7 @@
 {
   "server": {
-    "origin": "CV_ORIGIN 必须是包含端口的本机网页来源",
-    "allowed": "允许的网页来源为 {value}",
+    "origin": "CV_ORIGIN 须填写含端口的本机 HTTP 或 HTTPS 来源，多个来源用英文逗号分隔。",
+    "allowed": "允许的游戏网页来源为 {value}",
     "banner": "Craftverse 无窗口环境检测",
     "unknown": "未知提交",
     "directory": "缺少检测目录，请使用 --probe <目录>",

@@ -7,6 +7,32 @@ use wtransport::{Endpoint, Identity, ServerConfig, endpoint::IncomingSession};
 
 const DEADLINE: Duration = Duration::from_secs(12);
 
+// Only the operator may opt into sharing one world between different local sites.
+// Reject the whole list on a typo. Never trust an Origin supplied by the client itself.
+fn local_origins(input: &str) -> Option<Arc<[String]>> {
+    input
+        .split(',')
+        .map(|entry| {
+            let origin = entry.trim();
+            let (scheme, authority) = origin.split_once("://")?;
+            let (host, port) = authority.split_once(':')?;
+            let number = port.parse::<u16>().ok()?;
+            if !matches!(host, "127.0.0.1" | "localhost")
+                || !matches!(scheme, "http" | "https")
+                || number == 0
+                || port != number.to_string()
+            {
+                return None;
+            }
+            // Browsers omit the default port in the Origin header.
+            Some(match (scheme, number) {
+                ("http", 80) | ("https", 443) => format!("{scheme}://{host}"),
+                _ => origin.to_owned(),
+            })
+        })
+        .collect()
+}
+
 pub fn run(
     messages: &Messages,
     library: panel::Library,
@@ -14,15 +40,7 @@ pub fn run(
     port: u16,
 ) -> Result<(), String> {
     let origin = std::env::var("CV_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".into());
-    let local = origin.split_once("://").is_some_and(|(scheme, host)| {
-        matches!(scheme, "http" | "https")
-            && host.split_once(':').is_some_and(|(ip, port)| {
-                matches!(ip, "127.0.0.1" | "localhost") && port.parse::<u16>().is_ok_and(|n| n > 0)
-            })
-    });
-    if !local {
-        return Err(messages.text("origin").into());
-    }
+    let origins = local_origins(&origin).ok_or(messages.text("origin"))?;
     let bind = match std::env::var("CV_BIND").as_deref() {
         Err(_) | Ok("127.0.0.1") => Ipv4Addr::LOCALHOST,
         Ok("0.0.0.0") => Ipv4Addr::UNSPECIFIED,
@@ -62,7 +80,7 @@ pub fn run(
                 &instance
             )
         );
-        println!("{}", messages.with_value("allowed", &origin));
+        println!("{}", messages.with_value("allowed", &origins.join(", ")));
 
         panel::announce(messages, &panel, initial);
         panel.current().0.start();
@@ -73,7 +91,7 @@ pub fn run(
                 incoming.refuse();
                 continue;
             };
-            let allowed = origin.clone();
+            let allowed = origins.clone();
             let (peers, catalog) = panel.current();
             tokio::spawn(async move {
                 let _slot = slot;
@@ -89,12 +107,16 @@ pub fn run(
 
 async fn handshake(
     incoming: IncomingSession,
-    origin: &str,
+    origins: &[String],
     catalog: [u8; 66],
     players: Arc<Players>,
 ) -> Option<Participant> {
     let request = incoming.await.ok()?;
-    if request.origin() != Some(origin) || request.path() != "/play" {
+    if !request
+        .origin()
+        .is_some_and(|v| origins.iter().any(|o| o == v))
+        || request.path() != "/play"
+    {
         request.forbidden().await;
         return None;
     }
@@ -140,6 +162,35 @@ fn compare(expected: &[u8; 66], offered: &[u8; 66]) -> &'static [u8; 4] {
         b"MAPS"
     } else {
         b"PASS"
+    }
+}
+
+#[test]
+fn explicit_local_origins_only() {
+    let entries = local_origins("https://127.0.0.1:4001, http://localhost:4002").unwrap();
+    assert_eq!(
+        &*entries,
+        ["https://127.0.0.1:4001", "http://localhost:4002"]
+    );
+    assert_eq!(
+        local_origins("https://localhost:443").unwrap()[0],
+        "https://localhost"
+    );
+    for bad in [
+        "",
+        "*",
+        "null",
+        "https://localhost",
+        "https://localhost:0",
+        "https://localhost:443/",
+        "https://localhost:04001",
+        "http://localhost:65536",
+        "https://localhost.attacker.invalid:4001",
+        "http://0.0.0.0:4001",
+        "https://localhost:4001,",
+        "https://localhost:4001,https://example.com:4002",
+    ] {
+        assert!(local_origins(bad).is_none(), "{bad}");
     }
 }
 
