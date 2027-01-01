@@ -23,6 +23,7 @@ pub(super) struct Entry {
     pub voxel: Voxel,
     pub rgb: u32,
     tile: u16,
+    icon: u16,
     pub geometry: Shape,
     pub environment: dynamics::Environment,
 }
@@ -38,7 +39,7 @@ impl Play {
         self.materials
             .build
             .iter()
-            .map(|(_, i)| self.materials.entries[*i].tile)
+            .map(|(_, i)| self.materials.entries[*i].icon)
             .collect()
     }
 }
@@ -101,14 +102,35 @@ impl Play {
             };
             layers.push(faces.map(|n| base + n));
         }
+        // Horizontal pillars share the original pixels. Only the face lookup
+        // changes. Mesh groups have 11 bits, atlas indices use the low 12.
+        let mut horizontal = BTreeMap::new();
+        for (id, indices) in &self.materials.axes {
+            let Some(&tile) = blocks.get(id.as_str()) else {
+                continue;
+            };
+            if layers.len() + 2 > 2048 {
+                return None;
+            }
+            let side = i32::from(tile - 1) * 3;
+            let rotated = side | 4096;
+            horizontal.insert(indices[0], layers.len() as u16);
+            layers.push([side + 1, side + 2, rotated, rotated, rotated, rotated]);
+            horizontal.insert(indices[2], layers.len() as u16);
+            layers.push([rotated, rotated, side, side, side + 1, side + 2]);
+        }
         let mut matched = BTreeSet::new();
         for entry in &mut self.materials.entries {
             let id = entry.state.id.as_str();
-            entry.tile = states
+            entry.icon = states
                 .get(&entry.state)
                 .or_else(|| blocks.get(id))
                 .copied()
                 .unwrap_or_default();
+            entry.tile = horizontal
+                .get(&(entry.voxel.id.index() as usize))
+                .copied()
+                .unwrap_or(entry.icon);
             if entry.tile > 0 {
                 matched.insert(id);
             }
@@ -121,6 +143,7 @@ pub(super) struct Materials {
     pub build: Vec<(StableId, usize)>,
     pub initial: BTreeMap<StableId, usize>,
     slots: BTreeMap<StateRef, usize>,
+    axes: BTreeMap<StableId, [usize; 3]>,
     pub liquid: usize,
 }
 impl Materials {
@@ -185,6 +208,7 @@ impl Materials {
                 state: key,
                 voxel,
                 tile: 0,
+                icon: 0,
                 geometry,
                 rgb: u32::from_be_bytes([0, r, g, b]),
             });
@@ -212,6 +236,31 @@ impl Materials {
                 double.properties.insert("type".into(), "double".into());
                 shapes.bind_double(e.voxel.id, entries[*slots.get(&double)?].voxel.id);
             }
+        }
+        let mut axes = BTreeMap::new();
+        for (id, &i) in &initial {
+            let entry = &entries[i];
+            if entry.geometry != Shape::Full
+                || entry.state.properties.len() != 1
+                || !entry.state.properties.contains_key("axis")
+                || registry
+                    .block(id.as_str())?
+                    .definition
+                    .as_ref()?
+                    .states()
+                    .len()
+                    != 3
+            {
+                continue;
+            }
+            let [Some(x), Some(y), Some(z)] = ["x", "y", "z"].map(|axis| {
+                let mut state = entry.state.clone();
+                state.properties.insert("axis".into(), axis.into());
+                slots.get(&state).copied()
+            }) else {
+                continue;
+            };
+            axes.insert(id.clone(), [x, y, z]);
         }
         let mut build = Vec::new();
         let mut seen = BTreeSet::new();
@@ -247,14 +296,34 @@ impl Materials {
             build,
             initial,
             slots,
+            axes,
             liquid,
         })
     }
     pub fn resolve(&self, state: &StateRef) -> Option<Voxel> {
         Some(self.entries[*self.slots.get(state)?].voxel)
     }
+    pub fn part(&self, id: &StableId, [x, y, z]: [i64; 3]) -> usize {
+        if let Some(axes) = self.axes.get(id) {
+            if x > 1 && y == 1 && z == 1 {
+                return axes[0];
+            }
+            if z > 1 && x == 1 && y == 1 {
+                return axes[2];
+            }
+        }
+        self.initial[id]
+    }
     pub fn placement(&self, index: usize, facing: Facing) -> Voxel {
         let entry = &self.entries[self.build[index].1];
+        if let Some(axes) = self.axes.get(&entry.state.id) {
+            let axis = match facing {
+                Facing::East | Facing::West => 0,
+                Facing::Up | Facing::Down => 1,
+                Facing::North | Facing::South => 2,
+            };
+            return self.entries[axes[axis]].voxel;
+        }
         let mut state = entry.state.clone();
         if let Some(s) = state.properties.get_mut("facing") {
             *s = serde_json::to_value(facing)

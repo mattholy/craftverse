@@ -203,7 +203,7 @@ fn ground_cover(out: &mut Vec<Patch>, at: [i64; 3], entry: &materials::Entry) {
 fn cuboid(out: &mut Vec<Patch>, [x, y, z]: [i64; 3], [w, h, d]: [i64; 3], material: u64) {
     // Eleven bits for the texture ID and thirteen for depth fit exactly in f32.
     // Only chunk-aligned merged runs can exceed 4096 voxels.
-    debug_assert!((1..=65536).contains(&d) && (d <= 4096 || d % 16 == 0) && material >> 24 <= 1365);
+    debug_assert!((1..=65536).contains(&d) && (d <= 4096 || d % 16 == 0) && material >> 24 <= 2047);
     let depth = if d <= 4096 { d - 1 } else { 4095 + d / 16 };
     let mut q = patch(
         [x, y + h - 1, z],

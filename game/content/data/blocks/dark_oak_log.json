@@ -6,10 +6,26 @@
     "color": [86, 57, 35],
     "queue": "opaque",
     "collision": "full",
-    "initial": {},
+    "initial": {
+      "axis": "y"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "axis": "x"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "axis": "y"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "axis": "z"
+        },
         "brightness": 0
       }
     ]

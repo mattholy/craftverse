@@ -131,7 +131,7 @@ impl Play {
         out.extend(parts.iter().map(|([u, v, w], size, id)| BoxPart {
             min: [x + u, y + v, z + w],
             size: *size,
-            material: self.materials.initial[id],
+            material: self.materials.part(id, *size),
         }));
     }
 

@@ -345,3 +345,16 @@ fn standalone_tool_speed_does_not_grant_loot_or_silk_access() {
         assert!(open(&invalid).is_none(), "{path}");
     }
 }
+
+#[test]
+fn horizontal_timber_survives_a_region_round_trip() {
+    let mut p = shaft(json!([{"item":"craftverse:item:spruce_log","count":1}]));
+    place(&mut p, "spruce_log");
+    let at = p.pick(0., 0.).unwrap().block;
+    let q = reopen(&mut p, Play::new(42, false));
+    let v = q.world.get(at).unwrap().unwrap();
+    let state = &q.materials.entries[v.id.index() as usize].state;
+    assert_eq!(state.id.name(), "spruce_log");
+    assert_eq!(state.properties["axis"], "x");
+    assert_eq!(count(&q, "craftverse:item:spruce_log"), 0);
+}

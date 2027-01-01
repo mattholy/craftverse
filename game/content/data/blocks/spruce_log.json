@@ -7,42 +7,24 @@
     "queue": "opaque",
     "collision": "full",
     "initial": {
-      "facing": "up"
+      "axis": "y"
     },
     "states": [
       {
         "properties": {
-          "facing": "up"
+          "axis": "x"
         },
         "brightness": 0
       },
       {
         "properties": {
-          "facing": "north"
+          "axis": "y"
         },
         "brightness": 0
       },
       {
         "properties": {
-          "facing": "east"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "south"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "west"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "down"
+          "axis": "z"
         },
         "brightness": 0
       }

@@ -59,7 +59,7 @@ struct View {
         // Exact meshes may share a batch with boxes after an edit.
         return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0u,vec2f(),-1,0.);
     }
-    let layer = face_layers[u32(group_id) * 6u + face];
+    var layer = face_layers[u32(group_id) * 6u + face];
     let corner = array(0u,1u,3u,0u,3u,2u)[id%6u];
     var uv = extent * vec2f(f32(corner & 1u),f32(corner >> 1u));
     let side = 1.-f32(face & 1u);
@@ -87,9 +87,15 @@ struct View {
         cutoff+=0.91*smoothstep(65.,225.,meters);
     }
     let light = array(0.80,0.74,1.,0.49,0.86,0.66)[face];
+    var tile_uv = array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis];
+    // Bit 12 rotates a side texture by a quarter turn for horizontal pillars.
+    if layer >= 4096 {
+        tile_uv = vec2f(-tile_uv.y, tile_uv.x);
+        layer &= 4095;
+    }
     return Vertex(vec4f(vec2f(right*view.orbit.z/view.orbit.w, up)*1.428148, 0.04, depth),
         color*light, d, n, index / 18u,
-        array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis],layer,cutoff);
+        tile_uv, layer, cutoff);
 }
 
 @fragment fn fragment(in: Vertex) -> @location(0) vec4f {

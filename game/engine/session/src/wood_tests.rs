@@ -219,3 +219,49 @@ fn interrupted_harvest_resets_and_full_pack_preserves_the_drop() {
     assert_eq!(count(&q, "birch_log"), 1);
     assert!(q.sim.drops.is_empty());
 }
+
+#[test]
+fn timber_placement_and_end_grain_follow_all_six_faces() {
+    use craftverse_engine::registry::Facing::*;
+    let mut p = Play::new(SEED, true);
+    let mut tested = 0;
+    let (_, layers) = p
+        .bind_tile_models(&[materials::TileBinding::Block(
+            "craftverse:block:oak_log".into(),
+        )])
+        .unwrap();
+    for (i, (item, initial)) in p.materials.build.iter().enumerate() {
+        let name = item.name();
+        if !(name.ends_with("_log")
+            || name.ends_with("_wood")
+            || name.ends_with("_hyphae")
+            || matches!(
+                name.strip_prefix("stripped_").unwrap_or(name),
+                "bamboo_block" | "warped_stem" | "crimson_stem"
+            ))
+        {
+            continue;
+        }
+        tested += 1;
+        let id = &p.materials.entries[*initial].state.id;
+        assert_eq!(p.materials.initial[id], *initial);
+        for (axis, faces, size, texture) in [
+            ("x", [East, West], [3, 1, 1], [1, 2, 4096, 4096, 4096, 4096]),
+            ("y", [Up, Down], [1, 3, 1], [0, 0, 1, 2, 0, 0]),
+            ("z", [South, North], [1, 1, 3], [4096, 4096, 0, 0, 1, 2]),
+        ] {
+            for face in faces {
+                let voxel = p.materials.placement(i, face);
+                let index = voxel.id.index() as usize;
+                let entry = &p.materials.entries[index];
+                assert_eq!(entry.state.properties["axis"], axis, "{name}");
+                assert_eq!(p.materials.part(id, size), index);
+                if name == "oak_log" {
+                    assert_eq!(layers[(entry.render() >> 24) as usize], texture);
+                    assert_eq!(p.item_tiles()[i], 1);
+                }
+            }
+        }
+    }
+    assert_eq!(tested, 50);
+}
