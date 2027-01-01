@@ -420,6 +420,18 @@ impl Play {
         // A zero stride requests one surface sample per block, without
         // rebuilding unedited underground meshes beyond the simulation ring.
         let sample = step.max(1);
+        if self.algorithm == Algorithm::Cavern {
+            let d = sampler.as_ref().expect("playable cavern");
+            let [min, end] = d.definition().bounds;
+            return (
+                Tile {
+                    step,
+                    min: min as f32,
+                    max: end as f32,
+                },
+                self.cavern_mesh(d, [pos.0 * SIDE, pos.1 * SIDE], SIDE, sample),
+            );
+        }
         for dx in (0..SIDE).step_by(sample as usize) {
             for dz in (0..SIDE).step_by(sample as usize) {
                 let (x, z) = (pos.0 * SIDE + dx, pos.1 * SIDE + dz);
@@ -513,7 +525,6 @@ impl Play {
         let FramePlan {
             draw,
             upload,
-            upload_bytes,
             missing,
             ..
         } = l.planner.frame_cached(&visible, &l.cache);
@@ -593,7 +604,39 @@ impl Play {
             }
         }
         candidates.sort_unstable();
-        let mut bytes = UPLOAD - upload_bytes;
+        let cavern = self.algorithm == Algorithm::Cavern;
+        let edge_bytes = if cavern { 4 * size_of::<Patch>() } else { 0 };
+        // The planner counts quads before model filtering. Use the actual
+        // upload size so newly visible columns can use the remaining space.
+        let upload_bytes = output
+            .upload
+            .iter()
+            .map(|(_, v)| v.len() * size_of::<Patch>())
+            .sum::<usize>();
+        let mut bytes = UPLOAD.saturating_sub(upload_bytes + edge_bytes);
+        if cavern {
+            // A steep turn can consume an entire frame's upload allowance on
+            // previously hidden sections. Cache a backup before that happens.
+            for &pos in &self.loaded {
+                if bytes < 8192 {
+                    break;
+                }
+                if pending.contains(&pos)
+                    || self.landscape.far.contains_key(&pos)
+                    || self.window.journal.contains_key(&pos)
+                {
+                    continue;
+                }
+                let (tile, data) = self.distant(pos, SIDE / 2);
+                let size = data.len() * size_of::<Patch>();
+                if size > bytes {
+                    break;
+                }
+                bytes -= size;
+                output.upload.push((Key::Far(pos), data));
+                self.landscape.far.insert(pos, tile);
+            }
+        }
         let mut work = 0;
         for (_, pos) in candidates {
             let x = (pos.0 * SIDE) as f32;
@@ -619,19 +662,25 @@ impl Play {
                 }
             };
             if old != Some(step) {
-                // Replace a whole footprint in a single upload; retain its old coverage until then.
-                if work < 12 && bytes >= 8192 && (work == 0 || !slice.expired()) {
-                    let (tile, data) = self.distant(pos, step);
+                // A cold cavern can expose several storeys through one missing
+                // footprint. Cover new tiles first, including loaded chunks
+                // waiting for newly visible sections on a turn. Never cover
+                // an edit with sampled terrain.
+                let preview = cavern && old.is_none() && step != 1 && bytes >= 2048;
+                let refine =
+                    !preview && work < 12 && bytes >= 8192 && (work == 0 || !slice.expired());
+                if refine || preview {
+                    let (tile, data) = self.distant(pos, if refine { step } else { SIDE });
                     let size = data.len() * size_of::<Patch>();
-                    if size > bytes {
-                        output.missing += 1;
-                        continue;
+                    work += usize::from(refine);
+                    // Leave the previous mesh drawable until its replacement fits.
+                    if size <= bytes {
+                        bytes -= size;
+                        output.upload.push((Key::Far(pos), data));
+                        self.landscape.far.insert(pos, tile);
                     }
-                    bytes -= size;
-                    output.upload.push((Key::Far(pos), data));
-                    self.landscape.far.insert(pos, tile);
-                    work += 1;
-                } else {
+                }
+                if self.landscape.far.get(&pos).is_none_or(|t| t.step != step) {
                     output.missing += 1;
                 }
             }
@@ -820,23 +869,21 @@ impl Play {
                 }
             }
         }
+        let mut horizon = std::mem::take(&mut self.landscape.horizon);
+        horizon.advance_sliced(
+            self,
+            center,
+            bytes.saturating_sub(parts.len() * size_of::<Patch>()),
+            &mut output,
+            Some((&slice, pose, height)),
+        );
+        if cavern && horizon.visible_center().is_none() {
+            self.close_cavern_edges(center, &mut parts);
+        }
         if !parts.is_empty() {
             output.draw.push(Key::Dynamic);
             output.upload.push((Key::Dynamic, parts));
         }
-        let mut horizon = std::mem::take(&mut self.landscape.horizon);
-        let used = output
-            .upload
-            .iter()
-            .map(|(_, v)| v.len() * size_of::<Patch>())
-            .sum();
-        horizon.advance_sliced(
-            self,
-            center,
-            UPLOAD.saturating_sub(used),
-            &mut output,
-            Some((&slice, pose, height)),
-        );
         if output.missing == 0 && horizon.visible_center().is_some_and(|p| p != center) {
             output.mask_chunks = RANGE as f32;
         }

@@ -69,6 +69,9 @@ fn mesh(caps: &Surface, n: usize, [x, z]: [i64; 2], step: i64, terrain: bool) ->
 
 impl Play {
     pub(super) fn proxy(&self, c: Cell, detail: i64) -> Vec<Patch> {
+        if self.algorithm == Algorithm::Cavern {
+            return self.cavern_proxy(c, detail);
+        }
         if c.side == 1 {
             let p = ChunkPos(c.x, c.z);
             // The inner seam shares the near path. Edits retain exact geometry.

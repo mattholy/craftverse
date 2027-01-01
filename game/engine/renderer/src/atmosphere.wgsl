@@ -1,6 +1,9 @@
 // Shared by the sky pass and the terrain fade. The same view ray must
 // produce the same colour at the far edge, including clouds and sunsets.
 fn sky_color(ray: vec3f, time: vec4f, camera: vec4f) -> vec4f {
+    // No celestial background beyond a sealed world's finite draw distance.
+    // Both the sky pass and the outer LOD fade must use the same clear value.
+    if time.w < 0. { return vec4f(0.,0.,0.,1.); }
     let day = time.x;
     let rain = time.y;
     let angle = time.z * 6.2831853;

@@ -255,6 +255,55 @@ mod tests {
     }
 
     #[test]
+    fn standalone_cavern_clips_to_its_own_bounds_and_palette_without_a_horizon() {
+        let mut p = Play::open(42, true, &custom("shoal:world:abyss").to_string()).unwrap();
+        assert!(p.set_distance(0));
+        assert_eq!(
+            p.bind_tiles(&["shoal:block:crust".into(), "shoal:block:salt_brick".into()]),
+            2
+        );
+        while p.stream() {}
+        let pose = craftverse_engine::mesh::Pose {
+            origin: p.eye().try_into().unwrap(),
+            yaw: 0.,
+            pitch: 0.,
+            fov_y: 70f32.to_radians(),
+            aspect: 16. / 9.,
+            near: 0.04,
+            far: 4096.,
+        };
+        let frame = p.frame(pose, 720);
+        assert_eq!(frame.horizon_m, 0.);
+        let mut checked = 0;
+        for (key, data) in frame.upload {
+            match key {
+                view::Key::Far(_) => {
+                    for y in [-144., 373.] {
+                        assert!(data.iter().any(|q| q[1] >= y
+                            && q[1] - q[8] < y
+                            && (-1. - q[3]) as u32 & 2047 == 2));
+                    }
+                    checked += 1;
+                }
+                view::Key::Dynamic => {
+                    assert_eq!(
+                        data.iter()
+                            .filter(|q| q[1] == -144.
+                                && q[3] as u32 / 8 == 1
+                                && q[7].max(q[8]) == 518.)
+                            .count(),
+                        4
+                    );
+                }
+                _ => {}
+            }
+        }
+        assert!(checked > 0 && frame.draw.contains(&view::Key::Dynamic));
+        go(&mut p, "shoal:world:clouds");
+        assert!(p.atmosphere()[3] >= 0.);
+    }
+
+    #[test]
     fn standalone_cavern_veins_use_the_active_package_and_reject_invalid_hosts() {
         let vein = json!({
             "salt":812,"block":"shoal:block:salt_brick","hosts":["CavernRock"],"size":7,

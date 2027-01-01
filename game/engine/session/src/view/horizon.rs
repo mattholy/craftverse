@@ -1,5 +1,6 @@
 //! Discardable samples. One cache belongs to one Play and one dimension.
 //! It never feeds the collision window, generator journal, or player snapshot.
+mod cavern;
 mod pages;
 mod surface;
 use super::*;
@@ -166,6 +167,14 @@ impl Horizon {
         self.pending = true;
         let reach = self.projection.reach(self.detail, self.budget, self.radius)
             * (1. - f32::from(self.refinement) / 8.);
+        // One cavern footprint carries several stories of rock and liquid.
+        // Space the subdivision rings farther apart in resolution, keeping
+        // the full viewing distance and all vertical intervals.
+        let reach = if play.algorithm == Algorithm::Cavern {
+            reach * 0.5
+        } else {
+            reach
+        };
         // Keep the requested radius fully opaque. A 1/8 outer band fades
         // into the sky. No need to sample the corners outside that circle.
         let edge = self.radius + self.radius / 8;

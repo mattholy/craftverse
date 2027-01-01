@@ -97,7 +97,13 @@ impl Play {
             .filter(|_| self.is_terrain())
     }
     pub fn atmosphere(&self) -> [f32; 4] {
-        self.weather_at(self.actor.body.origin().0.0)
+        let mut sky = self.weather_at(self.actor.body.origin().0.0);
+        // The last channel is the visible moon phase (0..7). A sealed
+        // dimension has no sky, even before the first horizon is resident.
+        if self.algorithm == Algorithm::Cavern {
+            sky[3] = -1.;
+        }
+        sky
     }
     pub(super) fn weather_at(&self, [x, _, z]: [i64; 3]) -> [f32; 4] {
         let Some(c) = &self.game.climate else {
