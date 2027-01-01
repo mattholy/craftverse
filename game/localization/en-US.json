@@ -653,6 +653,7 @@
     "crafting": "Crafting",
     "storage": "Storage",
     "processing": "Processing",
+    "fuel": "Fuel",
     "readOnly": "Read only",
     "unavailable": "Need materials or space",
     "rejected": "No items were moved",

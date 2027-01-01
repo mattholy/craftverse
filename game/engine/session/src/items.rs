@@ -58,6 +58,20 @@ impl Rules {
             _ => None,
         }
     }
+    pub(super) fn fuel_station(&self, id: &StableId) -> Option<&StableId> {
+        let UseKind::Processing { station } = &self.catalog.block_use(id)?.kind else {
+            return None;
+        };
+        self.catalog
+            .processor(station.as_str())?
+            .fueled()
+            .then_some(station)
+    }
+
+    pub(super) fn world_device(&self, id: &StableId) -> bool {
+        self.storage_size(id).is_some() || self.fuel_station(id).is_some()
+    }
+
     pub(super) fn fresh_machine(&self) -> Machine {
         self.catalog
             .station(self.station.as_str())
@@ -73,8 +87,7 @@ impl Rules {
 fn legacy_machine() -> Machine {
     Machine {
         slots: vec![None, None],
-        output: None,
-        elapsed: 0,
+        ..Default::default()
     }
 }
 
@@ -147,6 +160,7 @@ enum Group {
     Chest,
     Grid,
     Kiln,
+    Output,
 }
 type Address = (Group, usize);
 
@@ -267,7 +281,9 @@ impl Items {
         (rules.portable
             || (self.workshop.chest.iter().all(Option::is_none)
                 && self.workshop.kiln.slots.iter().all(Option::is_none)
-                && self.workshop.kiln.output.is_none()))
+                && self.workshop.kiln.output.is_none()
+                && self.workshop.kiln.remaining == 0
+                && self.workshop.kiln.recipes_used.is_empty()))
             && rules.processor().valid(&self.workshop.kiln)
             && self.backpack.len() <= rules.capacity
             && self.workshop.ground.len() <= 256
@@ -296,7 +312,7 @@ impl Items {
             Group::Grid => self.workshop.grid.get_mut(i),
             Group::Armor => self.workshop.life.as_mut()?.armor_mut().into_iter().nth(i),
             Group::Offhand if i == 0 => Some(&mut self.workshop.life.as_mut()?.offhand),
-            Group::Offhand => None,
+            Group::Offhand | Group::Output => None,
         }
     }
 
@@ -775,6 +791,7 @@ impl Play {
         let mut next = self.items.clone();
         next.backpack
             .resize(next.backpack.len().max(self.rules.capacity), None);
+        let collect = matches!(action, Action::Collect);
         if next
             .apply(
                 action,
@@ -785,6 +802,18 @@ impl Play {
             .is_none()
         {
             return false;
+        }
+        if collect {
+            let roll = self.experience_roll(self.actor.body.origin().0);
+            let xp = self
+                .rules
+                .processor()
+                .take_experience(&mut next.workshop.kiln, roll);
+            if let Some(state) = &mut next.workshop.life
+                && !state.gain_amount(&self.rules, &mut next.backpack, xp)
+            {
+                return false;
+            }
         }
         self.input.cancel();
         self.items = next;

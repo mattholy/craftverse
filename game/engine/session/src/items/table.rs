@@ -81,27 +81,98 @@ impl Items {
             Action::Quick((Group::Grid, i)) => {
                 let source = cargo.get_mut(i)?;
                 let limit = rules.catalog.limit(source);
-                // The container menu traverses player slots backwards: last
-                // hotbar slot first, then the bottom right of the main grid.
-                let n = next.backpack.len().min(9);
-                let (bar, main) = next.backpack.split_at_mut(n);
-                let mut moved = false;
-                for empty in [false, true] {
-                    for slot in bar.iter_mut().rev().chain(main.iter_mut().rev()) {
-                        if slot.is_none() == empty {
-                            moved |= transfer(source, slot, limit, limit, false);
-                        }
-                        if source.is_none() {
-                            break;
-                        }
-                    }
-                }
-                moved.then_some(())?;
+                next.receive(source, limit)?;
             }
             other => next.gesture(rules, other, Surface::Storage(&mut cargo))?,
         }
         (next.valid(rules) && cargo.iter().flatten().all(|s| rules.catalog.valid(s)))
             .then_some((next, cargo))
+    }
+
+    fn receive(&mut self, source: &mut Slot, limit: u16) -> Option<()> {
+        // The container menu traverses player slots backwards: last
+        // hotbar slot first, then the bottom right of the main grid.
+        let n = self.backpack.len().min(9);
+        let (bar, main) = self.backpack.split_at_mut(n);
+        let mut moved = false;
+        for empty in [false, true] {
+            for slot in bar.iter_mut().rev().chain(main.iter_mut().rev()) {
+                if slot.is_none() == empty {
+                    moved |= transfer(source, slot, limit, limit, false);
+                }
+                if source.is_none() {
+                    break;
+                }
+            }
+        }
+        moved.then_some(())
+    }
+
+    pub(crate) fn at_machine(
+        &self,
+        rules: &Rules,
+        proc: Processor<'_>,
+        machine: &Machine,
+        request: TableRequest,
+        roll: impl FnMut() -> u8,
+    ) -> Option<(Self, Machine)> {
+        let mut next = self.clone();
+        next.backpack.resize(rules.capacity, None);
+        let mut m = machine.clone();
+        let limit = rules.catalog.limit(&m.output);
+        match request.action {
+            Action::Click {
+                slot: (Group::Output, 0),
+                right,
+            } => {
+                let count = m.output.as_ref()?.count.get();
+                let amount = if right { count.div_ceil(2) } else { count };
+                transfer(
+                    &mut m.output,
+                    &mut next.workshop.table.cursor,
+                    amount,
+                    limit,
+                    false,
+                )
+                .then_some(())?;
+            }
+            Action::Hotbar {
+                from: (Group::Output, 0),
+                index,
+            } if index < 9 => {
+                transfer(
+                    &mut m.output,
+                    next.backpack.get_mut(index)?,
+                    limit,
+                    limit,
+                    false,
+                )
+                .then_some(())?;
+            }
+            Action::Quick((Group::Output, 0)) => next.receive(&mut m.output, limit)?,
+            Action::Quick((Group::Grid, i)) => {
+                let from = m.slots.get_mut(i)?;
+                next.receive(from, rules.catalog.limit(from))?;
+            }
+            Action::Quick((Group::Backpack, i)) => {
+                let from = next.backpack.get_mut(i)?;
+                let stack = from.as_ref()?;
+                let slot = (0..m.slots.len()).find(|&j| proc.accepts(j, stack))?;
+                let limit = rules.catalog.limit(from).min(proc.slot_limit(slot));
+                transfer(from, &mut m.slots[slot], limit, limit, false).then_some(())?;
+            }
+            other => next.gesture(rules, other, Surface::Storage(&mut m.slots))?,
+        }
+        proc.changed(machine, &mut m);
+        if machine.output != m.output {
+            let xp = proc.take_experience(&mut m, roll);
+            if let Some(state) = &mut next.workshop.life {
+                state
+                    .gain_amount(rules, &mut next.backpack, xp)
+                    .then_some(())?;
+            }
+        }
+        (next.valid(rules) && proc.valid(&m)).then_some((next, m))
     }
 
     pub(super) fn return_table(&mut self, rules: &Rules) -> bool {

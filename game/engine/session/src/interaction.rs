@@ -315,12 +315,26 @@ impl Play {
             if rule.wear > 0 && !wear(&mut bag[slot], rule.wear) {
                 return "denied";
             }
+            if let Some(station) = self.rules.fuel_station(id)
+                && let Some(mut machine) = self.port_at(target).and_then(|p| p.process.clone())
+                && let Some(mut state) = self.items.workshop.life.clone()
+            {
+                let proc = self.rules.catalog.processor(station.as_str()).unwrap();
+                let xp = proc.take_experience(&mut machine, self.experience_roll(target));
+                if !state.gain_amount(&self.rules, &mut bag, xp) {
+                    return "full";
+                }
+                growth = Some(state);
+            }
             // Breaking without a harvest must not create an empty drop queue
             // or trigger the direct-inventory progression reward.
             if rule.qualified() && rule.world_drop {
                 let stacks = rule.drops(target.0).collect();
                 let result = self.harvest_into_world(yaw, pitch, target, stacks);
                 if result == "ok" {
+                    if growth.is_some() {
+                        self.items.workshop.life = growth;
+                    }
                     self.items.backpack = bag;
                 }
                 return result;
@@ -335,7 +349,7 @@ impl Play {
             }
             if rule.qualified()
                 && natural
-                && let Some(mut state) = self.items.workshop.life.clone()
+                && let Some(mut state) = growth.clone().or_else(|| self.items.workshop.life.clone())
             {
                 if !state.gain(&self.rules, &mut bag) {
                     return "full";

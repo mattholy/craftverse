@@ -25,6 +25,8 @@ mod dynamics;
 mod ecology;
 mod fire;
 mod flow;
+#[cfg(test)]
+mod furnace_tests;
 mod interaction;
 mod modes;
 mod multiplayer;
@@ -337,11 +339,11 @@ impl Play {
         }
         // These simulations can move or consume a cell without a player
         // transaction. They do not carry the inventory of a world device.
-        if (game.fluid.is_some() && rules.storage_size(&game.layers.liquid).is_some())
+        if (game.fluid.is_some() && rules.world_device(&game.layers.liquid))
             || game
                 .fire
                 .as_ref()
-                .is_some_and(|f| f.fuel.iter().any(|id| rules.storage_size(id).is_some()))
+                .is_some_and(|f| f.fuel.iter().any(|id| rules.world_device(id)))
         {
             return None;
         }
@@ -566,6 +568,11 @@ impl Play {
 impl Play {
     fn record_commit(&mut self, commit: craftverse_engine::world::Commit) {
         self.targets.changed(&self.instance, &commit);
+        self.record_state_update(commit);
+    }
+
+    // Internal state transitions preserve the identity of the live device.
+    fn record_state_update(&mut self, commit: craftverse_engine::world::Commit) {
         self.landscape.edited(&commit);
         self.light.apply(&self.world, &commit).unwrap();
         for &block in commit.changes.keys() {

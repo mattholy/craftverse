@@ -15,10 +15,12 @@ impl Circuit {
 }
 impl Port {
     pub fn empty(&self) -> bool {
-        self.process
-            .as_ref()
-            .is_none_or(|m| m.output.is_none() && m.slots.iter().all(Option::is_none))
-            && self.cargo.iter().all(Option::is_none)
+        self.process.as_ref().is_none_or(|m| {
+            m.output.is_none()
+                && m.slots.iter().all(Option::is_none)
+                && m.remaining == 0
+                && m.recipes_used.is_empty()
+        }) && self.cargo.iter().all(Option::is_none)
     }
     pub fn valid_cargo(&self, c: &Circuit, r: &items::Rules) -> bool {
         (self.id == c.machine) == self.process.is_some()
@@ -27,10 +29,19 @@ impl Port {
             && self.cargo.iter().flatten().all(|s| r.catalog.valid(s))
     }
     fn insert(&mut self, from: &mut Slot, r: &items::Rules) -> bool {
+        self.feed(from, r, None)
+    }
+    fn feed(&mut self, from: &mut Slot, r: &items::Rules, target: Option<usize>) -> bool {
         let limit = r.catalog.limit(from);
         if let Some(machine) = &mut self.process {
-            let proc = r.processor();
+            let station = r.fuel_station(&self.id).unwrap_or(&r.station);
+            let proc = r.catalog.processor(station.as_str()).unwrap();
             for i in 0..machine.slots.len() {
+                if target.is_some_and(|j| i != j)
+                    || (proc.fueled() && !from.as_ref().is_some_and(|s| proc.accepts(i, s)))
+                {
+                    continue;
+                }
                 let mut next = machine.clone();
                 let mut source = from.clone();
                 if transfer(&mut source, &mut next.slots[i], 1, limit, false) {
@@ -68,18 +79,28 @@ fn send(ports: &mut [Port], source: usize, dest: usize, r: &items::Rules) {
     let Ok([a, b]) = ports.get_disjoint_mut([source, dest]) else {
         return;
     };
-    let aligned = a.end(false) == b.at;
+    let front = a.end(false);
     if let Some(machine) = &mut a.process {
+        let aligned = if r.fuel_station(&a.id).is_some() {
+            flow::around(a.at)[0] == b.at
+        } else {
+            front == b.at
+        };
         if aligned {
             b.insert(&mut machine.output, r);
         }
         return;
     }
-    if b.process.is_some() && b.end(true) != a.at {
-        return;
-    }
+    let target = if r.fuel_station(&b.id).is_some() {
+        Some(usize::from(flow::around(a.at)[0] != b.at))
+    } else {
+        if b.process.is_some() && b.end(true) != a.at {
+            return;
+        }
+        None
+    };
     for slot in &mut a.cargo {
-        if b.insert(slot, r) {
+        if b.feed(slot, r, target) {
             return;
         }
     }
@@ -111,11 +132,12 @@ impl Play {
         self.items.backpack = bag;
         Some(())
     }
-    pub(super) fn transport(&mut self) {
-        let Some(c) = &self.game.circuit else { return };
-        let t = &self.sim.cycles[&self.instance];
+    pub(super) fn transport(&mut self) -> bool {
+        let Some(t) = self.sim.cycles.get(&self.instance) else {
+            return false;
+        };
         if t.ports.is_empty() {
-            return;
+            return false;
         }
         let index: BTreeMap<_, _> = t
             .ports
@@ -127,31 +149,69 @@ impl Play {
             .map(|(i, p)| (p.at, i))
             .collect();
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
+        let mut changed = false;
+        let mut edits = vec![];
         for &i in index.values() {
-            if let Some(m) = &mut t.ports[i].process {
-                self.rules.processor().step(m);
+            let p = &mut t.ports[i];
+            let Some(m) = &mut p.process else { continue };
+            let station = self
+                .rules
+                .fuel_station(&p.id)
+                .unwrap_or(&self.rules.station);
+            let proc = self.rules.catalog.processor(station.as_str()).unwrap();
+            changed |= proc.step(m);
+            if proc.fueled() {
+                let at = Block(p.at);
+                let Ok(Some(voxel)) = self.world.get(at) else {
+                    continue;
+                };
+                let state = &self.materials.entries[voxel.id.index() as usize].state;
+                let lit = if m.remaining == 0 { "false" } else { "true" };
+                if state.properties.get("lit").is_some_and(|v| v != lit) {
+                    let mut next = state.clone();
+                    next.properties.insert("lit".into(), lit.into());
+                    if let Some(next) = self.materials.resolve(&next) {
+                        edits.push((at, Some(next)));
+                    }
+                }
             }
         }
-        if !t.tick.is_multiple_of(u64::from(c.interval)) {
-            return;
+        if let Some(c) = &self.game.circuit
+            && t.tick.is_multiple_of(u64::from(c.interval))
+        {
+            for &i in index.values() {
+                let p = &t.ports[i];
+                if p.id != c.hopper || p.level != 0 {
+                    continue;
+                }
+                let around = flow::around(p.at);
+                let vertical = |at| {
+                    index
+                        .get(&at)
+                        .copied()
+                        .filter(|&j| self.rules.fuel_station(&t.ports[j].id).is_some())
+                };
+                let output = vertical(around[0]).or_else(|| index.get(&p.end(false)).copied());
+                let input = vertical(around[5]).or_else(|| index.get(&p.end(true)).copied());
+                if let Some(j) = output
+                    && t.ports[j].id != c.hopper
+                {
+                    send(&mut t.ports, i, j, &self.rules);
+                }
+                if let Some(j) = input
+                    && t.ports[j].id != c.hopper
+                {
+                    send(&mut t.ports, j, i, &self.rules);
+                }
+            }
         }
-        for &i in index.values() {
-            let p = &t.ports[i];
-            if p.id != c.hopper || p.level != 0 {
-                continue;
-            }
-            let (input, output) = (p.end(true), p.end(false));
-            if let Some(&j) = index.get(&output)
-                && t.ports[j].id != c.hopper
-            {
-                send(&mut t.ports, i, j, &self.rules);
-            }
-            if let Some(&j) = index.get(&input)
-                && t.ports[j].id != c.hopper
-            {
-                send(&mut t.ports, j, i, &self.rules);
-            }
+        if !edits.is_empty()
+            && let Ok(commit) = self.world.edit(edits)
+        {
+            self.record_state_update(commit);
         }
+        self.sim.dirty |= changed;
+        changed
     }
 }
 #[cfg(test)]
@@ -225,58 +285,94 @@ mod tests {
 
     #[test]
     fn directed_lines_resume_without_duplicate_cost_or_output() {
-        for make in [other as fn() -> Play, || Play::new(42, true)] {
-            let mut p = make();
-            while p.stream() {}
-            let [x, y, z] = p.actor.body.origin().0.0;
-            let c = p.game.circuit.as_ref().unwrap();
-            let (chest, hopper, machine) = (c.storage.clone(), c.hopper.clone(), c.machine.clone());
-            for (i, id) in [&chest, &hopper, &machine, &hopper, &chest]
-                .into_iter()
-                .enumerate()
-            {
-                device(&mut p, [x + i as i64, y + 6, z], id);
-            }
-            let (feed, product) = if chest.as_str() == "shoal:block:crate" {
-                (
-                    vec!["shoal:item:salt", "shoal:item:salt"],
-                    "shoal:item:salt_brick",
-                )
-            } else {
-                (
-                    vec!["craftverse:item:dirt", "craftverse:item:spruce_log"],
-                    "craftverse:item:bricks",
-                )
-            };
-            let t = p.sim.cycles.get_mut(&p.instance).unwrap();
-            for (i, key) in feed.iter().enumerate() {
-                t.ports[0].cargo[i] = Some(
-                    serde_json::from_value(serde_json::json!({"item":key,"count":1})).unwrap(),
-                );
-            }
-            t.ports[2].facing = 1;
-            tick(&mut p, 48);
-            assert!(p.sim.cycles[&p.instance].ports[2].empty());
-            p.sim.cycles.get_mut(&p.instance).unwrap().ports[2].facing = 0;
-            tick(&mut p, 25);
-            assert_eq!(
-                p.sim.cycles[&p.instance].ports[2]
-                    .process
-                    .as_ref()
-                    .unwrap()
-                    .elapsed,
-                1
-            );
-            let mut p = reload(&mut p, make());
-            tick(&mut p, 240);
-            let t = &p.sim.cycles[&p.instance];
-            assert!(t.ports[..4].iter().all(Port::empty));
-            let out = &t.ports[4].cargo;
-            assert_eq!(out.iter().flatten().count(), 1);
-            let stack = out[0].as_ref().unwrap();
-            assert_eq!(stack.item.as_str(), product);
-            assert_eq!(stack.count.get(), 1);
+        let mut p = other();
+        while p.stream() {}
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let c = p.game.circuit.as_ref().unwrap();
+        let (chest, hopper, machine) = (c.storage.clone(), c.hopper.clone(), c.machine.clone());
+        for (i, id) in [&chest, &hopper, &machine, &hopper, &chest]
+            .into_iter()
+            .enumerate()
+        {
+            device(&mut p, [x + i as i64, y + 6, z], id);
         }
+        let feed = ["shoal:item:salt", "shoal:item:salt"];
+        let product = "shoal:item:salt_brick";
+        let t = p.sim.cycles.get_mut(&p.instance).unwrap();
+        for (i, key) in feed.iter().enumerate() {
+            t.ports[0].cargo[i] =
+                Some(serde_json::from_value(serde_json::json!({"item":key,"count":1})).unwrap());
+        }
+        t.ports[2].facing = 1;
+        tick(&mut p, 48);
+        assert!(p.sim.cycles[&p.instance].ports[2].empty());
+        p.sim.cycles.get_mut(&p.instance).unwrap().ports[2].facing = 0;
+        tick(&mut p, 25);
+        assert_eq!(
+            p.sim.cycles[&p.instance].ports[2]
+                .process
+                .as_ref()
+                .unwrap()
+                .elapsed,
+            1
+        );
+        let mut p = reload(&mut p, other());
+        tick(&mut p, 240);
+        let t = &p.sim.cycles[&p.instance];
+        assert!(t.ports[..4].iter().all(Port::empty));
+        let out = &t.ports[4].cargo;
+        assert_eq!(out.iter().flatten().count(), 1);
+        let stack = out[0].as_ref().unwrap();
+        assert_eq!(stack.item.as_str(), product);
+        assert_eq!(stack.count.get(), 1);
+    }
+
+    #[test]
+    fn fueled_hoppers_use_top_side_and_bottom_and_leave_experience_in_the_device() {
+        let mut p = Play::new(42, true);
+        while p.stream() {}
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let y = y + 5;
+        let c = p.game.circuit.as_ref().unwrap();
+        let (hopper, machine, interval) = (c.hopper.clone(), c.machine.clone(), c.interval);
+        device(&mut p, [x, y, z], &machine);
+        for at in [[x, y + 1, z], [x - 1, y, z], [x, y - 1, z], [x + 1, y, z]] {
+            device(&mut p, at, &hopper);
+        }
+        let stack = |name: &str| {
+            serde_json::from_value(
+                serde_json::json!({"item":format!("craftverse:item:{name}"),"count":1}),
+            )
+            .unwrap()
+        };
+        let t = p.sim.cycles.get_mut(&p.instance).unwrap();
+        t.ports[1].cargo[0] = stack("cobblestone");
+        t.ports[2].cargo[0] = stack("sand");
+        t.ports[2].cargo[1] = stack("oak_planks");
+        tick(&mut p, usize::from(interval) + 1);
+        let t = &p.sim.cycles[&p.instance];
+        assert!(t.ports[1].empty());
+        assert_eq!(t.ports[2].cargo[0], stack("sand"));
+        assert!(t.ports[2].cargo[1].is_none());
+        assert_eq!(t.ports[0].process.as_ref().unwrap().elapsed, 1);
+        let mut p = reload(&mut p, Play::new(42, true));
+        tick(&mut p, 600 + usize::from(interval));
+        let t = &p.sim.cycles[&p.instance];
+        assert_eq!(t.ports[3].cargo[0], stack("stone"));
+        assert!(t.ports[4].empty());
+        let m = t.ports[0].process.as_ref().unwrap();
+        assert!(m.output.is_none() && m.slots.iter().all(Option::is_none));
+        assert_eq!(m.recipes_used.values().copied().collect::<Vec<_>>(), [1]);
+        let records = m.recipes_used.clone();
+        let q = reload(&mut p, Play::new(42, true));
+        assert_eq!(
+            q.sim.cycles[&q.instance].ports[0]
+                .process
+                .as_ref()
+                .unwrap()
+                .recipes_used,
+            records
+        );
     }
     #[test]
     fn full_or_unloaded_edge_keeps_every_item() {

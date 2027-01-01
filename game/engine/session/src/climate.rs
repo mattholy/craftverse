@@ -89,7 +89,7 @@ impl Play {
     pub(super) fn advance_simulation(&mut self) -> bool {
         let drops_changed = self.advance_drops();
         if self.game.climate.is_none() {
-            return drops_changed;
+            return self.transport() || drops_changed;
         }
         let time = self.sim.cycles.entry(self.instance.clone()).or_default();
         time.tick = time.tick.saturating_add(1);

@@ -3,8 +3,9 @@ import type { BlockPanelView } from './BlockPanel.vue'
 import { moveInventoryFocus } from './inventoryFocus'
 import type { Stack } from './ui/host'
 
-export type Address = ['grid' | 'backpack', number]
-type Spread = { slots: Address[]; right: boolean }
+type Destination = ['grid' | 'backpack', number]
+export type Address = Destination | ['output', number]
+type Spread = { slots: Destination[]; right: boolean }
 export type TableOperation =
   | { click: { slot: Address; right: boolean } }
   | { spread: Spread }
@@ -13,6 +14,13 @@ export type TableOperation =
   | 'gather'
   | 'craft'
   | 'craft_all'
+
+export function canTransfer(view: BlockPanelView) {
+  return (
+    typeof view.revision === 'number' &&
+    (view.kind === 'storage' || (view.kind === 'processing' && typeof view.fuel === 'number'))
+  )
+}
 
 function same(a: Address | undefined, b: Address) {
   return a?.[0] === b[0] && a[1] === b[1]
@@ -25,18 +33,19 @@ export function useTableInput(
   table: () => BlockPanelView | undefined,
   send: (operation: TableOperation) => void,
 ) {
-  const drag = ref<Spread & { start: Address }>()
+  const drag = ref<Spread & { start: Destination }>()
   const pointer = ref<{ x: number; y: number }>()
   function cancel() {
     drag.value = undefined
   }
   watch(() => table()?.revision, cancel)
 
-  function read([group, i]: Address) {
+  function read([group, i]: Destination) {
     const view = table()
     return group === 'grid' ? view?.slots[i] : view?.backpack[i]
   }
   function include(address: Address) {
+    if (address[0] === 'output') return
     const d = drag.value
     const view = table()
     const held = view?.cursor
@@ -80,7 +89,7 @@ export function useTableInput(
     point(e)
     const right = e.button === 2
     if (e.shiftKey) send({ quick: slot })
-    else if (!table()?.cursor) send({ click: { slot, right } })
+    else if (slot[0] === 'output' || !table()?.cursor) send({ click: { slot, right } })
     else if (!right && e.detail === 2) send('gather')
     else {
       drag.value = { start: slot, right, slots: [] }
@@ -118,13 +127,30 @@ export function useTableInput(
     focus(el)
     send(quick ? { quick: slot } : { click: { slot, right } })
   }
+  let lastInput: HTMLElement | undefined
+  // The offset output is farther right than the first row of the backpack.
+  // Keep lateral moves between the two columns of the processing area.
+  function acrossMachine(root: HTMLElement, target: HTMLElement, code: string) {
+    if (table()?.kind !== 'processing') return
+    if (code === 'ArrowRight' && target.matches('.workspace button.slot')) {
+      lastInput = target
+      return root.querySelector<HTMLElement>('.output button.slot')
+    }
+    if (code === 'ArrowLeft' && target.matches('.output button.slot')) {
+      return lastInput && root.contains(lastInput)
+        ? lastInput
+        : root.querySelector<HTMLElement>('.workspace button.slot')
+    }
+  }
   function key(e: KeyboardEvent) {
     const root = panel.value
     if (!root || !table() || e.defaultPrevented) return
     const target = e.target as HTMLElement
     if (e.code.startsWith('Arrow') && !(target instanceof HTMLInputElement && e.isTrusted)) {
       e.preventDefault()
-      moveInventoryFocus(root, target, e.code)
+      const device = acrossMachine(root, target, e.code)
+      if (device) device.focus()
+      else moveInventoryFocus(root, target, e.code)
       if (document.activeElement instanceof HTMLElement) focus(document.activeElement)
       return
     }

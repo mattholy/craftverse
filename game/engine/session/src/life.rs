@@ -458,10 +458,16 @@ fn equipment_and_effect_sources_are_not_baked_into_saves() {
 
 impl State {
     pub(super) fn gain(&mut self, r: &Rules, bag: &mut [Slot]) -> bool {
+        self.gain_amount(r, bag, 1)
+    }
+
+    pub(super) fn gain_amount(&mut self, r: &Rules, bag: &mut [Slot], amount: u32) -> bool {
         let Some(growth) = r.life.as_ref().and_then(|l| l.growth.as_ref()) else {
             return true;
         };
-        self.xp = self.xp.saturating_add(1);
+        self.xp = self
+            .xp
+            .saturating_add(amount.try_into().unwrap_or(u16::MAX));
         if !self.claimed && self.xp >= growth.threshold.get() {
             let mut reward = Some(growth.reward.clone());
             let limit = r.catalog.limit(&reward);

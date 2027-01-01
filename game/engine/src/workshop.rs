@@ -70,6 +70,32 @@ struct Tag {
     id: StableId,
     items: Vec<StableId>,
 }
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Fuel {
+    Item { item: StableId, ticks: NonZeroU16 },
+    Tag { tag: StableId, ticks: NonZeroU16 },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationData {
+    id: StableId,
+    slots: Vec<NonZeroU16>,
+    output: NonZeroU16,
+    #[serde(default, deserialize_with = "fuel_list")]
+    fuels: Vec<Fuel>,
+}
+
+fn fuel_list<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Fuel>, D::Error> {
+    let fuels = Vec::<Fuel>::deserialize(d)?;
+    if fuels.is_empty() {
+        return Err(serde::de::Error::custom("empty fuel list"));
+    }
+    Ok(fuels)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
@@ -95,7 +121,7 @@ struct Data {
     #[serde(default)]
     recipes: Vec<Recipe>,
     #[serde(default)]
-    stations: Vec<Station>,
+    stations: Vec<StationData>,
     #[serde(default, rename = "blockUses")]
     block_uses: Vec<Binding>,
     #[serde(default)]
@@ -204,6 +230,44 @@ impl Workshop {
             "invalid ingredient",
             reference,
         )
+    }
+
+    fn add_station(&mut self, pack: &Manifest, data: StationData) -> Result<(), String> {
+        definition(pack, &data.id, "station")?;
+        require(
+            !self.stations.contains_key(&data.id)
+                && (1..=4).contains(&data.slots.len())
+                && (data.fuels.is_empty() || data.slots.len() == 2),
+            "invalid station",
+            &data.id,
+        )?;
+        let mut fuels = BTreeMap::new();
+        for fuel in data.fuels {
+            let count = NonZeroU16::MIN;
+            let (need, ticks) = match fuel {
+                Fuel::Item { item, ticks } => (Ingredient::Item { item, count }, ticks),
+                Fuel::Tag { tag, ticks } => (Ingredient::Tag { tag, count }, ticks),
+            };
+            self.ingredient(pack, &need, 1)?;
+            for item in need.members(&self.tags) {
+                require(
+                    fuels.insert(item.clone(), ticks).is_none(),
+                    "ambiguous fuel",
+                    item,
+                )?;
+            }
+        }
+        self.stations.insert(
+            data.id.clone(),
+            Station {
+                id: data.id,
+                slots: data.slots,
+                output: data.output,
+                fuels,
+                rules: BTreeMap::new(),
+            },
+        );
+        Ok(())
     }
 
     fn bind(
@@ -372,13 +436,7 @@ impl Workshop {
             self.foods.insert(f.item.clone(), f);
         }
         for station in data.stations {
-            definition(pack, &station.id, "station")?;
-            require(
-                !self.stations.contains_key(&station.id) && (1..=4).contains(&station.slots.len()),
-                "invalid station",
-                &station.id,
-            )?;
-            self.stations.insert(station.id.clone(), station);
+            self.add_station(pack, station)?;
         }
         for binding in data.block_uses {
             self.bind(pack, registry, binding)?;
@@ -426,8 +484,13 @@ impl Workshop {
                 .stations
                 .get(&rule.station)
                 .ok_or_else(|| format!("unknown station: {}", rule.station.as_str()))?;
+            let valid_inputs = if station.fuels.is_empty() {
+                rule.inputs.len() == station.slots.len() && rule.experience_hundredths == 0
+            } else {
+                rule.inputs.len() == 1
+            };
             require(
-                rule.inputs.len() == station.slots.len() && rule.output.count <= station.output,
+                valid_inputs && rule.output.count <= station.output,
                 "invalid capacity",
                 &rule.id,
             )?;
@@ -436,7 +499,7 @@ impl Workshop {
                 self.ingredient(pack, need, cap.get())?;
             }
             require(
-                !station.rules.iter().any(|old| {
+                !station.rules.values().any(|old| {
                     old.inputs
                         .iter()
                         .zip(&rule.inputs)
@@ -449,7 +512,7 @@ impl Workshop {
                 .get_mut(&rule.station)
                 .unwrap()
                 .rules
-                .push(rule);
+                .insert(rule.id.clone(), rule);
         }
         for start in data.starts {
             definition(pack, &start.id, "start")?;

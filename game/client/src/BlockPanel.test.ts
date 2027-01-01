@@ -12,7 +12,7 @@ const originalLocale = i18n.global.locale.value
 afterEach(() => {
   i18n.global.locale.value = originalLocale
   delete root.dataset.localPack
-  for (const key of ['storage', 'crafting', 'processing', 'progress']) {
+  for (const key of ['storage', 'crafting', 'processing', 'progress', 'flame']) {
     root.style.removeProperty('--pack-panel_' + key)
   }
   root.style.removeProperty('--pack-recipe_sheet')
@@ -122,6 +122,119 @@ const recipe: Recipe = {
   available: true,
 }
 const ui = { name: (item: string) => (item === brick ? 'Brick' : item === clay ? 'Clay' : 'Sand') }
+
+it('displays live heat independently of progress, pack availability and write access', async () => {
+  i18n.global.locale.value = 'en-US'
+  const machine = { ...view('processing', 2), revision: 4, fuel: 0 }
+  const panel = mount(BlockPanel, { props: { ui, icons: {}, view: machine } })
+  try {
+    expect(panel.classes()).not.toContain('sheet')
+    expect(panel.classes()).toContain('inventory')
+    expect(panel.findAll('button.slot')).toHaveLength(39)
+    expect(panel.find('.recipe-toggle').exists()).toBe(false)
+    const heat = panel.get('[role="meter"]')
+    const progress = panel.get('[role="progressbar"]')
+    expect(heat.attributes('aria-label')).toBe('Fuel')
+    expect(heat.attributes('aria-valuenow')).toBe('0')
+    expect(heat.get('i').classes()).not.toContain('sprite')
+    expect(progress.attributes('aria-label')).toBe('Processing 0%')
+    expect(panel.get('.workspace button').attributes('aria-label')).toBe('Input slot 1, Empty')
+    root.dataset.localPack = ''
+    root.style.setProperty('--pack-panel_processing', 'url(machine.png)')
+    root.style.setProperty('--pack-panel_flame', 'url(flame.png)')
+    i18n.global.locale.value = selectLocale(['fr-FR'])
+    await panel.setProps({ view: { ...machine, fuel: 83, progress: 24 } })
+    expect(panel.classes()).toContain('sheet')
+    expect(heat.attributes('aria-label')).toBe('燃料')
+    expect(heat.attributes('aria-valuenow')).toBe('83')
+    expect(heat.attributes('style')).toContain('--fuel: 83%')
+    expect(heat.get('i').classes()).toContain('sprite')
+    expect(progress.get('i').classes()).not.toContain('sprite')
+    expect(progress.attributes('aria-label')).toBe('加工进度 24%')
+    expect(panel.get('.workspace button:last-child').attributes('aria-label')).toContain('燃料')
+    await panel.setProps({ view: { ...machine, revision: null, fuel: 79 } })
+    expect(panel.find('button.slot').exists()).toBe(false)
+    expect(heat.attributes('aria-valuenow')).toBe('79')
+    await panel.setProps({ view: { ...machine, fuel: null } })
+    expect(panel.find('button.slot, .heat').exists()).toBe(false)
+    expect(panel.get('#panel-readonly').text()).toBe('只读')
+  } finally {
+    panel.unmount()
+  }
+})
+
+it('moves directly between either processing slot and the offset output', async () => {
+  const machine = { ...view('processing', 2), revision: 4, fuel: 72 }
+  const panel = mount(BlockPanel, {
+    attachTo: document.body,
+    props: { ui, icons: {}, view: machine },
+  })
+  try {
+    await panel.vm.$nextTick()
+    const output = panel.get('.output button.slot')
+    for (const input of panel.findAll('.workspace button.slot')) {
+      ;(input.element as HTMLButtonElement).focus()
+      await input.trigger('keydown', { code: 'ArrowRight' })
+      expect(document.activeElement).toBe(output.element)
+      await output.trigger('keydown', { code: 'ArrowLeft' })
+      expect(document.activeElement).toBe(input.element)
+    }
+  } finally {
+    panel.unmount()
+  }
+})
+
+it('allows taking processed items and excludes output from placement previews and drag batches', async () => {
+  const machine = { ...view('processing', 2), revision: 4, fuel: 72, output: recipe.output }
+  const panel = mount(BlockPanel, { props: { ui, icons: {}, view: machine } })
+  try {
+    const output = panel.get('.output button.slot')
+    const input = panel.get('.workspace button')
+    const fuel = panel.get('.workspace button:last-child')
+    await input.trigger('mousedown', { button: 0 })
+    await fuel.trigger('mousedown', { button: 2 })
+    // The controller issues synthetic click/contextmenu without mouse down.
+    await output.trigger('click')
+    await output.trigger('contextmenu')
+    await output.trigger('click', { shiftKey: true })
+    await output.trigger('keydown', { code: 'Digit9' })
+    const held = { ...machine, cursor: { item: brick, count: 4 }, cursorLimit: 64 }
+    await panel.setProps({ view: held })
+    await output.trigger('mousedown', { button: 2 })
+    await fuel.trigger('mouseenter')
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 2 }))
+    await input.trigger('mousedown', { button: 0 })
+    await output.trigger('mouseenter')
+    await panel.get('.bar button').trigger('mouseenter')
+    await panel.setProps({ view: { ...held, fuel: 65, progress: 42 } })
+    expect(panel.findAll('.marked')).toHaveLength(2)
+    expect(output.classes()).not.toContain('marked')
+    expect(output.attributes('title')).toBe('Brick × 4')
+    window.dispatchEvent(new MouseEvent('mouseup'))
+    expect(panel.emitted('operate')).toEqual([
+      [{ click: { slot: ['grid', 0], right: false } }],
+      [{ click: { slot: ['grid', 1], right: true } }],
+      [{ click: { slot: ['output', 0], right: false } }],
+      [{ click: { slot: ['output', 0], right: true } }],
+      [{ quick: ['output', 0] }],
+      [{ hotbar: { from: ['output', 0], index: 8 } }],
+      [{ click: { slot: ['output', 0], right: true } }],
+      [
+        {
+          spread: {
+            slots: [
+              ['grid', 0],
+              ['backpack', 0],
+            ],
+            right: false,
+          },
+        },
+      ],
+    ])
+  } finally {
+    panel.unmount()
+  }
+})
 
 it('uses the storage sheet and sends workspace, backpack and hotbar gestures without recipes', async () => {
   i18n.global.locale.value = 'en-US'

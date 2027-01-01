@@ -75,7 +75,8 @@ struct Issued {
 pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
     c.ids().all(|id| {
         let Some(binding) = rules.catalog.block_use(id) else {
-            return true;
+            // Direct legacy transfers cannot settle fuel or stored experience.
+            return id != &c.machine || !rules.processor().fueled();
         };
         !c.has_trigger(id)
             && match &binding.kind {
@@ -178,7 +179,7 @@ impl Play {
             }
             let id = id.clone();
             if self.blocked(hit.block, &id)
-                || (self.rules.storage_size(&id).is_some() && !self.ensure_storage(hit.block, &id))
+                || (self.rules.world_device(&id) && !self.ensure_device(hit.block, &id))
             {
                 return "rejected";
             }
@@ -228,6 +229,18 @@ impl Play {
         !self.items.workshop.table.empty() && self.return_table()
     }
 
+    // Deterministic rounding for the fractional part of stored experience.
+    pub(super) fn experience_roll(&self, at: Block) -> impl FnMut() -> u8 + use<> {
+        let tick = self.sim.cycles.get(&self.instance).map_or(0, |t| t.tick);
+        let [x, y, z] = at.0;
+        let seed = self
+            .generator
+            .draw(u64::from_be_bytes(*b"deviceXP") ^ y as u64, x, z);
+        let mut stream =
+            craftverse_engine::random::WorldSeed(seed).entity(tick ^ (u64::from(self.clock) << 32));
+        move || (stream.next_u64() % 100) as u8
+    }
+
     pub(super) fn table_action(&mut self, action: TableAction) -> Option<String> {
         let Some(grant) = self.authorized() else {
             self.close_panel();
@@ -241,17 +254,42 @@ impl Play {
             {
                 return None;
             }
-            if let Some(size) = self.rules.storage_size(&grant.id) {
+            if self.rules.world_device(&grant.id) {
                 let at = grant.at.0;
                 let id = &grant.id;
                 let ports = &self.sim.cycles.get(&self.instance)?.ports;
                 let index = ports.iter().position(|p| p.at == at && &p.id == id)?;
-                let cargo = &ports[index].cargo;
-                if cargo.len() != size || *cargo != issued.cargo {
-                    return None;
-                }
-                let (next, cargo) = self.items.at_storage(&self.rules, cargo, request)?;
-                self.sim.cycles.get_mut(&self.instance)?.ports[index].cargo = cargo;
+                let port = &ports[index];
+                let next = if let Some(station) = self.rules.fuel_station(id) {
+                    let machine = port.process.as_ref()?;
+                    if !machine
+                        .slots
+                        .iter()
+                        .chain([&machine.output])
+                        .eq(&issued.cargo)
+                    {
+                        return None;
+                    }
+                    let proc = self.rules.catalog.processor(station.as_str())?;
+                    let (next, m) = self.items.at_machine(
+                        &self.rules,
+                        proc,
+                        machine,
+                        request,
+                        self.experience_roll(grant.at),
+                    )?;
+                    self.sim.cycles.get_mut(&self.instance)?.ports[index].process = Some(m);
+                    next
+                } else {
+                    if port.cargo.len() != self.rules.storage_size(id)?
+                        || port.cargo != issued.cargo
+                    {
+                        return None;
+                    }
+                    let (next, cargo) = self.items.at_storage(&self.rules, &port.cargo, request)?;
+                    self.sim.cycles.get_mut(&self.instance)?.ports[index].cargo = cargo;
+                    next
+                };
                 self.sim.dirty = true;
                 self.items = next;
             } else {
@@ -296,6 +334,7 @@ impl Play {
                 .iter()
                 .find(|p| p.at == grant.at.0 && p.id == grant.id)
         });
+        let mut fuel = None;
         let (kind, slots, output, progress): (_, Vec<Slot>, Slot, _) =
             match &book.block_use(&grant.id)?.kind {
                 UseKind::Crafting => {
@@ -315,16 +354,26 @@ impl Play {
                         None => book.station(station.as_str())?.create(),
                     };
                     let proc = book.processor(station.as_str())?;
+                    if proc.fueled() {
+                        port?;
+                        fuel = Some(
+                            (u32::from(machine.remaining) * 100)
+                                .div_ceil(u32::from(machine.duration).max(1)),
+                        );
+                    }
                     let progress = proc.progress(&machine);
                     ("processing", machine.slots, machine.output, progress)
                 }
             };
-        if kind == "crafting" || (kind == "storage" && !self.creative) {
-            let cargo = if kind == "storage" {
-                slots.as_slice()
+        if kind == "crafting" || ((kind == "storage" || fuel.is_some()) && !self.creative) {
+            let mut cargo = if kind == "crafting" {
+                vec![]
             } else {
-                &[]
+                slots.clone()
             };
+            if fuel.is_some() {
+                cargo.push(output.clone());
+            }
             if grant.issued.as_ref().is_none_or(|issued| {
                 issued.backpack != self.items.backpack || issued.cargo != cargo
             }) {
@@ -332,7 +381,7 @@ impl Play {
                 grant.issued = Some(Issued {
                     revision: self.targets.revision,
                     backpack: self.items.backpack.clone(),
-                    cargo: cargo.to_vec(),
+                    cargo,
                 });
             }
         }
@@ -341,7 +390,7 @@ impl Play {
         Some(
             serde_json::json!({
                 "block":grant.id, "kind":kind, "slots":slots, "output":output,
-                "progress":progress, "backpack":backpack,
+                "progress":progress, "fuel":fuel, "backpack":backpack,
                 "revision":grant.issued.as_ref().map(|issued| issued.revision),
                 "cursor":personal.cursor,"cursorLimit":book.limit(&personal.cursor)
             })

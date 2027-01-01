@@ -14,6 +14,7 @@ import { openPlay, presentation } from './games'
 import { computed, nextTick, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { usePadIcons } from './padIcons'
 import { Controls, bindControls } from './controls'
+import { canTransfer } from './tableInput'
 import SettingsPanel, { horizonLabel, horizonStatus } from './SettingsPanel.vue'
 import StatusStrip from './StatusStrip.vue'
 import type { PackAction } from './packActions'
@@ -250,7 +251,7 @@ function displayPanel(view: BlockPanelView) {
   if (previous?.kind === view.kind && previous.revision === view.revision) return
   panelActions.value = undefined
   if (!host || typeof view.revision !== 'number') return
-  if (view.kind === 'storage') panelActions.value = {}
+  if (canTransfer(view)) panelActions.value = {}
   else if (view.kind === 'crafting') {
     const data = host.command(host.epoch(), '"table_book"')
     if (data.startsWith('[')) panelActions.value = { recipes: JSON.parse(data) }

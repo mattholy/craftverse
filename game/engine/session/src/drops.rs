@@ -126,9 +126,12 @@ impl Play {
         // Reserve space for the entire break before the terrain transaction
         // retires the port. Its contents drop even when the block yields no loot.
         if let Some(port) = self.port_at(at)
-            && self.rules.storage_size(&port.id).is_some()
+            && self.rules.world_device(&port.id)
         {
             stacks.extend(port.cargo.iter().flatten().cloned());
+            if let Some(m) = &port.process {
+                stacks.extend(m.slots.iter().chain([&m.output]).flatten().cloned());
+            }
         }
         if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + stacks.len() > LIMIT {
             return "full";

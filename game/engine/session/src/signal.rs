@@ -153,9 +153,9 @@ impl Play {
             .iter()
             .find(|p| p.at == at.0)
     }
-    pub(super) fn ensure_storage(&mut self, at: Block, id: &StableId) -> bool {
+    pub(super) fn ensure_device(&mut self, at: Block, id: &StableId) -> bool {
         if let Some(port) = self.port_at(at) {
-            return &port.id == id && Some(port.cargo.len()) == self.rules.storage_size(id);
+            return &port.id == id && self.rules.world_device(id);
         }
         // A generated block may have no instance until it is used.
         if self
@@ -196,6 +196,24 @@ impl Play {
                                     .circuit
                                     .as_ref()
                                     .is_some_and(|c| c.storage == p.id))
+                    } else if let Some(station) = self.rules.fuel_station(&p.id) {
+                        p.cargo.is_empty()
+                            && !p.latched
+                            && p.pending.is_none()
+                            && p.until == 0
+                            && (p.level == 0
+                                || self
+                                    .game
+                                    .circuit
+                                    .as_ref()
+                                    .is_some_and(|c| c.machine == p.id))
+                            && p.process.as_ref().is_some_and(|m| {
+                                self.rules
+                                    .catalog
+                                    .processor(station.as_str())
+                                    .unwrap()
+                                    .valid(m)
+                            })
                     } else {
                         self.game.circuit.as_ref().is_some_and(|c| {
                             p.valid_cargo(c, &self.rules)
@@ -215,16 +233,16 @@ impl Play {
             Action::Dig(b) => (b, self.world.get(b).ok()??, false),
         };
         let state = &self.materials.entries[v.id.index() as usize].state;
-        let storage = self.rules.storage_size(&state.id).is_some();
+        let device = self.rules.world_device(&state.id);
         // Merging two slabs can replace the target cell in place. Only
-        // digging a storage device reserves space to release existing cargo.
+        // digging a bound device reserves space to release existing cargo.
         if self
             .port_at(at)
-            .is_some_and(|p| p.id != state.id || ((place || !storage) && !p.empty()))
+            .is_some_and(|p| p.id != state.id || ((place || !device) && !p.empty()))
         {
             return None;
         }
-        if place && (storage || circuit.is_some_and(|c| c.ids().any(|id| *id == state.id))) {
+        if place && (device || circuit.is_some_and(|c| c.ids().any(|id| *id == state.id))) {
             let needed = 1 + usize::from(circuit.is_some_and(|c| state.id == c.door));
             if self
                 .sim
@@ -256,8 +274,12 @@ impl Play {
         let circuit = self.game.circuit.as_ref();
         let id = v.map(|v| &self.materials.entries[v.id.index() as usize].state.id);
         let storage = id.and_then(|id| self.rules.storage_size(id));
-        let id =
-            id.filter(|id| storage.is_some() || circuit.is_some_and(|c| c.ids().any(|v| v == *id)));
+        let station = id.and_then(|id| self.rules.fuel_station(id));
+        let id = id.filter(|id| {
+            storage.is_some()
+                || station.is_some()
+                || circuit.is_some_and(|c| c.ids().any(|v| v == *id))
+        });
         if id.is_none() && !self.sim.cycles.contains_key(&self.instance) {
             return;
         }
@@ -279,9 +301,13 @@ impl Play {
                 _ => 0,
             };
             t.ports.push(Port {
-                process: circuit
-                    .is_some_and(|c| *id == c.machine)
-                    .then(|| self.rules.fresh_machine()),
+                process: station
+                    .map(|s| self.rules.catalog.station(s.as_str()).unwrap().create())
+                    .or_else(|| {
+                        circuit
+                            .is_some_and(|c| *id == c.machine)
+                            .then(|| self.rules.fresh_machine())
+                    }),
                 cargo: vec![None; storage.unwrap_or_else(|| circuit.map_or(0, |c| c.capacity(id)))],
                 at: at.0,
                 id: id.clone(),

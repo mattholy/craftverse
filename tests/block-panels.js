@@ -68,6 +68,19 @@ export async function checkBlockPanels(page, localPack) {
     await expect(panel.getByRole('button')).toBeFocused()
     await expect(panel).toContainText('只读')
     expect(await panel.evaluate((el) => el.classList.contains('sheet'))).toBe(localPack)
+    if (kind === 'processing') {
+      for (const role of ['meter', 'progressbar']) {
+        const gauge = panel.getByRole(role)
+        await expect(gauge).toHaveAttribute('aria-valuenow', '0')
+        expect(
+          await gauge
+            .locator('i')
+            .evaluate((el) =>
+              globalThis.getComputedStyle(el).backgroundImage.includes('data:image/png'),
+            ),
+        ).toBe(localPack)
+      }
+    }
     if (localPack) {
       expect(
         await panel.evaluate((el) =>

@@ -312,19 +312,22 @@ async function craftWoodenPickaxe(page, panel) {
   await expect(panel).toHaveCount(0)
 }
 
+async function digBlock(page, canvas, edits) {
+  await page.mouse.down()
+  await expect(canvas).toHaveAttribute('data-edits', String(edits), { timeout: 50000 })
+  await page.mouse.up()
+}
+
 async function mineFirstStone(page, canvas, held) {
-  // Seed 8522 has one grass block and three dirt blocks above the first stone.
+  // Take the table down the shaft. Seed 8522 has grass and three dirt blocks above stone.
   await canvas.click()
   await page.keyboard.press('9')
   await expect(held).toHaveText('空手')
+  await digBlock(page, canvas, 5)
+  await expect(page.locator('.hands span b')).toHaveCount(4, { timeout: 10000 })
   await look(page, 600)
   await expect(canvas).toHaveAttribute('data-target', '-1765,32,-1016,0,1,0')
-  const dig = async (n) => {
-    await page.mouse.down()
-    await expect(canvas).toHaveAttribute('data-edits', String(n), { timeout: 30000 })
-    await page.mouse.up()
-  }
-  for (let n = 5; n <= 8; n++) await dig(n)
+  for (let n = 6; n <= 9; n++) await digBlock(page, canvas, n)
   await expect(canvas).toHaveAttribute('data-target', '-1765,28,-1016,0,1,0')
 
   await page.keyboard.press('3')
@@ -333,10 +336,89 @@ async function mineFirstStone(page, canvas, held) {
   await expect(wear).toHaveText('59')
   const stacks = page.locator('.hands span b')
   const before = await stacks.count()
-  await dig(9)
+  await digBlock(page, canvas, 10)
   await expect(wear).toHaveText('58')
   await expect(stacks).toHaveCount(before + 1, { timeout: 10000 })
   await expect(canvas).toHaveAttribute('data-target', '-1765,27,-1016,0,1,0')
+}
+
+async function smeltStone(page, canvas, reopen, pad) {
+  // Mine seven more blocks below and one at eye level. The ninth cobblestone
+  // leaves a recess for the workbench and then the furnace.
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  for (let n = 1; n <= 7; n++) await digBlock(page, canvas, n)
+  const stone = page.locator('.hands span').nth(8).locator('b')
+  await expect(stone).toHaveText('8', { timeout: 10000 })
+  await look(page, -624)
+  const face = '-1764,22,-1016,-1,0,0'
+  await expect(canvas).toHaveAttribute('data-target', face)
+  await digBlock(page, canvas, 8)
+  await expect(stone).toHaveText('9', { timeout: 10000 })
+  const placeAndOpen = async (name, edits) => {
+    await page.keyboard.press('4')
+    await expect(page.locator('.hands strong')).toHaveText(name)
+    await page.mouse.click(640, 400, { button: 'right' })
+    await expect(canvas).toHaveAttribute('data-edits', String(edits))
+    await expect(canvas).toHaveAttribute('data-target', face)
+    await page.mouse.click(640, 400, { button: 'right' })
+  }
+  await placeAndOpen('工作台', 9)
+  const table = page.locator('[data-block-panel="crafting"]')
+  await table.locator('.recipe-toggle').click()
+  await table.locator('.recipe-book input[type=search]').fill('熔炉')
+  await table.getByRole('button', { name: '熔炉', exact: true }).click()
+  await expect(table.locator('.workspace').getByTitle('圆石 × 1')).toHaveCount(8)
+  await expect(table.locator('.workspace .slot').nth(4)).toHaveAttribute('title', '空格')
+  const shift = { modifiers: ['Shift'] }
+  await table.locator('.output button').click(shift)
+  await expect(table.locator('.bar').getByTitle('熔炉 × 1')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await digBlock(page, canvas, 10)
+  await placeAndOpen('熔炉', 11)
+  const panel = page.locator('[data-block-panel="processing"]')
+  const input = panel.locator('.workspace button').first()
+  const fuel = panel.locator('.workspace button').last()
+  const output = panel.locator('.output button')
+  const meter = panel.getByRole('meter', { name: '燃料' })
+  const progress = panel.getByRole('progressbar')
+  const bag = panel.locator('.bag, .bar')
+  await expect(input).toBeFocused()
+  // The workbench we just mined can reach the backpack after the panel opens.
+  // Its pickup invalidates the previous inventory revision.
+  await expect(bag.getByTitle('工作台 × 1')).toHaveCount(1, { timeout: 10000 })
+  await expect(meter).toHaveAttribute('aria-valuenow', '0')
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+  await bag.getByTitle('圆石 × 1').click()
+  await fuel.click()
+  await expect(panel.getByRole('status')).toHaveText('操作未完成，物品已保留')
+  await expect(panel.locator('.table-cursor')).toHaveAttribute('title', '圆石 × 1')
+  await input.click()
+  await expect(input).toHaveAttribute('title', '圆石 × 1')
+  await bag.getByTitle('橡木木板 × 3').click(shift)
+  await expect(fuel).toHaveAttribute('title', '橡木木板 × 2')
+  await expect(meter).toHaveAttribute('aria-valuenow', /^[1-9]\d*$/)
+  await expect(progress).toHaveAttribute('aria-valuenow', /^[1-9]\d?$/)
+  await expect(output).toHaveAttribute('title', '空格')
+  await page.keyboard.press('Escape')
+  await reopen()
+  await expect(canvas).toHaveAttribute('data-target', face)
+  await canvas.click()
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(fuel).toHaveAttribute('title', '橡木木板 × 2')
+  await page.setViewportSize({ width: 560, height: 340 })
+  await expect(panel).toBeInViewport({ ratio: 1 })
+  await expect(output).toHaveAttribute('title', '石头 × 1', { timeout: 90000 })
+  await expect(input).toHaveAttribute('title', '空格')
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+  await fuel.focus()
+  await pad(15)
+  await expect(output).toBeFocused()
+  await pad(3)
+  await expect(output).toHaveAttribute('title', '空格')
+  await expect(bag.getByTitle('石头 × 1')).toHaveCount(1)
+  await expect(bag.getByTitle('圆石 × 1')).toHaveCount(0)
 }
 
 test.describe('survival wood', () => {
@@ -348,8 +430,8 @@ test.describe('survival wood', () => {
   ]) {
     test(`from spawn to a placed workbench, seed ${seed}`, async ({ page }) => {
       const makeChest = seed === '785'
-      const pad = makeChest && (await simulatePanelPad(page))
-      test.setTimeout(400000)
+      const pad = await simulatePanelPad(page)
+      test.setTimeout(makeChest ? 400000 : 600000)
       await simulateLock(page)
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.goto('./')
@@ -466,6 +548,7 @@ test.describe('survival wood', () => {
       await expect(canvas).toHaveAttribute('data-target', '-1765,27,-1016,0,1,0')
       await expect(held).toHaveText('木镐')
       await checkLoot()
+      await smeltStone(page, canvas, reopen, pad)
     })
   }
 })

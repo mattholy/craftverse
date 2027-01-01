@@ -653,6 +653,7 @@
     "crafting": "合成",
     "storage": "储物",
     "processing": "加工",
+    "fuel": "燃料",
     "readOnly": "只读",
     "unavailable": "材料或空间不足",
     "rejected": "操作未完成，物品已保留",

@@ -11,6 +11,7 @@ export interface BlockPanelView {
   output: Stack | null
   backpack: (Stack | null)[]
   progress: number
+  fuel?: number | null
   cursor?: Stack | null
   cursorLimit?: number
   revision?: number | null
@@ -22,9 +23,9 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import RecipeBook, { recipeTexture, useRecipeGhost } from './RecipeBook.vue'
 import { panelTexture } from './defaultTiles'
 import { t } from './i18n'
-import { useTableInput, type Address } from './tableInput'
+import { canTransfer, useTableInput, type Address } from './tableInput'
 
-// The host issues revisions for writable storage and a book for crafting.
+// The host issues revisions for writable containers and a book for crafting.
 const props = defineProps<{
   view: BlockPanelView
   ui: Pick<UiHost, 'name'>
@@ -43,14 +44,11 @@ const emit = defineEmits<{
 const closeButton = ref<HTMLButtonElement>()
 const bookButton = ref<HTMLButtonElement>()
 const panel = ref<HTMLElement>()
-const craftButton = () => panel.value?.querySelector<HTMLButtonElement>('.output button')
+const craftButton = () => panel.value?.querySelector<HTMLButtonElement>('.output .craft')
 const bookOpen = ref(false)
 const texturedButton = recipeTexture('button')
 const recipes = computed(() => (props.view.kind === 'crafting' ? props.recipes : undefined))
-const editable = computed(
-  () =>
-    !!recipes.value || (props.view.kind === 'storage' && typeof props.view.revision === 'number'),
-)
+const editable = computed(() => !!recipes.value || canTransfer(props.view))
 const { pointer, preview, down, include, activate, key, focus, point } = useTableInput(
   panel,
   () => (editable.value ? props.view : undefined),
@@ -118,12 +116,24 @@ const groups = computed(() => {
         const address: Address | undefined =
           editable.value && source ? [source, id === 'bag' ? 9 + i : i] : undefined
         const projected = address && preview.value.cells.get(address.join())
-        return { address, stack: projected ?? stack, marked: !!projected }
+        const label =
+          source === 'grid' && kind === 'processing' && props.view.fuel != null
+            ? t(i === 0 ? 'bag.input' : 'blockPanel.fuel')
+            : title
+        return { address, label, stack: projected ?? stack, marked: !!projected }
       }),
     }
   }
   const result = [group('workspace', heading.value, slots, 'grid')]
-  if (kind !== 'storage') result.push(group('output', t('blockPanel.output'), [output]))
+  if (kind !== 'storage')
+    result.push(
+      group(
+        'output',
+        t('blockPanel.output'),
+        [output],
+        kind === 'processing' ? 'output' : undefined,
+      ),
+    )
   if (backpack.length > 9)
     result.push(group('bag', t('bag.backpack'), backpack.slice(9), 'backpack'))
   result.push(group('bar', t('play.bar'), backpack.slice(0, 9), 'backpack'))
@@ -216,7 +226,7 @@ function tab(event: KeyboardEvent) {
     >
       <component
         :is="address ? 'button' : 'span'"
-        v-for="({ stack, address, marked }, i) in group.cells"
+        v-for="({ stack, address, label, marked }, i) in group.cells"
         :type="address ? 'button' : undefined"
         :data-slot="address && JSON.stringify(address)"
         :key="i"
@@ -228,7 +238,7 @@ function tab(event: KeyboardEvent) {
         }"
         :role="address ? undefined : 'img'"
         :aria-hidden="(recipes && group.id === 'output') || undefined"
-        :aria-label="t('bag.slot', { group: group.title, index: i + 1, item: description(stack) })"
+        :aria-label="t('bag.slot', { group: label, index: i + 1, item: description(stack) })"
         :title="description(stack)"
         @mousedown="address && down($event, address)"
         @mouseenter="address && include(address)"
@@ -252,6 +262,7 @@ function tab(event: KeyboardEvent) {
       </component>
       <button
         v-if="recipes && group.id === 'output'"
+        class="craft"
         type="button"
         data-slot="output"
         :disabled="!view.output"
@@ -276,7 +287,18 @@ function tab(event: KeyboardEvent) {
     </div>
     <span v-if="view.kind === 'crafting'" class="arrow" aria-hidden="true"></span>
     <template v-if="view.kind === 'processing'">
-      <span v-if="view.slots.length === 2 && !sheet" class="heat" aria-hidden="true"></span>
+      <span
+        v-if="view.fuel != null"
+        class="heat"
+        role="meter"
+        :aria-label="t('blockPanel.fuel')"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="view.fuel"
+        :style="{ '--fuel': view.fuel + '%' }"
+      >
+        <i :class="{ sprite: panelTexture('flame') }"></i>
+      </span>
       <span
         class="arrow"
         role="progressbar"
@@ -506,7 +528,7 @@ button svg {
   width: 26px;
   height: 26px;
 }
-.output button {
+.output .craft {
   position: absolute;
   inset: 0;
   border: 0;
@@ -515,7 +537,7 @@ button svg {
   background: transparent !important;
   box-shadow: none !important;
 }
-.output button:enabled:hover {
+.output .craft:enabled:hover {
   background: #ffffff75 !important;
 }
 .slot.ghost::after {
@@ -615,11 +637,28 @@ button svg {
 }
 .heat {
   position: absolute;
-  top: 37px;
-  left: 57px;
-  width: 12px;
-  height: 12px;
+  top: 36px;
+  left: 56px;
+  width: 14px;
+  height: 14px;
+}
+.block-panel:not(.sheet) .heat::before,
+.heat i:not(.sprite)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background: #8b8b8b;
   clip-path: polygon(0 100%, 25% 20%, 42% 55%, 58% 0, 69% 60%, 88% 29%, 100% 100%);
+}
+.heat i {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc(100% - var(--fuel)) 0 0);
+}
+.heat i:not(.sprite)::before {
+  background: linear-gradient(#e74710 35%, #ff931a 35% 70%, #ffe343 70%);
+}
+.heat i.sprite {
+  background: var(--pack-panel_flame) left top/14px 14px no-repeat;
 }
 </style>

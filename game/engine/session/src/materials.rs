@@ -142,6 +142,23 @@ impl Materials {
             });
         }
         for e in &entries {
+            if rules.fuel_station(&e.state.id).is_some() {
+                let base = &entries[initial[&e.state.id]].state;
+                if e.state.properties.contains_key("lit") || base.properties.contains_key("lit") {
+                    if base.properties.get("lit")? != "false" {
+                        return None;
+                    }
+                    let mut other = e.state.clone();
+                    let lit = other.properties.get_mut("lit")?;
+                    *lit = match lit.as_str() {
+                        "true" => "false",
+                        "false" => "true",
+                        _ => return None,
+                    }
+                    .into();
+                    slots.get(&other)?;
+                }
+            }
             if matches!(e.geometry, Shape::LowerSlab | Shape::UpperSlab) {
                 let mut double = e.state.clone();
                 double.properties.insert("type".into(), "double".into());
@@ -162,6 +179,14 @@ impl Materials {
                 && !seen.contains(&item.id)
             {
                 build.push((item.id.clone(), *slots.get(state)?));
+            }
+        }
+        for (_, i) in &build {
+            let state = &entries[*i].state;
+            if rules.fuel_station(&state.id).is_some()
+                && state.properties.get("lit").is_some_and(|v| v != "false")
+            {
+                return None;
             }
         }
         if build.is_empty() || build.len() > 65535 {

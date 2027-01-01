@@ -54,6 +54,9 @@ fn placed_workstations_resolve_from_the_world_workshop() {
         if face_player {
             assert_eq!(state.properties["facing"], "north");
         }
+        if name == "furnace" {
+            assert_eq!(state.properties["lit"], "false");
+        }
     }
     let hopper = book
         .item("craftverse:item:hopper")
@@ -363,6 +366,7 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
         ("blackstone", "blackstone", 450, 69, 36),
         ("deepslate", "cobbled_deepslate", 900, 135, 69),
         ("cobbled_deepslate", "cobbled_deepslate", 1050, 159, 81),
+        ("furnace", "furnace", 1050, 159, 81),
     ] {
         let id = format!("craftverse:block:{block}").try_into().unwrap();
         let expected = workshop::stack(&format!("craftverse:item:{drop}"), 1);
@@ -383,6 +387,76 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
                 assert!(rule.drops([1, 2, 3]).next().is_none());
             }
         }
+    }
+}
+
+#[test]
+fn furnace_fuels_burn_for_their_own_duration_and_only_for_an_eligible_input() {
+    let (book, _) = craftverse_content::default_workshop();
+    let furnace = "craftverse:station:furnace";
+    let processor = book.processor(furnace).unwrap();
+    for (fuel, ticks) in [
+        ("bamboo", 150),
+        ("white_carpet", 201),
+        ("stick", 300),
+        ("oak_slab", 450),
+        ("oak_hanging_sign", 2400),
+        ("dried_kelp_block", 12003),
+        ("wooden_pickaxe", 600),
+        ("chest", 900),
+        ("oak_planks", 900),
+        ("coal_block", 48000),
+    ] {
+        let mut machine = book.station(furnace).unwrap().create();
+        let id = format!("craftverse:item:{fuel}");
+        let mut stack = workshop::stack(&id, 1);
+        stack.as_mut().unwrap().durability = book.item(&id).unwrap().durability.map(|_| 1);
+        machine.slots[0] = workshop::stack("craftverse:item:dirt", 1);
+        machine.slots[1] = stack.clone();
+        assert!(!processor.step(&mut machine), "{fuel}");
+        assert_eq!(machine.slots[1], stack);
+        machine.slots[0] = workshop::stack("craftverse:item:cobblestone", 1);
+        assert!(processor.step(&mut machine), "{fuel}");
+        assert_eq!((machine.duration, machine.remaining), (ticks, ticks - 1));
+        assert!(machine.slots[1].is_none());
+    }
+}
+
+#[test]
+fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
+    let (book, _) = craftverse_content::default_workshop();
+    let furnace = "craftverse:station:furnace";
+    let processor = book.processor(furnace).unwrap();
+    for (input, result, xp) in [
+        ("cobblestone", "stone", 10),
+        ("stone", "smooth_stone", 10),
+        ("cobbled_deepslate", "deepslate", 10),
+        ("sand", "glass", 10),
+        ("red_sand", "glass", 10),
+        ("oak_leaves", "leaf_litter", 10),
+        ("stone_bricks", "cracked_stone_bricks", 10),
+        ("blue_terracotta", "blue_glazed_terracotta", 10),
+        ("clay", "terracotta", 35),
+        ("wet_sponge", "sponge", 15),
+    ] {
+        let mut machine = book.station(furnace).unwrap().create();
+        machine.slots[0] = workshop::stack(&format!("craftverse:item:{input}"), 1);
+        machine.slots[1] = workshop::stack("craftverse:item:stick", 2);
+        for _ in 1..600 {
+            assert!(processor.step(&mut machine), "{input}");
+        }
+        assert!(machine.output.is_none() && machine.slots[0].is_some());
+        assert!(machine.recipes_used.is_empty());
+        assert!(processor.step(&mut machine));
+        assert_eq!(
+            machine.output,
+            workshop::stack(&format!("craftverse:item:{result}"), 1)
+        );
+        assert_eq!(machine.slots, [None, None]);
+        assert_eq!(processor.take_experience(&mut machine.clone(), || xp), 0);
+        assert_eq!(processor.take_experience(&mut machine, || xp - 1), 1);
+        assert!(machine.recipes_used.is_empty());
+        assert!(!processor.step(&mut machine));
     }
 }
 
