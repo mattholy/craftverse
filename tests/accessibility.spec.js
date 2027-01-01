@@ -110,7 +110,7 @@ test('presets update distant terrain without changing the target, and F3 reports
     ['balanced', 256, 32768],
   ]) {
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: '设置' }).click()
+    await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByText('视频设置').click()
     const button = page.locator(`button[data-quality="${quality}"]`)
     await button.press('Enter')

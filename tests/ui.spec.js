@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { start, selectWorld } from './play-helpers.js'
+import { openPause, start, selectWorld } from './play-helpers.js'
 
 test.use({
   launchOptions: {
@@ -17,6 +17,7 @@ async function done(page) {
 }
 async function exit(page) {
   await page.keyboard.press('Escape')
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
 }
@@ -47,6 +48,7 @@ test('theme persists, stays out of host prompts and can be removed', async ({ pa
   await page.keyboard.press('Escape')
   await expect(session).not.toHaveAttribute('data-theme', 'pine')
   await expect(session).toHaveCSS('--cv-surface', '')
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await settings(page)
   await page.getByText('界面与声音').click()
@@ -65,6 +67,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
 }) => {
   await page.setViewportSize({ width: 1440, height: 940 })
   await start(page)
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   const welcome = page.locator('[data-panel="trail:panel:welcome"]')
   const trail = page.getByLabel(/行囊助手示例/)
@@ -113,6 +116,7 @@ test('bundled SDK panels bind live slots, isolate protected screens and restore 
   }
   await page.keyboard.press('Escape')
   await expect(meter).toHaveAttribute('value', '19')
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await settings(page)
   await page.getByText('模组').click()
@@ -139,6 +143,7 @@ test('world content follows the selected local world and pause locks it to the a
   const meter = page.locator('[data-panel="trail:panel:meter"]')
   for (let i = 0; i < 2; i++) {
     await start(page)
+    await openPause(page)
     await page.getByRole('button', { name: /返回主菜单/ }).click()
     await expect(button('单人游戏')).toBeVisible()
   }
@@ -164,7 +169,7 @@ test('world content follows the selected local world and pause locks it to the a
     timeout: 15000,
   })
   await expect(meter).toHaveCount(0)
-  await button('暂停').click()
+  await openPause(page)
   await button('设置').click()
   await button('模组').click()
   await expect(page.locator('.world-content')).toContainText('当前世界 · 新世界-2')
@@ -175,6 +180,7 @@ test('world content follows the selected local world and pause locks it to the a
   await button('完成').click()
   await button('继续').click()
   await expect(meter).toBeVisible()
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await settings(page)
   await button('模组').click()

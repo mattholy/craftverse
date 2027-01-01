@@ -365,7 +365,7 @@ async function capture() {
     await canvas.value!.requestPointerLock()
     if (signal.aborted && document.pointerLockElement) document.exitPointerLock()
   } catch {
-    lockError.value = true
+    lockFailed()
   }
 }
 function lockChanged() {
@@ -377,6 +377,15 @@ function lockChanged() {
   } else if (wasLocked) pause()
 }
 const paused = ref(false)
+const panel = ref<'world' | 'multiplayer'>()
+function loseFocus() {
+  if (inventory.value && bag.value?.settle()) inventory.value = false
+  pause()
+}
+function lockFailed() {
+  lockError.value = true
+  pause()
+}
 const controls = new Controls(props.settings)
 let dispose: (() => void) | undefined
 let frame = 0
@@ -446,7 +455,7 @@ function tick(now: number) {
   if (!signal.aborted) frame = requestAnimationFrame(tick)
 }
 function pause() {
-  if (stage.value !== 'playing' || signal.aborted) return
+  if (stage.value !== 'playing' || signal.aborted || paused.value) return
   host?.command(host.epoch(), '"cancel"')
   notice.value = undefined
   paused.value = true
@@ -501,6 +510,8 @@ function release() {
   scene = undefined
 }
 function fail(e: unknown) {
+  panel.value = undefined
+  confirmHardcore.value = false
   stopSharing()
   if (signal.aborted) return
   if (stage.value === 'playing') {
@@ -575,7 +586,8 @@ function draw() {
 }
 watch(saveStatus, (status) => {
   if (status === 'failed') {
-    stopSharing()
+    panel.value = undefined
+    confirmHardcore.value = false
     configuring.value = false
     inventory.value = false
     pause()
@@ -601,7 +613,7 @@ function share() {
       play: host,
       character: props.character,
       world: props.world.id,
-      view: () => ({ yaw, paused: paused.value }),
+      view: () => ({ yaw, paused: paused.value || mode.value === 'spectator' }),
       guest: (key) => saves!.guest(key),
       dirty: () => saves?.mark(),
     })
@@ -749,13 +761,7 @@ async function load() {
 onMounted(() => {
   const { signal } = screen
   document.addEventListener('pointerlockchange', lockChanged, { signal })
-  document.addEventListener(
-    'pointerlockerror',
-    () => {
-      lockError.value = true
-    },
-    { signal },
-  )
+  document.addEventListener('pointerlockerror', lockFailed, { signal })
   window.addEventListener(
     'beforeunload',
     (e) => {
@@ -784,13 +790,13 @@ onMounted(() => {
     { signal },
   )
   window.addEventListener('cv-pause', toggle, { signal })
-  window.addEventListener('blur', pause, { signal })
+  window.addEventListener('blur', loseFocus, { signal })
   window.addEventListener('gamepaddisconnected', pause, { signal })
   document.addEventListener(
     'visibilitychange',
     () => {
       if (document.hidden) {
-        pause()
+        loseFocus()
         if (saveStatus.value === 'dirty') void saves?.save()
       }
     },
@@ -808,6 +814,8 @@ onMounted(() => {
   window.addEventListener(
     'keydown',
     (e) => {
+      // A modal may lose its focused control after a world action. Let native Escape close it.
+      if (document.querySelector('dialog[open]')) return
       shortcut(e)
       if (!e.defaultPrevented && e.code === 'Escape' && !e.repeat) {
         if (ownsMouse()) document.exitPointerLock()
@@ -933,9 +941,9 @@ onBeforeUnmount(() => {
     }}</small>
   </StatusStrip>
   <div
-    v-show="(!locked && !hidden && !usingPad) || paused || error || stage !== 'playing'"
-    class="session"
-    :class="{ expanded: inventory, configuring, overlay: paused || error || stage !== 'playing' }"
+    v-show="paused || error || stage !== 'playing'"
+    class="session overlay"
+    :class="{ expanded: inventory, configuring }"
     :style="inventory ? theme.style : undefined"
     :data-theme="inventory ? theme.sources.surface : undefined"
     :data-stage="error ? 'failed' : stage"
@@ -951,85 +959,9 @@ onBeforeUnmount(() => {
       @change="applySettings"
       @inspect="emit('inspect', $event)"
       @close="configuring = false"
-    />
-    <Inventory
-      v-else-if="inventory && host"
-      ref="bag"
-      :host="host"
-      :ui="ui"
-      :creative="creative"
-      :active="selected"
-      :hotbar="slots"
-      @select="select"
-      :colors="colors"
-      :icons="icons"
-      :palette="items"
-      :using-pad="usingPad"
-      @choose="choose"
-      @close="resume"
-      @change="saves?.mark()"
-    />
-    <template v-else>
-      <strong v-if="paused || error || stage !== 'playing'">{{
-        paused ? t('settings.pauseTitle') : world.name
-      }}</strong>
-      <span v-if="paused">{{ world.name }}</span>
-      <p v-if="error" role="alert">{{ t(error) }}</p>
-      <p v-else-if="stage !== 'playing'" role="status">{{ t(`menu.${stage}`) }}</p>
-      <p v-if="saveStatus === 'failed'" role="alert">
-        {{ t(saves?.full.value ? 'errors.quota' : 'play.saveFailed') }}
-      </p>
-      <p v-else-if="saveStatus" aria-live="polite" :data-save="saveStatus">
-        {{ t(`play.${saveStatus}`) }}
-      </p>
-      <small v-if="paused && !protectedStorage">{{ t('play.temporary') }}</small>
-      <button v-if="saveStatus === 'failed'" class="quiet" @click="rescue">
-        {{ t('play.rescue') }}
-      </button>
-      <p v-if="rescueFailed" role="alert">{{ t('menu.writeError') }}</p>
-      <template v-if="!error && dead">
-        <p>{{ t('survival.death') }}</p>
-        <small v-if="mode === 'hardcore'">{{ t('fieldMap.permanent') }}</small>
-        <button v-else class="revive" :disabled="exiting" @click="revive">
-          {{ t('survival.revive') }}
-        </button>
-        <p v-if="unsafe" role="alert">{{ t('survival.unsafe') }}</p>
-      </template>
-      <template v-else-if="!error && stage === 'playing'">
-        <WorldActions
-          v-if="paused && host"
-          :host="host"
-          :label="ui.dimension"
-          @change="worldChanged"
-        />
-        <label v-if="paused && modes.length > 1"
-          >{{ t('fieldMap.policy') }}
-          <select :value="mode" :disabled="exiting || mode === 'hardcore'" @change="changeMode">
-            <option v-for="name in modes" :key="name" :value="name">
-              {{ t(`fieldMap.${name}`) }}
-            </option>
-          </select></label
-        >
-        <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
-        <p v-if="!paused">{{ t('settings.click') }}</p>
-        <template v-if="paused && localClient()">
-          <button class="quiet share" :disabled="exiting" @click="shared ? endRoom() : share()">
-            {{ t(shared ? 'online.stop' : 'online.open') }}
-          </button>
-          <small v-if="code"
-            >{{ t('online.code') }} <output class="room-code">{{ code }}</output></small
-          >
-          <ChatPanel v-if="shared && names.length" :chat="shared.chat" />
-          <small v-if="names.length">{{ names.join(' · ') }}</small>
-          <div v-for="a in applicants" :key="a.fingerprint" class="admit">
-            {{ a.name }} · {{ a.fingerprint }}
-            <button @click="a.decide(true)">{{ t('online.allow') }}</button>
-            <button @click="a.decide(true, true)">{{ t('online.builder') }}</button>
-            <button @click="a.decide(false)">{{ t('online.deny') }}</button>
-          </div>
-          <small v-if="roomError">{{ t(roomError) }}</small>
-        </template>
-        <details v-if="paused">
+    >
+      <template #help>
+        <details class="wide">
           <summary>{{ t('settings.help') }}</summary>
           <p>
             {{
@@ -1058,8 +990,61 @@ onBeforeUnmount(() => {
             }}
           </p>
         </details>
-        <button class="quiet resume" :disabled="exiting" @click="toggle">
-          {{ t(paused ? 'settings.resume' : 'settings.pause') }}
+      </template>
+    </SettingsPanel>
+    <Inventory
+      v-else-if="inventory && host"
+      ref="bag"
+      :host="host"
+      :ui="ui"
+      :creative="creative"
+      :active="selected"
+      :hotbar="slots"
+      @select="select"
+      :colors="colors"
+      :icons="icons"
+      :palette="items"
+      :using-pad="usingPad"
+      @choose="choose"
+      @close="resume"
+      @change="saves?.mark()"
+    />
+    <template v-else>
+      <strong>{{ paused ? t('settings.pauseTitle') : world.name }}</strong>
+      <span v-if="paused">{{ world.name }}</span>
+      <p v-if="error" role="alert">{{ t(error) }}</p>
+      <p v-else-if="stage !== 'playing'" role="status">{{ t(`menu.${stage}`) }}</p>
+      <p v-if="saveStatus === 'failed'" role="alert">
+        {{ t(saves?.full.value ? 'errors.quota' : 'play.saveFailed') }}
+      </p>
+      <p v-else-if="saveStatus" class="save-status" aria-live="polite" :data-save="saveStatus">
+        {{ t(`play.${saveStatus}`) }}
+      </p>
+      <button v-if="saveStatus === 'failed'" class="quiet" @click="rescue">
+        {{ t('play.rescue') }}
+      </button>
+      <p v-if="rescueFailed" role="alert">{{ t('menu.writeError') }}</p>
+      <template v-if="!error && dead">
+        <p>{{ t('survival.death') }}</p>
+        <small v-if="mode === 'hardcore'">{{ t('fieldMap.permanent') }}</small>
+        <button v-else class="revive" :disabled="exiting" @click="revive">
+          {{ t('survival.revive') }}
+        </button>
+        <p v-if="unsafe" role="alert">{{ t('survival.unsafe') }}</p>
+      </template>
+      <template v-else-if="!error && stage === 'playing'">
+        <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
+        <button class="resume" :disabled="exiting" @click="resume">
+          {{ t('settings.resume') }}
+        </button>
+        <button
+          v-if="localClient()"
+          class="multiplayer-settings"
+          :disabled="exiting"
+          @click="panel = 'multiplayer'"
+        >
+          {{ t('settings.multiplayer')
+          }}<span v-if="applicants.length">{{ applicants.length }}</span>
         </button>
       </template>
       <button
@@ -1070,8 +1055,13 @@ onBeforeUnmount(() => {
       >
         {{ t(saveStatus === 'failed' ? 'play.retry' : 'play.save') }}
       </button>
-      <button :disabled="exiting" @click="leave">
-        {{ t(stage === 'playing' ? 'play.exit' : error ? 'menu.exit' : 'menu.cancel') }}
+      <button
+        v-if="paused && !error && !dead"
+        class="world-settings"
+        :disabled="exiting"
+        @click="panel = 'world'"
+      >
+        {{ t('settings.world') }}
       </button>
       <button
         class="settings"
@@ -1081,8 +1071,48 @@ onBeforeUnmount(() => {
       >
         {{ t('settings.title') }}
       </button>
+      <button :disabled="exiting" @click="leave">
+        {{ t(stage === 'playing' ? 'play.exit' : error ? 'menu.exit' : 'menu.cancel') }}
+      </button>
     </template>
   </div>
+  <GameDialog v-if="panel === 'world'" :title="t('settings.world')" @close="panel = undefined">
+    <div class="pause-options">
+      <WorldActions v-if="host" :host="host" :label="ui.dimension" @change="worldChanged" />
+      <label v-if="modes.length > 1"
+        >{{ t('fieldMap.policy') }}
+        <select :value="mode" :disabled="exiting || mode === 'hardcore'" @change="changeMode">
+          <option v-for="name in modes" :key="name" :value="name">
+            {{ t(`fieldMap.${name}`) }}
+          </option>
+        </select></label
+      >
+      <small v-if="!protectedStorage">{{ t('play.temporary') }}</small>
+    </div>
+  </GameDialog>
+  <GameDialog
+    v-if="panel === 'multiplayer'"
+    :title="t('settings.multiplayer')"
+    @close="panel = undefined"
+  >
+    <div class="pause-options">
+      <button class="quiet share" :disabled="exiting" @click="shared ? endRoom() : share()">
+        {{ t(shared ? 'online.stop' : 'online.open') }}
+      </button>
+      <small v-if="code"
+        >{{ t('online.code') }} <output class="room-code">{{ code }}</output></small
+      >
+      <ChatPanel v-if="shared && names.length" :chat="shared.chat" />
+      <small v-if="names.length">{{ names.join(' · ') }}</small>
+      <div v-for="a in applicants" :key="a.fingerprint" class="admit">
+        {{ a.name }} · {{ a.fingerprint }}
+        <button @click="a.decide(true)">{{ t('online.allow') }}</button>
+        <button @click="a.decide(true, true)">{{ t('online.builder') }}</button>
+        <button @click="a.decide(false)">{{ t('online.deny') }}</button>
+      </div>
+      <small v-if="roomError">{{ t(roomError) }}</small>
+    </div>
+  </GameDialog>
   <GameDialog
     v-if="confirmHardcore"
     :title="t('fieldMap.hardcore')"
@@ -1243,28 +1273,11 @@ onBeforeUnmount(() => {
 }
 .session {
   position: fixed;
-  left: 12px;
-  top: 12px;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
   max-width: calc(92vw / var(--scale));
   line-height: 1.4;
   font-size: 14px;
-  text-shadow: 1px 2px #111;
-  background: #0c0c14aa;
-  padding: 6px;
   overflow-wrap: anywhere;
-}
-.session p {
-  margin: 0 6px;
-}
-.session:not(.overlay) button {
-  font-size: 13px;
-  padding: 6px 10px;
-}
-.session.overlay {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -1278,8 +1291,7 @@ onBeforeUnmount(() => {
   align-items: stretch;
   gap: 10px;
   text-align: center;
-  background: #14131be8;
-  box-shadow: 0 0 0 100vmax #09091677;
+  color: white;
 }
 .session.overlay.configuring {
   width: 100%;
@@ -1292,26 +1304,28 @@ onBeforeUnmount(() => {
   font-weight: bold;
   font-size: 24px;
 }
-.overlay > label {
+.session p {
+  margin: 0 6px;
+}
+.pause-options {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.pause-options label {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.overlay select {
-  padding: 6px;
-  background: #111;
-  color: white;
+.pause-options :is(button, select) {
   font: inherit;
 }
-.overlay summary {
-  cursor: pointer;
-  color: #ffe49a;
-}
-.overlay details {
-  line-height: 1.7;
-}
-.overlay > button:has(+ button.settings) {
-  order: 2;
+.save-status {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .session.expanded:has(.compact:not(.creative)) {
   width: min(510px, calc(96dvw / var(--scale)));
@@ -1320,19 +1334,6 @@ onBeforeUnmount(() => {
   background: #09091699;
   box-shadow: 0 0 0 100vmax #09091699;
   text-shadow: 2px 2px #17151a;
-}
-.overlay:not(.expanded, .configuring) > :is(small, [data-save]) {
-  order: 3;
-  font-size: 12px;
-}
-.overlay:not(.expanded, .configuring) > strong {
-  order: -3;
-}
-.overlay:not(.expanded, .configuring) > span {
-  order: -2;
-}
-.overlay .resume {
-  order: -1;
 }
 .session.expanded {
   display: block;

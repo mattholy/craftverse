@@ -5,7 +5,13 @@ import { test, expect, chromium } from '@playwright/test'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { simulateLock, openWorldList, selectWorld, ensureCharacter } from './play-helpers.js'
+import {
+  openPause,
+  simulateLock,
+  openWorldList,
+  selectWorld,
+  ensureCharacter,
+} from './play-helpers.js'
 
 const launchOptions = process.env.CV_EDGE
   ? { channel: 'msedge', args: ['--use-angle=metal', '--enable-gpu'] }
@@ -47,6 +53,7 @@ async function waitForWorld(page) {
   return page.locator('canvas')
 }
 async function leave(page) {
+  await openPause(page)
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await expect(page.getByText('单人游戏')).toBeVisible()
 }
@@ -206,6 +213,7 @@ test('a blocked worker cannot acknowledge an edit made during publication', asyn
 test('failed exit stays paused and can retry in the current language', async ({ page }) => {
   await page.goto('./')
   const canvas = await create(page, 'Retry', '42')
+  await openPause(page)
   await page.getByRole('button', { name: '手动保存' }).click()
   await expect(page.locator('[data-save]')).toHaveText('已保存')
   await page.evaluate(async () => {
@@ -224,6 +232,7 @@ test('failed exit stays paused and can retry in the current language', async ({ 
   await page.keyboard.press('Escape')
   await page.keyboard.press('9')
   await expect(page.locator('.hotbar strong')).toHaveText('荧石')
+  await openPause(page)
   await page.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-paused', 'true')
   await expect(page.getByRole('alert')).toContainText('保存失败')

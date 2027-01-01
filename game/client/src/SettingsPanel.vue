@@ -245,6 +245,7 @@ watch(
             >
           </template>
         </template>
+        <slot name="help" />
       </div>
       <div v-else-if="section === 'video'" class="bindings video">
         <h3 id="quality">{{ t('settings.quality') }}</h3>

@@ -52,7 +52,7 @@ test('a reload in a second dimension keeps the world and return destination', as
   const canvas = await start(page)
   const open = async () => {
     await page.keyboard.press('Escape')
-    await page.locator('.world-actions summary').click()
+    await page.locator('.world-settings').click()
   }
   await open()
   const home = await page.locator('.world-actions strong').innerText()
@@ -60,6 +60,7 @@ test('a reload in a second dimension keeps the world and return destination', as
   const below = await page.locator('.world-actions strong').innerText()
   expect(below).not.toEqual(home)
   await page.keyboard.press('Escape')
+  await page.locator('.resume').click()
   await expect
     .poll(async () => Number((await canvas.getAttribute('data-eye')).split(',')[0]))
     .toBeGreaterThan(-150)
@@ -93,12 +94,13 @@ test('night start advances to dawn and reopening keeps the new clock', async ({ 
       timeout: 15000,
     })
     await page.keyboard.press('Escape')
-    await page.locator('.world-actions summary').click()
+    await page.locator('.world-settings').click()
   }
   await waitForWorld()
   await expect(page.locator('.world-actions')).toContainText('夜晚')
   await page.getByRole('button', { name: '休息到日出' }).click()
   await expect(page.locator('.world-actions')).toContainText('白天')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()

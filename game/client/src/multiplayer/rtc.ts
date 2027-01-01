@@ -229,7 +229,6 @@ export function serve(
   let negotiating = 0
   let interval = 0
   const pulse = setInterval(() => {
-    if (!peers.size) return
     interval++
     const { paused, yaw } = host.view()
     if (host.play.party_tick(paused)) host.dirty()

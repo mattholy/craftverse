@@ -51,3 +51,10 @@ export async function simulateLock(page) {
     doc.exitPointerLock = () => change(null)
   })
 }
+
+export async function openPause(page) {
+  const session = page.locator('.session')
+  await expect(session).toHaveAttribute('data-stage', /^(playing|failed)$/, { timeout: 15000 })
+  if (!(await session.isVisible())) await page.keyboard.press('Escape')
+  await expect(session).toBeVisible()
+}

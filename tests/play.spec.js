@@ -1,5 +1,5 @@
 import { resumeAtSummit } from './world-fixtures.js'
-import { start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
+import { openPause, start, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({
   launchOptions: {
@@ -129,11 +129,13 @@ test('stream settles, releases on exit and cancels a second world during admissi
   await expect.poll(x, { timeout: 12000 }).toBeLessThan(origin + 4)
   await page.keyboard.up('s')
   await settled()
+  await openPause(page)
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await openWorldList(page)
   await page.getByText('新建世界').click()
   await page.getByLabel('世界名称').fill('Second')
   await page.getByText('创建', { exact: true }).click()
+  await openPause(page)
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await expect
     .poll(() => page.evaluate(() => globalThis.released))
@@ -301,16 +303,20 @@ test('paused character policies block edits and survive OPFS reopen', async ({ p
   const policy = page.getByRole('combobox', { name: '角色模式' })
   for (const name of ['adventure', 'spectator']) {
     await page.keyboard.press('Escape')
+    await page.locator('.world-settings').click()
     await policy.selectOption(name)
     await expect(policy).toHaveValue(name)
     await page.keyboard.press('Escape')
+    await page.locator('.resume').click()
     await canvas.click()
     await page.mouse.click(500, 380, { button: 'right' })
     await page.mouse.click(500, 380)
     await page.keyboard.press('Escape')
     await expect(canvas).toHaveAttribute('data-edits', '0')
+    await page.locator('.world-settings').click()
     await expect(policy).toHaveValue(name)
     await page.keyboard.press('Escape')
+    await page.locator('.resume').click()
   }
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /返回主菜单/ }).click()
@@ -322,9 +328,11 @@ test('paused character policies block edits and survive OPFS reopen', async ({ p
     timeout: 15000,
   })
   await page.keyboard.press('Escape')
+  await page.locator('.world-settings').click()
   await expect(policy).toHaveValue('spectator')
   await policy.selectOption('base')
   await page.keyboard.press('Escape')
+  await page.locator('.resume').click()
   await canvas.click()
   await page.mouse.click(500, 380, { button: 'right' })
   await expect(canvas).toHaveAttribute('data-edits', '1')
@@ -379,4 +387,86 @@ test('stone button opens a two-cell door through two wire segments', async ({ pa
   await expect(canvas).toHaveAttribute('data-target', target(1, ground))
   await expect(canvas).toHaveAttribute('data-target', target(1, ground + 1), { timeout: 45000 })
   await expect(canvas).toHaveAttribute('data-edits', '4')
+})
+
+test('blur releases controls and opens the same menu as Escape until explicitly resumed', async ({
+  page,
+}) => {
+  await simulateLock(page)
+  const canvas = await start(page)
+  const session = page.locator('.session')
+  await expect(session).toBeHidden()
+  await expect(page.locator('.key-guide')).toBeVisible()
+  await canvas.click()
+  await page.keyboard.down('w')
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('blur')))
+  await expect(session).toBeVisible()
+  await expect(session.getByRole('button')).toHaveText([
+    '继续',
+    '多人游戏设置',
+    '手动保存',
+    '世界设置',
+    '设置',
+    '保存并返回主菜单',
+  ])
+  await expect(page.locator('.key-guide')).toBeHidden()
+  const eye = await canvas.getAttribute('data-eye')
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
+  await expect(session).toHaveAttribute('data-paused', 'true')
+  await page.getByRole('button', { name: '多人游戏设置' }).click()
+  await expect(page.getByRole('dialog')).toContainText('保存并开放好友房间')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(session).toBeVisible()
+  await expect(canvas).toHaveAttribute('data-eye', eye)
+  await page.keyboard.up('w')
+  await page.keyboard.press('Escape')
+  await expect(session).toBeHidden()
+  await page.keyboard.press('e')
+  await expect(page.locator('.inventory')).toBeVisible()
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('blur')))
+  await expect(page.locator('.resume')).toBeVisible()
+})
+
+test('only the multiplayer switch keeps the world ticking behind the game menu', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await page.route('**/__cv_room', (route) =>
+    route.fulfill({ json: { code: '123456', owner: 'owner', offers: [] } }),
+  )
+  await start(page)
+  await page.keyboard.press('Escape')
+  const save = page.getByRole('button', { name: '手动保存' })
+  const clock = async () => {
+    await save.click()
+    await expect(save).toBeEnabled()
+    return page.evaluate(async () => {
+      const dir = await navigator.storage.getDirectory()
+      const file = (await Array.fromAsync(dir.keys())).find((n) => n.endsWith('.json'))
+      const read = async (name) =>
+        JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text())
+      const { id, save } = await read(file)
+      const sim = await read('craftverse-' + id + '-' + save.records.simulation + '.dat')
+      return Object.values(sim.cycles)[0].tick
+    })
+  }
+  const solo = await clock()
+  const options = page.locator('.multiplayer-settings')
+  await options.click()
+  const room = page.getByRole('dialog')
+  await room.locator('[data-back]').click()
+  expect(await clock()).toBe(solo)
+  await options.click()
+  await room.locator('.share').click()
+  await expect(room.locator('.room-code')).toBeVisible()
+  await room.locator('[data-back]').click()
+  await expect.poll(clock).toBeGreaterThan(solo)
+  await options.click()
+  await room.locator('.share').click()
+  await expect(room.locator('.room-code')).toHaveCount(0)
+  await room.locator('[data-back]').click()
+  const stopped = await clock()
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 250)))
+  expect(await clock()).toBe(stopped)
 })

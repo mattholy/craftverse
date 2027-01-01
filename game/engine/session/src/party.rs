@@ -341,6 +341,13 @@ impl Play {
                 p.remote = false;
             });
         }
+        // An open room has its own clock even when the host is in a menu
+        // and no remote player occupies the host's dimension.
+        if advance && !dimensions.contains(&self.instance) {
+            for _ in 0..3 {
+                changed |= self.advance_simulation();
+            }
+        }
         changed
     }
     pub fn pose_for(&mut self, key: &str, session: &str, local_yaw: f32) -> Option<String> {
@@ -1030,4 +1037,23 @@ fn member_rights_change_live_without_resetting_progress() {
     assert_eq!(play.order(key, "1", &edit(&play, 4)), "denied");
     play.depart(key, "2");
     assert!(!play.set_member_build(key, "", true));
+}
+
+#[test]
+fn room_clock_runs_once_with_or_without_visitors() {
+    let mut p = Play::new(42, true);
+    let at = |p: &Play| p.atmosphere()[2];
+    let before = at(&p);
+    assert!(p.party_tick(true));
+    let interval = at(&p) - before;
+    assert!(interval > 0.);
+    assert!(p.admit("room", "player/visitor", "1", "", false));
+    p.party_tick(true);
+    assert!((at(&p) - before - 2. * interval).abs() < 1e-6);
+    p.depart("player/visitor", "1");
+    p.party_tick(true);
+    assert!((at(&p) - before - 3. * interval).abs() < 1e-6);
+    let now = at(&p);
+    p.party_tick(false);
+    assert_eq!(at(&p), now);
 }

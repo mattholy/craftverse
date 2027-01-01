@@ -9,7 +9,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { library } from '../game/client/library.ts'
-import { ensureCharacter, simulateLock, start } from '../tests/play-helpers.js'
+import { openPause, ensureCharacter, simulateLock, start } from '../tests/play-helpers.js'
 import { panelClient } from './panel-test-client.mjs'
 
 const expect = assertions.configure({ timeout: 20000 })
@@ -302,10 +302,12 @@ export async function verifyIdentity(checkTakeover) {
     const owner = await tab(chrome, source)
     await simulateLock(owner)
     await start(owner)
-    await owner.locator('.resume').click()
+    await openPause(owner)
+    await owner.locator('.multiplayer-settings').click()
     await owner.locator('.share').click()
     const address = await owner.locator('.room-code').innerText()
     await session({ ...clients, owner, address })
+    await owner.keyboard.press('Escape')
     await click(owner, '保存并返回主菜单')
     await expect(owner.locator('.home')).toBeVisible()
   } finally {

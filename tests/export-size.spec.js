@@ -1,7 +1,7 @@
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { chromium, test, expect } from '@playwright/test'
-import { start, selectWorld } from './play-helpers.js'
+import { openPause, start, selectWorld } from './play-helpers.js'
 
 test('measure live cvworld streaming with 512 dense journal regions', async ({ baseURL }) => {
   test.skip(!process.env.CV_LARGE_WORLD, 'Opt-in OPFS benchmark')
@@ -18,6 +18,7 @@ test('measure live cvworld streaming with 512 dense journal regions', async ({ b
     try {
       const page = context.pages()[0]
       await start(page)
+      await openPause(page)
       await page.getByRole('button', { name: '保存并返回主菜单' }).click()
       await selectWorld(page)
       await expect(page.locator('li')).toHaveCount(1)

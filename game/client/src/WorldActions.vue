@@ -22,13 +22,10 @@ function run(travel?: string, entry = false) {
   refresh()
   emit('change')
 }
-function toggle(event: Event) {
-  if ((event.target as HTMLDetailsElement).open) refresh()
-}
+refresh()
 </script>
 <template>
-  <details class="world-actions" @toggle="toggle">
-    <summary>{{ t('fieldMap.world') }}</summary>
+  <div class="world-actions">
     <strong v-if="view">{{ label(view.instance) }}</strong>
     <p v-if="sky">
       {{ t(sky.night ? 'fieldMap.night' : 'fieldMap.day') }} ·
@@ -52,7 +49,7 @@ function toggle(event: Event) {
         </button>
       </p>
     </template>
-  </details>
+  </div>
 </template>
 <style scoped>
 button {

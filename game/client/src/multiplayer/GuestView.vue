@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watchEffect, onMounted, onUnmounted, ref } from 'vue'
+import GameDialog from '../GameDialog.vue'
 import KeyGuide from '../KeyGuide.vue'
 import { binding, preferences, directions } from '../settings'
 import { view } from './view'
@@ -21,6 +22,17 @@ const movement = [
   settings.crouch,
 ]
 const keys = new Set<string>()
+const paused = ref(false)
+function pause() {
+  keys.clear()
+  paused.value = true
+}
+function loseFocus() {
+  if (screen.value && screen.value === document.activeElement) pause()
+}
+function visibility() {
+  if (document.hidden) loseFocus()
+}
 const screen = ref<HTMLCanvasElement>()
 let draw: ReturnType<typeof view> | undefined
 watchEffect(() => {
@@ -40,9 +52,15 @@ function turn(e: PointerEvent) {
   game.turn(e)
 }
 onMounted(() => {
+  window.addEventListener('blur', loseFocus)
+  document.addEventListener('visibilitychange', visibility)
   timer = window.setInterval(() => game.move(keys, performance.now(), settings), 50)
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  window.removeEventListener('blur', loseFocus)
+  document.removeEventListener('visibilitychange', visibility)
+  clearInterval(timer)
+})
 </script>
 <template>
   <section
@@ -66,12 +84,19 @@ onUnmounted(() => clearInterval(timer))
         tabindex="0"
         :aria-label="t('online.presence')"
         @pointermove="turn"
+        @keydown.esc.stop.prevent="pause"
         @keydown="key"
         @keyup="key"
         @blur="keys.clear()"
       />
-      <KeyGuide v-if="settings.guide" guest :settings="settings" />
+      <KeyGuide v-if="settings.guide && !paused" guest :settings="settings" />
     </div>
+    <GameDialog
+      v-if="paused"
+      :title="t('settings.pauseTitle')"
+      :back="t('settings.resume')"
+      @close="paused = false"
+    />
     <p>{{ pose.scope }} · {{ pose.eye.map((n) => n.toFixed(1)).join(' / ') }}</p>
     <small>{{ t('online.presence') }}</small>
     <p class="network" :data-loss="game.metrics.value.loss">
@@ -85,14 +110,14 @@ onUnmounted(() => clearInterval(timer))
       </button>
       <button
         type="button"
-        :disabled="game.pending.value || !pose.target.length"
+        :disabled="game.pending.value || game.checksum.value === undefined || !pose.target.length"
         @click="game.edit(false)"
       >
         {{ t('online.dig') }}
       </button>
       <button
         type="button"
-        :disabled="game.pending.value || !pose.target.length"
+        :disabled="game.pending.value || game.checksum.value === undefined || !pose.target.length"
         @click="game.edit(true)"
       >
         {{ t('online.place') }}

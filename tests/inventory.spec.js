@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { start, openWorldList, selectWorld } from './play-helpers.js'
+import { openPause, start, openWorldList, selectWorld } from './play-helpers.js'
 
 test.use({
   launchOptions: {
@@ -9,6 +9,7 @@ test.use({
 })
 async function reenter(page, catalog = false) {
   await page.keyboard.press('Escape')
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.shelf')).toBeVisible()
   await page.reload()

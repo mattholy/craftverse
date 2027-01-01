@@ -1,4 +1,4 @@
-import { openWorldList, selectWorld } from './play-helpers.js'
+import { openPause, openWorldList, selectWorld } from './play-helpers.js'
 import { expect, test } from '@playwright/test'
 
 test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
@@ -163,6 +163,7 @@ test.describe('saved world revisions', () => {
       timeout: 15000,
     })
     await other.keyboard.press('9')
+    await openPause(other)
     await other.getByRole('button', { name: /返回主菜单/ }).click()
     await expect(other.locator('.home')).toBeVisible()
     await other.close()

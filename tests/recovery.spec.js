@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { start, simulateLock, selectWorld } from './play-helpers.js'
+import { openPause, start, simulateLock, selectWorld } from './play-helpers.js'
 test.use({
   serviceWorkers: 'block',
   launchOptions: process.env.CV_EDGE
@@ -27,9 +27,12 @@ test('no persistence and quota denial still allow emergency export, retry and ro
   })
   await start(page)
   await page.keyboard.press('8')
+  await openPause(page)
   await button(page, '手动保存').click()
   await expect(page.locator('[data-save]')).toHaveText('已保存')
-  await expect(page.locator('.session')).toContainText('浏览器可能回收')
+  await page.locator('.world-settings').click()
+  await expect(page.getByRole('dialog')).toContainText('浏览器可能回收')
+  await page.keyboard.press('Escape')
   const original = await head(page)
   await page.route(
     '**/save.worker-*.js',
@@ -45,6 +48,7 @@ test('no persistence and quota denial still allow emergency export, retry and ro
   )
   await page.keyboard.press('Escape')
   await page.keyboard.press('9')
+  await openPause(page)
   await close(page)
   await expect(page.getByRole('alert')).toContainText('空间不足')
   expect(await head(page)).toBe(original)
@@ -113,6 +117,7 @@ for (const suffix of ['.dat', '.pending', '.json']) {
     await simulateLock(page)
     const canvas = await start(page)
     await page.keyboard.press('8')
+    await openPause(page)
     await button(page, '手动保存').click()
     await expect(page.locator('[data-save]')).toHaveText('已保存')
     const original = await head(page)

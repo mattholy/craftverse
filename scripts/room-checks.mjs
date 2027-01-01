@@ -1,5 +1,5 @@
 import { expect as assertions } from '@playwright/test'
-import { openWorldList } from '../tests/play-helpers.js'
+import { openPause, openWorldList } from '../tests/play-helpers.js'
 
 const expect = assertions.configure({ timeout: 20000 })
 
@@ -34,7 +34,8 @@ export async function checkRoomPacks({ origin, recovered, guest, guestProfile, c
   await recovered.getByLabel('种子').fill('42')
   await recovered.getByText('创建', { exact: true }).click()
   await expect(recovered.locator('.session')).toHaveAttribute('data-stage', 'playing')
-  await recovered.locator('.resume').click()
+  await openPause(recovered)
+  await recovered.locator('.multiplayer-settings').click()
   await recovered.locator('.share').click()
   const code = await recovered.locator('.room-code').innerText()
   const admit = recovered.locator('.admit')
@@ -65,6 +66,7 @@ export async function checkRoomPacks({ origin, recovered, guest, guestProfile, c
   await connect(code)
   await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(guest.locator('canvas')).toHaveAttribute('data-tiles', /^[1-9]/)
+  await recovered.keyboard.press('Escape')
   await recovered.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(guest.locator('.replica')).toHaveCount(0)
   console.log(

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { start, selectWorld } from './play-helpers.js'
+import { openPause, start, selectWorld } from './play-helpers.js'
 
 export async function header(page, name) {
   return page.evaluate(async (name) => {
@@ -58,6 +58,7 @@ export async function resumeAtSummit(page, flyingFrom) {
   const canvas = await start(page, '14')
   const saving = page.waitForEvent('worker', (worker) => worker.url().includes('save.worker'))
   await page.keyboard.press('9')
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.locator('.home')).toBeVisible()
   const world = await header(page)

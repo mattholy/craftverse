@@ -1,4 +1,4 @@
-import { ensureCharacter, openWorldList, selectWorld } from './play-helpers.js'
+import { openPause, ensureCharacter, openWorldList, selectWorld } from './play-helpers.js'
 import { test, expect } from '@playwright/test'
 test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
 for (const [locale, empty, retry] of [
@@ -62,6 +62,7 @@ test('text seeds, normalized names and direct entry survive reloading', async ({
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
       timeout: 15000,
     })
+    await openPause(page)
     await page.getByRole('button', { name: /返回主菜单/ }).click()
     await expect(page.locator('.home')).toBeVisible()
   }
@@ -153,6 +154,7 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
+  await openPause(page)
   await page.getByRole('button', { name: '返回主菜单' }).click()
   await selectWorld(page)
   await expect(enter).toBeEnabled()
@@ -255,8 +257,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await press(-1)
   await press(13)
   await expect(page.getByRole('button', { name: '继续', exact: true })).toBeFocused()
-  await press(13)
-  await press(13)
+  await press(12)
   await expect(page.getByRole('button', { name: /返回主菜单/ })).toBeFocused()
   await press(1)
   await expect(page.getByText('单人游戏')).toBeVisible()

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
+import { openPause, simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 import { offlineShoal } from './offline-shoal.js'
 
 test.skip(!process.env.CV_GAME_CONFIG, 'Requires the host profiles from tests/fixtures/games.json')
@@ -45,6 +45,7 @@ async function create(page, profile, invalid = false) {
   await waitForWorld(page, invalid)
 }
 async function leave(page) {
+  await openPause(page)
   await page.getByRole('button', { name: /返回主菜单/ }).click()
   await expect(page.getByText('单人游戏')).toBeVisible()
 }
@@ -422,18 +423,19 @@ test.describe('offline shoal', () => {
   test('dimension and character mode survive a cold reload', async ({ page }) => {
     const dimension = page.locator('.world-actions strong')
     const mode = page.getByLabel('角色模式')
-    await page.locator('.world-actions summary').click()
+    await page.locator('.world-settings').click()
     await expect(dimension).toHaveText('潮汐湾')
     await page.locator('[data-travel="shoal:world:clouds"]').click()
     await expect(dimension).toHaveText('云海')
     await mode.selectOption('adventure')
+    await page.keyboard.press('Escape')
     await leave(page)
     await page.reload()
     await enter(page, 'shoal')
     await page.keyboard.press('Escape')
+    await page.locator('.world-settings').click()
     await expect(mode).toHaveValue('adventure')
     await mode.selectOption('base')
-    await page.locator('.world-actions summary').click()
     await expect(dimension).toHaveText('云海')
     await page.locator('[data-travel="shoal:world:inlet"]').click()
     await expect(dimension).toHaveText('潮汐湾')

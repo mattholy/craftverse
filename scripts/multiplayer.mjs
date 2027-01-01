@@ -18,6 +18,7 @@ import {
   ensureCharacter,
   openWorldList,
   selectWorld,
+  openPause,
   start as single,
   simulateLock,
 } from '../tests/play-helpers.js'
@@ -215,6 +216,13 @@ try {
     await form.page().keyboard.down('KeyD')
     await expect(view).not.toHaveAttribute('data-eye', before, { timeout: 5000 })
     await form.page().keyboard.up('KeyD')
+    await form.page().keyboard.press('Escape')
+    const menu = form.page().getByRole('dialog')
+    await expect(menu).toBeVisible()
+    const tick = await view.getAttribute('data-tick')
+    await expect(view).not.toHaveAttribute('data-tick', tick)
+    await menu.locator('[data-back]').click()
+    await expect(canvas).toBeFocused()
     console.log(await view.locator('.network').innerText())
     await form.page().evaluate(() => {
       globalThis.weak = false
@@ -355,7 +363,8 @@ try {
   })
   await simulateLock(page)
   await single(page)
-  await page.locator('.resume').click()
+  await openPause(page)
+  await page.locator('.multiplayer-settings').click()
   await page.locator('.share').click()
   const code = page.locator('.room-code')
   await expect(code)
@@ -397,6 +406,7 @@ try {
   await admit.getByText('允许建造').click({ timeout: 20000 })
   await expect(guest.locator('li')).toHaveCount(2)
   await chat(guest, page)
+  await expect(guest.locator('.replica')).toHaveAttribute('data-sum', /[0-9]+/)
   const initialSurface = await guest.locator('.replica').getAttribute('data-sum')
   await dig(guest)
   await expect(guest.locator('.replica')).not.toHaveAttribute('data-sum', initialSurface)
@@ -427,6 +437,7 @@ try {
   await joinRoom()
   await expect(guest.getByRole('status')).toContainText('expired', { timeout: 15000 })
   expect(await storage(other.page)).toEqual(other.storage)
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '保存并返回主菜单' }).click()
   await page.getByRole('button', { name: '单人游戏' }).click()
   await page.getByRole('listitem').getByRole('button').click()
@@ -434,7 +445,8 @@ try {
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
     timeout: 15000,
   })
-  await page.locator('.resume').click()
+  await openPause(page)
+  await page.locator('.multiplayer-settings').click()
   await page.locator('.share').click()
   await expect(code).toBeVisible()
   invitation = await code.innerText()
@@ -453,6 +465,7 @@ try {
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
   await expect(roomPose).toHaveAttribute('data-last', '6')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(roomPose).toHaveCount(0, { timeout: 12000 })
   // A replacement root uses the same room and recovery path, with no base-game data.
@@ -467,7 +480,8 @@ try {
     const code = owner.locator('.room-code')
     const admit = owner.locator('.admit')
     await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing')
-    await page.locator('.resume').click()
+    await openPause(page)
+    await page.locator('.multiplayer-settings').click()
     await page.locator('.share').click()
     await expect(code).toBeVisible()
     invitation = await code.innerText()
@@ -508,6 +522,7 @@ try {
   await recovered.getByText('进入', { exact: true }).click()
   await coastRoom(recovered)
   await expect(roomPose).toHaveAttribute('data-last', '2')
+  await recovered.keyboard.press('Escape')
   await recovered.getByRole('button', { name: '保存并返回主菜单' }).click()
   await expect(roomPose).toHaveCount(0)
   console.log('Coast room restored its last checkpoint after a renderer crash')

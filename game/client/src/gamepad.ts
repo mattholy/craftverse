@@ -1,8 +1,11 @@
 import { onMounted, onBeforeUnmount, ref, type Ref } from 'vue'
 import type { Settings } from './settings'
 
+function topDialog() {
+  return Array.from(document.querySelectorAll('dialog[open]')).at(-1)
+}
 function navigate(step: number, horizontal: boolean, activate: boolean) {
-  const root = document.querySelector('dialog[open]') ?? document.querySelector('.session,main')
+  const root = topDialog() ?? document.querySelector('.session,main')
   if (!root) return
   const widgets = Array.from(
     root.querySelectorAll<HTMLElement>(
@@ -99,7 +102,7 @@ export function useGamepad(settings: Ref<Settings>) {
     }
     usingPad.value = true
     if (pressed & (4 | (1 << (1 - confirm)))) {
-      const cancel = document.querySelector<HTMLElement>('dialog[open] [data-back]')
+      const cancel = topDialog()?.querySelector<HTMLElement>('[data-back]')
       if (cancel) cancel.click()
       else if (document.querySelector('dialog[open]')) location.hash = '/'
       else if (document.querySelector('.session:not(.configuring)'))

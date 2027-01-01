@@ -5,6 +5,7 @@ import { t } from './i18n'
 const props = defineProps<{
   title: string
   message?: string
+  back?: string
   confirm?: string
   busy?: boolean
   wide?: boolean
@@ -37,7 +38,7 @@ onBeforeUnmount(() => dialog.value?.close())
     </div>
     <div class="dialog-actions">
       <button type="button" data-back autofocus :disabled="busy" @click="dismiss">
-        {{ t(confirm ? 'menu.cancel' : 'app.back') }}
+        {{ back ?? t(confirm ? 'menu.cancel' : 'app.back') }}
       </button>
       <button
         v-if="confirm"
