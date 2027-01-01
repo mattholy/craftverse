@@ -24,6 +24,16 @@ pub fn workload() -> Vec<u32> {
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 use wgpu::{util::DeviceExt, *};
+// The horizon shares the play pipeline. Offset its vertex IDs to enable
+// the close-up mask and outer sky blend for these draws only.
+fn first_vertex(key: Key) -> u32 {
+    if matches!(key, Key::Horizon(_)) {
+        18
+    } else {
+        0
+    }
+}
+
 fn vertex_count(key: Key, patches: &[Patch]) -> u32 {
     match key {
         Key::Far(_) | Key::Horizon(..) => 18,
@@ -59,6 +69,7 @@ pub struct Scene {
     count: u32,
     terrain: Option<(Buffer, u32)>,
     day: f32,
+    horizon: [f32; 2],
 }
 
 #[wasm_bindgen]
@@ -160,6 +171,7 @@ async fn open(canvas: HtmlCanvasElement, garden: bool, play: bool) -> Result<Sce
         count: 0,
         terrain: None,
         day: 1.,
+        horizon: [0.; 2],
     })
 }
 
@@ -173,8 +185,24 @@ fn make_pipeline(
     let shader = device.create_shader_module(match (geometry, garden) {
         (true, true) => include_wgsl!("garden.wgsl"),
         (false, true) => include_wgsl!("garden_sky.wgsl"),
-        (true, false) if play => include_wgsl!("play.wgsl"),
-        (false, false) if play => include_wgsl!("day.wgsl"),
+        (_, false) if play => ShaderModuleDescriptor {
+            label: Some("play"),
+            source: ShaderSource::Wgsl(if geometry {
+                concat!(
+                    include_str!("play.wgsl"),
+                    "\n",
+                    include_str!("atmosphere.wgsl")
+                )
+                .into()
+            } else {
+                concat!(
+                    include_str!("day.wgsl"),
+                    "\n",
+                    include_str!("atmosphere.wgsl")
+                )
+                .into()
+            }),
+        },
         (true, false) => include_wgsl!("scene.wgsl"),
         (false, false) => include_wgsl!("sky.wgsl"),
     });
@@ -483,12 +511,13 @@ impl Scene {
                 old.destroy();
             }
         }
+        self.horizon = [frame.horizon_m, frame.mask_chunks];
         self.visible = frame.draw;
         if self.path == 2 && !self.visible.is_empty() {
             let commands: Vec<[u32; 4]> = self
                 .visible
                 .iter()
-                .map(|k| [self.parts[k].2, self.parts[k].1, 0, 0])
+                .map(|k| [self.parts[k].2, self.parts[k].1, first_vertex(*k), 0])
                 .collect();
             let size = commands.len() as u64 * 16;
             if self.indirect.as_ref().is_none_or(|b| b.size() < size) {
@@ -620,7 +649,16 @@ impl Scene {
             &self.camera,
             0,
             bytemuck::cast_slice(&eye.map_or(
-                [cos, sin, span / width as f32, span / height as f32],
+                if self.play_tiles.is_some() {
+                    [
+                        self.horizon[0],
+                        self.horizon[1],
+                        span / width as f32,
+                        span / height as f32,
+                    ]
+                } else {
+                    [cos, sin, span / width as f32, span / height as f32]
+                },
                 |[x, y, z]| [x, y, z, -1. - self.day],
             )),
         );
@@ -696,7 +734,8 @@ impl Scene {
                         if let Some(args) = &self.indirect {
                             pass.draw_indirect(args, i as u64 * 16)
                         } else {
-                            pass.draw(0..*vertices, 0..*count);
+                            let start = first_vertex(*k);
+                            pass.draw(start..start + *vertices, 0..*count);
                         }
                     }
                 }

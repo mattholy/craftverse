@@ -3,7 +3,7 @@ struct Vertex {
     @location(0) color: vec3f,
     @location(1) point: vec3f,
     @location(2) normal: vec3f,
-    @location(3) distance: f32,
+    @location(3) @interpolate(flat) horizon: u32,
     @location(4) uv: vec2f,
     @location(5) @interpolate(flat) layer: i32,
     @location(6) @interpolate(flat) cutoff: f32,
@@ -21,8 +21,9 @@ struct View {
 @group(1) @binding(1) var tile_sampler: sampler;
 @group(2) @binding(0) var atlas: texture_2d<f32>;
 
-@vertex fn vertex(@builtin(vertex_index) id: u32,
+@vertex fn vertex(@builtin(vertex_index) index: u32,
                   @location(0) block: vec4f, @location(1) tint: vec3f, @location(2) span: vec2f) -> Vertex {
+    let id = index % 18u;
     var face = u32(max(0.,block.w)) & 7u;
     var group_id = i32(block.w) / 8;
     var origin = block.xyz;
@@ -32,7 +33,7 @@ struct View {
     if model > 0u {
         group_id &= 2047;
         if model==17u {
-            if id>=12u {return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1,0.);}
+            if id>=12u {return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0u,vec2f(),-1,0.);}
             face=5u;
         } else {
             let size=vec3f(span,f32(model)/16.);
@@ -55,7 +56,7 @@ struct View {
         extent = array(size.yz,size.xz,size.xy)[axis];
     } else if id >= 6u {
         // Exact meshes may share a batch with boxes after an edit.
-        return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0.,vec2f(),-1,0.);
+        return Vertex(vec4f(0.,0.,0.,1.),vec3f(),vec3f(),vec3f(),0u,vec2f(),-1,0.);
     }
     var layer = (group_id - 1) * 3 + select(0, i32(face) - 1, face / 2u == 1u);
     let corner = array(0u,1u,3u,0u,3u,2u)[id%6u];
@@ -84,7 +85,7 @@ struct View {
     }
     let light = array(0.80,0.74,1.,0.49,0.86,0.66)[face];
     return Vertex(vec4f(vec2f(right*view.orbit.z/view.orbit.w, up)*1.428148, 0.04, depth),
-        color*light, d, n, depth,
+        color*light, d, n, index / 18u,
         array(vec2f(uv.y*n.x,-uv.x),uv,vec2f(-uv.x*n.z,-uv.y))[axis],layer,cutoff);
 }
 
@@ -95,6 +96,12 @@ struct View {
     let cell = floor(point);
     let local = abs(fract(point)-0.5)*(vec3f(1)-abs(in.normal));
     let edge = max(max(local.x,local.y),local.z);
+    // A moving camera may still be seeing the previous horizon. Its
+    // samples must not overwrite a complete, newer close-up footprint.
+    if in.horizon != 0u && view.orbit.y > 0. {
+        let delta = abs(floor(cell.xz / 16.) - floor(view.eye.xz / 16.));
+        if max(delta.x,delta.y) <= view.orbit.y { discard; }
+    }
     if view.selection.w > 0 && all(cell==view.selection.xyz) && edge>0.478 {
         return vec4f(1.,0.96,0.75,1.);
     }
@@ -109,7 +116,11 @@ struct View {
     let range = length(in.point);
     let ambient = mix(vec3f(0.15,0.21,0.36),vec3f(1.),view.sky.x);
     let lit = base * mix(ambient, vec3f(1.), clamp((base.r-0.86)*2.,0.,1.));
-    let haze = smoothstep(100.,1050.,range)*0.13 + smoothstep(450.,5600.,range)*0.32 + smoothstep(5600.,42000.,range)*0.36;
+    // Keep clear-weather ridge contrast through the longest preset.
+    // Rain still scatters light more strongly and shortens visibility.
+    let clear = smoothstep(100.,1050.,range)*.07 + smoothstep(450.,6500.,range)*.14
+        + smoothstep(6500.,34000.,range)*.16 + smoothstep(34000.,66000.,range)*.38;
+    let haze = mix(clear, smoothstep(120.,7000.,range)*.86, view.sky.y);
     let air = mix(vec3f(0.12,0.15,0.23),mix(vec3f(0.77,0.87,0.99),vec3f(.43,.51,.58),view.sky.y*.75),view.sky.x);
     var color=mix(lit,air,haze);
     // Only blend when the view segment actually crosses the cloud plane.
@@ -122,6 +133,14 @@ struct View {
         let sample=textureLoad(atlas,vec2i(uvCloud.x%32,288+uvCloud.y*8+uvCloud.x/32),0);
         let cloud=mix(vec3f(.085,.106,.18),vec3f(.98,.99,1.),view.sky.x);
         color=mix(color,cloud,sample.a*sample.r*.82*(1.-smoothstep(9000.,24000.,range*fraction)));
+    }
+    if in.horizon != 0u && view.orbit.x > 0. {
+        let horizontal = length(in.point.xz);
+        if horizontal > view.orbit.x {
+            let fade = smoothstep(view.orbit.x,view.orbit.x * 1.125,horizontal);
+            let sky = sky_color(normalize(in.point),view.sky,vec4f(0.,view.eye.xz,view.eye.w));
+            color = mix(color,sky.rgb,fade);
+        }
     }
     return vec4f(color,1.);
 }

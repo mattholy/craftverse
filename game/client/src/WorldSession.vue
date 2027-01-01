@@ -3,14 +3,14 @@ import { Soundscape, sounds } from './sound'
 import { applyDefaultTiles } from './defaultTiles'
 import { openPlay, presentation } from './games'
 
-import { computed, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Controls, bindControls } from './controls'
-import SettingsPanel from './SettingsPanel.vue'
+import SettingsPanel, { horizonLabel, horizonStatus } from './SettingsPanel.vue'
 import StatusStrip from './StatusStrip.vue'
 import type { PackAction } from './packActions'
 import { FrameStats } from './frameStats'
-import { controls as controlKeys, scales, shortcuts, valid, type Settings } from './settings'
-import { failure, t, type Message } from './i18n'
+import { controls as controlKeys, renderSize, shortcuts, valid, type Settings } from './settings'
+import { failure, msg, t, type Message } from './i18n'
 import { trailEnabled } from './ui/worldTrail'
 import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
@@ -78,9 +78,16 @@ const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
 const hidden = ref(false)
-const horizon = shallowRef({ requested: 0, actual: 0, budget: 0 })
+const horizon = shallowRef({
+  requested: 0,
+  actual: 0,
+  budget: 0,
+  state: msg('settings.horizonOff'),
+})
 const frames = new FrameStats()
 const metrics = shallowRef<{
+  width: string
+  height: string
   render: number
   display: number
   a: string
@@ -236,7 +243,7 @@ function applySettings(value: Settings) {
     previous.distance !== value.distance ||
     previous.budget !== value.budget
   emit('settings', value)
-  if (redraw) draw()
+  if (redraw) void nextTick(draw)
 }
 function bound(code: string, pad = false) {
   if (paused.value || stage.value !== 'playing' || error.value || !extra.length) return false
@@ -490,9 +497,12 @@ function fail(e: unknown) {
 function draw() {
   const el = canvas.value
   if (!scene || !el || !host) return
-  const ratio = devicePixelRatio * scales[props.settings.quality]
-  const w = Math.round(el.clientWidth * ratio)
-  const h = Math.round(el.clientHeight * ratio)
+  const [w, h] = renderSize(
+    props.settings.quality,
+    el.clientWidth,
+    el.clientHeight,
+    devicePixelRatio,
+  )
   if (!w || !h) return
   if (el.width !== w) el.width = w
   if (el.height !== h) el.height = h
@@ -507,18 +517,27 @@ function draw() {
     const result = scene.first_person(w, h, host, target, yaw, pitch)
     const range = host.distance_stats()
     el.dataset.horizon = range.join(',')
+    const state = horizonStatus(range)
     if (
       horizon.value.actual !== range[1] ||
       horizon.value.requested !== range[0] ||
-      horizon.value.budget !== range[2]! / 1024
+      horizon.value.budget !== range[2]! / 1024 ||
+      horizon.value.state.key !== state
     )
-      horizon.value = { requested: range[0]!, actual: range[1]!, budget: range[2]! / 1024 }
+      horizon.value = {
+        requested: range[0]!,
+        actual: range[1]!,
+        budget: range[2]! / 1024,
+        state: msg(state),
+      }
     el.dataset.render = result.subarray(0, 7).join(',')
     el.dataset.dynamicBytes = String(result[7])
     if (!paused.value) {
       const stats = frames.submit(performance.now())
       if (stats)
         metrics.value = {
+          width: String(w),
+          height: String(h),
           render: stats.render,
           display: stats.display,
           a: stats.p95?.toFixed(2) ?? '–',
@@ -838,10 +857,11 @@ onBeforeUnmount(() => {
     </span>
   </div>
   <aside class="stats" v-if="showStats && metrics && !hidden && !paused && !error">
+    <div>{{ t('settings.resolution', metrics) }}</div>
     <div>{{ t('settings.rates', metrics) }}</div>
     <div>{{ t('settings.intervals', metrics) }}</div>
     <div>{{ t('settings.cost', metrics) }}</div>
-    <div>{{ t('settings.range', horizon) }}</div>
+    <div>{{ horizonLabel(horizon) }}</div>
   </aside>
   <div class="caption" role="status" v-if="caption && !hidden && !paused && !error">
     {{ t(`settings.${caption}`) }}

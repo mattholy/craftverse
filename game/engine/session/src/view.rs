@@ -50,12 +50,14 @@ impl MeshSlice {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     Dynamic,
-    Horizon(bool, usize),
+    Horizon(usize),
     Near(Section),
     Far(ChunkPos),
 }
 #[derive(Default)]
 pub struct Frame {
+    pub horizon_m: f32,
+    pub mask_chunks: f32,
     pub draw: Vec<Key>,
     pub upload: Vec<(Key, Vec<Patch>)>,
     pub missing: usize,
@@ -117,7 +119,7 @@ impl Landscape {
     pub fn retained(&self, k: Key) -> bool {
         match k {
             Key::Dynamic => false,
-            Key::Horizon(bank, page) => self.horizon.keep(bank, page),
+            Key::Horizon(page) => self.horizon.keep(page),
             Key::Near(s) => self.planner.is_resident(s),
             Key::Far(p) => self.far.contains_key(&p),
         }
@@ -420,7 +422,7 @@ impl Play {
             low = 0;
             high = 0;
         }
-        let parts = self.landmark_lod(pos, false, sample);
+        let parts = self.sample_landmarks(sampler.as_ref(), pos, false, sample);
         // Coarse ambient occlusion for ground samples under an overhang.
         // Use only the local silhouette; exact meshes use propagated light.
         if !parts.is_empty() {
@@ -765,8 +767,18 @@ impl Play {
             center,
             UPLOAD.saturating_sub(used),
             &mut output,
-            Some(&slice),
+            Some((&slice, pose, height)),
         );
+        if output.missing == 0 && horizon.visible_center().is_some_and(|p| p != center) {
+            output.mask_chunks = RANGE as f32;
+        }
+        if previous != horizon.visible_center() {
+            // The replacement now covers the old trailing strip.
+            output.draw.retain(|key| {
+                !matches!(key, Key::Far(p) if
+                (p.0 - center.0).abs().max((p.1 - center.1).abs()) > RANGE)
+            });
+        }
         self.landscape.horizon = horizon;
         if let Some(mut depth) = self.landscape.occlusion.take() {
             depth.filter(self, pose, &mut output);

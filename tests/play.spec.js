@@ -149,7 +149,7 @@ test('snow summit round trip converges after negative chunk seams and turns', as
   await canvas.click()
   const coords = async () => (await canvas.getAttribute('data-eye')).split(',').map(Number)
   const [x, y, z] = await coords()
-  expect(x).toBeLessThan(0)
+  expect(x).toBeCloseTo(5487.5, 0)
   expect(z).toBeLessThan(0)
   expect(y).toBeGreaterThan(1200)
   const settle = async () => {
@@ -165,12 +165,17 @@ test('snow summit round trip converges after negative chunk seams and turns', as
     const levels = (await canvas.getAttribute('data-render')).split(',').slice(4).map(Number)
     expect(levels.reduce((a, b) => a + b, 0)).toBe(416)
   }
+  // The current summit has negative Z. Fly south across those seams.
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementX: 628 })),
+  )
+  await expect(canvas).toHaveAttribute('data-view', /^1\.57/)
   await settle()
   await page.screenshot({ path: 'dist/play/summit.png' })
   await page.keyboard.press('Space')
   await page.keyboard.press('Space')
   await page.keyboard.down('w')
-  await expect.poll(async () => (await coords())[0], { timeout: 25000 }).toBeGreaterThan(x + 36)
+  await expect.poll(async () => (await coords())[2], { timeout: 25000 }).toBeGreaterThan(z + 36)
   await page.keyboard.up('w')
   await settle()
   await page.screenshot({ path: 'dist/play/span.png' })
@@ -181,7 +186,7 @@ test('snow summit round trip converges after negative chunk seams and turns', as
     .poll(async () => Number((await canvas.getAttribute('data-view')).split(',')[0]))
     .toBeGreaterThan(3)
   await page.keyboard.down('w')
-  await expect.poll(async () => (await coords())[0], { timeout: 25000 }).toBeLessThan(x + 3)
+  await expect.poll(async () => (await coords())[2], { timeout: 25000 }).toBeLessThan(z + 3)
   await page.keyboard.up('w')
   await settle()
   await page.screenshot({ path: 'dist/play/return.png' })
@@ -239,14 +244,17 @@ test('a lamp tower crosses sections with live GPU uploads and returns to the ori
       await frame()
       uploads.push(Number(el.dataset.render.split(',')[1]))
     }
-    // Pause vertical input while editing so slow software frames cannot carry the
-    // player beyond reach between two clicks.
+    // Hold jump throughout the ascent. Repeated presses can toggle flight
+    // off. Counter with descend while placing so the eye stays in reach.
+    key('Space', true)
     for (let i = 0; i < 18; i++) {
-      key('Space', true)
+      key('ShiftLeft', false)
       for (let n = 0; n < 40 && y() - base <= i + 1.15; n++) await frame()
-      key('Space', false)
+      key('ShiftLeft', true)
       await edit(2)
     }
+    key('Space', false)
+    key('ShiftLeft', false)
     const top = surface()
     for (let i = 18; i > 0; i--) {
       key('ShiftLeft', true)

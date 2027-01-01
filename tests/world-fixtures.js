@@ -54,7 +54,7 @@ export async function publishRecords(page, workerUrl, world, changes) {
 }
 
 // Restore a recorded observation point without changing the world's spawn rules.
-export async function resumeAtSummit(page) {
+export async function resumeAtSummit(page, flyingFrom) {
   const canvas = await start(page, '14')
   const saving = page.waitForEvent('worker', (worker) => worker.url().includes('save.worker'))
   await page.keyboard.press('9')
@@ -63,7 +63,12 @@ export async function resumeAtSummit(page) {
   const world = await header(page)
   const player = await localPlayer(page, world)
   const body = JSON.parse(player.body)
-  body.base = [5487, 2577, -20826]
+  body.base = flyingFrom ?? [5487, 2577, -20826]
+  if (flyingFrom) {
+    body.flying = true
+    body.grounded = false
+    body.vertical = 0
+  }
   player.body = JSON.stringify(body)
   await publishRecords(page, (await saving).url(), world, {
     [playerKey(world)]: JSON.stringify(player),

@@ -4,7 +4,9 @@ test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swifts
 
 test('sun and moon stay in world space through yaw, pitch and aspect changes', async ({ page }) => {
   await page.goto('./')
-  const code = readFileSync('game/engine/renderer/src/day.wgsl', 'utf8')
+  const code = ['day', 'atmosphere']
+    .map((name) => readFileSync(`game/engine/renderer/src/${name}.wgsl`, 'utf8'))
+    .join('\n')
   const frames = await page.evaluate(async (code) => {
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: M } = globalThis
     const device = await (await navigator.gpu.requestAdapter()).requestDevice()

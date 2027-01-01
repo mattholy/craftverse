@@ -175,9 +175,19 @@ test('standalone coast builds, presses and reopens without the default game', as
   await page.locator('.backpack .cell').nth(2).click()
   await moveOne(page, 2, 0, 'kiln')
   await moveOne(page, 2, 0, 'kiln')
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(500)
-  await page.keyboard.press('e')
+  // The inventory pauses the simulation. Give slow renderers more live
+  // ticks between checks instead of waiting for a paused press to finish.
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(500)
+        await page.keyboard.press('e')
+        return page.locator('.collect').isEnabled()
+      },
+      { timeout: 10000 },
+    )
+    .toBe(true)
   await expect(page.locator('.collect')).toHaveText('取出 海盐砖 × 1')
   await page.locator('.collect').click()
   await expect(page.locator('.collect')).toBeDisabled()

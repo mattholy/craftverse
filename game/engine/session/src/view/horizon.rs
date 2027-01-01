@@ -1,6 +1,43 @@
 //! Discardable samples. One cache belongs to one Play and one dimension.
 //! It never feeds the collision window, generator journal, or player snapshot.
+mod pages;
+mod surface;
 use super::*;
+
+/// A 16 x 16 surface tile spans side * 16 metres. Measure its sample
+/// footprint with the actual projection. Keep all azimuths resident so
+/// turning the camera never cancels a generation. Quantize by a chunk for
+/// motion stability and reserve the tightest error for narrow ridgelines.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Projection {
+    focal: u32,
+}
+
+impl Projection {
+    fn new(height: u32, fov_y: f32) -> Self {
+        Self {
+            focal: screen_px(1., 1., height as f32, fov_y).round() as u32,
+        }
+    }
+    fn reach(self, detail: i64, budget: usize, radius: i64) -> f32 {
+        // In reduced modes the priority is a complete fallback, even on the
+        // smallest manual budget. Bound work for extreme custom distances.
+        if detail < 4 || budget < 8192 * 1024 {
+            return (detail * SIDE) as f32;
+        }
+        let (pixels, limit) = match budget / 1024 {
+            8192 => (12., 68.),
+            16384 => (8., 104.),
+            32768 => (8., 132.),
+            65536 => (7., 188.),
+            _ => (6., 264.),
+        };
+        let rings = radius.ilog2() as f32;
+        (self.focal as f32 / pixels)
+            .min(limit * (8. / rings).sqrt())
+            .max(64.)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Cell {
@@ -15,6 +52,11 @@ impl Cell {
         let dz = (self.z - z).max(z - self.z - self.side + 1);
         (dx.max(dz).max(0), dx.max(dz) + self.side - 1)
     }
+    fn distance(self, ChunkPos(x, z): ChunkPos) -> f32 {
+        let dx = (self.x - x - 1).max(x - self.x - self.side).max(0);
+        let dz = (self.z - z - 1).max(z - self.z - self.side).max(0);
+        ((dx * dx + dz * dz) as f32).sqrt() * SIDE as f32
+    }
     fn contains(self, ChunkPos(x, z): ChunkPos) -> bool {
         (self.x..self.x + self.side).contains(&x) && (self.z..self.z + self.side).contains(&z)
     }
@@ -22,8 +64,8 @@ impl Cell {
         self,
         center: ChunkPos,
         radius: i64,
-        detail: i64,
-        edits: &window::Journal,
+        reach: f32,
+        exact: &BTreeSet<ChunkPos>,
         out: &mut Vec<Self>,
     ) {
         let (near, far) = self.distances(center);
@@ -32,15 +74,17 @@ impl Cell {
         }
         // Never paint a height field across an edited chunk or the inner mesh.
         let edited = || {
-            edits
+            exact
                 .range(ChunkPos(self.x, i64::MIN)..ChunkPos(self.x + self.side, i64::MIN))
-                .any(|(&p, _)| self.contains(p))
+                .any(|&p| self.contains(p))
         };
-        if self.side > 1 && (near <= RANGE + detail || near < detail * self.side || edited()) {
+        if self.side > 1
+            && (near <= RANGE + 2 || self.distance(center) < reach * self.side as f32 || edited())
+        {
             let side = self.side / 2;
             for x in [self.x, self.x + side] {
                 for z in [self.z, self.z + side] {
-                    Self { x, z, side }.visit(center, radius, detail, edits, out);
+                    Self { x, z, side }.visit(center, radius, reach, exact, out);
                 }
             }
         } else {
@@ -49,144 +93,21 @@ impl Cell {
     }
 }
 
-fn plan(center: ChunkPos, radius: i64, detail: i64, edits: &window::Journal) -> Vec<Cell> {
+fn plan(center: ChunkPos, radius: i64, reach: f32, exact: &BTreeSet<ChunkPos>) -> Vec<Cell> {
     let mut out = vec![];
-    let range = |n: i64| (n - radius).div_euclid(radius)..=(n + radius).div_euclid(radius);
+    let root = 1 << radius.ilog2();
+    let range = |n: i64| (n - radius).div_euclid(root)..=(n + radius).div_euclid(root);
     for i in range(center.0) {
         for j in range(center.1) {
             Cell {
-                x: i * radius,
-                z: j * radius,
-                side: radius,
+                x: i * root,
+                z: j * root,
+                side: root,
             }
-            .visit(center, radius, detail, edits, &mut out);
+            .visit(center, radius, reach, exact, &mut out);
         }
     }
     out
-}
-
-impl Play {
-    fn proxy(&self, c: Cell, detail: i64) -> Vec<Patch> {
-        if c.side == 1 {
-            let p = ChunkPos(c.x, c.z);
-            // At the seam share the whole per-block path, including plant
-            // models, shadows and tree anchors. Edited chunks stay exact.
-            let step = if self.window.journal.contains_key(&p) {
-                1
-            } else if detail == 4 {
-                0
-            } else {
-                16
-            };
-            return self.distant(p, step).1;
-        }
-        let span = c.side * SIDE;
-        let x = c.x * SIDE;
-        let z = c.z * SIDE;
-
-        let sampler = self.sampler();
-        let mut out = Vec::new();
-        // Sample one real column per footprint. Every cap is horizontal and
-        // the walls have integer coordinates even across different LODs.
-        let divisions = match detail {
-            4 if c.side == 2 || self.horizon_budget >= 32 * 1024 * 1024 => 16,
-            4 => 8,
-            3 => 4,
-            _ => 2,
-        };
-        let step = span / divisions;
-        let min_depth = (step * 6).clamp(96, 4096);
-        let mut plants = Vec::new();
-        for i in 0..divisions {
-            let mut last = None;
-            for j in 0..divisions {
-                let (a, b) = (x + i * step, z + j * step);
-                let center = [a + step / 2, b + step / 2];
-                let [u, v] = if self.instance == self.start_id {
-                    self.generator.summit_in([a, b], step).unwrap_or(center)
-                } else {
-                    center
-                };
-                let col = self.column_data(sampler.as_ref(), u, v);
-                if col[0] == i32::MIN {
-                    last = None;
-                    continue;
-                }
-                let top = i64::from(col[1]);
-                let material = self.materials.entries
-                    [if col[1] > col[0] { col[6] } else { col[2] } as usize]
-                    .render();
-                // Depth must cover the adjoining lower sample even at a
-                // tier boundary on a cliff. Do not bridge floating islands.
-                let depth = if self.instance == self.start_id {
-                    min_depth.max(top + 1)
-                } else {
-                    min_depth
-                };
-                if detail == 4 && step <= 2 && col[3] >= 0 {
-                    ground_cover(
-                        &mut plants,
-                        [u, top + 1, v],
-                        &self.materials.entries[col[3] as usize],
-                    );
-                }
-                // Merge runs only when both the material and elevation match.
-                if let Some((h, m, start)) = last
-                    && (top, material) == (h, m)
-                {
-                    out.pop();
-                    cuboid(
-                        &mut out,
-                        [a, top - depth + 1, start],
-                        [step, depth, b + step - start],
-                        material,
-                    );
-                } else {
-                    cuboid(
-                        &mut out,
-                        [a, top - depth + 1, b],
-                        [step, depth, step],
-                        material,
-                    );
-                    last = Some((top, material, b));
-                }
-            }
-        }
-        // Keep the run merger independent of scatter order.
-        out.append(&mut plants);
-        // Preserve the real silhouettes beyond the single-chunk ring. Select
-        // fewer source chunks per footprint as their screen coverage shrinks.
-        let dense = detail == 4 && self.horizon_budget >= 32 * 1024 * 1024;
-        if detail >= 3 && c.side <= if dense { 16 } else { 8 } {
-            for i in 0..c.side {
-                for j in 0..c.side {
-                    let pos = ChunkPos(c.x + i, c.z + j);
-                    if !self
-                        .generator
-                        .draw(947, pos.0, pos.1)
-                        .is_multiple_of(if dense {
-                            (c.side / 4).max(1) as u64
-                        } else if c.side == 8 {
-                            8
-                        } else {
-                            (c.side / 2).max(1) as u64
-                        })
-                    {
-                        continue;
-                    }
-                    for part in self.landmark_lod(pos, c.side >= 4, step) {
-                        cuboid(
-                            &mut out,
-                            part.min,
-                            part.size,
-                            self.materials.entries[part.material].render(),
-                        );
-                    }
-                }
-            }
-        }
-        out
-    }
 }
 
 #[derive(Default)]
@@ -203,29 +124,34 @@ pub(super) struct Horizon {
     front: i64,
     visible: Option<ChunkPos>,
     uploaded: usize,
-    bank: bool,
-    pages: usize,
-    staged: usize,
-    next_page: usize,
+    pages: pages::Pages,
+    projection: Projection,
+    preview: bool,
+    reduced_at: Option<ChunkPos>,
+    refinement: u8,
 }
 
 impl Horizon {
     pub(super) fn visible_center(&self) -> Option<ChunkPos> {
-        self.visible.filter(|_| self.pages > 0)
+        self.visible.filter(|_| self.front > 0)
     }
     #[cfg(test)]
     pub(super) fn settled(&self) -> bool {
         !self.pending
     }
-    pub(super) fn keep(&self, bank: bool, page: usize) -> bool {
-        page < if bank == self.bank {
-            self.pages
-        } else {
-            self.next_page
-        }
+    pub(super) fn keep(&self, page: usize) -> bool {
+        self.pages.keep(page)
     }
     pub(super) fn edited(&mut self, pos: ChunkPos) {
-        self.cache.retain(|c, _| !c.contains(pos));
+        self.cache.retain(|c, mesh| {
+            if c.contains(pos) {
+                self.bytes -= mesh.len() * size_of::<Patch>();
+                self.pages.changed(*c);
+                false
+            } else {
+                true
+            }
+        });
         if self.target.is_some_and(|p| {
             let d = (p.0 - pos.0).abs().max((p.1 - pos.1).abs());
             d > RANGE && d <= self.radius * 2
@@ -236,10 +162,22 @@ impl Horizon {
     }
     fn prepare(&mut self, play: &Play, center: ChunkPos) {
         self.target = Some(center);
-        self.staged = 0;
-        self.next_page = 0;
+        self.pages.cancel();
         self.pending = true;
-        let mut cells = plan(center, self.radius, self.detail, &play.window.journal);
+        let reach = self.projection.reach(self.detail, self.budget, self.radius)
+            * (1. - f32::from(self.refinement) / 8.);
+        // Keep the requested radius fully opaque. A 1/8 outer band fades
+        // into the sky. No need to sample the corners outside that circle.
+        let edge = self.radius + self.radius / 8;
+        let exact = play
+            .window
+            .journal
+            .keys()
+            .copied()
+            .chain(play.fixed_landmarks())
+            .collect();
+        let mut cells = plan(center, edge, reach, &exact);
+        cells.retain(|c| c.distance(center) <= (edge * SIDE) as f32);
         let mut previous = std::mem::take(&mut self.cache);
         self.queue.clear();
         self.bytes = 0;
@@ -247,14 +185,25 @@ impl Horizon {
             // Hold a previous subdivision in a half-cell band on the return trip.
             // Keep isolated summits narrow even in the outermost tier.
             let side = c.side / 2;
+            let margin = if self.detail == 4 && self.budget >= 64 * 1024 * 1024 {
+                side
+            } else {
+                0
+            };
             if side > 0
-                && ((c.distances(center).0 < self.detail * c.side + side
+                && ((c.distance(center) < (reach + SIDE as f32 / 2.) * c.side as f32
                     && previous.contains_key(&Cell { side, ..c }))
-                    || (c.side > 16
+                    || (c.side > 2
+                        && (c.side > 16
+                            || c.distance(center)
+                                < (self.projection.focal as f32 / 2.) * c.side as f32)
                         && play.instance == play.start_id
                         && play
                             .generator
-                            .summit_in([c.x * SIDE, c.z * SIDE], c.side * SIDE)
+                            .summit_in(
+                                [(c.x - margin) * SIDE, (c.z - margin) * SIDE],
+                                (c.side + margin * 2) * SIDE,
+                            )
                             .is_some()))
             {
                 for x in [c.x, c.x + side] {
@@ -266,9 +215,15 @@ impl Horizon {
                 self.bytes += data.len() * size_of::<Patch>();
                 self.cache.insert(c, data);
             } else {
+                self.pages.changed(c);
                 self.queue.push(c);
             }
         }
+        for c in previous.keys() {
+            self.pages.changed(*c);
+        }
+        self.queue
+            .sort_unstable_by_key(|c| std::cmp::Reverse(c.distances(center).0));
     }
     #[cfg(test)]
     pub(super) fn advance(
@@ -286,7 +241,7 @@ impl Horizon {
         center: ChunkPos,
         bytes: usize,
         frame: &mut Frame,
-        slice: Option<&MeshSlice>,
+        view: Option<(&MeshSlice, Pose, u32)>,
     ) {
         if play.distance == 0 {
             if self.requested > 0 {
@@ -294,17 +249,30 @@ impl Horizon {
             }
             return;
         }
-        if (self.requested, self.budget) != (play.distance, play.horizon_budget) {
+        let projection = view.map_or_else(
+            || Projection::new(1080, 70f32.to_radians()),
+            |(_, pose, height)| Projection::new(height, pose.fov_y),
+        );
+        let retry = self
+            .reduced_at
+            .is_some_and(|p| (center.0 - p.0).abs().max((center.1 - p.1).abs()) > RANGE);
+        if retry
+            || (self.requested, self.budget, self.projection)
+                != (play.distance, play.horizon_budget, projection)
+        {
+            self.refinement = 0;
+            self.reduced_at = None;
             self.requested = play.distance;
             self.radius = play.distance;
-
-            // Rebuild reduced tiles when the user restores the budget. The
-            // old complete GPU generation stays visible until the swap.
-            if self.detail != 4 || self.budget != play.horizon_budget {
+            self.projection = projection;
+            self.preview = self.front == 0 && play.horizon_budget >= 8192 * 1024;
+            let detail = if self.preview { 3 } else { 4 };
+            if self.detail != detail || self.budget != play.horizon_budget {
                 self.cache.clear();
+                self.pages.reset_mesh();
             }
             self.budget = play.horizon_budget;
-            self.detail = 4;
+            self.detail = detail;
             self.target = None;
         }
         if self.radius == 0 {
@@ -318,7 +286,7 @@ impl Horizon {
         if self.pending {
             // Cap expensive column sampling as well as upload traffic per frame.
             for _ in 0..if self.detail == 4 { 64 } else { 72 } {
-                if slice.is_some_and(MeshSlice::expired) {
+                if view.is_some_and(|(slice, ..)| slice.expired()) {
                     break;
                 }
                 let Some(c) = self.queue.pop() else { break };
@@ -330,6 +298,17 @@ impl Horizon {
                 }
             }
             if self.bytes > self.budget {
+                self.preview = false;
+                self.reduced_at = Some(center);
+                if self.detail == 4 && self.budget >= 8192 * 1024 && self.refinement < 2 {
+                    // Keep the fine grid and cached cells. Coarsen only the
+                    // outer part of each ring before dropping a whole tier.
+                    self.refinement += 1;
+                    self.target = None;
+                    self.queue.clear();
+                    return self.draw(view, frame);
+                }
+                self.refinement = 0;
                 if self.detail > 1 {
                     self.detail = match self.detail {
                         4 => 3,
@@ -341,54 +320,53 @@ impl Horizon {
                 }
                 self.target = None;
                 self.cache.clear();
+                self.pages.reset_mesh();
                 self.queue.clear();
                 self.bytes = 0;
                 if self.radius <= RANGE {
                     self.radius = 0;
                     self.front = 0;
-                    self.pages = 0;
+                    self.pages = pages::Pages::default();
                     self.uploaded = 0;
                     self.pending = false;
                 }
-            } else if self.queue.is_empty() {
-                // Stream pages to the inactive bank. A frame can never expose
-                // half a terrain rebuild, even after reversing direction.
-                let capacity = bytes / size_of::<Patch>();
-                if self.staged < self.bytes && capacity > 0 {
-                    let page: Vec<_> = self
-                        .cache
-                        .values()
-                        .flatten()
-                        .skip(self.staged / size_of::<Patch>())
-                        .take(capacity)
-                        .copied()
-                        .collect();
-                    self.staged += page.len() * size_of::<Patch>();
-                    frame
-                        .upload
-                        .push((Key::Horizon(!self.bank, self.next_page), page));
-                    self.next_page += 1;
-                }
-                if self.staged == self.bytes {
-                    self.visible = Some(center);
-                    self.bank = !self.bank;
-                    self.pages = std::mem::take(&mut self.next_page);
-                    self.pending = false;
-                    self.uploaded = self.bytes;
-                    self.front = if self.pages > 0 { self.radius } else { 0 };
+            } else if self.queue.is_empty() && self.pages.upload(&self.cache, bytes, frame) {
+                self.visible = Some(center);
+                self.uploaded = self.bytes;
+                self.front = if self.uploaded > 0 { self.radius } else { 0 };
+                self.pending = self.preview;
+                if self.preview {
+                    // Publish a cheap complete skyline first, then refine.
+                    self.preview = false;
+                    self.detail = 4;
+                    self.target = None;
+                    self.cache.clear();
+                    self.pages.reset_mesh();
+                    self.bytes = 0;
                 }
             }
         }
-        for page in 0..self.pages {
-            frame.draw.push(Key::Horizon(self.bank, page));
-        }
+        self.draw(view, frame);
+    }
+
+    fn draw(&self, view: Option<(&MeshSlice, Pose, u32)>, frame: &mut Frame) {
+        frame.horizon_m = (self.front * SIDE) as f32;
+        let frustum = view.map(|(_, pose, _)| {
+            Frustum::from_pose(Pose {
+                // The reverse-Z shader has no finite far clip. A previous bank
+                // can be much larger than the new request during a transition.
+                far: f32::INFINITY,
+                ..pose
+            })
+        });
+        self.pages.draw(frustum.as_ref(), frame);
     }
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Play {
     pub fn set_budget(&mut self, kib: u32) -> bool {
-        if !matches!(kib, 64 | 192 | 768 | 8192 | 32768) {
+        if !matches!(kib, 64 | 192 | 768 | 8192 | 16384 | 32768 | 65536 | 131072) {
             return false;
         }
         self.horizon_budget = kib as usize * 1024;
@@ -410,7 +388,7 @@ impl Play {
         ]
     }
     pub fn set_distance(&mut self, radius: u32) -> bool {
-        if !matches!(radius, 0 | 128 | 256 | 512 | 1024 | 2048 | 4096) {
+        if !matches!(radius, 0 | 64 | 128 | 256 | 512 | 1024 | 2048 | 4096) {
             return false;
         }
         self.distance = i64::from(radius);
@@ -421,6 +399,79 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn higher_resolution_and_narrower_projection_refine_the_same_target() {
+        let target = ChunkPos(750, 0);
+        let pitch = |height, fov: f32| {
+            let reach = Projection::new(height, fov.to_radians()).reach(4, 128 << 20, 2048);
+            plan(ChunkPos(0, 0), 2048, reach, &BTreeSet::new())
+                .into_iter()
+                .find(|c| c.contains(target))
+                .unwrap()
+                .side
+        };
+        assert!(pitch(2160, 70.) < pitch(1080, 70.));
+        assert!(pitch(1080, 30.) < pitch(1080, 70.));
+    }
+
+    #[test]
+    fn low_keeps_the_one_kilometre_peak_within_two_pixels() {
+        let mut p = Play::new(14, true);
+        assert!(p.set_budget(16384) && p.set_distance(64));
+        let mut h = Horizon {
+            detail: 4,
+            radius: p.distance,
+            budget: p.horizon_budget,
+            projection: Projection::new(1080, 70f32.to_radians()),
+            ..Default::default()
+        };
+        let [x, z] = p.generator.range_plan(2, 0).unwrap().summit;
+        let end = ChunkPos(x.div_euclid(SIDE), z.div_euclid(SIDE));
+        h.prepare(&p, ChunkPos((x - 1000).div_euclid(SIDE), end.1));
+        let cell = *h.queue.iter().find(|c| c.contains(end)).unwrap();
+        assert!(cell.side as f32 * h.projection.focal as f32 / 1000. <= 2.);
+        let top = p.generator.column(x, z).height as f32;
+        assert!(p.proxy(cell, 4).iter().any(|q| q[1] == top));
+        assert!(!p.loaded.contains(&end));
+    }
+
+    #[test]
+    fn cine_draws_the_true_summit_beyond_32_km_and_keeps_it_out_of_physics() {
+        let mut p = Play::new(14, true);
+        assert!(p.set_budget(131072) && p.set_distance(2048));
+        let center = ChunkPos(5487i64.div_euclid(SIDE), (-20826i64).div_euclid(SIDE));
+        let mut h = Horizon {
+            detail: 4,
+            radius: p.distance,
+            budget: p.horizon_budget,
+            projection: Projection::new(2160, 70f32.to_radians()),
+            ..Default::default()
+        };
+        h.prepare(&p, center);
+        let end = ChunkPos(21894 / SIDE, 7324 / SIDE);
+        let c = *h.queue.iter().find(|c| c.contains(end)).unwrap();
+        assert!(c.side <= 16);
+        let mesh = p.proxy(c, 4);
+        assert!(mesh.iter().any(|q| q[1] == 2428. && q[7] <= 16.));
+        h.cache.insert(c, mesh);
+        h.front = p.distance;
+        let mut frame = Frame::default();
+        assert!(h.pages.upload(&h.cache, UPLOAD, &mut frame));
+        let pose = Pose {
+            origin: [5487.5, 2578.62, -20825.5],
+            yaw: 1.0425,
+            pitch: 0.,
+            fov_y: 70f32.to_radians(),
+            aspect: 16. / 9.,
+            near: 0.04,
+            far: 4096.,
+        };
+        h.draw(Some((&MeshSlice::begin(), pose, 2160)), &mut frame);
+        assert_eq!(frame.draw.len(), 1);
+        assert!(frame.horizon_m > 32582.);
+        assert!(!p.loaded.contains(&end));
+    }
+
     #[test]
     fn near_horizon_preserves_plant_positions_and_seals_cliffs() {
         let p = Play::new(42, true);
@@ -470,14 +521,15 @@ mod tests {
             z: -64,
             side: 4,
         };
+        // Count terrain footprints alone. Short interior walls are now
+        // indistinguishable from landmark boxes by height.
+        let landmarks = std::mem::take(&mut p.game.landmarks);
         let a = p.proxy(cell, 4);
+        p.game.landmarks = landmarks;
         let mut area = 0;
         for q in &a {
             assert!(q[3] < 0.);
-            if q[8] < 32. {
-                continue;
-            }
-            assert_eq!(q[7], 4.);
+            assert_eq!(q[7] % 4., 0.);
             assert_eq!(q[1].fract(), 0.);
             area += q[7] as i64 * ((-q[3] as i64 - 1) / 2048 + 1);
         }
@@ -493,11 +545,11 @@ mod tests {
             }
             assert_eq!((h.front, h.detail), (i64::from(radius), 4));
             assert!(h.uploaded <= p.horizon_budget);
-            assert!(
-                h.cache
-                    .iter()
-                    .any(|(k, v)| k.side >= 4 && v.iter().any(|q| q[3] < 0. && q[8] < 32.))
-            );
+            assert!(h.cache.iter().any(|(k, v)| {
+                k.side >= 4
+                    && v.iter()
+                        .any(|q| q[3] < 0. && q[8] < 32. && q[7] < k.side as f32)
+            }));
         }
     }
 
@@ -547,10 +599,7 @@ mod tests {
                 assert_eq!(h.detail, 4);
             }
             let (cell, mesh) = h.cache.iter().find(|(c, _)| c.contains(end)).unwrap();
-            eprintln!(
-                "fraction={fraction} cell={cell:?} y={:?}",
-                mesh.iter().map(|q| q[1]).collect::<Vec<_>>()
-            );
+            eprintln!("fraction={fraction} cell={cell:?} patches={}", mesh.len());
             assert!(mesh.iter().any(|q| q[1] == target.height as f32));
             assert!(!p.loaded.contains(&end));
         }
@@ -565,8 +614,8 @@ mod tests {
     fn partition_covers_negative_seams_and_splits_edited_ancestors() {
         let center = ChunkPos(-123, 41);
         let edit = ChunkPos(-221, 117);
-        let journal = window::Journal::from([(edit, Default::default())]);
-        let cells = plan(center, 128, 4, &journal);
+        let journal = BTreeSet::from([edit]);
+        let cells = plan(center, 128, 64., &journal);
         assert!(cells.iter().any(|c| c.side == 1 && c.contains(edit)));
         let mut covered = BTreeSet::new();
         for c in cells {
@@ -649,7 +698,8 @@ mod tests {
             p.game.landmarks =
                 serde_json::from_value(json!([{"chunk":[12,0],"parts":parts}])).unwrap();
             let pos = ChunkPos(p.home.0 + 12, p.home.1);
-            let cell = plan(p.home, 128, 4, &p.window.journal)
+            let observer = ChunkPos(pos.0 - 2000, pos.1);
+            let cell = plan(observer, 2048, 64., &p.fixed_landmarks().collect())
                 .into_iter()
                 .find(|c| c.contains(pos))
                 .unwrap();

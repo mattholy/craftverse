@@ -1,11 +1,32 @@
-export const scales = { economy: 0.75, balanced: 1, fine: 1.25 }
-export const distances = [0, 128, 256, 512, 1024, 2048, 4096] as const
-export const budgets = [64, 192, 768, 8192, 32768]
+// Distance is in 16 m chunks, mesh budget in KiB. Keep the stored IDs stable.
+export const videoPresets = {
+  economy: { width: 1920, height: 1080, distance: 64, budget: 16384 },
+  balanced: { width: 2560, height: 1440, distance: 256, budget: 32768 },
+  fine: { width: 3200, height: 1800, distance: 512, budget: 65536 },
+  cine: { width: 3840, height: 2160, distance: 2048, budget: 131072 },
+}
+type Quality = keyof typeof videoPresets
+export const distances = [0, 64, 128, 256, 512, 1024, 2048, 4096] as const
+export const budgets = [64, 192, 768, 8192, 16384, 32768, 65536, 131072]
+
+function isQuality(id: unknown): id is Quality {
+  return typeof id === 'string' && Object.hasOwn(videoPresets, id)
+}
+
+export function preset(quality: Quality) {
+  const { distance, budget } = videoPresets[quality]
+  return { quality, distance, budget }
+}
+
+export function renderSize(quality: Quality, width: number, height: number, dpr: number) {
+  const cap = videoPresets[quality]
+  const ratio = Math.min(dpr, cap.width / width, cap.height / height)
+  return [Math.round(width * ratio), Math.round(height * ratio)] as const
+}
+
 export const defaults = {
   language: 'auto' as 'auto' | 'zh-CN' | 'en-US',
-  distance: 512,
-  budget: 32768,
-  quality: 'balanced' as keyof typeof scales,
+  ...preset('balanced'),
   fps: false,
   scale: 100,
   reduce: false,
@@ -68,7 +89,7 @@ export function valid(s: Settings, active: string[] = []) {
     ['auto', 'zh-CN', 'en-US'].includes(s.language) &&
     distances.some((d) => d === s.distance) &&
     budgets.includes(s.budget) &&
-    Object.hasOwn(scales, s.quality) &&
+    isQuality(s.quality) &&
     typeof s.fps === 'boolean' &&
     [75, 100, 125, 150].includes(s.scale) &&
     [s.reduce, s.cues, s.mouse].every((v) => typeof v === 'boolean') &&
@@ -97,7 +118,10 @@ export function preferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(settingsKey) ?? 'null')
     if (stored) {
-      const migrated = { ...defaults, ...stored }
+      // Fill in missing fields from the preset while preserving manual overrides.
+      const quality = stored.quality ?? defaults.quality
+      if (!isQuality(quality)) return { ...defaults }
+      const migrated = { ...defaults, ...preset(quality), ...stored }
       if (valid(migrated)) return migrated as Settings
     }
   } catch {

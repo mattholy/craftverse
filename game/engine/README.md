@@ -178,6 +178,10 @@ pnpm test:browser
 
 ## 网格与远景
 
+可玩世界的 [Play::frame](session/src/view.rs) 将模拟窗口与[远景](session/src/view/horizon.rs)分开。远景用实际画布高度和垂直视场角计算像素焦距，再按水平距离估算每个采样格的投影大小。四叉树按区块对齐，分级边界保留一段迟滞区，避免来回跨界时反复切换。山峰优先细分并取真实峰顶高度，编辑区块和包提供的固定地标单独细分。一般地表用高度和材质采样，无法表达所有地下或悬空结构。
+
+[地表网格](session/src/view/horizon/surface.rs)合并同高同材质的矩形，内部侧壁延伸到相邻最低面，在缺样和网格边界保留封边。全方向缓存按位置和精度[分组上传](session/src/view/horizon/pages.rs)，每帧按视锥筛选可见页。转向复用已上传的组，移动时保留上一套完整网格，待替换内容全部上传后切换。晴天视距外的过渡带与天空共用着色函数，雨雾仍可降低能见度。复验见[可玩世界远景对照](../../docs/benchmark.md#可玩世界远景对照)。
+
 `TileKey` 使用各层自己的水平坐标。一个 Tile 覆盖 32×32 个体素段列，Overview 和 Horizon 分别覆盖 2×2 个下一级瓦片。`children()` 按行枚举完整覆盖，`replacement` 在所有子网格均可绘制时才返回替换集合，否则宿主继续绘制父级。用 `cargo test --locked -p craftverse-engine --test mesh` 复验几何和调度逻辑。
 
 可编辑地形用 `MeshCache::edited` 接收世界提交，再用 `ensure` 重建需要的分段。边界遮挡变化也会触发重建。各视角调用 `ViewPlanner::frame_cached`，用网格身份与字节数共同判断是否需要上传。卸载时用 `retain` 移除网格。未重建或上传预算不足的段不再绘制旧内容。仅按大小规划的 `frame` 适用于不可变数据。

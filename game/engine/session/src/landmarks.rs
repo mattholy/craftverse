@@ -1,5 +1,6 @@
 //! The same bounded cuboids supply collision and distant silhouettes.
 use super::*;
+use craftverse_engine::terrain::dimensions::Dimension;
 use serde::Deserialize;
 
 type Part = ([i64; 3], [i64; 3], StableId);
@@ -103,6 +104,18 @@ impl Landmark {
 }
 
 impl Play {
+    // Fixed package landmarks are sparse and addressable. Preserve their
+    // separate pieces (including open spans) even beyond the scatter rings.
+    pub(super) fn fixed_landmarks(&self) -> impl Iterator<Item = ChunkPos> + '_ {
+        self.game.landmarks.iter().filter_map(|r| {
+            let [x, z] = r.chunk?;
+            (self.instance == self.start_id).then_some(ChunkPos(
+                self.home.0 + i64::from(x),
+                self.home.1 + i64::from(z),
+            ))
+        })
+    }
+
     fn stamp(&self, parts: &[Part], [x, y, z]: [i64; 3], out: &mut Vec<BoxPart>) {
         out.extend(parts.iter().map(|([u, v, w], size, id)| BoxPart {
             min: [x + u, y + v, z + w],
@@ -112,21 +125,25 @@ impl Play {
     }
 
     pub(super) fn landmarks(&self, pos: ChunkPos) -> Vec<BoxPart> {
-        self.landmark_lod(pos, false, 1)
+        self.sample_landmarks(self.sampler().as_ref(), pos, false, 1)
     }
 
-    pub(super) fn landmark_lod(&self, pos: ChunkPos, reduce: bool, step: i64) -> Vec<BoxPart> {
+    // A distant cell can evaluate dozens of source chunks. Resolve the
+    // dimension's rule table once and share it with the surface pass.
+    pub(super) fn sample_landmarks(
+        &self,
+        sampler: Option<&Dimension<'_>>,
+        pos: ChunkPos,
+        reduce: bool,
+        step: i64,
+    ) -> Vec<BoxPart> {
         let mut out = vec![];
-        if self.instance != self.start_id || pos == self.home {
+        if self.instance != self.start_id || pos == self.home || self.game.landmarks.is_empty() {
             return out;
         }
         let x = pos.0 * SIDE + 8;
         let z = pos.1 * SIDE + 8;
-        let sampler = self.sampler();
-        let habitat = sampler
-            .as_ref()
-            .and_then(|d| d.surface(x, z))
-            .and_then(|s| s.biome);
+        let habitat = sampler.and_then(|d| d.surface(x, z)).and_then(|s| s.biome);
         for r in &self.game.landmarks {
             if let Some(c) = &r.cluster {
                 if !c.biomes.is_empty() && !habitat.is_some_and(|b| c.biomes.contains(&b.id)) {
@@ -174,14 +191,13 @@ impl Play {
                     }
                     if !c.biomes.is_empty()
                         && !sampler
-                            .as_ref()
                             .and_then(|d| d.surface(u, v))
                             .and_then(|s| s.biome)
                             .is_some_and(|b| c.biomes.contains(&b.id))
                     {
                         continue;
                     }
-                    let col = self.column_data(sampler.as_ref(), u, v);
+                    let col = self.column_data(sampler, u, v);
                     if col[1] != col[0] || col[2] as usize != self.materials.initial[&c.ground] {
                         continue;
                     }

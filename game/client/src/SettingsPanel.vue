@@ -1,6 +1,33 @@
+<script lang="ts">
+import { t, type Message } from './i18n'
+
+type HorizonInfo = { requested: number; actual: number; budget: number; state: Message }
+
+function budgetLabel(kib: number) {
+  return kib >= 1024 ? t('settings.mib', { value: kib / 1024 }) : t('settings.kib', { value: kib })
+}
+
+export function horizonLabel(info: HorizonInfo) {
+  return t('settings.range', { ...info, budget: budgetLabel(info.budget) })
+}
+
+// Sampling can reach 100% before the renderer publishes a generation.
+// Keep the last visible range separate from the state of the pending mesh.
+export function horizonStatus(range: Uint32Array) {
+  const requested = range[0]!
+  const active = range[1]!
+  if (!requested) return 'settings.horizonOff'
+  if (range[4]) return active ? 'settings.horizonRefining' : 'settings.horizonPreparing'
+  if (!active) return 'settings.horizonNearOnly'
+  const reduced = range[5]! < 4
+  if (active < requested) return reduced ? 'settings.horizonLimited' : 'settings.horizonShort'
+  return reduced ? 'settings.horizonReduced' : 'settings.horizonReady'
+}
+</script>
+
 <script setup lang="ts">
-import { ref, nextTick, onMounted, watch } from 'vue'
-import { applyLocale, t, type Message } from './i18n'
+import { computed, ref, nextTick, onMounted, watch } from 'vue'
+import { applyLocale } from './i18n'
 import WorldContent from './WorldContent.vue'
 import type { World } from './worlds'
 import type { PackAction } from './packActions'
@@ -10,6 +37,8 @@ import {
   defaults,
   controls,
   padCodes,
+  preset,
+  videoPresets,
   settingsKey,
   valid,
   type Settings,
@@ -18,7 +47,7 @@ const props = defineProps<{
   settings: Settings
   initial?: 'access' | 'language'
   world?: World
-  horizon?: { requested: number; actual: number; budget: number }
+  horizon?: HorizonInfo
   actions?: PackAction[]
 }>()
 const categories = ['video', 'input', 'interface', 'access', 'language'] as const
@@ -60,6 +89,11 @@ function copy(settings: Settings) {
   return { ...settings, bindings }
 }
 const draft = ref(copy(props.settings))
+const custom = computed(() => {
+  const { quality, distance, budget } = draft.value
+  const profile = videoPresets[quality]
+  return distance !== profile.distance || budget !== profile.budget
+})
 const error = ref<Message['key']>()
 const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
   .map((c) => 'Key' + c)
@@ -146,20 +180,43 @@ watch(
       >
       <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
     </div>
-    <div v-else-if="section === 'video'" class="bindings">
-      <label
-        >{{ t('settings.quality') }}
-        <select v-model="draft.quality">
-          <option v-for="k in ['economy', 'balanced', 'fine'] as const" :key="k" :value="k">
-            {{ t(`settings.${k}`) }}
-          </option>
-        </select>
-      </label>
+    <div v-else-if="section === 'video'" class="bindings video">
+      <h3 id="quality">{{ t('settings.quality') }}</h3>
+      <div class="presets" role="group" aria-labelledby="quality" aria-describedby="quality-hint">
+        <button
+          type="button"
+          v-for="(profile, quality) in videoPresets"
+          :key="quality"
+          :data-quality="quality"
+          :aria-pressed="!custom && draft.quality === quality"
+          @click="Object.assign(draft, preset(quality))"
+        >
+          <strong>{{ t(`settings.${quality}`) }}</strong>
+          <small>{{
+            t('settings.profile', {
+              km: Math.floor((profile.distance * 16) / 1000),
+              resolution:
+                profile.height === 2160
+                  ? t('settings.uhd')
+                  : t('settings.lines', { value: String(profile.height) }),
+            })
+          }}</small>
+        </button>
+      </div>
+      <output id="quality-hint">{{
+        custom
+          ? t('settings.custom', { quality: t(`settings.${draft.quality}`) })
+          : t('settings.videoHint')
+      }}</output>
       <label
         >{{ t('settings.distance') }}
         <select v-model="draft.distance">
           <option v-for="d in distances" :key="d" :value="d">
-            {{ t(`settings.tier${d}`, { km: (d * 16) / 1000 }) }}
+            {{
+              d
+                ? t(d === 4096 ? 'settings.tier4096' : 'settings.km', { km: (d * 16) / 1000 })
+                : t('settings.tier0')
+            }}
           </option>
         </select>
       </label>
@@ -167,12 +224,14 @@ watch(
         >{{ t('settings.budget')
         }}<select v-model="draft.budget">
           <option v-for="b in budgets" :key="b" :value="b">
-            {{ t('settings.kib', { value: b }) }}
+            {{ budgetLabel(b) }}
           </option>
         </select></label
       >
-      <output v-if="horizon">{{ t('settings.range', horizon) }}</output>
-      <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
+      <output v-if="horizon">{{ horizonLabel(horizon) }}</output>
+      <label class="performance"
+        >{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps"
+      /></label>
     </div>
     <div v-else-if="section === 'access'" class="bindings">
       <label
@@ -269,6 +328,48 @@ watch(
 .config button[aria-pressed='true'] {
   outline: 2px solid white;
 }
+.video {
+  margin-top: calc(6dvh / var(--menu-scale));
+}
+.video h3,
+.presets,
+.video output,
+.performance {
+  grid-column: 1 / -1;
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(5 * var(--unit));
+}
+.presets button {
+  display: grid;
+  gap: calc(3 * var(--unit));
+  padding-block: calc(6 * var(--unit));
+}
+.presets button[aria-pressed='true'] {
+  color: #ffecac;
+  outline-color: #ffdc66;
+}
+.presets button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.video output {
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 6px;
+}
+.video label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  text-align: start;
+}
+.video select {
+  flex-shrink: 0;
+}
 .shelf label {
   margin: 2px 0;
   min-width: 0;
@@ -312,6 +413,9 @@ h3 {
   color: #ffb2a1;
 }
 @media (max-width: 650px) {
+  .presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .bindings {
     grid-template-columns: 1fr;
   }

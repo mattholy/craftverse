@@ -61,9 +61,10 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await expect(page.locator('.home')).toBeVisible()
 })
 
-test('presets only resize render buffers and F3 separates frames and callbacks', async ({
+test('presets update distant terrain without changing the target, and F3 reports native pixels', async ({
   page,
 }) => {
+  test.setTimeout(60000)
   await page.goto('./')
   await openWorldList(page)
   await page.getByText('新建世界').click()
@@ -73,26 +74,47 @@ test('presets only resize render buffers and F3 separates frames and callbacks',
     timeout: 15000,
   })
   const target = await el.getAttribute('data-target')
-  for (const [quality, width] of [
-    ['economy', 1025],
-    ['fine', 1708],
-    ['balanced', 1366],
+  for (const [quality, radius, budget] of [
+    ['economy', 64, 16384],
+    ['fine', 512, 65536],
+    ['cine', 2048, 131072],
+    ['balanced', 256, 32768],
   ]) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '设置' }).click()
     await page.getByText('视频设置').click()
-    await page.getByLabel('渲染预设').selectOption(quality)
-    const radius = { economy: '0', fine: '4096', balanced: '256' }[quality]
-    await page.getByLabel('远景距离').selectOption(radius)
-    await page.getByLabel('远景网格预算').selectOption(quality === 'fine' ? '64' : '768')
+    const button = page.locator(`button[data-quality="${quality}"]`)
+    await button.press('Enter')
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByLabel('远景距离')).toHaveValue(String(radius))
+    await expect(page.getByLabel('远景网格预算')).toHaveValue(String(budget))
+    if (quality === 'economy') {
+      await page.setViewportSize({ width: 2048, height: 1152 })
+      await expect(el).toHaveAttribute('width', '1920')
+      await expect(el).toHaveAttribute('height', '1080')
+      await page.setViewportSize({ width: 1366, height: 768 })
+    }
+    if (quality === 'cine') {
+      await page.screenshot({ path: 'dist/ui/video.png' })
+      await page.getByLabel('远景距离').selectOption('4096')
+      await page.getByLabel('远景网格预算').selectOption('64')
+      await expect(el).toHaveAttribute('data-horizon', /^4096,\d+,65536,/)
+      await expect(button).toHaveAttribute('aria-pressed', 'false')
+      await expect(page.getByText(/自定义远景/)).toBeVisible()
+      await button.click()
+    }
     await page.getByRole('button', { name: '完成', exact: true }).click()
     await page.getByRole('button', { name: '完成', exact: true }).click()
     await page.keyboard.press('Escape')
-    await expect(el).toHaveAttribute('width', String(width))
-    await expect(el).toHaveAttribute('data-horizon', new RegExp('^' + radius + ','))
+    await expect(el).toHaveAttribute('width', '1366')
+    await expect(el).toHaveAttribute(
+      'data-horizon',
+      new RegExp(`^${radius},[0-9]+,${budget * 1024},`),
+    )
     expect(await el.getAttribute('data-target')).toBe(target)
   }
   await page.keyboard.press('F3')
+  await expect(page.locator('.stats')).toContainText('渲染分辨率 1366 × 768')
   await expect(page.locator('.stats')).toContainText('显示回调')
   await expect(page.locator('.stats')).toContainText('p99')
   await expect(page.locator('.stats')).toContainText('请求 256 / 实际 256', { timeout: 30000 })
