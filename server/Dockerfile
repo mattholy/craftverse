@@ -3,9 +3,10 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY game/client/package.json game/client/
 COPY server/panel/package.json server/panel/
-RUN corepack enable && pnpm install --frozen-lockfile --filter @craftverse/panel...
+RUN corepack enable && pnpm install --frozen-lockfile --filter craftverse --filter @craftverse/panel...
 COPY server/panel server/panel
 COPY shared/cvpack shared/cvpack
+COPY mod_sdk/schemas/manifest.cv.schema.json mod_sdk/schemas/
 RUN pnpm build:panel
 COPY game/client/library.ts game/client/
 COPY game/content game/content

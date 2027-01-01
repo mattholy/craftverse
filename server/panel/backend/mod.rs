@@ -233,7 +233,25 @@ impl Panel {
                 game.edit(id, args)?;
                 target = Some(id);
             }
-            "install" => game.install(args)?,
+            "packageDetails" => return Ok(Output::Data(game.package_details())),
+            "packageFiles" => {
+                return Ok(Output::Data(
+                    game.package_files(get("id")?, get("revision")?)?,
+                ));
+            }
+            "uninstall" | "update" => {
+                if (action == "update") != args.get("files").is_some() {
+                    return Err("invalid");
+                }
+                target = Some(get("id")?);
+                game.change_package(args)?;
+            }
+            "install" => {
+                if !args["files"]["manifest.cv.json"].is_string() {
+                    return Err("packageInvalid");
+                }
+                game.install(args)?;
+            }
             "restart" => {
                 let id = game.active()?.to_owned();
                 game.activate(&id, true)?;
@@ -470,7 +488,7 @@ async fn api(
     // Authenticate large uploads before allocating a body, then recheck the
     // session in web() in case it expired while the data was arriving.
     let max = match action.as_str() {
-        "install" | "import" | "edit" => {
+        "install" | "update" | "import" | "edit" => {
             match p.auth.try_lock() {
                 Ok(auth) => match auth.state(session) {
                     "ready" => (),
@@ -480,7 +498,7 @@ async fn api(
                 Err(_) => return error("busy"),
             }
             match action.as_str() {
-                "install" => 16 * 1024 * 1024,
+                "install" | "update" => 16 * 1024 * 1024,
                 "edit" => 128 * 1024,
                 _ => 86 * 1024 * 1024,
             }

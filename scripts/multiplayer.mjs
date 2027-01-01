@@ -12,7 +12,7 @@ import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { panelClient } from './panel-test-client.mjs'
-import { cvpack } from './cvpack-fixture.mjs'
+import { filesFor, packBytes } from './panel-fixtures.mjs'
 import { panelMembers } from './panel-members.mjs'
 import { library } from '../game/client/library.ts'
 import {
@@ -328,16 +328,14 @@ try {
   // Install an independent root with a digest absent from both browser builds.
   // Enter it without reusing the old transport, old chat or old order counters.
   const pack = 'tests/fixtures/packs/salt-coast'
-  const files = Object.fromEntries(
+  const sourceFiles = Object.fromEntries(
     globSync('**/*.json', { cwd: pack }).map((path) => [
       path,
       readFileSync(join(pack, path), 'utf8'),
     ]),
   )
-  files['manifest.json'] = JSON.stringify({
-    ...JSON.parse(files['manifest.json']),
-    name: 'Test coast',
-  })
+  delete sourceFiles['manifest.json']
+  const files = filesFor('coast', { type: ['mod'], name: 'Test coast' }, sourceFiles)
   await api('install', { files })
   const second = await api('create', {
     name: 'Coast',
@@ -355,7 +353,7 @@ try {
     entry.locator('input[accept=".cvpack"]').setInputFiles({
       name: 'example.cvpack',
       mimeType: 'application/octet-stream',
-      buffer: cvpack(files),
+      buffer: packBytes(files),
     })
   for (const guest of [form, other.form]) {
     const entry = guest.locator('[data-pack="coast"]')
@@ -366,7 +364,7 @@ try {
   await expect(online).toHaveText('0')
   expect(await storage(other.page)).toEqual(other.storage)
   const local = form.locator('[data-pack="coast"]')
-  await upload(local, { ...files, 'manifest.json': files['manifest.json'] + ' ' })
+  await upload(local, { ...files, 'game.json': files['game.json'] + ' ' })
   await expect(local.getByRole('alert')).toContainText('安装失败')
   await expect(online).toHaveText('0')
   for (const guest of [form, other.form]) await upload(guest.locator('[data-pack="coast"]'), files)
@@ -381,17 +379,15 @@ try {
   await expect(form.locator('.bag')).not.toHaveText(original)
   // Change only visual packages. A matching gameplay catalog must not
   // bypass these requirements, even for already admitted players.
-  const shader = {
-    'manifest.json': JSON.stringify({
-      format: 1,
-      type: 'shader',
-      id: 'glow',
-      name: 'Glow',
-      version: '1.0.0',
-      graph: 'effects.json',
-    }),
-    'effects.json': JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }),
-  }
+  const shader = filesFor(
+    'glow',
+    { type: ['resource'], resources: ['shader'], name: 'Glow' },
+    {
+      'resources/effects.json': JSON.stringify({
+        passes: [{ op: 'bloom', input: 'color', output: 'glow' }],
+      }),
+    },
+  )
   const source = 'https://raw.githubusercontent.com/example/packs/main/glow.cvpack'
   let requests = 0
   for (const guest of [form, other.form]) {
@@ -399,25 +395,23 @@ try {
       requests++
       return route.fulfill({
         contentType: 'application/octet-stream',
-        body: cvpack(shader),
+        body: packBytes(shader),
         headers: { 'access-control-allow-origin': '*' },
       })
     })
   }
-  const paint = (id, color) => ({
-    'manifest.json': JSON.stringify({
-      format: 1,
-      type: 'resource',
+  const paint = (id, color) =>
+    filesFor(
       id,
-      name: id,
-      version: '1.0.0',
-    }),
-    'resource.json': JSON.stringify({
-      id: id + ':resource:paint',
-      version: '1.0.0',
-      colors: { 'coast:block:crust': color },
-    }),
-  })
+      { type: ['resource'], resources: ['textures'] },
+      {
+        'resources/resource.json': JSON.stringify({
+          id: id + ':resource:paint',
+          version: '1.0.0',
+          colors: { 'coast:block:crust': color },
+        }),
+      },
+    )
   const top = paint('sunrise', [222, 99, 11])
   const bottom = paint('dusk', [22, 19, 55])
   await api('install', { files: top })

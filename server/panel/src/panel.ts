@@ -38,6 +38,7 @@ export type Status = {
   active: string | null
   seed: string
   worlds: Slot[]
+  revisions: string[]
   mods: { id: string; version: string; digest: string }[]
   console: { at: number; code: string; args: Record<string, string> }[]
   members: Member[]
@@ -71,7 +72,9 @@ async function post(name: string, payload: object = {}) {
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(['export', 'import', 'install'].includes(name) ? 120000 : 30000),
+    signal: AbortSignal.timeout(
+      ['export', 'import', 'install', 'update', 'packageFiles'].includes(name) ? 120000 : 30000,
+    ),
   })
   if (!result.ok) {
     const code = (await result.json().catch(() => null))?.error
@@ -189,12 +192,22 @@ function createPanel() {
       refresh()
     }
   }
+  async function readPackages(name: 'packageDetails' | 'packageFiles', body: object = {}) {
+    try {
+      return await (await post(name, body)).json()
+    } catch (e) {
+      if (errorKey(e) === 'errors.auth') expired()
+      else message.error(t(errorKey(e)))
+    }
+  }
   type Mutation =
     | 'member'
     | 'create'
     | 'edit'
     | 'import'
     | 'install'
+    | 'update'
+    | 'uninstall'
     | 'start'
     | 'stop'
     | 'delete'
@@ -304,6 +317,7 @@ function createPanel() {
     samples,
     refresh,
     authenticate,
+    readPackages,
     act,
     confirm,
     copy,

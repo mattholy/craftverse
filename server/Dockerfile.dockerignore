@@ -8,6 +8,7 @@
 !LICENSE
 !server/
 !shared/cvpack/
+!mod_sdk/schemas/manifest.cv.schema.json
 !game/client/library.ts
 !game/client/package.json
 !game/engine/

@@ -1,5 +1,6 @@
 //! Browser-selected JSON is inert data. Only a host-computed digest becomes a
 //! filename, and only a separately selected, resolved set can enter a world.
+mod external;
 use super::{
     Result,
     game::{Library, Resource},
@@ -81,6 +82,7 @@ fn github_source(url: &str, extension: &str) -> bool {
     }
 }
 
+#[derive(Clone)]
 struct Shader {
     manifest: String,
     version: String,
@@ -234,8 +236,28 @@ fn content_digest(content: &impl Serialize) -> Result<String> {
     Ok(digest(&serde_json::to_vec(content).map_err(|_| INVALID)?))
 }
 
-#[derive(Default)]
+#[derive(Clone)]
+struct Upload {
+    entry: external::Entry,
+    size: usize,
+    revision: String,
+    lock: String,
+    target: String,
+}
+
+fn location(root: &Path, id: &str) -> std::path::PathBuf {
+    root.join("packs")
+        .join(format!("{}.cv1", digest(id.as_bytes())))
+}
+
+fn payload(bytes: &[u8]) -> Option<&[u8]> {
+    let (checksum, content) = bytes.split_at_checked(64)?;
+    (digest(content).as_bytes() == checksum).then_some(content)
+}
+
+#[derive(Default, Clone)]
 pub(super) struct Packs {
+    uploads: BTreeMap<String, Upload>,
     // Only summaries of launcher profiles are retained for event snapshots.
     profiles: BTreeMap<String, Vec<Value>>,
     installed: BTreeMap<String, Package>,
@@ -265,20 +287,29 @@ impl Packs {
         for entry in fs::read_dir(dir).ok()? {
             let entry = entry.ok()?;
             let path = entry.path();
-            if path.extension().is_none_or(|ext| ext != "json") {
+            let external = path.extension().is_some_and(|ext| ext == "cv1");
+            if !external && path.extension().is_none_or(|ext| ext != "json") {
                 continue;
             }
             if !entry.file_type().ok()?.is_file()
-                || entry.metadata().ok()?.len() > (2 * MAX_BYTES) as u64
+                || entry.metadata().ok()?.len() > (2 * MAX_BYTES + 64) as u64
             {
                 return None;
             }
             let bytes = fs::read(&path).ok()?;
-            if path.file_stem()?.to_str()? != digest(&bytes) {
+            let raw = if external {
+                payload(&bytes)?
+            } else {
+                if path.file_stem()?.to_str()? != digest(&bytes) {
+                    return None;
+                }
+                &bytes
+            };
+            let install = serde_json::from_slice(raw).ok()?;
+            let id = packs.register(library, install, raw, None).ok()?;
+            if id.as_ref().map(|id| location(root, id)).as_ref() != external.then_some(&path) {
                 return None;
             }
-            let install = serde_json::from_slice(&bytes).ok()?;
-            packs.register(library, install, &bytes, None).ok()?;
         }
         Some(packs)
     }
@@ -294,8 +325,103 @@ impl Packs {
             Installation::Local(files)
         };
         let bytes = serde_json::to_vec(&install).map_err(|_| INVALID)?;
-        let path = root.join("packs").join(format!("{}.json", digest(&bytes)));
-        self.register(library, install, &bytes, Some(&path))
+        self.register(library, install, &bytes, Some(root))
+            .map(|_| ())
+    }
+
+    // Only small revision handles are sent on SSE, never icons or Markdown.
+    pub(super) fn revisions(&self) -> Value {
+        json!(
+            self.uploads
+                .values()
+                .map(|u| &u.revision)
+                .collect::<Vec<_>>()
+        )
+    }
+
+    pub(super) fn details(&self) -> Value {
+        Value::Array(
+            self.uploads
+                .values()
+                .map(|u| {
+                    json!({
+                        "id":u.entry.id,"kind":u.entry.kind,"revision":u.revision,"target":u.target,
+                        "size":u.size,"info":u.entry.details
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    fn current(&self, id: &str, revision: &str) -> Result<&Upload> {
+        self.uploads
+            .get(id)
+            .filter(|u| u.revision == revision)
+            .ok_or("missing")
+    }
+
+    pub(super) fn export(&self, root: &Path, id: &str, revision: &str) -> Result<Value> {
+        self.current(id, revision)?;
+        let path = location(root, id);
+        let meta = fs::symlink_metadata(&path).map_err(|_| "storage")?;
+        if !meta.is_file() || meta.len() > (2 * MAX_BYTES + 64) as u64 {
+            return Err("storage");
+        }
+        let bytes = fs::read(path).map_err(|_| "storage")?;
+        if !bytes.starts_with(revision.as_bytes()) {
+            return Err("storage");
+        }
+        let install: Installation =
+            serde_json::from_slice(payload(&bytes).ok_or("storage")?).map_err(|_| "storage")?;
+        Ok(match install {
+            Installation::Local(files) | Installation::Github { files, .. } => json!(files),
+        })
+    }
+
+    pub(super) fn change(
+        &mut self,
+        root: &Path,
+        library: &Library,
+        args: &Value,
+        used: impl Fn(&str, &str) -> bool,
+    ) -> Result<()> {
+        let id = args["id"].as_str().ok_or(INVALID)?;
+        let old = self.current(id, args["revision"].as_str().ok_or(INVALID)?)?;
+        if used(old.entry.kind, &old.target) {
+            return Err("packageInUse");
+        }
+        let mut next = self.clone();
+        next.uploads.remove(id);
+        next.github.remove(&old.lock);
+        next.size -= old.size;
+        match old.entry.kind {
+            "mod" => {
+                next.installed.remove(id);
+                next.profiles.remove(&format!("mod-{id}"));
+            }
+            "shader" => {
+                next.shaders.remove(id);
+            }
+            _ => {
+                next.colors.remove(&old.target);
+            }
+        }
+        if let Some(files) = args.get("files") {
+            let candidate =
+                external::normalize(&mut Files::deserialize(files).map_err(|_| INVALID)?)?;
+            if candidate.id != id
+                || candidate.version <= old.entry.version
+                || candidate.kind != old.entry.kind
+            {
+                return Err(CONFLICT);
+            }
+            // register validates the complete candidate before the atomic file replacement.
+            next.install(root, library, args)?;
+        } else {
+            fs::remove_file(location(root, id)).map_err(|_| "storage")?;
+        }
+        *self = next;
+        Ok(())
     }
 
     fn register(
@@ -304,20 +430,14 @@ impl Packs {
         install: Installation,
         bytes: &[u8],
         target: Option<&Path>,
-    ) -> Result<()> {
-        let persist = || {
-            if let Some(path) = target {
-                write(path, bytes).map_err(|_| "storage")?;
-            }
-            Ok(())
-        };
+    ) -> Result<Option<String>> {
         if self.installed.len() + self.colors.len() + self.shaders.len() >= 64
             || self.size + bytes.len() > MAX_LIBRARY
             || bytes.len() > 2 * MAX_BYTES
         {
             return Err("packageLimit");
         }
-        let (files, source) = match install {
+        let (mut files, source) = match install {
             Installation::Local(files) => (files, None),
             Installation::Github { github, files } if github_source(&github, ".cvpack") => {
                 (files, Some(github))
@@ -334,6 +454,26 @@ impl Packs {
         if files.len() > 2048 || files.values().map(String::len).sum::<usize>() > MAX_BYTES {
             return Err("packageSize");
         }
+        let external = files
+            .contains_key("manifest.cv.json")
+            .then(|| external::normalize(&mut files))
+            .transpose()?;
+        let revision = digest(bytes);
+        let persist = || {
+            if let Some(root) = target {
+                if let Some(entry) = &external {
+                    write(
+                        &location(root, &entry.id),
+                        &[revision.as_bytes(), bytes].concat(),
+                    )
+                    .map_err(|_| "storage")?;
+                } else {
+                    write(&root.join("packs").join(format!("{revision}.json")), bytes)
+                        .map_err(|_| "storage")?;
+                }
+            }
+            Ok(())
+        };
         if files.iter().any(|(name, data)| {
             name.len() > 256 || !serde_json::from_str::<Value>(data).is_ok_and(|v| v.is_object())
         }) {
@@ -348,7 +488,7 @@ impl Packs {
                     json,
                 })
                 .map_err(|_| INVALID)?;
-                if info.id.len() > 60 {
+                if info.id.len() > 64 {
                     return Err(INVALID);
                 }
                 Some(info)
@@ -358,6 +498,16 @@ impl Packs {
             None if target.is_none() && files.contains_key("resource.json") => None,
             None => return Err(INVALID),
         };
+        if let Some(m) = &manifest
+            && (self.uploads.contains_key(&m.id)
+                || external.is_some()
+                    && (self.installed.contains_key(&m.id)
+                        || self.shaders.contains_key(&m.id)
+                        || self.resources(library).any(|r| r.id.package() == m.id)))
+        {
+            return Err(CONFLICT);
+        }
+        let mut palette = None;
         let lock = match manifest {
             Some(Manifest {
                 kind: Kind::Resource {},
@@ -379,6 +529,7 @@ impl Packs {
                 }
                 let lock = content_digest(&resource)?;
                 persist()?;
+                palette = Some(resource.id.as_str().to_owned());
                 self.colors.insert(resource.id.as_str().into(), resource);
                 lock
             }
@@ -443,10 +594,23 @@ impl Packs {
             _ => return Err(INVALID),
         };
         if let Some(github) = source {
-            self.github.insert(lock, github);
+            self.github.insert(lock.clone(), github);
         }
         self.size += bytes.len();
-        Ok(())
+        Ok(external.map(|entry| {
+            let id = entry.id.clone();
+            self.uploads.insert(
+                id.clone(),
+                Upload {
+                    entry,
+                    revision,
+                    size: bytes.len(),
+                    lock,
+                    target: palette.unwrap_or_else(|| id.clone()),
+                },
+            );
+            id
+        }))
     }
 
     pub(super) fn selection(
@@ -625,6 +789,78 @@ mod tests {
             }
         }
         (selection, json!({"files": files}))
+    }
+
+    #[test]
+    fn external_pack_replaces_only_its_unused_revision() {
+        let root = std::env::temp_dir().join(format!("cv-external-{}", getrandom::u64().unwrap()));
+        let library: Library = serde_json::from_value(json!({"profiles":{}})).unwrap();
+        let mut packs = Packs::open(&root, &library).unwrap();
+        let candidate = |version: u32| {
+            let manifest = json!({"id":"lamp","version":[1,0,version],"format":1,"icon":"assets/icon.png","short_desc":"Glow","type":["resource"],"resources":["shader"],"config":"ui/config.json"});
+            let configuration = json!({"format":1,"fields":[{"key":"brightness","type":"integer","label":{"zh-CN":"辉光","en-US":"Glow"},"target":"bloom.intensity","min":1,"max":99,"default":25}]});
+            json!({"manifest.cv.json":manifest.to_string(),"assets/icon.png":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "ui/config.json":configuration.to_string(),
+                "resources/effects.json":r#"{"passes":[{"op":"bloom","input":"color","output":"glow"}]}"#})
+        };
+        for (key, bad) in [
+            ("ui/config.json", "{}"),
+            ("manifest.cv.json", "{}"),
+            ("assets/icon.png", "invalid"),
+            ("resources/effects.json", "{}"),
+            ("ui/other.json", "{}"),
+        ] {
+            let mut files = candidate(0);
+            files[key] = json!(bad);
+            assert_eq!(
+                packs.install(&root, &library, &json!({"files":files})),
+                Err(INVALID)
+            );
+        }
+        packs
+            .install(&root, &library, &json!({"files":candidate(1)}))
+            .unwrap();
+        let revision = packs.uploads["lamp"].revision.clone();
+        let removal = json!({"id":"lamp","revision":revision});
+        let mut update = json!({"id":"lamp","revision":revision,"files":candidate(2)});
+        for request in [&update, &removal] {
+            assert_eq!(
+                packs.change(&root, &library, request, |kind, id| kind == "shader"
+                    && id == "lamp"),
+                Err("packageInUse")
+            );
+        }
+        update["files"]["resources/effects.json"] = json!("{}");
+        assert_eq!(
+            packs.change(&root, &library, &update, |_, _| false),
+            Err(INVALID)
+        );
+        assert_eq!(
+            packs.export(&root, "lamp", &revision).unwrap(),
+            candidate(1)
+        );
+        update["files"] = candidate(2);
+        packs
+            .change(&root, &library, &update, |_, _| false)
+            .unwrap();
+        let mut reopened = Packs::open(&root, &library).unwrap();
+        assert_eq!(
+            reopened.change(&root, &library, &removal, |_, _| false),
+            Err("missing")
+        );
+        let id = &reopened.uploads["lamp"].revision;
+        assert_eq!(reopened.export(&root, "lamp", id).unwrap(), candidate(2));
+        reopened
+            .change(
+                &root,
+                &library,
+                &json!({"id":"lamp","revision":id}),
+                |_, _| false,
+            )
+            .unwrap();
+        let reopened = Packs::open(&root, &library).unwrap();
+        assert!(reopened.uploads.is_empty() && reopened.shaders.is_empty());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

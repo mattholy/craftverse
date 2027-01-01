@@ -2,7 +2,7 @@
 // The real installation and engine validation run in test-panel and panel::packs.
 import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
-import { cvpack } from './cvpack-fixture.mjs'
+import { filesFor, packBytes } from './panel-fixtures.mjs'
 import { github, local, validSource } from '../shared/cvpack/source.ts'
 import {
   importedMods,
@@ -42,13 +42,15 @@ assert.equal(resolveMods(status, ['bay', 'bay']), undefined)
 assert.deepEqual(importedMods(status, [{ namespace: 'bay', digest: 'wrong' }]), [])
 
 const cwd = 'tests/fixtures/packs/bay'
-const files = Object.fromEntries(
+const inputFiles = Object.fromEntries(
   globSync('**/*.json', { cwd }).map((path) => [path, readFileSync(cwd + '/' + path, 'utf8')]),
 )
-const portable = cvpack(files)
+delete inputFiles['manifest.json']
+const files = filesFor('bay', { type: ['mod'], dependencies: { craftverse: '*' } }, inputFiles)
+const portable = packBytes(files)
 const input = (bytes, name = 'bay.cvpack') => new File([bytes], name)
 for (const stored of [true, false])
-  assert.deepEqual(await local([input(cvpack(files, stored))]), files)
+  assert.deepEqual(await local([input(packBytes(files, stored))]), files)
 const corrupt = Buffer.from(portable)
 corrupt[14] ^= 1
 for (const invalid of [
@@ -56,11 +58,11 @@ for (const invalid of [
   [input(portable), input(portable)],
   [input(JSON.stringify(files), 'bay.json')],
   [input(JSON.stringify(files))],
-  [input(cvpack({ 'resource.json': '{}' }))],
-  [input(cvpack({ ...files, 'secret.json': '{}' }))],
-  [input(cvpack({ ...files, '../outside.json': '{}' }))],
-  [input(cvpack({ ...files, 'scripts/main.wasm': 'binary' }))],
-  [input(cvpack({ ...files, 'game.json': ' '.repeat(8 * 1024 * 1024) }))],
+  [input(packBytes({ 'resource.json': '{}' }))],
+  [input(packBytes({ ...files, 'secret.json': '{}' }))],
+  [input(packBytes({ ...files, '../outside.json': '{}' }))],
+  [input(packBytes({ ...files, 'scripts/main.wasm': 'binary' }))],
+  [input(packBytes({ ...files, 'game.json': ' '.repeat(8 * 1024 * 1024) }))],
   [input(corrupt)],
   [input(portable.subarray(0, -1))],
 ])
@@ -130,25 +132,21 @@ for (const url of [
   await assert.rejects(github(url, signal, download))
 }
 assert.equal(count, calls)
-const shader = {
-  'manifest.json': JSON.stringify({
-    format: 1,
-    type: 'shader',
-    id: 'mist',
-    name: 'Mist',
-    version: '0.1.0',
-    graph: 'effects.json',
-  }),
-  'effects.json':
-    JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }) + '\n',
-}
-assert.deepEqual(await local([input(cvpack(shader), 'mist.cvpack')]), shader)
+const shader = filesFor(
+  'mist',
+  { type: ['resource'], resources: ['shader'], name: 'Mist' },
+  {
+    'resources/effects.json':
+      JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }) + '\n',
+  },
+)
+assert.deepEqual(await local([input(packBytes(shader), 'mist.cvpack')]), shader)
 assert.deepEqual(
   await github(prefix, signal, async (url) => {
     if (url === api + 'git/trees/HEAD?recursive=1')
       return Response.json({ tree: [{ type: 'blob', path: 'mist.cvpack' }] })
     assert.equal(url, 'https://raw.githubusercontent.com/team/repo/HEAD/mist.cvpack')
-    return new Response(cvpack(shader))
+    return new Response(packBytes(shader))
   }),
   shader,
 )

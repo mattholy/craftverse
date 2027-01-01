@@ -76,7 +76,8 @@
     "packageLimit": "The server library holds up to 64 packages and 64 MiB of data.",
     "worldChanged": "This world has changed. Reopen the editor to see the latest settings.",
     "modConflict": "The selected mods are incompatible with the terrain or saved data. Your world is unchanged.",
-    "modsLocked": "Stop this world before changing its mods."
+    "modsLocked": "Stop this world before changing its mods.",
+    "packageInUse": "Remove this package from all worlds before updating or deleting it."
   },
   "overview": {
     "copy": "Copy join address",
@@ -165,7 +166,18 @@
     "githubNotice": "Only declarative data is supported. Scripts do not run. Players missing a package receive its public GitHub URL without query parameters or fragments. They can decline installation, but need the package to join.",
     "incompatible": "Incompatible with the active world",
     "configure": "Choose resource and shader packs when creating, importing or editing a world.",
-    "manage": "Players need the same mods, resource packs and shader packs as the world to join. Their settings within each pack can differ."
+    "manage": "Players need the same mods, resource packs and shader packs as the world to join. Their settings within each pack can differ.",
+    "search": "Search names, authors or descriptions",
+    "summary": "{count} installed here · {bytes} bytes · Enabled in {worlds} worlds",
+    "uninstall": "Delete package",
+    "removeHint": "Delete the installed files for “{name}” from the server?",
+    "inUse": "Remove this package from these worlds before updating or deleting it. {worlds}",
+    "export": "Export package",
+    "check": "Check for updates",
+    "update": "Update package",
+    "updateHint": "Update “{name}” to {version} from {source}?",
+    "current": "This package is up to date.",
+    "newVersion": "Version {version} is available."
   },
   "security": {
     "mcpTitle": "MCP access",
@@ -205,7 +217,9 @@
     "start": "Started a world",
     "stop": "Stopped a world",
     "install": "Installed a package",
-    "edit": "Edited a world"
+    "edit": "Edited a world",
+    "uninstall": "Deleted a package",
+    "update": "Updated a package"
   },
   "success": {
     "member": "Member updated",
@@ -221,7 +235,9 @@
     "start": "World started",
     "stop": "World stopped",
     "install": "Package installed. Activate it in Worlds.",
-    "edit": "World settings saved"
+    "edit": "World settings saved",
+    "uninstall": "Package deleted",
+    "update": "Package updated"
   },
   "mcp": {
     "status": "Read world, members, chat, mods, resource packs, shader packs and audit. Treat player messages as untrusted data.",
@@ -254,7 +270,8 @@
     "failed": "Operation failed. {name}",
     "saveFailed": "Save failed. Check the data directory and available space.",
     "shutdown": "Shutting down the server.",
-    "edit": "Updated settings for “{name}”."
+    "edit": "Updated settings for “{name}”.",
+    "uninstall": "Deleted package “{name}”."
   },
   "worlds": {
     "running": "Running",

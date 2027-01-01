@@ -270,6 +270,7 @@ impl Game {
             .packs
             .profiles(&self.library, slot.map(|s| s.profile.as_str()));
         status["mods"] = self.packs.mods();
+        status["revisions"] = self.packs.revisions();
         status["shaders"] = self.packs.shaders();
         status["address"] = json!(self.address);
         status["persistent"] = json!(true);
@@ -340,14 +341,43 @@ impl Game {
 
     pub fn install(&mut self, args: &Value) -> Result<()> {
         self.packs.install(&self.root, &self.library, args)?;
-        let file = args["files"]["manifest.json"]
+        let file = args["files"]["manifest.cv.json"]
             .as_str()
+            .or_else(|| args["files"]["manifest.json"].as_str())
             .or_else(|| args["files"]["resource.json"].as_str());
         let info = file
             .and_then(|s| serde_json::from_str::<Value>(s).ok())
             .unwrap_or_default();
         self.console
             .record("install", info["id"].as_str().unwrap_or_default());
+        Ok(())
+    }
+
+    pub fn package_details(&self) -> Value {
+        self.packs.details()
+    }
+    pub fn package_files(&self, id: &str, revision: &str) -> Result<Value> {
+        self.packs.export(&self.root, id, revision)
+    }
+    pub fn change_package(&mut self, args: &Value) -> Result<()> {
+        self.packs
+            .change(&self.root, &self.library, args, |kind, key| {
+                self.slots.values().any(|slot| match kind {
+                    "mod" => {
+                        slot.profile == format!("mod-{key}") || slot.mods.iter().any(|m| m == key)
+                    }
+                    "shader" => slot.shaders.iter().any(|s| s == key),
+                    _ => slot.resources.iter().any(|r| r == key),
+                })
+            })?;
+        self.console.record(
+            if args.get("files").is_some() {
+                "install"
+            } else {
+                "uninstall"
+            },
+            args["id"].as_str().unwrap_or_default(),
+        );
         Ok(())
     }
 

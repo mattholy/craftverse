@@ -18,7 +18,8 @@ import { createServer } from 'node:https'
 import { request as upstream } from 'node:http'
 import { createServer as reserve } from 'node:net'
 import { chromium, expect } from '@playwright/test'
-import { cvpack } from './cvpack-fixture.mjs'
+import { unpack } from '../shared/cvpack/archive.ts'
+import { filesFor, packBytes } from './panel-fixtures.mjs'
 import { serverLibrary } from './server-library.mjs'
 import './check-cvpack.mjs'
 import './panel-packages.mjs'
@@ -249,7 +250,7 @@ try {
   await expect(page.getByText(/服务器不会分发本地安装包/)).toBeVisible()
   const picker = page.locator('input[accept=".cvpack"]')
   const upload = (name, files) =>
-    picker.setInputFiles({ name, mimeType: 'application/octet-stream', buffer: cvpack(files) })
+    picker.setInputFiles({ name, mimeType: 'application/octet-stream', buffer: packBytes(files) })
   await expect(
     page.locator('input[webkitdirectory], input[accept=".json"], input[multiple]'),
   ).toHaveCount(0)
@@ -263,24 +264,43 @@ try {
   const bayFiles = Object.fromEntries(
     globSync('**/*.json', { cwd }).map((path) => [path, readFileSync(join(cwd, path), 'utf8')]),
   )
-  await upload('bay.cvpack', bayFiles)
+  const rejected = await request('install', { files: bayFiles })
+  assert.equal(rejected.status, 400)
+  assert.equal((await rejected.json()).error, 'packageInvalid')
+  delete bayFiles['manifest.json']
+  const tides = filesFor(
+    'tides',
+    { type: ['mod'], dependencies: { craftverse: '*' }, permission: ['open'] },
+    Object.fromEntries(
+      Object.entries(bayFiles).map(([k, v]) => [k, v.replaceAll('bay:', 'tides:')]),
+    ),
+  )
+  await upload('bay.cvpack', tides)
   await click('安装')
-  await expect.poll(async () => (await api('status')).mods.map((m) => m.id)).toContain('bay')
+  await expect.poll(async () => (await api('status')).mods.map((m) => m.id)).toContain('tides')
+  const find = page.getByLabel('搜索名称、作者或简介')
+  await find.fill('Estuary')
+  await expect(page.locator('.pack img')).toHaveCount(1)
+  await expect(page.locator('.description strong')).toHaveText('Harbor')
+  const downloaded = page.waitForEvent('download')
+  await click('导出包')
+  const savedFiles = await unpack(readFileSync(await (await downloaded).path()))
+  assert.deepEqual(savedFiles, tides)
+  await find.fill('')
   const paint = {
     id: 'isle:resource:dawn',
     version: '1.0.0',
     colors: { 'craftverse:block:stone': [44, 88, 123] },
   }
-  const palette = cvpack({
-    'manifest.json': JSON.stringify({
-      format: 1,
-      type: 'resource',
-      id: paint.id.split(':')[0],
-      name: 'Dawn',
-      version: paint.version,
-    }),
-    'resource.json': JSON.stringify(paint),
-  })
+  const palette = packBytes(
+    filesFor(
+      'isle',
+      { type: ['resource'], resources: ['textures'] },
+      {
+        'resources/resource.json': JSON.stringify(paint),
+      },
+    ),
+  )
   await page.route('https://raw.githubusercontent.com/demo/colors/main/dawn.cvpack', (route) =>
     route.fulfill({ body: palette, headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
@@ -297,17 +317,21 @@ try {
     .poll(async () => (await api('status')).resources.map((m) => m.id))
     .toContain(paint.id)
   assert.deepEqual(installs, [undefined, source])
-  const shaderFiles = (id) => ({
-    'manifest.json': JSON.stringify({
-      format: 1,
+  const shaderFiles = (id, patch = 0) =>
+    filesFor(
       id,
-      name: id,
-      version: '1.0.0',
-      type: 'shader',
-      graph: 'effects.json',
-    }),
-    'effects.json': JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }),
-  })
+      {
+        type: ['resource'],
+        resources: ['shader'],
+        version: [1, 0, patch],
+        repo: 'https://github.com/demo/' + id,
+      },
+      {
+        'resources/effects.json': JSON.stringify({
+          passes: [{ op: 'bloom', input: 'color', output: 'glow' }],
+        }),
+      },
+    )
   await click('本地安装')
   await upload('glow.cvpack', shaderFiles('glow'))
   await click('安装')
@@ -316,9 +340,40 @@ try {
     .toEqual([{ id: 'glow', version: '1.0.0' }])
   assert.deepEqual(installs, [undefined, source, undefined])
   await api('install', { files: shaderFiles('haze') })
-  await page.getByText('光影包', { exact: true }).click()
+  await expect(page.locator('[data-name=shaders]')).toHaveCount(0)
+  await page.locator('[data-name=resources]').click()
   await expect(page.getByTestId('shaders-available')).toContainText('glow')
   await expect(page.getByTestId('shaders-available')).toContainText('haze')
+  await api('install', { files: shaderFiles('smoke') })
+  const endpoint = 'https://api.github.com/repos/demo/smoke/releases/'
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  const replacement = packBytes(shaderFiles('smoke', 1))
+  await page.route(endpoint + 'latest', (route) =>
+    route.fulfill({
+      headers,
+      json: { assets: [{ id: 123, name: 'smoke.cvpack', size: replacement.length }] },
+    }),
+  )
+  await page.route(endpoint + 'assets/123', (route) =>
+    route.fulfill({ headers, body: replacement }),
+  )
+  const smoke = page.locator('[data-value="smoke"] .pack')
+  await smoke.click()
+  await click('检查更新')
+  await expect(smoke.locator('.art i')).toBeVisible()
+  const submit = async (name) => {
+    await click(name)
+    await page.locator('.n-dialog').getByRole('button', { name, exact: true }).click()
+  }
+  await submit('更新包')
+  await expect(smoke).toContainText('1.0.1')
+  await expect(smoke.locator('.art i')).toHaveCount(0)
+  await submit('删除包')
+  await expect(smoke).toHaveCount(0)
+  assert.equal(
+    (await api('packageDetails')).some((p) => p.id === 'smoke'),
+    false,
+  )
   const addon = await api('create', {
     name: '海湾',
     seed: '42',
@@ -330,13 +385,17 @@ try {
     seed: '29',
     mode: 'survival',
     profile: 'default',
-    mods: ['bay'],
+    mods: ['tides'],
     resources: [paint.id],
   })
   assert.equal(
     (await request('create', { name: '第六', profile: 'default', seed: '20' })).status,
     400,
   )
+  const referenced = (await api('packageDetails')).find((pack) => pack.id === 'tides')
+  const inUse = await request('uninstall', { id: referenced.id, revision: referenced.revision })
+  assert.equal(inUse.status, 400)
+  assert.equal((await inUse.json()).error, 'packageInUse')
   const full = await api('status')
   assert.equal(full.worlds.length, 5)
   const slot = (state, id) => state.worlds.find((world) => world.id === id)
@@ -355,7 +414,7 @@ try {
     { name: copy.name },
     { seed: '1' },
     { mode: 'survival' },
-    { mods: ['bay'] },
+    { mods: ['tides'] },
     { resources: ['missing'] },
     { shaders: ['missing'] },
     { shaders: ['haze', 'glow'] },
@@ -440,7 +499,7 @@ try {
   await expect(page.locator('.slot.live .packs')).toContainText('光影包已激活（1）')
   assert.deepEqual(slot(await api('status'), home.id), renamed)
   await page.locator('nav').getByText('模组与资源包', { exact: true }).click()
-  await page.getByText('材质包', { exact: true }).click()
+  await page.locator('[data-name=resources]').click()
   const current = page.getByTestId('resources-active')
   await pinned(current)
   await expect(current.locator('li').first()).toHaveAttribute('data-value', resource)
@@ -450,7 +509,7 @@ try {
   await page.getByTestId('pack-confirm').click()
   await expect(current.locator('li').first()).toHaveAttribute('data-value', paint.id)
   renamed.resources = [resource, paint.id]
-  await page.getByText('光影包', { exact: true }).click()
+
   await expect(page.getByTestId('shaders-active')).toContainText('glow')
   await click('选择光影包')
   await toggle('active', 'glow')
@@ -461,7 +520,7 @@ try {
   assert.deepEqual(slot(await api('status'), home.id), renamed)
   await page.locator('nav').getByText('世界管理', { exact: true }).click()
 
-  const bay = { ...slot(full, addon.id), name: '潮汐海湾', mods: ['bay'] }
+  const bay = { ...slot(full, addon.id), name: '潮汐海湾', mods: ['tides'] }
   const originalBay = slot(full, addon.id)
   const incompatible = await request('edit', {
     id: addon.id,
@@ -476,8 +535,8 @@ try {
   assert.deepEqual(slot(await api('status'), addon.id), originalBay)
   await editSlot(slot(full, addon.id).name)
   await mods.click()
-  await toggle('available', 'bay')
-  await expect(pack('active', 'bay')).toBeVisible()
+  await toggle('available', 'tides')
+  await expect(pack('active', 'tides')).toBeVisible()
   await page.getByTestId('pack-confirm').click()
   await expect(mods).toContainText('已激活（1）')
   await page.getByLabel('世界名称', { exact: true }).fill(bay.name)
@@ -618,7 +677,7 @@ try {
   const saved = await reopened.api('export')
   const archive = JSON.parse(saved.subarray(4, 4 + saved.readUInt32BE(0)))
   assert.equal(archive.preview.name, bay.name)
-  assert.ok(archive.packages.some((p) => p.namespace === 'bay'))
+  assert.ok(archive.packages.some((p) => p.namespace === 'tides'))
   await reopened.api('logout')
   assert.equal((await reopened.request('status')).status, 401)
   console.log('Clean process restart, signed audit and hidden OpenPGP identity passed')

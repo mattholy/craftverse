@@ -4,6 +4,7 @@ import { NModal, NInput, NButton, NIcon, NAlert, NForm, NFormItem } from 'naive-
 import { DocumentOutline } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import { github, local } from '../../../shared/cvpack/source'
+import { normalize, metadata } from '../../../shared/cvpack/manifest'
 import { usePanel } from './panel'
 const { origin } = defineProps<{ origin: 'local' | 'github' }>()
 const emit = defineEmits<{ close: [] }>()
@@ -36,6 +37,8 @@ async function install() {
       source !== undefined
         ? await github(source, AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]))
         : await local([file.value!])
+    if (!metadata(data)) throw new Error('packageInvalid')
+    normalize(data)
     if (!controller.signal.aborted && (await act('install', { files: data, github: source })))
       emit('close')
   } catch (e) {
