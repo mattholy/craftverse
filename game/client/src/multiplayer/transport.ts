@@ -3,7 +3,7 @@ import type { joinIdentity } from '../identity/vault'
 export interface Presence {
   game: import('./replica').Replica
   takeover: boolean
-  switching?: boolean
+  packages?: (required: import('./installedPacks').Requirement[]) => void
   waiting?: (state: 'idle' | 'switching' | 'sync') => void
   identity: Awaited<ReturnType<typeof joinIdentity>>
   update: (players: Record<string, string>, self: string, world: string, path?: string) => void
@@ -100,34 +100,39 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
       timer = setTimeout(close, 10000)
       presence.waiting?.('switching')
     }
-    // An explicitly selected profile remains a strict compatibility check.
-    // After a live switch the server can select a different data-only profile.
-    if (
-      (response === 'PACK' || response === 'MAPS') &&
-      (presence?.switching || !new URLSearchParams(location.search).has('profile'))
-    ) {
-      if (!presence) {
-        await writer.write(encode.encode('DONE'))
-        return 'negotiate' as const
-      }
-      presence.waiting?.('sync')
-      const { serverCatalog } = await import('./serverPackages')
-      await writer.write(encode.encode('SYNC'))
-      const selected = await serverCatalog(read, (data) => writer.write(data), signal)
-      if (!selected) return 'switch' as const
-      manifest = selected
-      await writer.write(manifest)
-      response = await readCode()
+    if (response !== 'PLAN') throw new Error('cv:serverVersion')
+    const initial = await readCode()
+    // The developer probe may explicitly check a profile. Real joins always
+    // select the server's packages, including after a change of world.
+    if (!presence && new URLSearchParams(location.search).has('profile')) {
+      if (initial === 'PACK') throw new Error('cv:serverPacks')
+      if (initial === 'MAPS') throw new Error('cv:serverMapping')
     }
+    presence?.waiting?.('sync')
+    const { serverCatalog } = await import('./serverPackages')
+    const selected = await serverCatalog(read, signal)
+    signal.throwIfAborted()
+    if (selected.missing) {
+      // Release the transport and its server slot before asking for consent.
+      await writer.write(encode.encode('DONE'))
+      return selected
+    }
+    manifest = selected.catalog
+    await writer.write(encode.encode('SYNC'))
+    await writer.write(manifest)
+    await writer.write(selected.receipt)
+    response = await readCode()
     if (!presence || response !== 'PASS') {
       await writer.write(encode.encode('DONE'))
       // The host may close immediately after DONE. Its verdict is already complete.
     }
+    if (response === 'NEXT') return 'recheck' as const
     if (response === 'VERS') throw new Error('cv:serverVersion')
     if (response === 'PACK') throw new Error('cv:serverPacks')
     if (response === 'MAPS') throw new Error('cv:serverMapping')
     if (response !== 'PASS') throw new Error('cv:transport')
     if (!presence) return
+    presence.packages?.(selected.required)
     await writer.write(encode.encode(presence.takeover ? 'TAKE' : 'JOIN'))
     await writer.write(presence.identity.hello)
     const accepted = await readCode()
@@ -174,6 +179,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
       if (!length) throw new Error('cv:joinDenied')
       if (length === 0xffff) throw new Error('cv:joinBanned')
       if (length === 0xfffe) return 'switch' as const
+      if (length === 0xfffd) return 'recheck' as const
       const players = JSON.parse(decode.decode(await read(length)))
       if (players?.chat) {
         presence.game.chat.receive(players.chat)

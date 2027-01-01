@@ -14,19 +14,19 @@
 
 ## 独立服安装包
 
-服主可在「模组与资源包」中从本地或 GitHub 安装包。安装只写入服务器包库，在创建、导入或编辑世界时选择要激活的内容。更改模组前先停止该世界，服务器会验证已有存档能否用新组合恢复。只安装来源可靠、允许向加入者提供的包。客户端在联机时可按需取得所选已安装玩法包的 JSON 数据，仅用于当前会话的注册表校验，不运行远端脚本。
+统一用 `.cvpack` 分发。文件名不决定类型，现阶段只读取已有的 `manifest.json` 草案，正式格式待定。当前容器采用 ZIP，清单位于根目录，支持存储和 Deflate 压缩。将 SDK 示例目录内的文件按原有相对路径打包，避免多套一层目录。例如在仓库根目录运行以下命令。
 
-- **附加玩法**使用 [bay](examples/bay/manifest.json) 的目录结构，根目录有 `manifest.json`，没有 `game.json`。安装后在「模组」中激活 `bay`。包声明对 `craftverse` 的依赖，不能与缺少该依赖的独立玩法组合。
-- **独立玩法**另提供 `game.json`，例如 [salt-coast](examples/salt-coast/game.json)。安装后在新世界的「模组」中激活 `coast`。只选该根包的世界不加载官方内容。
-- **方块配色**使用单个 `resource.json`，内容例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。使用当前世界已注册的方块 ID 和三个 0 到 255 的整数。只修改独立服联机视图中的方块颜色，不包含图片、脚本或 UI 主题。
+```sh
+(cd mod_sdk/examples/bay && zip -q -r ../../../bay.cvpack manifest.json data ui localization -i '*.json')
+```
 
-本地可选包目录或一个 JSON 文件。单文件用相对路径作为键、对应 JSON 原文字符串作为值，或直接存放上述配色对象。GitHub 入口支持公开仓库根目录、`tree` 子目录、`blob` 和 raw JSON 文件。仓库根没有清单或配色文件时，尝试最新正式 Release。也可直接填写 `/releases/latest`、`/releases/tag/<标签>` 或指定 JSON 附件的下载链接。Release 页面需有唯一的 JSON 附件，有多个时使用具体附件链接。指定版本不会自动换成其他版本。暂不解压 ZIP。浏览器跨域限制、离线或限流导致失败时，可下载同一附件从本地导入。
+- **模组** 可以在现有内容上扩展，也可提供完整的独立世界。[bay](examples/bay/manifest.json) 依赖官方基础模组。[salt-coast](examples/salt-coast/game.json) 通过 `game.json` 提供独立内容，创建世界时单独选择 `coast`。两者都使用 `mod`。服务器仅接受声明式数据，不执行脚本。
+- **材质包** 联机视图目前读取 `resource.json` 的方块配色，例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。清单类型为 `resource`，命名空间和版本须与配色一致。每个颜色分量为 0 到 255 的整数，所有目标方块必须已在世界注册。列表上方覆盖下方，默认材质固定在最底部。
+- **光影包** 当前引擎允许一个 `shader`，其 `effects.json` 可声明 `{"passes":[{"op":"bloom","input":"color","output":"glow"}]}`。仅运行宿主提供的辉光程序。强度保存在玩家本机，不写入包或服务器清单。
 
-玩法包使用格式 1 的 `mod` 清单，包 ID 最多 60 位，不得声明脚本。至少提供一份玩法数据，允许 `data/blocks/*.json`、`data/workshop.json` 和 `data/worldgen.json`。可附带 `localization/zh-CN.json`、`localization/en-US.json`、`ui/actions.json`、`ui/sounds.json`。只有独立根包能附带 `ui/creative.json`、`ui/panels.json`、`ui/theme.json`。界面文件参与内容摘要，安装不向作者授予界面或执行权限。
+服主与玩家可从本地或公开 GitHub 地址安装，见[独立服说明](../server/README.md#模组与资源包)。浏览器检查 ZIP 路径、重复项、大小、压缩方式和 CRC，服务端独立验证解包后的数据、依赖和引用。文件内容参与摘要，保留原始换行。安装不会自动启用，也不授予脚本或界面权限。更改模组前先停止该世界，服务器会验证已有存档能否用新组合恢复。
 
-面板安装接口接受 `{"files":{"manifest.json":"…","data/workshop.json":"…"}}`，值为各文件的原始 UTF-8 JSON 文本。服务端只识别约定的相对路径，自行计算内容摘要。同一个包通过不同入口安装时应保持原文件内容和换行一致。每包最多 2048 个文件，正文合计不超过 8 MiB。已安装包库最多容纳 64 个包，磁盘 JSON 总量不超过 64 MiB，同一 ID 只接受一份。安装时附加包须能与至少一个可用根配置组合。建档时还会校验所选配置的完整依赖、冲突和引用。错误时保留原有的包和存档。
-
-在仓库根目录运行 `cargo test --locked -p craftverse-server panel::packs`，验证独立包与附加包的网络目录和构建时目录一致、包库重开、非法路径、脚本、冲突和损坏包拒绝。
+在仓库根目录运行 `pnpm test:panel` 和 `pnpm test:multiplayer`，复验本地与模拟 GitHub 安装、缺包拒绝、切换世界、材质优先级、独立辉光设置和重连。
 
 ## 地表与外观
 

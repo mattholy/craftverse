@@ -1,135 +1,114 @@
-// Only JSON package data reaches the session-local network catalog. Never
-// install these bytes, mount package UI, or grant any code execution rights.
-import { isPackageId } from '../contentId'
+// A plan describes the current world, never a source of package files. Resolve
+// only the selected identities and leave unrelated installed packages dormant.
+import { contentName, isPackageId } from '../contentId'
 import type { Profile } from '../games'
+import { loadInstalled, validSource, type Requirement } from './installedPacks'
 
-type Data = Profile['packages'][number] & { game?: string; files: Record<string, string> }
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const limit = 16 * 1024 * 1024
 const invalid = () => new Error('cv:serverPacks')
-const fields = [
-  'manifest',
-  'game',
-  'files',
-  'creative',
-  'ui',
-  'actions',
-  'sounds',
-  'theme',
-  'zh',
-  'en',
-  'digest',
-]
+type Reader = (length: number) => Promise<Uint8Array>
+type Plan = Omit<Profile, 'packages'> & { packages: Requirement[] }
 
-export async function verifyPackage(pack: Data, digest: string) {
-  if (
-    !pack ||
-    pack.digest !== digest ||
-    !pack.files ||
-    Array.isArray(pack.files) ||
-    typeof pack.files !== 'object' ||
-    !Object.entries(pack).every(
-      ([key, value]) => fields.includes(key) && (key === 'files' || typeof value === 'string'),
-    )
+function validRequirement(req: Requirement): boolean {
+  if (!req || typeof req !== 'object') return false
+  const { kind, id, version, digest, github } = req
+  return (
+    Object.keys(req).every((k) => ['id', 'kind', 'version', 'digest', 'github'].includes(k)) &&
+    (kind === 'resource'
+      ? !!contentName(id, 'resource')
+      : (kind === 'mod' || kind === 'shader') && isPackageId(id)) &&
+    typeof version === 'string' &&
+    !!version.trim() &&
+    [...version].length <= 64 &&
+    !/\p{Cc}/u.test(version) &&
+    typeof digest === 'string' &&
+    /^[0-9a-f]{64}$/.test(digest) &&
+    (github === undefined || validSource(github))
   )
-    throw invalid()
-  const manifest = JSON.parse(pack.manifest)
-  if (manifest?.type !== 'mod' || manifest.format !== 1 || Object.hasOwn(manifest, 'script'))
-    throw invalid()
-  // Same field and path ordering as library.ts, independent of JSON map order.
-  const files = Object.fromEntries(
-    Object.keys(pack.files)
-      .sort()
-      .map((path) => {
-        if (
-          !/^data\/(?:blocks\/[a-z][a-z0-9_]*|workshop|worldgen)\.json$/.test(path) ||
-          typeof pack.files[path] !== 'string'
-        )
-          throw invalid()
-        return [path, pack.files[path]!]
-      }),
-  )
-  const { game, creative, ui, actions, sounds, theme, zh, en } = pack
-  const bytes = encoder.encode(
-    JSON.stringify({
-      manifest: pack.manifest,
-      game,
-      files,
-      creative,
-      ui,
-      actions,
-      sounds,
-      theme,
-      zh,
-      en,
-    }),
-  )
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  if (Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') !== digest) throw invalid()
-  return pack
 }
 
-type Reader = (length: number) => Promise<Uint8Array>
-export async function serverCatalog(
-  read: Reader,
-  request: (indices: Uint8Array<ArrayBuffer>) => Promise<void>,
-  signal: AbortSignal,
-) {
-  let remaining = limit
-  async function frame(max: number, plan = false) {
-    const size = new DataView((await read(4)).buffer).getUint32(0)
-    if (plan && !size) return undefined
-    if (!size || size > max) throw invalid()
-    if (!plan) remaining -= size
-    const bytes = new Uint8Array(size)
-    for (let i = 0; i < size; i += 16384) bytes.set(await read(Math.min(size - i, 16384)), i)
-    return JSON.parse(decoder.decode(bytes))
-  }
+async function readPlan(read: Reader): Promise<Plan> {
+  const size = new DataView((await read(4)).buffer).getUint32(0)
+  if (!size || size > 512 * 1024) throw invalid()
+  const bytes = new Uint8Array(size)
+  for (let i = 0; i < size; i += 16384) bytes.set(await read(Math.min(size - i, 16384)), i)
+  const { root, roots, packages }: Plan = JSON.parse(decoder.decode(bytes))
+  if (
+    !isPackageId(root) ||
+    !roots ||
+    typeof roots !== 'object' ||
+    Array.isArray(roots) ||
+    !Object.hasOwn(roots, root) ||
+    !Object.entries(roots).every(
+      ([id, version]) => isPackageId(id) && typeof version === 'string',
+    ) ||
+    !Array.isArray(packages) ||
+    !packages.length ||
+    packages.length > 225 ||
+    !packages.every(validRequirement) ||
+    new Set(packages.map((p) => p.kind + '/' + p.id)).size !== packages.length ||
+    new Set(packages.map((p) => p.digest)).size !== packages.length
+  )
+    throw invalid()
+  const mods = packages.filter((p) => p.kind === 'mod')
+  if (
+    mods.length > 128 ||
+    !Object.keys(roots).every((id) => mods.some((p) => p.id === id)) ||
+    packages.filter((p) => p.kind === 'resource').length > 96 ||
+    packages.filter((p) => p.kind === 'shader').length > 1
+  )
+    throw invalid()
+  return { root, roots, packages }
+}
+
+export async function serverCatalog(read: Reader, signal: AbortSignal) {
   try {
-    const plan = await frame(65536, true)
-    if (plan === undefined) return undefined
-    const { root, roots, digests, available } = plan
-    if (
-      !isPackageId(root) ||
-      !roots ||
-      !Object.hasOwn(roots, root) ||
-      !Object.entries(roots).every(
-        ([id, version]) => isPackageId(id) && typeof version === 'string',
-      ) ||
-      !Array.isArray(digests) ||
-      !digests.length ||
-      digests.length > 128 ||
-      !Array.isArray(available) ||
-      available.length !== digests.length ||
-      new Set(digests).size !== digests.length
-    )
-      throw invalid()
+    const plan = await readPlan(read)
     const { loaders } = await import('virtual:cv-games')
-    const missing: number[] = []
-    for (const [i, digest] of digests.entries()) {
-      if (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) throw invalid()
-      if (!Object.hasOwn(loaders, digest)) {
-        if (available[i] !== true) throw invalid()
-        missing.push(i)
+    const missing: Requirement[] = []
+    const packages: Profile['packages'] = []
+    let remaining = limit
+    for (const req of plan.packages) {
+      signal.throwIfAborted()
+      const bundled = req.kind === 'mod' && Object.hasOwn(loaders, req.digest)
+      const installed = bundled
+        ? { kind: 'mod' as const, pack: await loaders[req.digest]!() }
+        : await loadInstalled(req)
+      if (!installed) {
+        missing.push(req)
+        continue
+      }
+      if (installed.kind !== req.kind) throw invalid()
+      if (installed.kind === 'mod') {
+        const { pack } = installed
+        const manifest = JSON.parse(pack.manifest)
+        if (
+          pack.digest !== req.digest ||
+          manifest.id !== req.id ||
+          manifest.version !== req.version
+        )
+          throw invalid()
+        remaining -= encoder.encode(JSON.stringify(pack)).length
+        if (remaining < 0) throw invalid()
+        packages.push(pack)
       }
     }
-    await request(Uint8Array.of(missing.length, ...missing))
-    const packages = []
-    for (const digest of digests) {
-      signal.throwIfAborted()
-      const load = loaders[digest]
-      const pack = load ? await load() : await verifyPackage(await frame(remaining), digest)
-      if (load) remaining -= encoder.encode(JSON.stringify(pack)).length
-      if (remaining < 0 || pack.digest !== digest) throw invalid()
-      packages.push(pack)
-    }
-    const gpu = await import('../generated/gpu.js')
-    const catalog = gpu.Play.network_catalog(JSON.stringify({ root, roots, packages }))
-    if (catalog?.length !== 66) throw invalid()
-    return new Uint8Array(catalog)
-  } catch {
     signal.throwIfAborted()
+    if (missing.length) return { missing }
+    const gpu = await import('../generated/gpu.js')
+    const catalog = gpu.Play.network_catalog(
+      JSON.stringify({ root: plan.root, roots: plan.roots, packages }),
+    )
+    if (catalog?.length !== 66) throw invalid()
+    // Only acknowledge after every pin was verified. Priority is significant.
+    const pins = plan.packages.map((p) => p.digest).join('')
+    const receipt = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(pins)))
+    return { catalog: new Uint8Array(catalog), receipt, required: plan.packages }
+  } catch (error) {
+    signal.throwIfAborted()
+    if (error instanceof Error && error.message === 'cv:packStorage') throw error
     throw invalid()
   }
 }

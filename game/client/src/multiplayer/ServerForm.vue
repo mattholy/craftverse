@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { failure, msg, t, type Message } from '../i18n'
 import { joinIdentity } from '../identity/vault'
 import { rememberVisit, type Character } from '../identity/visits'
@@ -8,6 +8,9 @@ import ChatPanel from './ChatPanel.vue'
 import GuestView from './GuestView.vue'
 import { joinRoom } from './rtc'
 import { connect, destination } from './transport'
+import type { Requirement } from './installedPacks'
+import { activateBloom } from './serverVisuals'
+import RequiredPacks from './RequiredPacks.vue'
 
 const props = defineProps<{ room: boolean; character: Character }>()
 const emit = defineEmits<{ busy: [value: boolean]; joined: []; waiting: [value: boolean] }>()
@@ -22,6 +25,26 @@ const path = ref('')
 const gift = ref(0)
 const current = ref('')
 const waiting = ref(false)
+const active = shallowRef<Requirement[]>([])
+const resources = computed(() => active.value.filter((p) => p.kind === 'resource'))
+const bloom = shallowRef<ReturnType<typeof activateBloom>>()
+const review = shallowRef<{ missing: Requirement[]; retry: () => void }>()
+async function reviewPacks(missing: Requirement[], signal: AbortSignal) {
+  signal.throwIfAborted()
+  wait('sync')
+  status.value = msg('online.missing', { count: missing.length })
+  await new Promise<void>((resolve) => {
+    const retry = () => {
+      signal.removeEventListener('abort', retry)
+      review.value = undefined
+      resolve()
+    }
+    review.value = { missing, retry }
+    signal.addEventListener('abort', retry, { once: true })
+  })
+  signal.throwIfAborted()
+  wait('sync')
+}
 function wait(state?: 'idle' | 'switching' | 'sync') {
   waiting.value = !!state
   emit('waiting', !!state)
@@ -43,15 +66,16 @@ async function check(join: boolean) {
     const target = address.value.trim()
     const url = props.room ? 'room' : destination(target).url
     if (!join) {
-      const result = await connect(target, controller.signal)
-      status.value = msg(
-        result === 'idle'
-          ? 'online.standby'
-          : result === 'negotiate'
-            ? 'online.negotiate'
-            : 'online.ok',
-      )
-      return
+      for (;;) {
+        const result = await connect(target, controller.signal)
+        if (typeof result === 'object') {
+          await reviewPacks(result.missing, controller.signal)
+          continue
+        }
+        if (result === 'recheck') continue
+        status.value = msg(result === 'idle' ? 'online.standby' : 'online.ok')
+        return
+      }
     }
     const unlock = joinIdentity(props.character.publicKey, password.value)
     password.value = ''
@@ -64,7 +88,11 @@ async function check(join: boolean) {
       const result = await (props.room ? joinRoom : connect)(target, controller.signal, {
         game: (game.value = new Replica()),
         identity,
-        switching,
+        packages(required) {
+          active.value = required
+          const shader = required.find((p) => p.kind === 'shader')
+          bloom.value = shader ? activateBloom(game.value, shader.id) : undefined
+        },
         waiting: wait,
         takeover: !switching && takeover.value,
         update(list, self, world, route) {
@@ -79,9 +107,13 @@ async function check(join: boolean) {
           status.value = msg('online.connected', { count: Object.keys(list).length })
         },
       })
-      if (result !== 'switch') break
+      if (typeof result === 'object') {
+        await reviewPacks(result.missing, controller.signal)
+        continue
+      }
+      if (result !== 'switch' && result !== 'recheck') break
       switching = true
-      wait('switching')
+      wait(result === 'switch' ? 'switching' : 'sync')
       // Leave a visible transition and time for the previous transport to release its permit.
       await new Promise((resolve) => setTimeout(resolve, 750))
     }
@@ -94,6 +126,8 @@ async function check(join: boolean) {
   } finally {
     wait()
     emit('busy', false)
+    active.value = []
+    bloom.value = undefined
     pending.value = undefined
     players.value = undefined
   }
@@ -141,8 +175,38 @@ onUnmounted(() => pending.value?.abort())
     <p role="status" :class="{ waiting }">
       {{ t(status ?? msg(room ? 'online.roomPending' : 'online.hint')) }}
     </p>
+    <RequiredPacks
+      v-if="review"
+      :missing="review.missing"
+      @remaining="status = msg('online.missing', { count: $event })"
+      @retry="review.retry()"
+      @cancel="pending?.abort()"
+    />
     <template v-if="players">
       <GuestView :game="game" /><ChatPanel :chat="game.chat" />
+      <details class="active-packs" v-if="active.length">
+        <summary>{{ t('online.activePacks') }}</summary>
+        <p v-for="pack in active.filter((p) => p.kind !== 'resource')" :key="pack.digest">
+          {{ t(`online.${pack.kind}`) }} · {{ pack.id }} · {{ pack.version }}
+        </p>
+        <label v-if="bloom">
+          {{ t('online.bloom', { value: bloom.strength.value }) }}
+          <input
+            type="range"
+            min="0"
+            max="100"
+            :value="bloom.strength.value"
+            @input="bloom.set(($event.target as HTMLInputElement).valueAsNumber)"
+          />
+        </label>
+        <strong>{{ t('online.layerOrder') }}</strong>
+        <div class="layers">
+          <span v-for="pack in resources" :key="pack.digest"
+            >{{ pack.id }} · {{ pack.version }}</span
+          >
+          <span>{{ t('online.baseResource') }}</span>
+        </div>
+      </details>
       <output v-if="path">{{ path }}</output>
       <label v-if="game.pose.value?.build && game.bag.value.some(Boolean)">
         {{ t('online.gift') }}
@@ -181,9 +245,33 @@ onUnmounted(() => pending.value?.abort())
   text-align: center;
   margin-top: 16px;
 }
+.active-packs {
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.active-packs summary {
+  cursor: pointer;
+  color: #c6edf9;
+}
+.active-packs label {
+  margin-block: 8px;
+}
+.layers {
+  display: grid;
+  gap: 0;
+  justify-content: stretch;
+}
+.layers span {
+  border-bottom: 1px solid #ffffff42;
+  padding: 4px 8px;
+}
+.layers span:last-child {
+  color: #bbcad6;
+}
 .waiting {
   color: #ffffa0;
-  margin: 2em auto;
+  margin: 12px auto;
   max-width: 32em;
   line-height: 1.6;
 }

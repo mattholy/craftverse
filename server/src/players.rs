@@ -16,6 +16,7 @@ use wtransport::{Connection, RecvStream, SendStream};
 
 type Roster = BTreeMap<u64, String>;
 const SWITCH: u16 = 0xfffe;
+const RECHECK: u16 = 0xfffd;
 
 struct Active {
     session: Session,
@@ -39,6 +40,7 @@ pub struct Players {
     state: Mutex<State>,
     chat: tokio::sync::broadcast::Sender<String>,
     roster: watch::Sender<Roster>,
+    packages: watch::Sender<()>,
     console: Arc<Console>,
     start: Instant,
 }
@@ -74,9 +76,17 @@ impl Players {
             }),
             chat: tokio::sync::broadcast::channel(32).0,
             roster: watch::channel(Roster::new()).0,
+            packages: watch::channel(()).0,
             console,
             start: Instant::now(),
         }))
+    }
+
+    pub fn watch_packages(&self) -> watch::Receiver<()> {
+        self.packages.subscribe()
+    }
+    pub fn refresh_packages(&self) {
+        self.packages.send_replace(());
     }
 
     fn save(&self, p: &mut Play) -> Option<()> {
@@ -314,6 +324,7 @@ impl Players {
         mut rx: RecvStream,
         offered: [u8; 66],
         takeover: bool,
+        changed: watch::Receiver<()>,
     ) -> Option<Participant> {
         let mut key = [0; 32];
         rx.read_exact(&mut key).await.ok()?;
@@ -342,7 +353,7 @@ impl Players {
         getrandom::fill(&mut nonce).ok()?;
         let pending = {
             let mut state = self.state.lock().ok()?;
-            if state.stopped {
+            if state.stopped || changed.has_changed().ok()? {
                 None
             } else {
                 Some(state.authority.begin(hello, nonce, self.now()).ok()?)
@@ -376,7 +387,12 @@ impl Players {
             "player/{}",
             key.iter().map(|v| format!("{v:02x}")).collect::<String>()
         );
-        let session = match self.admit(&key, &name, &connection, pending, proof, takeover) {
+        let result = if changed.has_changed().ok()? {
+            Err(RECHECK)
+        } else {
+            self.admit(&key, &name, &connection, pending, proof, takeover)
+        };
+        let session = match result {
             Ok(session) => session,
             Err(code) => {
                 tx.write_all(&code.to_be_bytes()).await.ok()?;
@@ -389,6 +405,7 @@ impl Players {
         Some(Participant {
             key,
             players: self,
+            changed,
             session,
             connection,
             tx,
@@ -400,6 +417,7 @@ impl Players {
 pub struct Participant {
     key: String,
     players: Arc<Players>,
+    changed: watch::Receiver<()>,
     session: Session,
     connection: Connection,
     tx: SendStream,
@@ -427,9 +445,10 @@ impl Participant {
         // WebTransport QUIC close codes aren't delivered reliably as browser
         // close reasons. Send a reserved length on the ordered control stream.
         let stopped = self.players.state.lock().ok()?.stopped;
-        if stopped {
+        if stopped || self.changed.has_changed().ok()? {
+            let code = if stopped { SWITCH } else { RECHECK };
             let _ = timeout(Duration::from_secs(2), async {
-                self.tx.write_all(&SWITCH.to_be_bytes()).await.ok()?;
+                self.tx.write_all(&code.to_be_bytes()).await.ok()?;
                 self.tx.finish().await.ok()?;
                 self.connection.closed().await;
                 Some(())
@@ -455,6 +474,9 @@ impl Participant {
         let mut updated = true;
         let mut received = 0;
         loop {
+            if self.changed.has_changed().ok()? {
+                return None;
+            }
             if updated {
                 updated = false;
                 // Session numbers stay decimal strings at the JS boundary.
@@ -492,7 +514,11 @@ impl Participant {
                 packet=self.connection.receive_datagram(), if received<8=>{
                   received+=1;
                   let packet=packet.ok()?;
-                  if let Ok(text)=std::str::from_utf8(&packet){self.players.play.lock().ok()?.drive(&self.key,&id,text);}
+                  if let Ok(text)=std::str::from_utf8(&packet){
+                    let mut play=self.players.play.lock().ok()?;
+                    if self.changed.has_changed().ok()? {return None;}
+                    play.drive(&self.key,&id,text);
+                  }
                 }
                 message=chat.recv()=>{
                    let line=message.ok()?;
@@ -511,6 +537,7 @@ impl Participant {
                  if !(1..=1024).contains(&size){return None}
                  let mut data=vec![0;size];
                  timeout(Duration::from_secs(2),self.rx.read_exact(&mut data)).await.ok()?.ok()?;
+                 if self.changed.has_changed().ok()? {return None;}
                  let text=std::str::from_utf8(&data).ok()?;
                  if let Ok(value)=serde_json::from_str::<serde_json::Value>(text)
                   && let Some(say)=value["say"].as_str(){
@@ -523,7 +550,7 @@ impl Participant {
                  }
                  let (receipt,last)={
                     let mut play=self.players.play.lock().ok()?;
-                    if play.active_session(&self.key).as_deref()!=Some(id.as_str()) {return None;}
+                    if self.changed.has_changed().ok()? || play.active_session(&self.key).as_deref()!=Some(id.as_str()) {return None;}
                     let result=play.order(&self.key,&id,text);
                     self.players.save(&mut play)?;
                     (result,play.last_order(&self.key,&id)?)

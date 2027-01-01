@@ -6,7 +6,7 @@ use super::{
     write,
 };
 use craftverse_engine::{
-    packs::{Kind, Manifest},
+    packs::{Kind, Manifest, Package as Candidate, resolve, validate_effect},
     registry::Source,
 };
 use craftverse_session::Play;
@@ -23,7 +23,94 @@ const INVALID: &str = "packageInvalid";
 const CONFLICT: &str = "packageConflict";
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 const MAX_LIBRARY: usize = 64 * 1024 * 1024;
+pub(crate) const MAX_PLAN_BYTES: usize = 512 * 1024;
 type Files = BTreeMap<String, String>;
+
+// Local installs keep the original on-disk map format. The source of a GitHub
+// install is covered by the storage checksum, but never by the content lock.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Installation {
+    Github { github: String, files: Files },
+    Local(Files),
+}
+
+// Only expose routes understood by the client's public GitHub importer. Parse
+// the literal path to reject credentials, escaped separators and dot segments
+// before a browser can normalize them away.
+fn github_source(url: &str, extension: &str) -> bool {
+    if url.len() > 2048 {
+        return false;
+    }
+    let (raw, path) = if let Some(path) = url.strip_prefix("https://github.com/") {
+        (false, path)
+    } else if let Some(path) = url.strip_prefix("https://raw.githubusercontent.com/") {
+        (true, path)
+    } else {
+        return false;
+    };
+    let parts = path
+        .strip_suffix('/')
+        .unwrap_or(path)
+        .split('/')
+        .collect::<Vec<_>>();
+    if parts.iter().any(|part| {
+        matches!(*part, "" | "." | "..")
+            || !part
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+    }) {
+        return false;
+    }
+    let [_, _, route @ ..] = parts.as_slice() else {
+        return false;
+    };
+    let file = |parts: &[&str]| parts.last().is_some_and(|name| name.ends_with(extension));
+    if raw {
+        return route.len() >= 2 && file(route);
+    }
+    match route {
+        [] | ["tree", _, ..] | ["releases"] | ["releases", "latest"] | ["releases", "tag", _] => {
+            true
+        }
+        ["blob", _, rest @ ..] => file(rest),
+        ["releases", "download", _, name] | ["releases", "latest", "download", name] => {
+            name.ends_with(extension)
+        }
+        _ => false,
+    }
+}
+
+struct Shader {
+    manifest: String,
+    version: String,
+    digest: String,
+}
+
+impl Shader {
+    fn parse(mut files: Files, version: String) -> Result<Self> {
+        #[derive(Serialize)]
+        struct Contents<'a> {
+            manifest: &'a str,
+            effects: &'a str,
+        }
+        let manifest = files.remove("manifest.json").ok_or(INVALID)?;
+        let effects = files.remove("effects.json").ok_or(INVALID)?;
+        if !files.is_empty() {
+            return Err(INVALID);
+        }
+        validate_effect(&effects).map_err(|_| INVALID)?;
+        let digest = content_digest(&Contents {
+            manifest: &manifest,
+            effects: &effects,
+        })?;
+        Ok(Self {
+            manifest,
+            version,
+            digest,
+        })
+    }
+}
 
 // Field order, absent fields and sorted data files must match game/client/library.ts.
 // Hash the original JSON file strings, not parsed and re-formatted definitions.
@@ -116,10 +203,7 @@ impl Package {
             files,
             digest: String::new(),
         };
-        let manifest = package.info()?;
-        if !matches!(manifest.kind, Kind::Mod { script: None })
-            || manifest.id.len() > 60
-            || package.files.is_empty()
+        if package.files.is_empty()
             || (package.game.is_none()
                 && (package.ui.is_some() || package.creative.is_some() || package.theme.is_some()))
             || package.files.keys().any(|path| {
@@ -137,7 +221,7 @@ impl Package {
         {
             return Err(INVALID);
         }
-        package.digest = digest(&serde_json::to_vec(&package).map_err(|_| INVALID)?);
+        package.digest = content_digest(&package)?;
         Ok(package)
     }
 }
@@ -146,12 +230,18 @@ fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+fn content_digest(content: &impl Serialize) -> Result<String> {
+    Ok(digest(&serde_json::to_vec(content).map_err(|_| INVALID)?))
+}
+
 #[derive(Default)]
 pub(super) struct Packs {
     // Only summaries of launcher profiles are retained for event snapshots.
     profiles: BTreeMap<String, Vec<Value>>,
     installed: BTreeMap<String, Package>,
     colors: BTreeMap<String, Resource>,
+    shaders: BTreeMap<String, Shader>,
+    github: BTreeMap<String, String>,
     size: usize,
 }
 
@@ -187,31 +277,60 @@ impl Packs {
             if path.file_stem()?.to_str()? != digest(&bytes) {
                 return None;
             }
-            packs.register(library, &bytes, None).ok()?;
+            let install = serde_json::from_slice(&bytes).ok()?;
+            packs.register(library, install, &bytes, None).ok()?;
         }
         Some(packs)
     }
 
     pub(super) fn install(&mut self, root: &Path, library: &Library, args: &Value) -> Result<()> {
-        let bytes = serde_json::to_vec(&args["files"]).map_err(|_| INVALID)?;
+        let files = Files::deserialize(&args["files"]).map_err(|_| INVALID)?;
+        let install = if let Some(source) = args.get("github") {
+            Installation::Github {
+                github: source.as_str().ok_or("github")?.into(),
+                files,
+            }
+        } else {
+            Installation::Local(files)
+        };
+        let bytes = serde_json::to_vec(&install).map_err(|_| INVALID)?;
         let path = root.join("packs").join(format!("{}.json", digest(&bytes)));
-        self.register(library, &bytes, Some(&path))
+        self.register(library, install, &bytes, Some(&path))
     }
 
-    fn register(&mut self, library: &Library, bytes: &[u8], target: Option<&Path>) -> Result<()> {
+    fn register(
+        &mut self,
+        library: &Library,
+        install: Installation,
+        bytes: &[u8],
+        target: Option<&Path>,
+    ) -> Result<()> {
         let persist = || {
             if let Some(path) = target {
                 write(path, bytes).map_err(|_| "storage")?;
             }
             Ok(())
         };
-        if self.installed.len() + self.colors.len() >= 64
+        if self.installed.len() + self.colors.len() + self.shaders.len() >= 64
             || self.size + bytes.len() > MAX_LIBRARY
             || bytes.len() > 2 * MAX_BYTES
         {
             return Err("packageLimit");
         }
-        let files: Files = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
+        let (files, source) = match install {
+            Installation::Local(files) => (files, None),
+            Installation::Github { github, files } if github_source(&github, ".cvpack") => {
+                (files, Some(github))
+            }
+            // An obsolete direct JSON link cannot install a .cvpack on the
+            // client. Preserve its contents as a local install on reopen.
+            Installation::Github { github, files }
+                if target.is_none() && github_source(&github, ".json") =>
+            {
+                (files, None)
+            }
+            Installation::Github { .. } => return Err("github"),
+        };
         if files.len() > 2048 || files.values().map(String::len).sum::<usize>() > MAX_BYTES {
             return Err("packageSize");
         }
@@ -220,52 +339,111 @@ impl Packs {
         }) {
             return Err(INVALID);
         }
-        if let Some(raw) = files.get("resource.json") {
-            let resource: Resource = serde_json::from_str(raw).map_err(|_| INVALID)?;
-            if files.len() != 1 || !resource.valid() {
-                return Err(INVALID);
-            }
-            if self.resources(library).any(|r| r.id == resource.id) {
-                return Err(CONFLICT);
-            }
-            persist()?;
-            self.colors.insert(resource.id.as_str().into(), resource);
-        } else {
-            let pack = Package::parse(files)?;
-            let id = pack.info()?.id;
-            let profile = format!("mod-{id}");
-            if self.installed.contains_key(&id)
-                || library.profiles.contains_key(&profile)
-                || self
-                    .profiles
-                    .values()
-                    .flatten()
-                    .any(|pin| pin["id"] == id && pin["digest"] != pack.digest)
-            {
-                return Err(CONFLICT);
-            }
-            let root = pack.game.is_some();
-            let pin = pack.pin()?;
-            self.installed.insert(id.clone(), pack);
-            // An add-on must be usable with at least one root. The complete
-            // chosen combination is validated again at world creation.
-            if target.is_some() {
-                let valid = if root {
-                    self.selection(library, &profile, &[]).is_ok()
-                } else {
-                    self.profiles.keys().any(|base| {
-                        self.selection(library, base, std::slice::from_ref(&id))
-                            .is_ok()
-                    })
-                };
-                if let Err(error) = valid.then_some(()).ok_or(INVALID).and_then(|()| persist()) {
-                    self.installed.remove(&id);
-                    return Err(error);
+        // The browser extracts the archive. Only its manifest selects the
+        // loader, irrespective of filename or the set of other JSON entries.
+        let manifest = match files.get("manifest.json") {
+            Some(json) => {
+                let info = Manifest::parse(Source {
+                    path: "manifest.json",
+                    json,
+                })
+                .map_err(|_| INVALID)?;
+                if info.id.len() > 60 {
+                    return Err(INVALID);
                 }
+                Some(info)
             }
-            if root {
-                self.profiles.insert(profile, vec![pin]);
+            // Legacy local palettes predate manifests. Do not grant this
+            // exception to a new install, even if sent directly over the API.
+            None if target.is_none() && files.contains_key("resource.json") => None,
+            None => return Err(INVALID),
+        };
+        let lock = match manifest {
+            Some(Manifest {
+                kind: Kind::Resource {},
+                ..
+            })
+            | None => {
+                let raw = files.get("resource.json").ok_or(INVALID)?;
+                let resource: Resource = serde_json::from_str(raw).map_err(|_| INVALID)?;
+                if files.len() != 1 + usize::from(manifest.is_some())
+                    || !resource.valid()
+                    || manifest.is_some_and(|m| {
+                        m.id != resource.id.package() || m.version != resource.version
+                    })
+                {
+                    return Err(INVALID);
+                }
+                if self.resources(library).any(|r| r.id == resource.id) {
+                    return Err(CONFLICT);
+                }
+                let lock = content_digest(&resource)?;
+                persist()?;
+                self.colors.insert(resource.id.as_str().into(), resource);
+                lock
             }
+            Some(Manifest {
+                kind: Kind::Shader { .. },
+                id,
+                version,
+                ..
+            }) => {
+                let shader = Shader::parse(files, version)?;
+                if self.shaders.contains_key(&id) {
+                    return Err(CONFLICT);
+                }
+                let lock = shader.digest.clone();
+                persist()?;
+                self.shaders.insert(id, shader);
+                lock
+            }
+            Some(Manifest {
+                kind: Kind::Mod { script: None },
+                id,
+                ..
+            }) => {
+                let pack = Package::parse(files)?;
+                let profile = format!("mod-{id}");
+                if self.installed.contains_key(&id)
+                    || library.profiles.contains_key(&profile)
+                    || self
+                        .profiles
+                        .values()
+                        .flatten()
+                        .any(|pin| pin["id"] == id && pin["digest"] != pack.digest)
+                {
+                    return Err(CONFLICT);
+                }
+                let root = pack.game.is_some();
+                let pin = pack.pin()?;
+                let lock = pack.digest.clone();
+                self.installed.insert(id.clone(), pack);
+                // An add-on must be usable with at least one root. The complete
+                // chosen combination is validated again at world creation.
+                if target.is_some() {
+                    let valid = if root {
+                        self.selection(library, &profile, &[]).is_ok()
+                    } else {
+                        self.profiles.keys().any(|base| {
+                            self.selection(library, base, std::slice::from_ref(&id))
+                                .is_ok()
+                        })
+                    };
+                    if let Err(error) = valid.then_some(()).ok_or(INVALID).and_then(|()| persist())
+                    {
+                        self.installed.remove(&id);
+                        return Err(error);
+                    }
+                }
+                if root {
+                    self.profiles.insert(profile, vec![pin]);
+                }
+                lock
+            }
+            _ => return Err(INVALID),
+        };
+        if let Some(github) = source {
+            self.github.insert(lock, github);
         }
         self.size += bytes.len();
         Ok(())
@@ -313,8 +491,86 @@ impl Packs {
         Ok(bytes)
     }
 
-    pub(super) fn public_packages(&self) -> Vec<String> {
-        self.installed.values().map(|p| p.digest.clone()).collect()
+    pub(super) fn requirements(
+        &self,
+        library: &Library,
+        selection: &str,
+        resources: &[String],
+        shaders: &[String],
+    ) -> Result<Value> {
+        let selection: Selection = serde_json::from_str(selection).map_err(|_| INVALID)?;
+        if selection.packages.len() > 128 || resources.len() > 96 || shaders.len() > 1 {
+            return Err("packageLimit");
+        }
+        let mut packages = Vec::new();
+        for pack in &selection.packages {
+            let mut pin = pack.pin()?;
+            pin["kind"] = json!("mod");
+            packages.push(pin);
+        }
+        // The server paints low priority layers first. The client checks for
+        // the first matching override, so advertise the highest priority first.
+        for id in resources.iter().rev() {
+            let resource = self
+                .resources(library)
+                .find(|r| r.id.as_str() == id)
+                .ok_or("missing")?;
+            packages.push(json!({
+                "kind":"resource","id":id,"version":resource.version,
+                "digest":content_digest(resource)?
+            }));
+        }
+        if let Some(id) = shaders.first() {
+            let shader = self.shaders.get(id).ok_or("missing")?;
+            if packages.iter().any(|p| p["id"] == *id) {
+                return Err(CONFLICT);
+            }
+            // Resolve against exactly this world's manifests. The shader is
+            // visual only and must not enter the gameplay roots or save lock.
+            let mut roots = selection.roots.clone();
+            roots.insert(id.clone(), "*".into());
+            let mut candidates = selection
+                .packages
+                .iter()
+                .map(|pack| Candidate {
+                    source: "manifest.json",
+                    digest: &pack.digest,
+                    manifest: &pack.manifest,
+                    files: &[],
+                })
+                .collect::<Vec<_>>();
+            candidates.push(Candidate {
+                source: "manifest.json",
+                digest: &shader.digest,
+                manifest: &shader.manifest,
+                files: &[],
+            });
+            resolve(&candidates, &roots).map_err(|_| CONFLICT)?;
+            packages.push(
+                json!({"kind":"shader","id":id,"version":shader.version,"digest":shader.digest}),
+            );
+        }
+        for pin in &mut packages {
+            if let Some(github) = self.github.get(pin["digest"].as_str().ok_or(INVALID)?) {
+                pin["github"] = json!(github);
+            }
+        }
+        let plan = json!({"root":selection.root, "roots":selection.roots, "packages":packages});
+        // Reject oversized plans here, before publishing a world no client
+        // can join. The transport checks the same bound before writing.
+        if serde_json::to_vec(&plan).map_err(|_| INVALID)?.len() > MAX_PLAN_BYTES {
+            return Err("packageSize");
+        }
+        Ok(plan)
+    }
+
+    pub(super) fn shaders(&self) -> Value {
+        Value::Array(
+            self.shaders
+                .iter()
+                .map(|(id, shader)| json!({"id":id,"version":shader.version}))
+                .collect(),
+        )
     }
 
     pub(super) fn profiles(&self, _library: &Library, active: Option<&str>) -> Value {
@@ -372,12 +628,43 @@ mod tests {
     }
 
     #[test]
+    fn only_legacy_resources_may_omit_the_manifest() {
+        let root = std::env::temp_dir().join(format!("cv-legacy-{}", getrandom::u64().unwrap()));
+        let library: Library = serde_json::from_value(json!({"profiles":{}})).unwrap();
+        let mut packs = Packs::open(&root, &library).unwrap();
+        let resource = json!({"version":"1.0.0","id":"sky:resource:dawn","colors":{"coast:block:crust":[20,70,128]}});
+        let files = json!({"resource.json":resource.to_string()});
+        let mut upload = json!({"files":files});
+        assert_eq!(packs.install(&root, &library, &upload), Err(INVALID));
+        for (kind, id, version) in [
+            ("mod", "sky", "1.0.0"),
+            ("resource", "other", "1.0.0"),
+            ("resource", "sky", "2.0.0"),
+        ] {
+            let manifest = json!({"format":1,"type":kind,"id":id,"name":"Dawn","version":version});
+            upload["files"]["manifest.json"] = json!(manifest.to_string());
+            assert_eq!(packs.install(&root, &library, &upload), Err(INVALID));
+        }
+        assert_eq!(fs::read_dir(root.join("packs")).unwrap().count(), 0);
+        let bytes = serde_json::to_vec(&files).unwrap();
+        fs::write(
+            root.join("packs").join(format!("{}.json", digest(&bytes))),
+            bytes,
+        )
+        .unwrap();
+        let packs = Packs::open(&root, &library).unwrap();
+        assert_eq!(json!(packs.colors["sky:resource:dawn"]), resource);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn installed_root_and_addon_match_launcher_and_survive_reopen() {
         let root = std::env::temp_dir().join(format!("cv-packs-{}", getrandom::u64().unwrap()));
-        let library = Library::read(&profile("default")[..]).unwrap();
+        let mut library = Library::read(&profile("default")[..]).unwrap();
         let mut packs = Packs::open(&root, &library).unwrap();
         let (coast, standalone) = input("coast");
-        let (bay, addon) = input("bay");
+        let (bay, mut addon) = input("bay");
+        addon["github"] = json!("https://github.com/ports/bay/tree/v1");
         for path in [
             "../manifest.json",
             "data/blocks/../../game.json",
@@ -397,30 +684,100 @@ mod tests {
             packs.install(&root.join("absent"), &library, &addon),
             Err("storage")
         );
-        assert!(packs.public_packages().is_empty());
+        assert!(packs.installed.is_empty() && packs.github.is_empty());
         assert_eq!(fs::read_dir(root.join("packs")).unwrap().count(), 0);
         packs.install(&root, &library, &addon).unwrap();
         packs.install(&root, &library, &standalone).unwrap();
         assert_eq!(packs.install(&root, &library, &addon), Err(CONFLICT));
-        let colors = json!({"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}});
+        let colors = r#"{"version":"1.0.0","id":"isle:resource:dawn","colors":{"coast:block:ice":[70,32,64],"coast:block:crust":[20,70,128]}}"#;
+        let source = "https://raw.githubusercontent.com/ports/colors/main/dawn.cvpack";
+        let description =
+            json!({"format":1,"id":"isle","name":"Dawn","version":"1.0.0","type":"resource"});
         packs
             .install(
                 &root,
                 &library,
-                &json!({"files":{"resource.json":colors.to_string()}}),
+                &json!({"github":source,"files":{"manifest.json":description.to_string(),"resource.json":colors}}),
             )
             .unwrap();
+        let shader = json!({
+            "github":"https://github.com/ports/dawn/releases/download/v1/dawn.cvpack",
+            "files":{
+                "manifest.json":r#"{"format":1,"id":"dawn","name":"Dawn","version":"1.0.0","type":"shader","graph":"effects.json"}"#,
+                "effects.json":r#"{"passes":[{"op":"bloom","input":"color","output":"glow"}]}"#
+            }
+        });
+        let mut bad = shader.clone();
+        bad["files"]["scripts/main.wasm"] = json!("{}");
+        assert_eq!(packs.install(&root, &library, &bad), Err(INVALID));
+        for graph in [
+            r#"{"passes":[]}"#,
+            r#"{"passes":[{"op":"script","input":"color","output":"glow"}]}"#,
+        ] {
+            let mut bad = shader.clone();
+            bad["files"]["effects.json"] = json!(graph);
+            assert_eq!(packs.install(&root, &library, &bad), Err(INVALID));
+        }
+        for url in [
+            "https://github.com/ports/dawn?token=exposed",
+            "https://github.com/ports/dawn#track",
+            "https://github.com/ports/dawn/tree/main/%2e%2e",
+            "https://github.com/ports/dawn/tree/main/..",
+            "https://github.com:8443/ports/dawn",
+            "https://github.com/ports//dawn",
+            "https://github.com.evil.invalid/ports/dawn",
+            "https://github.com@evil.invalid/ports/dawn",
+            "https://user:password@github.com/ports/dawn",
+            "http://github.com/ports/dawn",
+            "https://raw.githubusercontent.com/ports/dawn",
+            "https://raw.githubusercontent.com/ports/dawn/main/dawn.json",
+            "https://github.com/ports/dawn/blob/main/dawn.json",
+            "https://github.com/ports/dawn/releases/download/v1/dawn.json",
+        ] {
+            let mut bad = shader.clone();
+            bad["github"] = json!(url);
+            assert_eq!(packs.install(&root, &library, &bad), Err("github"));
+        }
+        packs.install(&root, &library, &shader).unwrap();
+        assert_eq!(packs.install(&root, &library, &shader), Err(CONFLICT));
         drop(packs);
         let packs = Packs::open(&root, &library).unwrap();
         assert_eq!(packs.resources(&library).count(), 1);
-        assert_eq!(packs.public_packages().len(), 2);
+        assert_eq!(packs.shaders(), json!([{"id":"dawn","version":"1.0.0"}]));
         for (name, mods, expected) in [
             ("mod-coast", vec![], coast),
             ("default", vec!["bay".into()], bay),
         ] {
             let raw = packs.selection(&library, name, &mods).unwrap();
             let package = expected.packages.last().unwrap();
-            assert!(packs.public_packages().contains(&package.digest));
+            let plan = packs
+                .requirements(
+                    &library,
+                    &raw,
+                    &["isle:resource:dawn".into()],
+                    &["dawn".into()],
+                )
+                .unwrap();
+            assert_eq!(plan["root"], expected.root);
+            assert_eq!(plan["roots"], json!(expected.roots));
+            let pins = plan["packages"].as_array().unwrap();
+            let count = expected.packages.len();
+            assert_eq!(pins.len(), count + 2);
+            assert_eq!(pins[count - 1]["digest"], package.digest);
+            assert_eq!(pins[0]["kind"], "mod");
+            assert!(pins[0].get("github").is_none());
+            if !mods.is_empty() {
+                assert_eq!(pins[count - 1]["github"], addon["github"]);
+            }
+            // SHA-256 of the corresponding JSON.stringify() records in Node.
+            assert_eq!(
+                pins[count],
+                json!({"kind":"resource","id":"isle:resource:dawn","version":"1.0.0","github":source,"digest":"6a93b51e369486898e2c000cde0408bcb39dd8a541d33a95135960d87586dd7c"})
+            );
+            assert_eq!(
+                pins[count + 1],
+                json!({"kind":"shader","id":"dawn","version":"1.0.0","github":shader["github"],"digest":"d3a2f24bd256b2b49916ca666c119ba38a27cd530857fb8ddd41aac36c3d5763"})
+            );
             let (_, actual) = Play::open_host(42, true, &raw).unwrap();
             let expected =
                 Play::network_catalog(&serde_json::to_string(&expected).unwrap()).unwrap();
@@ -430,6 +787,14 @@ mod tests {
             packs
                 .selection(&library, "mod-coast", &["bay".into()])
                 .is_err()
+        );
+        let oversized = format!("sky:resource:{}", "x".repeat(MAX_PLAN_BYTES));
+        let mut large = packs.colors["isle:resource:dawn"].clone();
+        large.id = oversized.clone().try_into().unwrap();
+        library.resources.push(large);
+        assert_eq!(
+            packs.requirements(&library, &library.profiles["default"], &[oversized], &[]),
+            Err("packageSize")
         );
         let file = fs::read_dir(root.join("packs"))
             .unwrap()

@@ -12,6 +12,7 @@ import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { panelClient } from './panel-test-client.mjs'
+import { cvpack } from './cvpack-fixture.mjs'
 import { panelMembers } from './panel-members.mjs'
 import { library } from '../game/client/library.ts'
 import {
@@ -261,6 +262,8 @@ try {
   const online = monitor.locator('.metrics .stat b').first()
   await expect(online).toHaveText('0')
   const peers = form.locator('li')
+  // Keep the game tab active while the monitor passively follows SSE.
+  await page.bringToFront()
   await joinServer(form, 'invalid password')
   await expect(form.getByRole('status')).toContainText('无法解锁')
   async function waitForWorld() {
@@ -347,6 +350,28 @@ try {
   const original = await form.locator('.bag').innerText()
   await api('start', { id: second.id })
   await expect(form.getByRole('status')).toContainText('正在切换世界')
+  // A server-local package is named, never delivered over WebTransport.
+  const upload = (entry, files) =>
+    entry.locator('input[accept=".cvpack"]').setInputFiles({
+      name: 'example.cvpack',
+      mimeType: 'application/octet-stream',
+      buffer: cvpack(files),
+    })
+  for (const guest of [form, other.form]) {
+    const entry = guest.locator('[data-pack="coast"]')
+    await expect(entry).toContainText(/索取|server owner/)
+    await expect(entry.locator('.source')).toHaveCount(0)
+    await expect(guest.locator('.replica')).toHaveCount(0)
+  }
+  await expect(online).toHaveText('0')
+  expect(await storage(other.page)).toEqual(other.storage)
+  const local = form.locator('[data-pack="coast"]')
+  await upload(local, { ...files, 'manifest.json': files['manifest.json'] + ' ' })
+  await expect(local.getByRole('alert')).toContainText('安装失败')
+  await expect(online).toHaveText('0')
+  for (const guest of [form, other.form]) await upload(guest.locator('[data-pack="coast"]'), files)
+  other.storage.indexes.push('craftverse-multiplayer-packs')
+  other.storage.indexes.sort()
   for (const guest of [form, other.form]) {
     await expect(guest.locator('.replica')).toHaveAttribute('data-scope', 'coast:world:inlet')
     await expect(guest.locator('.replica')).toHaveAttribute('data-last', '0')
@@ -354,6 +379,101 @@ try {
     await expect(guest.locator('li')).toHaveCount(2)
   }
   await expect(form.locator('.bag')).not.toHaveText(original)
+  // Change only visual packages. A matching gameplay catalog must not
+  // bypass these requirements, even for already admitted players.
+  const shader = {
+    'manifest.json': JSON.stringify({
+      format: 1,
+      type: 'shader',
+      id: 'glow',
+      name: 'Glow',
+      version: '1.0.0',
+      graph: 'effects.json',
+    }),
+    'effects.json': JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }),
+  }
+  const source = 'https://raw.githubusercontent.com/example/packs/main/glow.cvpack'
+  let requests = 0
+  for (const guest of [form, other.form]) {
+    await guest.page().route(source, (route) => {
+      requests++
+      return route.fulfill({
+        contentType: 'application/octet-stream',
+        body: cvpack(shader),
+        headers: { 'access-control-allow-origin': '*' },
+      })
+    })
+  }
+  const paint = (id, color) => ({
+    'manifest.json': JSON.stringify({
+      format: 1,
+      type: 'resource',
+      id,
+      name: id,
+      version: '1.0.0',
+    }),
+    'resource.json': JSON.stringify({
+      id: id + ':resource:paint',
+      version: '1.0.0',
+      colors: { 'coast:block:crust': color },
+    }),
+  })
+  const top = paint('sunrise', [222, 99, 11])
+  const bottom = paint('dusk', [22, 19, 55])
+  await api('install', { files: top })
+  await api('install', { files: bottom })
+  await api('install', { files: shader, github: source })
+  const change = async (resources) => {
+    const previous = (await api('status')).worlds.find((w) => w.id === second.id)
+    const { id, name, profile, mods } = previous
+    await api('edit', { id, previous, name, profile, mods, resources, shaders: ['glow'] })
+  }
+  const layers = ['dusk:resource:paint', 'sunrise:resource:paint']
+  await change(layers)
+  for (const guest of [form, other.form]) {
+    await expect(guest.locator('.requirements article')).toHaveCount(3)
+    await expect(guest.locator('.source')).toHaveText(source)
+    await expect(guest.locator('.replica')).toHaveCount(0)
+  }
+  expect(requests).toBe(0)
+  await expect(online).toHaveText('0')
+  await form.getByRole('button', { name: '取消连接' }).click()
+  await expect(form.locator('.requirements')).toHaveCount(0)
+  expect(requests).toBe(0)
+  await form.getByRole('button', { name: '检测连接' }).click()
+  await expect(form.locator('.requirements article')).toHaveCount(3)
+  for (const guest of [form, other.form]) {
+    await upload(guest.locator('[data-pack="sunrise:resource:paint"]'), top)
+    await expect(guest.locator('[role="status"]')).toContainText('2')
+    await upload(guest.locator('[data-pack="dusk:resource:paint"]'), bottom)
+    await expect(guest.locator('[role="status"]')).toContainText('1')
+    await guest.locator('[data-pack="glow"] button').click()
+  }
+  await expect(form.getByRole('status')).toContainText('双向连通')
+  await joinServer(form)
+  for (const guest of [form, other.form]) {
+    await expect(guest.locator('.replica')).toHaveAttribute('data-scope', 'coast:world:inlet')
+    await guest.locator('.active-packs summary').click()
+    await expect(guest.locator('.layers span')).toHaveText([/sunrise/, /dusk/, /默认|Default/])
+    await expect(guest.getByRole('slider')).toHaveValue('50')
+    const canvas = guest.locator('.replica canvas')
+    await expect(canvas).toHaveAttribute('data-tiles', /^[1-9]/)
+    expect(await canvas.evaluate((el) => el.getContext('webgl2').getError())).toBe(0)
+  }
+  await form.getByRole('slider').fill('25')
+  await expect(other.form.getByRole('slider')).toHaveValue('50')
+  await change([...layers].reverse())
+  for (const guest of [form, other.form]) {
+    await expect(guest.locator('.layers span')).toHaveText([/dusk/, /sunrise/, /默认|Default/])
+    await guest.locator('.active-packs summary').click()
+    await expect(guest.locator('li')).toHaveCount(2)
+  }
+  await expect(form.getByRole('slider')).toHaveValue('25')
+  await expect(other.form.getByRole('slider')).toHaveValue('50')
+  expect(requests).toBe(2)
+  console.log(
+    'Required local and GitHub cvpacks, explicit consent, live priority updates, independent bloom and cached rejoin OK',
+  )
   await api('stop', { id: second.id })
   await expect(form.getByRole('status')).toContainText('没有启用的世界')
   await expect(other.form.getByRole('status')).toContainText('No world is active')
@@ -425,7 +545,7 @@ try {
   )
 
   expect(await storage(other.page)).toEqual(other.storage)
-  console.log('Dedicated guest kept OPFS, indexes, caches and directory requests unchanged')
+  console.log('Only the explicitly installed multiplayer library changed guest storage')
   const profile = async (name) =>
     page.evaluate((name) => globalThis.history.replaceState(null, '', '?profile=' + name), name)
   await profile('missing')

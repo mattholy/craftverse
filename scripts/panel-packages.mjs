@@ -2,7 +2,8 @@
 // The real installation and engine validation run in test-panel and panel::packs.
 import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
-import { github, local } from '../server/panel/src/packages.ts'
+import { cvpack } from './cvpack-fixture.mjs'
+import { github, local, validSource } from '../shared/cvpack/source.ts'
 import {
   importedMods,
   modOptions,
@@ -44,12 +45,26 @@ const cwd = 'mod_sdk/examples/bay'
 const files = Object.fromEntries(
   globSync('**/*.json', { cwd }).map((path) => [path, readFileSync(cwd + '/' + path, 'utf8')]),
 )
-const portable = JSON.stringify(files)
-const folder = Object.entries(files).map(([path, text]) =>
-  Object.assign(new File([text], path), { webkitRelativePath: 'bay/' + path }),
-)
-assert.deepEqual(await local([new File([portable], 'bay.json')]), files)
-assert.deepEqual(await local(folder), files)
+const portable = cvpack(files)
+const input = (bytes, name = 'bay.cvpack') => new File([bytes], name)
+for (const stored of [true, false])
+  assert.deepEqual(await local([input(cvpack(files, stored))]), files)
+const corrupt = Buffer.from(portable)
+corrupt[14] ^= 1
+for (const invalid of [
+  [input(portable, 'bay.zip')],
+  [input(portable), input(portable)],
+  [input(JSON.stringify(files), 'bay.json')],
+  [input(JSON.stringify(files))],
+  [input(cvpack({ 'resource.json': '{}' }))],
+  [input(cvpack({ ...files, 'secret.json': '{}' }))],
+  [input(cvpack({ ...files, '../outside.json': '{}' }))],
+  [input(cvpack({ ...files, 'scripts/main.wasm': 'binary' }))],
+  [input(cvpack({ ...files, 'game.json': ' '.repeat(8 * 1024 * 1024) }))],
+  [input(corrupt)],
+  [input(portable.subarray(0, -1))],
+])
+  await assert.rejects(local(invalid))
 const prefix = 'https://github.com/team/repo'
 const api = 'https://api.github.com/repos/team/repo/'
 const raw = 'https://raw.githubusercontent.com/team/repo/main/'
@@ -61,12 +76,15 @@ const download = async (url, opts) => {
   calls++
   if (url === api + 'git/trees/main?recursive=1')
     return Response.json({
-      tree: Object.keys(files).map((path) => ({ type: 'blob', path: 'bay/' + path })),
+      tree: ['bay/bay.cvpack', 'bay/data.json', 'other/demo.cvpack'].map((path) => ({
+        type: 'blob',
+        path,
+      })),
     })
-  if (url.startsWith(raw + 'bay/')) return new Response(files[url.slice((raw + 'bay/').length)])
-  if (url === raw + 'bay.json') return new Response(portable)
+  if (url === raw + 'bay/bay.cvpack') return new Response(portable)
+  if (url === raw + 'bay.cvpack') return new Response(portable)
   if (url === api + 'releases/latest' || url === api + 'releases/tags/v1.2.3')
-    return Response.json({ assets: [{ id: 23, name: 'bay.json', size: portable.length }] })
+    return Response.json({ assets: [{ id: 23, name: 'bay.cvpack', size: portable.length }] })
   if (url === api + 'releases/assets/23') {
     assert.equal(opts.headers.Accept, 'application/octet-stream')
     return new Response(portable)
@@ -75,32 +93,87 @@ const download = async (url, opts) => {
   throw new Error('Unexpected URL ' + url)
 }
 for (const url of [
-  raw + 'bay.json',
-  prefix + '/blob/main/bay.json',
+  raw + 'bay.cvpack',
+  prefix + '/blob/main/bay.cvpack',
   prefix + '/tree/main/bay',
-  raw + 'bay/manifest.json',
+  raw + 'bay/bay.cvpack',
   prefix,
   prefix + '/releases',
   prefix + '/releases/latest',
   prefix + '/releases/tag/v1.2.3',
-  prefix + '/releases/download/v1.2.3/bay.json',
-  prefix + '/releases/latest/download/bay.json',
-])
+  prefix + '/releases/download/v1.2.3/bay.cvpack',
+  prefix + '/releases/latest/download/bay.cvpack',
+]) {
+  assert.ok(validSource(url))
   assert.deepEqual(await github(url, signal, download), files)
+}
 const count = calls
 for (const url of [
   'http://github.com/team/repo',
   'https://github.com.invalid/team/repo',
   prefix + '/releases/download/v1.2.3/bay.wasm',
+  prefix + '/blob/main/bay.json',
+  raw + 'bay/manifest.json',
   'https://user:pass@github.com/team/repo',
-])
+  'https://@github.com/team/repo',
+  'https://github.com:443/team/repo',
+  'https://raw.githubusercontent.com/team/repo/main//file.cvpack',
+  raw + 'bay.cvpack?token=secret',
+  raw + 'bay.cvpack#',
+  prefix + '?',
+  prefix + '#readme',
+  prefix + '/tree/../releases',
+  prefix + '/tree/main/%2e%2e/file',
+  prefix + '/tree/main/\\private',
+]) {
+  assert.equal(validSource(url), false)
   await assert.rejects(github(url, signal, download))
+}
 assert.equal(count, calls)
-await assert.rejects(github(prefix + '/releases/download/v1.2.3/other.json', signal, download))
+const shader = {
+  'manifest.json': JSON.stringify({
+    format: 1,
+    type: 'shader',
+    id: 'mist',
+    name: 'Mist',
+    version: '0.1.0',
+    graph: 'effects.json',
+  }),
+  'effects.json':
+    JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }) + '\n',
+}
+assert.deepEqual(await local([input(cvpack(shader), 'mist.cvpack')]), shader)
+assert.deepEqual(
+  await github(prefix, signal, async (url) => {
+    if (url === api + 'git/trees/HEAD?recursive=1')
+      return Response.json({ tree: [{ type: 'blob', path: 'mist.cvpack' }] })
+    assert.equal(url, 'https://raw.githubusercontent.com/team/repo/HEAD/mist.cvpack')
+    return new Response(cvpack(shader))
+  }),
+  shader,
+)
+await assert.rejects(github(prefix + '/tree/main', signal, download))
+await assert.rejects(github(prefix + '/tree/main/empty', signal, download))
 await assert.rejects(
-  github(raw + 'bay.json', signal, async () => new Response('x'.repeat(8 * 1024 * 1024 + 1))),
+  github(prefix, signal, async () =>
+    Response.json({ tree: [{ type: 'blob', path: '../bad.cvpack' }] }),
+  ),
+)
+await assert.rejects(
+  github(prefix + '/releases/latest', signal, async () =>
+    Response.json({
+      assets: [
+        { id: 1, name: 'a.cvpack' },
+        { id: 2, name: 'b.cvpack' },
+      ],
+    }),
+  ),
+)
+await assert.rejects(github(prefix + '/releases/download/v1.2.3/other.cvpack', signal, download))
+await assert.rejects(
+  github(raw + 'bay.cvpack', signal, async () => new Response('x'.repeat(8 * 1024 * 1024 + 1))),
   /packageSize/,
 )
 console.log(
-  'Panel package loader preserved local SDK files and mocked GitHub repository, tag and release bytes',
+  'Shared .cvpack loader preserved SDK files and mocked GitHub repository, tag and release bytes',
 )

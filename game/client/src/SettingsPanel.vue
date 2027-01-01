@@ -175,7 +175,7 @@ watch(
     @keydown.esc.stop="escape"
   >
     <h2 id="settings-title">{{ section ? t(`settings.${section}`) : t('settings.title') }}</h2>
-    <div class="entries" :key="section">
+    <div class="entries" :key="section === 'mods' || section === 'textures' ? 'packs' : section">
       <div v-if="!section" class="bindings categories">
         <h3>{{ t('settings.device') }}</h3>
         <button
@@ -412,7 +412,7 @@ watch(
           </select>
         </label>
       </div>
-      <PackManager v-else :kind="section" @change="emit('packsChange')" />
+      <PackManager v-else :kind="section" @select="show" @change="emit('packsChange')" />
     </div>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <div class="actions">

@@ -163,21 +163,33 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   }
   const dialog = page.getByRole('dialog')
   const close = () => dialog.locator('[data-back]').click()
+  const { cvpack } = await import('../scripts/cvpack-fixture.mjs')
+  const { unpack } = await import('../shared/cvpack/archive.ts')
+  const documents = (data) =>
+    Object.fromEntries(Object.entries(data).map(([path, value]) => [path, JSON.stringify(value)]))
+  const picker = page.locator('.pack-manager input[accept=".cvpack"]')
   const file = (data) =>
-    page.locator('.pack-manager input[type=file]').setInputFiles({
-      name: 'pack.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(data)),
+    picker.setInputFiles({
+      name: 'pack.cvpack',
+      mimeType: 'application/octet-stream',
+      buffer: cvpack(documents(data)),
     })
-  await page.route('https://raw.githubusercontent.com/example/theme/HEAD/**', (route) => {
-    const path = new URL(route.request().url()).pathname.split('/HEAD/')[1]
-    return route.fulfill({ json: theme[path], headers: { 'Access-Control-Allow-Origin': '*' } })
-  })
+  const headers = { 'Access-Control-Allow-Origin': '*' }
+  await page.route(
+    'https://api.github.com/repos/example/theme/git/trees/HEAD?recursive=1',
+    (route) =>
+      route.fulfill({ json: { tree: [{ type: 'blob', path: 'lagoon.cvpack' }] }, headers }),
+  )
+  await page.route('https://raw.githubusercontent.com/example/theme/HEAD/lagoon.cvpack', (route) =>
+    route.fulfill({ body: cvpack(documents(theme)), headers }),
+  )
   await page.goto('./')
   await settings(page)
-  await button('模组').click()
+  await button('材质包').click()
   await expect(page.getByRole('combobox')).toHaveCount(0)
-  await file(theme)
+  await expect(picker).toHaveCount(1)
+  await expect(page.locator('.pack-manager input[multiple]')).toHaveCount(0)
+  await file({ ...theme, 'manifest.json': mod['manifest.json'] })
   await expect(page.getByRole('alert')).toContainText('不受支持')
   await file(mod)
   const stats = page.locator('.pack-stats')
@@ -190,13 +202,18 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await search.fill('absent')
   await expect(button('删除')).toBeDisabled()
   await search.fill('白桦')
-  const download = page.waitForEvent('download')
-  await button('导出模组').click()
   const { readFile } = await import('node:fs/promises')
-  expect(JSON.parse(await readFile(await (await download).path(), 'utf8'))).toEqual(mod)
+  const checkDownload = async (name, expected) => {
+    const download = page.waitForEvent('download')
+    await button(name).click()
+    const result = await download
+    expect(result.suggestedFilename()).toBe(expected['manifest.json'].id + '.cvpack')
+    expect(await unpack(await readFile(await result.path()))).toEqual(documents(expected))
+  }
+  await checkDownload('导出模组', mod)
   await button('完成').click()
   await button('材质包').click()
-  const base = page.locator('.pack-rows button').first()
+  const base = page.locator('.pack-rows button').last()
   await expect(base).toContainText('Craftverse 默认材质包')
   await expect(base).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.pack-details')).toContainText('资源映射')
@@ -208,6 +225,9 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await dialog.getByRole('button', { name: '安装', exact: true }).click()
   await expect(stats).toContainText('共 2 个材质包')
   await expect(page.locator('.pack-details')).toContainText('Lagoon')
+  await expect(page.locator('.pack-rows button').first()).toContainText('Lagoon')
+  await expect(base).toContainText('Craftverse 默认材质包')
+  await checkDownload('导出材质包', theme)
   await page.screenshot({ path: 'dist/ui/textures.png' })
   await done(page)
   const hud = page.locator('[data-panel="birch:panel:test"]')
@@ -217,6 +237,10 @@ test('manage local and GitHub packages, enable per world and clean up after unin
     await button('世界设置').click()
     await expect(page.getByLabel('白桦')).not.toBeChecked()
     await expect(page.getByLabel('Lagoon')).not.toBeChecked()
+    const builtin = page.locator('.world-content label').last()
+    await expect(builtin).toContainText('Craftverse 默认材质包')
+    await expect(builtin.getByRole('checkbox')).toBeChecked()
+    await expect(builtin.getByRole('checkbox')).toBeDisabled()
     if (i === 1) {
       await page.getByLabel('白桦').check()
       await page.getByLabel('Lagoon').check()

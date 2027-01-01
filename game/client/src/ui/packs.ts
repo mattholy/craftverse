@@ -70,6 +70,12 @@ export interface Entry {
   files: Files
   worlds: string[]
 }
+// Themes are applied from first to last. Show the highest priority first,
+// without changing storage order or the order of mod panel registration.
+export function displayEntries(entries: Entry[], kind: Section) {
+  const matches = entries.filter((entry) => section(entry.files) === kind)
+  return kind === 'textures' ? matches.reverse() : matches
+}
 export function library(): Entry[] {
   const raw = localStorage.getItem(libraryKey)
   if (!raw) {

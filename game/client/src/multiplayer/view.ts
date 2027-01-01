@@ -1,15 +1,16 @@
 import type { Replica } from './replica'
+import { bloomStrength } from './serverVisuals'
 
 // No terrain generator or world seed in the replica. Only draw approved cells.
 export function view(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
   if (!gl) throw new Error('cv:resource')
   const program = gl.createProgram()!
-  const shader = (type: number, source: string) => {
+  const shader = (type: number, source: string, target = program) => {
     const shader = gl.createShader(type)!
     gl.shaderSource(shader, '#version 300 es\nprecision highp float;\n' + source)
     gl.compileShader(shader)
-    gl.attachShader(program, shader)
+    gl.attachShader(target, shader)
     gl.deleteShader(shader)
   }
   shader(
@@ -62,6 +63,61 @@ export function view(canvas: HTMLCanvasElement) {
   gl.enable(gl.DEPTH_TEST)
   const uniform = (name: string, v: number[]) =>
     gl.uniform3fv(gl.getUniformLocation(program, name), v)
+  // The SDK currently allows one fixed color -> bloom -> glow pass. No
+  // downloaded source reaches WebGL. Only allocate it for an enabled shader.
+  const prepareBloom = () => {
+    const effect = gl.createProgram()!
+    shader(
+      gl.VERTEX_SHADER,
+      `
+      out vec2 uv;
+      void main(){
+        uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+        gl_Position=vec4(uv*2.-1.,0.,1.);
+      }`,
+      effect,
+    )
+    shader(
+      gl.FRAGMENT_SHADER,
+      `
+      in vec2 uv;
+      uniform sampler2D scene;
+      uniform float strength;
+      out vec4 pixel;
+      void main(){
+        vec3 base=textureLod(scene,uv,0.).rgb;
+        vec3 glow=vec3(0.);
+        for(int i=1;i<=4;i++){
+          vec3 light=textureLod(scene,uv,float(i)).rgb;
+          glow+=light*smoothstep(.55,.92,max(light.r,max(light.g,light.b)));
+        }
+        pixel=vec4(base+(1.-base)*glow*.24*strength,1.);
+      }`,
+      effect,
+    )
+    gl.linkProgram(effect)
+    if (!gl.getProgramParameter(effect, gl.LINK_STATUS)) throw new Error('cv:resource')
+    const texture = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    // The canvas has no alpha channel. Copying RGB into an RGBA texture
+    // would leave the post-processing pass sampling an empty scene.
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGB,
+      canvas.width,
+      canvas.height,
+      0,
+      gl.RGB,
+      gl.UNSIGNED_BYTE,
+      null,
+    )
+    return { effect, strength: gl.getUniformLocation(effect, 'strength') }
+  }
+  let bloom: ReturnType<typeof prepareBloom> | undefined
   return (game: Replica) => {
     const p = game.pose.value
     if (!p) return
@@ -121,5 +177,17 @@ export function view(canvas: HTMLCanvasElement) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, data.length / 9)
+    const strength = bloomStrength(game)
+    if (strength) {
+      bloom ??= prepareBloom()
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, canvas.width, canvas.height)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.disable(gl.DEPTH_TEST)
+      gl.useProgram(bloom.effect)
+      gl.uniform1f(bloom.strength, strength)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.useProgram(program)
+      gl.enable(gl.DEPTH_TEST)
+    }
   }
 }

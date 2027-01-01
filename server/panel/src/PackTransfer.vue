@@ -8,25 +8,39 @@ import {
   ChevronDownOutline,
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
+import type { Status } from './panel'
+import { packOrder, modOptions, type VisualKind } from './worldPacks'
+import DefaultResource from './DefaultResource.vue'
 
 type Option = { value: string; label: string; disabledReason?: string }
-const { title, options, selected, hint } = defineProps<{
-  title: string
-  options: Option[]
+const { kind, status, selected, running, saving, confirmText } = defineProps<{
+  kind: VisualKind | 'mods'
+  status: Status
   selected: string[]
-  hint?: string
+  running: boolean
+  saving?: boolean
+  confirmText?: string
 }>()
 const emit = defineEmits<{ cancel: []; apply: [values: string[]] }>()
 const { t } = useI18n()
 // Keep changes local to this dialog until explicitly confirmed.
-const draft = ref([...selected])
+const draft = ref(packOrder(kind, selected))
+const options = computed<Option[]>(() => {
+  if (kind === 'mods') return modOptions(status)
+  return status[kind].map((pack) => ({
+    label: pack.id + ' · ' + pack.version,
+    value: pack.id,
+    disabledReason:
+      running && 'compatible' in pack && !pack.compatible ? t('packages.incompatible') : undefined,
+  }))
+})
 const columns = computed(() => {
-  const labels = new Map(options.map(({ value, label }) => [value, label]))
+  const labels = new Map(options.value.map(({ value, label }) => [value, label]))
   return [
     {
       active: false,
       key: 'available',
-      items: options.filter((option) => !draft.value.includes(option.value)),
+      items: options.value.filter((option) => !draft.value.includes(option.value)),
     },
     {
       active: true,
@@ -38,6 +52,8 @@ const columns = computed(() => {
 const lists = ref<HTMLElement>()
 async function toggle(value: string, active: boolean, index: number) {
   if (active) draft.value.splice(index, 1)
+  else if (kind === 'shaders') draft.value = [value]
+  else if (kind === 'resources') draft.value.unshift(value)
   else draft.value.push(value)
   await nextTick()
   // The moved button no longer exists. Keep keyboard focus in the same
@@ -64,11 +80,16 @@ function move(index: number, delta: -1 | 1) {
     :show="true"
     preset="card"
     style="width: min(760px, 96vw); max-height: 94dvh; overflow: auto"
-    :title="title"
+    :title="t('worlds.' + kind)"
     :mask-closable="false"
+    :closable="!saving"
+    :close-on-esc="!saving"
     @update:show="emit('cancel')"
   >
-    <div class="columns" ref="lists">
+    <p v-if="kind !== 'mods'" class="hint">
+      {{ t(kind === 'resources' ? 'worlds.order' : 'worlds.shaderHint') }}
+    </p>
+    <div class="columns" ref="lists" :inert="!!saving">
       <section
         v-for="column in columns"
         :key="column.key"
@@ -78,7 +99,7 @@ function move(index: number, delta: -1 | 1) {
         <h3>
           {{ t('transfer.' + column.key) }}<span>{{ column.items.length }}</span>
         </h3>
-        <p v-if="!column.items.length">
+        <p v-if="!column.items.length && !(column.active && kind === 'resources')">
           {{
             t(column.active ? 'transfer.none' : options.length ? 'transfer.empty' : 'worlds.none')
           }}
@@ -127,19 +148,29 @@ function move(index: number, delta: -1 | 1) {
               </NButton>
             </template>
           </li>
+          <DefaultResource v-if="column.active && kind === 'resources'" />
         </ul>
       </section>
     </div>
-    <p v-if="hint" class="detail">{{ hint }}</p>
+    <p v-if="running && kind !== 'mods'" class="detail">{{ t('packages.recheck') }}</p>
     <div class="row actions">
-      <NButton data-testid="pack-cancel" @click="emit('cancel')">{{ t('common.cancel') }}</NButton>
-      <NButton data-testid="pack-confirm" type="primary" @click="emit('apply', [...draft])">{{
-        t('transfer.confirm')
+      <NButton data-testid="pack-cancel" :disabled="saving" @click="emit('cancel')">{{
+        t('common.cancel')
       }}</NButton>
+      <NButton
+        data-testid="pack-confirm"
+        type="primary"
+        :loading="saving"
+        @click="emit('apply', packOrder(kind, draft))"
+        >{{ confirmText ?? t('transfer.confirm') }}</NButton
+      >
     </div>
   </NModal>
 </template>
 <style scoped>
+.hint {
+  margin-bottom: 12px;
+}
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -181,14 +212,14 @@ ul {
   overflow: auto;
   overscroll-behavior: contain;
 }
-li {
+li[data-value] {
   display: flex;
   align-items: center;
   padding-right: 3px;
   border-radius: 7px;
 }
-li:hover,
-li:focus-within {
+li[data-value]:hover,
+li[data-value]:focus-within {
   background: #f3f8f5;
 }
 .toggle {

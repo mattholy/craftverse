@@ -1,4 +1,4 @@
-export function download(name: string, data: string) {
+export function download(name: string, data: string | Uint8Array<ArrayBuffer>) {
   const link = document.createElement('a')
   link.download = name
   link.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }))

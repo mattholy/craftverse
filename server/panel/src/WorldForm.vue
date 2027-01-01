@@ -16,11 +16,12 @@ import {
   FolderOpenOutline,
   CubeOutline,
   ColorPaletteOutline,
+  SunnyOutline,
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import { usePanel, type Slot, type Status } from './panel'
 import PackTransfer from './PackTransfer.vue'
-import { modOptions, selectedMods, resolveMods, importedMods } from './worldPacks'
+import { selectedMods, resolveMods, importedMods, type VisualKind } from './worldPacks'
 
 const { status, operation, world } = defineProps<{
   status: Status
@@ -40,7 +41,9 @@ const baseline = previous ?? { profile: status.defaultProfile, mods: [] }
 const initial = selectedMods(status, baseline)
 const mods = ref([...initial])
 const resources = ref([...(previous?.resources ?? [])])
-const transfer = ref<'mods' | 'resources'>()
+const shaders = ref([...(previous?.shaders ?? [])])
+const transfer = ref<'mods' | VisualKind>()
+const choices = { mods, resources, shaders }
 const locked = computed(() => !!previous && status.active === previous.id)
 const full = computed(() => operation !== 'edit' && status.worlds.length >= 5)
 const selection = computed(() => resolveMods(status, mods.value, baseline))
@@ -70,18 +73,9 @@ const blocked = computed(
     full.value ||
     (operation === 'import' && !archive.value),
 )
-const options = computed(() =>
-  transfer.value === 'mods'
-    ? modOptions(status)
-    : status.resources.map(({ id, version, compatible }) => ({
-        label: id + ' · ' + version,
-        value: id,
-        disabledReason: locked.value && !compatible ? t('packages.incompatible') : undefined,
-      })),
-)
 function apply(values: string[]) {
-  if (transfer.value === 'mods' && !locked.value) mods.value = values
-  if (transfer.value === 'resources') resources.value = values
+  const kind = transfer.value
+  if (kind && !(kind === 'mods' && locked.value)) choices[kind].value = values
   transfer.value = undefined
 }
 function randomSeed() {
@@ -143,7 +137,12 @@ function encode(file: File) {
 async function submit() {
   if (blocked.value || !selection.value || transfer.value) return
   error.value = ''
-  const common = { name: name.value.trim(), ...selection.value, resources: resources.value }
+  const common = {
+    name: name.value.trim(),
+    ...selection.value,
+    resources: resources.value,
+    shaders: shaders.value,
+  }
   if (operation === 'edit') {
     if (previous && (await act('edit', { ...common, id: previous.id, previous }))) emit('close')
     return
@@ -173,7 +172,7 @@ async function submit() {
   <NModal
     :show="true"
     preset="card"
-    style="width: min(540px, 94vw); max-height: 92dvh; overflow: auto"
+    style="width: min(620px, 94vw); max-height: 92dvh; overflow: auto"
     :mask-closable="false"
     :close-on-esc="!busy && !transfer"
     :closable="!busy"
@@ -270,8 +269,24 @@ async function submit() {
               : t('worlds.resources')
           }}
         </NButton>
+        <NButton
+          data-testid="world-shaders"
+          :disabled="busy"
+          :secondary="!!shaders.length"
+          :type="shaders.length ? 'primary' : 'default'"
+          @click="transfer = 'shaders'"
+        >
+          <template #icon
+            ><NIcon><SunnyOutline /></NIcon
+          ></template>
+          {{
+            shaders.length
+              ? t('worlds.shadersActive', { count: shaders.length })
+              : t('worlds.shaders')
+          }}
+        </NButton>
       </div>
-      <p v-if="locked" class="detail">{{ t('worlds.modsLocked') }}</p>
+      <p v-if="locked" class="detail">{{ t('worlds.modsLocked') }} {{ t('packages.recheck') }}</p>
       <NAlert v-if="error || full || !selection" type="error" role="alert">
         {{ t(error || (full ? 'errors.worldLimit' : 'worlds.invalidMods')) }}
       </NAlert>
@@ -293,10 +308,10 @@ async function submit() {
   </NModal>
   <PackTransfer
     v-if="transfer"
-    :title="t('worlds.' + transfer)"
-    :options="options"
-    :selected="transfer === 'mods' ? mods : resources"
-    :hint="transfer === 'resources' ? t('worlds.order') : undefined"
+    :kind="transfer"
+    :status="status"
+    :selected="choices[transfer].value"
+    :running="locked"
     @cancel="transfer = undefined"
     @apply="apply"
   />
@@ -304,7 +319,7 @@ async function submit() {
 <style scoped>
 .choices {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .choices :deep(.n-button) {
@@ -316,7 +331,7 @@ async function submit() {
 .choices :deep(.n-button__content) {
   line-height: 1.45;
 }
-@media (max-width: 440px) {
+@media (max-width: 600px) {
   .choices {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;

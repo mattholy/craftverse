@@ -3,6 +3,14 @@ import type { Slot, Status } from './panel'
 type Selection = Pick<Slot, 'profile' | 'mods'>
 type Pin = Status['mods'][number]
 
+export type VisualKind = 'resources' | 'shaders'
+
+// The host overlays resources from first to last. The panel always shows
+// the winning resource first. Only cross this boundary with a fresh copy.
+export function packOrder(kind: VisualKind | 'mods', ids: string[]) {
+  return kind === 'resources' ? [...ids].reverse() : [...ids]
+}
+
 // Profiles remain a launcher and save-file detail. The base game is implicit,
 // and a standalone game is selectable by its package ID alongside other mods.
 function base(status: Status) {

@@ -4,6 +4,7 @@ import { t, type Message } from './i18n'
 import GameDialog from './GameDialog.vue'
 import { download } from './identity/file'
 import {
+  displayEntries,
   displayName,
   panelCount,
   tokenCount,
@@ -13,18 +14,17 @@ import {
   section,
   size,
   updateLibrary,
-  validatePack,
   type Files,
   type Entry,
   type Section,
 } from './ui/packs'
-import { githubPack, localPack } from './ui/packSource'
+import { exportPack, githubPack, localPack } from './ui/packSource'
 
 const props = defineProps<{ kind: Section }>()
-const emit = defineEmits<{ change: [] }>()
+const emit = defineEmits<{ change: []; select: [kind: Section] }>()
 const entries = shallowRef<Entry[]>([])
 const query = ref('')
-const choice = ref('')
+const choice = ref<string>()
 const problem = ref<Message['key']>()
 const panel = ref<'github' | 'remove'>()
 const address = ref('')
@@ -32,10 +32,10 @@ const picker = ref<HTMLInputElement>()
 const busy = ref(false)
 const life = new AbortController()
 onBeforeUnmount(() => life.abort())
-const packs = computed(() => entries.value.filter((e) => section(e.files) === props.kind))
+const packs = computed(() => displayEntries(entries.value, props.kind))
 const base = __DEFAULT_PACK__
 const baseName = computed(() => t('packs.defaultName', { name: base.name }))
-const showBase = computed(
+const matchesBase = computed(
   () =>
     props.kind === 'textures' &&
     (baseName.value + ' default').toLowerCase().includes(query.value.trim().toLowerCase()),
@@ -48,12 +48,11 @@ const matches = computed(() => {
     ),
   )
 })
-const selected = computed(
-  () =>
-    matches.value.find((e) => manifest(e.files).id === choice.value) ??
-    (showBase.value ? undefined : matches.value[0]),
-)
-const baseSelected = computed(() => showBase.value && !selected.value)
+const selected = computed(() => {
+  if (props.kind === 'textures' && choice.value === '') return
+  return matches.value.find((e) => manifest(e.files).id === choice.value) ?? matches.value[0]
+})
+const baseSelected = computed(() => props.kind === 'textures' && !selected.value)
 const info = computed(() => selected.value && manifest(selected.value.files))
 const bytes = computed(() => packs.value.reduce((n, e) => n + size(e.files), 0))
 const isMod = computed(() => props.kind === 'mods')
@@ -87,14 +86,12 @@ async function install(source: () => Promise<Files>) {
     let files: Files
     try {
       files = await source()
-    } catch {
-      problem.value = panel.value ? 'packs.network' : 'packs.invalid'
-      return
-    }
-    try {
-      validatePack(files, props.kind)
-    } catch {
-      problem.value = 'packs.invalid'
+    } catch (error) {
+      const invalid =
+        error instanceof SyntaxError ||
+        (error instanceof Error &&
+          ['cv:uiInvalid', 'packageInvalid', 'packageSize'].includes(error.message))
+      problem.value = panel.value && !invalid ? 'packs.network' : 'packs.invalid'
       return
     }
     const id = manifest(files).id
@@ -106,6 +103,8 @@ async function install(source: () => Promise<Files>) {
     query.value = ''
     choice.value = id
     open()
+    const kind = section(files)
+    if (kind !== props.kind) emit('select', kind)
   } catch (e) {
     problem.value =
       e instanceof Error && e.message === 'duplicate' ? 'packs.duplicate' : 'packs.storage'
@@ -114,17 +113,13 @@ async function install(source: () => Promise<Files>) {
   }
 }
 function choose() {
-  const files = Array.from(picker.value!.files ?? [])
+  const file = picker.value!.files?.[0]
   picker.value!.value = ''
-  if (files.length) void install(() => localPack(files, props.kind))
+  if (file) void install(() => localPack(file))
 }
 function github() {
   void install(() =>
-    githubPack(
-      address.value,
-      props.kind,
-      AbortSignal.any([life.signal, AbortSignal.timeout(15000)]),
-    ),
+    githubPack(address.value, AbortSignal.any([life.signal, AbortSignal.timeout(15000)])),
   )
 }
 async function remove() {
@@ -147,7 +142,7 @@ async function remove() {
 }
 function save() {
   if (info.value && selected.value)
-    download(info.value.id + '.json', JSON.stringify(selected.value.files))
+    download(info.value.id + '.cvpack', exportPack(selected.value.files))
 }
 </script>
 <template>
@@ -158,19 +153,10 @@ function save() {
         v-model="query"
         :aria-label="t(isMod ? 'packs.findMods' : 'packs.findTextures')"
         :placeholder="t(isMod ? 'packs.findMods' : 'packs.findTextures')"
+        @input="choice = undefined"
         @keydown.enter.prevent
       />
       <div class="pack-rows" role="group" :aria-label="t(`settings.${kind}`)">
-        <button
-          v-if="showBase"
-          class="pack-row"
-          type="button"
-          :aria-pressed="baseSelected"
-          @click="choice = ''"
-        >
-          <span>{{ baseName }}</span
-          ><small>{{ t('packs.builtin') }}</small>
-        </button>
         <button
           v-for="entry in matches"
           :key="manifest(entry.files).id"
@@ -182,9 +168,19 @@ function save() {
           <span>{{ displayName(entry.files) }}</span>
           <small>{{ manifest(entry.files).version }}</small>
         </button>
-        <p v-if="!showBase && !matches.length">
+        <p v-if="!matchesBase && !matches.length">
           {{ t(packs.length ? 'packs.noMatch' : isMod ? 'packs.noMods' : 'packs.noTextures') }}
         </p>
+        <button
+          v-if="!isMod"
+          class="pack-row"
+          type="button"
+          :aria-pressed="baseSelected"
+          @click="choice = ''"
+        >
+          <span>{{ baseName }}</span>
+          <small>{{ t('packs.builtin') }}</small>
+        </button>
       </div>
     </div>
     <section class="pack-details" aria-live="polite">
@@ -213,7 +209,7 @@ function save() {
       <p v-else-if="!packs.length">{{ t('packs.formats') }}</p>
     </section>
     <div class="pack-controls">
-      <input type="file" multiple hidden accept=".json" ref="picker" @change="choose" />
+      <input type="file" hidden accept=".cvpack" ref="picker" @change="choose" />
       <button type="button" :disabled="busy" @click="picker?.click()">
         {{ t('packs.local') }}
       </button>

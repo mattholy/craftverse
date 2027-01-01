@@ -6,6 +6,7 @@ import {
   CreateOutline,
   CubeOutline,
   ColorPaletteOutline,
+  SunnyOutline,
   CloudUploadOutline,
   PlayOutline,
   StopOutline,
@@ -133,6 +134,12 @@ function run(world: Slot, action: 'start' | 'delete' | 'stop') {
               ><NIcon><ColorPaletteOutline /></NIcon
             ></template>
             {{ t('worlds.resourcesActive', { count: world.resources.length }) }}
+          </NTag>
+          <NTag size="small" :bordered="false">
+            <template #icon
+              ><NIcon><SunnyOutline /></NIcon
+            ></template>
+            {{ t('worlds.shadersActive', { count: world.shaders.length }) }}
           </NTag>
         </div>
       </div>

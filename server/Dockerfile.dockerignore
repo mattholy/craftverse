@@ -7,6 +7,7 @@
 !Cargo.lock
 !LICENSE
 !server/
+!shared/cvpack/
 !game/client/library.ts
 !game/client/package.json
 !game/engine/

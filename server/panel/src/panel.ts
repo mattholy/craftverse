@@ -31,6 +31,7 @@ export type Slot = {
   profile: string
   mods: string[]
   resources: string[]
+  shaders: string[]
 }
 export type Status = {
   defaultProfile: string
@@ -52,6 +53,7 @@ export type Status = {
     packages: { id: string; version: string; digest: string }[]
   }[]
   resources: { id: string; version: string; enabled: boolean; compatible: boolean }[]
+  shaders: { id: string; version: string }[]
   audit: { at: number; action: string; source: string }[]
   auditPending: boolean
   token: boolean

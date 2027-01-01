@@ -30,6 +30,7 @@ pub struct Library {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Resource {
+    // The network digest uses this field order and sorted stable IDs.
     pub id: StableId,
     pub version: String,
     pub colors: BTreeMap<StableId, [u8; 3]>,
@@ -99,6 +100,8 @@ struct Slot {
     profile: String,
     mods: Vec<String>,
     resources: Vec<String>,
+    #[serde(default)]
+    shaders: Vec<String>,
 }
 impl Slot {
     fn info(&self) -> Value {
@@ -117,6 +120,7 @@ impl Slot {
             && self.seed.parse::<u64>().is_ok()
             && matches!(self.mode.as_str(), "creative" | "survival")
             && self.resources.len() <= 96
+            && self.shaders.len() <= 1
             && self.resources.iter().collect::<BTreeSet<_>>().len() == self.resources.len()
     }
     fn save(&self, dir: &Path) -> Result<()> {
@@ -130,14 +134,16 @@ impl Slot {
 type Palette = Vec<(String, u32)>;
 struct Prepared {
     play: Play,
-    selection: Arc<str>,
+    selection: String,
+    requirements: Value,
     catalog: Catalog,
     palette: Palette,
 }
 pub(super) struct Running {
     id: String,
     pub players: Arc<Players>,
-    pub selection: Arc<str>,
+    selection: String,
+    requirements: Value,
     pub catalog: Catalog,
     palette: Palette,
 }
@@ -148,7 +154,7 @@ pub struct Game {
     address: String,
     seed: u64,
     library: Library,
-    pub(super) packs: Packs,
+    packs: Packs,
     slots: BTreeMap<String, Slot>,
     pub(super) running: Option<Running>,
     pub(super) console: Arc<Console>,
@@ -232,6 +238,9 @@ impl Game {
     pub fn players(&self) -> Result<&Arc<Players>> {
         self.running.as_ref().map(|r| &r.players).ok_or("noWorld")
     }
+    pub fn requirements(&self) -> Option<Value> {
+        self.running.as_ref().map(|r| r.requirements.clone())
+    }
     pub fn metrics(&self) -> Value {
         self.players()
             .map_or_else(|_| json!({"uptime":0,"tps":0}), |p| p.metrics())
@@ -261,6 +270,7 @@ impl Game {
             .packs
             .profiles(&self.library, slot.map(|s| s.profile.as_str()));
         status["mods"] = self.packs.mods();
+        status["shaders"] = self.packs.shaders();
         status["address"] = json!(self.address);
         status["persistent"] = json!(true);
         status["console"] = self.console.lines();
@@ -305,6 +315,9 @@ impl Game {
         let selection = self
             .packs
             .selection(&self.library, &slot.profile, &slot.mods)?;
+        let requirements =
+            self.packs
+                .requirements(&self.library, &selection, &slot.resources, &slot.shaders)?;
         let (mut play, catalog) = world::open_mode(
             selection.as_bytes(),
             slot.seed.parse().map_err(|_| "worldInvalid")?,
@@ -319,7 +332,8 @@ impl Game {
         Ok(Prepared {
             play,
             catalog,
-            selection: selection.into(),
+            selection,
+            requirements,
             palette,
         })
     }
@@ -380,6 +394,7 @@ impl Game {
             profile: args["profile"].as_str().ok_or("worldInvalid")?.into(),
             mods: ids("mods")?,
             resources: ids("resources")?,
+            shaders: ids("shaders")?,
         };
         self.validate_slot(&slot)?;
         let mut fresh = self.prepare(&slot)?;
@@ -432,6 +447,8 @@ impl Game {
             profile: String,
             mods: Vec<String>,
             resources: Vec<String>,
+            #[serde(default)]
+            shaders: Vec<String>,
             #[serde(rename = "expectedWorld")]
             _expected_world: Option<String>,
         }
@@ -445,10 +462,12 @@ impl Game {
             profile: edit.profile,
             mods: edit.mods,
             resources: edit.resources,
+            shaders: edit.shaders,
             ..old.clone()
         };
         self.validate_slot(&next)?;
         let dir = self.folder(id);
+        let visuals_changed = next.resources != old.resources || next.shaders != old.shaders;
         if next.profile != old.profile || next.mods != old.mods {
             if self.active() == Ok(id) {
                 return Err("modsLocked");
@@ -463,10 +482,10 @@ impl Game {
             next.alternate = !old.alternate;
             next.save(&dir)?;
             let _ = fs::remove_file(Store::checkpoint_path(&dir, old.alternate));
-        } else if next.resources != old.resources && self.active() == Ok(id) {
+        } else if visuals_changed && self.active() == Ok(id) {
             self.apply_resources(&next)?;
         } else {
-            if next.resources != old.resources {
+            if visuals_changed {
                 self.prepare(&next)?;
             }
             next.save(&dir)?;
@@ -484,6 +503,7 @@ impl Game {
             mut play,
             catalog,
             selection,
+            requirements,
             palette,
         } = self.prepare(slot)?;
         let (store, world) = if restart {
@@ -524,6 +544,7 @@ impl Game {
             id: id.into(),
             players,
             selection,
+            requirements,
             catalog,
             palette,
         });
@@ -559,22 +580,29 @@ impl Game {
             slot.resources.push(id.into());
         }
         self.apply_resources(&slot)?;
-        self.slots.insert(r.id.clone(), slot);
+        self.slots.insert(slot.id.clone(), slot);
         self.console.record("resource", id);
         Ok(())
     }
-    fn apply_resources(&self, slot: &Slot) -> Result<()> {
+    fn apply_resources(&mut self, slot: &Slot) -> Result<()> {
         let r = self.running.as_ref().ok_or("noWorld")?;
         let next = self.palette(slot, &r.palette)?;
+        let requirements =
+            self.packs
+                .requirements(&self.library, &r.selection, &slot.resources, &slot.shaders)?;
+        let dir = self.folder(&slot.id);
+        let r = self.running.as_mut().ok_or("noWorld")?;
         let mut play = r.players.play.lock().map_err(|_| "failed")?;
         let previous = play.palette();
         if !play.apply_palette(&next) {
             return Err("packageInvalid");
         }
-        if let Err(code) = slot.save(&self.folder(&slot.id)) {
+        if let Err(code) = slot.save(&dir) {
             play.apply_palette(&previous);
             return Err(code);
         }
+        r.requirements = requirements;
+        r.players.refresh_packages();
         Ok(())
     }
     pub fn save(&self, automatic: bool) -> Result<()> {
@@ -605,5 +633,121 @@ impl Game {
         };
         self.console.record("export", &slot.name);
         Ok(bytes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
+    #[tokio::test]
+    async fn visual_edits_publish_only_valid_plans_and_survive_reopen() {
+        let root = std::env::temp_dir().join(format!("cv-visuals-{}", getrandom::u64().unwrap()));
+        fs::create_dir(&root).unwrap();
+        let data = world::tests::profile("coast");
+        let open = || {
+            Game::new(
+                Library::read(&data[..]).unwrap(),
+                42,
+                [2; 32],
+                String::new(),
+                root.clone(),
+            )
+            .unwrap()
+        };
+        let mut game = open();
+        for (id, dependency) in [("dawn", "coast"), ("other", "absent")] {
+            let manifest = json!({
+                "format":1,"id":id,"version":"1.0.0","name":id,
+                "type":"shader","graph":"effects.json","dependencies":{(dependency):"*"}
+            });
+            game.install(&json!({"files":{
+                "manifest.json":manifest.to_string(),
+                "effects.json":r#"{"passes":[{"op":"bloom","input":"color","output":"glow"}]}"#
+            }}))
+            .unwrap();
+        }
+        let low = "sky:resource:low";
+        let high = "sky:resource:high";
+        let colors =
+            json!({"format":1,"id":"sky","name":"Morning","type":"resource","version":"1.0.0"});
+        for (id, color) in [(low, [1, 2, 3]), (high, [4, 5, 6])] {
+            let resource = json!({"id":id,"version":"1.0.0","colors":{"coast:block:crust":color}});
+            game.install(&json!({"files":{"manifest.json":colors.to_string(),"resource.json":resource.to_string()}}))
+                .unwrap();
+        }
+        let id = game
+            .create(
+                &json!({"name":"Island","seed":"42","profile":"default"}),
+                false,
+            )
+            .unwrap();
+        let previous = game.slot(&id).unwrap().info();
+        assert_eq!(previous["shaders"], json!([]));
+        let mut legacy = previous.clone();
+        legacy.as_object_mut().unwrap().remove("shaders");
+        assert_eq!(
+            serde_json::from_value::<Slot>(legacy).unwrap().info(),
+            previous
+        );
+        assert!(game.requirements().is_none());
+        game.activate(&id, false).unwrap();
+        let before = game.requirements().unwrap();
+        let mut changed = game.players().unwrap().watch_packages();
+        let edit = |shaders: Value| {
+            json!({
+                "id":id,"name":"Island","previous":previous,"profile":"default",
+                "mods":[],"resources":[low,high],"shaders":shaders
+            })
+        };
+        for (shaders, reason) in [
+            (json!(["missing"]), "missing"),
+            (json!(["dawn", "other"]), "worldInvalid"),
+            (json!(["other"]), "packageConflict"),
+        ] {
+            assert_eq!(game.edit(&id, &edit(shaders)), Err(reason));
+            assert_eq!(game.requirements().unwrap(), before);
+            assert!(!changed.has_changed().unwrap());
+        }
+        game.edit(&id, &edit(json!(["dawn"]))).unwrap();
+        assert!(changed.has_changed().unwrap());
+        changed.changed().await.unwrap();
+        let plan = game.requirements().unwrap();
+        assert_eq!(plan["packages"][1]["id"], high);
+        assert_eq!(plan["packages"][2]["id"], low);
+        let palette = game.players().unwrap().play.lock().unwrap().palette();
+        let crust = palette.iter().find(|(id, _)| id == "coast:block:crust");
+        assert_eq!(crust.map(|(_, color)| *color), Some(0x040506));
+        assert_eq!(plan["packages"][3]["id"], "dawn");
+        assert_eq!(plan["roots"], before["roots"]);
+        let archive = STANDARD.encode(game.export(&id).unwrap());
+        let copy = game
+            .create(
+                &json!({"name":"Copy","profile":"default","file":archive,"shaders":["dawn"]}),
+                true,
+            )
+            .unwrap();
+        assert_eq!(game.slot(&copy).unwrap().shaders, ["dawn"]);
+        game.stop(&id).unwrap();
+        drop(game);
+        let mut game = open();
+        game.activate(&id, false).unwrap();
+        assert_eq!(game.requirements().unwrap(), plan);
+        let changed = game.players().unwrap().watch_packages();
+        let mut remove = edit(json!([]));
+        remove["previous"] = game.slot(&id).unwrap().info();
+        game.edit(&id, &remove).unwrap();
+        assert!(changed.has_changed().unwrap());
+        assert_eq!(
+            game.requirements().unwrap()["packages"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        game.stop(&id).unwrap();
+        drop(game);
+        fs::remove_dir_all(root).unwrap();
     }
 }

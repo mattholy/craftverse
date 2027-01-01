@@ -1,17 +1,58 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { modList, selectedMods } from './worldPacks'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { modList, selectedMods, packOrder, type VisualKind } from './worldPacks'
 import PackageInstall from './PackageInstall.vue'
+import PackTransfer from './PackTransfer.vue'
+import DefaultResource from './DefaultResource.vue'
 import { NButton, NCard, NTag, NSwitch, NEmpty, NTabs, NTabPane, NIcon } from 'naive-ui'
-import { CopyOutline, CloudUploadOutline, LogoGithub } from '@vicons/ionicons5'
+import { CopyOutline, CloudUploadOutline, LogoGithub, OptionsOutline } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
-import { type Status, usePanel } from './panel'
+import { type Slot, type Status, usePanel } from './panel'
 const { status } = defineProps<{ status: Status }>()
 const { t } = useI18n()
 const { pending, copy, act, active } = usePanel()
 const mods = computed(() => modList(status))
 const activated = computed(() => active.value && selectedMods(status, active.value))
 const installer = ref<'local' | 'github'>()
+const editor = shallowRef<{ kind: VisualKind; previous: Slot }>()
+watch(
+  () => status.active,
+  () => {
+    editor.value = undefined
+  },
+)
+const visuals = computed(() => {
+  const kinds: VisualKind[] = ['resources', 'shaders']
+  return kinds.map((kind) => {
+    const ordered = packOrder(kind, active.value?.[kind] ?? [])
+    const packs = status[kind].map((p) => ({
+      id: p.id,
+      version: p.version,
+      compatible: !('compatible' in p) || p.compatible,
+    }))
+    const groups = [
+      {
+        key: 'active',
+        items: packs
+          .filter((p) => ordered.includes(p.id))
+          .sort((a, b) => ordered.indexOf(a.id) - ordered.indexOf(b.id)),
+      },
+      { key: 'available', items: packs.filter((p) => !ordered.includes(p.id)) },
+    ]
+    return { kind, groups, count: packs.length }
+  })
+})
+async function save(previous: Slot, kind: VisualKind, ids: string[]) {
+  if (previous.id !== active.value?.id) return
+  const { id, name, profile, mods, resources, shaders } = previous
+  if (await act('edit', { id, name, profile, mods, resources, shaders, previous, [kind]: ids }))
+    editor.value = undefined
+}
+function toggle(kind: VisualKind, id: string, enabled: boolean) {
+  if (!active.value) return
+  if (kind === 'resources') return act('resource', { id, enabled })
+  return save(active.value, kind, enabled ? [id] : [])
+}
 </script>
 <template>
   <NCard>
@@ -32,6 +73,17 @@ const installer = ref<'local' | 'github'>()
     </div>
   </NCard>
   <PackageInstall v-if="installer" :origin="installer" @close="installer = undefined" />
+  <PackTransfer
+    v-if="editor"
+    :kind="editor.kind"
+    :status="status"
+    :selected="editor.previous[editor.kind]"
+    running
+    :saving="!!pending"
+    :confirm-text="t('common.apply')"
+    @cancel="editor = undefined"
+    @apply="(ids) => editor && save(editor.previous, editor.kind, ids)"
+  />
   <NCard>
     <NTabs type="line" animated>
       <NTabPane name="mods" :tab="t('packages.mods')">
@@ -51,25 +103,62 @@ const installer = ref<'local' | 'github'>()
           }}</NTag>
         </section>
       </NTabPane>
-      <NTabPane name="resources" :tab="t('packages.resources')">
-        <p>{{ t(active ? 'packages.detail' : 'packages.configure') }}</p>
-        <NEmpty v-if="!status.resources.length" :description="t('packages.empty')" />
-        <section v-for="r in status.resources" :key="r.id" class="spread wrap">
-          <div class="row wrap">
-            <strong>{{ r.id }}</strong
-            ><NTag size="small" :bordered="false">{{ r.version }}</NTag>
+      <NTabPane
+        v-for="{ kind, groups, count } in visuals"
+        :key="kind"
+        :name="kind"
+        :tab="t('packages.' + kind)"
+      >
+        <div class="spread wrap">
+          <div>
+            <p>{{ t(kind === 'resources' ? 'worlds.order' : 'worlds.shaderHint') }}</p>
+            <p class="detail">{{ t(active ? 'packages.recheck' : 'packages.configure') }}</p>
           </div>
-          <span class="detail" v-if="active && !r.compatible">{{
-            t('packages.incompatible')
-          }}</span>
-          <NSwitch
-            v-else-if="active"
-            :value="r.enabled"
-            :disabled="!!pending"
-            :aria-label="t('packages.toggle', { id: r.id })"
-            @update:value="(enabled) => act('resource', { id: r.id, enabled })"
-          />
-        </section>
+          <NButton
+            v-if="active"
+            :disabled="!!pending || !count"
+            @click="editor = { kind, previous: active }"
+          >
+            <template #icon
+              ><NIcon><OptionsOutline /></NIcon
+            ></template>
+            {{ t(kind === 'resources' ? 'packages.arrange' : 'packages.selectShader') }}
+          </NButton>
+        </div>
+        <template v-for="group in groups" :key="group.key">
+          <section
+            v-if="group.items.length || (active && group.key === 'active' && kind === 'resources')"
+          >
+            <div class="row wrap">
+              <strong>{{ t('transfer.' + group.key) }}</strong>
+              <NTag size="small" :bordered="false">{{ group.items.length }}</NTag>
+              <span v-if="group.key === 'active'" class="detail">{{ active?.name }}</span>
+            </div>
+            <ul :data-testid="kind + '-' + group.key" :aria-label="t('transfer.' + group.key)">
+              <li v-for="p in group.items" :key="p.id" :data-value="p.id" class="spread wrap">
+                <div class="row wrap">
+                  <strong>{{ p.id }}</strong>
+                  <NTag size="small" :bordered="false">{{ p.version }}</NTag>
+                </div>
+                <span class="detail" v-if="active && !p.compatible">{{
+                  t('packages.incompatible')
+                }}</span>
+                <NSwitch
+                  v-else-if="active"
+                  :value="group.key === 'active'"
+                  :disabled="!!pending"
+                  :aria-label="t('packages.toggle', { id: p.id })"
+                  @update:value="(enabled) => toggle(kind, p.id, enabled)"
+                />
+              </li>
+              <DefaultResource v-if="group.key === 'active' && kind === 'resources'" />
+            </ul>
+          </section>
+        </template>
+        <NEmpty
+          v-if="!count"
+          :description="t(kind === 'resources' ? 'packages.empty' : 'packages.noShaders')"
+        />
       </NTabPane>
     </NTabs>
   </NCard>
@@ -83,6 +172,17 @@ section {
 }
 strong {
   font-size: 16px;
+}
+ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+li[data-value] {
+  padding: 12px 10px;
+}
+li strong {
+  font-size: 14px;
 }
 .pack {
   display: grid;

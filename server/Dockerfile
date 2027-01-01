@@ -5,6 +5,7 @@ COPY game/client/package.json game/client/
 COPY server/panel/package.json server/panel/
 RUN corepack enable && pnpm install --frozen-lockfile --filter @craftverse/panel...
 COPY server/panel server/panel
+COPY shared/cvpack shared/cvpack
 RUN pnpm build:panel
 COPY game/client/library.ts game/client/
 COPY game/content game/content

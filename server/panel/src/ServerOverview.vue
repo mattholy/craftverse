@@ -21,6 +21,16 @@ import ChatLine from './ChatLine.vue'
 const { status } = defineProps<{ status: Status }>()
 const { t, te } = useI18n()
 const { page, profile, active, samples, copy, time, confirm, act, pending } = usePanel()
+const loaded = computed(() => {
+  const world = active.value
+  if (!world) return 0
+  return (
+    (profile.value?.packages.length ?? 0) +
+    world.mods.length +
+    world.resources.length +
+    world.shaders.length
+  )
+})
 const uptime = computed(() => {
   const seconds = Math.floor(status.uptime)
   const hours = Math.floor(seconds / 3600)
@@ -108,7 +118,7 @@ function restart() {
         <NIcon size="18"><LayersOutline /></NIcon>{{ t('overview.packages') }}
       </div>
       <div class="stat">
-        <b>{{ (profile?.packages.length ?? 0) + (active?.mods.length ?? 0) }}</b>
+        <b>{{ loaded }}</b>
       </div>
     </NCard>
   </div>

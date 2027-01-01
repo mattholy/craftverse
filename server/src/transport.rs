@@ -1,6 +1,7 @@
 use crate::panel;
-use crate::players::{Participant, Players};
+use crate::players::Participant;
 use craftverse_engine::localization::Messages;
+use sha2::{Digest, Sha256};
 use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 use tokio::{sync::Semaphore, time::timeout};
 use wtransport::{
@@ -151,7 +152,7 @@ async fn handshake(
     let mut link = timeout(DEADLINE, open(incoming, origins)).await.ok()??;
     let mut changes = panel.subscribe();
     let mut waiting = false;
-    let (players, catalog) = loop {
+    let admission = loop {
         if let Some(world) = panel.current() {
             break world;
         }
@@ -174,34 +175,61 @@ async fn handshake(
             changed = changes.changed() => changed.ok()?,
         }
     };
-    timeout(DEADLINE, admit(link, panel, players, catalog))
-        .await
-        .ok()?
+    timeout(DEADLINE, admit(link, admission)).await.ok()?
 }
 
-async fn admit(
-    mut link: Link,
-    panel: &panel::Panel,
-    players: Arc<Players>,
-    catalog: [u8; 66],
-) -> Option<Participant> {
+// The browser resolves all three kinds locally. Only the ordered identities
+// cross the wire, never package files, private paths or client preferences.
+fn receipt(plan: &serde_json::Value) -> Option<[u8; 32]> {
+    let mut hash = Sha256::new();
+    for required in plan["packages"].as_array()? {
+        hash.update(required["digest"].as_str()?.as_bytes());
+    }
+    Some(hash.finalize().into())
+}
+
+async fn admit(mut link: Link, admission: panel::Admission) -> Option<Participant> {
+    let panel::Admission {
+        players,
+        catalog,
+        plan,
+        changed,
+    } = admission;
+    let initial = compare(&catalog, &link.offered);
+    if initial == b"VERS" {
+        link.tx.write_all(initial).await.ok()?;
+        let _ = link.tx.finish().await;
+        return None;
+    }
+    // A matching gameplay catalog alone cannot bypass resource or shader checks.
+    let body = serde_json::to_vec(&plan).ok()?;
+    if body.len() > panel::MAX_PLAN_BYTES {
+        return None;
+    }
+    link.tx.write_all(b"PLAN").await.ok()?;
+    link.tx.write_all(initial).await.ok()?;
+    link.tx
+        .write_all(&(body.len() as u32).to_be_bytes())
+        .await
+        .ok()?;
+    link.tx.write_all(&body).await.ok()?;
     let mut hello = [0; 4];
-    let mut response = compare(&catalog, &link.offered);
+    link.rx.read_exact(&mut hello).await.ok()?;
+    if &hello != b"SYNC" {
+        return None;
+    }
+    link.rx.read_exact(&mut link.offered).await.ok()?;
+    let mut installed = [0; 32];
+    link.rx.read_exact(&mut installed).await.ok()?;
+    let response = if changed.has_changed().ok()? {
+        b"NEXT"
+    } else if installed != receipt(&plan)? {
+        b"PACK"
+    } else {
+        compare(&catalog, &link.offered)
+    };
     link.tx.write_all(response).await.ok()?;
     link.rx.read_exact(&mut hello).await.ok()?;
-    if &hello == b"SYNC" && matches!(response, b"PACK" | b"MAPS") {
-        if !current(panel, &players) {
-            link.tx.write_all(&0u32.to_be_bytes()).await.ok()?;
-            let _ = link.tx.finish().await;
-            let _ = timeout(Duration::from_secs(1), link.connection.closed()).await;
-            return None;
-        }
-        offer_packages(&mut link, panel).await?;
-        link.rx.read_exact(&mut link.offered).await.ok()?;
-        response = compare(&catalog, &link.offered);
-        link.tx.write_all(response).await.ok()?;
-        link.rx.read_exact(&mut hello).await.ok()?;
-    }
     if matches!(&hello, b"JOIN" | b"TAKE") && response == b"PASS" {
         return players
             .join(
@@ -210,6 +238,7 @@ async fn admit(
                 link.rx,
                 link.offered,
                 &hello == b"TAKE",
+                changed,
             )
             .await;
     }
@@ -217,62 +246,6 @@ async fn admit(
         let _ = link.tx.finish().await;
     }
     None
-}
-
-fn current(panel: &panel::Panel, players: &Arc<Players>) -> bool {
-    panel
-        .current()
-        .is_some_and(|(now, _)| Arc::ptr_eq(&now, players))
-}
-
-// Offer the ordered digest list first. Never publish operator-supplied roots
-// or built-in package bytes. Only explicitly public data mods may be fetched.
-async fn offer_packages(link: &mut Link, panel: &panel::Panel) -> Option<()> {
-    let selection: serde_json::Value = serde_json::from_str(&panel.selection()?).ok()?;
-    let public = panel.public_packages();
-    let packages = selection["packages"].as_array()?;
-    if packages.is_empty() || packages.len() > 128 {
-        return None;
-    }
-    let mut available = Vec::new();
-    let mut digests = Vec::new();
-    for pack in packages {
-        let digest = pack["digest"].as_str()?;
-        let manifest: serde_json::Value = serde_json::from_str(pack["manifest"].as_str()?).ok()?;
-        let shared = public.iter().any(|p| p == digest)
-            && manifest["type"] == "mod"
-            && manifest.get("script").is_none();
-        available.push(shared);
-        digests.push(digest);
-    }
-    let plan = serde_json::json!({
-        "root": selection["root"], "roots": selection["roots"],
-        "digests": digests, "available": available
-    });
-    send_json(&mut link.tx, &plan).await?;
-    let mut count = [0];
-    link.rx.read_exact(&mut count).await.ok()?;
-    let count = usize::from(count[0]);
-    if count > packages.len() {
-        return None;
-    }
-    let mut requested = vec![0; count];
-    link.rx.read_exact(&mut requested).await.ok()?;
-    for index in requested {
-        let index = usize::from(index);
-        if !std::mem::take(available.get_mut(index)?) {
-            return None;
-        }
-        send_json(&mut link.tx, &packages[index]).await?;
-    }
-    Some(())
-}
-
-async fn send_json(tx: &mut SendStream, value: &serde_json::Value) -> Option<()> {
-    let bytes = serde_json::to_vec(value).ok()?;
-    let len = u32::try_from(bytes.len()).ok()?;
-    tx.write_all(&len.to_be_bytes()).await.ok()?;
-    tx.write_all(&bytes).await.ok()
 }
 
 fn compare(expected: &[u8; 66], offered: &[u8; 66]) -> &'static [u8; 4] {

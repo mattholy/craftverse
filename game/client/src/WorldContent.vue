@@ -3,10 +3,10 @@ import { computed, ref, shallowRef } from 'vue'
 import { t, type Message } from './i18n'
 import {
   activeContent,
+  displayEntries,
   displayName,
   library,
   manifest,
-  section,
   replacesBackpack,
   updateLibrary,
   type Entry,
@@ -18,6 +18,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ change: [] }>()
 const entries = shallowRef<Entry[]>([])
+const baseName = __DEFAULT_PACK__.name
 const busy = ref(false)
 const problem = ref<Message>()
 try {
@@ -28,7 +29,7 @@ try {
 const groups = computed(() =>
   (['mods', 'textures'] as const).map((kind) => ({
     kind,
-    items: entries.value.filter((e) => section(e.files) === kind),
+    items: displayEntries(entries.value, kind),
   })),
 )
 async function toggle(entry: Entry, event: Event) {
@@ -75,9 +76,12 @@ async function toggle(entry: Entry, event: Event) {
           @change="toggle(item, $event)"
         />
       </label>
-      <small v-if="!items.length">{{
-        t(kind === 'mods' ? 'packs.noMods' : 'packs.noTextures')
-      }}</small>
+      <label v-if="kind === 'textures'" class="builtin">
+        {{ t('packs.defaultName', { name: baseName }) }}
+        <small>{{ t('packs.always') }}</small>
+        <input type="checkbox" checked disabled />
+      </label>
+      <small v-else-if="!items.length">{{ t('packs.noMods') }}</small>
     </template>
     <p v-if="problem" role="alert">{{ t(problem) }}</p>
   </div>
@@ -106,6 +110,12 @@ label {
   text-align: left;
   min-height: 2em;
   cursor: pointer;
+}
+.builtin {
+  cursor: default;
+}
+.builtin small {
+  margin-left: auto;
 }
 input {
   width: 1.25em;

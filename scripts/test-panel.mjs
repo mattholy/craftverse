@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
+  globSync,
   mkdtempSync,
   rmSync,
   readFileSync,
@@ -17,7 +18,9 @@ import { createServer } from 'node:https'
 import { request as upstream } from 'node:http'
 import { createServer as reserve } from 'node:net'
 import { chromium, expect } from '@playwright/test'
+import { cvpack } from './cvpack-fixture.mjs'
 import { serverLibrary } from './server-library.mjs'
+import './check-cvpack.mjs'
 import './panel-packages.mjs'
 import { panelClient } from './panel-test-client.mjs'
 
@@ -102,12 +105,14 @@ try {
   const page = await desktop.newPage()
   const errors = []
   const streams = []
+  const installs = []
   let polls = 0
   page.on('response', (response) => {
     if (response.url() === origin + '/api/events') streams.push(response)
   })
   page.on('request', (request) => {
     if (request.url() === origin + '/api/status') polls++
+    if (request.url() === origin + '/api/install') installs.push(request.postDataJSON().github)
   })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(origin)
@@ -135,13 +140,17 @@ try {
   const idle = await api('status')
   assert.equal(idle.active, null)
   assert.deepEqual(idle.worlds, [])
+  assert.deepEqual(idle.shaders, [])
   assert.equal((await request('save')).status, 400)
   assert.equal((await request('start', { id: '../.cv-admin' })).status, 400)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const publicLabels = () =>
-    expect(page.locator('body')).not.toContainText(/玩法配置|\bdefault\b|[a-z0-9_-]+:world:/, {
-      useInnerText: true,
-    })
+    expect(page.locator('body')).not.toContainText(
+      /玩法配置|玩法包|\bdefault\b|[a-z0-9_-]+:world:/,
+      {
+        useInnerText: true,
+      },
+    )
   await expect(page.locator('.world h2')).toHaveText('等待启动世界')
   await click('世界管理')
   await click('创建世界')
@@ -149,6 +158,17 @@ try {
   await publicLabels()
   await expect(page.getByTestId('world-mods')).toHaveText('模组')
   await expect(page.getByTestId('world-resources')).toHaveText('材质包')
+  const shaders = page.getByTestId('world-shaders')
+  await expect(shaders).toHaveText('光影包')
+  const pinned = async (list) => {
+    const base = list.locator('li').last()
+    await expect(base).toHaveAttribute('data-testid', 'pack-default')
+    await expect(base).toContainText('默认材质包')
+    await expect(base.locator('button, [role="switch"]')).toHaveCount(0)
+  }
+  await page.getByTestId('world-resources').click()
+  await pinned(page.getByTestId('pack-active'))
+  await page.getByTestId('pack-confirm').click()
   await page.getByLabel('世界种子', { exact: true }).fill('18446744073709551615')
   await click('创建')
   await expect(page.locator('.slot h2')).toHaveText('山林')
@@ -157,6 +177,8 @@ try {
   const home = created.worlds[0]
   assert.equal(home.number, 1)
   assert.equal(home.seed, '18446744073709551615')
+  assert.deepEqual(home.resources, [])
+  assert.deepEqual(home.shaders, [])
   await click('启动')
   await expect(page.locator('.slot.live h2')).toHaveText('山林')
   await publicLabels()
@@ -210,6 +232,7 @@ try {
     .locator('input[accept=".cvworld"]')
     .setInputFiles({ name: 'test.cvworld', mimeType: 'application/octet-stream', buffer: file })
   await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(home.name)
+  await expect(shaders).toHaveText('光影包')
   await publicLabels()
   await page.getByLabel('世界名称', { exact: true }).fill(bundle.name)
   await click('导入')
@@ -223,7 +246,24 @@ try {
   await expect(page.getByRole('button', { name: '本地安装' })).toBeVisible()
   await publicLabels()
   await click('本地安装')
-  await page.locator('input[webkitdirectory]').setInputFiles('mod_sdk/examples/bay')
+  await expect(page.getByText(/服务器不会分发本地安装包/)).toBeVisible()
+  const picker = page.locator('input[accept=".cvpack"]')
+  const upload = (name, files) =>
+    picker.setInputFiles({ name, mimeType: 'application/octet-stream', buffer: cvpack(files) })
+  await expect(
+    page.locator('input[webkitdirectory], input[accept=".json"], input[multiple]'),
+  ).toHaveCount(0)
+  await picker.setInputFiles({
+    name: 'bare.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  })
+  await expect(page.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
+  const cwd = 'mod_sdk/examples/bay'
+  const bayFiles = Object.fromEntries(
+    globSync('**/*.json', { cwd }).map((path) => [path, readFileSync(join(cwd, path), 'utf8')]),
+  )
+  await upload('bay.cvpack', bayFiles)
   await click('安装')
   await expect.poll(async () => (await api('status')).mods.map((m) => m.id)).toContain('bay')
   const paint = {
@@ -231,15 +271,54 @@ try {
     version: '1.0.0',
     colors: { 'craftverse:block:stone': [44, 88, 123] },
   }
-  await page.route('https://raw.githubusercontent.com/demo/colors/main/dawn.json', (route) =>
-    route.fulfill({ json: paint, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  const palette = cvpack({
+    'manifest.json': JSON.stringify({
+      format: 1,
+      type: 'resource',
+      id: paint.id.split(':')[0],
+      name: 'Dawn',
+      version: paint.version,
+    }),
+    'resource.json': JSON.stringify(paint),
+  })
+  await page.route('https://raw.githubusercontent.com/demo/colors/main/dawn.cvpack', (route) =>
+    route.fulfill({ body: palette, headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
   await click('GitHub 安装')
-  await page.getByLabel('GitHub 地址').fill('https://github.com/demo/colors/blob/main/dawn.json')
+  const source = 'https://github.com/demo/colors/blob/main/dawn.cvpack'
+  const input = page.getByLabel('GitHub 地址', { exact: true })
+  await input.fill(source.replace('github.com', 'user:pass@github.com'))
+  await click('安装')
+  await expect(page.getByText(/无法从 GitHub 读取包/)).toBeVisible()
+  assert.deepEqual(installs, [undefined])
+  await input.fill(source + '?token=private#local')
   await click('安装')
   await expect
     .poll(async () => (await api('status')).resources.map((m) => m.id))
     .toContain(paint.id)
+  assert.deepEqual(installs, [undefined, source])
+  const shaderFiles = (id) => ({
+    'manifest.json': JSON.stringify({
+      format: 1,
+      id,
+      name: id,
+      version: '1.0.0',
+      type: 'shader',
+      graph: 'effects.json',
+    }),
+    'effects.json': JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }),
+  })
+  await click('本地安装')
+  await upload('glow.cvpack', shaderFiles('glow'))
+  await click('安装')
+  await expect
+    .poll(async () => (await api('status')).shaders)
+    .toEqual([{ id: 'glow', version: '1.0.0' }])
+  assert.deepEqual(installs, [undefined, source, undefined])
+  await api('install', { files: shaderFiles('haze') })
+  await page.getByText('光影包', { exact: true }).click()
+  await expect(page.getByTestId('shaders-available')).toContainText('glow')
+  await expect(page.getByTestId('shaders-available')).toContainText('haze')
   const addon = await api('create', {
     name: '海湾',
     seed: '42',
@@ -269,6 +348,7 @@ try {
     profile: previous.profile,
     mods: [],
     resources: [paint.id],
+    shaders: [],
   }
   assert.equal((await request('edit', edit)).status, 400)
   for (const patch of [
@@ -277,6 +357,8 @@ try {
     { mode: 'survival' },
     { mods: ['bay'] },
     { resources: ['missing'] },
+    { shaders: ['missing'] },
+    { shaders: ['haze', 'glow'] },
   ])
     assert.equal((await request('edit', { ...edit, previous, ...patch })).status, 400)
   assert.deepEqual(slot(await api('status'), home.id), previous)
@@ -322,6 +404,13 @@ try {
   await resources.click()
   await expect(pack('active', paint.id)).toBeVisible()
   await toggle('available', resource)
+  const stack = page.getByTestId('pack-active')
+  await pinned(stack)
+  await expect(stack.locator('li').first()).toHaveAttribute('data-value', resource)
+  await expect(pack('active', resource).getByRole('button', { name: /^上移/ })).toBeDisabled()
+  await pack('active', resource).getByRole('button', { name: /^下移/ }).click()
+  await expect(stack.locator('li').first()).toHaveAttribute('data-value', paint.id)
+  await expect(pack('active', resource).getByRole('button', { name: /^下移/ })).toBeDisabled()
   await pack('active', resource).getByRole('button', { name: /^上移/ }).click()
   await expect(page.getByTestId('pack-active').locator('li').first()).toHaveAttribute(
     'data-value',
@@ -329,12 +418,48 @@ try {
   )
   await page.getByTestId('pack-confirm').click()
   await expect(resources).toContainText('已激活（2）')
-  const renamed = { ...previous, name: '黎明林地', resources: [resource, paint.id] }
+  await shaders.click()
+  await toggle('available', 'haze')
+  await toggle('available', 'glow')
+  await expect(stack.locator('li')).toHaveCount(1)
+  await expect(pack('active', 'glow')).toBeVisible()
+  await expect(pack('available', 'haze')).toBeVisible()
+  await page.getByTestId('pack-confirm').click()
+  await expect(shaders).toContainText('已激活（1）')
+  // Display order is highest priority first. The wire format applies overlays last.
+  const renamed = {
+    ...previous,
+    name: '黎明林地',
+    resources: [paint.id, resource],
+    shaders: ['glow'],
+  }
   await page.getByLabel('世界名称', { exact: true }).fill(renamed.name)
   await click('保存更改')
   await expect(page.locator('.slot.live h2')).toHaveText(renamed.name)
   await expect(resources).toHaveCount(0)
+  await expect(page.locator('.slot.live .packs')).toContainText('光影包已激活（1）')
   assert.deepEqual(slot(await api('status'), home.id), renamed)
+  await page.locator('nav').getByText('模组与资源包', { exact: true }).click()
+  await page.getByText('材质包', { exact: true }).click()
+  const current = page.getByTestId('resources-active')
+  await pinned(current)
+  await expect(current.locator('li').first()).toHaveAttribute('data-value', resource)
+  await click('调整材质包顺序')
+  await expect(stack.locator('li').first()).toHaveAttribute('data-value', resource)
+  await pack('active', paint.id).getByRole('button', { name: /^上移/ }).click()
+  await page.getByTestId('pack-confirm').click()
+  await expect(current.locator('li').first()).toHaveAttribute('data-value', paint.id)
+  renamed.resources = [resource, paint.id]
+  await page.getByText('光影包', { exact: true }).click()
+  await expect(page.getByTestId('shaders-active')).toContainText('glow')
+  await click('选择光影包')
+  await toggle('active', 'glow')
+  await page.getByTestId('pack-confirm').click()
+  await expect(page.getByTestId('shaders-active')).toHaveCount(0)
+  await page.getByRole('switch', { name: '启用 glow' }).click()
+  await expect(page.getByTestId('shaders-active')).toContainText('glow')
+  assert.deepEqual(slot(await api('status'), home.id), renamed)
+  await page.locator('nav').getByText('世界管理', { exact: true }).click()
 
   const bay = { ...slot(full, addon.id), name: '潮汐海湾', mods: ['bay'] }
   const originalBay = slot(full, addon.id)
@@ -478,6 +603,7 @@ try {
   assert.ok((await reopened.api('status')).audit.some((e) => e.source === 'mcp'))
   const persisted = await reopened.api('status')
   assert.deepEqual(persisted.worlds[0], renamed)
+  assert.deepEqual(persisted.shaders.map((pack) => pack.id).sort(), ['glow', 'haze'])
   assert.deepEqual(slot(persisted, addon.id), bay)
   assert.equal(persisted.active, null)
   assert.equal(persisted.worlds.length, 4)

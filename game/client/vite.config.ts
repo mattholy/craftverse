@@ -61,7 +61,13 @@ export default defineConfig({
         const file = resolve(import.meta.dirname, `../../mod_sdk/schemas/${type}.schema.json`)
         this.addWatchFile(file)
         const ajv = new Ajv({ code: { source: true, esm: true }, ownProperties: true })
-        return standaloneCode(ajv, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))))
+        const module = standaloneCode(ajv, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))))
+        // Ajv emits CommonJS runtime helpers even in standalone ESM mode.
+        // Vite serves these virtual modules directly in development.
+        return module.replace(
+          /const (\w+) = require\("(ajv\/dist\/runtime\/\w+)"\)\.default;/g,
+          'import $1Module from "$2.js";const $1 = $1Module.default ?? $1Module;',
+        )
       },
     },
     {

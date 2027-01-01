@@ -22,6 +22,7 @@ use craftverse_engine::localization::Messages;
 use game::Game;
 pub use game::Library;
 use identity::Administrator;
+pub(crate) use packs::MAX_PLAN_BYTES;
 use serde_json::{Value, json};
 use std::{
     env,
@@ -80,20 +81,24 @@ pub struct Panel {
     cookie: String,
     credentials: tokio::sync::Mutex<()>,
 }
+pub struct Admission {
+    pub players: Arc<Players>,
+    pub catalog: game::Catalog,
+    pub plan: Value,
+    pub changed: tokio::sync::watch::Receiver<()>,
+}
+
 impl Panel {
-    pub fn current(&self) -> Option<(Arc<Players>, game::Catalog)> {
+    pub fn current(&self) -> Option<Admission> {
+        // One snapshot for the catalog, cosmetics and change notification.
         let game = self.game.lock().ok()?;
         let r = game.running.as_ref()?;
-        Some((r.players.clone(), r.catalog))
-    }
-    pub fn selection(&self) -> Option<Arc<str>> {
-        Some(self.game.lock().ok()?.running.as_ref()?.selection.clone())
-    }
-    pub fn public_packages(&self) -> Vec<String> {
-        self.game
-            .lock()
-            .map(|g| g.packs.public_packages())
-            .unwrap_or_default()
+        Some(Admission {
+            players: r.players.clone(),
+            catalog: r.catalog,
+            plan: game.requirements()?,
+            changed: r.players.watch_packages(),
+        })
     }
     pub fn subscribe(&self) -> tokio::sync::watch::Receiver<()> {
         self.changes.subscribe()
