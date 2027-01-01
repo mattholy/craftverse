@@ -159,7 +159,7 @@
     "server": "Dedicated server",
     "room": "Friend room",
     "serverOwner": "The server keeps running when you leave. Temporary worlds are deleted on shutdown. Servers configured with a world directory keep the save.",
-    "roomOwner": "The host keeps the save. The room closes when the host stops sharing or leaves.",
+    "roomOwner": "The host keeps the save. The room closes when the host leaves or stops sharing. Invitations do not include a copy. Guests cannot export the world.",
     "code": "Invitation code",
     "roomPending": "Enter the five-minute invitation code and wait for host approval.",
     "disconnectBack": "Disconnect and go back",

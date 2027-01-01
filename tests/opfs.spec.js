@@ -785,6 +785,7 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   page,
 }) => {
   test.setTimeout(60000)
+  await simulateLock(page)
   await page.goto('./')
   const button = (name) => page.getByRole('button', { name, exact: true })
   await button('登录').click()
@@ -817,6 +818,16 @@ test('cvworld sharing removes public key bindings and keeps same-name originals'
   expect(Object.keys(copy.save.records)).toEqual(
     Object.keys(original.save.records).filter((k) => k === 'simulation'),
   )
+  expect(await header(page, 'Public')).toEqual(original)
+  const canvas = await enter(page, 'Public (2)')
+  await canvas.click()
+  await page.mouse.click(640, 360, { button: 'right' })
+  await expect(canvas).toHaveAttribute('data-edits', '1')
+  await page.keyboard.press('Escape')
+  await leave(page)
+  const edited = await header(page, 'Public (2)')
+  expect(edited.id).toBe(copy.id)
+  expect(Object.keys(edited.save.records).some((key) => key.startsWith('surface/'))).toBe(true)
   expect(await header(page, 'Public')).toEqual(original)
 })
 
