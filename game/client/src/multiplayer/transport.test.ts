@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { destination, exact } from './transport'
+import { expect, test, vi } from 'vitest'
+import { destination, exact, connect, localClient } from './transport'
 
 test('only accepts the pinned loopback service', () => {
   const url = 'https://127.0.0.1:8443/play'
@@ -29,4 +29,39 @@ test('reads bounded binary frames across split and joined stream writes', async 
   expect(await read(2)).toEqual(Uint8Array.of(3, 4))
   await expect(read(16385)).rejects.toThrow('cv:transport')
   await expect(read(2)).rejects.toThrow('cv:transport')
+})
+
+test('embedded and non-local clients cannot reach the transport constructor', async () => {
+  const attempt = vi.fn()
+  try {
+    vi.stubGlobal(
+      'WebTransport',
+      class {
+        constructor() {
+          attempt()
+        }
+        get datagrams() {
+          return undefined
+        }
+      },
+    )
+    for (const [hostname, embedded] of [
+      ['localhost', true],
+      ['127.0.0.1', true],
+      ['example.org', false],
+      ['', false],
+    ] as const) {
+      const frame = { top: {} }
+      if (!embedded) frame.top = frame
+      vi.stubGlobal('window', frame)
+      vi.stubGlobal('location', { hostname })
+      expect(localClient()).toBe(false)
+      await expect(
+        connect('https://127.0.0.1:4433/play#' + 'ab'.repeat(32), new AbortController().signal),
+      ).rejects.toThrow('cv:transport')
+    }
+    expect(attempt).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

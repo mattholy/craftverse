@@ -156,6 +156,13 @@
     "retry": "Reconnect"
   },
   "online": {
+    "server": "Dedicated server",
+    "room": "Friend room",
+    "serverOwner": "The server keeps the world running when you leave. This temporary world is deleted when the process stops.",
+    "roomOwner": "The host keeps the save. The room closes when the host stops sharing or leaves.",
+    "code": "Invitation code",
+    "roomPending": "Friend invitations are not available yet.",
+    "disconnectBack": "Disconnect and go back",
     "join": "Join server",
     "leave": "Leave server",
     "cancel": "Cancel connection",

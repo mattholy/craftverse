@@ -6,6 +6,7 @@ import { rememberVisit, type Character } from '../identity/visits'
 import { connect, destination } from './transport'
 
 const props = defineProps<{ character: Character }>()
+const emit = defineEmits<{ busy: [value: boolean]; joined: [] }>()
 const address = ref('')
 const password = ref('')
 const status = shallowRef<Message>()
@@ -16,6 +17,7 @@ async function check(join: boolean) {
   if (pending.value) return
   const controller = new AbortController()
   pending.value = controller
+  emit('busy', true)
   status.value = msg('online.checking')
   try {
     const target = address.value.trim()
@@ -32,7 +34,10 @@ async function check(join: boolean) {
     await connect(target, controller.signal, {
       identity,
       update(list, self, world) {
-        if (!players.value) rememberVisit({ server: url, world }, props.character)
+        if (!players.value) {
+          rememberVisit({ server: url, world }, props.character)
+          emit('joined')
+        }
         players.value = list
         current.value = self
         status.value = msg('online.connected', { count: Object.keys(list).length })
@@ -45,6 +50,7 @@ async function check(join: boolean) {
         ? failure(error)
         : msg('errors.transport')
   } finally {
+    emit('busy', false)
     pending.value = undefined
     players.value = undefined
   }

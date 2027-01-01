@@ -12,7 +12,7 @@ import {
   defineAsyncComponent,
 } from 'vue'
 import IdentityPanel from './identity/IdentityPanel.vue'
-import LastCharacter from './identity/LastCharacter.vue'
+import OnlineMenu from './multiplayer/OnlineMenu.vue'
 import { describe, type Character } from './identity/visits'
 import { loadIdentities } from './identity/vault'
 import WorldSession from './WorldSession.vue'
@@ -20,7 +20,6 @@ import type { World } from './worlds'
 import { useGamepad } from './gamepad'
 import { preferences } from './settings'
 import SettingsPanel from './SettingsPanel.vue'
-import ServerForm from './multiplayer/ServerForm.vue'
 import { localClient } from './multiplayer/transport'
 import WorldMenu from './WorldMenu.vue'
 import TitleMark from './TitleMark.vue'
@@ -29,7 +28,7 @@ import type { ActionInput } from './input'
 
 import { useBoot } from './boot'
 import { probe } from './probe'
-const vFocus = { mounted: (el: HTMLElement) => el.focus() }
+const multiplayer = localClient()
 const world = shallowRef<{ save: World; character: Character }>()
 const session = shallowRef<InstanceType<typeof WorldSession>>()
 const { waiting, switching, apply, blocked } = useOffline(async () =>
@@ -219,44 +218,13 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
           @close="screen = 'home'"
           :ready="state === 'ready' && !panelActive"
         />
-        <div
-          v-else-if="screen === 'multi' && active"
-          class="shelf browser-menu"
-          tabindex="-1"
-          v-focus
-          @keydown.esc="screen = 'home'"
-        >
-          <h2>{{ t('menu.multi') }}</h2>
-          <div class="entries">
-            <p class="current-character">
-              {{ t('menu.activeCharacter', { name: active.name, code: active.fingerprint }) }}
-            </p>
-            <LastCharacter destination="multiplayer" :characters="characters" :active="active" />
-            <ServerForm v-if="localClient()" :key="active.publicKey" :character="active" />
-            <p v-else>{{ t('menu.unavailable') }}</p>
-          </div>
-          <div class="menu-buttons">
-            <div>
-              <button
-                v-for="k in ['join', 'direct', 'add'] as const"
-                :key="k"
-                @click="unavailable(`menu.${k}`)"
-              >
-                {{ t(`menu.${k}`) }}
-              </button>
-            </div>
-            <div>
-              <button
-                v-for="k in ['edit', 'deleteShort', 'reload'] as const"
-                :key="k"
-                @click="unavailable(`menu.${k}`)"
-              >
-                {{ t(`menu.${k}`) }}
-              </button>
-              <button data-back @click="screen = 'home'">{{ t('app.back') }}</button>
-            </div>
-          </div>
-        </div>
+        <OnlineMenu
+          v-else-if="screen === 'multi' && active && multiplayer"
+          :key="active.publicKey"
+          :active="active"
+          :characters="characters"
+          @close="screen = 'home'"
+        />
         <div v-else class="shelf home">
           <TitleMark />
           <div class="title-actions">
@@ -272,8 +240,10 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
               {{ t('menu.local') }}
             </button>
             <button
-              :disabled="!active"
-              :title="!active ? t('menu.needCharacter') : undefined"
+              :disabled="!active || !multiplayer"
+              :title="
+                !multiplayer ? t('menu.unavailable') : !active ? t('menu.needCharacter') : undefined
+              "
               @click="screen = 'multi'"
             >
               {{ t('menu.multi') }}
@@ -291,6 +261,7 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
             </button>
             <div class="shortcuts">
               <button
+                :disabled="!multiplayer"
                 :title="t('menu.friends')"
                 :aria-label="t('menu.friends')"
                 @click="unavailable('menu.friends')"
