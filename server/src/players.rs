@@ -183,6 +183,8 @@ impl Participant {
         let mut pulse = tokio::time::interval(Duration::from_millis(50));
         pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let id = self.session.number().to_string();
+        let mut bulk = None::<tokio::task::JoinHandle<()>>;
+        let mut interval = 0_u32;
         let mut updated = true;
         let mut received = 0;
         loop {
@@ -205,6 +207,18 @@ impl Participant {
             tokio::select! {
                 _=pulse.tick()=>{
                  received=0;
+                 interval=interval.wrapping_add(1);
+                 if interval%6==1&&bulk.as_ref().is_none_or(|t|t.is_finished()){
+                   let bytes=self.players.play.lock().ok()?.patch_for(&self.key,&id)?;
+                   let connection=self.connection.clone();
+                   bulk=Some(tokio::spawn(async move{
+                    let _=timeout(Duration::from_secs(3),async{
+                      let mut out=connection.open_uni().await.ok()?.await.ok()?;
+                      out.write_all(bytes.as_bytes()).await.ok()?;
+                      out.finish().await.ok()
+                    }).await;
+                   }));
+                 }
                  let pose=self.players.play.lock().ok()?.pose_for(&self.key,&id,f32::NAN)?;
                  if pose.len()<=self.connection.max_datagram_size()?{self.connection.send_datagram(pose.as_bytes()).ok()?;}
                 }

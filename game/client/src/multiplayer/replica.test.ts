@@ -22,3 +22,22 @@ test('absolute poses survive gaps and reordering without using client coordinate
     })
   game.move(new Set(['KeyW']))
 })
+test('delta gap waits for a full baseline; late scope cannot replace it', () => {
+  const g = new Replica()
+  const pose = (scope: string, tick: number) =>
+    g.motion(
+      JSON.stringify({ scope, tick, eye: [0, 0, 0], yaw: 0, pitch: 0, peers: [], target: [] }),
+    )
+  const patch = (scope: string, base: number, revision: number, tick: number) =>
+    g.bulk(JSON.stringify({ scope, tick, revision, base, edits: [[0, 1, 2, revision]] }))
+  pose('a', 1)
+  patch('a', 0, 1, 1)
+  patch('a', 2, 3, 4)
+  expect(g.revision).toBe(1)
+  patch('a', 0, 9, 9)
+  expect(g.revision).toBe(9)
+  pose('b', 10)
+  patch('b', 0, 10, 10)
+  patch('a', 0, 11, 11)
+  expect(g.tiles.value.get('0,1,2')).toEqual([0, 1, 2, 10])
+})

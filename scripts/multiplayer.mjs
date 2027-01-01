@@ -115,11 +115,28 @@ try {
     await form.getByRole('button', { name: /加入开发服|Join server/ }).click()
   }
   const [{ page, check, form }, other] = clients
+  async function walk(form) {
+    const view = form.locator('.replica')
+    const canvas = view.locator('canvas')
+    await expect(canvas).toHaveAttribute('data-tiles', /^[1-9]/, { timeout: 12000 })
+    const before = await view.getAttribute('data-eye')
+    await canvas.focus()
+    await form.page().keyboard.down('KeyD')
+    await expect(view).not.toHaveAttribute('data-eye', before, { timeout: 5000 })
+    await form.page().keyboard.up('KeyD')
+    console.log(
+      'Moved',
+      before,
+      await view.getAttribute('data-eye'),
+      await canvas.getAttribute('data-tiles'),
+    )
+  }
   const peers = form.locator('li')
   await joinServer(form, 'invalid password')
   await expect(form.getByRole('status')).toContainText('无法解锁')
   await joinServer(form)
   await expect(peers).toHaveCount(1)
+  await walk(form)
   await expect(page.locator('.last-character')).toContainText('River')
   await expect(page.getByRole('button', { name: '好友房间' })).toBeDisabled()
   await joinServer(other.form)
@@ -217,6 +234,7 @@ try {
   await joinRoom()
   await admit.getByText('允许加入').click({ timeout: 20000 })
   await expect(guest.locator('li')).toHaveCount(2)
+  await walk(guest)
   const route = await guest.locator('output').innerText()
   console.log('WebRTC', route)
   expect(route).toMatch(process.env.CV_RELAY === '1' ? /relay/ : /host/)

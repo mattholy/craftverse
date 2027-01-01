@@ -96,6 +96,22 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     const world = view.getBigUint64(0).toString()
     const self = view.getBigUint64(8).toString()
     await writer.write(await presence.identity.prove(manifest.subarray(0, 2), value, challenge))
+    void (async () => {
+      const streams = session.incomingUnidirectionalStreams.getReader()
+      for (;;) {
+        const stream = await streams.read()
+        if (stream.done) break
+        const chunks = stream.value.getReader()
+        let data = ''
+        for (;;) {
+          const chunk = await chunks.read()
+          if (chunk.done) break
+          data += decode.decode(chunk.value)
+          if (data.length > 262144) throw new Error('cv:transport')
+        }
+        presence.game.bulk(data)
+      }
+    })().catch(close)
     presence.game.drive = (packet) => {
       if ((outgoing.desiredSize ?? 0) > 0) void outgoing.write(encode.encode(packet)).catch(close)
     }

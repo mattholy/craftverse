@@ -166,6 +166,7 @@ export async function joinRoom(code: string, signal: AbortSignal, guest: Presenc
       }
     }
     const path = await pipe.ready()
+    pipe.receiveBulk((data) => guest.game.bulk(data))
     pipe.motion.onmessage = ({ data }) => guest.game.motion(data)
     guest.game.drive = (packet) => {
       if (pipe.motion.bufferedAmount < 1024) pipe.motion.send(packet)
@@ -217,14 +218,20 @@ export function serve(
   const pending = new Set<Applicant>()
   let next = 1
   let negotiating = 0
+  let interval = 0
   const pulse = setInterval(() => {
     if (!peers.size) return
+    interval++
     const { paused, yaw } = host.view()
     if (host.play.party_tick(paused)) host.dirty()
     for (const [key, { pipe, id }] of peers) {
       if (pipe.life.signal.aborted || pipe.motion.bufferedAmount > 2048) continue
       const pose = host.play.pose_for('player/' + key, id, yaw)
       if (pose) pipe.motion.send(pose)
+      if (interval % 6 === 1 && pipe.chunks.bufferedAmount < 65536) {
+        const data = host.play.patch_for('player/' + key, id)
+        if (data) pipe.bulk(data)
+      }
     }
   }, 50)
   signal.addEventListener('abort', () => clearInterval(pulse), { once: true })

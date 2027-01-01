@@ -13,6 +13,32 @@ export type Pose = {
 }
 // Session-local only. Positions supplied by peers are never used as movement requests.
 export class Replica {
+  tiles = shallowRef(new Map<string, number[]>())
+  revision = 0
+  private scope = ''
+  private since = -1
+  bulk(data: string) {
+    const { scope, base, revision, tick, edits } = JSON.parse(data)
+    if (
+      scope !== this.scope ||
+      tick < this.since ||
+      revision <= this.revision ||
+      (base && base !== this.revision) ||
+      !Array.isArray(edits) ||
+      edits.length > 10000
+    )
+      return
+    const tiles = new Map<string, number[]>(base ? this.tiles.value : [])
+    for (const tile of edits) {
+      if (!Array.isArray(tile) || tile.length !== 4 || !tile.every(Number.isSafeInteger)) return
+      const k = tile.slice(0, 3).join(',')
+      if (tile[3] < 0) tiles.delete(k)
+      else tiles.set(k, tile)
+    }
+    if (tiles.size > 5000) return
+    this.revision = revision
+    this.tiles.value = tiles
+  }
   pose = shallowRef<Pose>()
   drive?: (packet: string) => void
   yaw = 0
@@ -39,6 +65,12 @@ export class Replica {
     if (!this.pose.value) {
       this.yaw = p.yaw
       this.pitch = p.pitch
+    }
+    if (this.scope !== p.scope) {
+      this.scope = p.scope
+      this.since = this.pose.value ? p.tick : 0
+      this.revision = 0
+      this.tiles.value = new Map()
     }
     this.pose.value = p
   }

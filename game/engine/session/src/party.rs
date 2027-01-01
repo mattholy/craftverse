@@ -18,6 +18,7 @@ pub(super) struct Member {
     vertical: i32,
     pub(super) yaw: f32,
     pitch: f32,
+    baseline: Baseline,
     drive: Drive,
     slots: Value,
     selected: u8,
@@ -85,6 +86,7 @@ impl Play {
         };
         if let Some(m) = self.party.get_mut(key) {
             m.input.cancel();
+            m.baseline = Baseline::default();
             m.drive = Drive::default();
             m.session = session.into();
             m.permissions = rights;
@@ -122,6 +124,7 @@ impl Play {
                 vertical: 0,
                 yaw: 0.,
                 pitch: -0.48,
+                baseline: Baseline::default(),
                 drive: Drive::default(),
                 slots: json!(vec![Value::Null; 9]),
                 selected: 0,
@@ -288,6 +291,87 @@ impl Play {
    if local_yaw.is_finite() && instance==p.instance{peers.push([local[0],local[1],local[2],local_yaw])}
    peers.retain(|a|(a[0]-eye[0]).abs()<32.&&(a[2]-eye[2]).abs()<32.);
    json!({"tick":p.clock,"ack":m.drive.seq,"eye":eye,"yaw":m.yaw,"pitch":m.pitch,"scope":p.instance,"target":p.target(m.yaw,m.pitch),"peers":peers,"build":m.permissions.dig}).to_string()
+  })
+    }
+}
+
+#[derive(Default)]
+struct Baseline {
+    scope: String,
+    revision: u32,
+    tiles: BTreeMap<[i64; 3], u32>,
+}
+impl Play {
+    // Flood from the eye through connected air. Unloaded and enclosed voxels never leave the host.
+    fn exposed(&self) -> BTreeMap<[i64; 3], u32> {
+        const W: usize = 19;
+        const H: usize = 13;
+        let eye = self.eye();
+        let [x, y, z] = [
+            eye[0].floor() as i64,
+            eye[1].floor() as i64,
+            eye[2].floor() as i64,
+        ];
+        let mut seen = [false; W * W * H];
+        let mut queue = vec![[x, y, z]];
+        let mut tiles = BTreeMap::new();
+        while let Some([a, b, c]) = queue.pop() {
+            let (dx, dy, dz) = (
+                (a - x + 9) as usize,
+                (b - y + 7) as usize,
+                (c - z + 9) as usize,
+            );
+            if dx >= W
+                || dy >= H
+                || dz >= W
+                || std::mem::replace(&mut seen[(dx * H + dy) * W + dz], true)
+            {
+                continue;
+            }
+            let pos = [a, b, c];
+            match self.world.get(Block(pos)) {
+                Ok(Some(v)) => {
+                    tiles.insert(pos, self.materials.entries[v.id.index() as usize].rgb);
+                }
+                Ok(None) => queue.extend([
+                    [a - 1, b, c],
+                    [a + 1, b, c],
+                    [a, b - 1, c],
+                    [a, b + 1, c],
+                    [a, b, c - 1],
+                    [a, b, c + 1],
+                ]),
+                Err(_) => {}
+            }
+        }
+        tiles
+    }
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
+    pub fn patch_for(&mut self, key: &str, id: &str) -> Option<String> {
+        if !self.current(key, id) {
+            return None;
+        }
+        self.member(key,|p,m|{
+   let old=&mut m.baseline;
+   let tiles=p.exposed();
+   let scope=p.instance();
+   let full=old.scope!=scope||old.revision.is_multiple_of(8);
+   let mut edits=Vec::new();
+   for (&[x,y,z],&rgb) in &tiles{
+     if full||old.tiles.get(&[x,y,z])!=Some(&rgb){edits.push([x,y,z,i64::from(rgb)]);}
+   }
+   if !full{
+     for &[x,y,z] in old.tiles.keys(){
+       if !tiles.contains_key(&[x,y,z]){edits.push([x,y,z,-1])}
+     }
+   }
+   let base=if full{0}else{old.revision};
+   old.tiles=tiles;
+   old.scope=scope;
+   old.revision+=1;
+   json!({"scope":old.scope,"tick":p.clock,"base":base,"revision":old.revision,"edits":edits}).to_string()
   })
     }
 }
