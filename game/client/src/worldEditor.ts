@@ -33,10 +33,18 @@ export function choosePack(
   const target = entries.find((e) => packKey(e.files) === key)
   if (!target) throw new Error('cv:worldChanged')
   if (active) {
+    const shader = kind === 'textures' && target.files.source?.['resources/effects.json']
     for (const other of entries) {
-      if (other === target || manifest(other.files).id !== id) continue
-      for (const section of ['mods', 'textures'] as const)
-        if (enabled(other, section, world)) setEnabled(other, section, world, false)
+      if (other === target) continue
+      const samePackage = manifest(other.files).id === id
+      if (samePackage && enabled(other, 'mods', world)) setEnabled(other, 'mods', world, false)
+      // One renderer pass per world. Switching shaders leaves the previous
+      // pack's independent mod (and all other worlds) untouched.
+      if (
+        (samePackage || (shader && other.files.source?.['resources/effects.json'])) &&
+        enabled(other, 'textures', world)
+      )
+        setEnabled(other, 'textures', world, false)
     }
   }
   setEnabled(target, kind, world, active)

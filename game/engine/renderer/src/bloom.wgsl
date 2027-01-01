@@ -1,4 +1,5 @@
 @group(0) @binding(0) var scene: texture_2d<f32>;
+override strength: f32 = 1.0;
 
 @vertex fn vertex(@builtin(vertex_index) id:u32) -> @builtin(position) vec4f {
     let uv = vec2f(f32(id & 1u), f32(id >> 1u));
@@ -19,5 +20,5 @@
             glow += color * bright * exp(-0.15*f32(x*x+y*y));
         }
     }
-    return vec4f(base + glow * 0.045,1);
+    return vec4f(base + glow * 0.045 * strength,1);
 }

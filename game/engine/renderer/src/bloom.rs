@@ -17,6 +17,7 @@ impl Bloom {
         device: &Device,
         config: &SurfaceConfiguration,
         plan: Vec<Pass>,
+        strength: f64,
     ) -> js_sys::Promise {
         let memory = device.push_error_scope(ErrorFilter::OutOfMemory);
         let internal = device.push_error_scope(ErrorFilter::Internal);
@@ -51,7 +52,10 @@ impl Bloom {
                 module: &shader,
                 entry_point: Some("fragment"),
                 targets: &[Some(config.format.into())],
-                compilation_options: Default::default(),
+                compilation_options: PipelineCompilationOptions {
+                    constants: &[("strength", strength)],
+                    ..Default::default()
+                },
             }),
             primitive: Default::default(),
             depth_stencil: None,

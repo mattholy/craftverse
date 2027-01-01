@@ -72,12 +72,10 @@ function toggle(entry: Entry, kind: Section, event: Event) {
 }
 function adjust(entry: Entry, key: string, event: Event) {
   const input = event.target as HTMLInputElement
-  const next = values(entry, id)
+  // Store explicit choices only. A mixed pack can have a disabled section.
   entry.settings ??= {}
-  entry.settings[id] = {
-    ...next,
-    [key]: input.type === 'checkbox' ? input.checked : input.valueAsNumber,
-  }
+  entry.settings[id] ??= {}
+  entry.settings[id][key] = input.type === 'checkbox' ? input.checked : input.valueAsNumber
 }
 function moveTab(event: KeyboardEvent) {
   const all = tabs.value

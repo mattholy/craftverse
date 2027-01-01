@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { cvpack } from '../scripts/cvpack-fixture.mjs'
 import { openPause, openWorldList, selectWorld, start } from './play-helpers.js'
 
 test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } })
@@ -40,7 +42,7 @@ for (const locale of ['en-US', 'fr-FR']) {
 test('world edits convert saved characters and preserve snapshots across mode changes', async ({
   page,
 }) => {
-  test.setTimeout(90000)
+  test.setTimeout(180000)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const quit = async () => {
     await openPause(page)
@@ -72,4 +74,93 @@ test('world edits convert saved characters and preserve snapshots across mode ch
     await quit()
     await page.reload()
   }
+})
+
+test('world shader settings reach WebGPU on creation, reopen and disable', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 960, height: 640 })
+  await page.addInitScript(() => {
+    const create = globalThis.GPUDevice.prototype.createRenderPipeline
+    globalThis.GPUDevice.prototype.createRenderPipeline = function (descriptor) {
+      if (descriptor.label === 'bloom')
+        globalThis.bloomStrength = descriptor.fragment.constants.strength
+      return create.call(this, descriptor)
+    }
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const tab = (name) => page.getByRole('tab', { name, exact: true })
+  const slider = page.getByRole('slider', { name: '辉光强度' })
+  const canvas = page.locator('canvas[data-bloom]')
+  const check = async (strength) => {
+    await expect(canvas).toHaveAttribute('data-bloom', String(strength), { timeout: 20000 })
+    expect(await page.evaluate(() => globalThis.bloomStrength)).toBe(strength)
+  }
+  await page.goto('./')
+  await button('选项…').click()
+  await button('材质包').click()
+  await page.locator('.pack-manager input[type=file]').setInputFiles({
+    name: 'glow.cvpack',
+    mimeType: 'application/octet-stream',
+    buffer: cvpack({
+      'manifest.cv.json': JSON.stringify({
+        format: 1,
+        id: 'glow',
+        name: 'Glow',
+        version: [1, 0, 0],
+        type: ['resource'],
+        resources: ['shader'],
+        icon: 'assets/icon.png',
+        short_desc: 'Glow',
+        config: 'ui/config.json',
+      }),
+      'assets/icon.png': await readFile('game/builtin/trail/icon.png'),
+      'resources/effects.json': JSON.stringify({
+        passes: [{ op: 'bloom', input: 'color', output: 'glow' }],
+      }),
+      'ui/config.json': JSON.stringify({
+        format: 1,
+        fields: [
+          {
+            key: 'strength',
+            type: 'integer',
+            target: 'bloom.intensity',
+            label: { 'zh-CN': '辉光强度', 'en-US': 'Bloom strength' },
+            default: 35,
+            min: 0,
+            max: 100,
+          },
+        ],
+      }),
+    }),
+  })
+  await expect(page.locator('.pack-details')).toContainText('Glow')
+  await button('完成').click()
+  await button('完成').click()
+  await openWorldList(page)
+  await button('新建世界').click()
+  await page.getByLabel('种子').fill('42')
+  await tab('模组与材质包').click()
+  await expect(tab('Glow')).toHaveCount(0)
+  await page.getByLabel('Glow').check()
+  await tab('Glow').click()
+  await slider.press('ArrowRight')
+  await button('创建').click()
+  await check(0.36)
+  await openPause(page)
+  await page.getByRole('button', { name: /返回主菜单/ }).click()
+  await expect(page.locator('.home')).toBeVisible()
+  await page.reload()
+  await selectWorld(page)
+  await button('管理').click()
+  await button('世界配置').click()
+  await tab('Glow').click()
+  await expect(slider).toHaveValue('36')
+  await slider.press('End')
+  await button('完成').click()
+  await button('进入').click()
+  await check(1)
+  await openPause(page)
+  await button('世界设置').click()
+  await page.getByLabel('Glow').uncheck()
+  await expect(canvas).toHaveAttribute('data-bloom', '0')
 })

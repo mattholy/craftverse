@@ -8,6 +8,7 @@ import { sharing } from './multiplayer/room'
 import { localClient } from './multiplayer/transport'
 import { Soundscape, sounds } from './sound'
 import { applyDefaultTiles } from './defaultTiles'
+import { worldBloom } from './worldBloom'
 import { openPlay, presentation } from './games'
 
 import { computed, nextTick, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
@@ -63,6 +64,10 @@ const life = new AbortController()
 const { signal } = life
 let sound: Soundscape | undefined
 let scene: Scene | undefined
+const effect = worldBloom(() => {
+  if (paused.value) draw()
+})
+const bloomProblem = effect.problem
 let saves: Saves | undefined
 const saveStatus = computed(() => (stage.value === 'playing' ? saves?.status.value : undefined))
 const protectedStorage = ref(true)
@@ -386,13 +391,14 @@ function configureUi(settings = props.settings) {
   } catch {
     /* An unavailable local library must not block a world. */
   }
-  const { mods, themes } = activeContent(props.world.id, entries)
+  const { mods, themes, bloom } = activeContent(props.world.id, entries)
   theme = selectedTheme(settings.theme, pack.theme, themes)
   if (theme.rejected.length) throw new Error('cv:uiInvalid')
   const next = createUi(mods, pack, host?.portable_storage())
   ui?.registry.clear()
   ui = next
   hud = ui.registry.list('hud')
+  if (effect.configure(bloom) && stage.value === 'playing' && paused.value) draw()
   if (stage.value === 'playing') refresh()
 }
 
@@ -713,6 +719,7 @@ function release() {
     window.dispatchEvent(new CustomEvent('cv-release', { detail: Array.from(host.close()) }))
   host?.free()
   host = undefined
+  effect.configure(0)
   scene?.free()
   scene = undefined
 }
@@ -727,6 +734,7 @@ function fail(e: unknown) {
     configuring.value = false
     inventory.value = false
     pause()
+    effect.configure(0)
     scene?.free()
     scene = undefined
   } else release()
@@ -756,6 +764,7 @@ function draw() {
     scene.perspective(perspective.value)
     el.dataset.perspective = String(perspective.value)
     const result = scene.first_person(w, h, host, target, yaw, pitch)
+    effect.afterDraw(scene, el)
     const range = host.distance_stats()
     el.dataset.horizon = range.join(',')
     const state = horizonStatus(range)
@@ -1344,6 +1353,7 @@ onBeforeUnmount(() => {
         </select></label
       >
       <WorldContent :world="world.id" :validate="validateMods" @change="configureUi()" />
+      <small v-if="bloomProblem" role="status">{{ t(bloomProblem) }}</small>
       <small v-if="!protectedStorage">{{ t('play.temporary') }}</small>
     </div>
   </GameDialog>

@@ -374,8 +374,8 @@ impl Scene {
         if self.depth.is_none() {
             return Err("cv:draw".into());
         }
-        let plan = crate::post::compile(json, self.config.width, self.config.height)?;
-        Ok(Bloom::prepare(&self.device, &self.config, plan))
+        let (plan, strength) = crate::post::configure(json, self.config.width, self.config.height)?;
+        Ok(Bloom::prepare(&self.device, &self.config, plan, strength))
     }
 
     pub fn set_effect(&mut self, effect: Bloom) -> Result<(), JsValue> {
