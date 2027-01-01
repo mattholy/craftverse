@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import RecipeBook from './RecipeBook.vue'
+import KeyGuide from './KeyGuide.vue'
+import type { Settings } from './settings'
 import InventoryPlayer from './InventoryPlayer.vue'
 import CreativeCatalog from './CreativeCatalog.vue'
 import UiPanel from './ui/UiPanel.vue'
@@ -24,6 +26,7 @@ const props = defineProps<{
   icons: Record<string, string>
   palette: readonly string[]
   usingPad: boolean
+  settings: Settings
 }>()
 const emit = defineEmits<{
   change: []
@@ -340,6 +343,12 @@ onMounted(() => {
 })
 </script>
 <template>
+  <Teleport
+    to="body"
+    v-if="usingPad && settings.guide && (sheet || (creative && ui.tabs.length && !personal))"
+  >
+    <KeyGuide class="bag-hints" :settings="settings" pad menu :inventory="sheet" />
+  </Teleport>
   <CreativeCatalog
     v-if="creative && ui.tabs.length && !personal"
     :ui="ui"
@@ -384,7 +393,15 @@ onMounted(() => {
       </button>
       <button class="quiet" @click="emit('close')">{{ t('play.back') }}</button>
     </div>
-    <small v-if="!sheet" class="guide">{{ t(usingPad ? 'bag.pad' : 'bag.keys') }}</small>
+    <KeyGuide
+      v-if="!sheet && usingPad && settings.guide"
+      class="guide"
+      :settings="settings"
+      pad
+      menu
+      inventory
+    />
+    <small v-if="!sheet && !usingPad" class="guide">{{ t('bag.keys') }}</small>
 
     <InventoryPlayer v-if="sheet" />
     <button
@@ -850,6 +867,17 @@ input {
 .inventory {
   position: relative;
   user-select: none;
+}
+.bag-hints {
+  position: fixed;
+  bottom: 8px;
+  right: 8px;
+  z-index: 1;
+}
+.inventory .key-guide.guide {
+  justify-content: flex-start;
+  gap: 4px;
+  font-size: 12px;
 }
 .inventory .guide {
   margin: 4px 0;

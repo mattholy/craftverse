@@ -29,6 +29,7 @@ export function horizonStatus(range: Uint32Array) {
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
 import { applyLocale, keyName } from './i18n'
 import InputGlyph from './InputGlyph.vue'
+import { usePadIcons } from './padIcons'
 import PackManager from './PackManager.vue'
 import type { PackAction } from './packActions'
 import {
@@ -38,11 +39,10 @@ import {
   controls,
   modifiers,
   padCodes,
-  padNames,
+  padFamilies,
   padActions,
   padChoices,
   physicalButton,
-  padName,
   padDefaults,
   type PadAction,
   activeVideo,
@@ -108,6 +108,7 @@ function copy(settings: Settings) {
   return { ...settings, padBindings: { ...settings.padBindings }, bindings }
 }
 const draft = ref(copy(props.settings))
+const { detected, family, padNames, padName } = usePadIcons(() => draft.value)
 function rebind(action: PadAction, event: Event) {
   const bindings = draft.value.padBindings
   const code = Number((event.target as HTMLSelectElement).value)
@@ -225,6 +226,17 @@ watch(
           ><input v-model="draft.mouse" type="checkbox"
         /></label>
         <h3>{{ t('settings.controller') }}</h3>
+        <label class="wide"
+          >{{ t('settings.padStyle') }}
+          <select v-model="draft.padStyle">
+            <option value="auto">
+              {{ t('settings.autoPad', { family: t(`settings.${detected ?? 'xbox'}`) }) }}
+            </option>
+            <option v-for="style in padFamilies" :key="style" :value="style">
+              {{ t(`settings.${style}`) }}
+            </option>
+          </select>
+        </label>
         <label class="slider">
           <span>{{ t('settings.deadzone', { value: draft.deadzone }) }}</span>
           <input v-model.number="draft.deadzone" type="range" min="0" max="80" step="5" />
@@ -238,16 +250,16 @@ watch(
         >
         <label
           >{{ t('settings.confirm')
-          }}<InputGlyph aria-hidden="true" pad :name="padNames[draft.confirm]!" />
+          }}<InputGlyph aria-hidden="true" :pad="family" :name="padNames[draft.confirm]!" />
           <select class="icon-select" v-model="draft.confirm">
-            <option :value="0">{{ t('settings.south') }}</option>
-            <option :value="1">{{ t('settings.east') }}</option>
+            <option :value="0">{{ t('settings.south', { key: padNames[0]! }) }}</option>
+            <option :value="1">{{ t('settings.east', { key: padNames[1]! }) }}</option>
           </select></label
         >
         <label>{{ t('settings.swap') }}<input v-model="draft.swap" type="checkbox" /></label>
         <label v-for="action in padActions" :key="action">
           {{ t(`padActions.${action}`) }}
-          <InputGlyph aria-hidden="true" pad :name="padName(draft, action)" />
+          <InputGlyph aria-hidden="true" :pad="family" :name="padName(action)" />
           <select
             class="icon-select"
             :value="draft.padBindings[action]"
@@ -282,7 +294,7 @@ watch(
               }}<InputGlyph
                 v-if="draft.bindings[a.id]!.pad"
                 aria-hidden="true"
-                pad
+                :pad="family"
                 :name="padNames[Number(draft.bindings[a.id]!.pad)]!"
               /><select
                 :class="{ 'icon-select': draft.bindings[a.id]!.pad }"

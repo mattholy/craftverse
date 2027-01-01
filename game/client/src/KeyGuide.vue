@@ -2,54 +2,66 @@
 import { computed } from 'vue'
 import { keyName, t } from './i18n'
 import InputGlyph from './InputGlyph.vue'
-import { directions, padNames, padName, type Settings } from './settings'
+import { usePadIcons } from './padIcons'
+import { directions, type Settings } from './settings'
 
 const props = defineProps<{
   settings: Settings
   menu?: boolean
+  inventory?: boolean
   pad?: boolean
   guest?: boolean
   locked?: boolean
   creative?: boolean
   flying?: boolean
 }>()
+const { family, padNames, padName } = usePadIcons(() => props.settings)
 const rows = computed(() => {
   const { settings: s, menu, pad, guest, locked, flying, creative } = props
   const hints: { action: string; keys: string[] }[] = []
   const add = (action: string, ...keys: string[]) => hints.push({ action, keys })
-  const confirm = padNames[s.confirm]!
+  const names = padNames.value
+  const confirm = names[s.confirm]!
+  if (props.inventory) {
+    add(t('guide.navigate'), 'dpad')
+    add(t('guide.pickPlace'), confirm)
+    add(t('guide.split'), names[2]!)
+    add(t('guide.transfer'), names[3]!)
+    add(t('guide.back'), names[1 - s.confirm]!)
+    return hints
+  }
   if (menu) {
     add(t('guide.navigate'), pad ? 'dpad' : 'Tab')
     add(t('guide.confirm'), pad ? confirm : 'Enter')
-    if (pad) add(t('guide.back'), padNames[1 - s.confirm]!)
+    if (pad) add(t('guide.back'), names[1 - s.confirm]!)
     return hints
   }
   if (guest) add(t('guide.drag'), 'Mouse0')
   else if (pad) add(t('guide.look'), 'RS')
   else if (!locked) add(t('guide.capture'), 'Mouse0')
   add(t('guide.move'), ...(pad ? ['LS'] : directions.map((k) => keyName(s[k]))))
-  if (!flying) add(t('guide.sprint'), pad ? padName(s, 'sprint') : keyName(s.sprint))
-  add(t(flying ? 'guide.descend' : 'guide.crouch'), pad ? padName(s, 'crouch') : keyName(s.crouch))
-  add(t(flying ? 'guide.ascend' : 'guide.jump'), pad ? padName(s, 'jump') : keyName(s.jump))
-  if (creative) add(t('guide.flight'), pad ? padName(s, 'flight') : keyName(s.jump) + ' ×2')
+  if (!flying) add(t('guide.sprint'), pad ? padName('sprint') : keyName(s.sprint))
+  add(t(flying ? 'guide.descend' : 'guide.crouch'), pad ? padName('crouch') : keyName(s.crouch))
+  add(t(flying ? 'guide.ascend' : 'guide.jump'), pad ? padName('jump') : keyName(s.jump))
+  if (creative) add(t('guide.flight'), pad ? padName('flight') : keyName(s.jump) + ' ×2')
   if (!guest) {
     const [dig, place] = pad
-      ? [padName(s, 'dig'), padName(s, 'place')]
+      ? [padName('dig'), padName('place')]
       : s.mouse
         ? ['Mouse2', 'Mouse0']
         : ['Mouse0', 'Mouse2']
     add(t('guide.dig'), dig!)
     add(t('guide.place'), place!)
-    add(t('guide.bag'), pad ? padName(s, 'inventory') : keyName(s.inventory))
+    add(t('guide.bag'), pad ? padName('inventory') : keyName(s.inventory))
   }
-  add(t('guide.menu'), pad ? '☰' : 'Esc')
+  add(t('guide.menu'), pad ? names[9]! : 'Esc')
   return hints
 })
 </script>
 <template>
   <aside class="key-guide" :class="{ menu, pad, guest }" :aria-label="t('guide.title')">
     <span v-for="row in rows" :key="row.action" class="hint-row">
-      <InputGlyph v-for="key in row.keys" :key="key" :name="key" :pad="pad" />
+      <InputGlyph v-for="key in row.keys" :key="key" :name="key" :pad="pad ? family : undefined" />
       <span>{{ row.action }}</span>
     </span>
   </aside>

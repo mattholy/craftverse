@@ -175,6 +175,98 @@ test('cancel a stalled resource then open, exit and reject a missing manifest', 
   await expect(page.locator('.shelf')).toContainText('还没有本地世界')
   await expect(enter).toBeDisabled()
 })
+for (const [locale, options, input, style, label] of [
+  ['en-US', 'Options…', 'Controls', 'Controller icons', 'Auto (Xbox)'],
+  ['fr-FR', '选项…', '键鼠与手柄', '手柄图标风格', '自动（Xbox）'],
+]) {
+  test('controller icon preferences in ' + locale, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ locale, baseURL })
+    await page.goto('./')
+    await page.getByRole('button', { name: options }).click()
+    await page.getByRole('button', { name: input, exact: true }).click()
+    await expect(page.getByLabel(style).locator('option:checked')).toHaveText(label)
+    await page.close()
+  })
+}
+
+test('controller icons follow the active device and respect saved overrides', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () =>
+        (globalThis.ids ?? []).map((id, index) => ({
+          id,
+          index,
+          connected: true,
+          mapping: 'standard',
+          axes: [0, 0, index === globalThis.moving ? 0.8 : 0.02, 0],
+          buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
+        })),
+    })
+  })
+  const devices = (ids, moving = -1) =>
+    page.evaluate(
+      ([ids, moving]) => {
+        globalThis.ids = ids
+        globalThis.moving = moving
+      },
+      [ids, moving],
+    )
+  const open = async () => {
+    await page.getByText('选项…').click()
+    await page.getByText('键鼠与手柄').click()
+  }
+  const style = page.getByLabel('手柄图标风格')
+  const glyph = (name) =>
+    page.getByRole('combobox', { name, exact: true }).locator('..').locator('kbd')
+  const jump = glyph('跳跃与上升')
+  const dig = glyph('破坏')
+  const pair = ['DualSense Wireless Controller', 'Pro Controller (Vendor: 057e Product: 2009)']
+  await page.goto('./')
+  await ensureCharacter(page)
+  await open()
+  await expect(style).toHaveValue('auto')
+  await expect(jump).toHaveAttribute('data-pad', 'xbox')
+  await devices(pair)
+  await expect(jump).toHaveText('×')
+  await expect(dig).toHaveText('R2')
+  await page.getByLabel('手柄背包').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'dist/ui/pad-playstation.png' })
+  await devices(pair, 1)
+  await expect(jump).toHaveText('B')
+  await expect(dig).toHaveText('ZR')
+  await devices(pair)
+  await expect(style.locator('option:checked')).toHaveText('自动（Nintendo Switch）')
+  await expect(glyph('手柄背包')).toHaveText('Y')
+  await expect(glyph('切换飞行')).toHaveText('X')
+  await page.screenshot({ path: 'dist/ui/pad-switch.png' })
+  await devices(pair, 0)
+  await expect(jump).toHaveText('×')
+  await devices([])
+  await expect(jump).toHaveText('A')
+  await devices(['Wireless Controller'])
+  await expect(dig).toHaveText('RT')
+  await style.selectOption('playstation')
+  await expect(jump).toHaveText('×')
+  await style.selectOption('xbox')
+  await expect(jump).toHaveText('A')
+  await style.selectOption('switch')
+  await devices(pair)
+  await page.getByLabel('手柄确认键').selectOption('1')
+  await page.getByLabel('交换左右扳机').check()
+  await expect(jump).toHaveText('A')
+  await expect(dig).toHaveText('ZL')
+  await page.reload()
+  await devices(pair, 0)
+  await expect(page.locator('.key-guide kbd')).toHaveText(['A', 'B'])
+  await open()
+  await expect(style).toHaveValue('switch')
+  await expect(dig).toHaveText('ZL')
+  await style.selectOption('auto')
+  await expect(jump).toHaveText('○')
+  await expect(dig).toHaveText('L2')
+  await expect(page.getByLabel('手柄确认键')).toHaveValue('1')
+})
+
 test('persistent settings and controller-only creation, entry, pause and exit', async ({
   page,
 }) => {
@@ -222,7 +314,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   const flight = page.getByLabel('切换飞行')
   await jump.selectOption('3')
   await expect(flight).toHaveValue('0')
-  await expect(flight.locator('..').locator('kbd')).toHaveText('B / ○')
+  await expect(flight.locator('..').locator('kbd')).toHaveText('B')
   await page.getByLabel('疾跑').selectOption('12')
   await page.getByLabel('手柄背包').scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'dist/ui/pad-settings.png' })
@@ -244,9 +336,7 @@ test('persistent settings and controller-only creation, entry, pause and exit', 
   await press(0)
   await expect(page.getByRole('button', { name: '键鼠与手柄' })).toBeFocused()
   await press(0)
-  await expect(page.locator('.key-guide .hint-row').filter({ hasText: '确认' })).toContainText(
-    'B / ○',
-  )
+  await expect(page.locator('.key-guide .hint-row').filter({ hasText: '确认' })).toContainText('B')
   await press(1)
   await expect(page.getByText('新建世界')).toBeEnabled()
   await press(1)

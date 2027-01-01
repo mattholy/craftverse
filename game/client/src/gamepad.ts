@@ -1,4 +1,5 @@
-import { onMounted, onBeforeUnmount, ref, type Ref } from 'vue'
+import { controllerKey } from './padIcons'
+import { onMounted, onBeforeUnmount, ref, provide, shallowRef, type Ref } from 'vue'
 import type { Settings } from './settings'
 
 function topDialog() {
@@ -45,28 +46,40 @@ export function useGamepad(settings: Ref<Settings>) {
   // A held stick must not swallow a new pause or confirm press.
   let held = 0
   let packageButtons = 0
-  let index: number | undefined
+  // Use the same physical device for navigation, gameplay and glyphs.
+  const controller = shallowRef<Gamepad>()
+  provide(controllerKey, controller)
   function reset() {
     usingPad.value = false
     packageButtons = 65535
     held = 63
-    index = undefined
+    controller.value = undefined
   }
   function poll() {
     frame = requestAnimationFrame(poll)
     if (document.hidden || !document.hasFocus()) return
-    let pad
+    let pads
     try {
-      pad = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard')
+      pads = navigator.getGamepads?.() ?? []
     } catch {
+      if (controller.value) reset()
       return
     }
-    if (!pad) {
-      if (index !== undefined) reset()
-      return
+    const current = controller.value
+    const thresholdAxis = settings.value.deadzone / 100
+    const inUse = (pad: Gamepad) =>
+      pad.buttons.some((b) => b.pressed) || pad.axes.some((axis) => Math.abs(axis) > thresholdAxis)
+    let first, prior, moving
+    for (const candidate of pads) {
+      if (!candidate?.connected || candidate.mapping !== 'standard') continue
+      first ??= candidate
+      if (candidate.index === current?.index) prior = candidate
+      if (inUse(candidate) && (!moving || candidate === prior)) moving = candidate
     }
-    if (index !== undefined && pad.index !== index) reset()
-    index = pad.index
+    const pad = moving ?? prior ?? first
+    if (current && (!prior || current.id !== prior.id)) reset()
+    if (!pad) return
+    controller.value = pad
     const down = (i: number) => pad.buttons[i]?.pressed
     const threshold = Math.max(0.5, settings.value.deadzone / 100)
     const direction = (axis: number) => (Math.abs(axis) > threshold ? Math.sign(axis) : 0)
@@ -93,11 +106,7 @@ export function useGamepad(settings: Ref<Settings>) {
     const pressed = active & ~held
     held = active
     if (!pressed) {
-      if (
-        pad.buttons.some((b) => b.pressed) ||
-        pad.axes.some((axis) => Math.abs(axis) > settings.value.deadzone / 100)
-      )
-        usingPad.value = true
+      if (moving) usingPad.value = true
       return
     }
     usingPad.value = true

@@ -44,34 +44,16 @@ export const padDefaults = {
 export type PadAction = keyof typeof padDefaults
 export const padActions = Object.keys(padDefaults) as PadAction[]
 export const padChoices = [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]
-export const padNames = [
-  'A / ×',
-  'B / ○',
-  'X / □',
-  'Y / △',
-  'LB',
-  'RB',
-  'LT',
-  'RT',
-  'View',
-  '☰',
-  'L3',
-  'R3',
-  '↑',
-  '↓',
-  '←',
-  '→',
-]
+export const padFamilies = ['xbox', 'playstation', 'switch'] as const
+export type PadFamily = (typeof padFamilies)[number]
 export function physicalButton(settings: Settings, code: number) {
   if (code === 0) return settings.confirm
   if (settings.swap && (code === 6 || code === 7)) return 13 - code
   return code
 }
-export function padName(settings: Settings, action: PadAction) {
-  return padNames[physicalButton(settings, settings.padBindings[action])]!
-}
 export const defaults = {
   padBindings: { ...padDefaults },
+  padStyle: 'auto' as 'auto' | PadFamily,
   language: 'auto' as 'auto' | 'zh-CN' | 'en-US',
   quality: 'balanced' as Quality,
   customVideo: null as Video | null,
@@ -177,6 +159,7 @@ export function valid(s: Settings, active: string[] = []) {
     s.deadzone >= 0 &&
     s.deadzone <= 80 &&
     [1, 2].includes(s.curve) &&
+    (s.padStyle === 'auto' || padFamilies.includes(s.padStyle)) &&
     [0, 1].includes(s.confirm) &&
     typeof s.swap === 'boolean' &&
     typeof s.invert === 'boolean'

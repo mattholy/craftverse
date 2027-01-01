@@ -135,6 +135,7 @@ test('standard controller alone opens, transfers, splits, crafts and resumes', a
         {
           connected: true,
           index: 0,
+          id: 'DualSense Wireless Controller',
           mapping: 'standard',
           axes: [0, 0, 0, 0],
           buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: globalThis.padKey === i })),
@@ -157,10 +158,12 @@ test('standard controller alone opens, transfers, splits, crafts and resumes', a
     }, keys)
   await start(page)
   await press(-1, 2)
+  await expect(page.locator('.bag-hints kbd[data-key="×"]')).toBeVisible()
   await expect(page.locator('.personal-tab')).toBeFocused()
   await press(0)
   const first = page.locator('.backpack .cell').first()
   await expect(first).toBeFocused()
+  await expect(page.locator('.inventory .key-guide kbd')).toHaveText(['×', '□', '△', '○'])
   await press(15, 3)
   await expect(page.locator('.backpack .cell').nth(9)).toHaveAccessibleName(/石头 × 8/)
   await press(14, 2, 13, 13, 13, 13)
@@ -171,6 +174,7 @@ test('standard controller alone opens, transfers, splits, crafts and resumes', a
   await expect(first).toHaveAccessibleName(/云杉原木 × 6/)
   await expect(page.locator('.backpack .cell').nth(1)).toHaveAccessibleName(/木板 × 4/)
   await press(1)
+  await expect(page.locator('.key-guide kbd[data-key="R2"]')).toBeVisible()
   await expect(page.locator('.session')).toHaveAttribute('data-paused', 'false')
 })
 

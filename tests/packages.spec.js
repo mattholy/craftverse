@@ -305,6 +305,7 @@ test('local action grants reject conflicts, rebind mouse, keyboard and pad and r
       value: () => [
         {
           index: 0,
+          id: 'Nintendo Switch Pro Controller',
           connected: true,
           mapping: 'standard',
           axes: [0, 0, 0, 0],
@@ -335,6 +336,7 @@ test('local action grants reject conflicts, rebind mouse, keyboard and pad and r
   await pad.selectOption('11')
   await expect(page.getByRole('alert')).toContainText('冲突')
   await pad.selectOption('8')
+  await expect(pad.locator('..').locator('kbd')).toHaveText('−')
   await resume()
   await page.keyboard.press('k')
   await expect(inventory).toBeVisible()

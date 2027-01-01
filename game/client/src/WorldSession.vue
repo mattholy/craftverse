@@ -10,6 +10,7 @@ import { applyDefaultTiles } from './defaultTiles'
 import { openPlay, presentation } from './games'
 
 import { computed, nextTick, watch, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { usePadIcons } from './padIcons'
 import { Controls, bindControls } from './controls'
 import SettingsPanel, { horizonLabel, horizonStatus } from './SettingsPanel.vue'
 import StatusStrip from './StatusStrip.vue'
@@ -20,7 +21,6 @@ import {
   activeVideo,
   renderSize,
   shortcuts,
-  padName,
   valid,
   type Settings,
 } from './settings'
@@ -399,6 +399,7 @@ function lockFailed() {
   lockError.value = true
   pause()
 }
+const { controller, padName, padNames } = usePadIcons(() => props.settings)
 const controls = new Controls(props.settings)
 let dispose: (() => void) | undefined
 let frame = 0
@@ -415,7 +416,7 @@ function tick(now: number) {
   frames.display()
   const dt = Math.min(0.08, Math.max(0, (now - previous) / 1000))
   previous = now
-  const { look, movement, dig } = controls.poll(navigator)
+  const { look, movement, dig } = controls.sample(controller.value)
   if (controls.inventory) {
     openInventory()
     return
@@ -977,10 +978,11 @@ onBeforeUnmount(() => {
           <p>
             {{
               t(usingPad ? 'settings.padGame' : 'settings.keysGame', {
-                flight: padName(settings, 'flight'),
-                jump: usingPad ? padName(settings, 'jump') : keyName(settings.jump),
-                crouch: usingPad ? padName(settings, 'crouch') : keyName(settings.crouch),
-                sprint: usingPad ? padName(settings, 'sprint') : keyName(settings.sprint),
+                menu: padNames[9]!,
+                flight: padName('flight'),
+                jump: usingPad ? padName('jump') : keyName(settings.jump),
+                crouch: usingPad ? padName('crouch') : keyName(settings.crouch),
+                sprint: usingPad ? padName('sprint') : keyName(settings.sprint),
               })
             }}
           </p>
@@ -990,18 +992,18 @@ onBeforeUnmount(() => {
           <p v-if="!creative">
             {{
               t(usingPad ? 'bag.openPad' : 'bag.open', {
-                inventory: usingPad ? padName(settings, 'inventory') : keyName(settings.inventory),
+                inventory: usingPad ? padName('inventory') : keyName(settings.inventory),
               })
             }}
           </p>
           <p v-if="creative">
             {{
               t(usingPad ? 'play.pad' : settings.mouse ? 'play.swapped' : 'play.keys', {
-                previous: padName(settings, 'previous'),
-                next: padName(settings, 'next'),
-                dig: padName(settings, 'dig'),
-                place: padName(settings, 'place'),
-                inventory: usingPad ? padName(settings, 'inventory') : keyName(settings.inventory),
+                previous: padName('previous'),
+                next: padName('next'),
+                dig: padName('dig'),
+                place: padName('place'),
+                inventory: usingPad ? padName('inventory') : keyName(settings.inventory),
               })
             }}
           </p>
@@ -1011,6 +1013,7 @@ onBeforeUnmount(() => {
     <Inventory
       v-else-if="inventory && host"
       ref="bag"
+      :settings="settings"
       :host="host"
       :ui="ui"
       :creative="creative"

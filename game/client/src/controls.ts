@@ -136,19 +136,6 @@ export class Controls {
     this.dy += y
   }
 
-  poll(device: Navigator): Input {
-    let pads
-    try {
-      pads = device.getGamepads?.() ?? []
-    } catch {
-      return this.sample()
-    }
-    const current = this.padIndex === undefined ? null : pads[this.padIndex]
-    return this.sample(
-      current?.connected ? current : pads.find((p) => p?.connected && p.mapping === 'standard'),
-    )
-  }
-
   sample(pad?: Pad | null): Input {
     if (pad?.connected && pad.mapping === 'standard') {
       if (this.padIndex !== undefined && this.padIndex !== pad.index) this.reset()

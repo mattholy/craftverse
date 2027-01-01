@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defaults, valid, padDefaults, padName } from './settings'
+import { defaults, valid, padDefaults, physicalButton } from './settings'
 import { expect, it } from 'vitest'
 import { bindControls, Controls } from './controls'
 
@@ -165,8 +165,8 @@ it('uses the remapped buttons for play, including edges, held inputs and guide n
   }
   expect(valid(s)).toBe(true)
   const c = new Controls(s)
-  expect(padName(s, 'flight')).toBe('B / ○')
-  expect(padName(s, 'place')).toBe('LT')
+  expect(physicalButton(s, s.padBindings.flight)).toBe(1)
+  expect(physicalButton(s, s.padBindings.place)).toBe(6)
   c.sample(pad([], 12, 10, 14, 15, 1))
   expect(c.buttons(false)).toBe(9)
   expect(c.inventory).toBe(true)

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { t } from './i18n'
-import { padNames } from './settings'
-const props = defineProps<{ name: string; pad?: boolean }>()
-const face = computed(() => (props.pad ? padNames.indexOf(props.name) : -1))
+import { layouts } from './padIcons'
+import type { PadFamily } from './settings'
+const props = defineProps<{ name: string; pad?: PadFamily }>()
+const face = computed(() => (props.pad ? layouts[props.pad].indexOf(props.name) : -1))
 const arrow = computed(() => ['↑', '→', '↓', '←'].indexOf(props.name))
 </script>
 <template>
@@ -45,26 +46,29 @@ const arrow = computed(() => ['↑', '→', '↓', '←'].indexOf(props.name))
     />
     <path fill="#757683" d="M8 8h4v4H8z" />
   </svg>
-  <kbd v-else-if="face >= 0 && face < 4" class="face" :data-key="name">
-    <b>{{ name[0] }}</b> /
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="9" fill="#25263a" stroke="#10111a" />
-      <g fill="none" stroke-width="1.9">
-        <path v-if="face === 0" stroke="#96c8ff" d="M6 6l8 8m-8 0 8-8" />
-        <circle v-else-if="face === 1" stroke="#ff918d" cx="10" cy="10" r="5.2" />
-        <path v-else-if="face === 2" stroke="#ffa4d3" d="M5.5 5.5h9v9h-9z" />
-        <path v-else stroke="#7eead0" d="M10 5l5 9H5z" />
-      </g></svg
-    ><span class="symbol">{{ name.at(-1) }}</span>
+  <kbd v-else-if="face >= 0 && face < 4" class="face" :data-pad="pad" :data-key="name">
+    <b v-if="pad !== 'playstation'">{{ name }}</b>
+    <template v-else>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="9" fill="#25263a" stroke="#10111a" />
+        <g fill="none" stroke-width="1.9">
+          <path v-if="face === 0" stroke="#96c8ff" d="M6 6l8 8m-8 0 8-8" />
+          <circle v-else-if="face === 1" stroke="#ff918d" cx="10" cy="10" r="5.2" />
+          <path v-else-if="face === 2" stroke="#ffa4d3" d="M5.5 5.5h9v9h-9z" />
+          <path v-else stroke="#7eead0" d="M10 5l5 9H5z" />
+        </g></svg
+      ><span class="symbol">{{ name }}</span></template
+    >
   </kbd>
   <kbd
     v-else
     :class="{
-      pad,
+      pad: !!pad,
       stick: pad && ['LS', 'RS', 'L3', 'R3'].includes(name),
-      trigger: pad && ['LT', 'RT'].includes(name),
+      trigger: pad && ['LT', 'RT', 'L2', 'R2', 'ZL', 'ZR'].includes(name),
     }"
     :data-key="name"
+    :data-pad="pad"
     >{{ name }}</kbd
   >
 </template>
@@ -114,20 +118,27 @@ kbd {
   border: 1px solid #10111a;
   box-shadow: inset 0 -2px #15162745;
 }
+.face[data-pad='switch'] b {
+  color: #fff;
+  background: #30303c;
+  box-shadow:
+    inset 0 -2px #12131b,
+    inset 0 1px #626470;
+}
 .symbol {
   position: absolute;
   clip-path: inset(50%);
 }
-.face[data-key^='A'] b {
+.face[data-pad='xbox'][data-key='A'] b {
   background: #92efab;
 }
-.face[data-key^='B'] b {
+.face[data-pad='xbox'][data-key='B'] b {
   background: #ff9f93;
 }
-.face[data-key^='X'] b {
+.face[data-pad='xbox'][data-key='X'] b {
   background: #95caff;
 }
-.face[data-key^='Y'] b {
+.face[data-pad='xbox'][data-key='Y'] b {
   background: #ffdb78;
 }
 
