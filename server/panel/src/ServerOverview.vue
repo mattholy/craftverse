@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NButton, NCard, NIcon, NEmpty, NTag, NEllipsis } from 'naive-ui'
+import { NButton, NCard, NIcon, NEmpty, NTag } from 'naive-ui'
 import {
   DownloadOutline,
   EarthOutline,
@@ -54,8 +54,7 @@ function restart() {
         >
       </div>
       <h2>{{ active?.name ?? t('worlds.waiting') }}</h2>
-      <code v-if="active">{{ status.world }}</code>
-      <p v-else>{{ t(status.worlds.length ? 'worlds.waitHint' : 'worlds.firstHint') }}</p>
+      <p v-if="!active">{{ t(status.worlds.length ? 'worlds.waitHint' : 'worlds.firstHint') }}</p>
       <div class="row wrap">
         <NButton :type="active ? 'default' : 'primary'" size="small" @click="page = 'worlds'">
           <template #icon
@@ -109,8 +108,7 @@ function restart() {
         <NIcon size="18"><LayersOutline /></NIcon>{{ t('overview.packages') }}
       </div>
       <div class="stat">
-        <b>{{ (profile?.packages.length ?? 0) + (active?.mods.length ?? 0) }}</b
-        ><NEllipsis>{{ profile?.id }}</NEllipsis>
+        <b>{{ (profile?.packages.length ?? 0) + (active?.mods.length ?? 0) }}</b>
       </div>
     </NCard>
   </div>
@@ -183,11 +181,10 @@ function restart() {
 .world h2 {
   font-weight: 650;
   font-size: clamp(21px, 2vw, 29px);
-  margin: 8px 0 4px;
+  margin: 8px 0 16px;
   overflow-wrap: anywhere;
   line-height: 1.3;
 }
-.world code,
 .world p {
   display: block;
   margin-bottom: 16px;
@@ -307,9 +304,6 @@ function restart() {
   .world h2 {
     font-size: 18px;
     text-wrap: balance;
-  }
-  .stat :deep(.n-ellipsis) {
-    display: none;
   }
 }
 </style>

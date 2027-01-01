@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { modList, selectedMods } from './worldPacks'
 import PackageInstall from './PackageInstall.vue'
 import { NButton, NCard, NTag, NSwitch, NEmpty, NTabs, NTabPane, NIcon } from 'naive-ui'
-import { CopyOutline, CubeOutline, CloudUploadOutline, LogoGithub } from '@vicons/ionicons5'
+import { CopyOutline, CloudUploadOutline, LogoGithub } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import { type Status, usePanel } from './panel'
 const { status } = defineProps<{ status: Status }>()
 const { t } = useI18n()
 const { pending, copy, act, active } = usePanel()
+const mods = computed(() => modList(status))
+const activated = computed(() => active.value && selectedMods(status, active.value))
 const installer = ref<'local' | 'github'>()
 </script>
 <template>
@@ -31,31 +34,10 @@ const installer = ref<'local' | 'github'>()
   <PackageInstall v-if="installer" :origin="installer" @close="installer = undefined" />
   <NCard>
     <NTabs type="line" animated>
-      <NTabPane name="profiles" :tab="t('packages.profiles')">
-        <p>{{ t('packages.explain') }}</p>
-        <section v-for="profile in status.profiles" :key="profile.id">
-          <div class="spread wrap">
-            <strong class="row"
-              ><NIcon><CubeOutline /></NIcon>{{ profile.id }}</strong
-            >
-            <NTag type="success" v-if="profile.active" :bordered="false">{{
-              t('packages.active')
-            }}</NTag>
-          </div>
-          <div v-for="pack in profile.packages" :key="pack.digest" class="pack">
-            <span>{{ pack.id }}</span
-            ><NTag size="small" :bordered="false">{{ pack.version }}</NTag>
-            <code :title="pack.digest">{{ pack.digest }}</code>
-            <NButton text :aria-label="t('packages.digest')" @click="copy(pack.digest)"
-              ><NIcon><CopyOutline /></NIcon
-            ></NButton>
-          </div>
-        </section>
-      </NTabPane>
       <NTabPane name="mods" :tab="t('packages.mods')">
         <p>{{ t('packages.installed') }}</p>
-        <NEmpty v-if="!status.mods.length" :description="t('packages.noMods')" />
-        <section v-for="mod in status.mods" :key="mod.id">
+        <NEmpty v-if="!mods.length" :description="t('packages.noMods')" />
+        <section v-for="mod in mods" :key="mod.id">
           <div class="pack">
             <strong>{{ mod.id }}</strong>
             <NTag size="small" :bordered="false">{{ mod.version }}</NTag>
@@ -64,7 +46,7 @@ const installer = ref<'local' | 'github'>()
               ><NIcon><CopyOutline /></NIcon
             ></NButton>
           </div>
-          <NTag v-if="active?.mods.includes(mod.id)" type="success" :bordered="false">{{
+          <NTag v-if="activated?.includes(mod.id)" type="success" :bordered="false">{{
             t('packages.active')
           }}</NTag>
         </section>

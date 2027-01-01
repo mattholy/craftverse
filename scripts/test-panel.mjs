@@ -76,6 +76,7 @@ try {
   assert.equal((await events()).status, 403)
   for (const action of [
     'create',
+    'edit',
     'install',
     'import',
     'start',
@@ -137,10 +138,17 @@ try {
   assert.equal((await request('save')).status, 400)
   assert.equal((await request('start', { id: '../.cv-admin' })).status, 400)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const publicLabels = () =>
+    expect(page.locator('body')).not.toContainText(/玩法配置|\bdefault\b|[a-z0-9_-]+:world:/, {
+      useInnerText: true,
+    })
   await expect(page.locator('.world h2')).toHaveText('等待启动世界')
   await click('世界管理')
   await click('创建世界')
   await page.getByLabel('世界名称', { exact: true }).fill('山林')
+  await publicLabels()
+  await expect(page.getByTestId('world-mods')).toHaveText('模组')
+  await expect(page.getByTestId('world-resources')).toHaveText('材质包')
   await page.getByLabel('世界种子', { exact: true }).fill('18446744073709551615')
   await click('创建')
   await expect(page.locator('.slot h2')).toHaveText('山林')
@@ -151,10 +159,12 @@ try {
   assert.equal(home.seed, '18446744073709551615')
   await click('启动')
   await expect(page.locator('.slot.live h2')).toHaveText('山林')
+  await publicLabels()
   await expect(page.getByRole('button', { name: '删除', exact: true })).toBeDisabled()
   assert.equal((await request('delete', { id: home.id })).status, 400)
   await page.locator('nav').getByText('服务器概览', { exact: true }).click()
   await expect(page.locator('svg[width="110"]')).toBeVisible()
+  await publicLabels()
   const observer = await page.context().newPage()
   await observer.goto(origin)
   await expect(observer.getByText('在线成员', { exact: true })).toBeVisible()
@@ -200,6 +210,7 @@ try {
     .locator('input[accept=".cvworld"]')
     .setInputFiles({ name: 'test.cvworld', mimeType: 'application/octet-stream', buffer: file })
   await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(home.name)
+  await publicLabels()
   await page.getByLabel('世界名称', { exact: true }).fill(bundle.name)
   await click('导入')
   await expect(page.locator('.slot h2')).toHaveCount(3)
@@ -209,6 +220,8 @@ try {
   assert.ok((await api('export', { id: copy.id })).includes('CVWORLD/1'))
   assert.equal((await api('status')).active, home.id)
   await page.locator('nav').getByText('模组与资源包', { exact: true }).click()
+  await expect(page.getByRole('button', { name: '本地安装' })).toBeVisible()
+  await publicLabels()
   await click('本地安装')
   await page.locator('input[webkitdirectory]').setInputFiles('mod_sdk/examples/bay')
   await click('安装')
@@ -231,7 +244,6 @@ try {
     name: '海湾',
     seed: '42',
     profile: 'default',
-    mods: ['bay'],
     resources: [paint.id],
   })
   const fifth = await api('create', {
@@ -239,12 +251,123 @@ try {
     seed: '29',
     mode: 'survival',
     profile: 'default',
+    mods: ['bay'],
+    resources: [paint.id],
   })
   assert.equal(
     (await request('create', { name: '第六', profile: 'default', seed: '20' })).status,
     400,
   )
-  assert.equal((await api('status')).worlds.length, 5)
+  const full = await api('status')
+  assert.equal(full.worlds.length, 5)
+  const slot = (state, id) => state.worlds.find((world) => world.id === id)
+  const previous = slot(full, home.id)
+  assert.deepEqual(previous.resources, [resource])
+  const edit = {
+    id: home.id,
+    name: '秋林',
+    profile: previous.profile,
+    mods: [],
+    resources: [paint.id],
+  }
+  assert.equal((await request('edit', edit)).status, 400)
+  for (const patch of [
+    { name: copy.name },
+    { seed: '1' },
+    { mode: 'survival' },
+    { mods: ['bay'] },
+    { resources: ['missing'] },
+  ])
+    assert.equal((await request('edit', { ...edit, previous, ...patch })).status, 400)
+  assert.deepEqual(slot(await api('status'), home.id), previous)
+  await api('edit', { ...edit, previous })
+  // A second admin still has the original dialog open. Do not overwrite the newer edit.
+  assert.equal((await request('edit', { ...edit, previous, name: '过期' })).status, 400)
+  const live = await api('status')
+  assert.equal(live.active, home.id)
+  assert.deepEqual(slot(live, home.id), { ...previous, ...edit })
+  assert.deepEqual(
+    live.resources.filter((r) => r.enabled).map((r) => r.id),
+    [paint.id],
+  )
+  assert.deepEqual(live.chat, full.chat)
+
+  await page.locator('nav').getByText('世界管理', { exact: true }).click()
+  await expect(page.locator('.slot.live h2')).toHaveText(edit.name)
+  await expect(page.getByRole('button', { name: '创建世界', exact: true })).toBeDisabled()
+  const editSlot = async (name) => {
+    const card = page
+      .locator('.slot')
+      .filter({ has: page.getByRole('heading', { name, exact: true }) })
+    await card.getByRole('button', { name: '编辑', exact: true }).click()
+    await expect(page.getByLabel('世界名称', { exact: true })).toHaveValue(name)
+    await expect(page.getByLabel('世界种子', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await publicLabels()
+  }
+  const mods = page.getByTestId('world-mods')
+  const resources = page.getByTestId('world-resources')
+  const pack = (side, value) =>
+    page.getByTestId('pack-' + side).locator(`li[data-value="${value}"]`)
+  const toggle = (side, value) => pack(side, value).getByRole('button').first().click()
+  await editSlot(edit.name)
+  await expect(mods).toBeDisabled()
+  await expect(resources).toContainText('已激活（1）')
+  await resources.click()
+  await toggle('active', paint.id)
+  await expect(pack('available', paint.id)).toBeVisible()
+  await page.getByTestId('pack-cancel').click()
+  await expect(page.getByTestId('pack-active')).toHaveCount(0)
+  await expect(resources).toContainText('已激活（1）')
+  await resources.click()
+  await expect(pack('active', paint.id)).toBeVisible()
+  await toggle('available', resource)
+  await pack('active', resource).getByRole('button', { name: /^上移/ }).click()
+  await expect(page.getByTestId('pack-active').locator('li').first()).toHaveAttribute(
+    'data-value',
+    resource,
+  )
+  await page.getByTestId('pack-confirm').click()
+  await expect(resources).toContainText('已激活（2）')
+  const renamed = { ...previous, name: '黎明林地', resources: [resource, paint.id] }
+  await page.getByLabel('世界名称', { exact: true }).fill(renamed.name)
+  await click('保存更改')
+  await expect(page.locator('.slot.live h2')).toHaveText(renamed.name)
+  await expect(resources).toHaveCount(0)
+  assert.deepEqual(slot(await api('status'), home.id), renamed)
+
+  const bay = { ...slot(full, addon.id), name: '潮汐海湾', mods: ['bay'] }
+  const originalBay = slot(full, addon.id)
+  const incompatible = await request('edit', {
+    id: addon.id,
+    previous: originalBay,
+    name: bay.name,
+    profile: 'coast',
+    mods: [],
+    resources: [],
+  })
+  assert.equal(incompatible.status, 400)
+  assert.equal((await incompatible.json()).error, 'modConflict')
+  assert.deepEqual(slot(await api('status'), addon.id), originalBay)
+  await editSlot(slot(full, addon.id).name)
+  await mods.click()
+  await toggle('available', 'bay')
+  await expect(pack('active', 'bay')).toBeVisible()
+  await page.getByTestId('pack-confirm').click()
+  await expect(mods).toContainText('已激活（1）')
+  await page.getByLabel('世界名称', { exact: true }).fill(bay.name)
+  await click('保存更改')
+  await expect(page.getByRole('heading', { name: bay.name, exact: true })).toBeVisible()
+  const counts = page.locator('.slot').filter({ hasText: bay.name }).locator('.packs')
+  await expect(counts).toContainText('模组已激活（1）')
+  await expect(counts).toContainText('材质包已激活（1）')
+  const edited = await api('status')
+  assert.equal(edited.active, home.id)
+  assert.deepEqual(slot(edited, addon.id), bay)
+  assert.equal(edited.worlds.length, 5)
+  console.log(
+    'Live edits, stale and immutable field rejection, pack selection, ordering and cancellation passed',
+  )
   await api('start', addon)
   assert.ok((await api('status')).resources.some((r) => r.enabled && r.id === paint.id))
   await api('stop', addon)
@@ -354,7 +477,8 @@ try {
   assert.ok(privateKey === readFileSync(secret, 'utf8'))
   assert.ok((await reopened.api('status')).audit.some((e) => e.source === 'mcp'))
   const persisted = await reopened.api('status')
-  assert.equal(persisted.worlds[0].id, home.id)
+  assert.deepEqual(persisted.worlds[0], renamed)
+  assert.deepEqual(slot(persisted, addon.id), bay)
   assert.equal(persisted.active, null)
   assert.equal(persisted.worlds.length, 4)
   assert.ok(persisted.console.some((e) => e.code === 'shutdown'))
@@ -365,6 +489,10 @@ try {
   assert.equal((await reopened.api('status')).chat.at(-1).text, 'Coast only')
   await reopened.api('start', addon)
   assert.ok((await reopened.api('status')).resources.some((r) => r.enabled && r.id === paint.id))
+  const saved = await reopened.api('export')
+  const archive = JSON.parse(saved.subarray(4, 4 + saved.readUInt32BE(0)))
+  assert.equal(archive.preview.name, bay.name)
+  assert.ok(archive.packages.some((p) => p.namespace === 'bay'))
   await reopened.api('logout')
   assert.equal((await reopened.request('status')).status, 401)
   console.log('Clean process restart, signed audit and hidden OpenPGP identity passed')

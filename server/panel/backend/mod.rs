@@ -141,6 +141,7 @@ impl Panel {
             && matches!(
                 action,
                 "create"
+                    | "edit"
                     | "start"
                     | "stop"
                     | "delete"
@@ -221,6 +222,11 @@ impl Panel {
                 let id = game.create(args, action == "import")?;
                 self.audit(source, action, Some(&id));
                 return Ok(Output::Data(json!({"id":id})));
+            }
+            "edit" => {
+                let id = get("id")?;
+                game.edit(id, args)?;
+                target = Some(id);
             }
             "install" => game.install(args)?,
             "restart" => {
@@ -459,7 +465,7 @@ async fn api(
     // Authenticate large uploads before allocating a body, then recheck the
     // session in web() in case it expired while the data was arriving.
     let max = match action.as_str() {
-        "install" | "import" => {
+        "install" | "import" | "edit" => {
             match p.auth.try_lock() {
                 Ok(auth) => match auth.state(session) {
                     "ready" => (),
@@ -468,10 +474,10 @@ async fn api(
                 },
                 Err(_) => return error("busy"),
             }
-            if action == "install" {
-                16 * 1024 * 1024
-            } else {
-                86 * 1024 * 1024
+            match action.as_str() {
+                "install" => 16 * 1024 * 1024,
+                "edit" => 128 * 1024,
+                _ => 86 * 1024 * 1024,
             }
         }
         _ => 16384,

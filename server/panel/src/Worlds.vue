@@ -3,6 +3,9 @@ import { ref } from 'vue'
 import { NButton, NCard, NIcon, NTag, NEmpty, NProgress } from 'naive-ui'
 import {
   AddOutline,
+  CreateOutline,
+  CubeOutline,
+  ColorPaletteOutline,
   CloudUploadOutline,
   PlayOutline,
   StopOutline,
@@ -13,11 +16,12 @@ import {
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import { usePanel, type Slot, type Status } from './panel'
+import { selectedMods } from './worldPacks'
 import WorldForm from './WorldForm.vue'
 const { status } = defineProps<{ status: Status }>()
 const { act, active, confirm, pending, copy } = usePanel()
 const { t } = useI18n()
-const editor = ref<'create' | 'import'>()
+const editor = ref<'create' | 'import' | Slot>()
 function run(world: Slot, action: 'start' | 'delete' | 'stop') {
   const execute = () => act(action, { id: world.id })
   const name = world.name
@@ -118,26 +122,21 @@ function run(world: Slot, action: 'start' | 'delete' | 'stop') {
           >
         </div>
         <div class="row wrap packs">
-          <NTag size="small" :title="t('worlds.profile')">{{ world.profile }}</NTag>
-          <NTag
-            v-for="mod in world.mods"
-            :key="mod"
-            type="info"
-            size="small"
-            :title="t('worlds.mods')"
-            >{{ mod }}</NTag
-          >
-          <NTag
-            v-for="pack in world.resources"
-            :key="pack"
-            type="warning"
-            size="small"
-            :title="t('worlds.resources')"
-            >{{ pack }}</NTag
-          >
+          <NTag size="small" :bordered="false">
+            <template #icon
+              ><NIcon><CubeOutline /></NIcon
+            ></template>
+            {{ t('worlds.modsActive', { count: selectedMods(status, world).length }) }}
+          </NTag>
+          <NTag size="small" :bordered="false">
+            <template #icon
+              ><NIcon><ColorPaletteOutline /></NIcon
+            ></template>
+            {{ t('worlds.resourcesActive', { count: world.resources.length }) }}
+          </NTag>
         </div>
       </div>
-      <div class="row wrap">
+      <div class="row wrap actions">
         <NButton
           v-if="status.active === world.id"
           type="warning"
@@ -153,6 +152,12 @@ function run(world: Slot, action: 'start' | 'delete' | 'stop') {
           <template #icon
             ><NIcon><SwapHorizontalOutline v-if="active" /><PlayOutline v-else /></NIcon></template
           >{{ t(active ? 'worlds.switch' : 'worlds.start') }}
+        </NButton>
+        <NButton :disabled="!!pending" @click="editor = world">
+          <template #icon
+            ><NIcon><CreateOutline /></NIcon
+          ></template>
+          {{ t('worlds.editButton') }}
         </NButton>
         <NButton :disabled="!!pending" @click="act('export', { id: world.id })">
           <template #icon
@@ -172,7 +177,13 @@ function run(world: Slot, action: 'start' | 'delete' | 'stop') {
       </div>
     </div>
   </NCard>
-  <WorldForm v-if="editor" :operation="editor" :status="status" @close="editor = undefined" />
+  <WorldForm
+    v-if="editor"
+    :operation="typeof editor === 'string' ? editor : 'edit'"
+    :world="typeof editor === 'string' ? undefined : editor"
+    :status="status"
+    @close="editor = undefined"
+  />
 </template>
 <style scoped>
 .live {
@@ -196,5 +207,12 @@ p,
   white-space: normal;
   height: auto;
   min-height: 24px;
+}
+@media (max-width: 680px) {
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
 }
 </style>

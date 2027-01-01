@@ -3,6 +3,42 @@
 import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import { github, local } from '../server/panel/src/packages.ts'
+import {
+  importedMods,
+  modOptions,
+  resolveMods,
+  selectedMods,
+} from '../server/panel/src/worldPacks.ts'
+
+// Hidden launcher profiles can overlap. Editing only a name must not change
+// the exact selection or reorder the original package list.
+const pin = (id) => ({ id, version: '1', digest: id + '-digest' })
+const status = {
+  defaultProfile: 'default',
+  profiles: [
+    { id: 'bay', packages: [pin('base'), pin('bay')] },
+    { id: 'reverse', packages: [pin('bay'), pin('base')] },
+    { id: 'default', packages: [pin('base')] },
+    { id: 'mod-coast', packages: [pin('coast')] },
+  ],
+  mods: [pin('bay')],
+}
+assert.deepEqual(
+  modOptions(status).map((m) => m.value),
+  ['bay', 'coast'],
+)
+assert.deepEqual(resolveMods(status, []), { profile: 'default', mods: [] })
+assert.deepEqual(resolveMods(status, ['bay']), { profile: 'default', mods: ['bay'] })
+const original = { profile: 'reverse', mods: [] }
+assert.deepEqual(resolveMods(status, selectedMods(status, original), original), original)
+const pins = [{ namespace: 'coast', digest: 'coast-digest' }]
+assert.deepEqual(resolveMods(status, importedMods(status, pins)), {
+  profile: 'mod-coast',
+  mods: [],
+})
+assert.equal(resolveMods(status, ['missing']), undefined)
+assert.equal(resolveMods(status, ['bay', 'bay']), undefined)
+assert.deepEqual(importedMods(status, [{ namespace: 'bay', digest: 'wrong' }]), [])
 
 const cwd = 'mod_sdk/examples/bay'
 const files = Object.fromEntries(

@@ -60,6 +60,25 @@ struct Selection {
     packages: Vec<Package>,
 }
 
+/// Saved regions contain edits, not a copy of every generated block. Even
+/// an unvisited dimension needs the same terrain providers after an edit.
+pub(super) fn same_terrain(before: &str, after: &str) -> Result<()> {
+    let inputs = |raw: &str| -> Result<_> {
+        let selection: Selection = serde_json::from_str(raw).map_err(|_| INVALID)?;
+        let terrain = selection
+            .packages
+            .into_iter()
+            .filter(|p| p.files.contains_key("data/worldgen.json"))
+            .map(|p| p.digest)
+            .collect::<BTreeSet<_>>();
+        Ok((selection.root, terrain))
+    };
+    if inputs(before)? != inputs(after)? {
+        return Err("modConflict");
+    }
+    Ok(())
+}
+
 impl Package {
     fn info(&self) -> Result<Manifest> {
         Manifest::parse(Source {

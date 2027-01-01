@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import {
   NModal,
   NForm,
@@ -8,49 +8,81 @@ import {
   NInput,
   NIcon,
   NAlert,
-  NSelect,
   NRadioButton,
   NRadioGroup,
 } from 'naive-ui'
-import { ShuffleOutline, FolderOpenOutline } from '@vicons/ionicons5'
+import {
+  ShuffleOutline,
+  FolderOpenOutline,
+  CubeOutline,
+  ColorPaletteOutline,
+} from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
-import { usePanel, type Status } from './panel'
+import { usePanel, type Slot, type Status } from './panel'
+import PackTransfer from './PackTransfer.vue'
+import { modOptions, selectedMods, resolveMods, importedMods } from './worldPacks'
 
-const { status, operation } = defineProps<{ status: Status; operation: 'create' | 'import' }>()
+const { status, operation, world } = defineProps<{
+  status: Status
+  operation: 'create' | 'import' | 'edit'
+  world?: Slot
+}>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { act, pending } = usePanel()
-const name = ref('')
-const profile = ref(status.defaultProfile ?? status.profiles[0]?.id)
+// Keep the edit baseline unchanged across SSE snapshots. The host checks it
+// before saving so another administrator's updates cannot be overwritten.
+const previous = world
+const name = ref(previous?.name ?? '')
 const seed = ref(status.seed)
 const mode = ref('creative')
-const mods = ref<string[]>([])
-const resources = ref<string[]>([])
+const baseline = previous ?? { profile: status.defaultProfile, mods: [] }
+const initial = selectedMods(status, baseline)
+const mods = ref([...initial])
+const resources = ref([...(previous?.resources ?? [])])
+const transfer = ref<'mods' | 'resources'>()
+const locked = computed(() => !!previous && status.active === previous.id)
+const full = computed(() => operation !== 'edit' && status.worlds.length >= 5)
+const selection = computed(() => resolveMods(status, mods.value, baseline))
+watch(locked, (running) => {
+  if (!running) return
+  if (transfer.value === 'mods') transfer.value = undefined
+  mods.value = [...initial]
+})
 const picker = ref<HTMLInputElement>()
 const archive = ref<File>()
 const error = ref('')
 const pins = ref<string[]>([])
 const duplicate = computed(() =>
-  status.worlds.some((slot) => slot.name.toLowerCase() === name.value.trim().toLowerCase()),
+  status.worlds.some(
+    (world) =>
+      world.id !== previous?.id && world.name.toLowerCase() === name.value.trim().toLowerCase(),
+  ),
 )
 const reading = ref(false)
 const busy = computed(() => !!pending.value || reading.value)
-const profiles = computed(() => status.profiles.map(({ id }) => ({ label: id, value: id })))
-const option = ({ id, version }: { id: string; version: string }) => ({
-  label: id + ' · ' + version,
-  value: id,
-})
-const additional = computed(() =>
-  status.mods
-    .filter(
-      (m) =>
-        !status.profiles.find((p) => p.id === profile.value)?.packages.some((p) => p.id === m.id),
-    )
-    .map(option),
+const blocked = computed(
+  () =>
+    busy.value ||
+    duplicate.value ||
+    !name.value.trim() ||
+    !selection.value ||
+    full.value ||
+    (operation === 'import' && !archive.value),
 )
-function resetPacks() {
-  mods.value = []
-  resources.value = []
+const options = computed(() =>
+  transfer.value === 'mods'
+    ? modOptions(status)
+    : status.resources.map(({ id, version, compatible }) => ({
+        label: id + ' · ' + version,
+        value: id,
+        disabledReason: locked.value && !compatible ? t('packages.incompatible') : undefined,
+      })),
+)
+function apply(values: string[]) {
+  if (transfer.value === 'mods' && !locked.value) mods.value = values
+  if (transfer.value === 'resources') resources.value = values
+  transfer.value = undefined
 }
 function randomSeed() {
   seed.value = crypto.getRandomValues(new BigUint64Array(1))[0]!.toString()
@@ -82,18 +114,17 @@ async function choose(event: Event) {
     if (
       header.packages.length > 128 ||
       !header.packages.every(
-        (p: { namespace: string }) => typeof p?.namespace === 'string' && p.namespace.length <= 128,
+        (p: { namespace: string; digest: string }) =>
+          typeof p?.namespace === 'string' &&
+          p.namespace.length <= 128 &&
+          typeof p.digest === 'string',
       )
     )
       throw new Error()
     const ids = new Set<string>(header.packages.map((p: { namespace: string }) => p.namespace))
     pins.value = [...ids]
     if (!name.value.trim()) name.value = header.preview.name.slice(0, 48)
-    const matching = status.profiles
-      .filter((p) => p.packages.every((pack) => ids.has(pack.id)))
-      .sort((a, b) => b.packages.length - a.packages.length)[0]
-    if (matching) profile.value = matching.id
-    mods.value = additional.value.filter((m) => ids.has(m.value)).map((m) => m.value)
+    mods.value = importedMods(status, header.packages)
     archive.value = file
   } catch {
     error.value = 'errors.archive'
@@ -110,20 +141,12 @@ function encode(file: File) {
   })
 }
 async function submit() {
-  if (
-    duplicate.value ||
-    busy.value ||
-    !name.value.trim() ||
-    !profile.value ||
-    status.worlds.length >= 5
-  )
-    return
+  if (blocked.value || !selection.value || transfer.value) return
   error.value = ''
-  const common = {
-    name: name.value.trim(),
-    profile: profile.value,
-    mods: mods.value,
-    resources: resources.value,
+  const common = { name: name.value.trim(), ...selection.value, resources: resources.value }
+  if (operation === 'edit') {
+    if (previous && (await act('edit', { ...common, id: previous.id, previous }))) emit('close')
+    return
   }
   if (operation === 'create') {
     if (!/^\d{1,20}$/.test(seed.value) || BigInt(seed.value) > 18446744073709551615n) {
@@ -152,7 +175,7 @@ async function submit() {
     preset="card"
     style="width: min(540px, 94vw); max-height: 92dvh; overflow: auto"
     :mask-closable="false"
-    :close-on-esc="!busy"
+    :close-on-esc="!busy && !transfer"
     :closable="!busy"
     :title="t('worlds.' + operation)"
     @update:show="emit('close')"
@@ -218,59 +241,87 @@ async function submit() {
           </NRadioGroup>
         </NFormItem>
       </template>
-      <NFormItem :label="t('worlds.profile')" required :show-feedback="false">
-        <NSelect
-          v-model:value="profile"
-          :options="profiles"
-          :aria-label="t('worlds.profile')"
-          @update:value="resetPacks"
-        />
-      </NFormItem>
-      <NFormItem :label="t('worlds.mods')" :show-feedback="false">
-        <NSelect
-          v-model:value="mods"
-          :options="additional"
-          multiple
-          :disabled="!additional.length || busy"
-          :placeholder="t(additional.length ? 'worlds.optional' : 'worlds.none')"
-          :aria-label="t('worlds.mods')"
-        />
-      </NFormItem>
-      <NFormItem :label="t('worlds.resources')" :show-feedback="false">
-        <NSelect
-          v-model:value="resources"
-          :options="status.resources.map(option)"
-          multiple
-          :disabled="!status.resources.length || busy"
-          :placeholder="t(status.resources.length ? 'worlds.optional' : 'worlds.none')"
-          :aria-label="t('worlds.resources')"
-        />
-      </NFormItem>
-      <p v-if="resources.length > 1" class="detail">{{ t('worlds.order') }}</p>
-      <NAlert v-if="error || status.worlds.length >= 5" type="error" role="alert">{{
-        t(error || 'errors.worldLimit')
-      }}</NAlert>
+      <div class="choices">
+        <NButton
+          data-testid="world-mods"
+          :disabled="busy || locked"
+          :secondary="!!mods.length"
+          :type="mods.length ? 'primary' : 'default'"
+          @click="transfer = 'mods'"
+        >
+          <template #icon
+            ><NIcon><CubeOutline /></NIcon
+          ></template>
+          {{ mods.length ? t('worlds.modsActive', { count: mods.length }) : t('worlds.mods') }}
+        </NButton>
+        <NButton
+          data-testid="world-resources"
+          :disabled="busy"
+          :secondary="!!resources.length"
+          :type="resources.length ? 'primary' : 'default'"
+          @click="transfer = 'resources'"
+        >
+          <template #icon
+            ><NIcon><ColorPaletteOutline /></NIcon
+          ></template>
+          {{
+            resources.length
+              ? t('worlds.resourcesActive', { count: resources.length })
+              : t('worlds.resources')
+          }}
+        </NButton>
+      </div>
+      <p v-if="locked" class="detail">{{ t('worlds.modsLocked') }}</p>
+      <NAlert v-if="error || full || !selection" type="error" role="alert">
+        {{ t(error || (full ? 'errors.worldLimit' : 'worlds.invalidMods')) }}
+      </NAlert>
       <div class="row" style="justify-content: flex-end">
         <NButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</NButton>
-        <NButton
-          type="primary"
-          attr-type="submit"
-          :loading="busy"
-          :disabled="
-            duplicate ||
-            !name.trim() ||
-            !profile ||
-            status.worlds.length >= 5 ||
-            (operation === 'import' && !archive)
-          "
-        >
-          {{ t(operation === 'create' ? 'worlds.submitCreate' : 'worlds.submitImport') }}
+        <NButton type="primary" attr-type="submit" :loading="busy" :disabled="blocked">
+          {{
+            t(
+              operation === 'edit'
+                ? 'common.apply'
+                : operation === 'create'
+                  ? 'worlds.submitCreate'
+                  : 'worlds.submitImport',
+            )
+          }}
         </NButton>
       </div>
     </NForm>
   </NModal>
+  <PackTransfer
+    v-if="transfer"
+    :title="t('worlds.' + transfer)"
+    :options="options"
+    :selected="transfer === 'mods' ? mods : resources"
+    :hint="transfer === 'resources' ? t('worlds.order') : undefined"
+    @cancel="transfer = undefined"
+    @apply="apply"
+  />
 </template>
 <style scoped>
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.choices :deep(.n-button) {
+  height: auto;
+  min-height: 42px;
+  white-space: normal;
+  padding: 9px 12px;
+}
+.choices :deep(.n-button__content) {
+  line-height: 1.45;
+}
+@media (max-width: 440px) {
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
 .n-form,
 .archive {
   display: grid;

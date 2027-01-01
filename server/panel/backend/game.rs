@@ -87,6 +87,10 @@ const LIMIT: usize = 5;
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Slot {
+    // Only the slot manifest selects the committed checkpoint. A crash
+    // while staging an edit must never change the current package lock.
+    #[serde(default)]
+    alternate: bool,
     number: usize,
     id: String,
     name: String,
@@ -97,6 +101,11 @@ struct Slot {
     resources: Vec<String>,
 }
 impl Slot {
+    fn info(&self) -> Value {
+        let mut value = json!(self);
+        value.as_object_mut().unwrap().remove("alternate");
+        value
+    }
     fn valid(&self) -> bool {
         (1..=LIMIT).contains(&self.number)
             && self.id.len() == 32
@@ -202,6 +211,18 @@ impl Game {
     fn slot(&self, id: &str) -> Result<&Slot> {
         self.slots.get(id).ok_or("missing")
     }
+    fn validate_slot(&self, slot: &Slot) -> Result<()> {
+        let name = slot.name.to_lowercase();
+        if !slot.valid()
+            || self
+                .slots
+                .values()
+                .any(|s| s.id != slot.id && s.name.to_lowercase() == name)
+        {
+            return Err("worldInvalid");
+        }
+        Ok(())
+    }
     pub fn active(&self) -> Result<&str> {
         self.running
             .as_ref()
@@ -233,7 +254,7 @@ impl Game {
         status["active"] = json!(slot.map(|s| &s.id));
         let mut worlds = self.slots.values().collect::<Vec<_>>();
         worlds.sort_by_key(|slot| slot.number);
-        status["worlds"] = json!(worlds);
+        status["worlds"] = Value::Array(worlds.into_iter().map(Slot::info).collect());
         status["seed"] = json!(self.seed.to_string());
         status["defaultProfile"] = json!(self.library.active.as_deref().unwrap_or("default"));
         status["profiles"] = self
@@ -348,6 +369,7 @@ impl Game {
             getrandom::u64().map_err(|_| "failed")?
         );
         let slot = Slot {
+            alternate: false,
             number: (1..=LIMIT)
                 .find(|n| self.slots.values().all(|s| s.number != *n))
                 .ok_or("worldLimit")?,
@@ -359,14 +381,7 @@ impl Game {
             mods: ids("mods")?,
             resources: ids("resources")?,
         };
-        if !slot.valid()
-            || self
-                .slots
-                .values()
-                .any(|s| s.name.to_lowercase() == slot.name.to_lowercase())
-        {
-            return Err("worldInvalid");
-        }
+        self.validate_slot(&slot)?;
         let mut fresh = self.prepare(&slot)?;
         let staging = self.folder(&format!(".new-{id}"));
         fs::create_dir(&staging).map_err(|_| "storage")?;
@@ -404,11 +419,61 @@ impl Game {
         Ok(())
     }
     fn load(&self, slot: &Slot, play: &mut Play) -> Result<(Store, u64)> {
-        let dir = self.folder(&slot.id);
-        if !dir.join("world.json").is_file() {
-            return Err("checkpoint");
+        Store::open_existing(self.folder(&slot.id), slot.alternate, play).ok_or("checkpoint")
+    }
+
+    pub fn edit(&mut self, id: &str, args: &Value) -> Result<()> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Edit {
+            id: String,
+            previous: Value,
+            name: String,
+            profile: String,
+            mods: Vec<String>,
+            resources: Vec<String>,
+            #[serde(rename = "expectedWorld")]
+            _expected_world: Option<String>,
         }
-        Store::open(dir, play).ok_or("checkpoint")
+        let edit: Edit = serde_json::from_value(args.clone()).map_err(|_| "invalid")?;
+        let old = self.slot(id)?;
+        if edit.id != old.id || edit.previous != old.info() {
+            return Err("worldChanged");
+        }
+        let mut next = Slot {
+            name: edit.name.trim().into(),
+            profile: edit.profile,
+            mods: edit.mods,
+            resources: edit.resources,
+            ..old.clone()
+        };
+        self.validate_slot(&next)?;
+        let dir = self.folder(id);
+        if next.profile != old.profile || next.mods != old.mods {
+            if self.active() == Ok(id) {
+                return Err("modsLocked");
+            }
+            let mut original = self.prepare(old)?;
+            let mut replacement = self.prepare(&next)?;
+            super::packs::same_terrain(&original.selection, &replacement.selection)?;
+            let (store, _) = self.load(old, &mut original.play)?;
+            store.stage_mod_change(&mut replacement.play)?;
+            // Publish the new name, packages and checkpoint in one rename.
+            // Until this succeeds, the previous checkpoint remains authoritative.
+            next.alternate = !old.alternate;
+            next.save(&dir)?;
+            let _ = fs::remove_file(Store::checkpoint_path(&dir, old.alternate));
+        } else if next.resources != old.resources && self.active() == Ok(id) {
+            self.apply_resources(&next)?;
+        } else {
+            if next.resources != old.resources {
+                self.prepare(&next)?;
+            }
+            next.save(&dir)?;
+        }
+        self.console.record("edit", &next.name);
+        self.slots.insert(id.into(), next);
+        Ok(())
     }
     pub fn activate(&mut self, id: &str, restart: bool) -> Result<()> {
         let slot = self.slot(id)?;
@@ -493,14 +558,23 @@ impl Game {
         if enabled {
             slot.resources.push(id.into());
         }
-        let next = self.palette(&slot, &r.palette)?;
-        let mut play = r.players.play.lock().map_err(|_| "failed")?;
-        slot.save(&self.folder(&slot.id))?;
-        if !play.apply_palette(&next) {
-            return Err("failed");
-        }
+        self.apply_resources(&slot)?;
         self.slots.insert(r.id.clone(), slot);
         self.console.record("resource", id);
+        Ok(())
+    }
+    fn apply_resources(&self, slot: &Slot) -> Result<()> {
+        let r = self.running.as_ref().ok_or("noWorld")?;
+        let next = self.palette(slot, &r.palette)?;
+        let mut play = r.players.play.lock().map_err(|_| "failed")?;
+        let previous = play.palette();
+        if !play.apply_palette(&next) {
+            return Err("packageInvalid");
+        }
+        if let Err(code) = slot.save(&self.folder(&slot.id)) {
+            play.apply_palette(&previous);
+            return Err(code);
+        }
         Ok(())
     }
     pub fn save(&self, automatic: bool) -> Result<()> {

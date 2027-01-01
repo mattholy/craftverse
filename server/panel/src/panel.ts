@@ -190,6 +190,7 @@ function createPanel() {
   type Mutation =
     | 'member'
     | 'create'
+    | 'edit'
     | 'import'
     | 'install'
     | 'start'
@@ -203,6 +204,7 @@ function createPanel() {
     | 'command'
     | 'token'
   const scoped = new Set<Mutation>([
+    'edit',
     'resource',
     'member',
     'save',
