@@ -258,7 +258,7 @@ impl Play {
                     &self.world,
                     |source, at, other| {
                         source.id.index() as usize == self.materials.liquid
-                            && self.instance == self.start_id
+                            && self.algorithm == Algorithm::Terrain
                             && self.materials.waterlogged(&self.generator, at, other)
                     },
                 );
@@ -336,7 +336,30 @@ impl Play {
             // Rebuild edited footprints from the same recipe and journal, including
             // removed cells and unsupported spans that a height field would fill.
             let sections = self.sections(pos, &self.columns(pos));
-            for (&y, section) in &sections {
+            let mut layers = sections.iter().peekable();
+            while let Some((&y, section)) = layers.next() {
+                // Keep a solid stack compressed. A hole, an edit or a change of
+                // material ends the run and retains the exact boundary below.
+                if let Some(v) = section.uniform()
+                    && self.materials.entries[v.id.index() as usize].geometry == Shape::Full
+                {
+                    let mut end = y + 1;
+                    while layers
+                        .next_if(|&(sy, row)| *sy == end && row.uniform() == Some(v))
+                        .is_some()
+                    {
+                        end += 1;
+                    }
+                    low = low.min(y * SIDE);
+                    high = high.max(end * SIDE);
+                    cuboid(
+                        &mut out,
+                        [pos.0 * SIDE, y * SIDE, pos.1 * SIDE],
+                        [SIDE, (end - y) * SIDE, SIDE],
+                        self.materials.entries[v.id.index() as usize].render(),
+                    );
+                    continue;
+                }
                 let s = Section([pos.0, y, pos.1]);
                 let quads = section_mesh(s, section, |b| {
                     let (other, local) = b.split();
@@ -400,12 +423,15 @@ impl Play {
         for dx in (0..SIDE).step_by(sample as usize) {
             for dz in (0..SIDE).step_by(sample as usize) {
                 let (x, z) = (pos.0 * SIDE + dx, pos.1 * SIDE + dz);
-                let col = self.column_data(sampler.as_ref(), x + sample / 2, z + sample / 2);
+                let (col, bottom) =
+                    self.column_profile(sampler.as_ref(), x + sample / 2, z + sample / 2);
                 if col[0] == i32::MIN {
                     continue;
                 }
                 let top = i64::from(col[1]);
-                let depth = if self.instance == self.start_id {
+                let depth = if let Some(base) = bottom {
+                    top - base + 1
+                } else if self.is_terrain() {
                     65.max(top + 1)
                 } else {
                     65

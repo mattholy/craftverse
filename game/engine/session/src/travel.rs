@@ -1,7 +1,7 @@
 //! Swap only the sampling context during preflight. The live window, player
 //! and queued edits remain intact until a safe landing has been found.
 use super::*;
-use craftverse_engine::{WorldBounds, terrain::dimensions::Algorithm};
+use craftverse_engine::{WorldBounds, terrain::dimensions::Instance};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
@@ -56,37 +56,50 @@ impl Journey {
 
 #[derive(Clone)]
 pub(super) struct Destination {
+    algorithm: Algorithm,
     id: StableId,
     generator: Generator,
     pub bounds: WorldBounds,
     entry: Block,
 }
 impl Play {
+    pub(super) fn is_terrain(&self) -> bool {
+        self.algorithm == Algorithm::Terrain
+    }
+
+    pub(super) fn natural_entry(
+        catalog: &Catalog,
+        spec: &Instance,
+        generator: Generator,
+        algorithm: Algorithm,
+    ) -> Option<Block> {
+        if algorithm == Algorithm::Terrain {
+            let (x, z) = generator.land_start();
+            let c = generator.column(x, z);
+            Some(Block([x, c.water.unwrap_or(c.height) + 1, z]))
+        } else {
+            catalog.sampler(spec, generator)?.safe_entry()
+        }
+    }
+
     pub(super) fn destination(&self, id: &StableId) -> Option<Destination> {
         if id != &self.start_id && !self.game.travel.contains(id) {
             return None;
         }
         let t = self.catalog.template(self.game.template.as_str())?;
         let spec = t.instances.iter().find(|s| &s.id == id)?;
-        let generator = if id == &self.start_id {
-            self.start_generator
+        let kind = self.catalog.dimension(spec.dimension.as_str())?;
+        let [a, b] = kind.bounds;
+        let algorithm = kind.algorithm;
+        let (generator, entry) = if id == &self.start_id {
+            (self.start_generator, self.start_spawn)
         } else {
-            Generator::new(self.seed ^ spec.salt)
-        };
-        let d = self.catalog.sampler(spec, generator)?;
-        let [a, b] = d.definition().bounds;
-        let entry = if id == &self.start_id {
-            self.start_spawn
-        } else {
-            if !matches!(
-                d.definition().algorithm,
-                Algorithm::Cavern | Algorithm::Islands
-            ) {
-                return None;
-            }
-            d.safe_entry()?
+            let generator = kind.configure(Generator::new(self.seed ^ spec.salt))?;
+            let entry = Self::natural_entry(&self.catalog, spec, generator, algorithm)?;
+            (generator, entry)
         };
         Some(Destination {
+            algorithm,
             id: id.clone(),
             generator,
             bounds: WorldBounds::new(a, b)?,
@@ -104,6 +117,7 @@ impl Play {
         self.spawn_point = d.entry;
         self.home = d.entry.into();
         self.generator = d.generator;
+        self.algorithm = d.algorithm;
         self.bounds = d.bounds;
     }
     pub(super) fn rebuild(&mut self) {
@@ -183,6 +197,7 @@ impl Play {
         }
         let target = self.destination(&id)?;
         let old = Destination {
+            algorithm: self.algorithm,
             id: self.instance.clone(),
             generator: self.generator,
             bounds: self.bounds,

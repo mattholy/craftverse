@@ -42,6 +42,10 @@ impl Play {
             recipe["worldgen"] =
                 serde_json::json!({"bindings":1,"versions":self.catalog.versions()})
         }
+        recipe["terrain_columns"] = 2.into();
+        if self.catalog.relief_version() != 0 {
+            recipe["relief"] = self.catalog.relief_version().into();
+        }
         recipe.to_string()
     }
 

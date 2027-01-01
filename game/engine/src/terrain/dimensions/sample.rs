@@ -216,28 +216,38 @@ impl<'a> Dimension<'a> {
                 self.contains(at).then(|| self.ground(at, c))
             }
             Algorithm::Cavern => {
-                let y = self.cavern_floor(x, z).0.max(self.kind.lava_level?);
-                self.sample(Block([x, y, z]))
+                let c = self.cavern_column(x, z);
+                let y = c.floor.max(self.kind.lava_level?);
+                Some(self.cavern_at(Block([x, y, z]), &c))
             }
             _ => self.surface(x, z),
         }
     }
 
     pub fn surface(&self, x: i64, z: i64) -> Option<Sample<'a>> {
+        self.surface_profile(x, z).map(|(s, _)| s)
+    }
+
+    /// The second coordinate is the inclusive underside of a floating mass.
+    /// A grounded surface has no exposed underside.
+    pub fn surface_profile(&self, x: i64, z: i64) -> Option<(Sample<'a>, Option<i64>)> {
         if self.kind.algorithm == Algorithm::Islands {
-            let (_, top, _) = self.island(x, z)?;
-            return self.sample(Block([x, top, z]));
+            let island = self.island(x, z)?;
+            return Some((
+                self.sky_at(Block([x, island.1, z]), Some(island)),
+                Some(island.0),
+            ));
         }
         if self.kind.algorithm == Algorithm::Cavern {
-            let y = self.cavern_floor(x, z).0;
-            return self.sample(Block([x, y, z]));
+            let c = self.cavern_column(x, z);
+            return Some((self.cavern_at(Block([x, c.floor, z]), &c), None));
         }
         if self.kind.algorithm != Algorithm::Terrain {
             return None;
         }
         let c = self.generator.column(x, z);
         let at = Block([x, c.height, z]);
-        self.contains(at).then(|| self.ground(at, c))
+        self.contains(at).then(|| (self.ground(at, c), None))
     }
 
     fn contains(&self, at: Block) -> bool {
@@ -278,20 +288,22 @@ impl<'a> Dimension<'a> {
         for dx in 0..SIDE {
             for dz in 0..SIDE {
                 let (x, z) = (x0 + dx, z0 + dz);
-                let c = (self.kind.algorithm == Algorithm::Terrain)
-                    .then(|| self.generator.column(x, z));
-                for dy in 0..SIDE {
-                    let at = Block([x, y0 + dy, z]);
-                    if !self.contains(at) {
-                        continue;
+                if self.kind.algorithm == Algorithm::Terrain {
+                    let c = self.generator.column(x, z);
+                    for dy in 0..SIDE {
+                        let at = Block([x, y0 + dy, z]);
+                        if self.contains(at)
+                            && let Some(m) = self.ground(at, c).material
+                        {
+                            visit(at.split().1, m);
+                        }
                     }
-                    let cell = match c {
-                        Some(col) => self.ground(at, col).material,
-                        None => self.sample(at).and_then(|s| s.material),
-                    };
-                    if let Some(m) = cell {
-                        visit(at.split().1, m);
-                    }
+                } else {
+                    self.visit_relief(x, z, |lo, hi, m| {
+                        for y in lo.max(y0)..=hi.min(y0 + (SIDE - 1)) {
+                            visit(Block([x, y, z]).split().1, m);
+                        }
+                    });
                 }
             }
         }

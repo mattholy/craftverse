@@ -29,6 +29,16 @@ pub struct Dimension<'a> {
     pub(super) generator: Generator,
 }
 
+impl DimensionType {
+    /// Applies this recipe to an already salted seed.
+    pub fn configure(&self, generator: Generator) -> Option<Generator> {
+        generator
+            .with_wild(self.wild)
+            .with_foothills(self.foothills)
+            .and_then(|g| g.with_highlands(self.highlands))
+    }
+}
+
 impl<'a> Realm<'a> {
     pub fn new(
         world: StableId,
@@ -65,11 +75,7 @@ impl<'a> Realm<'a> {
         let [min, end] = kind.bounds;
         let bounds = WorldBounds::new(min, end).ok_or("invalid bounds")?;
         generator.seed ^= spec.salt;
-        let generator = generator
-            .with_wild(kind.wild)
-            .with_foothills(kind.foothills)
-            .and_then(|g| g.with_highlands(kind.highlands))
-            .ok_or("invalid dimension")?;
+        let generator = kind.configure(generator).ok_or("invalid dimension")?;
         let scope = Scope {
             world,
             instance: spec.id.clone(),
@@ -140,10 +146,7 @@ impl Catalog {
     pub fn sampler<'a>(&'a self, spec: &Instance, generator: Generator) -> Option<Dimension<'a>> {
         let kind = self.dimension(spec.dimension.as_str())?;
         let [min, end] = kind.bounds;
-        let generator = generator
-            .with_wild(kind.wild)
-            .with_foothills(kind.foothills)
-            .and_then(|g| g.with_highlands(kind.highlands))?;
+        let generator = kind.configure(generator)?;
         Some(Dimension {
             catalog: self,
             kind,

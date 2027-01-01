@@ -68,6 +68,12 @@ pub struct DimensionType {
     pub algorithm: Algorithm,
     pub bounds: [i64; 2],
     pub lava_level: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vaults: Option<Vaults>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archipelago: Option<Archipelago>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<(Material, StableId)>,
     #[serde(default)]
     pub precipitation: bool,
     #[serde(default, skip_serializing_if = "super::version::is_zero")]
@@ -115,6 +121,9 @@ struct Package {
 
 #[derive(Debug, Serialize, Default)]
 pub struct Catalog {
+    // Include the geometry revision even for packs using implicit defaults.
+    #[serde(skip_serializing_if = "super::version::is_zero")]
+    relief_version: u8,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     structures: BTreeMap<StableId, Structure>,
     versions: BTreeMap<String, u32>,
@@ -206,20 +215,10 @@ impl Catalog {
                 }
             }
             for d in pack.dimensions {
-                let valid_lava = match d.algorithm {
-                    Algorithm::Cavern => d.lava_level.is_some_and(|level| {
-                        level.abs_diff(d.bounds[0]) >= 100
-                            && level.abs_diff(d.bounds[1]) >= 240
-                            && level > d.bounds[0]
-                            && level < d.bounds[1]
-                            && !d.precipitation
-                    }),
-                    _ => d.lava_level.is_none(),
-                };
                 if !d.valid_geology()
                     || d.foothills > 64
                     || ((d.wild || d.foothills > 0) && d.algorithm != Algorithm::Terrain)
-                    || !valid_lava
+                    || !d.valid_relief()
                     || !owns(&d.id)
                     || d.bounds[0] >= d.bounds[1]
                     || result.dimensions.insert(d.id.clone(), d).is_some()
@@ -250,6 +249,9 @@ impl Catalog {
             }
         }
         for d in result.dimensions.values() {
+            if matches!(d.algorithm, Algorithm::Islands | Algorithm::Cavern) {
+                result.relief_version = 2;
+            }
             if d.biomes.len() > 256
                 || d.biomes.iter().any(|id| !result.biomes.contains_key(id))
                 || (d.algorithm != Algorithm::Empty && d.biomes.is_empty())
@@ -274,6 +276,9 @@ impl Catalog {
             }
         }
         Ok(result)
+    }
+    pub fn relief_version(&self) -> u8 {
+        self.relief_version
     }
     pub fn dimension(&self, id: &str) -> Option<&DimensionType> {
         self.dimensions.get(id)
@@ -303,4 +308,7 @@ mod sample;
 pub use sample::{Environment, Sample};
 
 mod cavern;
+mod relief;
+pub use cavern::{CavernColumn, Vaults};
+pub use islands::Archipelago;
 mod islands;

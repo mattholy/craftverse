@@ -42,7 +42,7 @@ mod window;
 use config::Game;
 use craftverse_engine::{
     packs::{Active, Lock},
-    terrain::dimensions::Catalog,
+    terrain::dimensions::{Algorithm, Catalog},
 };
 static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
@@ -66,6 +66,7 @@ pub struct Play {
     registry: Registry,
     catalog: Catalog,
     instance: StableId,
+    algorithm: Algorithm,
     epoch: u32,
     rules: items::Rules,
     items: items::Items,
@@ -279,7 +280,8 @@ impl Play {
         let (rules, items) = items::Rules::open(book, game.start.as_str(), creative)?;
         let spec = template.instances.iter().find(|i| i.id == instance)?;
         let dimension = catalog.dimension(spec.dimension.as_str())?;
-        if dimension.algorithm != craftverse_engine::terrain::dimensions::Algorithm::Terrain {
+        let algorithm = dimension.algorithm;
+        if algorithm == Algorithm::Empty {
             return None;
         }
         let [min, end] = dimension.bounds;
@@ -292,16 +294,11 @@ impl Play {
                 .is_some_and(|p| p.structure.is_some())
         });
 
-        let generator = Generator::new(seed ^ spec.salt)
-            .with_wild(dimension.wild)
-            .with_foothills(dimension.foothills)
-            .and_then(|g| g.with_highlands(dimension.highlands))?;
-        let (x, z) = generator.land_start();
-        let c = generator.column(x, z);
+        let generator = dimension.configure(Generator::new(seed ^ spec.salt))?;
         let feet = if game.spawn == "template" {
             Block(template.spawn?)
         } else {
-            Block([x, c.water.unwrap_or(c.height) + 1, z])
+            Self::natural_entry(&catalog, spec, generator, algorithm)?
         };
         if !(dimension.bounds[0]..dimension.bounds[1]).contains(&feet.0[1])
             || feet.0.iter().any(|n| n.unsigned_abs() >= 1 << 29)
@@ -325,7 +322,6 @@ impl Play {
         }
         let mut journey = travel::Journey::default();
         if !game.travel.is_empty() {
-            use craftverse_engine::terrain::dimensions::Algorithm;
             if !game.travel.contains(&instance)
                 || game.travel.iter().collect::<BTreeSet<_>>().len() != game.travel.len()
             {
@@ -336,10 +332,7 @@ impl Play {
                     continue;
                 }
                 let s = template.instances.iter().find(|s| s.id == *id)?;
-                if !matches!(
-                    catalog.dimension(s.dimension.as_str())?.algorithm,
-                    Algorithm::Cavern | Algorithm::Islands
-                ) {
+                if catalog.dimension(s.dimension.as_str())?.algorithm == Algorithm::Empty {
                     return None;
                 }
             }
@@ -365,6 +358,7 @@ impl Play {
             registry,
             catalog,
             instance,
+            algorithm,
             epoch: NEXT
                 .try_update(
                     std::sync::atomic::Ordering::Relaxed,
@@ -470,7 +464,7 @@ impl Play {
         let Some(hit) = self.pick(yaw, pitch) else {
             return false;
         };
-        let [x, y, z] = hit.block.0;
+        let y = hit.block.0[1];
         let action = if place {
             let facing = match hit.normal {
                 [1, 0, 0] => Facing::East,
@@ -496,9 +490,11 @@ impl Play {
             Action::Place(next, v)
         } else {
             if y <= self.bounds.heights().start
-                || ((!self.game.layers.caves || self.instance != self.start_id)
-                    && y <= i64::from(self.column_data(self.sampler().as_ref(), x, z)[0])
-                        - self.game.layers.depth)
+                || (self.algorithm == Algorithm::Cavern
+                    && self
+                        .sampler()
+                        .and_then(|d| d.sample(hit.block).and_then(|s| s.material))
+                        == Some(Material::Bedrock))
             {
                 return false;
             }

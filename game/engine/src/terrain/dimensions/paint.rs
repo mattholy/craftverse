@@ -116,6 +116,7 @@ impl Catalog {
             if d.deep
                 .iter()
                 .map(|(_, id)| id)
+                .chain(d.materials.iter().map(|(_, id)| id))
                 .chain(
                     d.veins
                         .iter()

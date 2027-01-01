@@ -6,6 +6,7 @@ const GRID: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Cap {
+    bottom: Option<i64>,
     top: i64,
     material: u64,
 }
@@ -36,7 +37,9 @@ fn mesh(caps: &Surface, n: usize, [x, z]: [i64; 2], step: i64, terrain: bool) ->
             }
             // All internal edges of the rectangle are level. Only its perimeter
             // can expose a side. Keep the full skirt at LOD seams and holes.
-            let mut depth = if terrain {
+            let mut depth = if let Some(bottom) = cap.bottom {
+                cap.top - bottom + 1
+            } else if terrain {
                 skirt.max(cap.top + 1)
             } else {
                 skirt
@@ -86,7 +89,7 @@ impl Play {
             _ => 2,
         };
         let step = c.side * SIDE / divisions as i64;
-        let terrain = self.instance == self.start_id;
+        let terrain = self.is_terrain();
         let sampler = self.sampler();
         let mut caps: Surface = [[None; GRID]; GRID];
         let mut plants = Vec::new();
@@ -101,13 +104,14 @@ impl Play {
                 } else {
                     center
                 };
-                let col = self.column_data(sampler.as_ref(), u, v);
+                let (col, bottom) = self.column_profile(sampler.as_ref(), u, v);
                 if col[0] == i32::MIN {
                     continue;
                 }
                 let top = i64::from(col[1]);
                 let m = if col[1] > col[0] { col[6] } else { col[2] };
                 *cap = Some(Cap {
+                    bottom,
                     top,
                     material: self.materials.entries[m as usize].render(),
                 });
@@ -165,10 +169,12 @@ mod tests {
     #[test]
     fn merged_terrace_covers_the_lowest_edge_in_every_direction() {
         let ground = Some(Cap {
+            bottom: None,
             top: 2400,
             material: 1,
         });
         let ridge = Some(Cap {
+            bottom: None,
             top: 2400,
             material: 2,
         });
@@ -187,6 +193,7 @@ mod tests {
         assert_eq!(depth(&caps, false), 96.);
         for (i, j) in [(0, 2), (2, 0), (3, 2), (2, 3)] {
             caps[i][j] = Some(Cap {
+                bottom: None,
                 top: 100,
                 material: 1,
             });
@@ -198,8 +205,24 @@ mod tests {
     }
 
     #[test]
+    fn neighboring_islands_retain_distinct_undersides() {
+        let mut caps = [[None; GRID]; GRID];
+        for (i, base) in [-51, -43].into_iter().enumerate() {
+            caps[0][i] = Some(Cap {
+                top: -40,
+                bottom: Some(base),
+                material: 7,
+            });
+        }
+        let p = mesh(&caps, 2, [0, 0], 4, false);
+        assert_eq!(p.len(), 2);
+        assert_eq!([p[0][8], p[1][8]], [12., 4.]);
+    }
+
+    #[test]
     fn full_cell_keeps_the_outer_skirt_and_long_run_encoding() {
         let caps = [[Some(Cap {
+            bottom: None,
             top: 5000,
             material: 1365 << 24,
         }); GRID]; GRID];

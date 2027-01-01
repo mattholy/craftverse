@@ -63,6 +63,8 @@ pub enum Material {
     Starstone,
     Pumice,
     CloudSoil,
+    Bedrock,
+    CavernRock,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -87,7 +87,7 @@ impl Play {
             .climate
             .as_ref()?
             .cloud_y
-            .filter(|_| self.instance == self.start_id)
+            .filter(|_| self.is_terrain())
     }
     pub fn atmosphere(&self) -> [f32; 4] {
         self.weather_at(self.actor.body.origin().0.0)

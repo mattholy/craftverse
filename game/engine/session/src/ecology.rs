@@ -3,7 +3,7 @@ use super::*;
 use craftverse_engine::terrain::dimensions::{Dimension, Paint};
 impl Play {
     pub(super) fn sampler(&self) -> Option<Dimension<'_>> {
-        if !self.painted && !self.game.layers.caves && self.instance == self.start_id {
+        if !self.painted && !self.game.layers.caves && self.is_terrain() {
             return None;
         }
         let spec = self
@@ -14,11 +14,39 @@ impl Play {
             .find(|i| i.id == self.instance)?;
         self.catalog.sampler(spec, self.generator)
     }
+    pub(super) fn relief_material(&self, d: &Dimension<'_>, m: Material) -> usize {
+        let layers = &self.game.layers;
+        let fallback = match m {
+            Material::Lava => &layers.liquid,
+            Material::Bedrock | Material::CavernRock | Material::Basalt | Material::Starstone => {
+                &layers.base
+            }
+            _ => &layers.top,
+        };
+        let id = d
+            .definition()
+            .materials
+            .iter()
+            .chain(&layers.surfaces)
+            .find(|(kind, _)| *kind == m)
+            .map_or(fallback, |(_, id)| id);
+        self.materials.initial[id]
+    }
+
     // Floor, exposed height, floor block, plant, deposit, fluid, cover.
     pub(super) fn column_data(&self, d: Option<&Dimension<'_>>, x: i64, z: i64) -> [i32; 7] {
+        self.column_profile(d, x, z).0
+    }
+    pub(super) fn column_profile(
+        &self,
+        d: Option<&Dimension<'_>>,
+        x: i64,
+        z: i64,
+    ) -> ([i32; 7], Option<i64>) {
+        let mut bottom = None;
         let liquid = self.materials.liquid;
         let mut cover = liquid;
-        let (h, wet, base, paint, fluid) = if self.instance == self.start_id {
+        let (h, wet, base, paint, fluid) = if self.is_terrain() {
             let c = self.generator.column(x, z);
             let mut floor = d
                 .and_then(|d| d.ground(Block([x, c.height, z]), c).biome)
@@ -44,24 +72,19 @@ impl Play {
             (c.height, c.water, base, floor, liquid)
         } else {
             let d = d.unwrap();
-            let Some(s) = d.surface(x, z) else {
-                return [i32::MIN, i32::MIN, 0, -1, -1, 0, 0];
+            let Some((s, base)) = d.surface_profile(x, z) else {
+                return ([i32::MIN, i32::MIN, 0, -1, -1, 0, 0], None);
             };
+            bottom = base;
             let h = s.at.0[1];
             let p = s.biome.and_then(|b| b.paint.as_ref());
             let top = p.map_or_else(
-                || self.surface(s.material.unwrap()),
+                || self.relief_material(d, s.material.unwrap()),
                 |p| self.materials.initial[&p.top],
             );
             let wet = d.definition().lava_level.filter(|&y| y > h);
             if wet.is_some() {
-                cover = self
-                    .game
-                    .layers
-                    .surfaces
-                    .iter()
-                    .find(|(m, _)| *m == Material::Lava)
-                    .map_or(liquid, |(_, id)| self.materials.initial[id]);
+                cover = self.relief_material(d, Material::Lava);
             }
             (h, wet, top, p, cover)
         };
@@ -75,7 +98,7 @@ impl Play {
             cover as i32,
         ];
         if let Some(paint) = paint {
-            let steep = if wet.is_none() && self.instance == self.start_id {
+            let steep = if wet.is_none() && self.is_terrain() {
                 paint.steep_top(&self.generator, x, z)
             } else {
                 None
@@ -117,7 +140,7 @@ impl Play {
                 }
             }
         }
-        data
+        (data, bottom)
     }
 }
 
@@ -430,7 +453,7 @@ fn fixed_biomes_generate_registered_layers() {
 impl Play {
     pub(super) fn fragments(&self, pos: ChunkPos) -> BTreeMap<Block, Option<Voxel>> {
         let mut cells = BTreeMap::new();
-        if !self.has_structures || self.instance != self.start_id {
+        if !self.is_terrain() || !self.has_structures || self.instance != self.start_id {
             return cells;
         }
         let Some(d) = self.sampler() else {

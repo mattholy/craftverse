@@ -117,8 +117,36 @@
       "bounds": [-1024, 3072],
       "precipitation": true
     },
-    { "id": "craftverse:depths", "algorithm": "Cavern", "bounds": [-256, 256], "lava_level": -64 },
-    { "id": "craftverse:frontier", "algorithm": "Islands", "bounds": [-256, 1024] },
+    {
+      "id": "craftverse:depths",
+      "algorithm": "Cavern",
+      "bounds": [-512, 1536],
+      "lava_level": 0,
+      "vaults": { "scale": 360, "tiers": 4, "crust": 5 },
+      "materials": [
+        ["Bedrock", "craftverse:bedrock"],
+        ["CavernRock", "craftverse:netherrack"],
+        ["Basalt", "craftverse:basalt"],
+        ["Lava", "craftverse:lava"],
+        ["EmberSoil", "craftverse:crimson_nylium"],
+        ["BlueSoil", "craftverse:warped_nylium"],
+        ["Ash", "craftverse:netherrack"],
+        ["SoulClay", "craftverse:soul_sand"]
+      ]
+    },
+    {
+      "id": "craftverse:frontier",
+      "algorithm": "Islands",
+      "bounds": [-512, 512],
+      "archipelago": {
+        "center_y": 0,
+        "radius": 256,
+        "void_radius": 960,
+        "spacing": 480,
+        "heights": [-310, 325]
+      },
+      "materials": [["Starstone", "craftverse:end_stone"]]
+    },
     { "id": "craftverse:empty", "algorithm": "Empty", "bounds": [-256, 1024] }
   ],
   "biomes": [
@@ -1208,7 +1236,7 @@
       "weight": 1,
       "variation": [0, 199],
       "surface": "Basalt",
-      "paint": { "top": "craftverse:basalt", "ore": ["craftverse:amethyst_block", 19] }
+      "paint": { "top": "craftverse:basalt" }
     },
     {
       "id": "craftverse:emberwood",
@@ -1218,11 +1246,7 @@
       "variation": [200, 399],
       "surface": "EmberSoil",
       "vegetation": "craftverse:ember_fan",
-      "paint": {
-        "top": "craftverse:netherrack",
-        "plant": ["craftverse:netherrack", 59],
-        "ore": ["craftverse:amethyst_block", 19]
-      }
+      "paint": { "top": "craftverse:crimson_nylium" }
     },
     {
       "id": "craftverse:ash",
@@ -1231,7 +1255,7 @@
       "weight": 1,
       "variation": [400, 599],
       "surface": "Ash",
-      "paint": { "top": "craftverse:deepslate", "ore": ["craftverse:amethyst_block", 19] }
+      "paint": { "top": "craftverse:netherrack" }
     },
     {
       "id": "craftverse:sediment",
@@ -1240,7 +1264,7 @@
       "weight": 1,
       "variation": [600, 799],
       "surface": "SoulClay",
-      "paint": { "top": "craftverse:soul_sand", "ore": ["craftverse:amethyst_block", 19] }
+      "paint": { "top": "craftverse:soul_sand" }
     },
     {
       "id": "craftverse:azurewood",
@@ -1250,11 +1274,7 @@
       "variation": [800, 1000],
       "surface": "BlueSoil",
       "vegetation": "craftverse:blue_fan",
-      "paint": {
-        "top": "craftverse:amethyst_block",
-        "plant": ["craftverse:amethyst_block", 59],
-        "ore": ["craftverse:calcite", 19]
-      }
+      "paint": { "top": "craftverse:warped_nylium" }
     },
     {
       "id": "craftverse:core",
@@ -1263,7 +1283,7 @@
       "weight": 1,
       "variation": [0, 199],
       "surface": "Starstone",
-      "paint": { "top": "craftverse:end_stone", "ore": ["craftverse:amethyst_block", 19] }
+      "paint": { "top": "craftverse:end_stone" }
     },
     {
       "id": "craftverse:satellite",
@@ -1271,8 +1291,8 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [200, 399],
-      "surface": "Pumice",
-      "paint": { "top": "craftverse:calcite", "ore": ["craftverse:amethyst_block", 19] }
+      "surface": "Starstone",
+      "paint": { "top": "craftverse:end_stone" }
     },
     {
       "id": "craftverse:high_table",
@@ -1281,7 +1301,7 @@
       "weight": 1,
       "variation": [400, 599],
       "surface": "Starstone",
-      "paint": { "top": "craftverse:end_stone", "ore": ["craftverse:amethyst_block", 19] }
+      "paint": { "top": "craftverse:end_stone" }
     },
     {
       "id": "craftverse:apron",
@@ -1289,8 +1309,8 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [600, 799],
-      "surface": "CloudSoil",
-      "paint": { "top": "craftverse:mycelium", "ore": ["craftverse:amethyst_block", 19] }
+      "surface": "Starstone",
+      "paint": { "top": "craftverse:end_stone" }
     },
     {
       "id": "craftverse:rim",
@@ -1298,8 +1318,8 @@
       "habitat": "Sky",
       "weight": 1,
       "variation": [800, 1000],
-      "surface": "Gravel",
-      "paint": { "top": "craftverse:gravel", "ore": ["craftverse:amethyst_block", 19] }
+      "surface": "Starstone",
+      "paint": { "top": "craftverse:end_stone" }
     },
     { "id": "craftverse:blank", "targets": ["craftverse:empty"], "habitat": "Any", "weight": 1 }
   ],

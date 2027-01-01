@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "dimensions": [
+    {
+      "id": "aerie:drift",
+      "algorithm": "Islands",
+      "bounds": [-96, 224],
+      "archipelago": {
+        "center_y": 31,
+        "radius": 68,
+        "void_radius": 180,
+        "spacing": 145,
+        "heights": [-46, 145]
+      }
+    }
+  ],
+  "biomes": [
+    {
+      "id": "aerie:reef",
+      "targets": ["aerie:drift"],
+      "habitat": "Sky",
+      "weight": 1,
+      "surface": "Rock"
+    }
+  ]
+}

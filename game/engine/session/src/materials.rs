@@ -12,7 +12,9 @@ pub(super) struct Layers {
     pub liquid: StableId,
     #[serde(default)]
     pub caves: bool,
-    pub depth: i64,
+    // Read the retired shell thickness in pre-release data packs only.
+    #[serde(rename = "depth")]
+    _legacy_depth: Option<i64>,
     pub fill_depth: i64,
     pub surfaces: Vec<(Material, StableId)>,
 }

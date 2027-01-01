@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod deep_tests;
+mod relief;
 use super::*;
 use craftverse_engine::{
     streaming::{Budget, Radii, Subscriptions, View},
@@ -6,6 +9,7 @@ use craftverse_engine::{
 };
 
 const RADIUS: u16 = 2;
+const GEOLOGY_STEP: u64 = 12;
 const COUNT: usize = (2 * RADIUS as usize + 1).pow(2);
 
 pub(super) type Journal = BTreeMap<ChunkPos, BTreeMap<Block, Cell>>;
@@ -97,7 +101,7 @@ impl Play {
         self.sections_at(pos, columns, self.window.deep)
     }
     pub(super) fn deep_at(&self, feet: Block) -> Option<i64> {
-        if !self.game.layers.caves || self.instance != self.start_id {
+        if !self.game.layers.caves || !self.is_terrain() {
             return None;
         }
         let [x, y, z] = feet.0;
@@ -109,7 +113,10 @@ impl Play {
         columns: &[i32],
         deep: Option<i64>,
     ) -> BTreeMap<i64, SectionData> {
-        let caves = self.instance == self.start_id && self.game.layers.caves;
+        if !self.is_terrain() {
+            return self.relief_sections(pos, columns);
+        }
+        let caves = self.game.layers.caves;
         let sampler = self.sampler();
         let mut sections = BTreeMap::<i64, SectionData>::new();
         // Intersect the open interval (floor, cover) over all columns.
@@ -129,6 +136,53 @@ impl Play {
                 sections.insert(sy, SectionData::filled(self.voxel(rows[0][5] as usize)));
             }
         }
+        // Solid crust extends to the dimension floor, including worlds with
+        // caves disabled. Interior sections share one palette entry. Fine
+        // geology is overlaid around exposed rock and the moving player.
+        let bounds = self.bounds.heights();
+        let layers = &self.game.layers;
+        // Keep the entire interaction ray in the sampled interval even just
+        // before the next vertical refresh, including large modded actors.
+        let actor = &self.game.actor;
+        let eye = (i64::from(actor.eye) + i64::from(UNIT) - 1) / i64::from(UNIT);
+        let depth = layers
+            .fill_depth
+            .max(24)
+            .max(actor.reach.ceil() as i64 + GEOLOGY_STEP as i64 + eye + 1);
+        let mantle = sampler.as_ref().and_then(|d| d.definition().deep.as_ref());
+        let rock = |y| {
+            self.materials.initial[match mantle {
+                Some((limit, id)) if y <= *limit => id,
+                _ => &layers.base,
+            }]
+        };
+        let common = rows
+            .iter()
+            .map(|col| i64::from(col[0]))
+            .min()
+            .unwrap_or(bounds.start)
+            - depth;
+        let mut top_of_rock = bounds.start;
+        for sy in bounds.start.div_euclid(SIDE)..common.min(bounds.end).div_euclid(SIDE) {
+            let lo = (sy * SIDE).max(bounds.start);
+            let hi = sy * SIDE + (SIDE - 1);
+            let layer = if lo == sy * SIDE && rock(lo) == rock(hi) {
+                SectionData::filled(self.voxel(rock(lo)))
+            } else {
+                let mut layer = SectionData::default();
+                for y in lo..=hi {
+                    let value = Some(self.voxel(rock(y)));
+                    for x in 0..SIDE {
+                        for z in 0..SIDE {
+                            layer.set(Block([x, y, z]).split().1, value);
+                        }
+                    }
+                }
+                layer
+            };
+            sections.insert(sy, layer);
+            top_of_rock = hi + 1;
+        }
         let mut set = |b: Block, value: Cell| {
             if !self.bounds.contains(b) {
                 return;
@@ -143,8 +197,8 @@ impl Play {
                 continue;
             }
             let height = i64::from(col[0]);
-            let bottom = height - self.game.layers.depth;
-            let beds = if col[0] == col[1] && self.instance == self.start_id {
+            let bottom = top_of_rock;
+            let beds = if col[0] == col[1] {
                 sampler
                     .as_ref()
                     .and_then(|d| d.surface(x, z))
@@ -160,7 +214,8 @@ impl Play {
             } else {
                 (top, top)
             };
-            for y in (bottom..before).chain(after..top) {
+            for y in (bottom..before.min(bounds.end)).chain(after.max(bottom)..top.min(bounds.end))
+            {
                 let index = match height - y {
                     ..0 if y == i64::from(col[1]) => col[6] as usize,
                     ..0 => col[5] as usize,
@@ -170,27 +225,16 @@ impl Play {
                     d if d <= self.game.layers.fill_depth => {
                         self.materials.initial[&self.game.layers.fill]
                     }
-                    _ => self.materials.initial[&self.game.layers.base],
+                    _ => rock(y),
                 };
                 set(Block([x, y, z]), Some(self.voxel(index)));
-            }
-            if let Some((roof, shelf)) = sampler.as_ref().and_then(|d| d.ceiling(x, z)) {
-                let rock = Some(self.voxel(self.materials.initial[&self.game.layers.base]));
-                for y in roof..self.bounds.heights().end {
-                    set(Block([x, y, z]), rock)
-                }
-                if let Some(top) = shelf {
-                    for y in top - 9..=top {
-                        set(Block([x, y, z]), rock)
-                    }
-                }
             }
             if caves && let Some(d) = &sampler {
                 // Materialize the mouth and the same rock below it on both
                 // sides of a cliff. Deep travel adds a sliding vertical band.
                 let column = self.generator.column(x, z);
-                let surface_bottom = height - self.game.layers.depth.max(24);
-                let upper = height - 3;
+                let surface_bottom = (height - depth).max(bounds.start);
+                let upper = (height - 3).min(bounds.end - 1);
                 let mut carve = |bottom: i64, top: i64| {
                     if bottom > top {
                         return;
@@ -233,13 +277,13 @@ impl Play {
                     }
                 };
                 if let Some(mid) = deep
-                    && mid + 24 < surface_bottom - 1
+                    && mid + depth < surface_bottom - 1
                 {
-                    carve(mid - 24, mid + 24);
+                    carve(mid - depth, mid + depth);
                     carve(surface_bottom, upper);
                 } else {
                     carve(
-                        deep.map_or(surface_bottom, |y| surface_bottom.min(y - 24)),
+                        deep.map_or(surface_bottom, |y| surface_bottom.min(y - depth)),
                         upper,
                     );
                 }
@@ -247,7 +291,6 @@ impl Play {
             if col[3] >= 0 {
                 set(Block([x, height + 1, z]), Some(self.voxel(col[3] as usize)));
             } else if col[1] > col[0]
-                && self.instance == self.start_id
                 && let Some(d) = &sampler
             {
                 self.grow_marine(d, x, z, &mut set);
@@ -299,7 +342,7 @@ impl Play {
         let feet = self.actor.body.origin().0;
         let deep = self.deep_at(feet);
         if match (self.window.deep, deep) {
-            (Some(a), Some(b)) => a.abs_diff(b) > 12,
+            (Some(a), Some(b)) => a.abs_diff(b) > GEOLOGY_STEP,
             (a, b) => a != b,
         } {
             let journal = std::mem::take(&mut self.window.journal);

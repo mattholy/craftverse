@@ -364,25 +364,32 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
         let s = d.surface(x, 0).unwrap();
         let b = s.biome.unwrap();
         let id = b.id.as_str().split_once(':').unwrap().1;
-        if s.at.0[1] > -64 && missing.remove(id) {
+        if s.at.0[1] > 0 && missing.remove(id) {
             println!("{} {:?}", id, s.at);
         }
         assert_eq!(s.material, b.surface);
         let material = |y| d.sample(Block([x, y, 0])).unwrap().material;
-        assert_eq!(material(255), Some(Material::Basalt));
-        if s.at.0[1] < -64 {
-            assert_eq!(material(-64), Some(Material::Lava));
-            assert!(material(-63).is_none());
-            lava = true;
+        assert_eq!(material(-512), Some(Material::Bedrock));
+        assert_eq!(material(1535), Some(Material::Bedrock));
+        assert!(d.sample(Block([x, -513, 0])).is_none());
+        assert!(d.sample(Block([x, 1536, 0])).is_none());
+        if s.at.0[1] < 0 {
+            assert_eq!(material(0), Some(Material::Lava));
+            lava |= material(1).is_none();
         }
-        if material(90).is_some() && material(75).is_none() && material(120).is_none() {
-            shelf = true;
-        }
+        let c = d.cavern_column(x, 0);
+        shelf |= c.spans().any(|(lo, hi, _)| {
+            lo > 0
+                && c.material(lo - 1).is_none()
+                && hi < 1400
+                && c.spans()
+                    .any(|(next, _, _)| next > hi + 2 && c.material(next - 1).is_none())
+        });
     }
     assert!(missing.is_empty() && lava && shelf);
     let at = d.safe_entry().unwrap();
     println!("depths entry {at:?}");
-    assert!(at.0[1] > -64 && d.sample(at).unwrap().material.is_none());
+    assert!(at.0[1] > 0 && d.sample(at).unwrap().material.is_none());
 }
 
 #[test]
@@ -400,11 +407,13 @@ fn islands_have_void_gaps_and_a_safe_core() {
                 println!("{} {:?}", id, s.at);
             }
             assert_eq!(s.material, b.surface);
-            assert_eq!(d.sample(Block([x, -255, 0])).unwrap().material, None);
+            assert_eq!(d.sample(Block([x, -512, 0])).unwrap().material, None);
         }
     }
     assert!(missing.is_empty(), "{missing:?}");
-    for y in -256..1024 {
+    assert_eq!(d.definition().bounds, [-512, 512]);
+    assert_eq!(d.surface(0, 0).unwrap().at, Block([0, 0, 0]));
+    for y in -512..512 {
         let gap = d.sample(Block([384, y, 0])).unwrap();
         assert!(gap.biome.is_none() && gap.material.is_none());
     }

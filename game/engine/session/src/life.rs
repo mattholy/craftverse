@@ -222,7 +222,7 @@ impl Play {
             .is_some_and(|s| self.items.workshop.life.as_ref().unwrap().values[&s.id].value == 0)
     }
     pub(super) fn in_void(&self) -> bool {
-        self.instance != self.start_id
+        self.algorithm == Algorithm::Islands
             && self.actor.body.origin().0.0[1] <= self.bounds.heights().start + 1
     }
     pub(super) fn submerged(&self, height: i32) -> bool {
@@ -233,8 +233,7 @@ impl Play {
         }));
         self.world.get(point).ok().flatten().is_some_and(|v| {
             v.id.index() as usize == self.materials.liquid
-                || (self.instance == self.start_id
-                    && self.materials.waterlogged(&self.generator, point, v))
+                || (self.is_terrain() && self.materials.waterlogged(&self.generator, point, v))
         })
     }
     pub(super) fn metabolism(&mut self, delta: [i32; 3]) -> bool {

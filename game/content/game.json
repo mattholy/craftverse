@@ -23,7 +23,6 @@
     "liquid": "craftverse:water",
     "fill": "craftverse:dirt",
     "base": "craftverse:stone",
-    "depth": 10,
     "fillDepth": 3,
     "surfaces": [
       ["Snow", "craftverse:snow_block"],

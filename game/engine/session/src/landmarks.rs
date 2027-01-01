@@ -63,8 +63,7 @@ impl Game {
     }
     pub fn validate_materials(&self, initial: &BTreeMap<StableId, usize>) -> bool {
         let l = &self.layers;
-        (1..=64).contains(&l.depth)
-            && (0..=l.depth).contains(&l.fill_depth)
+        (0..=64).contains(&l.fill_depth)
             && self.references().all(|id| initial.contains_key(id))
             && self.landmarks.len() <= 128
             && self.landmarks.iter().all(|r| {
@@ -109,7 +108,7 @@ impl Play {
     pub(super) fn fixed_landmarks(&self) -> impl Iterator<Item = ChunkPos> + '_ {
         self.game.landmarks.iter().filter_map(|r| {
             let [x, z] = r.chunk?;
-            (self.instance == self.start_id).then_some(ChunkPos(
+            (self.is_terrain() && self.instance == self.start_id).then_some(ChunkPos(
                 self.home.0 + i64::from(x),
                 self.home.1 + i64::from(z),
             ))
@@ -138,7 +137,11 @@ impl Play {
         step: i64,
     ) -> Vec<BoxPart> {
         let mut out = vec![];
-        if self.instance != self.start_id || pos == self.home || self.game.landmarks.is_empty() {
+        if !self.is_terrain()
+            || self.instance != self.start_id
+            || pos == self.home
+            || self.game.landmarks.is_empty()
+        {
             return out;
         }
         let x = pos.0 * SIDE + 8;

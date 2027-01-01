@@ -197,7 +197,7 @@ impl Horizon {
                         && (c.side > 16
                             || c.distance(center)
                                 < (self.projection.focal as f32 / 2.) * c.side as f32)
-                        && play.instance == play.start_id
+                        && play.is_terrain()
                         && play
                             .generator
                             .summit_in(

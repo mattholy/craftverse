@@ -82,8 +82,8 @@ assert_ne!(floor.biome.unwrap().id, water.biome.unwrap().id);
 | 实例                | 算法    | 垂直范围      | 采样语义                                   |
 | ------------------- | ------- | ------------- | ------------------------------------------ |
 | `craftverse:home`   | Terrain | [-1024, 3072) | 地表或海床，水体和洞穴按 XYZ 查询          |
-| `craftverse:below`  | Cavern  | [-256, 256)   | 主空腔底面，熔岩面 Y=-64，无降水           |
-| `craftverse:beyond` | Islands | [-256, 1024)  | 岛面，岛间空域没有地表                     |
+| `craftverse:below`  | Cavern  | [-512, 1536)  | 多层洞天，上下基岩，熔岩面 Y=0             |
+| `craftverse:beyond` | Islands | [-512, 512)   | 原点主岛地表 Y=0，外岛高低错落             |
 | `craftverse:canvas` | Empty   | [-256, 1024)  | 仅属于 `craftverse:blank` 模板，无自动落点 |
 
 每个世界由宿主分配唯一 ID。同一模板可以声明多个同类型实例。实例的 `salt` 与基础种子异或，0 保留原始种子。用 `scope()` 获取世界及实例 ID，按此隔离区块、编辑和缓存。保存 `recipe()` 的完整 JSON，在加载区块前调用 `verify()` 检查作用域、生成参数和目录快照。版本或依赖不匹配时停止加载，保留原数据。当前仅测试内存区块和配方回放。

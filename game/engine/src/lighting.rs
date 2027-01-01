@@ -106,6 +106,67 @@ fn seed(world: &World, section: Section) -> Result<Box<[Sample]>, WorldError> {
     Ok(data)
 }
 
+// Streaming usually attaches complete, already validated sections. Reuse the
+// section palette and read the sky cutoff once per column. Keep the general
+// path for missing chunks, empty sections and partly out-of-world slices.
+fn streamed_seed(world: &World, section: Section) -> Result<Box<[Sample]>, WorldError> {
+    let [x, y, z] = section.0;
+    let Ok(chunk) = world.chunk(ChunkPos(x, z)) else {
+        return seed(world, section);
+    };
+    let Some(voxels) = chunk.section(y) else {
+        return seed(world, section);
+    };
+    let uniform = voxels.uniform();
+    // A single uninterrupted opaque layer anywhere above the section
+    // suffices, even when that layer itself is outside the active set.
+    let sealed = uniform.is_some_and(|v| v.opaque)
+        || chunk
+            .sections()
+            .any(|(sy, cells)| sy > y && cells.uniform().is_some_and(|v| v.opaque));
+    let direct = |cell: Cell, sky| {
+        let source = Light::source(cell, sky);
+        Sample {
+            source,
+            light: source,
+            opaque: cell.is_some_and(|v| v.opaque),
+            valid: true,
+            queued: false,
+        }
+    };
+    if let Some(v) = uniform
+        && (sealed || chunk.clear_above(y))
+    {
+        return Ok(vec![direct(Some(v), !sealed); VOLUME].into_boxed_slice());
+    }
+    // load_sections validates occupied cells, so both corners of a stored
+    // section have representable coordinates, but may be outside its bounds.
+    let corner = |v| section.block(Local::new([v; 3]).unwrap()).unwrap();
+    let origin = corner(0);
+    if world.get(origin).is_err() || world.get(corner(SIDE as u8 - 1)).is_err() {
+        return seed(world, section);
+    }
+    let [x0, y0, z0] = origin.0;
+    let mut data = vec![Sample::default(); VOLUME].into_boxed_slice();
+    for dz in 0..SIDE as u8 {
+        for dx in 0..SIDE as u8 {
+            let top = if sealed {
+                Some(i64::MAX)
+            } else {
+                world
+                    .heights(x0 + i64::from(dx), z0 + i64::from(dz))?
+                    .occluder
+            };
+            for dy in 0..SIDE as u8 {
+                let local = Local::new([dx, dy, dz]).unwrap();
+                let sky = top.is_none_or(|h| y0 + i64::from(dy) > h);
+                data[local.index()] = direct(voxels.get(local), sky);
+            }
+        }
+    }
+    Ok(data)
+}
+
 impl Lighting {
     /// Flood from all direct sky and emissive cells. Opaque sources can emit
     /// outwards but never transmit incoming light.
@@ -209,57 +270,39 @@ impl Lighting {
         if self.sections.contains_key(&section) {
             return Ok(());
         }
-        // A transparent, non-emitting section fully exposed to the sky is
-        // already at a fixed point internally. Only six borders can exchange
-        // light with existing sections. Keep ordinary samples for later edits.
-        let [x, y, z] = section.0;
-        if let Ok(chunk) = world.chunk(ChunkPos(x, z))
-            && chunk
-                .section(y)
-                .and_then(|s| s.uniform())
-                .is_some_and(|v| !v.opaque && Light::source(Some(v), false).local == 0)
-            && chunk.clear_above(y)
-        {
-            let sky = Light { sky: 15, local: 0 };
-            let data = vec![
-                Sample {
-                    source: sky,
-                    light: sky,
-                    valid: true,
-                    ..Sample::default()
-                };
-                VOLUME
-            ];
-            self.sections.insert(section, data.into_boxed_slice());
-            let mut queue = VecDeque::new();
-            for face in Face::ALL {
-                let next = adjacent(section, face);
-                let Some(samples) = self.sections.get_mut(&next) else {
-                    continue;
-                };
-                for (inside, outside) in border(face) {
-                    let other = &mut samples[outside.index()];
-                    if !other.valid {
-                        continue;
-                    }
-                    if !other.opaque && other.light.sky < 14 {
-                        other.enqueue(&mut queue, next.block(outside).unwrap());
-                    }
-                    if other.light.local > 1 {
-                        queue.push_back(section.block(inside).unwrap());
-                    }
+        let mut data = streamed_seed(world, section)?;
+        let mut queue = VecDeque::new();
+        // Adding a section can only increase the existing fixed point. Start
+        // at the direct sources and queue just the receivers of brighter
+        // neighbours. Uniform light has no such edges inside the section.
+        if data.iter().any(|s| s.light != data[0].light) {
+            for (block, local) in positions(section) {
+                let sample = data[local.index()];
+                if sample.valid
+                    && !sample.opaque
+                    && neighbors(block).any(|other| {
+                        let (s, l) = other.split();
+                        s == section && sample.receives(data[l.index()].light)
+                    })
+                {
+                    data[local.index()].enqueue(&mut queue, block);
                 }
             }
-            self.relax(queue);
-            return Ok(());
         }
-        let mut data = seed(world, section)?;
-        let mut queue = VecDeque::new();
-        for (block, local) in positions(section) {
-            let sample = &mut data[local.index()];
-            if sample.valid {
-                sample.light = Light::default();
-                sample.enqueue(&mut queue, block);
+        for face in Face::ALL {
+            let next = adjacent(section, face);
+            let Some(samples) = self.sections.get_mut(&next) else {
+                continue;
+            };
+            for (inside, outside) in border(face) {
+                let here = &mut data[inside.index()];
+                let other = &mut samples[outside.index()];
+                if here.receives(other.light) {
+                    here.enqueue(&mut queue, section.block(inside).unwrap());
+                }
+                if other.receives(here.light) {
+                    other.enqueue(&mut queue, next.block(outside).unwrap());
+                }
             }
         }
         self.sections.insert(section, data);
@@ -339,10 +382,131 @@ impl Lighting {
 }
 
 impl Sample {
+    fn receives(&self, other: Light) -> bool {
+        self.valid
+            && !self.opaque
+            && (other.sky.saturating_sub(1) > self.light.sky
+                || other.local.saturating_sub(1) > self.light.local)
+    }
+
     fn enqueue(&mut self, queue: &mut VecDeque<Block>, block: Block) {
         if !self.queued {
             self.queued = true;
             queue.push_back(block);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        WorldBounds,
+        registry::{BlockState, Brightness, Facing, Registry, StableId},
+        world::{SectionData, Voxel},
+    };
+
+    fn voxel(opaque: bool, level: u8) -> Voxel {
+        let id = StableId::try_from("test:mineral".to_owned()).unwrap();
+        let (_, ids) = Registry::default().palette(&[id]).unwrap();
+        Voxel {
+            id: ids[0],
+            state: Some(BlockState {
+                facing: Facing::Up,
+                brightness: Brightness::try_from(level).unwrap(),
+            }),
+            opaque,
+        }
+    }
+
+    fn load(world: &mut World, x: i64, layers: impl IntoIterator<Item = (i64, SectionData)>) {
+        let ticket = world.request(ChunkPos(x, 0)).unwrap();
+        world.begin_generation(&ticket).unwrap();
+        world.load_sections(&ticket, 0, layers).unwrap();
+    }
+
+    fn check(field: &Lighting, world: &World) {
+        let flood = Lighting::rebuild(world, field.sections.keys().copied()).unwrap();
+        for (section, actual) in &field.sections {
+            for (b, local) in positions(*section) {
+                let i = local.index();
+                assert_eq!(actual[i], flood.sections[section][i], "{b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn streamed_sealed_rock_and_luminous_pools_match_full_flood() {
+        let rock = voxel(true, 0);
+        let lava = voxel(false, 12);
+        let torch = voxel(true, 15);
+        let mut world = World::new(WorldBounds::new(-512, 1536).unwrap());
+        let roof = SectionData::filled(rock);
+        let mut mixed = SectionData::default();
+        mixed.set(Local::new([7, 8, 8]).unwrap(), Some(torch));
+        mixed.set(Local::new([0, 8, 8]).unwrap(), Some(voxel(false, 4)));
+        load(&mut world, 1, [(0, mixed), (95, roof.clone())]);
+        load(
+            &mut world,
+            0,
+            [
+                (-1, SectionData::filled(rock)),
+                (0, SectionData::filled(lava)),
+                (95, roof),
+            ],
+        );
+        load(&mut world, -1, [(0, SectionData::filled(torch))]);
+        let mut lights = Lighting::default();
+        let pool = Section([0, 0, 0]);
+        let west = Section([-1, 0, 0]);
+        for section in [Section([1, 0, 0]), west, pool, Section([0, -1, 0]), pool] {
+            lights.activate(&world, section).unwrap();
+            check(&lights, &world);
+        }
+        assert_eq!(lights.get(Block([0, 8, 8])).unwrap().local, 14);
+        assert_eq!(lights.get(Block([16, 8, 8])).unwrap().local, 11);
+        lights.unload(ChunkPos(-1, 0));
+        world.unload(ChunkPos(-1, 0)).unwrap();
+        assert_eq!(lights.get(Block([0, 8, 8])).unwrap().local, 12);
+        check(&lights, &world);
+        for (b, cell) in [
+            (Block([15, 8, 8]), Some(rock)),
+            (Block([15, 8, 8]), Some(lava)),
+            (Block([8, -1, 8]), None),
+            (Block([23, 8, 8]), None),
+        ] {
+            let commit = world.edit([(b, cell)]).unwrap();
+            lights.apply(&world, &commit).unwrap();
+            check(&lights, &world);
+        }
+        lights.deactivate(pool);
+        check(&lights, &world);
+        lights.activate(&world, pool).unwrap();
+        check(&lights, &world);
+    }
+
+    #[test]
+    fn streamed_partial_sky_uses_full_columns_and_world_limits() {
+        let mut world = World::new(WorldBounds::new(-5, 91).unwrap());
+        let mut canopy = SectionData::default();
+        let rock = voxel(true, 0);
+        canopy.set(Local::new([5, 2, 5]).unwrap(), Some(rock));
+        let mut bottom = SectionData::default();
+        bottom.set(Local::new([5, 11, 5]).unwrap(), Some(rock));
+        let mut layers = SectionData::filled(voxel(false, 3));
+        layers.set(Local::new([2, 3, 3]).unwrap(), Some(rock));
+        load(&mut world, 0, [(-1, bottom), (0, layers), (5, canopy)]);
+        let mut lights = Lighting::default();
+        for y in [-1, 0, 5] {
+            lights.activate(&world, Section([0, y, 0])).unwrap();
+            check(&lights, &world);
+        }
+        assert_eq!(lights.get(Block([5, 7, 5])).unwrap().sky, 14);
+        assert!(lights.get(Block([0, -6, 0])).is_none());
+        assert!(lights.get(Block([0, 91, 0])).is_none());
+        let commit = world.edit([(Block([5, 82, 5]), None)]).unwrap();
+        lights.apply(&world, &commit).unwrap();
+        assert_eq!(lights.get(Block([5, 7, 5])).unwrap().sky, 15);
+        check(&lights, &world);
     }
 }
