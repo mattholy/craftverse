@@ -1,7 +1,7 @@
 import { validChat } from './chat'
 import { base64url } from 'jose'
 import { delay, request } from './invite'
-import type { Presence } from './transport'
+import { localClient, type Presence } from './transport'
 import type { Host } from './room'
 import { fingerprint } from '../identity/vault'
 import { hostCatalog } from '../games'
@@ -152,6 +152,7 @@ const denied = [
   'joinDenied',
 ]
 export async function joinRoom(code: string, signal: AbortSignal, guest: Presence) {
+  if (!localClient()) throw new Error('cv:roomPath')
   const { catalog } = await import('./catalog')
   const manifest = await catalog(signal)
   const pipe = new Pipe(new RTCPeerConnection(await request(signal, 'ice')), signal)
@@ -216,6 +217,7 @@ export function serve(
   review: (list: Applicant[]) => void,
   online: (names: string[]) => void,
 ) {
+  if (!localClient()) throw new Error('cv:roomPath')
   const manifest = hostCatalog(host.play)
   const pin = random(32)
   const peers = new Map<string, { pipe: Pipe; name: string; id: string }>()

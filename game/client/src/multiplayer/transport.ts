@@ -12,7 +12,13 @@ const decode = new TextDecoder('utf-8', { fatal: true })
 
 // Development hosts are intentionally unavailable to embedded and published clients.
 export function localClient() {
-  return window.top === window && ['localhost', '127.0.0.1'].includes(location.hostname)
+  return (
+    typeof window !== 'undefined' &&
+    window.top === window &&
+    window.isSecureContext === true &&
+    ['http:', 'https:'].includes(location.protocol) &&
+    ['localhost', '127.0.0.1'].includes(location.hostname)
+  )
 }
 
 export function destination(address: string) {

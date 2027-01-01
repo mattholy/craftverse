@@ -51,10 +51,10 @@ test('embedded and non-local clients cannot reach the transport constructor', as
       ['example.org', false],
       ['', false],
     ] as const) {
-      const frame = { top: {} }
+      const frame = { top: {}, isSecureContext: true }
       if (!embedded) frame.top = frame
       vi.stubGlobal('window', frame)
-      vi.stubGlobal('location', { hostname })
+      vi.stubGlobal('location', { hostname, protocol: 'https:' })
       expect(localClient()).toBe(false)
       await expect(
         connect('https://127.0.0.1:4433/play#' + 'ab'.repeat(32), new AbortController().signal),
