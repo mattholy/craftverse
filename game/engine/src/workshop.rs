@@ -25,8 +25,13 @@ pub struct Item {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UseKind {
     Crafting,
-    Storage { slots: usize },
-    Processing { station: StableId },
+    Storage {
+        slots: usize,
+        requires_clear_top: bool,
+    },
+    Processing {
+        station: StableId,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,8 +54,14 @@ struct Binding {
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 enum BindingKind {
     Crafting {},
-    Storage { slots: usize },
-    Processing { station: StableId },
+    Storage {
+        slots: usize,
+        #[serde(default, rename = "requiresClearTop")]
+        requires_clear_top: bool,
+    },
+    Processing {
+        station: StableId,
+    },
 }
 
 #[derive(Deserialize)]
@@ -236,13 +247,19 @@ impl Workshop {
         }
         let kind = match kind {
             BindingKind::Crafting {} => UseKind::Crafting,
-            BindingKind::Storage { slots } => {
+            BindingKind::Storage {
+                slots,
+                requires_clear_top,
+            } => {
                 require(
                     (1..=54).contains(&slots),
                     "invalid storage capacity",
                     &block,
                 )?;
-                UseKind::Storage { slots }
+                UseKind::Storage {
+                    slots,
+                    requires_clear_top,
+                }
             }
             BindingKind::Processing { station } => {
                 require(

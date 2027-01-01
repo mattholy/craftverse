@@ -423,8 +423,7 @@ mod model_tests {
         assert_eq!(elevations, BTreeSet::from([0, 512, 1024]));
     }
 
-    #[test]
-    fn standalone_pack_declares_slabs_combines_matching_halves_and_restores() {
+    fn slab_pack() -> Value {
         let mut pack = ecology::tests::selection();
         let files = &mut pack["packages"][0]["files"];
         let key = "data/blocks/salt_brick.json";
@@ -448,6 +447,54 @@ mod model_tests {
             .unwrap();
         item["places"]["properties"] = json!({"type":"bottom"});
         files["data/workshop.json"] = json!(book.to_string());
+        pack
+    }
+
+    #[test]
+    fn merging_a_storage_slab_cannot_overwrite_its_contents() {
+        use crate::table_pack_tests::{click, panel};
+        let mut pack = slab_pack();
+        let file = &mut pack["packages"][0]["files"]["data/workshop.json"];
+        let mut book: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+        book["blockUses"] = json!([{"block":"shoal:block:salt_brick","kind":"storage","slots":1}]);
+        *file = json!(book.to_string());
+        let mut p = Play::open(42, false, &pack.to_string()).unwrap();
+        assert!(p.bind_world("local:save:storage"));
+        platform(&mut p);
+        p.items.backpack = serde_json::from_value(json!([
+            {"item":"shoal:item:salt_brick","count":3}
+        ]))
+        .unwrap();
+        let place = p.request_edit(0., -0.68, true, "0").unwrap();
+        assert_eq!(p.commit_edit(&place), "ok");
+        let use_slab = r#"{"verb":"use","yaw":0,"pitch":-0.51,"slot":0}"#;
+        assert_eq!(p.command(p.epoch(), use_slab), "ok");
+        click(&mut p, "backpack", 0, false);
+        click(&mut p, "grid", 0, true);
+        click(&mut p, "backpack", 0, false);
+        let stored = panel(&mut p);
+        assert_eq!(stored["slots"][0]["count"], 1);
+        for expected in ["rejected", "ok"] {
+            p.step(0., 0., 0., false, false, false);
+            p.input.secondary = true;
+            let merge = p.request_edit(0., -0.51, true, "0").unwrap();
+            assert_eq!(p.commit_edit(&merge), expected);
+            if expected == "rejected" {
+                p.input.secondary = false;
+                assert_eq!(p.command(p.epoch(), use_slab), "ok");
+                let view = panel(&mut p);
+                assert_eq!(view["slots"], stored["slots"]);
+                assert_eq!(view["backpack"], stored["backpack"]);
+                click(&mut p, "grid", 0, false);
+                click(&mut p, "backpack", 0, false);
+            }
+        }
+    }
+
+    #[test]
+    fn standalone_pack_declares_slabs_combines_matching_halves_and_restores() {
+        let pack = slab_pack();
+        let id = "shoal:item:salt_brick";
         let open = || Play::open(42, true, &pack.to_string()).unwrap();
         let mut p = open();
         assert!(p.bind_world("local:save:slabs"));

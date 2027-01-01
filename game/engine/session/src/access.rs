@@ -62,7 +62,14 @@ pub(super) struct Grant {
     marker: Weak<()>,
     // Issued only to a reader of this live grant. World pickups and gifts
     // can replace its backpack without going through a panel action.
-    issued: Option<(u32, Vec<Slot>)>,
+    issued: Option<Issued>,
+}
+
+struct Issued {
+    revision: u32,
+    backpack: Vec<Slot>,
+    // Independent viewers and automation share this world inventory.
+    cargo: Vec<Slot>,
 }
 
 pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
@@ -72,7 +79,7 @@ pub(super) fn compatible(c: &signal::Circuit, rules: &items::Rules) -> bool {
         };
         !c.has_trigger(id)
             && match &binding.kind {
-                UseKind::Storage { slots } => id == &c.storage && *slots == c.capacity(id),
+                UseKind::Storage { slots, .. } => id == &c.storage && *slots == c.capacity(id),
                 UseKind::Processing { station } => id == &c.machine && station == &rules.station,
                 UseKind::Crafting => false,
             }
@@ -87,6 +94,24 @@ impl Play {
                 .circuit
                 .as_ref()
                 .is_some_and(|c| c.has_trigger(id))
+    }
+
+    fn blocked(&self, at: Block, id: &StableId) -> bool {
+        if !matches!(
+            self.rules.catalog.block_use(id).map(|b| &b.kind),
+            Some(UseKind::Storage {
+                requires_clear_top: true,
+                ..
+            })
+        ) {
+            return false;
+        }
+        let above = Block(flow::around(at.0)[5]);
+        self.bounds.contains(above)
+            && !self
+                .world
+                .get(above)
+                .is_ok_and(|v| v.is_none_or(|v| !v.opaque))
     }
 
     fn has_item(&self, slot: usize) -> bool {
@@ -152,6 +177,11 @@ impl Play {
                 return "rejected";
             }
             let id = id.clone();
+            if self.blocked(hit.block, &id)
+                || (self.rules.storage_size(&id).is_some() && !self.ensure_storage(hit.block, &id))
+            {
+                return "rejected";
+            }
             self.input.cancel();
             self.input.panel = Some(Grant {
                 instance: self.instance.clone(),
@@ -181,6 +211,7 @@ impl Play {
             || !self.loaded.contains(&grant.at.into())
             || self.pick(grant.yaw, grant.pitch)?.block != grant.at
             || self.block_name(grant.at.0)? != &grant.id
+            || self.blocked(grant.at, &grant.id)
         {
             return None;
         }
@@ -202,18 +233,36 @@ impl Play {
             self.close_panel();
             return None;
         };
-        let table = self.rules.catalog.workbench(&grant.id)?;
-        let personal = &self.items.workshop.table;
         if let TableAction::Operate(request) = action {
-            let (revision, stock) = grant.issued.as_ref()?;
-            if *revision != request.revision || stock != &self.items.backpack || self.creative {
+            let issued = grant.issued.as_ref()?;
+            if issued.revision != request.revision
+                || issued.backpack != self.items.backpack
+                || self.creative
+            {
                 return None;
             }
-            let next = self.items.at_table(&self.rules, &table, request)?;
+            if let Some(size) = self.rules.storage_size(&grant.id) {
+                let at = grant.at.0;
+                let id = &grant.id;
+                let ports = &self.sim.cycles.get(&self.instance)?.ports;
+                let index = ports.iter().position(|p| p.at == at && &p.id == id)?;
+                let cargo = &ports[index].cargo;
+                if cargo.len() != size || *cargo != issued.cargo {
+                    return None;
+                }
+                let (next, cargo) = self.items.at_storage(&self.rules, cargo, request)?;
+                self.sim.cycles.get_mut(&self.instance)?.ports[index].cargo = cargo;
+                self.sim.dirty = true;
+                self.items = next;
+            } else {
+                let table = self.rules.catalog.workbench(&grant.id)?;
+                self.items = self.items.at_table(&self.rules, &table, request)?;
+            }
             self.input.panel.as_mut()?.issued = None;
-            self.items = next;
             return Some("ok".into());
         }
+        let table = self.rules.catalog.workbench(&grant.id)?;
+        let personal = &self.items.workshop.table;
         let mut bag = self.items.backpack.clone();
         bag.resize(self.rules.capacity, None);
         let mut grid = personal.slots.clone();
@@ -247,23 +296,14 @@ impl Play {
                 .iter()
                 .find(|p| p.at == grant.at.0 && p.id == grant.id)
         });
-        let empty = |n| vec![None::<craftverse_engine::inventory::Stack>; n];
         let (kind, slots, output, progress): (_, Vec<Slot>, Slot, _) =
             match &book.block_use(&grant.id)?.kind {
                 UseKind::Crafting => {
-                    if grant
-                        .issued
-                        .as_ref()
-                        .is_none_or(|(_, stock)| *stock != self.items.backpack)
-                    {
-                        self.targets.revision = self.targets.revision.checked_add(1)?;
-                        grant.issued = Some((self.targets.revision, self.items.backpack.clone()));
-                    }
                     let output = book.workbench(&grant.id)?.preview(&personal.slots).cloned();
                     ("crafting", personal.slots.to_vec(), output, 0)
                 }
-                UseKind::Storage { slots } => {
-                    let cargo = port.map_or_else(|| empty(*slots), |p| p.cargo.clone());
+                UseKind::Storage { slots, .. } => {
+                    let cargo = port?.cargo.clone();
                     if cargo.len() != *slots {
                         return None;
                     }
@@ -279,13 +319,30 @@ impl Play {
                     ("processing", machine.slots, machine.output, progress)
                 }
             };
+        if kind == "crafting" || (kind == "storage" && !self.creative) {
+            let cargo = if kind == "storage" {
+                slots.as_slice()
+            } else {
+                &[]
+            };
+            if grant.issued.as_ref().is_none_or(|issued| {
+                issued.backpack != self.items.backpack || issued.cargo != cargo
+            }) {
+                self.targets.revision = self.targets.revision.checked_add(1)?;
+                grant.issued = Some(Issued {
+                    revision: self.targets.revision,
+                    backpack: self.items.backpack.clone(),
+                    cargo: cargo.to_vec(),
+                });
+            }
+        }
         let mut backpack = self.items.backpack.clone();
         backpack.resize(self.rules.capacity, None);
         Some(
             serde_json::json!({
                 "block":grant.id, "kind":kind, "slots":slots, "output":output,
                 "progress":progress, "backpack":backpack,
-                "revision":grant.issued.as_ref().map(|(n,_)|n),
+                "revision":grant.issued.as_ref().map(|issued| issued.revision),
                 "cursor":personal.cursor,"cursorLimit":book.limit(&personal.cursor)
             })
             .to_string(),

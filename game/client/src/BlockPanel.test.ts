@@ -123,6 +123,78 @@ const recipe: Recipe = {
 }
 const ui = { name: (item: string) => (item === brick ? 'Brick' : item === clay ? 'Clay' : 'Sand') }
 
+it('uses the storage sheet and sends workspace, backpack and hotbar gestures without recipes', async () => {
+  i18n.global.locale.value = 'en-US'
+  root.dataset.localPack = ''
+  root.style.setProperty('--pack-panel_storage', 'url(storage.png)')
+  const storage = view('storage', 27)
+  storage.revision = 4
+  storage.slots[26] = { item: clay, count: 8 }
+  storage.backpack[9] = { item: sand, count: 2 }
+  const panel = mount(BlockPanel, {
+    attachTo: document.body,
+    props: { ui, icons: {}, view: storage },
+  })
+  try {
+    await panel.vm.$nextTick()
+    expect(panel.classes()).toEqual(expect.arrayContaining(['sheet', 'inventory']))
+    expect(panel.find('#panel-readonly, .recipe-toggle, .output').exists()).toBe(false)
+    expect(panel.findAll('button.slot')).toHaveLength(63)
+    expect(document.activeElement).toBe(panel.get('.workspace button').element)
+    const last = panel.get('.workspace button:last-child')
+    expect(last.attributes('aria-label')).toBe('Storage slot 27, Clay × 8')
+    await last.trigger('mousedown', { button: 2 })
+    await last.trigger('keydown', { code: 'Digit8' })
+    await panel.get('.bag button').trigger('mousedown', { button: 0, shiftKey: true })
+    await panel.get('.bar button').trigger('keydown', { code: 'Space' })
+    await last.trigger('click', { shiftKey: true })
+    expect(panel.emitted('operate')).toEqual([
+      [{ click: { slot: ['grid', 26], right: true } }],
+      [{ hotbar: { from: ['grid', 26], index: 7 } }],
+      [{ quick: ['backpack', 9] }],
+      [{ click: { slot: ['backpack', 0], right: true } }],
+      [{ quick: ['grid', 26] }],
+    ])
+    expect(storage.slots[26]?.count).toBe(8)
+    i18n.global.locale.value = selectLocale(['fr-FR'])
+    await panel.setProps({ rejected: true })
+    expect(last.attributes('aria-label')).toBe('储物第 27 格，Clay × 8')
+    expect(panel.get('[role="status"]').text()).toBe('操作未完成，物品已保留')
+  } finally {
+    panel.unmount()
+  }
+})
+
+it('cancels a storage drag when the host refreshes contents or revokes access', async () => {
+  const storage = view('storage', 5, 6)
+  storage.revision = 1
+  storage.cursor = { item: sand, count: 6 }
+  storage.cursorLimit = 8
+  const panel = mount(BlockPanel, { props: { ui, icons: {}, view: storage } })
+  try {
+    expect(panel.findAll('button.slot')).toHaveLength(11)
+    expect(panel.find('.table-cursor').exists()).toBe(true)
+    const last = panel.get('.workspace button:last-child')
+    const bar = panel.get('.bar button')
+    for (const revision of [2, null]) {
+      await last.trigger('mousedown', { button: 0 })
+      await bar.trigger('mouseenter')
+      expect(panel.findAll('.marked')).toHaveLength(2)
+      await panel.setProps({ view: { ...storage, revision } })
+      window.dispatchEvent(new MouseEvent('mouseup'))
+      expect(panel.find('.marked').exists()).toBe(false)
+      expect(panel.emitted('operate')).toBeUndefined()
+    }
+    expect(panel.find('button.slot, .table-cursor').exists()).toBe(false)
+    expect(panel.attributes('aria-describedby')).toBe('panel-readonly')
+    expect(panel.classes()).not.toContain('inventory')
+    await panel.setProps({ view: { ...view('processing', 2), revision: 5 } })
+    expect(panel.find('button.slot').exists()).toBe(false)
+  } finally {
+    panel.unmount()
+  }
+})
+
 it('uses only the filled grid from the host and asks for one or all batches', async () => {
   i18n.global.locale.value = 'en-US'
   root.dataset.localPack = ''

@@ -1,6 +1,7 @@
-//! Exercise package-defined panels in survival without registering a circuit.
+//! Package-defined panels in survival, with and without circuit devices.
 use super::*;
 use serde_json::{Value, json};
+use table_pack_tests::{click, panel};
 
 fn without_circuit(source: &str) -> String {
     let mut game: Value = serde_json::from_str(source).unwrap();
@@ -16,7 +17,7 @@ fn replay(
     item: &str,
     binding: &Value,
     slots: usize,
-) {
+) -> Play {
     const SAVE: &str = "local:save:panels";
     const USE: &str = r#"{"verb":"use","yaw":0,"pitch":-1.1,"slot":0}"#;
     const PANEL: &str = r#""block_panel""#;
@@ -24,7 +25,6 @@ fn replay(
     let open = || Play::open(seed, false, &selection).unwrap();
     let mut p = open();
     assert!(p.bind_world(SAVE));
-    assert_eq!(p.command(p.epoch(), r#""ports""#), "no");
     let at = p.pick(0., -1.1).unwrap().block;
     assert_eq!(p.block_name(at.0).unwrap().as_str(), source);
     for _ in 0..12 {
@@ -58,10 +58,22 @@ fn replay(
         let view: Value = serde_json::from_str(&p.command(p.epoch(), PANEL)).unwrap();
         assert_eq!(view["block"], binding["block"]);
         assert_eq!(view["kind"], binding["kind"]);
-        assert_eq!(view["slots"], json!(vec![Value::Null; slots]));
         view
     };
-    let view = use_block(&mut p);
+    let mut view = use_block(&mut p);
+    assert_eq!(view["slots"], json!(vec![Value::Null; slots]));
+    let storage = binding["kind"] == "storage";
+    if storage {
+        // Use a real harvest leftover or the surviving chisel. The last cell
+        // is package-defined and need not coincide with a workbench corner.
+        let i = p.items.backpack.iter().position(Option::is_some).unwrap();
+        let stack = view["backpack"][i].clone();
+        click(&mut p, "backpack", i, false);
+        click(&mut p, "grid", slots - 1, false);
+        view = panel(&mut p);
+        assert_eq!(view["slots"][slots - 1], stack);
+        assert!(view["cursor"].is_null() && view["backpack"][i].is_null());
+    }
     // Saving with a panel open restores the block, never the authority to read it.
     let mut q = open();
     for key in p.take_regions() {
@@ -71,6 +83,8 @@ fn replay(
     assert!(q.restore_items(&p.items()));
     assert!(q.bind_world(SAVE));
     let restored = use_block(&mut q);
+    // Click serials belong to a live session and are not saved with the inventory.
+    view["revision"] = restored["revision"].clone();
     assert_eq!(restored, view);
     q.set_permissions(Permissions {
         use_items: false,
@@ -81,14 +95,26 @@ fn replay(
     assert_eq!(q.command(q.epoch(), PANEL), "null");
     q.set_permissions(Permissions::LOCAL);
     let reopened = use_block(&mut q);
-    let mut expected = restored;
-    if binding["kind"] == "crafting" {
+    let mut expected = restored.clone();
+    if binding["kind"] == "crafting" || storage {
         // The same stacks do not make a prior session's click valid again.
         let revision = reopened["revision"].as_u64().unwrap();
         assert!(revision > expected["revision"].as_u64().unwrap());
         expected["revision"] = json!(revision);
     }
     assert_eq!(reopened, expected);
+    if storage {
+        let stack = reopened["slots"][slots - 1].clone();
+        let mut take = json!({"table":{"revision":restored["revision"],"action":{"quick":["grid",slots - 1]}}});
+        assert_eq!(q.command(q.epoch(), &take.to_string()), "rejected");
+        assert_eq!(panel(&mut q), reopened);
+        take["table"]["revision"] = reopened["revision"].clone();
+        assert_eq!(q.command(q.epoch(), &take.to_string()), "ok");
+        let taken = panel(&mut q);
+        assert_eq!(taken["slots"], json!(vec![Value::Null; slots]));
+        assert_eq!(taken["backpack"][q.rules.capacity.min(9) - 1], stack);
+    }
+    q
 }
 
 #[test]
@@ -102,7 +128,8 @@ fn addon_brick_opens_its_own_storage() {
     book["gathering"] = json!({
         "tables":[{"id":"bay:loot_table:brick","drops":[
             {"stack":{"item":"craftverse:item:stone","count":1}},
-            {"stack":{"item":"craftverse:item:dirt","count":1}}
+            {"stack":{"item":"craftverse:item:dirt","count":1}},
+            {"stack":{"item":"craftverse:item:chest","count":1}}
         ]}],
         "harvest":[{"block":"bay:block:brick","ticks":2,"table":"bay:loot_table:brick"}]
     });
@@ -129,28 +156,91 @@ fn addon_brick_opens_its_own_storage() {
 
     let pack = craftverse_content::official_package("official-panels");
     let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
-    let selection = json!({
+    let mut selection = json!({
         "root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[addon,{
             "manifest":pack.manifest,"digest":pack.digest,"files":files,
             "game":without_circuit(include_str!("../../../content/game.json"))
         }]
     });
-    replay(
-        selection,
-        4,
-        "bay:block:brick",
-        "bay:recipe:polish",
-        "bay:item:brick",
-        &binding,
-        13,
+    let play = |selection| {
+        replay(
+            selection,
+            4,
+            "bay:block:brick",
+            "bay:recipe:polish",
+            "bay:item:brick",
+            &binding,
+            13,
+        )
+    };
+    let mut plain = play(selection.clone());
+    assert_eq!(plain.command(plain.epoch(), r#""ports""#), "no");
+    selection["packages"][1]["game"] = json!(include_str!("../../../content/game.json"));
+    let mut p = play(selection);
+    assert_eq!(p.command(p.epoch(), r#""ports""#), "yes");
+    // Place the recovered chest on a neighboring brick, bypassing its own use.
+    let index = p
+        .items
+        .backpack
+        .iter()
+        .position(|s| {
+            s.as_ref()
+                .is_some_and(|s| s.item.as_str() == "craftverse:item:chest")
+        })
+        .unwrap();
+    assert_eq!(p.command(p.epoch(), r#""cancel""#), "ok");
+    p.step(0., 0., 0., false, true, false);
+    let place = p.request_edit(0., -0.48, true, &index.to_string()).unwrap();
+    assert_eq!(p.commit_edit(&place), "ok");
+    p.step(0., 0., 0., false, false, false);
+    assert_eq!(
+        p.command(
+            p.epoch(),
+            r#"{"verb":"use","yaw":0,"pitch":-0.48,"slot":0}"#
+        ),
+        "ok"
     );
+    let chest = panel(&mut p);
+    assert_eq!(chest["block"], "craftverse:block:chest");
+    assert_eq!(chest["slots"], json!(vec![Value::Null; 27]));
+}
+
+fn shoal_only() -> Value {
+    let mut selection = ecology::tests::selection();
+    selection["roots"] = json!({"shoal":"*"});
+    selection["packages"].as_array_mut().unwrap().truncate(1);
+    selection
+}
+
+#[test]
+fn storage_cannot_be_consumed_by_an_active_simulation() {
+    for (block, system) in [
+        ("shoal:block:brine", "fluid"),
+        ("shoal:block:crust", "fire"),
+    ] {
+        let mut selection = shoal_only();
+        let root = &mut selection["packages"][0];
+        let file = &mut root["files"]["data/workshop.json"];
+        let mut book: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+        book["blockUses"] = json!([{"block":block,"kind":"storage","slots":3}]);
+        *file = json!(book.to_string());
+        let mut game: Value = serde_json::from_str(root["game"].as_str().unwrap()).unwrap();
+        assert!(game.as_object_mut().unwrap().remove(system).is_some());
+        assert!(
+            Play::open(42, false, &selection.to_string()).is_none(),
+            "{system}"
+        );
+        selection["packages"][0]["game"] = json!(game.to_string());
+        assert!(
+            Play::open(42, false, &selection.to_string()).is_some(),
+            "{block}"
+        );
+    }
 }
 
 #[test]
 fn standalone_salt_brick_uses_the_declared_panel() {
-    let mut selection = ecology::tests::selection();
-    selection["roots"] = json!({"shoal":"*"});
-    selection["packages"].as_array_mut().unwrap().truncate(1);
+    let mut selection = shoal_only();
     let root = &mut selection["packages"][0];
     root["game"] = json!(without_circuit(root["game"].as_str().unwrap()));
     let file = "data/workshop.json";
@@ -161,15 +251,28 @@ fn standalone_salt_brick_uses_the_declared_panel() {
             9,
         ),
         (
+            json!({"block":"shoal:block:salt_brick","kind":"storage","slots":3}),
+            3,
+        ),
+        (
             json!({"block":"shoal:block:salt_brick","kind":"processing","station":"shoal:station:press"}),
             1,
         ),
     ] {
         book["blockUses"] = json!([binding]);
         let mut packages = selection.clone();
+        if binding["kind"] == "storage" {
+            // This root has no device circuit, clock or climate-dependent simulation.
+            let game = &mut packages["packages"][0]["game"];
+            let mut minimal: Value = serde_json::from_str(game.as_str().unwrap()).unwrap();
+            for field in ["climate", "fluid", "fire", "crop", "fauna", "combat"] {
+                minimal.as_object_mut().unwrap().remove(field);
+            }
+            *game = json!(minimal.to_string());
+        }
         packages["packages"][0]["digest"] = json!(format!("shoal-panels-{slots}"));
         packages["packages"][0]["files"][file] = json!(book.to_string());
-        replay(
+        let mut p = replay(
             packages,
             42,
             "shoal:block:crust",
@@ -178,5 +281,6 @@ fn standalone_salt_brick_uses_the_declared_panel() {
             &binding,
             slots,
         );
+        assert_eq!(p.command(p.epoch(), r#""ports""#), "no");
     }
 }

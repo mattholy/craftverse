@@ -221,6 +221,7 @@ function readPanel(): BlockPanelView | null {
   const view: BlockPanelView = JSON.parse(data)
   // Creative selection belongs to the local palette, separate from survival stacks.
   if (creative) {
+    delete view.revision
     view.backpack.fill(null)
     for (const [i, index] of slots.value.entries()) {
       const item = items[index]
@@ -231,31 +232,35 @@ function readPanel(): BlockPanelView | null {
 }
 
 // Keep only the selection and failure feedback in the client. The live
-// backpack, cursor, nine slots and result all come from the same snapshot.
-const table = shallowRef<{
-  recipes: Recipe[]
+// backpack, cursor and workspace slots all come from the same snapshot.
+const panelActions = shallowRef<{
+  recipes?: Recipe[]
   chosen?: Recipe
   rejected?: boolean
 }>()
 
 function chooseRecipe(chosen: Recipe) {
-  if (!table.value) return
-  if (chosen.available) operateTable({ recipe: chosen.id })
-  else table.value = { recipes: table.value.recipes, chosen }
+  if (!panelActions.value?.recipes) return
+  if (chosen.available) operatePanel({ recipe: chosen.id })
+  else panelActions.value = { recipes: panelActions.value.recipes, chosen }
 }
 
 function displayPanel(view: BlockPanelView) {
   const previous = blockPanel.value
   blockPanel.value = view
-  if (creative || view.kind !== 'crafting' || !host) return
-  if (previous && previous.revision === view.revision) return
-  const data = host.command(host.epoch(), '"table_book"')
-  table.value = data.startsWith('[') ? { recipes: JSON.parse(data) } : undefined
+  if (previous?.kind === view.kind && previous.revision === view.revision) return
+  panelActions.value = undefined
+  if (!host || typeof view.revision !== 'number') return
+  if (view.kind === 'storage') panelActions.value = {}
+  else if (view.kind === 'crafting') {
+    const data = host.command(host.epoch(), '"table_book"')
+    if (data.startsWith('[')) panelActions.value = { recipes: JSON.parse(data) }
+  }
 }
 
-function operateTable(action: TableOperation | { recipe: string }) {
+function operatePanel(action: TableOperation | { recipe: string }) {
   const revision = blockPanel.value?.revision
-  if (!host || !table.value || revision === undefined) return
+  if (!host || !panelActions.value || typeof revision !== 'number') return
   const result = host.command(host.epoch(), JSON.stringify({ table: { revision, action } }))
   if (result === 'ok') saves?.mark()
   const view = readPanel()
@@ -264,7 +269,8 @@ function operateTable(action: TableOperation | { recipe: string }) {
     return
   }
   displayPanel(view)
-  if (result !== 'ok' && table.value) table.value = { recipes: table.value.recipes, rejected: true }
+  if (result !== 'ok' && panelActions.value)
+    panelActions.value = { recipes: panelActions.value.recipes, rejected: true }
 }
 
 function useTarget() {
@@ -324,9 +330,9 @@ function closePanel() {
   if (!blockPanel.value) return
   cancelAnimationFrame(frame)
   host?.command(host.epoch(), '"cancel"')
-  if (table.value) saves?.mark()
+  if (panelActions.value) saves?.mark()
   blockPanel.value = undefined
-  table.value = undefined
+  panelActions.value = undefined
 }
 
 function interact(place: boolean) {
@@ -1228,11 +1234,11 @@ onBeforeUnmount(() => {
     <BlockPanel
       v-else-if="blockPanel"
       :view="blockPanel"
-      :recipes="table?.recipes"
-      :chosen="table?.chosen"
-      :rejected="table?.rejected"
+      :recipes="panelActions?.recipes"
+      :chosen="panelActions?.chosen"
+      :rejected="panelActions?.rejected"
       @choose="chooseRecipe"
-      @operate="operateTable"
+      @operate="operatePanel"
       :ui="ui"
       :icons="icons"
       :palette="items"

@@ -9,6 +9,7 @@ use craftverse_engine::{
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 type Pos = [i64; 3];
+const MAX_PORTS: usize = 256;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 enum Trigger {
@@ -144,51 +145,97 @@ impl Play {
         self.port_script = Some(script);
         true
     }
+    pub(super) fn port_at(&self, at: Block) -> Option<&Port> {
+        self.sim
+            .cycles
+            .get(&self.instance)?
+            .ports
+            .iter()
+            .find(|p| p.at == at.0)
+    }
+    pub(super) fn ensure_storage(&mut self, at: Block, id: &StableId) -> bool {
+        if let Some(port) = self.port_at(at) {
+            return &port.id == id && Some(port.cargo.len()) == self.rules.storage_size(id);
+        }
+        // A generated block may have no instance until it is used.
+        if self
+            .sim
+            .cycles
+            .get(&self.instance)
+            .is_some_and(|t| t.ports.len() >= MAX_PORTS)
+        {
+            return false;
+        }
+        let Ok(Some(voxel)) = self.world.get(at) else {
+            return false;
+        };
+        self.track_port(at, Some(voxel));
+        self.port_at(at).is_some_and(|port| &port.id == id)
+    }
     pub(super) fn valid_ports(&self, id: &StableId, t: &climate::Cycle) -> bool {
         let mut seen = BTreeSet::new();
-        t.ports.len() <= 256
+        t.ports.len() <= MAX_PORTS
             && t.ports.iter().all(|p| {
                 seen.insert(p.at)
                     && self.valid_at(id, p.at)
                     && p.level <= 15
                     && p.facing < 4
-                    && self.game.circuit.as_ref().is_some_and(|c| {
-                        p.valid_cargo(c, &self.rules)
-                            && c.ids().any(|v| v == &p.id)
-                            && p.pending
-                                .is_none_or(|(n, _)| c.logic(&p.id) && (1..=c.delay).contains(&n))
-                            && p.until <= t.tick.saturating_add(u64::from(c.pulse))
-                    })
+                    && if let Some(slots) = self.rules.storage_size(&p.id) {
+                        p.cargo.len() == slots
+                            && p.cargo
+                                .iter()
+                                .flatten()
+                                .all(|s| self.rules.catalog.valid(s))
+                            && p.process.is_none()
+                            && p.pending.is_none()
+                            && !p.latched
+                            && p.until == 0
+                            && (p.level == 0
+                                || self
+                                    .game
+                                    .circuit
+                                    .as_ref()
+                                    .is_some_and(|c| c.storage == p.id))
+                    } else {
+                        self.game.circuit.as_ref().is_some_and(|c| {
+                            p.valid_cargo(c, &self.rules)
+                                && c.ids().any(|v| v == &p.id)
+                                && p.pending.is_none_or(|(n, _)| {
+                                    c.logic(&p.id) && (1..=c.delay).contains(&n)
+                                })
+                                && p.until <= t.tick.saturating_add(u64::from(c.pulse))
+                        })
+                    }
             })
     }
     pub(super) fn companion(&self, action: &Action) -> Option<Option<(Block, Cell)>> {
-        let Some(c) = &self.game.circuit else {
-            return Some(None);
-        };
+        let circuit = self.game.circuit.as_ref();
         let (at, v, place) = match *action {
             Action::Place(b, v) => (b, v, true),
             Action::Dig(b) => (b, self.world.get(b).ok()??, false),
         };
         let state = &self.materials.entries[v.id.index() as usize].state;
-        if !place
-            && self
-                .sim
-                .cycles
-                .get(&self.instance)
-                .is_some_and(|t| t.ports.iter().any(|p| p.at == at.0 && !p.empty()))
+        let storage = self.rules.storage_size(&state.id).is_some();
+        // Merging two slabs can replace the target cell in place. Only
+        // digging a storage device reserves space to release existing cargo.
+        if self
+            .port_at(at)
+            .is_some_and(|p| p.id != state.id || ((place || !storage) && !p.empty()))
         {
             return None;
         }
-        if place
-            && c.ids().any(|id| *id == state.id)
-            && self
+        if place && (storage || circuit.is_some_and(|c| c.ids().any(|id| *id == state.id))) {
+            let needed = 1 + usize::from(circuit.is_some_and(|c| state.id == c.door));
+            if self
                 .sim
                 .cycles
                 .get(&self.instance)
-                .is_some_and(|t| t.ports.len() + 1 + usize::from(state.id == c.door) > 256)
-        {
-            return None;
+                .is_some_and(|t| t.ports.len() + needed > MAX_PORTS)
+            {
+                return None;
+            }
         }
+        let Some(c) = circuit else { return Some(None) };
         if state.id != c.door {
             return Some(None);
         }
@@ -206,10 +253,11 @@ impl Play {
         Some(Some((b, None)))
     }
     pub(super) fn track_port(&mut self, at: Block, v: Cell) {
-        let Some(c) = &self.game.circuit else { return };
-        let id = v
-            .map(|v| &self.materials.entries[v.id.index() as usize].state.id)
-            .filter(|id| c.ids().any(|v| v == *id));
+        let circuit = self.game.circuit.as_ref();
+        let id = v.map(|v| &self.materials.entries[v.id.index() as usize].state.id);
+        let storage = id.and_then(|id| self.rules.storage_size(id));
+        let id =
+            id.filter(|id| storage.is_some() || circuit.is_some_and(|c| c.ids().any(|v| v == *id)));
         if id.is_none() && !self.sim.cycles.contains_key(&self.instance) {
             return;
         }
@@ -231,8 +279,10 @@ impl Play {
                 _ => 0,
             };
             t.ports.push(Port {
-                process: (*id == c.machine).then(|| self.rules.fresh_machine()),
-                cargo: vec![None; c.capacity(id)],
+                process: circuit
+                    .is_some_and(|c| *id == c.machine)
+                    .then(|| self.rules.fresh_machine()),
+                cargo: vec![None; storage.unwrap_or_else(|| circuit.map_or(0, |c| c.capacity(id)))],
                 at: at.0,
                 id: id.clone(),
                 level: 0,
@@ -277,7 +327,7 @@ impl Play {
         let mut index = BTreeMap::new();
         let mut queue = VecDeque::new();
         for (i, p) in ports.iter_mut().enumerate() {
-            if self.block_name(p.at) != Some(&p.id) {
+            if !c.ids().any(|id| *id == p.id) || self.block_name(p.at) != Some(&p.id) {
                 continue;
             }
             index.insert(p.at, i);

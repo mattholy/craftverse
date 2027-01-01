@@ -215,6 +215,68 @@ async function craftChest(page, panel, pad) {
   await expect(panel).toHaveCount(0)
 }
 
+async function useChest(page, canvas, target, reopen, pad) {
+  // Replace the workbench on the stump with the chest crafted from the two logs above it.
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.keyboard.press('2')
+  await expect(page.locator('.hands strong')).toHaveText('箱子')
+  const use = () => page.mouse.click(640, 400, { button: 'right' })
+  await use()
+  await expect(canvas).toHaveAttribute('data-edits', '2')
+  await expect(canvas).toHaveAttribute('data-target', target)
+  await use()
+  const panel = page.locator('[data-block-panel="storage"]')
+  const slots = panel.locator('[data-panel-group="workspace"] button.slot')
+  const backpack = panel.locator('[data-panel-group="bag"], [data-panel-group="bar"]')
+  const table = backpack.getByTitle('工作台 × 1')
+  const cursor = panel.locator('.table-cursor')
+  const shift = { modifiers: ['Shift'] }
+  await expect(slots).toHaveCount(27)
+  await expect(panel.locator('.recipe-toggle, .output')).toHaveCount(0)
+  await table.click(shift)
+  await expect(table).toHaveCount(0)
+  await expect(slots.first()).toHaveAttribute('title', '工作台 × 1')
+  await slots.first().focus()
+  await pad(0)
+  await expect(cursor).toHaveAttribute('title', '工作台 × 1')
+  await slots.nth(25).focus()
+  await pad(15)
+  await expect(slots.last()).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(cursor).toHaveCount(0)
+  await expect(slots.last()).toHaveAttribute('title', '工作台 × 1')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(page.locator('.hands b')).toHaveCount(0)
+
+  await reopen()
+  await expect(canvas).toHaveAttribute('data-target', target)
+  await canvas.click()
+  await use()
+  await expect(slots.nth(26)).toHaveAttribute('title', '工作台 × 1')
+  await expect(panel.getByTitle('空格')).toHaveCount(62)
+  await slots.last().click(shift)
+  await expect(table).toHaveCount(1)
+  await expect(slots.last()).toHaveAttribute('title', '空格')
+
+  // Breaking the filled chest returns the contents and the container exactly once.
+  await table.click(shift)
+  await expect(slots.first()).toHaveAttribute('title', '工作台 × 1')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await canvas.click()
+  await page.mouse.down()
+  await expect(canvas).toHaveAttribute('data-edits', '1', { timeout: 50000 })
+  await page.mouse.up()
+  await expect(page.locator('.hands b')).toHaveCount(2, { timeout: 10000 })
+  await page.keyboard.press('e')
+  const bag = page.locator('.backpack')
+  await expect(bag.getByTitle('工作台 × 1')).toHaveCount(1)
+  await expect(bag.getByTitle('箱子 × 1')).toHaveCount(1)
+  await expect(bag.locator('.cell:not([title="空格"])')).toHaveCount(2)
+}
+
 async function craftWoodenPickaxe(page, panel) {
   const grid = panel.locator('[data-panel-group="workspace"] .slot')
   const bar = panel.locator('[data-panel-group="bar"] .slot')
@@ -287,7 +349,7 @@ test.describe('survival wood', () => {
     test(`from spawn to a placed workbench, seed ${seed}`, async ({ page }) => {
       const makeChest = seed === '785'
       const pad = makeChest && (await simulatePanelPad(page))
-      test.setTimeout(makeChest ? 320000 : 400000)
+      test.setTimeout(400000)
       await simulateLock(page)
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.goto('./')
@@ -381,7 +443,7 @@ test.describe('survival wood', () => {
       await expect(bag.first()).toHaveAccessibleName(/工作台 × 1/)
       if (makeChest) await expect(bag.nth(1)).toHaveAccessibleName(/箱子 × 1/)
       await expect(bag.filter({ hasText: /原木|木板/ })).toHaveCount(0)
-      if (makeChest) return
+      if (makeChest) return useChest(page, canvas, target, reopen, pad)
 
       // Place the recovered table back on the stump. The first edit after reload was its removal.
       await page.keyboard.press('Escape')

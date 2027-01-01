@@ -3,7 +3,7 @@ use super::*;
 use craftverse_engine::{
     inventory::{Slot, Stack, deposit, take, transfer},
     processing::{Machine, Processor},
-    workshop::Workshop as Catalog,
+    workshop::{UseKind, Workshop as Catalog},
 };
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +50,13 @@ impl Rules {
         };
         items.workshop.life = life::State::new(&rules);
         Some((rules, items))
+    }
+    // Storage is a world device even for packages with no signal network.
+    pub(super) fn storage_size(&self, id: &StableId) -> Option<usize> {
+        match self.catalog.block_use(id)?.kind {
+            UseKind::Storage { slots, .. } => Some(slots),
+            _ => None,
+        }
     }
     pub(super) fn fresh_machine(&self) -> Machine {
         self.catalog
@@ -142,6 +149,14 @@ enum Group {
     Kiln,
 }
 type Address = (Group, usize);
+
+// An address is scoped to the current view. The player's personal, workbench
+// and world grids must never be addressable through each other's requests.
+enum Surface<'a> {
+    Inventory,
+    Workbench,
+    Storage(&'a mut [Slot]),
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
@@ -293,24 +308,28 @@ impl Items {
         }
     }
 
-    fn gesture_slot(&mut self, rules: &Rules, table: bool, addr: Address) -> Option<&mut Slot> {
-        if !table {
-            return self.slot(rules, addr);
-        }
-        match addr {
-            (Group::Backpack, i) => self.backpack.get_mut(i),
-            (Group::Grid, i) => self.workshop.table.slots.get_mut(i),
+    fn gesture_slot<'a>(
+        &'a mut self,
+        rules: &Rules,
+        surface: &'a mut Surface<'_>,
+        addr: Address,
+    ) -> Option<&'a mut Slot> {
+        match (surface, addr) {
+            (Surface::Inventory, _) => self.slot(rules, addr),
+            (_, (Group::Backpack, i)) => self.backpack.get_mut(i),
+            (Surface::Workbench, (Group::Grid, i)) => self.workshop.table.slots.get_mut(i),
+            (Surface::Storage(slots), (Group::Grid, i)) => slots.get_mut(i),
             _ => None,
         }
     }
 
-    // Both screens share stack semantics but never share a cursor or a grid.
-    fn gesture(&mut self, rules: &Rules, action: Action, table: bool) -> Option<()> {
+    fn gesture(&mut self, rules: &Rules, action: Action, mut surface: Surface<'_>) -> Option<()> {
+        let panel = !matches!(surface, Surface::Inventory);
         let book = &rules.catalog;
         match action {
             Action::Click { slot, right } => {
-                let mut hand = self.hand(table).take();
-                let target = self.gesture_slot(rules, table, slot)?;
+                let mut hand = self.hand(panel).take();
+                let target = self.gesture_slot(rules, &mut surface, slot)?;
                 if let Some(held) = &hand {
                     let limit = book.limit(&hand);
                     if target.as_ref().is_some_and(|t| !t.matches(held)) {
@@ -329,26 +348,30 @@ impl Items {
                     let n = s.count.get();
                     hand = take(target, if right { n.div_ceil(2) } else { n });
                 }
-                *self.hand(table) = hand;
+                *self.hand(panel) = hand;
             }
             Action::Spread { slots, right, fill } => {
-                if fill && (table || !rules.creative) {
+                if fill && (panel || !rules.creative) {
                     return None;
                 }
-                let mut hand = self.hand(table).take();
+                let mut hand = self.hand(panel).take();
                 let stack = hand.as_ref()?;
                 let count = usize::from(stack.count.get());
                 let limit = book.limit(&hand);
-                if slots.is_empty() || slots.len() > 276 {
+                let max_targets = match &surface {
+                    Surface::Storage(cargo) => rules.capacity + cargo.len(),
+                    _ => 276,
+                };
+                if slots.is_empty() || slots.len() > max_targets {
                     return None;
                 }
                 // Check even the trailing addresses when supply runs out early.
                 for &addr in &slots {
-                    self.gesture_slot(rules, table, addr)?;
+                    self.gesture_slot(rules, &mut surface, addr)?;
                 }
                 let mut valid = Vec::new();
                 for addr in slots {
-                    let slot = self.gesture_slot(rules, table, addr)?;
+                    let slot = self.gesture_slot(rules, &mut surface, addr)?;
                     if !valid.contains(&addr)
                         && slot
                             .as_ref()
@@ -365,38 +388,38 @@ impl Items {
                     if fill {
                         let mut copy = hand.clone()?;
                         copy.count = limit.try_into().ok()?;
-                        *self.gesture_slot(rules, table, addr)? = Some(copy);
+                        *self.gesture_slot(rules, &mut surface, addr)? = Some(copy);
                         continue;
                     }
                     transfer(
                         &mut hand,
-                        self.gesture_slot(rules, table, addr)?,
+                        self.gesture_slot(rules, &mut surface, addr)?,
                         if right { 1 } else { each },
                         limit,
                         false,
                     );
                 }
-                *self.hand(table) = hand;
+                *self.hand(panel) = hand;
             }
             Action::Gather => {
-                let mut hand = self.hand(table).take();
+                let mut hand = self.hand(panel).take();
                 let limit = book.limit(&hand);
                 let bar_size = self.backpack.len().min(9);
                 let (bar, main) = self.backpack.split_at_mut(bar_size);
                 let w = &mut self.workshop;
-                let extra: &mut [Slot] = if table {
-                    &mut w.table.slots
-                } else {
-                    &mut w.grid
+                let extra: &mut [Slot] = match surface {
+                    Surface::Inventory => &mut w.grid,
+                    Surface::Workbench => &mut w.table.slots,
+                    Surface::Storage(slots) => slots,
                 };
-                let chest: &mut [Slot] = if table { &mut [] } else { &mut w.chest };
+                let chest: &mut [Slot] = if panel { &mut [] } else { &mut w.chest };
                 for slot in main.iter_mut().chain(bar).chain(extra).chain(chest) {
                     transfer(slot, &mut hand, limit, limit, false);
                     if hand.as_ref()?.count.get() == limit {
                         break;
                     }
                 }
-                *self.hand(table) = hand;
+                *self.hand(panel) = hand;
             }
             Action::Hotbar { from, index } => {
                 (index < 9).then_some(())?;
@@ -405,9 +428,9 @@ impl Items {
                     self.backpack.get(source.max(index))?;
                     self.backpack.swap(source, index);
                 } else {
-                    let mut held = self.gesture_slot(rules, table, from)?.take();
+                    let mut held = self.gesture_slot(rules, &mut surface, from)?.take();
                     std::mem::swap(&mut held, self.backpack.get_mut(index)?);
-                    *self.gesture_slot(rules, table, from)? = held;
+                    *self.gesture_slot(rules, &mut surface, from)? = held;
                 }
             }
             _ => return None,
@@ -430,7 +453,7 @@ impl Items {
             Action::Click { .. }
             | Action::Spread { .. }
             | Action::Gather
-            | Action::Hotbar { .. } => self.gesture(rules, action, false)?,
+            | Action::Hotbar { .. } => self.gesture(rules, action, Surface::Inventory)?,
             Action::CraftAll => return None,
             Action::Clone(addr) => {
                 rules.creative.then_some(())?;

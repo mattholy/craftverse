@@ -10704,7 +10704,13 @@
   ],
   "blockUses": [
     { "block": "craftverse:block:crafting_table", "kind": "crafting" },
-    { "block": "craftverse:block:chest", "kind": "storage", "slots": 27, "facePlayer": true },
+    {
+      "block": "craftverse:block:chest",
+      "kind": "storage",
+      "slots": 27,
+      "facePlayer": true,
+      "requiresClearTop": true
+    },
     {
       "block": "craftverse:block:furnace",
       "kind": "processing",
@@ -12203,8 +12209,9 @@
       },
       {
         "block": "craftverse:block:chest",
-        "ticks": 12,
-        "table": "craftverse:loot_table:chest"
+        "ticks": 225,
+        "table": "craftverse:loot_table:chest",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:hopper",

@@ -13,7 +13,7 @@ export interface BlockPanelView {
   progress: number
   cursor?: Stack | null
   cursorLimit?: number
-  revision?: number
+  revision?: number | null
 }
 </script>
 
@@ -24,7 +24,7 @@ import { panelTexture } from './defaultTiles'
 import { t } from './i18n'
 import { useTableInput, type Address } from './tableInput'
 
-// Only the host can enable the crafting controls on an authorized panel.
+// The host issues revisions for writable storage and a book for crafting.
 const props = defineProps<{
   view: BlockPanelView
   ui: Pick<UiHost, 'name'>
@@ -47,12 +47,16 @@ const craftButton = () => panel.value?.querySelector<HTMLButtonElement>('.output
 const bookOpen = ref(false)
 const texturedButton = recipeTexture('button')
 const recipes = computed(() => (props.view.kind === 'crafting' ? props.recipes : undefined))
+const editable = computed(
+  () =>
+    !!recipes.value || (props.view.kind === 'storage' && typeof props.view.revision === 'number'),
+)
 const { pointer, preview, down, include, activate, key, focus, point } = useTableInput(
   panel,
-  () => (recipes.value ? props.view : undefined),
+  () => (editable.value ? props.view : undefined),
   (action) => emit('operate', action),
 )
-const cursor = computed(() => recipes.value && props.view.cursor)
+const cursor = computed(() => editable.value && props.view.cursor)
 const missing = computed(() => recipes.value && props.chosen?.available === false)
 const ghost = useRecipeGhost(() =>
   missing.value &&
@@ -91,7 +95,12 @@ watch(
   },
 )
 // The parent overlay becomes visible in the same render pass.
-onMounted(() => nextTick(() => (bookButton.value ?? closeButton.value)?.focus()))
+onMounted(() =>
+  nextTick(() => {
+    const slot = panel.value?.querySelector<HTMLButtonElement>('.workspace button')
+    ;(bookButton.value ?? slot ?? closeButton.value)?.focus()
+  }),
+)
 const sheet = computed(() => {
   const { kind, slots, backpack } = props.view
   const size = { crafting: 9, storage: 27, processing: 2 }
@@ -107,7 +116,7 @@ const groups = computed(() => {
       title,
       cells: stacks.map((stack, i) => {
         const address: Address | undefined =
-          recipes.value && source ? [source, id === 'bag' ? 9 + i : i] : undefined
+          editable.value && source ? [source, id === 'bag' ? 9 + i : i] : undefined
         const projected = address && preview.value.cells.get(address.join())
         return { address, stack: projected ?? stack, marked: !!projected }
       }),
@@ -143,20 +152,20 @@ function tab(event: KeyboardEvent) {
   <section
     ref="panel"
     class="block-panel survival-sheet"
-    :class="{ sheet, inventory: recipes }"
+    :class="{ sheet, inventory: editable }"
     :data-block-panel="view.kind"
     :data-block="view.block"
     role="dialog"
     aria-modal="true"
     :aria-label="heading"
-    :aria-describedby="recipes ? undefined : 'panel-readonly'"
+    :aria-describedby="editable ? undefined : 'panel-readonly'"
     @keydown.tab.prevent="tab"
     @keydown="key"
     @dragstart.prevent
   >
     <header>
       <strong>{{ heading }}</strong>
-      <span v-if="!recipes" id="panel-readonly">{{ t('blockPanel.readOnly') }}</span>
+      <span v-if="!editable" id="panel-readonly">{{ t('blockPanel.readOnly') }}</span>
       <span v-else-if="rejected || missing" class="notice" role="status">{{
         t(rejected ? 'blockPanel.rejected' : 'blockPanel.unavailable')
       }}</span>
@@ -356,7 +365,7 @@ button svg {
   width: 9px;
 }
 .block-panel button:is(:enabled:hover, :focus-visible),
-.block-panel:has(.recipe-toggle) button:focus,
+.block-panel.inventory button:focus,
 .scroll:focus-visible {
   outline: 1px solid #fff;
   outline-offset: 0;

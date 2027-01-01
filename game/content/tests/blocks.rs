@@ -25,7 +25,14 @@ fn placed_workstations_resolve_from_the_world_workshop() {
     let (book, _) = craftverse_content::default_workshop();
     for (name, kind, face_player) in [
         ("crafting_table", UseKind::Crafting, false),
-        ("chest", UseKind::Storage { slots: 27 }, true),
+        (
+            "chest",
+            UseKind::Storage {
+                slots: 27,
+                requires_clear_top: true,
+            },
+            true,
+        ),
         (
             "furnace",
             UseKind::Processing {
@@ -88,7 +95,10 @@ fn block_use_validation_rejects_bad_capacities_fields_and_undeclared_stations_at
         load(&mut active, json!([storage(slots)]), false).unwrap();
         assert_eq!(
             active.workshop().block_use(&id).unwrap().kind,
-            UseKind::Storage { slots }
+            UseKind::Storage {
+                slots,
+                requires_clear_top: false
+            }
         );
     }
     load(&mut active, json!([process]), true).unwrap();
@@ -115,6 +125,8 @@ fn block_use_validation_rejects_bad_capacities_fields_and_undeclared_stations_at
         json!([process]),
         json!([storage(0)]),
         json!([storage(55)]),
+        json!([{"block":block,"kind":"storage","slots":27,"requiresClearTop":1}]),
+        json!([{"block":block,"kind":"crafting","requiresClearTop":true}]),
         json!([storage(1), storage(2)]),
         json!([{"block":block, "kind":"storage"}]),
         json!([{"block":block, "kind":"processing"}]),

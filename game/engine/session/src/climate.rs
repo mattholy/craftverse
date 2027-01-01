@@ -50,7 +50,23 @@ impl Play {
             return None;
         }
         let Some(c) = self.game.climate.as_ref() else {
-            return s.cycles.is_empty().then_some(s);
+            // A passive package can own inventories without enabling time,
+            // weather or unrelated simulation records.
+            let passive = s.cycles.iter().all(|(id, t)| {
+                self.destination(id).is_some()
+                    && self.valid_ports(id, t)
+                    && !t.won
+                    && t.shot.is_none()
+                    && t.swing == 0
+                    && t.serial == 0
+                    && t.mobs.is_empty()
+                    && t.plots.is_empty()
+                    && t.burning.is_empty()
+                    && t.water.is_empty()
+                    && t.tick == 0
+                    && t.dawn == 0
+            });
+            return passive.then_some(s);
         };
         if s.cycles.is_empty()
             || s.cycles.iter().any(|(id, time)| {

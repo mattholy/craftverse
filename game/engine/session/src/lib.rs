@@ -40,6 +40,8 @@ mod mob;
 mod respawn;
 mod signal;
 #[cfg(test)]
+mod storage_tests;
+#[cfg(test)]
 mod table_pack_tests;
 mod transport;
 mod travel;
@@ -333,6 +335,16 @@ impl Play {
         {
             return None;
         }
+        // These simulations can move or consume a cell without a player
+        // transaction. They do not carry the inventory of a world device.
+        if (game.fluid.is_some() && rules.storage_size(&game.layers.liquid).is_some())
+            || game
+                .fire
+                .as_ref()
+                .is_some_and(|f| f.fuel.iter().any(|id| rules.storage_size(id).is_some()))
+        {
+            return None;
+        }
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         if let Some(c) = &game.circuit
@@ -495,42 +507,34 @@ impl Play {
         let Some(hit) = self.pick(yaw, pitch) else {
             return false;
         };
-        let y = hit.block.0[1];
-        let action = if place {
-            let facing = match hit.normal {
-                [1, 0, 0] => Facing::East,
-                [-1, 0, 0] => Facing::West,
-                [0, 1, 0] => Facing::Up,
-                [0, -1, 0] => Facing::Down,
-                [0, 0, 1] => Facing::South,
-                _ => Facing::North,
-            };
-            let (next, v) = self.oriented(index, hit, yaw, pitch, facing);
-            if v.id.index() as usize == self.materials.liquid
-                && self
-                    .sim
-                    .cycles
-                    .get(&self.instance)
-                    .is_some_and(|c| c.water.len() >= 512)
-            {
-                return false;
-            }
-            if !self.can_sow(next, v) {
-                return false;
-            }
-            Action::Place(next, v)
-        } else {
-            if y <= self.bounds.heights().start
-                || (self.algorithm == Algorithm::Cavern
-                    && self
-                        .sampler()
-                        .and_then(|d| d.sample(hit.block).and_then(|s| s.material))
-                        == Some(Material::Bedrock))
-            {
-                return false;
-            }
-            Action::Dig(hit.block)
+        if !place {
+            return self.harvest_into_world(yaw, pitch, hit.block, vec![]) == "ok";
+        }
+        let facing = match hit.normal {
+            [1, 0, 0] => Facing::East,
+            [-1, 0, 0] => Facing::West,
+            [0, 1, 0] => Facing::Up,
+            [0, -1, 0] => Facing::Down,
+            [0, 0, 1] => Facing::South,
+            _ => Facing::North,
         };
+        let (next, v) = self.oriented(index, hit, yaw, pitch, facing);
+        if v.id.index() as usize == self.materials.liquid
+            && self
+                .sim
+                .cycles
+                .get(&self.instance)
+                .is_some_and(|c| c.water.len() >= 512)
+        {
+            return false;
+        }
+        if !self.can_sow(next, v) {
+            return false;
+        }
+        self.commit_block(yaw, pitch, Action::Place(next, v))
+    }
+
+    fn commit_block(&mut self, yaw: f32, pitch: f32, action: Action) -> bool {
         let Some(link) = self.companion(&action) else {
             return false;
         };

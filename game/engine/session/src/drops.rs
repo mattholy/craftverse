@@ -112,13 +112,32 @@ impl Play {
         yaw: f32,
         pitch: f32,
         at: Block,
-        stacks: Vec<Stack>,
+        mut stacks: Vec<Stack>,
     ) -> &'static str {
+        if at.0[1] <= self.bounds.heights().start
+            || (self.algorithm == Algorithm::Cavern
+                && self
+                    .sampler()
+                    .and_then(|d| d.sample(at).and_then(|s| s.material))
+                    == Some(Material::Bedrock))
+        {
+            return "rejected";
+        }
+        // Reserve space for the entire break before the terrain transaction
+        // retires the port. Its contents drop even when the block yields no loot.
+        if let Some(port) = self.port_at(at)
+            && self.rules.storage_size(&port.id).is_some()
+        {
+            stacks.extend(port.cargo.iter().flatten().cloned());
+        }
         if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + stacks.len() > LIMIT {
             return "full";
         }
-        if !self.edit(yaw, pitch, false, 0) {
+        if !self.commit_block(yaw, pitch, Action::Dig(at)) {
             return "rejected";
+        }
+        if stacks.is_empty() {
+            return "ok";
         }
         if self.game.climate.is_some() {
             self.sim.cycles.entry(self.instance.clone()).or_default();

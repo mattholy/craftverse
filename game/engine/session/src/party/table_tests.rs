@@ -167,3 +167,57 @@ fn leaving_reach_returns_cursor_and_grid_once_even_after_walking_back() {
     .unwrap();
     assert_returned(&mut p, A, WOOD);
 }
+
+#[test]
+fn two_storage_viewers_cannot_both_take_the_last_item() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:save:shared"));
+    p.items.backpack = serde_json::from_value(json!([
+        {"item":"craftverse:item:chest","count":1},
+        {"item":WOOD,"count":1}
+    ]))
+    .unwrap();
+    let place = p.request_edit(0., -0.48, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&place), "ok");
+    p.step(0., 0., 0., false, false, false);
+    assert_eq!(p.command(p.epoch(), USE), "ok");
+    click(&mut p, "backpack", 1, false);
+    click(&mut p, "grid", 26, false);
+    let mut requests = vec![];
+    for key in [A, B] {
+        assert!(p.admit("shared", key, "1", "", true));
+        p.member(key, |actor, _| {
+            assert_eq!(actor.command(actor.epoch(), USE), "ok");
+            let before = panel(actor);
+            assert_eq!(before["slots"][26], json!({"item":WOOD,"count":1}));
+            requests.push(
+                json!({"table":{"revision":before["revision"],
+                "action":{"quick":["grid",26]}}})
+                .to_string(),
+            );
+        })
+        .unwrap();
+    }
+    assert_ne!(requests[0], requests[1]);
+    for (key, index, outcome) in [
+        (A, 1, "rejected"),
+        (A, 0, "ok"),
+        (B, 1, "rejected"),
+        (A, 0, "rejected"),
+    ] {
+        p.member(key, |actor, _| {
+            assert_eq!(actor.command(actor.epoch(), &requests[index]), outcome);
+        })
+        .unwrap();
+    }
+    for (key, expected) in [(A, 1), (B, 0)] {
+        p.member(key, |actor, _| {
+            assert!(panel(actor)["slots"][26].is_null());
+            assert_eq!(count(actor, WOOD), expected);
+        })
+        .unwrap();
+    }
+    assert!(panel(&mut p)["slots"][26].is_null());
+    assert_eq!(count(&p, WOOD), 0);
+    assert!(p.sim.drops.is_empty());
+}

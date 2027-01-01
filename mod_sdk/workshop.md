@@ -52,7 +52,7 @@
   "format": 1,
   "blockUses": [
     { "block": "coast:block:bench", "kind": "crafting" },
-    { "block": "coast:block:crate", "kind": "storage", "slots": 18, "facePlayer": true },
+    { "block": "coast:block:crate", "kind": "storage", "slots": 18, "facePlayer": true, "requiresClearTop": true },
     { "block": "coast:block:press", "kind": "processing", "station": "coast:station:press" }
   ]
 }
@@ -64,9 +64,11 @@
 | `storage` | `slots` 为 1–54 的整数 | 指定每个储物实例的格数。 |
 | `processing` | `station` 为本包或直接依赖已注册的工站 ID | 选择加工规则和槽位。 |
 
+储物方块可声明布尔值 `requiresClearTop`，默认 `false`。设为 `true` 时，正上方的不透明完整方块阻挡玩家使用，玻璃等非不透明材质不阻挡。检查只影响玩家，输送器仍能工作。容量和内容属于对应维度、位置和方块实例。多个包可以同时提供储物方块，无需将方块列入电路。装有物品时拒绝直接叠放替换原格，例如将单层储物台阶叠成双层。流动和燃烧模拟尚不能搬运库存，因此开启流动时不可把 `layers.liquid` 同时声明为储物方块，`fire.fuel` 中的方块也不可绑定储物。遇到冲突时宿主拒绝创建会话。
+
 三种用途都可写布尔值 `facePlayer`，默认 `false`。设为 `true` 时，放置的正面朝向玩家。方块初态须含 `facing`，且每组其他属性都要能搭配 `north`、`east`、`south`、`west`。物品的 `places.properties` 仍须完整填写。未知字段、使用其他用途的专用字段、重复绑定、缺少状态或无效引用都会使整包加载失败，保留先前的世界配置。
 
-用途只声明玩家使用目标时请求的操作。宿主根据准星、距离、权限和当前方块实例决定能否访问。操作被拒绝时不会继续放置手中物品。潜行时持有可放置物品可贴面放置。绑定本身不授予读取库存、执行脚本或调用任意命令的权限。3 × 3 配方通过[宿主操作](simulation.md#按准星使用方块)处理。手动摆放和取出产物使用[个人操作](simulation.md#工作台个人操作)。容器存取和加工面板随对应玩法开放。
+用途只声明玩家使用目标时请求的操作。宿主根据准星、距离、权限和当前方块实例决定能否访问。操作被拒绝时不会继续放置手中物品。潜行时持有可放置物品可贴面放置。绑定本身不授予读取库存、执行脚本或调用任意命令的权限。3 × 3 配方通过[宿主操作](simulation.md#按准星使用方块)处理。手动摆放和取出产物使用[个人操作](simulation.md#工作台个人操作)。生存角色可[存取容器](simulation.md#储物面板)。加工面板当前只读。
 
 ### 物品栏操作
 

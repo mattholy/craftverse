@@ -6,7 +6,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub(super) struct Fire {
     source: StableId,
-    fuel: Vec<StableId>,
+    pub(super) fuel: Vec<StableId>,
     quench: StableId,
     rain: bool,
     interval: u64,
