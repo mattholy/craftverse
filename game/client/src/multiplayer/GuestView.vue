@@ -47,8 +47,12 @@ onUnmounted(() => clearInterval(timer))
     </div>
     <p>{{ pose.scope }} · {{ pose.eye.map((n) => n.toFixed(1)).join(' / ') }}</p>
     <small>{{ t('online.presence') }}</small>
+    <small v-if="game.kiln.value">{{ t('online.kiln', { progress: game.kiln.value }) }}</small>
     <p>{{ t(pose.build ? 'online.member' : 'online.visitor') }}</p>
     <div v-if="pose.build" class="actions">
+      <button type="button" :disabled="game.pending.value" @click="game.order('strike')">
+        {{ t('online.strike') }}
+      </button>
       <button
         type="button"
         :disabled="game.pending.value || !pose.target.length"

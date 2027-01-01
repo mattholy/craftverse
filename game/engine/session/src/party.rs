@@ -19,6 +19,7 @@ pub(super) struct Member {
     pub(super) yaw: f32,
     pitch: f32,
     receipts: Receipts,
+    history: std::collections::VecDeque<(u32, StableId, u64)>,
     spent: Option<u32>,
     baseline: Baseline,
     drive: Drive,
@@ -90,6 +91,7 @@ impl Play {
         if let Some(m) = self.party.get_mut(key) {
             m.input.cancel();
             m.baseline = Baseline::default();
+            m.history.clear();
             m.drive = Drive::default();
             m.session = session.into();
             m.permissions = rights;
@@ -128,6 +130,7 @@ impl Play {
                 yaw: 0.,
                 pitch: -0.48,
                 receipts: Default::default(),
+                history: Default::default(),
                 spent: None,
                 baseline: Baseline::default(),
                 drive: Drive::default(),
@@ -292,6 +295,10 @@ impl Play {
         let instance = self.instance.clone();
         self.member(key,|p,m|{
    let eye=p.eye();
+   if let Some(serial)=p.strike_target(m.yaw,m.pitch){
+    if m.history.len()>=5{m.history.pop_front();}
+    m.history.push_back((p.clock,p.instance.clone(),serial));
+   }
    let mut peers=p.visitors();
    if local_yaw.is_finite() && instance==p.instance{peers.push([local[0],local[1],local[2],local_yaw])}
    peers.retain(|a|(a[0]-eye[0]).abs()<32.&&(a[2]-eye[2]).abs()<32.);
@@ -377,7 +384,13 @@ impl Play {
    old.scope=scope;
    old.revision+=1;
    let block=p.materials.build.first().map(|(id,_)|id);
-   json!({"block":block,"creative":p.creative,"bag":p.items.backpack,"travel":p.game.travel,"scope":old.scope,"tick":p.clock,"base":base,"revision":old.revision,"edits":edits}).to_string()
+   let visible=|pos:[i64;3]|old.tiles.contains_key(&pos)||flow::around(pos).iter().any(|a|old.tiles.contains_key(a));
+   let cycle=p.sim.cycles.get(&p.instance);
+   let mobs:Vec<_>=cycle.into_iter().flat_map(|c|&c.mobs).filter(|m|visible(m.at)).take(64).map(|m|json!([m.at,p.kind(&m.kind).color,m.hp])).collect();
+   let devices:Vec<_>=cycle.into_iter().flat_map(|c|&c.ports).filter(|v|old.tiles.contains_key(&v.at)).take(64).map(|v|json!([v.at,v.level,v.process.as_ref().map(|m|m.elapsed)])).collect();
+   let weather=serde_json::from_str::<Value>(&p.climate_view()).ok();
+   let vitals=p.items.workshop.life.as_ref().map(|l|l.view(&p.rules));
+   json!({"mobs":mobs,"devices":devices,"weather":weather,"vitals":vitals,"kiln":p.kiln_progress(),"block":block,"creative":p.creative,"bag":p.items.backpack,"travel":p.game.travel,"scope":old.scope,"tick":p.clock,"base":base,"revision":old.revision,"edits":edits}).to_string()
   })
     }
 }
@@ -413,11 +426,19 @@ enum Operation {
         to: String,
         slot: usize,
     },
+    Strike,
     Game(Value),
 }
 impl Play {
-    fn apply_order(&mut self, m: &Member, action: Operation) -> Option<String> {
+    fn apply_order(&mut self, m: &Member, tick: u32, action: Operation) -> Option<String> {
         match action {
+            Operation::Strike => {
+                let (_, _, serial) = m.history.iter().find(|(at, scope, _)| {
+                    *at == tick && scope == &self.instance && self.clock - tick <= 4
+                })?;
+                self.delayed_strike(*serial)?;
+                Some("ok".into())
+            }
             Operation::Edit {
                 place,
                 item,
@@ -455,7 +476,7 @@ impl Play {
                 Some("ok".into())
             }
             Operation::Game(v) => {
-                if !v.is_object() || v.get("mode").is_some() {
+                if !v.is_object() || v.get("mode").is_some() || v["verb"] == "strike" {
                     return None;
                 }
                 let result = self.command(self.epoch, &v.to_string());
@@ -494,7 +515,7 @@ impl Play {
             }
             m.spent = Some(p.clock);
             let result = if p.permissions.use_items {
-                p.apply_order(m, order.action)
+                p.apply_order(m, order.tick, order.action)
                     .unwrap_or_else(|| "rejected".into())
             } else {
                 "denied".into()

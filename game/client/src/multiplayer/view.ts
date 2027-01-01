@@ -80,6 +80,15 @@ export function view(canvas: HTMLCanvasElement) {
       )
     }
     for (const [x, y, z, c] of game.tiles.value.values()) box(x!, y!, z!, 1, 1, 1, c!)
+    for (const [[x, y, z], color, hp] of game.mobs.value) {
+      box(x + 0.1, y + 0.2, z + 0.1, 0.8, 0.5, 0.8, color)
+      box(x + 0.25, y + 0.5, z + 0.48, 0.5, 0.5, 0.5, color)
+      box(x + 0.1, y + 1.1, z + 0.4, Math.min(0.8, hp * 0.07), 0.04, 0.04, 0x7dde86)
+    }
+    for (const [[x, y, z], level, elapsed] of game.devices.value) {
+      if (level || elapsed)
+        box(x + 0.2, y + 1, z + 0.2, 0.6, 0.06, 0.6, level ? 0xff4141 : 0xffc752)
+    }
     for (const peer of p.peers) {
       const [x, y, z, a] = peer as [number, number, number, number]
       if (Math.hypot(x - p.eye[0], y - p.eye[1], z - p.eye[2]) < 0.6) continue
@@ -104,7 +113,9 @@ export function view(canvas: HTMLCanvasElement) {
     uniform('right', [-s, 0, c])
     uniform('up', [-c * sp, cp, -s * sp])
     uniform('target', p.target.length === 6 ? p.target.slice(0, 3) : [1e10, 0, 0])
-    gl.clearColor(0.52, 0.73, 0.88, 1)
+    if (game.weather.value?.night) gl.clearColor(0.08, 0.12, 0.24, 1)
+    else if (game.weather.value?.rain) gl.clearColor(0.39, 0.45, 0.5, 1)
+    else gl.clearColor(0.52, 0.73, 0.88, 1)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, data.length / 9)

@@ -189,7 +189,9 @@
     "dig": "Dig",
     "place": "Place",
     "changed": "Action accepted",
-    "rejected": "Action rejected. Check target, role and inventory."
+    "rejected": "Action rejected. Check target, role and inventory.",
+    "kiln": "Processing {progress}%",
+    "strike": "Strike"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",

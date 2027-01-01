@@ -189,7 +189,9 @@
     "dig": "挖掘",
     "place": "放置",
     "changed": "操作成功",
-    "rejected": "操作未生效，请确认目标、权限和物品。"
+    "rejected": "操作未生效，请确认目标、权限和物品。",
+    "kiln": "加工进度 {progress}%",
+    "strike": "攻击"
   },
   "errors": {
     "joinIdentity": "无法解锁当前角色，请检查本地口令。",

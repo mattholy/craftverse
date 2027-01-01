@@ -35,7 +35,7 @@ pub(super) struct Mob {
     stock: u8,
     serial: u64,
     pub at: [i64; 3],
-    hp: u16,
+    pub(super) hp: u16,
 }
 
 pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
@@ -505,6 +505,23 @@ mod care_tests {
         )
     }
     #[test]
+    fn delayed_aim_uses_recorded_serial_and_expires() {
+        for delay in [2, 5] {
+            let mut p = other();
+            arrange(&mut p);
+            assert!(p.admit("test", "player/peer", "1", "", true));
+            p.pose_for("player/peer", "1", f32::NAN).unwrap();
+            p.sim.cycles.get_mut(&p.instance).unwrap().mobs[0].at[2] += 1;
+            assert!(p.strike_target(0., -0.48).is_none());
+            p.clock = delay;
+            let q = serde_json::json!({"scope":p.instance(),"n":1,"tick":0,"action":"strike"});
+            assert_eq!(
+                p.order("player/peer", "1", &q.to_string()),
+                if delay == 2 { "ok" } else { "rejected" }
+            );
+        }
+    }
+    #[test]
     fn owner_stock_wait_and_cost() {
         let mut p = other();
         arrange(&mut p);
@@ -569,6 +586,38 @@ impl Play {
         } else {
             self.sim.cycles.get_mut(&self.instance)?.mobs[i].hp -= power;
         }
+        Some(())
+    }
+    pub(super) fn strike_target(&self, yaw: f32, pitch: f32) -> Option<u64> {
+        let index = self.aimed(&Aim {
+            verb: Verb::Strike,
+            yaw,
+            pitch,
+            slot: 0,
+        })?;
+        Some(self.sim.cycles[&self.instance].mobs[index].serial)
+    }
+    pub(super) fn delayed_strike(&mut self, serial: u64) -> Option<()> {
+        if self.dead() || !self.permit().use_items {
+            return None;
+        }
+        let c = self.game.combat.as_ref()?;
+        let t = self.sim.cycles.get(&self.instance)?;
+        let index = t.mobs.iter().position(|m| m.serial == serial)?;
+        let at = t.mobs[index].at;
+        let eye = self.eye();
+        let distance = at
+            .iter()
+            .zip(eye)
+            .map(|(a, b)| (*a as f32 + 0.5 - b).powi(2))
+            .sum::<f32>();
+        if t.swing > t.tick || distance > 16. || !self.loaded.contains(&Block(at).into()) {
+            return None;
+        }
+        let until = t.tick.checked_add(u64::from(c.cooldown))?;
+        self.damage_mob(index, c.melee)?;
+        self.sim.cycles.get_mut(&self.instance)?.swing = until;
+        self.sim.dirty = true;
         Some(())
     }
     fn fight(&mut self, a: &Aim) -> Option<()> {
