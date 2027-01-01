@@ -18,6 +18,7 @@ pub(super) struct Member {
     vertical: i32,
     pub(super) yaw: f32,
     pitch: f32,
+    drive: Drive,
     slots: Value,
     selected: u8,
     pub(super) session: String,
@@ -84,6 +85,7 @@ impl Play {
         };
         if let Some(m) = self.party.get_mut(key) {
             m.input.cancel();
+            m.drive = Drive::default();
             m.session = session.into();
             m.permissions = rights;
             return true;
@@ -120,6 +122,7 @@ impl Play {
                 vertical: 0,
                 yaw: 0.,
                 pitch: -0.48,
+                drive: Drive::default(),
                 slots: json!(vec![Value::Null; 9]),
                 selected: 0,
                 session: session.into(),
@@ -170,5 +173,121 @@ impl Play {
             records.insert(key, data);
         }
         serde_json::to_string(&records).unwrap()
+    }
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Drive {
+    seq: u32,
+    tick: u32,
+    yaw: f32,
+    pitch: f32,
+    forward: i8,
+    right: i8,
+    jump: bool,
+}
+impl Play {
+    pub(super) fn visitors(&self) -> Vec<[f32; 4]> {
+        let mut poses = Vec::new();
+        for m in self.party.values() {
+            if m.session.is_empty()
+                || m.journey.active.as_ref().unwrap_or(&self.start_id) != &self.instance
+            {
+                continue;
+            }
+            let (base, offset) = m.actor.body.origin();
+            let at = |i: usize, d: i32| base.0[i] as f32 + (offset[i] + d) as f32 / UNIT as f32;
+            poses.push([
+                at(0, self.game.actor.half),
+                at(1, m.actor.eye_height),
+                at(2, self.game.actor.half),
+                m.yaw,
+            ])
+        }
+        poses
+    }
+    fn current(&self, key: &str, session: &str) -> bool {
+        !session.is_empty() && self.party.get(key).is_some_and(|m| m.session == session)
+    }
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+impl Play {
+    pub fn drive(&mut self, key: &str, session: &str, data: &str) -> bool {
+        if !self.current(key, session) || data.len() > 256 {
+            return false;
+        }
+        let Ok(d) = serde_json::from_str::<Drive>(data) else {
+            return false;
+        };
+        let m = self.party.get_mut(key).unwrap();
+        if d.seq <= m.drive.seq
+            || d.tick > self.clock
+            || self.clock - d.tick > 12
+            || d.yaw.abs() > 6.284
+            || d.pitch.abs() > 1.56
+            || d.right.unsigned_abs() > 1
+            || d.forward.unsigned_abs() > 1
+        {
+            return false;
+        }
+        m.yaw = d.yaw;
+        m.pitch = d.pitch;
+        m.drive = d;
+        true
+    }
+    /// One 20 Hz publication interval. No network event itself can advance the world.
+    pub fn party_tick(&mut self, advance: bool) -> bool {
+        self.clock = self.clock.saturating_add(1);
+        let mut changed = false;
+        let mut dimensions = BTreeSet::new();
+        if !advance {
+            dimensions.insert(self.instance.clone());
+        }
+        let keys = self
+            .party
+            .iter()
+            .filter(|(_, m)| !m.session.is_empty())
+            .map(|(k, _)| k.clone())
+            .collect::<Vec<_>>();
+        for key in keys {
+            self.member(&key, |p, m| {
+                let sim = dimensions.insert(p.instance.clone());
+                p.stream();
+                let d = &m.drive;
+                let held = d.seq > 0 && p.clock.saturating_sub(d.tick) <= 6;
+                p.remote = true;
+                for _ in 0..3 {
+                    if sim {
+                        changed |= p.advance_simulation()
+                    }
+                    let scale = if held { 100. } else { 0. };
+                    changed |= p.step(
+                        m.yaw,
+                        f32::from(d.right) * scale,
+                        f32::from(d.forward) * scale,
+                        held && d.jump,
+                        false,
+                        false,
+                    );
+                }
+                p.remote = false;
+            });
+        }
+        changed
+    }
+    pub fn pose_for(&mut self, key: &str, session: &str, local_yaw: f32) -> Option<String> {
+        if !self.current(key, session) {
+            return None;
+        }
+        let local = self.eye();
+        let instance = self.instance.clone();
+        self.member(key,|p,m|{
+   let eye=p.eye();
+   let mut peers=p.visitors();
+   if local_yaw.is_finite() && instance==p.instance{peers.push([local[0],local[1],local[2],local_yaw])}
+   peers.retain(|a|(a[0]-eye[0]).abs()<32.&&(a[2]-eye[2]).abs()<32.);
+   json!({"tick":p.clock,"ack":m.drive.seq,"eye":eye,"yaw":m.yaw,"pitch":m.pitch,"scope":p.instance,"target":p.target(m.yaw,m.pitch),"peers":peers,"build":m.permissions.dig}).to_string()
+  })
     }
 }

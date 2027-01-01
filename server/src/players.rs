@@ -36,6 +36,19 @@ impl Players {
         }))
     }
 
+    pub fn start(self: &Arc<Self>) {
+        let players = self.clone();
+        tokio::spawn(async move {
+            let mut ticks = tokio::time::interval(Duration::from_millis(50));
+            ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                ticks.tick().await;
+                if let Ok(mut play) = players.play.lock() {
+                    play.party_tick(true);
+                }
+            }
+        });
+    }
     fn now(&self) -> u64 {
         self.start.elapsed().as_millis() as u64 / 50
     }
@@ -167,24 +180,42 @@ impl Participant {
     pub async fn follow(mut self) -> Option<()> {
         let mut roster = self.players.roster.subscribe();
         let mut input = [0; 1];
+        let mut pulse = tokio::time::interval(Duration::from_millis(50));
+        pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let id = self.session.number().to_string();
+        let mut updated = true;
+        let mut received = 0;
         loop {
-            // Session numbers stay decimal strings at the JS boundary.
-            if !roster.borrow().contains_key(&self.session.number()) {
-                return None;
+            if updated {
+                updated = false;
+                // Session numbers stay decimal strings at the JS boundary.
+                if !roster.borrow().contains_key(&self.session.number()) {
+                    return None;
+                }
+                let bytes = serde_json::to_vec(&*roster.borrow_and_update()).ok()?;
+                let len = u16::try_from(bytes.len()).ok()?;
+                timeout(Duration::from_secs(5), async {
+                    self.tx.write_all(&len.to_be_bytes()).await?;
+                    self.tx.write_all(&bytes).await
+                })
+                .await
+                .ok()?
+                .ok()?;
             }
-            let bytes = serde_json::to_vec(&*roster.borrow_and_update()).ok()?;
-            let len = u16::try_from(bytes.len()).ok()?;
-            timeout(Duration::from_secs(5), async {
-                self.tx.write_all(&len.to_be_bytes()).await?;
-                self.tx.write_all(&bytes).await
-            })
-            .await
-            .ok()?
-            .ok()?;
             tokio::select! {
+                _=pulse.tick()=>{
+                 received=0;
+                 let pose=self.players.play.lock().ok()?.pose_for(&self.key,&id,f32::NAN)?;
+                 if pose.len()<=self.connection.max_datagram_size()?{self.connection.send_datagram(pose.as_bytes()).ok()?;}
+                }
+                packet=self.connection.receive_datagram(), if received<8=>{
+                  received+=1;
+                  let packet=packet.ok()?;
+                  if let Ok(text)=std::str::from_utf8(&packet){self.players.play.lock().ok()?.drive(&self.key,&id,text);}
+                }
                 _ = self.connection.closed() => return None,
                 _ = self.rx.read(&mut input) => return None,
-                changed = roster.changed() => changed.ok()?,
+                changed = roster.changed() => {changed.ok()?;updated=true},
             }
         }
     }

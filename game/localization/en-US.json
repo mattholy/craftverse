@@ -167,7 +167,7 @@
     "leave": "Leave server",
     "cancel": "Cancel connection",
     "connected": "Connected · {count} online",
-    "presence": "This temporary world shows online players only. Movement and building are not synced yet.",
+    "presence": "Focus the view to move with WASD, jump with Space and drag to look around.",
     "self": "{name} (you) · #{id}",
     "peer": "{name} · #{id}",
     "left": "Disconnected.",

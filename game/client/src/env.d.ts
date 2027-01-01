@@ -32,6 +32,9 @@ declare module '*/generated/gpu.js' {
   }
   export class Play {
     admit(world: string, key: string, session: string, saved: string, build: boolean): boolean
+    party_tick(advance: boolean): boolean
+    drive(key: string, id: string, data: string): boolean
+    pose_for(key: string, id: string, localYaw: number): string | undefined
     party_records(): string
     depart(key: string, session: string): void
     static network_catalog(selection: string): Uint8Array | undefined

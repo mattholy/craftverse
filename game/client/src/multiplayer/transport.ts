@@ -1,6 +1,7 @@
 import type { joinIdentity } from '../identity/vault'
 
 export interface Presence {
+  game: import('./replica').Replica
   takeover: boolean
   identity: Awaited<ReturnType<typeof joinIdentity>>
   update: (players: Record<string, string>, self: string, world: string, path?: string) => void
@@ -95,6 +96,16 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     const world = view.getBigUint64(0).toString()
     const self = view.getBigUint64(8).toString()
     await writer.write(await presence.identity.prove(manifest.subarray(0, 2), value, challenge))
+    presence.game.drive = (packet) => {
+      if ((outgoing.desiredSize ?? 0) > 0) void outgoing.write(encode.encode(packet)).catch(close)
+    }
+    void (async () => {
+      for (;;) {
+        const packet = await incoming.read()
+        if (packet.done) break
+        presence.game.motion(decode.decode(packet.value))
+      }
+    })().catch(close)
     for (;;) {
       const length = new DataView((await read(2)).buffer).getUint16(0)
       if (!length) throw new Error('cv:joinDenied')

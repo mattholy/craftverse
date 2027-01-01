@@ -166,6 +166,10 @@ export async function joinRoom(code: string, signal: AbortSignal, guest: Presenc
       }
     }
     const path = await pipe.ready()
+    pipe.motion.onmessage = ({ data }) => guest.game.motion(data)
+    guest.game.drive = (packet) => {
+      if (pipe.motion.bufferedAmount < 1024) pipe.motion.send(packet)
+    }
     pipe.send({
       manifest: base64url.encode(manifest),
       takeover: guest.takeover,
@@ -213,6 +217,17 @@ export function serve(
   const pending = new Set<Applicant>()
   let next = 1
   let negotiating = 0
+  const pulse = setInterval(() => {
+    if (!peers.size) return
+    const { paused, yaw } = host.view()
+    if (host.play.party_tick(paused)) host.dirty()
+    for (const [key, { pipe, id }] of peers) {
+      if (pipe.life.signal.aborted || pipe.motion.bufferedAmount > 2048) continue
+      const pose = host.play.pose_for('player/' + key, id, yaw)
+      if (pose) pipe.motion.send(pose)
+    }
+  }, 50)
+  signal.addEventListener('abort', () => clearInterval(pulse), { once: true })
   function broadcast() {
     const roster: Record<string, string> = { '0': host.character.name }
     for (const p of peers.values()) roster[p.id] = p.name
@@ -297,6 +312,14 @@ export function serve(
     host.dirty()
     pipe.admitted()
     peers.get(key)?.pipe.close()
+    let burst = 0
+    pipe.motion.onmessage = ({ data }) => {
+      const now = Math.floor(performance.now() / 50)
+      if (typeof data === 'string' && now > burst && !pipe.life.signal.aborted) {
+        burst = now
+        host.play.drive('player/' + key, id, data)
+      }
+    }
     peers.set(key, { pipe, name, id })
     broadcast()
     try {

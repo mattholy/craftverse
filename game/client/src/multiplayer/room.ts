@@ -11,6 +11,7 @@ export interface Host {
   character: Character
   world: string
   guest: (key: string) => Promise<string>
+  view: () => { yaw: number; paused: boolean }
   dirty: () => void
 }
 export function sharing(life: AbortSignal, save: () => Promise<boolean>) {

@@ -167,7 +167,7 @@
     "leave": "离开服务器",
     "cancel": "取消连接",
     "connected": "已连接，当前在线 {count} 人",
-    "presence": "临时世界仅显示在线名单。移动和建造尚未同步。",
+    "presence": "点击画面后用 WASD 移动，空格跳跃，拖动转向。",
     "self": "{name}（你） · #{id}",
     "peer": "{name} · #{id}",
     "left": "已断开连接。",

@@ -69,6 +69,8 @@ pub struct Play {
     epoch: u32,
     rules: items::Rules,
     items: items::Items,
+    remote: bool,
+    clock: u32,
     initial: items::Items,
     party: BTreeMap<String, party::Member>,
     light: craftverse_engine::lighting::Lighting,
@@ -368,6 +370,8 @@ impl Play {
                 )
                 .ok()?,
             rules,
+            remote: false,
+            clock: 0,
             initial: items.clone(),
             party: BTreeMap::new(),
             items,
@@ -571,7 +575,7 @@ impl Play {
             self.journey.tick(&self.instance);
         }
         self.input.advance();
-        let simulated = !observing && self.advance_simulation();
+        let simulated = !self.remote && !observing && self.advance_simulation();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if observing {
             self.flying = true;

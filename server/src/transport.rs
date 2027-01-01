@@ -44,6 +44,7 @@ pub fn run(messages: &Messages, play: Play, catalog: [u8; 66], port: u16) -> Res
         println!("{}", messages.with_value("allowed", &origin));
         let players =
             Players::new(play, *hash.as_ref(), &catalog).ok_or(messages.text("listen"))?;
+        players.start();
         let slots = Arc::new(Semaphore::new(16));
         loop {
             let incoming = endpoint.accept().await;

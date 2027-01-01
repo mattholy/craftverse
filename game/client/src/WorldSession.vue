@@ -593,6 +593,7 @@ function share() {
       play: host,
       character: props.character,
       world: props.world.id,
+      view: () => ({ yaw, paused: paused.value }),
       guest: (key) => saves!.guest(key),
       dirty: () => saves?.mark(),
     })
@@ -609,7 +610,7 @@ async function save(exit: boolean) {
       // Finish an in-flight autosave, then flush any input it did not include.
       do {
         if (!(await saves.save())) return false
-      } while (saves.status.value === 'dirty' && !signal.aborted)
+      } while (saves.status.value === 'dirty' && !signal.aborted && !shared.value)
     } finally {
       exiting.value = false
     }

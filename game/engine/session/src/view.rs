@@ -620,8 +620,27 @@ impl Play {
                 }
             }
         }
+        let mut parts = Vec::new();
+        for [x, y, z, yaw] in self.visitors() {
+            prism(
+                &mut parts,
+                [x - 0.27, y - 1.55, z - 0.22],
+                [0.54, 1., 0.44],
+                0x2989bf,
+            );
+            prism(&mut parts, [x - 0.3, y - 0.55, z - 0.3], [0.6; 3], 0xfbd6aa);
+            prism(
+                &mut parts,
+                [
+                    x - 0.08 + 0.28 * yaw.cos(),
+                    y - 0.28,
+                    z - 0.08 + 0.28 * yaw.sin(),
+                ],
+                [0.16; 3],
+                0x162443,
+            );
+        }
         if let Some(c) = self.sim.cycles.get(&self.instance) {
-            let mut parts = Vec::new();
             if let Some(net) = &self.game.circuit {
                 for p in &c.ports {
                     let Ok(Some(v)) = self.world.get(Block(p.at)) else {
@@ -761,10 +780,10 @@ impl Play {
                     }
                 }
             }
-            if !parts.is_empty() {
-                output.draw.push(Key::Dynamic);
-                output.upload.push((Key::Dynamic, parts));
-            }
+        }
+        if !parts.is_empty() {
+            output.draw.push(Key::Dynamic);
+            output.upload.push((Key::Dynamic, parts));
         }
         let mut horizon = std::mem::take(&mut self.landscape.horizon);
         let used = output
