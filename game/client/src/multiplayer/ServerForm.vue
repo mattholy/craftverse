@@ -13,6 +13,7 @@ const password = ref('')
 const status = shallowRef<Message>()
 const pending = shallowRef<AbortController>()
 const players = shallowRef<Record<string, string>>()
+const takeover = ref(false)
 const path = ref('')
 const current = ref('')
 async function check(join: boolean) {
@@ -35,6 +36,7 @@ async function check(join: boolean) {
     controller.signal.throwIfAborted()
     await (props.room ? joinRoom : connect)(target, controller.signal, {
       identity,
+      takeover: takeover.value,
       update(list, self, world, route) {
         path.value = route ?? ''
         if (!players.value) {
@@ -85,6 +87,10 @@ onUnmounted(() => pending.value?.abort())
           maxlength="256"
         />
       </label>
+      <label style="display: block"
+        ><input type="checkbox" v-model="takeover" :disabled="!!pending" />
+        {{ t('online.takeover') }}</label
+      >
       <div v-if="!pending">
         <button v-if="!room" type="button" :disabled="!address.trim()" @click="check(false)">
           {{ t('online.check') }}

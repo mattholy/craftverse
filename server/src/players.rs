@@ -46,6 +46,7 @@ impl Players {
         mut tx: SendStream,
         mut rx: RecvStream,
         offered: [u8; 66],
+        takeover: bool,
     ) -> Option<Participant> {
         let mut key = [0; 32];
         rx.read_exact(&mut key).await.ok()?;
@@ -101,7 +102,7 @@ impl Players {
             .authority
             .lock()
             .ok()?
-            .finish(pending, proof, self.now(), false);
+            .finish(pending, proof, self.now(), takeover);
         let Ok(session) = result else {
             tx.write_all(&[0, 0]).await.ok()?;
             tx.finish().await.ok()?;
@@ -111,6 +112,7 @@ impl Players {
             "player/{}",
             key.iter().map(|v| format!("{v:02x}")).collect::<String>()
         );
+        let old = self.play.lock().ok()?.active_session(&key);
         if !self.play.lock().ok()?.admit(
             "temporary",
             &key,
@@ -122,6 +124,9 @@ impl Players {
             return None;
         }
         self.roster.send_modify(|list| {
+            if let Some(old) = old.and_then(|s| s.parse::<u64>().ok()) {
+                list.remove(&old);
+            }
             list.insert(session.number(), name);
         });
         Some(Participant {
@@ -164,6 +169,9 @@ impl Participant {
         let mut input = [0; 1];
         loop {
             // Session numbers stay decimal strings at the JS boundary.
+            if !roster.borrow().contains_key(&self.session.number()) {
+                return None;
+            }
             let bytes = serde_json::to_vec(&*roster.borrow_and_update()).ok()?;
             let len = u16::try_from(bytes.len()).ok()?;
             timeout(Duration::from_secs(5), async {

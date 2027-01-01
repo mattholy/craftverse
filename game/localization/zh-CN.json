@@ -181,7 +181,8 @@
     "enter": "加入房间",
     "quit": "离开房间",
     "allow": "允许加入",
-    "deny": "拒绝"
+    "deny": "拒绝",
+    "takeover": "换端登录并断开旧连接"
   },
   "errors": {
     "joinIdentity": "无法解锁当前角色，请检查本地口令。",

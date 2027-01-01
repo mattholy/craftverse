@@ -1,6 +1,7 @@
 import type { joinIdentity } from '../identity/vault'
 
 export interface Presence {
+  takeover: boolean
   identity: Awaited<ReturnType<typeof joinIdentity>>
   update: (players: Record<string, string>, self: string, world: string, path?: string) => void
 }
@@ -87,7 +88,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     if (response === 'MAPS') throw new Error('cv:serverMapping')
     if (response !== 'PASS') throw new Error('cv:transport')
     if (!presence) return
-    await writer.write(encode.encode('JOIN'))
+    await writer.write(encode.encode(presence.takeover ? 'TAKE' : 'JOIN'))
     await writer.write(presence.identity.hello)
     const challenge = await read(48)
     const view = new DataView(challenge.buffer)

@@ -98,8 +98,10 @@ async fn handshake(
     tx.write_all(response).await.ok()?;
     // Keep the connection alive until the browser confirms receipt.
     rx.read_exact(&mut hello).await.ok()?;
-    if &hello == b"JOIN" && response == b"PASS" {
-        return players.join(connection, tx, rx, offered).await;
+    if matches!(&hello, b"JOIN" | b"TAKE") && response == b"PASS" {
+        return players
+            .join(connection, tx, rx, offered, &hello == b"TAKE")
+            .await;
     }
     if &hello == b"DONE" {
         let _ = tx.finish().await;

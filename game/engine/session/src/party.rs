@@ -149,6 +149,12 @@ impl Play {
         }
         true
     }
+    pub fn active_session(&self, key: &str) -> Option<String> {
+        self.party
+            .get(key)
+            .map(|p| p.session.clone())
+            .filter(|s| !s.is_empty())
+    }
     pub fn depart(&mut self, key: &str, session: &str) {
         if let Some(m) = self.party.get_mut(key)
             && m.session == session

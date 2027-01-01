@@ -181,7 +181,8 @@
     "enter": "Join room",
     "quit": "Leave room",
     "allow": "Admit",
-    "deny": "Decline"
+    "deny": "Decline",
+    "takeover": "Switch devices and disconnect the old session"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",
