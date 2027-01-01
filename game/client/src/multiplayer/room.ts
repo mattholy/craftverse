@@ -55,7 +55,7 @@ export function sharing(life: AbortSignal, save: () => Promise<boolean>) {
       )
     } catch (e) {
       if (pending === opening) {
-        stop()
+        if (!active.value) stop()
         problem.value = failure(e)
       }
     }

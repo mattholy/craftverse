@@ -583,6 +583,10 @@ const {
   open,
   stop: stopSharing,
 } = sharing(signal, () => save(false))
+function endRoom() {
+  stopSharing()
+  void save(false)
+}
 function share() {
   if (host)
     void open({
@@ -991,7 +995,7 @@ onBeforeUnmount(() => {
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p v-if="!paused">{{ t('settings.click') }}</p>
         <template v-if="paused && localClient()">
-          <button class="quiet share" :disabled="exiting" @click="shared ? stopSharing() : share()">
+          <button class="quiet share" :disabled="exiting" @click="shared ? endRoom() : share()">
             {{ t(shared ? 'online.stop' : 'online.open') }}
           </button>
           <small v-if="code"

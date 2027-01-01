@@ -186,6 +186,16 @@ try {
     await guest.locator('input[type=password]').fill('world fixture only')
     await guest.getByRole('button', { name: 'Join room' }).click()
   }
+  async function guestProfile(name) {
+    await other.page.evaluate(
+      (name) => globalThis.history.replaceState(null, '', '?profile=' + name),
+      name,
+    )
+  }
+  await guestProfile('coast')
+  await joinRoom()
+  await expect(guest.getByRole('status')).toContainText(/pack/i, { timeout: 20000 })
+  await guestProfile('default')
   await joinRoom()
   const admit = page.locator('.admit')
   await expect(admit)

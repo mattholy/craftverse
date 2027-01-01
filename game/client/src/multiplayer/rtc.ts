@@ -18,6 +18,7 @@ export class Pipe {
   readonly life = new AbortController()
   private queue: string[] = []
   private wake?: () => void
+  private alive = 0
   private timer = window.setTimeout(() => this.close(), 45000)
   constructor(
     readonly pc: RTCPeerConnection,
@@ -48,6 +49,10 @@ export class Pipe {
     this.control.onmessage = ({ data }) => {
       if (typeof data !== 'string' || data.length > 16384 || this.queue.length >= 64)
         return this.close()
+      if (data === 'null') {
+        this.alive = Date.now()
+        return
+      }
       this.queue.push(data)
       this.wake?.()
     }
@@ -126,7 +131,14 @@ export class Pipe {
     return path
   }
   admitted() {
+    if (this.alive) return
     clearTimeout(this.timer)
+    this.alive = Date.now()
+    const heartbeat = setInterval(() => {
+      if (Date.now() - this.alive > 10000) return this.close()
+      this.send(null)
+    }, 1500)
+    this.life.signal.addEventListener('abort', () => clearInterval(heartbeat), { once: true })
   }
 }
 const denied = [
