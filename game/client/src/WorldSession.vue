@@ -9,7 +9,14 @@ import SettingsPanel, { horizonLabel, horizonStatus } from './SettingsPanel.vue'
 import StatusStrip from './StatusStrip.vue'
 import type { PackAction } from './packActions'
 import { FrameStats } from './frameStats'
-import { controls as controlKeys, renderSize, shortcuts, valid, type Settings } from './settings'
+import {
+  controls as controlKeys,
+  activeVideo,
+  renderSize,
+  shortcuts,
+  valid,
+  type Settings,
+} from './settings'
 import { failure, msg, t, type Message } from './i18n'
 import { trailEnabled } from './ui/worldTrail'
 import { selectedTheme } from './ui/theme'
@@ -211,8 +218,9 @@ function configureUi() {
 }
 
 function configure(settings: Settings) {
-  host?.set_distance(settings.distance)
-  host?.set_budget(settings.budget)
+  const video = activeVideo(settings)
+  host?.set_distance(video.distance)
+  host?.set_budget(video.budget)
   configureUi()
   theme = selectedTheme(settings.theme, pack.theme)
   if (theme.rejected.length) throw new Error('cv:uiInvalid')
@@ -227,6 +235,8 @@ function configure(settings: Settings) {
 }
 function applySettings(value: Settings) {
   const previous = props.settings
+  const before = activeVideo(previous)
+  const after = activeVideo(value)
   if (previous.fps !== value.fps) showStats.value = value.fps
   if (
     previous.theme !== value.theme ||
@@ -235,13 +245,13 @@ function applySettings(value: Settings) {
   )
     configure(value)
   else {
-    if (previous.distance !== value.distance) host?.set_distance(value.distance)
-    if (previous.budget !== value.budget) host?.set_budget(value.budget)
+    if (before.distance !== after.distance) host?.set_distance(after.distance)
+    if (before.budget !== after.budget) host?.set_budget(after.budget)
   }
   const redraw =
-    previous.quality !== value.quality ||
-    previous.distance !== value.distance ||
-    previous.budget !== value.budget
+    before.height !== after.height ||
+    before.distance !== after.distance ||
+    before.budget !== after.budget
   emit('settings', value)
   if (redraw) void nextTick(draw)
 }
@@ -498,7 +508,7 @@ function draw() {
   const el = canvas.value
   if (!scene || !el || !host) return
   const [w, h] = renderSize(
-    props.settings.quality,
+    activeVideo(props.settings).height,
     el.clientWidth,
     el.clientHeight,
     devicePixelRatio,

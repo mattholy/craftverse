@@ -1,32 +1,38 @@
 // Distance is in 16 m chunks, mesh budget in KiB. Keep the stored IDs stable.
-export const videoPresets = {
-  economy: { width: 1920, height: 1080, distance: 64, budget: 16384 },
-  balanced: { width: 2560, height: 1440, distance: 256, budget: 32768 },
-  fine: { width: 3200, height: 1800, distance: 512, budget: 65536 },
-  cine: { width: 3840, height: 2160, distance: 2048, budget: 131072 },
-}
-type Quality = keyof typeof videoPresets
-export const distances = [0, 64, 128, 256, 512, 1024, 2048, 4096] as const
+export const qualities = ['economy', 'balanced', 'fine', 'cine', 'custom'] as const
+export type Quality = (typeof qualities)[number]
+export type Video = { height: number; distance: number; budget: number }
+export const resolutions = [720, 1080, 1440, 1800, 2160]
+export const distances = [0, 64, 128, 256, 512, 1024, 2048, 4096]
 export const budgets = [64, 192, 768, 8192, 16384, 32768, 65536, 131072]
-
-function isQuality(id: unknown): id is Quality {
-  return typeof id === 'string' && Object.hasOwn(videoPresets, id)
+const videoPresets: Record<Exclude<Quality, 'custom'>, Video> = {
+  economy: { height: 1080, distance: 64, budget: 16384 },
+  balanced: { height: 1440, distance: 256, budget: 32768 },
+  fine: { height: 1800, distance: 512, budget: 65536 },
+  cine: { height: 2160, distance: 2048, budget: 131072 },
 }
 
-export function preset(quality: Quality) {
-  const { distance, budget } = videoPresets[quality]
-  return { quality, distance, budget }
+export function activeVideo(settings: Settings): Video {
+  return settings.quality === 'custom' ? settings.customVideo! : videoPresets[settings.quality]
 }
 
-export function renderSize(quality: Quality, width: number, height: number, dpr: number) {
-  const cap = videoPresets[quality]
-  const ratio = Math.min(dpr, cap.width / width, cap.height / height)
+function validVideo(video: Video) {
+  return (
+    resolutions.includes(video.height) &&
+    distances.includes(video.distance) &&
+    budgets.includes(video.budget)
+  )
+}
+
+export function renderSize(limit: number, width: number, height: number, dpr: number) {
+  const ratio = Math.min(dpr, (limit * 16) / (9 * width), limit / height)
   return [Math.round(width * ratio), Math.round(height * ratio)] as const
 }
 
 export const defaults = {
   language: 'auto' as 'auto' | 'zh-CN' | 'en-US',
-  ...preset('balanced'),
+  quality: 'balanced' as Quality,
+  customVideo: null as Video | null,
   fps: false,
   scale: 100,
   reduce: false,
@@ -87,9 +93,8 @@ export function valid(s: Settings, active: string[] = []) {
 
   return (
     ['auto', 'zh-CN', 'en-US'].includes(s.language) &&
-    distances.some((d) => d === s.distance) &&
-    budgets.includes(s.budget) &&
-    isQuality(s.quality) &&
+    qualities.includes(s.quality) &&
+    (s.customVideo === null ? s.quality !== 'custom' : validVideo(s.customVideo)) &&
     typeof s.fps === 'boolean' &&
     [75, 100, 125, 150].includes(s.scale) &&
     [s.reduce, s.cues, s.mouse].every((v) => typeof v === 'boolean') &&
@@ -118,11 +123,24 @@ export function preferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(settingsKey) ?? 'null')
     if (stored) {
-      // Fill in missing fields from the preset while preserving manual overrides.
-      const quality = stored.quality ?? defaults.quality
-      if (!isQuality(quality)) return { ...defaults }
-      const migrated = { ...defaults, ...preset(quality), ...stored }
-      if (valid(migrated)) return migrated as Settings
+      // Earlier versions stored manual overrides alongside the active preset.
+      const { distance, budget, ...rest } = stored
+      const migrated: Settings = { ...defaults, ...rest }
+      if (!valid(migrated)) return { ...defaults }
+      if (distance !== undefined || budget !== undefined) {
+        const base = activeVideo(migrated)
+        const video = {
+          height: base.height,
+          distance: distance ?? base.distance,
+          budget: budget ?? base.budget,
+        }
+        if (!validVideo(video)) return { ...defaults }
+        if (video.distance !== base.distance || video.budget !== base.budget) {
+          migrated.quality = 'custom'
+          migrated.customVideo = video
+        }
+      }
+      return migrated
     }
   } catch {
     /* Storage may be disabled. */

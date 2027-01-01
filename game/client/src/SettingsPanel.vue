@@ -37,8 +37,11 @@ import {
   defaults,
   controls,
   padCodes,
-  preset,
-  videoPresets,
+  activeVideo,
+  qualities,
+  resolutions,
+  type Quality,
+  type Video,
   settingsKey,
   valid,
   type Settings,
@@ -89,11 +92,18 @@ function copy(settings: Settings) {
   return { ...settings, bindings }
 }
 const draft = ref(copy(props.settings))
-const custom = computed(() => {
-  const { quality, distance, budget } = draft.value
-  const profile = videoPresets[quality]
-  return distance !== profile.distance || budget !== profile.budget
-})
+const video = computed(() => activeVideo(draft.value))
+function chooseQuality(quality: Quality) {
+  if (quality === 'custom') draft.value.customVideo ??= { ...video.value }
+  draft.value.quality = quality
+}
+function adjust(key: keyof Video, event: Event) {
+  draft.value.customVideo = {
+    ...video.value,
+    [key]: Number((event.target as HTMLSelectElement).value),
+  }
+  draft.value.quality = 'custom'
+}
 const error = ref<Message['key']>()
 const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
   .map((c) => 'Key' + c)
@@ -182,35 +192,31 @@ watch(
     </div>
     <div v-else-if="section === 'video'" class="bindings video">
       <h3 id="quality">{{ t('settings.quality') }}</h3>
-      <div class="presets" role="group" aria-labelledby="quality" aria-describedby="quality-hint">
+      <div class="presets" role="group" aria-labelledby="quality">
         <button
           type="button"
-          v-for="(profile, quality) in videoPresets"
+          v-for="quality in qualities"
           :key="quality"
           :data-quality="quality"
-          :aria-pressed="!custom && draft.quality === quality"
-          @click="Object.assign(draft, preset(quality))"
+          :aria-pressed="draft.quality === quality"
+          @click="chooseQuality(quality)"
         >
-          <strong>{{ t(`settings.${quality}`) }}</strong>
-          <small>{{
-            t('settings.profile', {
-              km: Math.floor((profile.distance * 16) / 1000),
-              resolution:
-                profile.height === 2160
-                  ? t('settings.uhd')
-                  : t('settings.lines', { value: String(profile.height) }),
-            })
-          }}</small>
+          {{ t(`settings.${quality}`) }}
         </button>
       </div>
-      <output id="quality-hint">{{
-        custom
-          ? t('settings.custom', { quality: t(`settings.${draft.quality}`) })
-          : t('settings.videoHint')
-      }}</output>
+      <label>
+        {{ t('settings.resolutionCap') }}
+        <select :value="video.height" @change="adjust('height', $event)">
+          <option v-for="height in resolutions" :key="height" :value="height">
+            {{
+              t('settings.dimensions', { width: String((height * 16) / 9), height: String(height) })
+            }}
+          </option>
+        </select>
+      </label>
       <label
         >{{ t('settings.distance') }}
-        <select v-model="draft.distance">
+        <select :value="video.distance" @change="adjust('distance', $event)">
           <option v-for="d in distances" :key="d" :value="d">
             {{
               d
@@ -222,16 +228,14 @@ watch(
       </label>
       <label
         >{{ t('settings.budget')
-        }}<select v-model="draft.budget">
+        }}<select :value="video.budget" @change="adjust('budget', $event)">
           <option v-for="b in budgets" :key="b" :value="b">
             {{ budgetLabel(b) }}
           </option>
         </select></label
       >
+      <label>{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps" /></label>
       <output v-if="horizon">{{ horizonLabel(horizon) }}</output>
-      <label class="performance"
-        >{{ t('settings.fps') }}<input type="checkbox" v-model="draft.fps"
-      /></label>
     </div>
     <div v-else-if="section === 'access'" class="bindings">
       <label
@@ -333,19 +337,18 @@ watch(
 }
 .video h3,
 .presets,
-.video output,
-.performance {
+.video output {
   grid-column: 1 / -1;
 }
 .presets {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: calc(5 * var(--unit));
 }
 .presets button {
-  display: grid;
-  gap: calc(3 * var(--unit));
-  padding-block: calc(6 * var(--unit));
+  min-width: 0;
+  padding-inline: 4px;
+  font-weight: 700;
 }
 .presets button[aria-pressed='true'] {
   color: #ffecac;
@@ -415,6 +418,9 @@ h3 {
 @media (max-width: 650px) {
   .presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .presets button:last-child {
+    grid-column: 1 / -1;
   }
   .bindings {
     grid-template-columns: 1fr;

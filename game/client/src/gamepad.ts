@@ -5,7 +5,9 @@ function navigate(step: number, horizontal: boolean, activate: boolean) {
   const root = document.querySelector('dialog[open]') ?? document.querySelector('.session,main')
   if (!root) return
   const widgets = Array.from(
-    root.querySelectorAll<HTMLElement>('button:enabled,a[href],select:enabled,input:enabled'),
+    root.querySelectorAll<HTMLElement>(
+      ':is(button:enabled, a[href], select:enabled, input:enabled)',
+    ),
   ).filter((el) => el.getClientRects().length)
   const current = document.activeElement as HTMLElement
   const index = widgets.indexOf(current)

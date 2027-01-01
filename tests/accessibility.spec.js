@@ -61,6 +61,35 @@ test('menu to world with keyboard, scaled controls, captions, pause and inventor
   await expect(page.locator('.home')).toBeVisible()
 })
 
+test('custom video settings survive reload and switching presets', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { value: ['en-US'] })
+  })
+  async function openVideo() {
+    await page.getByText('Options…', { exact: true }).click()
+    await page.getByText('Video settings', { exact: true }).click()
+  }
+  await page.goto('./')
+  await openVideo()
+  const custom = page.getByRole('button', { name: 'Custom', exact: true })
+  const distance = page.getByLabel('Distant terrain')
+  const budget = page.getByLabel('Distant mesh budget')
+  const cap = page.getByLabel('Resolution cap')
+  await distance.selectOption('128')
+  await expect(custom).toHaveAttribute('aria-pressed', 'true')
+  await budget.selectOption('16384')
+  await cap.selectOption('2160')
+  await page.getByRole('button', { name: 'Low', exact: true }).click()
+  await page.reload()
+  await openVideo()
+  await expect(cap).toHaveValue('1080')
+  await custom.click()
+  await expect(distance).toHaveValue('128')
+  await expect(budget).toHaveValue('16384')
+  await expect(cap).toHaveValue('2160')
+  await page.screenshot({ path: 'dist/ui/video-custom-en.png' })
+})
+
 test('presets update distant terrain without changing the target, and F3 reports native pixels', async ({
   page,
 }) => {
@@ -95,12 +124,31 @@ test('presets update distant terrain without changing the target, and F3 reports
       await page.setViewportSize({ width: 1366, height: 768 })
     }
     if (quality === 'cine') {
+      await expect(page.locator('[data-quality]')).toHaveText(['低', '中', '高', 'Cine', '自定义'])
       await page.screenshot({ path: 'dist/ui/video.png' })
+      const custom = page.getByRole('button', { name: '自定义', exact: true })
+      const cap = page.getByLabel('渲染分辨率上限')
+      await custom.click()
+      await expect(cap).toHaveValue('2160')
+      await cap.selectOption('720')
+      await expect(el).toHaveAttribute('width', '1280')
+      await expect(el).toHaveAttribute('height', '720')
+      await page.getByLabel('远景距离').selectOption('512')
+      await page.getByLabel('远景网格预算').selectOption('32768')
+      await expect(el).toHaveAttribute('data-horizon', /^512,\d+,33554432,/)
+      await page.screenshot({ path: 'dist/ui/video-custom.png' })
+      await button.click()
+      await expect(el).toHaveAttribute('width', '1366')
+      await custom.click()
+      await expect(el).toHaveAttribute('width', '1280')
+      await expect(el).toHaveAttribute('data-horizon', /^512,\d+,33554432,/)
+      await button.click()
       await page.getByLabel('远景距离').selectOption('4096')
       await page.getByLabel('远景网格预算').selectOption('64')
       await expect(el).toHaveAttribute('data-horizon', /^4096,\d+,65536,/)
       await expect(button).toHaveAttribute('aria-pressed', 'false')
-      await expect(page.getByText(/自定义远景/)).toBeVisible()
+      await expect(custom).toHaveAttribute('aria-pressed', 'true')
+      await expect(cap).toHaveValue('2160')
       await button.click()
     }
     await page.getByRole('button', { name: '完成', exact: true }).click()
