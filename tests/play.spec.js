@@ -349,9 +349,9 @@ test('stone button opens a two-cell door through two wire segments', async ({ pa
   test.setTimeout(100000)
   await simulateLock(page)
   await page.setViewportSize({ width: 1280, height: 800 })
-  const canvas = await start(page, '7')
-  // A level ledge three blocks ahead on seed 7.
-  const ground = 99
+  const canvas = await start(page, '3')
+  // A level ledge three blocks ahead on seed 3.
+  const ground = 23
   const eye = Number((await canvas.getAttribute('data-eye')).split(',')[1])
   const look = async (z) => {
     const yaw = Math.atan2(z, 3)
