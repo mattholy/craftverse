@@ -3,7 +3,7 @@ use super::*;
 use craftverse_engine::{
     inventory::{Slot, Stack, deposit, take, transfer},
     processing::{Machine, Processor},
-    workshop::{UseKind, Workshop as Catalog},
+    workshop::{UseKind, Workshop as Catalog, vitals::Growth},
 };
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +50,15 @@ impl Rules {
         };
         items.workshop.life = life::State::new(&rules);
         Some((rules, items))
+    }
+    pub(super) fn growth(&self) -> Option<&Growth> {
+        self.life.as_ref()?.growth.as_ref()
+    }
+    pub(super) fn reward_threshold(&self) -> Option<u16> {
+        match self.growth()? {
+            Growth::Reward { threshold, .. } => Some(threshold.get()),
+            Growth::Experience => None,
+        }
     }
     // Storage is a world device even for packages with no signal network.
     pub(super) fn storage_size(&self, id: &StableId) -> Option<usize> {
@@ -767,7 +776,8 @@ impl Play {
             "armorSlot":held.as_ref().and_then(|s|self.rules.catalog.equipment(&s.item)).map(|e|e.slot as usize),
             "canEat":held.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some()),
             "canEquip":held.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some()),
-            "growth":self.rules.life.as_ref().and_then(|l|l.growth.as_ref()).map(|g|g.threshold),
+            "growth":self.rules.reward_threshold(),
+            "experienceOnly":matches!(self.rules.growth(), Some(Growth::Experience)),
             "vitals":view.workshop.life.as_ref().map(|s|s.view(&self.rules)),
             "wearable":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.equipment(&s.item).is_some())).collect::<Vec<_>>(),
             "edible":view.backpack.iter().map(|slot|slot.as_ref().is_some_and(|s|self.rules.catalog.food(&s.item).is_some())).collect::<Vec<_>>(),

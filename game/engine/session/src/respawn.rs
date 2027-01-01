@@ -163,7 +163,7 @@ mod tests {
         let state = p.items.workshop.life.as_mut().unwrap();
         assert_eq!(state.xp, 0);
         for _ in 0..2 {
-            assert!(state.gain(&p.rules, &mut p.items.backpack))
+            assert!(state.gain_amount(&p.rules, &mut p.items.backpack, 1))
         }
         assert_eq!(p.items.backpack[2].as_ref().unwrap().count.get(), 1);
     }

@@ -1,7 +1,7 @@
 use super::*;
 use craftverse_engine::{
     inventory::{Slot, take},
-    workshop::vitals::{Life, Need},
+    workshop::vitals::{Growth, Life, Need},
 };
 use items::Rules;
 use serde::{Deserialize, Serialize};
@@ -60,11 +60,12 @@ impl State {
         s
     }
     pub fn valid(&self, r: &Rules, life: &Life) -> bool {
-        life.growth
-            .as_ref()
-            .map_or(self.xp == 0 && !self.claimed, |g| {
-                self.claimed || self.xp < g.threshold.get()
-            })
+        let valid_growth = match &life.growth {
+            None => self.xp == 0 && !self.claimed,
+            Some(Growth::Experience) => !self.claimed,
+            Some(Growth::Reward { threshold, .. }) => self.claimed || self.xp < threshold.get(),
+        };
+        valid_growth
             && self.sources_valid(r)
             && self.values.len() == life.roles().count()
             && life.roles().all(|(_, id)| {
@@ -457,19 +458,18 @@ fn equipment_and_effect_sources_are_not_baked_into_saves() {
 }
 
 impl State {
-    pub(super) fn gain(&mut self, r: &Rules, bag: &mut [Slot]) -> bool {
-        self.gain_amount(r, bag, 1)
-    }
-
     pub(super) fn gain_amount(&mut self, r: &Rules, bag: &mut [Slot], amount: u32) -> bool {
-        let Some(growth) = r.life.as_ref().and_then(|l| l.growth.as_ref()) else {
+        let Some(growth) = r.growth() else {
             return true;
         };
         self.xp = self
             .xp
             .saturating_add(amount.try_into().unwrap_or(u16::MAX));
-        if !self.claimed && self.xp >= growth.threshold.get() {
-            let mut reward = Some(growth.reward.clone());
+        if let Growth::Reward { threshold, reward } = growth
+            && !self.claimed
+            && self.xp >= threshold.get()
+        {
+            let mut reward = Some(reward.clone());
             let limit = r.catalog.limit(&reward);
             craftverse_engine::inventory::deposit(&mut reward, bag, limit);
             if reward.is_some() {
@@ -480,6 +480,73 @@ impl State {
         true
     }
 }
+
+#[cfg(test)]
+impl Play {
+    pub(super) fn reward_fixture() -> Self {
+        use serde_json::{Value, json};
+        let pack = craftverse_content::official_package("reward-fixture");
+        let mut files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
+        let path = "data/workshop.json";
+        let mut book: Value = serde_json::from_str(files[path]).unwrap();
+        book["starts"][0]["life"]["growth"] = json!({
+            "threshold":4,"reward":{"item":"craftverse:item:glowstone","count":1}
+        });
+        let data = book.to_string();
+        files.insert(path, &data);
+        let selection = json!({"root":"craftverse","roots":{"craftverse":"*"},"packages":[{
+            "manifest":pack.manifest,"digest":pack.digest,"files":files,
+            "game":include_str!("../../../content/game.json")
+        }]});
+        Play::open(42, false, &selection.to_string()).unwrap()
+    }
+}
+
+#[test]
+fn growth_rejects_unknown_modes_and_invalid_rewards_and_can_be_omitted() {
+    use serde_json::{Value, json};
+    let mut selection = ecology::tests::selection();
+    selection["roots"] = json!({"shoal":"*"});
+    selection["packages"].as_array_mut().unwrap().truncate(1);
+    let file = "data/workshop.json";
+    let source = &selection["packages"][0]["files"][file];
+    let mut book: Value = serde_json::from_str(source.as_str().unwrap()).unwrap();
+    let open = |book: &Value| {
+        let mut selection = selection.clone();
+        selection["packages"][0]["files"][file] = json!(book.to_string());
+        Play::open(42, false, &selection.to_string())
+    };
+    let original = open(&book).unwrap();
+    let view: Value = serde_json::from_str(&original.inventory_view()).unwrap();
+    assert_eq!(view["growth"], 2);
+    assert_eq!(view["experienceOnly"], false);
+    let reward = book["starts"][0]["life"]["growth"]["reward"].clone();
+    for bad in [
+        json!("other"),
+        json!({"experience":null}),
+        json!({"threshold":0,"reward":reward}),
+        json!({"threshold":2,"reward":reward,"extra":0}),
+        json!({"threshold":1,"reward":{"item":"shoal:item:missing","count":1}}),
+    ] {
+        book["starts"][0]["life"]["growth"] = bad.clone();
+        assert!(open(&book).is_none(), "{bad}");
+    }
+    book["starts"][0]["life"]
+        .as_object_mut()
+        .unwrap()
+        .remove("growth");
+    let mut disabled = open(&book).unwrap();
+    let view: Value = serde_json::from_str(&disabled.inventory_view()).unwrap();
+    assert!(view["growth"].is_null());
+    assert_eq!(view["experienceOnly"], false);
+    let state = disabled.items.workshop.life.as_mut().unwrap();
+    assert!(state.gain_amount(&disabled.rules, &mut disabled.items.backpack, 5));
+    assert_eq!(state.xp, 0);
+    let mut invalid: Value = serde_json::from_str(&disabled.items()).unwrap();
+    invalid["workshop"]["life"]["xp"] = json!(1);
+    assert!(!disabled.restore_items(&invalid.to_string()));
+}
+
 impl Play {
     pub(super) fn dead(&self) -> bool {
         self.rules.life.as_ref().is_some_and(|l| {

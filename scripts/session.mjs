@@ -146,7 +146,10 @@ for (const [name, selection] of Object.entries(profiles)) {
     ])
     const view = JSON.parse(play.inventory_view())
     assert.equal(view.items.backpack[2].durability, 11)
-    assert.equal(view.items.workshop.life.xp, 1)
+    assert.equal(view.experienceOnly, true)
+    assert.equal(view.growth, null)
+    assert.equal(view.items.workshop.life.xp, 0)
+    assert.equal(view.items.workshop.life.claimed, false)
     assert.equal(view.items.workshop.life.effects['mist:effect:foam'].remaining, 1)
     assert.equal(view.vitals.air[1], 14)
   } else if (actions === shoal) {

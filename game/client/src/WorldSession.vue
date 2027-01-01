@@ -1157,7 +1157,10 @@ onBeforeUnmount(() => {
     :values="survival.vitals"
     v-if="survival?.vitals && !hidden && !paused && !error && stage === 'playing'"
   >
-    <small v-if="survival.growth && lifeState">{{
+    <small v-if="survival.experienceOnly && lifeState">{{
+      t('survival.experience', { xp: lifeState.xp })
+    }}</small>
+    <small v-else-if="survival.growth && lifeState">{{
       t(lifeState.claimed ? 'survival.claimed' : 'survival.xp', {
         xp: lifeState.xp,
         target: survival.growth,

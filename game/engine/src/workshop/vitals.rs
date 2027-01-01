@@ -67,8 +67,8 @@ impl Workshop {
             "invalid respawn",
             &life.health,
         )?;
-        if let Some(g) = &life.growth {
-            self.product(pack, &g.reward)?;
+        if let Some(Growth::Reward { reward, .. }) = &life.growth {
+            self.product(pack, reward)?;
         }
         let mut seen = BTreeSet::new();
         for (_, id) in life.roles() {
@@ -136,8 +136,21 @@ impl Default for Respawn {
     }
 }
 #[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Growth {
-    pub threshold: NonZeroU16,
-    pub reward: Stack,
+#[serde(untagged, deny_unknown_fields)]
+pub enum Growth {
+    #[serde(deserialize_with = "experience")]
+    Experience,
+    Reward {
+        threshold: NonZeroU16,
+        reward: Stack,
+    },
+}
+
+fn experience<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Error> {
+    let name = String::deserialize(d)?;
+    if name == "experience" {
+        Ok(())
+    } else {
+        Err(serde::de::Error::unknown_variant(&name, &["experience"]))
+    }
 }

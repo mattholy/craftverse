@@ -51,7 +51,11 @@ fn load(p: &mut Play) {
 
 #[cfg(test)]
 fn official(input: u16, fuel: u16) -> (Play, Block) {
-    let mut p = Play::new(42, false);
+    supplied(Play::new(42, false), input, fuel)
+}
+
+#[cfg(test)]
+fn supplied(mut p: Play, input: u16, fuel: u16) -> (Play, Block) {
     prepare(
         &mut p,
         json!([
@@ -400,18 +404,25 @@ fn standalone_station_runs_without_any_circuit_or_climate_system() {
         game.as_object_mut().unwrap().remove(field);
     }
     root["game"] = json!(game.to_string());
-    exercise_package(
-        selection,
-        "shoal",
-        "salt_brick",
-        "shoal:item:salt",
-        "shoal:item:wrap",
-    );
+    let exercise = |selection| {
+        exercise_package(
+            selection,
+            "shoal",
+            "salt_brick",
+            "shoal:item:salt",
+            "shoal:item:wrap",
+        )
+    };
+    exercise(selection.clone());
+    let file = &mut selection["packages"][0]["files"]["data/workshop.json"];
+    let mut book: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+    book["starts"][0]["life"]["growth"] = json!("experience");
+    *file = json!(book.to_string());
+    exercise(selection);
 }
 
-#[test]
-fn a_blocked_level_reward_cannot_remove_product_or_claim_experience_twice() {
-    let (mut p, at) = official(10, 7);
+fn full_bag_at_ten_products(p: Play) -> (Play, Block) {
+    let (mut p, at) = supplied(p, 10, 7);
     open(&mut p, 0.);
     load(&mut p);
     // Run the same processor without changing the player's vitals while waiting.
@@ -426,6 +437,44 @@ fn a_blocked_level_reward_cannot_remove_product_or_claim_experience_twice() {
     assert_eq!(m.output.as_ref().unwrap().count.get(), 10);
     p.items.workshop.life.as_mut().unwrap().xp = 3;
     p.items.backpack = vec![p.items.backpack[0].clone(); p.rules.capacity];
+    (p, at)
+}
+
+#[test]
+fn smelting_experience_needs_no_reward_space_and_survives_reopening() {
+    let (mut p, _) = full_bag_at_ten_products(Play::new(42, false));
+    let bag = p.items.backpack.clone();
+    let view = panel(&mut p);
+    let take = json!({"click":{"slot":["output",0],"right":true}});
+    assert_eq!(apply(&mut p, &view, take.clone()), "ok");
+    assert_eq!(apply(&mut p, &view, take), "rejected");
+    assert_eq!(p.items.backpack, bag);
+    assert_eq!(panel(&mut p)["cursor"]["count"], 5);
+    let inventory: Value = serde_json::from_str(&p.inventory_view()).unwrap();
+    assert_eq!(inventory["experienceOnly"], true);
+    assert!(inventory["growth"].is_null());
+    assert_eq!(inventory["items"]["workshop"]["life"]["xp"], 4);
+    assert_eq!(inventory["items"]["workshop"]["life"]["claimed"], false);
+    let mut q = reload(&mut p, Play::new(42, false));
+    assert!(q.bind_world(WORLD));
+    let saved = q.items();
+    let mut forged: Value = serde_json::from_str(&saved).unwrap();
+    forged["workshop"]["life"]["claimed"] = json!(true);
+    assert!(!q.restore_items(&forged.to_string()));
+    assert_eq!(saved, q.items());
+    q.step(0., 0., 0., false, false, false);
+    assert_eq!(open(&mut q, 0.)["output"]["count"], 5);
+    click(&mut q, "output", 0, false);
+    assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 4);
+    assert_eq!(count(&q, "craftverse:item:glowstone"), 0);
+}
+
+#[test]
+fn a_blocked_level_reward_cannot_remove_product_or_claim_experience_twice() {
+    let (mut p, at) = full_bag_at_ten_products(Play::reward_fixture());
+    let inventory: Value = serde_json::from_str(&p.inventory_view()).unwrap();
+    assert_eq!(inventory["experienceOnly"], false);
+    assert_eq!(inventory["growth"], 4);
     let take = json!({"click":{"slot":["output",0],"right":true}});
     let full = panel(&mut p);
     let before = (p.items(), p.region("simulation"));

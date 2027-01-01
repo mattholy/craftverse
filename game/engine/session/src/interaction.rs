@@ -349,9 +349,10 @@ impl Play {
             }
             if rule.qualified()
                 && natural
+                && self.rules.reward_threshold().is_some()
                 && let Some(mut state) = growth.clone().or_else(|| self.items.workshop.life.clone())
             {
-                if !state.gain(&self.rules, &mut bag) {
+                if !state.gain_amount(&self.rules, &mut bag, 1) {
                     return "full";
                 }
                 growth = Some(state);
@@ -527,7 +528,21 @@ fn nether_ores_require_a_pick_and_stay_mined_after_reopening() {
 
 #[test]
 fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
-    let mut p = Play::new(42, false);
+    shelter(Play::reward_fixture, "craftverse:item:glowstone", true);
+}
+
+#[test]
+fn natural_harvests_give_no_implicit_xp_or_bonus_blocks() {
+    shelter(
+        || Play::new(42, false),
+        "craftverse:item:grass_block",
+        false,
+    );
+}
+
+#[cfg(test)]
+fn shelter(start: fn() -> Play, roof: &str, rewarded: bool) {
+    let mut p = start();
     assert!(p.bind_world("local:save:burrow"));
     let Block([x, y, z]) = p.actor.body.origin().0;
     let tick = |p: &mut Play, jump| {
@@ -576,16 +591,21 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
         }
         assert_eq!(p.actor.body.origin().0, Block([x, y - i, z]));
     }
+    let state = p.items.workshop.life.as_ref().unwrap();
+    assert_eq!(state.xp, if rewarded { 4 } else { 0 });
+    assert_eq!(state.claimed, rewarded);
+    assert_eq!(
+        table_pack_tests::count(&p, "craftverse:item:glowstone"),
+        u16::from(rewarded)
+    );
     let eat = format!(r#"{{"eat":{}}}"#, find(&p, "craftverse:item:bulb"));
     assert!(!p.inventory_action(&eat));
     let before = p.items();
-    let invalid = p
-        .request_edit(0., 0., true, &find(&p, "craftverse:item:glowstone"))
-        .unwrap();
+    let invalid = p.request_edit(0., 0., true, &find(&p, roof)).unwrap();
     assert_eq!(p.commit_edit(&invalid), "rejected");
     assert_eq!(p.items(), before);
     tick(&mut p, false);
-    place(&mut p, 1.0, "craftverse:item:glowstone");
+    place(&mut p, 1.0, roof);
     assert_eq!(
         p.world
             .get(Block([x, y - 1, z]))
@@ -595,7 +615,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
             .unwrap()
             .brightness
             .level(),
-        15
+        if rewarded { 15 } else { 0 }
     );
     for h in [y - 3, y - 2] {
         for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -609,7 +629,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     dig(&mut p, -0.98);
     assert!(p.block_name(wall.0).is_none());
     assert!(p.sim.drops.is_empty());
-    let mut q = Play::new(42, false);
+    let mut q = start();
     for key in p.take_regions() {
         assert!(q.restore_region(&key, &p.region(&key).unwrap()))
     }
@@ -618,16 +638,13 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     assert!(q.bind_world("local:save:burrow"));
     assert_eq!(p.items(), q.items());
     dig(&mut q, 1.4);
-    assert_eq!(q.items.workshop.life.as_ref().unwrap().xp, 5);
     assert_eq!(
-        q.items.backpack[find(&q, "craftverse:item:glowstone")
-            .parse::<usize>()
-            .unwrap()]
-        .as_ref()
-        .unwrap()
-        .count
-        .get(),
-        1
+        q.items.workshop.life.as_ref().unwrap().xp,
+        if rewarded { 5 } else { 0 }
+    );
+    assert_eq!(
+        table_pack_tests::count(&q, "craftverse:item:glowstone"),
+        u16::from(rewarded)
     );
     for id in [
         "craftverse:item:dirt",

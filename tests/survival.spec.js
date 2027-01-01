@@ -7,10 +7,10 @@ test.use({
     args: process.env.CV_EDGE ? [] : ['--enable-unsafe-webgpu', '--use-angle=swiftshader'],
   },
 })
-const look = (page, movementY) =>
+const look = (page, movementY, movementX = 0) =>
   page.evaluate(
-    (movementY) => globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', { movementY })),
-    movementY,
+    (delta) => globalThis.dispatchEvent(new globalThis.MouseEvent('mousemove', delta)),
+    { movementY, movementX },
   )
 
 test('survival gathering, tool wear, food and shelter persist without instructional panels', async ({
@@ -64,20 +64,32 @@ test('survival gathering, tool wear, food and shelter persist without instructio
     await mine(n)
     await expect.poll(height, { timeout: 15000 }).toBeCloseTo(start - n + 1, 2)
   }
-  await expect(page.locator('.vitals')).toContainText('已领取成长奖励')
+  // The experience counter changes language with the rest of the HUD.
+  for (const [language, label] of [
+    ['en-GB', 'XP 0'],
+    ['fr-FR', '经验 0'],
+  ]) {
+    await page.evaluate((tag) => {
+      Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, language)
+    await expect(page.locator('.vitals')).toContainText(label)
+  }
   await page.keyboard.press('e')
   await expect(bag.first()).toHaveAccessibleName(/云根铲.*21/)
   await page.locator('.backpack .cell').filter({ hasText: '云根球' }).click()
   await page.locator('.eat').click()
   await expect(page.locator('.notice')).toContainText('物品已保留')
   await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
-  const lamp = bag.filter({ hasText: '荧石' })
-  await expect(lamp).toHaveAccessibleName(/荧石 × 1/)
-  const slot = JSON.parse(await lamp.getAttribute('data-slot'))[1]
+  // No threshold gift. Roof the shaft with the surface block collected on the way down.
+  await expect(bag.filter({ hasText: '荧石' })).toHaveCount(0)
+  const roofBlock = bag.filter({ hasText: '草方块' })
+  await expect(roofBlock).toHaveAccessibleName(/草方块 × 1/)
+  const slot = JSON.parse(await roofBlock.getAttribute('data-slot'))[1]
   await page.keyboard.press('Escape')
   await canvas.click()
   await page.keyboard.press(String(slot + 1))
-  await expect(bar.locator('strong')).toHaveText('荧石')
+  await expect(bar.locator('strong')).toHaveText('草方块')
   await look(page, -1024)
   await expect(canvas).toHaveAttribute('data-target', /,-1,0,0$/)
   await page.mouse.click(720, 470, { button: 'right' })
@@ -94,17 +106,20 @@ test('survival gathering, tool wear, food and shelter persist without instructio
   await waitForWorld()
   await expect(canvas).toHaveAttribute('data-target', roof)
   await expect.poll(height, { timeout: 15000 }).toBeCloseTo(start - 3, 2)
-  await expect(page.locator('.vitals')).toContainText('已领取成长奖励')
+  await expect(page.locator('.vitals')).toContainText('经验 0')
   await page.keyboard.press('e')
-  await expect(lamp).toHaveCount(0)
+  await expect(roofBlock).toHaveCount(0)
+  await expect(bag.filter({ hasText: '荧石' })).toHaveCount(0)
   await expect(bag.first()).toHaveAccessibleName(/云根铲.*21/)
   await expect(page.locator('.dispel,.stamina')).toHaveCount(0)
 })
 
-async function gatherAboveTable(page, canvas, x, y, z) {
-  // Both tree routes have two more reachable logs above the placed table.
-  await look(page, -632)
-  for (const [i, face] of ['-1,0,0', '0,-1,0'].entries()) {
+async function gatherAboveTable(page, canvas, x, y, z, logs) {
+  // Look more steeply up the taller oak to stay on the same trunk.
+  const turn = logs === 4 ? 692 : 632
+  await look(page, -turn)
+  for (let i = 0; i < logs; i++) {
+    const face = i === 0 ? '-1,0,0' : '0,-1,0'
     await expect(canvas).toHaveAttribute('data-target', [x, y + i + 1, z, face].join(','))
     await page.mouse.down()
     await expect(canvas).toHaveAttribute('data-edits', String(i + 3), { timeout: 50000 })
@@ -113,7 +128,7 @@ async function gatherAboveTable(page, canvas, x, y, z) {
       timeout: 10000,
     })
   }
-  await look(page, 632)
+  await look(page, turn)
   await expect(canvas).toHaveAttribute('data-target', [x, y, z, -1, 0, 0].join(','))
   await page.mouse.click(640, 400, { button: 'right' })
 }
@@ -282,12 +297,12 @@ async function craftWoodenPickaxe(page, panel) {
   const bar = panel.locator('[data-panel-group="bar"] .slot')
   const take = panel.locator('.output button')
   const shift = { modifiers: ['Shift'] }
-  await expect(bar.first()).toHaveAttribute('title', '橡木原木 × 2')
+  await expect(bar.first()).toHaveAttribute('title', '橡木原木 × 4')
   await bar.first().click()
   await grid.first().click()
   await expect(take).toHaveAccessibleName('合成 橡木木板 × 4')
   await take.click(shift)
-  await expect(bar.first()).toHaveAttribute('title', '橡木木板 × 8')
+  await expect(bar.first()).toHaveAttribute('title', '橡木木板 × 16')
 
   await panel.locator('.recipe-toggle').click()
   const search = panel.locator('.recipe-book input[type=search]')
@@ -296,7 +311,7 @@ async function craftWoodenPickaxe(page, panel) {
   await results.getByRole('button', { name: '木棍', exact: true }).click()
   await expect(take).toHaveAccessibleName('合成 木棍 × 4')
   await take.click(shift)
-  await expect(bar.first()).toHaveAttribute('title', '橡木木板 × 6')
+  await expect(bar.first()).toHaveAttribute('title', '橡木木板 × 14')
   await expect(bar.nth(1)).toHaveAttribute('title', '木棍 × 4')
 
   await search.fill('木镐')
@@ -305,6 +320,12 @@ async function craftWoodenPickaxe(page, panel) {
   for (const i of [4, 7]) await expect(grid.nth(i)).toHaveAttribute('title', '木棍 × 1')
   await expect(take).toHaveAccessibleName('合成 木镐 × 1，耐久 59')
   await take.click(shift)
+  await expect(bar.first()).toHaveAttribute('title', '橡木木板 × 11')
+  await search.fill('箱子')
+  await results.getByRole('button', { name: '箱子', exact: true }).click()
+  await expect(take).toHaveAccessibleName('合成 箱子 × 1')
+  await take.click(shift)
+  await expect(bar.nth(3)).toHaveAttribute('title', '箱子 × 1')
   await expect(bar.first()).toHaveAttribute('title', '橡木木板 × 3')
   await expect(bar.nth(1)).toHaveAttribute('title', '木棍 × 2')
   await expect(bar.nth(2)).toHaveAttribute('title', '木镐 × 1，耐久 59')
@@ -323,60 +344,80 @@ async function mineFirstStone(page, canvas, held) {
   await canvas.click()
   await page.keyboard.press('9')
   await expect(held).toHaveText('空手')
-  await digBlock(page, canvas, 5)
-  await expect(page.locator('.hands span b')).toHaveCount(4, { timeout: 10000 })
+  await digBlock(page, canvas, 7)
+  await expect(page.locator('.hands span b')).toHaveCount(5, { timeout: 10000 })
   await look(page, 600)
   await expect(canvas).toHaveAttribute('data-target', '-1765,32,-1016,0,1,0')
-  for (let n = 6; n <= 9; n++) await digBlock(page, canvas, n)
+  for (let n = 8; n <= 11; n++) await digBlock(page, canvas, n)
   await expect(canvas).toHaveAttribute('data-target', '-1765,28,-1016,0,1,0')
 
   await page.keyboard.press('3')
   await expect(held).toHaveText('木镐')
   const wear = page.locator('.hands span[aria-current=true] b')
   await expect(wear).toHaveText('59')
-  const stacks = page.locator('.hands span b')
-  const before = await stacks.count()
-  await digBlock(page, canvas, 10)
+  await digBlock(page, canvas, 12)
   await expect(wear).toHaveText('58')
-  await expect(stacks).toHaveCount(before + 1, { timeout: 10000 })
   await expect(canvas).toHaveAttribute('data-target', '-1765,27,-1016,0,1,0')
 }
 
 async function smeltStone(page, canvas, reopen, pad) {
-  // Mine seven more blocks below and one at eye level. The ninth cobblestone
-  // leaves a recess for the workbench and then the furnace.
+  // Six stones down the shaft including the one before reload. Cut a
+  // two-block opening on the east for a clear lid and one on the west for the kiln.
   await page.keyboard.press('Escape')
   await canvas.click()
-  for (let n = 1; n <= 7; n++) await digBlock(page, canvas, n)
-  const stone = page.locator('.hands span').nth(8).locator('b')
-  await expect(stone).toHaveText('8', { timeout: 10000 })
+  for (let n = 1; n <= 5; n++) await digBlock(page, canvas, n)
+  const chestFace = '-1764,24,-1016,-1,0,0'
+  const face = '-1766,24,-1016,1,0,0'
   await look(page, -624)
-  const face = '-1764,22,-1016,-1,0,0'
-  await expect(canvas).toHaveAttribute('data-target', face)
-  await digBlock(page, canvas, 8)
-  await expect(stone).toHaveText('9', { timeout: 10000 })
-  const placeAndOpen = async (name, edits) => {
-    await page.keyboard.press('4')
+  await expect(canvas).toHaveAttribute('data-target', chestFace)
+  await digBlock(page, canvas, 6)
+  await look(page, -500)
+  await expect(canvas).toHaveAttribute('data-target', '-1764,25,-1016,-1,0,0')
+  await digBlock(page, canvas, 7)
+  await look(page, 500)
+  await expect(canvas).toHaveAttribute('data-target', '-1763,24,-1016,-1,0,0')
+  const use = () => page.mouse.click(640, 400, { button: 'right' })
+  const placeAndOpen = async (name, key, edits, target) => {
+    await page.keyboard.press(key)
     await expect(page.locator('.hands strong')).toHaveText(name)
-    await page.mouse.click(640, 400, { button: 'right' })
+    await use()
     await expect(canvas).toHaveAttribute('data-edits', String(edits))
-    await expect(canvas).toHaveAttribute('data-target', face)
-    await page.mouse.click(640, 400, { button: 'right' })
+    await expect(canvas).toHaveAttribute('data-target', target)
+    await use()
   }
-  await placeAndOpen('工作台', 9)
+  const shift = { modifiers: ['Shift'] }
+  const chest = page.locator('[data-block-panel="storage"]')
+  const contents = chest.locator('.workspace')
+  const supplies = chest.locator('.bag, .bar')
+  await placeAndOpen('箱子', '4', 8, chestFace)
+  await expect(supplies.getByTitle('圆石 × 8')).toHaveCount(1, { timeout: 10000 })
+  await supplies.getByTitle('橡木木板 × 3').click({ button: 'right' })
+  await contents.locator('button').first().click()
+  await supplies.getByTitle('木棍 × 2').click(shift)
+  await expect(contents.getByTitle('橡木木板 × 2')).toHaveCount(1)
+  await expect(contents.getByTitle('木棍 × 2')).toHaveCount(1)
+  await expect(supplies.getByTitle('橡木木板 × 1')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await look(page, 0, 1257)
+  await expect(canvas).toHaveAttribute('data-target', face)
+  await page.keyboard.press('3')
+  await digBlock(page, canvas, 9)
+  await expect(page.locator('.hands span[aria-current=true] b')).toHaveText('50')
+  await placeAndOpen('工作台', '5', 10, face)
   const table = page.locator('[data-block-panel="crafting"]')
+  await expect(table.getByTitle('圆石 × 9')).toHaveCount(1, { timeout: 10000 })
   await table.locator('.recipe-toggle').click()
   await table.locator('.recipe-book input[type=search]').fill('熔炉')
   await table.getByRole('button', { name: '熔炉', exact: true }).click()
   await expect(table.locator('.workspace').getByTitle('圆石 × 1')).toHaveCount(8)
   await expect(table.locator('.workspace .slot').nth(4)).toHaveAttribute('title', '空格')
-  const shift = { modifiers: ['Shift'] }
   await table.locator('.output button').click(shift)
   await expect(table.locator('.bar').getByTitle('熔炉 × 1')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await canvas.click()
-  await digBlock(page, canvas, 10)
-  await placeAndOpen('熔炉', 11)
+  await digBlock(page, canvas, 11)
+  await placeAndOpen('熔炉', '2', 12, face)
   const panel = page.locator('[data-block-panel="processing"]')
   const input = panel.locator('.workspace button').first()
   const fuel = panel.locator('.workspace button').last()
@@ -396,17 +437,18 @@ async function smeltStone(page, canvas, reopen, pad) {
   await expect(panel.locator('.table-cursor')).toHaveAttribute('title', '圆石 × 1')
   await input.click()
   await expect(input).toHaveAttribute('title', '圆石 × 1')
-  await bag.getByTitle('橡木木板 × 3').click(shift)
-  await expect(fuel).toHaveAttribute('title', '橡木木板 × 2')
+  await bag.getByTitle('橡木木板 × 1').click(shift)
+  await expect(fuel).toHaveAttribute('title', '空格')
   await expect(meter).toHaveAttribute('aria-valuenow', /^[1-9]\d*$/)
-  await expect(progress).toHaveAttribute('aria-valuenow', /^[1-9]\d?$/)
+  await expect(progress).toHaveAttribute('aria-valuenow', /^[4-6]\d$/, { timeout: 60000 })
   await expect(output).toHaveAttribute('title', '空格')
   await page.keyboard.press('Escape')
   await reopen()
   await expect(canvas).toHaveAttribute('data-target', face)
   await canvas.click()
   await page.mouse.click(640, 400, { button: 'right' })
-  await expect(fuel).toHaveAttribute('title', '橡木木板 × 2')
+  await expect(fuel).toHaveAttribute('title', '空格')
+  await expect(meter).toHaveAttribute('aria-valuenow', /^[1-9]\d*$/)
   await page.setViewportSize({ width: 560, height: 340 })
   await expect(panel).toBeInViewport({ ratio: 1 })
   await expect(output).toHaveAttribute('title', '石头 × 1', { timeout: 90000 })
@@ -419,6 +461,33 @@ async function smeltStone(page, canvas, reopen, pad) {
   await expect(output).toHaveAttribute('title', '空格')
   await expect(bag.getByTitle('石头 × 1')).toHaveCount(1)
   await expect(bag.getByTitle('圆石 × 1')).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await canvas.click()
+  await look(page, 0, -1257)
+  await expect(canvas).toHaveAttribute('data-target', chestFace)
+  await use()
+  await supplies.getByTitle('石头 × 1').click(shift)
+  await expect(contents.getByTitle('石头 × 1')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await reopen()
+  await expect(canvas).toHaveAttribute('data-target', chestFace)
+  await canvas.click()
+  await use()
+  await expect(contents.getByTitle('空格')).toHaveCount(24)
+  for (const stack of ['橡木木板 × 2', '木棍 × 2', '石头 × 1'])
+    await expect(contents.getByTitle(stack)).toHaveCount(1)
+  await expect(supplies.getByTitle(/^(圆石|石头|橡木木板|木棍) ×/)).toHaveCount(0)
+  await contents.getByTitle('石头 × 1').click(shift)
+  await expect(supplies.getByTitle('石头 × 1')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await look(page, 0, 1257)
+  await expect(canvas).toHaveAttribute('data-target', face)
+  await use()
+  await expect(meter).toHaveAttribute('aria-valuenow', '0', { timeout: 60000 })
+  for (const slot of [input, fuel, output]) await expect(slot).toHaveAttribute('title', '空格')
 }
 
 test.describe('survival wood', () => {
@@ -428,10 +497,12 @@ test.describe('survival wood', () => {
     ['785', -2023, 117, -1016, '云杉'],
     ['8522', -1764, 34, -1016, '橡木'],
   ]) {
-    test(`from spawn to a placed workbench, seed ${seed}`, async ({ page }) => {
-      const makeChest = seed === '785'
+    test(`from spawn to ${seed === '785' ? 'a recovered chest' : 'smelted stone in storage'}, seed ${seed}`, async ({
+      page,
+    }) => {
+      const spruce = seed === '785'
       const pad = await simulatePanelPad(page)
-      test.setTimeout(makeChest ? 400000 : 600000)
+      test.setTimeout(spruce ? 400000 : 600000)
       await simulateLock(page)
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.goto('./')
@@ -501,9 +572,9 @@ test.describe('survival wood', () => {
       await page.keyboard.press('e')
       await expect(panel).toHaveCount(0)
 
-      if (makeChest) {
+      if (spruce) {
         await canvas.click()
-        await gatherAboveTable(page, canvas, x, y, z)
+        await gatherAboveTable(page, canvas, x, y, z, 2)
         await craftChest(page, panel, pad)
         await page.keyboard.press('e')
         await expect(bag.first()).toHaveAccessibleName(/箱子 × 1/)
@@ -523,9 +594,9 @@ test.describe('survival wood', () => {
       await page.mouse.up()
       await page.keyboard.press('e')
       await expect(bag.first()).toHaveAccessibleName(/工作台 × 1/)
-      if (makeChest) await expect(bag.nth(1)).toHaveAccessibleName(/箱子 × 1/)
+      if (spruce) await expect(bag.nth(1)).toHaveAccessibleName(/箱子 × 1/)
       await expect(bag.filter({ hasText: /原木|木板/ })).toHaveCount(0)
-      if (makeChest) return useChest(page, canvas, target, reopen, pad)
+      if (spruce) return useChest(page, canvas, target, reopen, pad)
 
       // Place the recovered table back on the stump. The first edit after reload was its removal.
       await page.keyboard.press('Escape')
@@ -533,14 +604,17 @@ test.describe('survival wood', () => {
       await page.mouse.click(640, 400, { button: 'right' })
       await expect(canvas).toHaveAttribute('data-edits', '2')
       await expect(canvas).toHaveAttribute('data-target', target)
-      await gatherAboveTable(page, canvas, x, y, z)
+      await gatherAboveTable(page, canvas, x, y, z, 4)
       await craftWoodenPickaxe(page, panel)
       await mineFirstStone(page, canvas, held)
       const checkLoot = async () => {
         await page.keyboard.press('e')
         await expect(bag.nth(2)).toHaveAccessibleName(/木镐 × 1，耐久 58/)
-        await expect(bag.filter({ hasText: '圆石' })).toHaveAccessibleName(/圆石 × 1/)
+        await expect(bag.filter({ hasText: '圆石' })).toHaveAccessibleName(/圆石 × 1/, {
+          timeout: 10000,
+        })
         await expect(bag.filter({ hasText: '石头' })).toHaveCount(0)
+        await expect(bag.filter({ hasText: '荧石' })).toHaveCount(0)
       }
       await checkLoot()
       await page.keyboard.press('Escape')

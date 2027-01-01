@@ -733,6 +733,7 @@
     "death": "You fell",
     "revive": "Respawn",
     "unsafe": "No safe spot near spawn. You can save and exit.",
+    "experience": "XP {xp}",
     "xp": "XP {xp} / {target}",
     "claimed": "XP {xp} · milestone reward collected"
   },

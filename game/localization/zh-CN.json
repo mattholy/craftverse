@@ -733,6 +733,7 @@
     "death": "你已倒下",
     "revive": "重生",
     "unsafe": "出生点附近没有安全落脚处。可以保存退出。",
+    "experience": "经验 {xp}",
     "xp": "经验 {xp} / {target}",
     "claimed": "经验 {xp} · 已领取成长奖励"
   },

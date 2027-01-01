@@ -20,6 +20,7 @@ export interface View {
   canEat: boolean
   canEquip: boolean
   growth: number | null
+  experienceOnly: boolean
   vitals: Partial<Record<'health' | 'stamina' | 'hunger' | 'air', [number, number]>> | null
   wearable: boolean[]
   edible: boolean[]
