@@ -370,52 +370,75 @@ struct Baseline {
     revision: u32,
     tiles: BTreeMap<[i64; 3], u32>,
 }
+const WIDTH: usize = 19;
+const HEIGHT: usize = 13;
+#[derive(Clone, Copy, PartialEq)]
+enum Cell {
+    Unseen,
+    Closed,
+    Air,
+}
+struct Exposure {
+    tiles: BTreeMap<[i64; 3], u32>,
+    cells: [Cell; WIDTH * HEIGHT * WIDTH],
+    origin: [i64; 3],
+}
+impl Exposure {
+    fn index(&self, [a, b, c]: [i64; 3]) -> Option<usize> {
+        let [x, y, z] = self.origin;
+        let (dx, dy, dz) = (
+            (a - x + 9) as usize,
+            (b - y + 7) as usize,
+            (c - z + 9) as usize,
+        );
+        (dx < WIDTH && dy < HEIGHT && dz < WIDTH).then(|| (dx * HEIGHT + dy) * WIDTH + dz)
+    }
+    fn air(&self, at: [i64; 3]) -> bool {
+        self.index(at).is_some_and(|i| self.cells[i] == Cell::Air)
+    }
+}
 impl Play {
-    // Flood from the eye through connected air. Unloaded and enclosed voxels never leave the host.
-    fn exposed(&self, aim: Option<Block>) -> BTreeMap<[i64; 3], u32> {
-        const W: usize = 19;
-        const H: usize = 13;
+    // A solid can face both connected and enclosed air. Keep the actual flood
+    // result for entities instead of approximating visibility by adjacent solids.
+    fn exposed(&self, aim: Option<Block>) -> Exposure {
         let eye = self.eye();
-        let [x, y, z] = [
-            eye[0].floor() as i64,
-            eye[1].floor() as i64,
-            eye[2].floor() as i64,
-        ];
-        let mut seen = [false; W * W * H];
-        let mut queue = vec![[x, y, z]];
-        let mut tiles = BTreeMap::new();
+        let mut view = Exposure {
+            tiles: BTreeMap::new(),
+            cells: [Cell::Unseen; WIDTH * HEIGHT * WIDTH],
+            origin: std::array::from_fn(|i| eye[i].floor() as i64),
+        };
+        let mut queue = vec![view.origin];
         while let Some([a, b, c]) = queue.pop() {
-            let (dx, dy, dz) = (
-                (a - x + 9) as usize,
-                (b - y + 7) as usize,
-                (c - z + 9) as usize,
-            );
-            if dx >= W
-                || dy >= H
-                || dz >= W
-                || std::mem::replace(&mut seen[(dx * H + dy) * W + dz], true)
-            {
+            let Some(i) = view.index([a, b, c]) else {
+                continue;
+            };
+            if view.cells[i] != Cell::Unseen {
                 continue;
             }
+            view.cells[i] = Cell::Closed;
             let pos = [a, b, c];
             match self.world.get(Block(pos)) {
                 Ok(Some(v)) => {
                     let material = &self.materials.entries[v.id.index() as usize];
                     let hidden = self.mask.contains(&material.state.id) && aim != Some(Block(pos));
-                    tiles.insert(pos, if hidden { 0x777777 } else { material.rgb });
+                    view.tiles
+                        .insert(pos, if hidden { 0x777777 } else { material.rgb });
                 }
-                Ok(None) => queue.extend([
-                    [a - 1, b, c],
-                    [a + 1, b, c],
-                    [a, b - 1, c],
-                    [a, b + 1, c],
-                    [a, b, c - 1],
-                    [a, b, c + 1],
-                ]),
+                Ok(None) => {
+                    view.cells[i] = Cell::Air;
+                    queue.extend([
+                        [a - 1, b, c],
+                        [a + 1, b, c],
+                        [a, b - 1, c],
+                        [a, b + 1, c],
+                        [a, b, c - 1],
+                        [a, b, c + 1],
+                    ])
+                }
                 Err(_) => {}
             }
         }
-        tiles
+        view
     }
 }
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
@@ -426,7 +449,9 @@ impl Play {
         }
         self.member(key, |p, m| {
             let old = &mut m.baseline;
-            let tiles = p.exposed(p.pick(m.yaw, m.pitch).map(|hit| hit.block));
+            let aim = p.pick(m.yaw, m.pitch).map(|hit| hit.block);
+            let mut view = p.exposed(aim);
+            let tiles = std::mem::take(&mut view.tiles);
             let scope = p.instance();
             let full = old.scope != scope || old.revision.is_multiple_of(8);
             let mut edits = Vec::new();
@@ -447,22 +472,22 @@ impl Play {
             old.scope = scope;
             old.revision += 1;
             let block = p.materials.build.first().map(|(id, _)| id);
-            let visible = |pos: [i64; 3]| {
-                old.tiles.contains_key(&pos)
-                    || flow::around(pos).iter().any(|a| old.tiles.contains_key(a))
-            };
             let cycle = p.sim.cycles.get(&p.instance);
             let mobs: Vec<_> = cycle
                 .into_iter()
                 .flat_map(|c| &c.mobs)
-                .filter(|m| visible(m.at))
+                .filter(|m| view.air(m.at))
                 .take(64)
-                .map(|m| json!([m.at, p.kind(&m.kind).color, m.hp]))
+                .map(|m| {
+                    let kind = p.kind(&m.kind);
+                    let tint = kind.phase(m).map_or(kind.color, |v| v.tint);
+                    json!([m.at, tint, m.hp])
+                })
                 .collect();
             let devices: Vec<_> = cycle
                 .into_iter()
                 .flat_map(|c| &c.ports)
-                .filter(|v| old.tiles.contains_key(&v.at))
+                .filter(|v| old.tiles.contains_key(&v.at) && (!p.mask.contains(&v.id) || aim == Some(Block(v.at))))
                 .take(64)
                 .map(|v| json!([v.at, v.level, v.process.as_ref().map(|m| m.elapsed)]))
                 .collect();
@@ -739,19 +764,63 @@ fn authorized_surface() {
     let mut p = Play::new(42, true);
     while p.stream() {}
     let hit = p.pick(0., -0.48).unwrap().block;
-    let before = p.exposed(None);
+    let before = p.exposed(None).tiles;
     let voxel = p.world.get(hit).unwrap().unwrap();
     let material = p.materials.entries[voxel.id.index() as usize]
         .state
         .id
         .clone();
     assert!(p.mask_materials(material.as_str()));
-    assert_eq!(p.exposed(None)[&hit.0], 0x777777);
-    assert_eq!(p.exposed(Some(hit))[&hit.0], before[&hit.0]);
+    assert_eq!(p.exposed(None).tiles[&hit.0], 0x777777);
+    assert_eq!(p.exposed(Some(hit)).tiles[&hit.0], before[&hit.0]);
     assert!(!p.mask_materials("bad:block:absent"));
     assert!(!p.skyline().is_empty());
     let buried = [hit.0[0], hit.0[1] - 10, hit.0[2]];
     assert!(!before.contains_key(&buried));
+
+    let [x, y, z] = p.actor.body.origin().0.0;
+    let at = [x + 3, y + 3, z];
+    let shell = p.materials.initial[&p.game.layers.top];
+    flow::tests::put(&mut p, at, None);
+    for neighbor in flow::around(at) {
+        flow::tests::put(&mut p, neighbor, Some(shell));
+    }
+    let view = p.exposed(None);
+    let side = [at[0] - 1, at[1], at[2]];
+    assert!(view.tiles.contains_key(&side));
+    assert!(!view.air(at));
+    flow::tests::put(&mut p, side, None);
+    assert!(p.exposed(None).air(at));
+}
+
+#[test]
+fn masked_device_only_visible_while_targeted() {
+    let mut p = flow::tests::other();
+    while p.stream() {}
+    let at = p.pick(0., -0.48).unwrap().block;
+    let machine = p.game.circuit.as_ref().unwrap().machine.clone();
+    let index = p.materials.initial[&machine];
+    flow::tests::put(&mut p, at.0, Some(index));
+    p.track_port(at, Some(p.voxel(index)));
+    let private = p.region("simulation").unwrap();
+    let key = "player/guest";
+    assert!(p.admit("probe", key, "1", "", false));
+    assert!(p.mask_materials(machine.as_str()));
+    let patch =
+        |p: &mut Play| serde_json::from_str::<Value>(&p.patch_for(key, "1").unwrap()).unwrap();
+    assert_eq!(patch(&mut p)["devices"], json!([[at.0, 0, 0]]));
+    let turn = json!({"seq":1,"tick":0,"yaw":2,"pitch":-0.48,"forward":0,"right":0,"jump":false});
+    assert!(p.drive(key, "1", &turn.to_string()));
+    let hidden = patch(&mut p);
+    assert_eq!(hidden["devices"], json!([]));
+    let [x, y, z] = at.0;
+    assert!(
+        hidden["edits"]
+            .as_array()
+            .unwrap()
+            .contains(&json!([x, y, z, 0x777777]))
+    );
+    assert_eq!(p.region("simulation").unwrap(), private);
 }
 
 // Keep simulation windows separate. The existing travel journal remains the sole durable copy.

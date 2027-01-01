@@ -14,5 +14,6 @@ execFileSync('cargo', ['build', '--locked', '--release', '-p', 'craftverse-serve
 })
 execFileSync(process.execPath, [process.env.npm_execpath, 'wasm'], { stdio: 'inherit' })
 await import('./party-orders.mjs')
+await import('./party-effects.mjs')
 await import('./multiplayer.mjs')
 await import('./multiplayer-takeover.mjs')
