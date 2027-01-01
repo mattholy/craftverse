@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::mem::swap;
 
 pub(super) struct Member {
+    destinations: BTreeMap<StableId, travel::Destination>,
     actor: Actor,
     mode: modes::Mode,
     permissions: Permissions,
@@ -46,7 +47,11 @@ impl Member {
         );
         let target = p.journey.active.as_ref().unwrap_or(&p.start_id);
         if *target != p.instance {
-            let d = p.destination(target).expect("validated destination");
+            let d = self
+                .destinations
+                .entry(target.clone())
+                .or_insert_with(|| p.destination(target).expect("validated destination"))
+                .clone();
             p.switch_view(d);
         }
     }
@@ -111,6 +116,7 @@ impl Play {
         self.party.insert(
             key.into(),
             Member {
+                destinations: Default::default(),
                 actor: Actor {
                     body,
                     eye_height: self.actor.eye_height,

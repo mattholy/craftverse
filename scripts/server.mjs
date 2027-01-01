@@ -11,7 +11,7 @@ try {
 }
 const run = spawnSync(
   'cargo',
-  ['run', '--locked', '-q', '-p', 'craftverse-server', '--', '--serve', ...args],
+  ['run', '--locked', '--release', '-q', '-p', 'craftverse-server', '--', '--serve', ...args],
   {
     stdio: ['pipe', 'inherit', 'inherit'],
     input: JSON.stringify(selection ?? null),

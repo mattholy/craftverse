@@ -20,6 +20,18 @@ export function weakNetwork() {
       return item
     }
   }
+  globalThis.lanes = {}
+  const send = globalThis.RTCDataChannel.prototype.send
+  globalThis.RTCDataChannel.prototype.send = function (data) {
+    if (globalThis.stalled) return
+    const stats = (globalThis.lanes[this.label] ??= {
+      ordered: this.ordered,
+      retries: this.maxRetransmits,
+      count: 0,
+    })
+    stats.count++
+    return send.call(this, data)
+  }
   const peer = globalThis.RTCPeerConnection.prototype
   const create = peer.createDataChannel
   peer.createDataChannel = function (...args) {

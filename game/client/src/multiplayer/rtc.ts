@@ -320,6 +320,8 @@ export function serve(
     if (!peers.has(key) && peers.size >= 7) return reject('roomFull')
     const saved = await host.guest(key)
     pipe.life.signal.throwIfAborted()
+    // Loading a persisted player yields to other admissions.
+    if (!peers.has(key) && peers.size >= 7) return reject('roomFull')
     if (
       (peers.has(key) && takeover !== true) ||
       !host.play.admit(host.world, 'player/' + key, id, saved, build)

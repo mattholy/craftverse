@@ -9,6 +9,8 @@ Object.assign(process.env, {
   CV_VERSION: version,
   CV_DIRTY: String(dirty),
 })
-execFileSync('cargo', ['build', '--locked', '-p', 'craftverse-server'], { stdio: 'inherit' })
+execFileSync('cargo', ['build', '--locked', '--release', '-p', 'craftverse-server'], {
+  stdio: 'inherit',
+})
 execFileSync(process.execPath, [process.env.npm_execpath, 'wasm'], { stdio: 'inherit' })
 await import('./multiplayer.mjs')

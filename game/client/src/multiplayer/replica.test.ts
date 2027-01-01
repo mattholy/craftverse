@@ -70,3 +70,35 @@ test('input round trip, late duplicates, gaps and recovery', () => {
   for (let i = 5; i <= 80; i++) pose(i, i * 50, 2)
   expect(game.metrics.value).toMatchObject({ loss: 0, tps: 20 })
 })
+
+test('early receipt never lets a second edit reuse the previous serial', () => {
+  const game = new Replica()
+  const sent: number[] = []
+  game.send = (packet) => sent.push(JSON.parse(packet).n)
+  const motion = (tick: number, last: number) =>
+    game.motion(
+      JSON.stringify({
+        scope: 'a',
+        tick,
+        last,
+        eye: [0, 0, 0],
+        yaw: 0,
+        pitch: 0,
+        target: [],
+        peers: [],
+      }),
+    )
+  motion(1, 4)
+  game.edit(false)
+  game.result('ok')
+  motion(2, 4)
+  game.edit(true)
+  expect(sent).toEqual([5])
+  motion(4, 5)
+  game.edit(true)
+  expect(sent).toEqual([5, 6])
+  motion(5, 6)
+  expect(game.pending.value).toBe(true)
+  game.result('ok')
+  expect(game.pending.value).toBe(false)
+})

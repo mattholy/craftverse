@@ -54,6 +54,7 @@ impl Journey {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Destination {
     id: StableId,
     generator: Generator,

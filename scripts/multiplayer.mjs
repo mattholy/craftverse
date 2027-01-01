@@ -1,5 +1,5 @@
 import { weakNetwork } from './weak-network.mjs'
-import { chromium, expect } from '@playwright/test'
+import { chromium, expect as assertions } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -8,8 +8,15 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { library } from '../game/client/library.ts'
-import { ensureCharacter, start as single, simulateLock } from '../tests/play-helpers.js'
+import {
+  ensureCharacter,
+  openWorldList,
+  selectWorld,
+  start as single,
+  simulateLock,
+} from '../tests/play-helpers.js'
 
+const expect = assertions.configure({ timeout: 15000 })
 const { preview, build } = createRequire(import.meta.resolve('../game/client/package.json'))('vite')
 const tmp = mkdtempSync(join(tmpdir(), 'cv-local-'))
 const sockets = new Set()
@@ -62,7 +69,7 @@ try {
   const games = library(process.cwd(), 'tests/fixtures/games.json')
   async function start(profile) {
     host?.kill()
-    host = spawn('target/debug/craftverse-server', ['--serve'], {
+    host = spawn('target/release/craftverse-server', ['--serve'], {
       env: {
         ...process.env,
         CV_ORIGIN: origin,
@@ -156,6 +163,11 @@ try {
   async function joinServer(form, password = 'world fixture only') {
     await form.locator('input[type=password]').fill(password)
     await form.getByRole('button', { name: /加入开发服|Join server/ }).click()
+    await expect(
+      form.locator('li').first().or(form.locator('input[type=password]:enabled')),
+    ).toBeVisible()
+    if (await form.locator('input[type=password]:enabled').count())
+      console.log('Admission response', await form.getByRole('status').innerText())
   }
   const [{ page, check, form }, other] = clients
   async function walk(form) {
@@ -315,7 +327,7 @@ try {
       console.error(await page.locator('.session').innerText())
       throw e
     })
-  const invitation = await code.innerText()
+  let invitation = await code.innerText()
   await other.page.getByRole('button', { name: 'Friend room' }).click()
   const guest = other.page.locator('.invitation')
   async function joinRoom() {
@@ -360,25 +372,108 @@ try {
   await expect(roomPose).toHaveAttribute('data-last', '2')
   await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:beyond')
   const route = await guest.locator('output').innerText()
-  console.log('WebRTC', route)
+  const lanes = await page.evaluate(() => globalThis.lanes)
+  for (const name of ['control', 'chunks', 'motion']) {
+    expect(lanes[name].count).toBeGreaterThan(0)
+    expect(lanes[name].ordered).toBe(name !== 'motion')
+    expect(lanes[name].retries).toBe(name === 'motion' ? 0 : null)
+  }
+  console.log('WebRTC', route, lanes)
   expect(route).toMatch(process.env.CV_RELAY === '1' ? /relay/ : /host/)
   await page.locator('.share').click()
   await expect(guest.locator('li')).toHaveCount(0)
   await joinRoom()
   await expect(guest.getByRole('status')).toContainText('expired', { timeout: 15000 })
   expect(await storage(other.page)).toEqual(other.storage)
+  await page.getByRole('button', { name: '保存并返回主菜单' }).click()
+  await page.getByRole('button', { name: '单人游戏' }).click()
+  await page.getByRole('listitem').getByRole('button').click()
+  await page.getByText('进入', { exact: true }).click()
+  await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {
+    timeout: 15000,
+  })
+  await page.locator('.resume').click()
+  await page.locator('.share').click()
+  await expect(code).toBeVisible()
+  invitation = await code.innerText()
+  await joinRoom()
+  await admit.getByText('允许加入').click({ timeout: 20000 })
+  await expect(roomPose).toHaveAttribute('data-scope', 'craftverse:beyond')
+  await expect(roomPose).toHaveAttribute('data-last', '2')
+  await expect(guest.getByRole('button', { name: 'Dig' })).toHaveCount(0)
+  await page.evaluate(() => {
+    globalThis.stalled = true
+  })
+  await expect(roomPose).toHaveCount(0, { timeout: 16000 })
+  await page.evaluate(() => {
+    globalThis.stalled = false
+  })
+  await joinRoom()
+  await admit.getByText('允许加入').click({ timeout: 20000 })
+  await expect(roomPose).toHaveAttribute('data-last', '2')
+  await page.getByRole('button', { name: '保存并返回主菜单' }).click()
+  await expect(roomPose).toHaveCount(0, { timeout: 12000 })
+  // A replacement root uses the same room and recovery path, with no base-game data.
+  await page.goto(origin + '/?profile=coast')
+  await openWorldList(page)
+  await page.getByText('新建世界').click()
+  await page.getByLabel('世界名称').fill('coast')
+  await page.getByLabel('种子').fill('42')
+  await page.getByText('创建', { exact: true }).click()
+  async function coastRoom(owner) {
+    const page = owner
+    const code = owner.locator('.room-code')
+    const admit = owner.locator('.admit')
+    await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing')
+    await page.locator('.resume').click()
+    await page.locator('.share').click()
+    await expect(code).toBeVisible()
+    invitation = await code.innerText()
+    await guestProfile('coast')
+    await joinRoom()
+    await admit.getByText('允许建造').click({ timeout: 20000 })
+    await expect(roomPose).toHaveAttribute('data-scope', 'coast:inlet')
+    await expect(guest.locator('canvas')).toHaveAttribute('data-tiles', /^[1-9]/)
+  }
+  await coastRoom(page)
+  await dig(guest)
+  await expect(roomPose).toHaveAttribute('data-last', '1')
+  await page.locator('.share').click()
+  await expect(roomPose).toHaveCount(0)
+  await page.locator('.share').click()
+  await expect(code).toBeVisible()
+  invitation = await code.innerText()
+  await joinRoom()
+  await admit.getByText('允许加入').click({ timeout: 20000 })
+  await expect(roomPose).toHaveAttribute('data-last', '1')
+  const cdp = await page.context().newCDPSession(page)
+  const crashed = page.waitForEvent('crash')
+  void cdp.send('Page.crash').catch(() => {})
+  await crashed
+  await expect(roomPose).toHaveCount(0, { timeout: 16000 })
+  const recovered = await page.context().newPage()
+  await page.close()
+  await simulateLock(recovered)
+  await recovered.goto(origin + '/?profile=coast')
+  await selectWorld(recovered, 'coast')
+  await recovered.getByText('进入', { exact: true }).click()
+  await coastRoom(recovered)
+  await expect(roomPose).toHaveAttribute('data-last', '1')
+  await recovered.getByRole('button', { name: '保存并返回主菜单' }).click()
+  await expect(roomPose).toHaveCount(0)
+  console.log('Coast room restored its last checkpoint after a renderer crash')
   await other.page.reload()
   await expect(other.page.locator('footer')).toHaveAttribute('data-state', 'ready')
   expect(await storage(other.page)).toEqual(other.storage)
   console.log('Room guest storage unchanged on leave, host close and refresh')
-  await page.goto(origin + '/')
-  await page.evaluate(() => {
+  await recovered.goto(origin + '/')
+  await recovered.evaluate(() => {
     const frame = globalThis.document.createElement('iframe')
     frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:1000;border:0'
     frame.src = '/'
     globalThis.document.body.append(frame)
   })
-  const embedded = page.frameLocator('iframe')
+  const embedded = recovered.frameLocator('iframe')
   const solo = embedded.getByRole('button', { name: '单人游戏' })
   await expect(solo).toBeEnabled()
   await expect(embedded.getByRole('button', { name: '多人游戏' })).toBeDisabled()

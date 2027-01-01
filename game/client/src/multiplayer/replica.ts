@@ -29,15 +29,19 @@ export class Replica {
   block = ''
   creative = false
   pending = shallowRef(false)
+  private submitted = 0
   result(code: string) {
     this.receipt.value = code
-    this.pending.value = false
+    // The reliable receipt can arrive before the datagram carrying the new serial.
+    this.pending.value = code === 'ok' && (this.pose.value?.last ?? 0) < this.submitted
   }
   order(action: unknown) {
     const p = this.pose.value
     if (!p || this.pending.value || !this.send) return
     this.pending.value = true
-    this.send(JSON.stringify({ n: p.last + 1, scope: p.scope, tick: p.tick, action }))
+    this.receipt.value = ''
+    this.submitted = p.last + 1
+    this.send(JSON.stringify({ n: this.submitted, scope: p.scope, tick: p.tick, action }))
   }
   edit(place: boolean) {
     this.order({
@@ -56,7 +60,8 @@ export class Replica {
   private scope = ''
   private since = -1
   bulk(data: string) {
-    const { scope, base, revision, tick, edits } = JSON.parse(data)
+    const packet = JSON.parse(data)
+    const { scope, base, revision, tick, edits } = packet
     if (
       scope !== this.scope ||
       tick < this.since ||
@@ -74,17 +79,7 @@ export class Replica {
       else tiles.set(k, tile)
     }
     if (tiles.size > 5000) return
-    const { bag, travel, block, creative, mobs, devices, weather, kiln, far } = JSON.parse(data)
-    if (Array.isArray(far) && far.length <= 289) this.far.value = far
-    this.mobs.value = mobs ?? []
-    this.devices.value = devices ?? []
-    this.weather.value = weather
-    this.kiln.value = kiln
-    this.bag.value = bag ?? []
-    this.travel.value = travel ?? []
-    this.block = block ?? ''
-    this.creative = creative
-    const expected = JSON.parse(data).sum
+    const expected = packet.sum
     if (expected !== undefined) {
       const calculated = [...tiles.values()]
         .sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!)
@@ -95,6 +90,16 @@ export class Replica {
       }
       this.checksum.value = expected
     }
+    const { bag, travel, block, creative, mobs, devices, weather, kiln, far } = packet
+    if (Array.isArray(far) && far.length <= 289) this.far.value = far
+    this.mobs.value = mobs ?? []
+    this.devices.value = devices ?? []
+    this.weather.value = weather
+    this.kiln.value = kiln
+    this.bag.value = bag ?? []
+    this.travel.value = travel ?? []
+    this.block = block ?? ''
+    this.creative = creative
     this.revision = revision
     this.tiles.value = tiles
   }
@@ -162,6 +167,7 @@ export class Replica {
     }
     this.sample(p, now)
     this.pose.value = p
+    if (this.receipt.value && p.last >= this.submitted) this.pending.value = false
   }
   move(keys: Set<string>, now = performance.now()) {
     const p = this.pose.value

@@ -82,7 +82,7 @@ export async function connect(address: string, signal: AbortSignal, presence?: P
     const response = await readCode()
     if (!presence || response !== 'PASS') {
       await writer.write(encode.encode('DONE'))
-      await writer.close()
+      // The host may close immediately after DONE. Its verdict is already complete.
     }
     if (response === 'VERS') throw new Error('cv:serverVersion')
     if (response === 'PACK') throw new Error('cv:serverPacks')
