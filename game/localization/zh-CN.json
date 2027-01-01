@@ -11,7 +11,7 @@
     "rest": "休息到日出",
     "used": "操作成功",
     "creatures": "H 驯养 · G 繁殖 · T 交易 · V 近战 · B 投掷 · J 挑战",
-    "use": "右键或 R 使用或旋转 · U 投入 · O 取出",
+    "use": "{button}或 R 使用 · 潜行时可将手持方块贴在瞄准面上",
     "base": "默认模式",
     "adventure": "冒险",
     "spectator": "旁观",
@@ -603,6 +603,14 @@
     "back": "返回游戏",
     "temporary": "浏览器可能回收站点存储，建议定期导出。",
     "rescue": "导出上次完整存档（含玩家数据）"
+  },
+  "blockPanel": {
+    "crafting": "合成",
+    "storage": "储物",
+    "processing": "加工",
+    "readOnly": "只读",
+    "output": "产物",
+    "close": "关闭"
   },
   "bag": {
     "recipeBook": "配方书",

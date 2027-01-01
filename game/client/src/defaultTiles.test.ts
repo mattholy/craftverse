@@ -54,6 +54,26 @@ describe('local base resource pack', () => {
         'craftverse:item:tool': images[3],
       })
       expect(pack.gui.button).toBe(images[4])
+      const panels = {
+        ...gui,
+        panel_storage: 'gui/container/generic_54',
+        panel_progress: 'container/furnace/burn_progress',
+        panel_flame: 'container/furnace/lit_progress',
+      }
+      put('default/sources.json', { blocks, items, gui: panels })
+      const storage = 'gui/container/generic_54.png'
+      const progress = 'gui/sprites/container/furnace/burn_progress.png'
+      put(source + storage, Buffer.from(images[0]!, 'base64'))
+      put(source + progress, Buffer.from(images[1]!, 'base64'))
+      // Absent flame in the source pack and missing progress in a prepared pack.
+      preparePack(root, true)
+      expect(readPack(root)!.gui).toEqual({
+        ...pack.gui,
+        panel_storage: images[0],
+        panel_progress: images[1],
+      })
+      rmSync(resolve(root, 'default/assets/craftverse/textures', progress))
+      expect(readPack(root)!.gui).toEqual({ ...pack.gui, panel_storage: images[0] })
       expect(
         readFileSync(
           resolve(root, 'default/assets/craftverse/textures/block/loam_side.png.mcmeta'),

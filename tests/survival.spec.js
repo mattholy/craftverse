@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { checkBlockPanels } from './block-panels.js'
 import { simulateLock, openWorldList, selectWorld } from './play-helpers.js'
 test.use({
   launchOptions: {
@@ -160,6 +161,12 @@ test.describe('survival wood', () => {
       await expect(canvas).toHaveAttribute('data-edits', '2')
       await expect(held).toHaveText('空手')
       await expect(canvas).toHaveAttribute('data-target', target)
+      await page.mouse.click(640, 400, { button: 'right' })
+      const panel = page.locator('[data-block-panel="crafting"]')
+      await expect(panel.locator('[data-panel-group="workspace"] .slot')).toHaveCount(9)
+      await expect(canvas).toHaveAttribute('data-edits', '2')
+      await page.keyboard.press('e')
+      await expect(panel).toHaveCount(0)
 
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: /返回主菜单/ }).click()
@@ -179,4 +186,9 @@ test.describe('survival wood', () => {
       await expect(bag.filter({ hasText: /原木|木板/ })).toHaveCount(0)
     })
   }
+})
+
+test('block panels open with a held block without placing or rotating', async ({ page }) => {
+  test.setTimeout(160000)
+  await checkBlockPanels(page, false)
 })

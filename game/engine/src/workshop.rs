@@ -22,6 +22,37 @@ pub struct Item {
     pub places: Option<StateRef>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UseKind {
+    Crafting,
+    Storage { slots: usize },
+    Processing { station: StableId },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlockUse {
+    pub face_player: bool,
+    pub kind: UseKind,
+}
+
+#[derive(Deserialize)]
+struct Binding {
+    block: StableId,
+    #[serde(default, rename = "facePlayer")]
+    face_player: bool,
+    #[serde(flatten)]
+    kind: BindingKind,
+}
+
+// A struct variant also rejects stray keys for crafting, including null fields.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+enum BindingKind {
+    Crafting {},
+    Storage { slots: usize },
+    Processing { station: StableId },
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Tag {
@@ -54,6 +85,8 @@ struct Data {
     recipes: Vec<Recipe>,
     #[serde(default)]
     stations: Vec<Station>,
+    #[serde(default, rename = "blockUses")]
+    block_uses: Vec<Binding>,
     #[serde(default)]
     processes: Vec<Process>,
     #[serde(default)]
@@ -81,6 +114,7 @@ pub struct Workshop {
     pub(crate) tags: BTreeMap<StableId, Vec<StableId>>,
     pub(crate) recipes: Vec<Recipe>,
     stations: BTreeMap<StableId, Station>,
+    block_uses: BTreeMap<StableId, BlockUse>,
     starts: BTreeMap<StableId, Start>,
 }
 
@@ -114,6 +148,9 @@ impl Workshop {
     }
     pub fn station(&self, id: &str) -> Option<&Station> {
         self.stations.get(id)
+    }
+    pub fn block_use(&self, id: &StableId) -> Option<&BlockUse> {
+        self.block_uses.get(id)
     }
     pub fn start(&self, id: &str) -> Option<&Start> {
         self.starts.get(id)
@@ -156,6 +193,69 @@ impl Workshop {
             "invalid ingredient",
             reference,
         )
+    }
+
+    fn bind(
+        &mut self,
+        pack: &Manifest,
+        registry: &Registry,
+        binding: Binding,
+    ) -> Result<(), String> {
+        let Binding {
+            block,
+            face_player,
+            kind,
+        } = binding;
+        definition(pack, &block, "block")?;
+        require(
+            !self.block_uses.contains_key(&block),
+            "duplicate block use",
+            &block,
+        )?;
+        let def = registry
+            .block(block.as_str())
+            .and_then(|b| b.definition.as_ref())
+            .ok_or_else(|| format!("missing block definition: {}", block.as_str()))?;
+        if face_player {
+            // A placement may select a non-initial state, e.g. the upper half.
+            let states = def.states();
+            require(
+                def.initial.contains_key("facing")
+                    && states.keys().all(|properties| {
+                        let mut rotated = properties.clone();
+                        ["north", "east", "south", "west"]
+                            .into_iter()
+                            .all(|direction| {
+                                rotated.insert("facing".into(), direction.into());
+                                states.contains_key(&rotated)
+                            })
+                    }),
+                "incomplete facing states",
+                &block,
+            )?;
+        }
+        let kind = match kind {
+            BindingKind::Crafting {} => UseKind::Crafting,
+            BindingKind::Storage { slots } => {
+                require(
+                    (1..=54).contains(&slots),
+                    "invalid storage capacity",
+                    &block,
+                )?;
+                UseKind::Storage { slots }
+            }
+            BindingKind::Processing { station } => {
+                require(
+                    visible(pack, &station) && self.stations.contains_key(&station),
+                    "invalid processing station",
+                    &station,
+                )?;
+                UseKind::Processing { station }
+            }
+        };
+        self.block_uses
+            .insert(block, BlockUse { face_player, kind });
+        Ok(())
     }
 
     /// Each call only mutates the private candidate being prepared by the loader.
@@ -285,6 +385,9 @@ impl Workshop {
                 &station.id,
             )?;
             self.stations.insert(station.id.clone(), station);
+        }
+        for binding in data.block_uses {
+            self.bind(pack, registry, binding)?;
         }
         let mut ids = BTreeSet::new();
         for rule in data.processes {

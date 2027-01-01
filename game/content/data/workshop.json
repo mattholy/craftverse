@@ -223,7 +223,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:chest",
-        "properties": {}
+        "properties": { "facing": "north" }
       }
     },
     {
@@ -239,7 +239,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:furnace",
-        "properties": {}
+        "properties": { "facing": "north" }
       }
     },
     {
@@ -10661,6 +10661,16 @@
       "id": "craftverse:station:furnace",
       "slots": [64, 64],
       "output": 64
+    }
+  ],
+  "blockUses": [
+    { "block": "craftverse:block:crafting_table", "kind": "crafting" },
+    { "block": "craftverse:block:chest", "kind": "storage", "slots": 27, "facePlayer": true },
+    {
+      "block": "craftverse:block:furnace",
+      "kind": "processing",
+      "station": "craftverse:station:furnace",
+      "facePlayer": true
     }
   ],
   "processes": [

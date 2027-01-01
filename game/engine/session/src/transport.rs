@@ -94,6 +94,10 @@ impl Play {
     ) -> Option<()> {
         let at = self.pick(yaw, pitch)?.block.0;
         let id = self.block_name(at)?.clone();
+        // A bound device requires the host's live access checks, even for one item.
+        if self.rules.catalog.block_use(&id).is_some() {
+            return None;
+        }
         let t = self.sim.cycles.get_mut(&self.instance)?;
         let p = t.ports.iter_mut().find(|p| p.at == at && p.id == id)?;
         let mut bag = self.items.backpack.clone();
@@ -159,6 +163,66 @@ mod tests {
         put(p, at, Some(i));
         p.track_port(Block(at), Some(p.voxel(i)));
     }
+    #[test]
+    fn bound_devices_reject_direct_exchange_even_with_matching_materials() {
+        for item in ["craftverse:item:chest", "craftverse:item:furnace"] {
+            let mut p = Play::new(42, true);
+            assert!(p.bind_world("local:save:devices"));
+            let place = p.request_edit(0., -0.48, true, item).unwrap();
+            assert_eq!(p.commit_edit(&place), "ok");
+            let port = &mut p.sim.cycles.get_mut(&p.instance).unwrap().ports[0];
+            let mut fuel = p.items.backpack[0].clone();
+            // Give both directions a valid source and destination.
+            assert!(port.insert(&mut fuel, &p.rules));
+            let at = port.at;
+            assert_eq!(p.pick(0., -0.48).unwrap().block.0, at);
+            let before = (p.items(), p.region("simulation"));
+            for verb in ["insert", "extract"] {
+                let cmd = serde_json::json!({"verb":verb,"slot":0,"yaw":0,"pitch":-0.48});
+                assert_eq!(p.command(p.epoch(), &cmd.to_string()), "rejected");
+            }
+            assert!(p.press(0., -0.48).is_none());
+            let open = r#"{"verb":"use","slot":0,"yaw":0,"pitch":-0.48}"#;
+            assert_eq!(p.command(p.epoch(), open), "ok");
+            let view: serde_json::Value =
+                serde_json::from_str(&p.command(p.epoch(), r#""block_panel""#)).unwrap();
+            let occupied: Vec<_> = view["slots"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| !s.is_null())
+                .collect();
+            assert_eq!(occupied.len(), 1);
+            assert_eq!(
+                occupied[0]["item"],
+                p.items.backpack[0].as_ref().unwrap().item.as_str()
+            );
+            assert_eq!(occupied[0]["count"], 1);
+            assert_eq!((p.items(), p.region("simulation")), before);
+        }
+    }
+
+    #[test]
+    fn unbound_devices_keep_direct_exchange_and_rotation() {
+        let mut p = other();
+        assert!(p.bind_world("local:save:ports"));
+        let place = p
+            .request_edit(0., -0.48, true, "shoal:item:compactor")
+            .unwrap();
+        assert_eq!(p.commit_edit(&place), "ok");
+        let port = |p: &Play| p.sim.cycles[&p.instance].ports[0].facing;
+        assert_eq!(port(&p), 0);
+        p.items.backpack[0] = Some(p.game.combat.as_ref().unwrap().ammo.clone());
+        let before = p.items.backpack[0].clone();
+        for verb in ["insert", "use", "extract"] {
+            let cmd = serde_json::json!({"verb":verb,"slot":0,"yaw":0,"pitch":-0.48});
+            assert_eq!(p.command(p.epoch(), &cmd.to_string()), "ok", "{verb}");
+        }
+        assert_eq!(port(&p), 1);
+        assert_eq!(p.items.backpack[0], before);
+        assert!(p.sim.cycles[&p.instance].ports[0].empty());
+    }
+
     #[test]
     fn directed_lines_resume_without_duplicate_cost_or_output() {
         for make in [other as fn() -> Play, || Play::new(42, true)] {

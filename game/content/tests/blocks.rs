@@ -10,6 +10,7 @@ use craftverse_content::official_package;
 use craftverse_engine::{
     packs::{Active, LoadError, Package},
     registry::Source,
+    workshop::{BlockUse, UseKind},
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -17,6 +18,169 @@ use std::collections::BTreeMap;
 #[test]
 fn official_and_external_states_round_trip_through_the_same_world_palette() {
     blocks::replay(&mut String::new());
+}
+
+#[test]
+fn placed_workstations_resolve_from_the_world_workshop() {
+    let (book, _) = craftverse_content::default_workshop();
+    for (name, kind, face_player) in [
+        ("crafting_table", UseKind::Crafting, false),
+        ("chest", UseKind::Storage { slots: 27 }, true),
+        (
+            "furnace",
+            UseKind::Processing {
+                station: "craftverse:station:furnace".to_string().try_into().unwrap(),
+            },
+            true,
+        ),
+    ] {
+        let state = book
+            .item(&format!("craftverse:item:{name}"))
+            .unwrap()
+            .places
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            book.block_use(&state.id),
+            Some(&BlockUse { kind, face_player })
+        );
+        if face_player {
+            assert_eq!(state.properties["facing"], "north");
+        }
+    }
+    let hopper = book
+        .item("craftverse:item:hopper")
+        .unwrap()
+        .places
+        .as_ref()
+        .unwrap();
+    assert!(book.block_use(&hopper.id).is_none());
+}
+
+#[test]
+fn block_use_validation_rejects_bad_capacities_fields_and_undeclared_stations_atomically() {
+    let mut active = Active::default();
+    let base = official_package("base");
+    let block = "coast:block:salt_brick";
+    let id = block.to_owned().try_into().unwrap();
+    let storage = |slots| json!({"block":block, "kind":"storage", "slots":slots});
+    let process =
+        json!({"block":block, "kind":"processing", "station":"craftverse:station:furnace"});
+    let mut declared: Value = serde_json::from_str(coast(&[]).manifest).unwrap();
+    declared["dependencies"] = json!({"craftverse":"*"});
+    let declared = declared.to_string();
+    let load = |active: &mut Active, uses: Value, depends: bool| {
+        let data = json!({"format":1, "blockUses":uses}).to_string();
+        let files = [
+            SALT,
+            Source {
+                json: &data,
+                ..PRESS
+            },
+        ];
+        let mut pkg = coast(&files);
+        if depends {
+            pkg.manifest = &declared;
+        }
+        active.activate(&[base, pkg], &roots())
+    };
+    for slots in [1, 54] {
+        load(&mut active, json!([storage(slots)]), false).unwrap();
+        assert_eq!(
+            active.workshop().block_use(&id).unwrap().kind,
+            UseKind::Storage { slots }
+        );
+    }
+    load(&mut active, json!([process]), true).unwrap();
+    let prior = active.lock().clone();
+    let use_before = active.workshop().block_use(&id).unwrap().clone();
+    assert_eq!(
+        use_before.kind,
+        UseKind::Processing {
+            station: "craftverse:station:furnace".to_owned().try_into().unwrap()
+        }
+    );
+    // Declaring a dependency grants station references, never ownership of its blocks.
+    for uses in [
+        json!([{"block":"craftverse:block:stone", "kind":"crafting"}]),
+        json!([{"block":block, "kind":"processing", "station":"craftverse:station:furnace", "slots":1}]),
+    ] {
+        assert!(matches!(
+            load(&mut active, uses, true),
+            Err(LoadError::Workshop { .. })
+        ));
+        assert_eq!(active.lock(), &prior);
+    }
+    for uses in [
+        json!([process]),
+        json!([storage(0)]),
+        json!([storage(55)]),
+        json!([storage(1), storage(2)]),
+        json!([{"block":block, "kind":"storage"}]),
+        json!([{"block":block, "kind":"processing"}]),
+        json!([{"block":block, "kind":"processing","station":"coast:station:absent"}]),
+        json!([{"block":block, "kind":"storage","slots":2,"station":"coast:station:press"}]),
+        json!([{"block":block, "kind":"crafting", "slots":null}]),
+        json!([{"block":block, "kind":"crafting", "facePlayer":true}]),
+        json!([{"block":block, "kind":"crafting", "facePlayer":1}]),
+        json!([{"block":block, "kind":"crafting", "grant":true}]),
+        json!([{"block":block, "kind":"rotate"}]),
+        json!([{"block":"coast:block:absent", "kind":"crafting"}]),
+        json!([{"block":"coast:item:salt_brick", "kind":"crafting"}]),
+    ] {
+        assert!(
+            matches!(
+                load(&mut active, uses.clone(), false),
+                Err(LoadError::Workshop { .. })
+            ),
+            "{uses}"
+        );
+        assert_eq!(active.lock(), &prior);
+        assert_eq!(active.workshop().block_use(&id), Some(&use_before));
+    }
+}
+
+#[test]
+fn facing_must_resolve_in_each_finish_of_an_independent_block() {
+    let mut active = Active::default();
+    let data = json!({
+        "format": 1,
+        "blockUses": [{"block":"coast:block:salt_brick", "kind":"crafting", "facePlayer":true}]
+    })
+    .to_string();
+    let load = |active: &mut Active, block: &Value| {
+        let json = block.to_string();
+        let files = [
+            Source {
+                json: &json,
+                ..SALT
+            },
+            Source {
+                json: &data,
+                ..PRESS
+            },
+        ];
+        active.activate(&[coast(&files)], &select("coast"))
+    };
+    let mut block: Value = serde_json::from_str(SALT.json).unwrap();
+    let state =
+        |finish, facing| json!({"properties":{"finish":finish,"facing":facing},"brightness":0});
+    block["definition"]["states"] =
+        json!(["north", "east", "south", "west"].map(|f| state("raw", f)));
+    load(&mut active, &block).unwrap();
+    block["definition"]["states"]
+        .as_array_mut()
+        .unwrap()
+        .push(state("polished", "north"));
+    assert!(matches!(
+        load(&mut active, &block),
+        Err(LoadError::Workshop { .. })
+    ));
+    block.as_object_mut().unwrap().remove("definition");
+    assert!(matches!(
+        load(&mut active, &block),
+        Err(LoadError::Workshop { .. })
+    ));
 }
 
 #[test]

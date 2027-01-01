@@ -57,6 +57,10 @@ impl Port {
     }
 }
 impl Circuit {
+    pub(super) fn has_trigger(&self, id: &StableId) -> bool {
+        self.triggers.contains_key(id)
+    }
+
     pub fn ids(&self) -> impl Iterator<Item = &StableId> {
         [
             &self.button,
@@ -213,6 +217,19 @@ impl Play {
         let n = t.ports.len();
         t.ports.retain(|p| p.at != at.0);
         if let Some(id) = id {
+            // Port::end counts clockwise from +X. Legacy ports rotate independently.
+            let facing = match self
+                .rules
+                .catalog
+                .block_use(id)
+                .and_then(|_| v?.state)
+                .map(|state| state.facing)
+            {
+                Some(Facing::South) => 1,
+                Some(Facing::West) => 2,
+                Some(Facing::North) => 3,
+                _ => 0,
+            };
             t.ports.push(Port {
                 process: (*id == c.machine).then(|| self.rules.fresh_machine()),
                 cargo: vec![None; c.capacity(id)],
@@ -220,7 +237,7 @@ impl Play {
                 id: id.clone(),
                 level: 0,
                 until: 0,
-                facing: 0,
+                facing,
                 latched: false,
                 pending: None,
             });
@@ -231,6 +248,9 @@ impl Play {
         let at = self.pick(yaw, pitch)?.block.0;
         let c = self.game.circuit.as_ref()?;
         let id = self.block_name(at)?.clone();
+        if self.rules.catalog.block_use(&id).is_some() {
+            return None;
+        }
         let t = self.sim.cycles.get_mut(&self.instance)?;
         let p = t.ports.iter_mut().find(|p| p.at == at && p.id == id)?;
         match c.triggers.get(&id)? {
@@ -386,6 +406,82 @@ mod tests {
         assert_eq!(p.commit_edit(&event), "ok", "{x} {z} {event}");
     }
     #[test]
+    fn device_front_and_transport_direction_survive_reload() {
+        let mut p = Play::new(42, true);
+        assert!(p.bind_world("local:save:fronts"));
+        let [x, floor, z] = p.spawn_point.0;
+        let y = floor + 8;
+        p.actor.body = p.game.actor.body(Block([x, y, z])).unwrap();
+        let support = p.materials.initial[&p.game.layers.base];
+        let circuit = p.game.circuit.as_ref().unwrap();
+        let devices = [(circuit.storage.clone(), 1), (circuit.machine.clone(), -1)];
+        let mut expected = vec![];
+        for (dx, dz, front) in [
+            (1, 0, Facing::West),
+            (-1, 0, Facing::East),
+            (0, 1, Facing::North),
+            (0, -1, Facing::South),
+        ] {
+            for (id, side) in &devices {
+                let (u, v) = (2 * dx + side * dz, 2 * dz + side * dx);
+                let at = [x + u, y, z + v];
+                put(&mut p, [x + u, y - 1, z + v], Some(support));
+                place(&mut p, id, u, v);
+                expected.push((id, at, front, [x + u - dx, y, z + v - dz]));
+            }
+        }
+        let check = |p: &Play| {
+            let ports = &p.sim.cycles[&p.instance].ports;
+            assert_eq!(ports.len(), expected.len());
+            for &(id, at, front, outlet) in &expected {
+                let block = p.world.get(Block(at)).unwrap().unwrap();
+                assert_eq!(p.block_name(at), Some(id));
+                assert_eq!(block.state.unwrap().facing, front);
+                let port = ports.iter().find(|port| port.at == at).unwrap();
+                assert_eq!(&port.id, id);
+                assert_eq!(port.end(false), outlet);
+            }
+        };
+        check(&p);
+        check(&reload(&mut p, Play::new(42, true)));
+    }
+
+    #[test]
+    fn circuit_trigger_and_block_use_are_mutually_exclusive() {
+        use serde_json::{Value, json};
+        let mut pack = ecology::tests::selection();
+        let file = &mut pack["packages"][0]["files"]["data/workshop.json"];
+        let mut book: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+        book["blockUses"] = json!([{
+            "block": "shoal:block:compactor",
+            "kind": "processing",
+            "station": "shoal:station:press",
+        }]);
+        *file = json!(book.to_string());
+        assert!(Play::open(42, true, &pack.to_string()).is_none());
+        let game = &mut pack["packages"][0]["game"];
+        let mut data: Value = serde_json::from_str(game.as_str().unwrap()).unwrap();
+        data["circuit"]["onUse"]
+            .as_object_mut()
+            .unwrap()
+            .remove("shoal:block:compactor")
+            .unwrap();
+        *game = json!(data.to_string());
+        let mut p = Play::open(42, true, &pack.to_string()).unwrap();
+        assert!(p.bind_world("local:save:fronts"));
+        let place = p
+            .request_edit(0., -0.48, true, "shoal:item:compactor")
+            .unwrap();
+        assert_eq!(p.commit_edit(&place), "ok");
+        let use_block = r#"{"verb":"use","yaw":0,"pitch":-0.48,"slot":0}"#;
+        assert_eq!(p.command(p.epoch(), use_block), "ok");
+        let panel: Value = serde_json::from_str(&p.command(p.epoch(), r#""block_panel""#)).unwrap();
+        assert_eq!(panel["block"], "shoal:block:compactor");
+        assert_eq!(panel["kind"], "processing");
+        assert_eq!(p.sim.cycles[&p.instance].ports[0].facing, 0);
+    }
+
+    #[test]
     fn button_two_wires_and_door() {
         for make in [other as fn() -> Play, || Play::new(42, true)] {
             let mut p = make();
@@ -450,6 +546,9 @@ mod tests {
                 assert_eq!(p.command(p.epoch(), &forged.to_string()), "rejected");
                 assert_eq!(p.command(p.epoch(), &cmd), "ok");
                 assert_eq!(p.command(p.epoch(), &cmd), "rejected");
+                // Even a direct edit cannot place through a rejected pulse.
+                let item = p.materials.build[0].0.clone();
+                assert!(p.request_edit(yaw, pitch, true, item.as_str()).is_none());
             };
             let check = |p: &Play, open: bool| {
                 let c = p.game.circuit.as_ref().unwrap();

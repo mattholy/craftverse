@@ -140,7 +140,12 @@ export function preparePack(root = resources, missingOnly = false) {
   }
   if (spec.clouds) texture(spec.clouds, spec.clouds)
   for (const path of spec.celestial ?? []) texture(path, path)
-  for (const sprite of Object.values(spec.gui)) texture(guiPath(sprite), guiPath(sprite))
+  for (const [key, sprite] of Object.entries(spec.gui)) {
+    const path = pathName(guiPath(sprite))
+    // Earlier packs may lack individual workstation sheets or progress sprites.
+    if (key.startsWith('panel_') && !existsSync(resolve(source, path + '.png'))) continue
+    texture(path, path)
+  }
   for (const [path, bytes] of files) {
     if (missingOnly && existsSync(path)) continue
     write(path, bytes)
@@ -196,9 +201,13 @@ export function readPack(root = resources) {
     const item = model(ref)
     items[id] = item.textures ? png(resourcePath(item.textures.layer0)) : item.parent
   }
-  const gui = Object.fromEntries(
-    Object.entries(spec.gui).map(([key, path]) => [key, png(guiPath(path))]),
-  )
+  const gui: Record<string, string> = {}
+  for (const [key, sprite] of Object.entries(spec.gui)) {
+    const path = pathName(guiPath(sprite))
+    if (key.startsWith('panel_') && !existsSync(resolve(assets, 'textures', path + '.png')))
+      continue
+    gui[key] = png(path)
+  }
   return {
     blocks,
     items,
@@ -226,15 +235,20 @@ export function defaultTiles(): Plugin {
   function serve(server: { middlewares: Connect.Server; config: { base: string } }) {
     if (process.env.CV_LOCAL_PACK === '0') return
     // Bootstrap once. Restarting the server must not overwrite local edits to the base pack.
-    if (existsSync(resolve(resources, '.mc/assets/minecraft/textures'))) {
+    const source = resolve(resources, '.mc/assets/minecraft/textures')
+    if (existsSync(source)) {
       const spec: Sources = json(resolve(resources, 'default/sources.json'))
       const target = resolve(resources, 'default/assets/craftverse')
       const missingBlock = Object.keys(spec.blocks).some(
         (id) => !existsSync(resolve(target, 'blockstates', local(id, 'block') + '.json')),
       )
-      const missingGui = Object.values(spec.gui).some(
-        (sprite) => !existsSync(resolve(target, 'textures', guiPath(sprite) + '.png')),
-      )
+      const missingGui = Object.entries(spec.gui).some(([key, sprite]) => {
+        const image = pathName(guiPath(sprite)) + '.png'
+        return (
+          !existsSync(resolve(target, 'textures', image)) &&
+          (!key.startsWith('panel_') || existsSync(resolve(source, image)))
+        )
+      })
       const missingSky = spec.celestial?.some(
         (path) => !existsSync(resolve(target, 'textures', pathName(path) + '.png')),
       )

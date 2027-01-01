@@ -31,6 +31,7 @@ import { selectedTheme } from './ui/theme'
 import UiPanel from './ui/UiPanel.vue'
 import { createUi, type View } from './ui/host'
 import Inventory from './Inventory.vue'
+import BlockPanel, { type BlockPanelView } from './BlockPanel.vue'
 import WorldActions from './WorldActions.vue'
 import { type PersonalItems, restore } from './checkpoint'
 import { digest } from './storage'
@@ -93,6 +94,7 @@ const colors = ref<string[]>([])
 const slots = ref([0, 1, 2, 3, 4, 5, 6, 7, 8])
 const selected = ref(0)
 const inventory = ref(false)
+const blockPanel = shallowRef<BlockPanelView>()
 const hidden = ref(false)
 const horizon = shallowRef({
   requested: 0,
@@ -118,7 +120,6 @@ type Policy = 'base' | 'adventure' | 'spectator' | 'hardcore'
 const mode = ref<Policy>('base')
 const modes = ref<Policy[]>([])
 const legacyNight = ref(false)
-const hasPorts = ref(false)
 const hasFauna = ref(false)
 const confirmHardcore = ref(false)
 function changeMode(event: Event) {
@@ -160,19 +161,85 @@ function refresh() {
   if (!creative) survival.value = view
   if (hud.length) ui.updateCapacity(view.items.backpack)
 }
-function interact(place: boolean) {
-  if (!host) return
-  if (
-    place &&
-    host.command(
-      host.epoch(),
-      JSON.stringify({ verb: 'use', yaw, pitch, slot: selected.value }),
-    ) === 'ok'
-  ) {
-    saves?.mark()
-    refresh()
-    return
+function readPanel(): BlockPanelView | null {
+  if (!host) return null
+  const data = host.command(host.epoch(), '"block_panel"')
+  if (!data.startsWith('{')) return null
+  const view: BlockPanelView = JSON.parse(data)
+  // Creative selection belongs to the local palette, separate from survival stacks.
+  if (creative) {
+    view.backpack.fill(null)
+    for (const [i, index] of slots.value.entries()) {
+      const item = items[index]
+      view.backpack[i] = item ? { item, count: 1 } : null
+    }
   }
+  return view
+}
+
+function useTarget() {
+  if (!host) return 'rejected'
+  const result = host.command(
+    host.epoch(),
+    JSON.stringify({
+      verb: 'use',
+      yaw,
+      pitch,
+      slot: selected.value,
+      held: creative ? items[slots.value[selected.value]!] : undefined,
+    }),
+  )
+  if (result === 'ok') {
+    const view = readPanel()
+    if (view) {
+      blockPanel.value = view
+      paused.value = true
+      stop()
+      previous = performance.now()
+      remainder = 0
+      frame = requestAnimationFrame(panelTick)
+    } else {
+      saves?.mark()
+      refresh()
+    }
+  } else if (result !== 'pass') {
+    notice.value = { key: 'survival.rejected' }
+    until = performance.now() + 1200
+  }
+  return result
+}
+
+// The panel captures controls. The host keeps ticking without movement input.
+function panelTick(now: number) {
+  if (!host || !blockPanel.value || signal.aborted) return
+  remainder += Math.max(0, Math.min(0.08, (now - previous) / 1000)) * 60
+  previous = now
+  while (remainder >= 1) {
+    if (host.step_input(yaw, 0, 0, 0)) saves?.mark()
+    remainder--
+  }
+  if (now - observed >= 100) {
+    observed = now
+    const view = readPanel()
+    if (!view) {
+      resume()
+      return
+    }
+    blockPanel.value = view
+    draw()
+  }
+  if (blockPanel.value) frame = requestAnimationFrame(panelTick)
+}
+function closePanel() {
+  if (!blockPanel.value) return
+  cancelAnimationFrame(frame)
+  host?.command(host.epoch(), '"cancel"')
+  blockPanel.value = undefined
+}
+
+function interact(place: boolean) {
+  if (!host || paused.value) return
+  if (place && useTarget() !== 'pass') return
   if (place && creative && slots.value[selected.value] === -1) return
   const item = creative ? (items[slots.value[selected.value]!] ?? '') : String(selected.value)
   const hit = place ? host.target(yaw, pitch) : undefined
@@ -295,7 +362,7 @@ function bound(code: string, pad = false) {
 }
 function shortcut(e: KeyboardEvent) {
   if (e.defaultPrevented || e.repeat || stage.value !== 'playing' || error.value) return
-  if (inventory.value) {
+  if (inventory.value || blockPanel.value) {
     if (
       e.code === 'Escape' ||
       (e.code === props.settings.inventory && !(e.target instanceof HTMLInputElement))
@@ -329,6 +396,10 @@ function shortcut(e: KeyboardEvent) {
   const verb = shortcuts[e.code]
   if (host && verb) {
     e.preventDefault()
+    if (verb === 'use') {
+      usePending = true
+      return
+    }
     const ok =
       host.command(host.epoch(), JSON.stringify({ verb, yaw, pitch, slot: selected.value })) ===
       'ok'
@@ -367,6 +438,7 @@ async function capture() {
     exiting.value ||
     error.value ||
     inventory.value ||
+    blockPanel.value ||
     stage.value !== 'playing' ||
     signal.aborted ||
     ownsMouse()
@@ -387,7 +459,7 @@ function lockChanged() {
   if (locked.value) {
     controls.suspend()
     if (paused.value) document.exitPointerLock()
-  } else if (wasLocked) pause()
+  } else if (wasLocked && !blockPanel.value) pause()
 }
 const paused = ref(false)
 const panel = ref<'world' | 'multiplayer'>()
@@ -403,9 +475,14 @@ const { controller, padName, padNames } = usePadIcons(() => props.settings)
 const controls = new Controls(props.settings)
 let dispose: (() => void) | undefined
 let frame = 0
+let usePending = false
 function stop() {
+  usePending = false
   sound?.stop()
-  if (ownsMouse()) document.exitPointerLock()
+  if (ownsMouse()) {
+    locked.value = false
+    document.exitPointerLock()
+  }
   cancelAnimationFrame(frame)
   dispose?.()
   dispose = undefined
@@ -433,8 +510,10 @@ function tick(now: number) {
   }
   if (now > hideCaption) caption.value = undefined
   if (now > until) notice.value = undefined
-  // A release and a new press can both arrive between rendered frames.
-  const presses = controls.takeEdits()
+  // Resolve use and placement only after the host has sampled this step's crouch input.
+  remainder += dt * 60
+  const stepping = remainder >= 1
+  const presses = stepping ? controls.takeEdits() : []
   if (!creative && (!dig || presses.includes(false))) {
     released = true
     if (notice.value?.key === 'survival.mining') {
@@ -442,7 +521,6 @@ function tick(now: number) {
       notice.value = undefined
     }
   }
-  remainder += dt * 60
   flight ||= controls.takeFlight()
   while (host && remainder >= 1) {
     if (host.step_input(yaw, movement[0], movement[1], controls.buttons(flight))) saves?.mark()
@@ -462,13 +540,19 @@ function tick(now: number) {
   progress.value = ui.portable ? (host?.kiln_progress() ?? 0) : 0
   if (host) sound?.move(host.eye(), yaw, host.walking_surface())
   host?.stream()
+  if (stepping && usePending) {
+    usePending = false
+    useTarget()
+  }
   for (const place of presses) {
     if (creative || place) interact(place)
   }
+  if (paused.value) return
   draw()
   if (!signal.aborted) frame = requestAnimationFrame(tick)
 }
 function pause() {
+  closePanel()
   if (stage.value !== 'playing' || signal.aborted || paused.value) return
   host?.command(host.epoch(), '"cancel"')
   notice.value = undefined
@@ -483,6 +567,7 @@ function worldChanged() {
 function resume() {
   if (signal.aborted || error.value || exiting.value) return
   if (inventory.value && bag.value && !bag.value.settle()) return
+  closePanel()
   refresh()
   if (dead.value) {
     paused.value = true
@@ -511,6 +596,7 @@ function toggle() {
   else pause()
 }
 function release() {
+  closePanel()
   stop()
   ui?.registry.clear()
   life.abort()
@@ -627,7 +713,10 @@ function share() {
       play: host,
       character: props.character,
       world: props.world.id,
-      view: () => ({ yaw, paused: paused.value || mode.value === 'spectator' }),
+      view: () => ({
+        yaw,
+        paused: (paused.value && !blockPanel.value) || mode.value === 'spectator',
+      }),
       guest: (key) => saves!.guest(key),
       dirty: () => saves?.mark(),
     })
@@ -735,7 +824,6 @@ async function load() {
     const policy = JSON.parse(host.command(host.epoch(), '"policies"'))
     modes.value = policy.options
     mode.value = policy.active
-    hasPorts.value = host.command(host.epoch(), '"ports"') === 'yes'
     hasFauna.value = host.command(host.epoch(), '"fauna"') === 'yes'
     colors.value = Array.from(host.colors(), (rgb) => '#' + rgb.toString(16).padStart(6, '0'))
     clearTimeout(timer)
@@ -956,9 +1044,9 @@ onBeforeUnmount(() => {
   <div
     v-show="paused || error || stage !== 'playing'"
     class="session overlay"
-    :class="{ expanded: inventory, configuring }"
-    :style="inventory ? theme.style : undefined"
-    :data-theme="inventory ? theme.sources.surface : undefined"
+    :class="{ expanded: inventory || !!blockPanel, configuring }"
+    :style="inventory || blockPanel ? theme.style : undefined"
+    :data-theme="inventory || blockPanel ? theme.sources.surface : undefined"
     :data-stage="error ? 'failed' : stage"
     :data-paused="paused"
   >
@@ -987,7 +1075,11 @@ onBeforeUnmount(() => {
             }}
           </p>
           <p v-if="!creative">{{ t('survival.guide') }}</p>
-          <small v-if="!usingPad && hasPorts">{{ t('fieldMap.use') }}</small>
+          <small v-if="!usingPad">{{
+            t('fieldMap.use', {
+              button: t(settings.mouse ? 'guide.leftMouse' : 'guide.rightMouse'),
+            })
+          }}</small>
           <small v-if="!usingPad && hasFauna">{{ t('fieldMap.creatures') }}</small>
           <p v-if="!creative">
             {{
@@ -1010,6 +1102,15 @@ onBeforeUnmount(() => {
         </details>
       </template>
     </SettingsPanel>
+    <BlockPanel
+      v-else-if="blockPanel"
+      :view="blockPanel"
+      :ui="ui"
+      :icons="icons"
+      :palette="items"
+      :colors="colors"
+      @close="resume"
+    />
     <Inventory
       v-else-if="inventory && host"
       ref="bag"

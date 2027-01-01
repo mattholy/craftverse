@@ -10,6 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+mod access;
+#[cfg(test)]
+mod access_pack_tests;
 #[cfg(test)]
 mod ascent;
 mod atlas;
@@ -67,6 +70,7 @@ pub struct Play {
     atlas: atlas::Atlas,
     game: Game,
     input: interaction::Input,
+    targets: access::Targets,
     lock: Lock,
     registry: Registry,
     catalog: Catalog,
@@ -148,6 +152,9 @@ impl Play {
             }
             .into();
         }
+        if action == r#""block_panel""# {
+            return self.block_panel();
+        }
         if self.observing()
             && !matches!(
                 action,
@@ -211,6 +218,9 @@ impl Play {
                 "rejected"
             }
             .into();
+        }
+        if let Ok(request) = serde_json::from_str::<access::Request>(action) {
+            return self.use_block(request).into();
         }
         if let Ok(aim) = serde_json::from_str::<mob::Aim>(action) {
             if self.permit().use_items && !self.dead() && self.perform(aim).is_some() {
@@ -313,7 +323,9 @@ impl Play {
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         if let Some(c) = &game.circuit
-            && (game.climate.is_none() || !c.bind(&materials, &mut shapes))
+            && (game.climate.is_none()
+                || !c.bind(&materials, &mut shapes)
+                || !access::compatible(c, &rules))
         {
             return None;
         }
@@ -359,6 +371,7 @@ impl Play {
             has_structures,
             atlas: Default::default(),
             input: Default::default(),
+            targets: Default::default(),
             lock,
             registry,
             catalog,
@@ -535,6 +548,7 @@ impl Play {
 }
 impl Play {
     fn record_commit(&mut self, commit: craftverse_engine::world::Commit) {
+        self.targets.changed(&self.instance, &commit);
         self.landscape.edited(&commit);
         self.light.apply(&self.world, &commit).unwrap();
         for &block in commit.changes.keys() {
@@ -594,6 +608,7 @@ impl Play {
             self.journey.tick(&self.instance);
         }
         self.input.advance();
+        self.input.secondary = descend;
         let simulated = !self.remote && !observing && self.advance_simulation();
         let previous = (self.actor.body, self.vertical, self.grounded, self.flying);
         if observing {

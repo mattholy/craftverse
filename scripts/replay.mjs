@@ -91,11 +91,13 @@ assert.deepEqual(
 )
 assert.equal(JSON.parse(machine).output.count, 2)
 console.log('Native and WASM agree on independent crafting, remainder and restored press')
-assert.equal(blockStates.length, 2749)
+assert.equal(blockStates.length, 2755)
 assert(blockStates.every(([tag]) => tag === 'block'))
 const salt = blockStates.filter((row) => JSON.parse(row[2]).id === 'coast:block:salt_brick')
 assert.deepEqual(salt.map((row) => Number(row[3])).sort(), [0, 0, 6])
-console.log('Native and WASM agree on 2749 official and external block states')
+console.log(
+  'Native and WASM agree on ' + blockStates.length + ' official and external block states',
+)
 assert.deepEqual(spawn.slice(0, 5), ['spawn', 'trail:world:ridge', '-7200', '58', '-16000'])
 assert.deepEqual(
   JSON.parse(spawn[5]).packages.map((p) => p.id),

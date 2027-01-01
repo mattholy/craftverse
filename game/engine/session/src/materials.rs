@@ -224,6 +224,29 @@ impl Play {
         let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
         let entry = &self.materials.entries[self.materials.build[index].1];
         let mut state = entry.state.clone();
+        let face_player = self
+            .rules
+            .catalog
+            .block_use(&state.id)
+            .is_some_and(|binding| binding.face_player);
+        let by_yaw = face_player
+            || matches!(
+                entry.geometry,
+                Shape::Stairs(..) | Shape::Gate(_) | Shape::Boxes(_)
+            );
+        if by_yaw && let Some(value) = state.properties.get_mut("facing") {
+            // Device fronts point back towards the player even when targeting a floor or ceiling.
+            let (z, x) = yaw.sin_cos();
+            let (x, z) = if face_player { (-x, -z) } else { (x, z) };
+            *value = if x.abs() > z.abs() {
+                if x > 0. { "east" } else { "west" }
+            } else if z > 0. {
+                "south"
+            } else {
+                "north"
+            }
+            .into();
+        }
         let upper = || {
             let eye = -f64::from(self.actor.camera().unwrap().relative(hit.block)[1]);
             hit.normal[1] < 0
@@ -243,24 +266,12 @@ impl Play {
                     .properties
                     .insert("type".into(), if upper() { "top" } else { "bottom" }.into());
             }
-            Shape::Stairs(..) | Shape::Gate(_) | Shape::Boxes(_) => {
-                if let Some(value) = state.properties.get_mut("facing") {
-                    let (z, x) = yaw.sin_cos();
-                    *value = if x.abs() > z.abs() {
-                        if x > 0. { "east" } else { "west" }
-                    } else if z > 0. {
-                        "south"
-                    } else {
-                        "north"
-                    }
-                    .into();
-                }
-                if matches!(entry.geometry, Shape::Stairs(..)) {
-                    state
-                        .properties
-                        .insert("half".into(), if upper() { "top" } else { "bottom" }.into());
-                }
+            Shape::Stairs(..) => {
+                state
+                    .properties
+                    .insert("half".into(), if upper() { "top" } else { "bottom" }.into());
             }
+            _ if by_yaw => {}
             _ => return (next, self.materials.placement(index, face)),
         }
         (next, self.materials.resolve(&state).unwrap())

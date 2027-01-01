@@ -19,6 +19,16 @@ async function load(): Promise<Pack | undefined> {
     if (!pack) return
     const root = document.documentElement
     for (const [key, png] of Object.entries(pack.gui)) {
+      if (key.startsWith('panel_')) {
+        // A broken optional sheet must not blank the other panels or disable the pack.
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + png
+        try {
+          await image.decode()
+        } catch {
+          continue
+        }
+      }
       root.style.setProperty('--pack-' + key, imageUrl(png))
     }
     root.dataset.localPack = ''
@@ -27,6 +37,13 @@ async function load(): Promise<Pack | undefined> {
     // Static builds and offline sessions use the active game's palette.
     return
   }
+}
+
+export function panelTexture(key: 'crafting' | 'storage' | 'processing' | 'progress' | 'flame') {
+  const root = document.documentElement
+  return (
+    root.hasAttribute('data-local-pack') && !!root.style.getPropertyValue('--pack-panel_' + key)
+  )
 }
 
 async function decode({ png, uv, tint }: Face, size = 16) {

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub(super) struct Rules {
     pub life: Option<craftverse_engine::workshop::vitals::Life>,
     pub(super) catalog: Catalog,
-    station: StableId,
+    pub(super) station: StableId,
     pub(super) portable: bool,
     creative: bool,
     pub(super) capacity: usize,

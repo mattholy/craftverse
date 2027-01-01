@@ -1230,8 +1230,7 @@
       "craftverse:block:lever": "toggle",
       "craftverse:block:repeater": "rotate",
       "craftverse:block:redstone_torch": "rotate",
-      "craftverse:block:hopper": "rotate",
-      "craftverse:block:furnace": "rotate"
+      "craftverse:block:hopper": "rotate"
     }
   },
   "policies": [

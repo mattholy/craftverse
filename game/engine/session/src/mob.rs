@@ -330,7 +330,6 @@ enum Verb {
     Trial,
     Insert,
     Extract,
-    Use,
     Strike,
     Shoot,
 }
@@ -400,9 +399,6 @@ impl Play {
         }
         if matches!(a.verb, Verb::Insert | Verb::Extract) {
             return self.exchange(a.yaw, a.pitch, a.slot, matches!(a.verb, Verb::Insert));
-        }
-        if matches!(a.verb, Verb::Use) {
-            return self.press(a.yaw, a.pitch);
         }
         if matches!(a.verb, Verb::Trial) {
             return self.start_trial(&a);

@@ -35,6 +35,8 @@ struct Mining {
 #[derive(Default)]
 pub(super) struct Input {
     pub(super) world: Option<StableId>,
+    pub(super) secondary: bool,
+    pub(super) panel: Option<access::Grant>,
     serial: u32,
     pending: Option<Intent>,
     spent: bool,
@@ -42,6 +44,7 @@ pub(super) struct Input {
 }
 impl Input {
     pub(super) fn cancel(&mut self) {
+        self.panel = None;
         self.pending = None;
         self.mining = None;
     }
@@ -80,6 +83,9 @@ impl Play {
         let hit = self.pick(yaw, pitch)?;
         let voxel = self.world.get(hit.block).ok()??;
         let state = &self.materials.entries[voxel.id.index() as usize].state;
+        if place && !self.can_build_against(&state.id, index) {
+            return None;
+        }
         let command = if self.creative {
             if place {
                 let item = &self.materials.build.get(index)?.0;
@@ -122,6 +128,7 @@ impl Play {
         place: bool,
         item: &str,
     ) -> Option<String> {
+        self.input.panel = None;
         self.input.pending = None;
         self.input.serial = self.input.serial.checked_add(1)?;
         let index = if self.creative && !place && item.is_empty() {
@@ -661,7 +668,8 @@ fn independently_declared_triggers_never_grant_host_permissions() {
     assert_eq!(p.region("simulation"), before);
     let e = p.request_edit(0., -0.48, false, lever).unwrap();
     assert_eq!(p.commit_edit(&e), "ok");
-    assert_eq!(p.command(p.epoch(), use_port), "rejected");
+    // With the switch gone, the solid ground underneath has no use binding.
+    assert_eq!(p.command(p.epoch(), use_port), "pass");
 }
 
 #[test]
