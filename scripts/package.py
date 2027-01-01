@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 root = Path.cwd()
 fixtures = root / "tests/fixtures/packs"
@@ -48,6 +49,36 @@ def check_block_cases(sdk_dir):
             assert json.loads(result.stderr)["ok"] is False
 
 
+def check_pack_locales(sdk_dir):
+    # Exercise the extracted SDK without shipping a sample project or relying
+    # on the adjacent backpack repository being present in CI.
+    source = sdk_dir.parent / "localized ui"
+    (source / "assets").mkdir(parents=True)
+    shutil.copy(builtin / "trail/icon.png", source / "assets/icon.png")
+    shutil.copytree(builtin / "trail/ui", source / "ui")
+    shutil.copytree(builtin / "trail/localization", source / "localization")
+    (source / "localization/en-US.json").write_text('{"title":"Trail"}')
+    for tag in ("en", "zh-CN"):
+        (source / f"{tag}.md").write_text(f"# {tag}")
+    manifest = dict(format=1, id="trail", type=["mod"], version=[1, 0, 1],
+                    icon="assets/icon.png", default_locale="zh-CN",
+                    name={"zh-CN": "行囊", "en": "Trail"}, short_desc={"zh-CN": "整理背包"},
+                    long_desc={"zh-CN": "zh-CN.md", "en": "en.md"})
+    path = source / "manifest.cv.json"
+    path.write_text(json.dumps(manifest))
+    command = [sys.executable, "cvpack.py", source, source / "dist"]
+    archive = Path(json.loads(run(*command, cwd=sdk_dir))["path"])
+    original = archive.read_bytes()
+    with zipfile.ZipFile(archive) as bundle:
+        assert json.loads(bundle.read(path.name)) == manifest
+        assert bundle.read("en.md") == b"# en" and bundle.read("zh-CN.md") == b"# zh-CN"
+    for key in ("name", "short_desc", "long_desc"):
+        path.write_text(json.dumps({**manifest, key: {"en": "en.md"}}))
+        bad = subprocess.run(command, cwd=sdk_dir, capture_output=True, text=True)
+        assert bad.returncode == 1 and json.loads(bad.stderr)["code"] == f"default_locale:{key}"
+        assert archive.read_bytes() == original
+
+
 with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     stage = Path(tmp) / "stage"
     stage.mkdir()
@@ -75,6 +106,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
         for example in ("wind-brick", "salt-brick", "bay", "salt-coast"):
             subprocess.run([sys.executable, "validate.py", fixtures / example], cwd=unpacked, check=True)
         check_block_cases(unpacked)
+        check_pack_locales(unpacked)
         for package in (builtin / "trail", builtin / "pine", fixtures / "salt-coast"):
             result = run(sys.executable, "validate_ui.py", package, cwd=unpacked)
             assert json.loads(result) == {"ok": True, "id": "coast" if package.name == "salt-coast" else package.name}

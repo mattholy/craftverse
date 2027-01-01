@@ -108,11 +108,13 @@ try {
   const streams = []
   const installs = []
   let polls = 0
+  let detailRequests = 0
   page.on('response', (response) => {
     if (response.url() === origin + '/api/events') streams.push(response)
   })
   page.on('request', (request) => {
     if (request.url() === origin + '/api/status') polls++
+    if (request.url() === origin + '/api/packageDetails') detailRequests++
     if (request.url() === origin + '/api/install') installs.push(request.postDataJSON().github)
   })
   page.on('pageerror', (e) => errors.push(e.message))
@@ -270,18 +272,90 @@ try {
   delete bayFiles['manifest.json']
   const tides = filesFor(
     'tides',
-    { type: ['mod'], dependencies: { craftverse: '*' }, permission: ['open'] },
-    Object.fromEntries(
-      Object.entries(bayFiles).map(([k, v]) => [k, v.replaceAll('bay:', 'tides:')]),
-    ),
+    {
+      type: ['mod'],
+      dependencies: { craftverse: '*' },
+      permission: ['open'],
+      default_locale: 'en-US',
+      name: { 'zh-CN': '滨海工坊', 'en-US': 'Coastal workshop' },
+      short_desc: { zh: '制作潮池工具', 'en-US': 'Build rock pool tools' },
+      long_desc: { 'zh-CN': 'docs/zh-CN.md', 'en-US': 'README.md' },
+    },
+    {
+      ...Object.fromEntries(
+        Object.entries(bayFiles).map(([k, v]) => [k, v.replaceAll('bay:', 'tides:')]),
+      ),
+      'docs/zh-CN.md': '# 潮池\n**港口**工坊',
+    },
   )
+  const manifest = JSON.parse(tides['manifest.cv.json'])
+  const withManifest = (patch) => ({
+    ...tides,
+    'manifest.cv.json': JSON.stringify({ ...manifest, ...patch }),
+  })
+  for (const patch of [
+    { default_locale: undefined },
+    { default_locale: 'en_US' },
+    { name: { 'zh-CN': '滨海工坊', en: 'Coastal workshop' } },
+    { short_desc: { zh: '制作潮池工具' } },
+    { long_desc: { 'zh-CN': 'docs/zh-CN.md', en: 'README.md' } },
+    { long_desc: { ...manifest.long_desc, fr: 'missing.md' } },
+  ]) {
+    const response = await request('install', { files: withManifest(patch) })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).error, 'packageInvalid')
+  }
+  await upload('invalid.cvpack', withManifest({ short_desc: { zh: '缺少默认语言' } }))
+  await click('安装')
+  await expect(page.getByText(/安装包无效/)).toBeVisible()
+  assert.deepEqual(installs, [])
+  assert.deepEqual(await api('packageDetails'), [])
   await upload('bay.cvpack', tides)
   await click('安装')
   await expect.poll(async () => (await api('status')).mods.map((m) => m.id)).toContain('tides')
   const find = page.getByLabel('搜索名称、作者或简介')
   await find.fill('Estuary')
   await expect(page.locator('.pack img')).toHaveCount(1)
+  const details = (await api('packageDetails')).find((p) => p.id === 'tides')
+  assert.equal(details.info.default_locale, manifest.default_locale)
+  assert.deepEqual(details.info.name, manifest.name)
+  assert.deepEqual(details.info.short_desc, manifest.short_desc)
+  assert.deepEqual(details.info.description, {
+    'zh-CN': tides['docs/zh-CN.md'],
+    'en-US': tides['README.md'],
+  })
+  const detailsBefore = detailRequests
+  const digest = (await api('status')).mods.find((m) => m.id === 'tides').digest
+  const selected = page.locator('[data-value="tides@1.0.0"] .pack')
+  await find.fill('滨海工坊')
+  await expect(selected.locator('.summary')).toHaveText('制作潮池工具')
+  await find.fill('潮池工具')
+  await expect(page.locator('.details h2')).toHaveText('滨海工坊')
+  await expect(page.locator('.description strong')).toHaveText('港口')
+  await find.fill('tides')
+  await click('选择语言')
+  await page.getByText('English', { exact: true }).click()
+  await expect(selected.locator('strong')).toHaveText('Coastal workshop')
+  await expect(selected.locator('.summary')).toHaveText('Build rock pool tools')
+  await expect(page.locator('.details h2')).toHaveText('Coastal workshop')
   await expect(page.locator('.description strong')).toHaveText('Harbor')
+  await expect(page.locator('.details code')).toHaveText(digest)
+  const findEnglish = page.getByLabel('Search names, authors or descriptions')
+  await findEnglish.fill('滨海工坊')
+  await expect(selected).toHaveCount(0)
+  await findEnglish.fill('rock pool')
+  await expect(selected).toBeVisible()
+  await click('Choose language')
+  await page.getByText('简体中文', { exact: true }).click()
+  await expect(selected).toHaveCount(0)
+  await find.fill('tides')
+  await expect(page.locator('.description strong')).toHaveText('港口')
+  await expect(page.locator('.details code')).toHaveText(digest)
+  assert.equal(detailRequests, detailsBefore)
+  assert.deepEqual(
+    (await api('packageDetails')).find((p) => p.id === 'tides'),
+    details,
+  )
   const downloaded = page.waitForEvent('download')
   await click('导出包')
   const savedFiles = await unpack(readFileSync(await (await downloaded).path()))
@@ -294,7 +368,14 @@ try {
   }
   const paintFiles = filesFor(
     'isle',
-    { type: ['resource'], resources: ['textures'] },
+    {
+      type: ['resource'],
+      resources: ['textures'],
+      default_locale: 'en-US',
+      name: { 'en-US': 'Sunrise palette' },
+      short_desc: { 'en-US': 'Color the coast' },
+      long_desc: { 'en-US': 'README.md' },
+    },
     {
       'resources/resource.json': JSON.stringify(paint),
     },
@@ -341,6 +422,12 @@ try {
   await api('install', { files: shaderFiles('haze') })
   await expect(page.locator('[data-name=shaders]')).toHaveCount(0)
   await page.locator('[data-name=resources]').click()
+  await find.fill('Sunrise palette')
+  await expect(page.locator('.details h2')).toHaveText('Sunrise palette')
+  await expect(page.locator('.pack .summary')).toHaveText('Color the coast')
+  await expect(page.locator('.description strong')).toHaveText('Harbor')
+  await find.fill('')
+  console.log('Localized names, search, Markdown, fallback and unchanged package locks passed')
   await expect(page.getByTestId('shaders-available')).toContainText('glow')
   await expect(page.getByTestId('shaders-available')).toContainText('haze')
   await api('install', { files: shaderFiles('smoke') })
@@ -414,11 +501,13 @@ try {
       if (before) await expect(pack('active', id + '@' + before)).toBeVisible()
       await toggle('available', id + '@' + version)
       await expect(pack('active', id + '@' + version)).toBeVisible()
+      if (id === 'tides') await expect(pack('active', id + '@' + version)).toContainText('滨海工坊')
       await expect(page.getByTestId('pack-active').locator('[data-value]')).toHaveCount(1)
       await page.getByTestId('pack-confirm').click()
       await expect(page.getByTestId('pack-active')).toHaveCount(0)
     }
     await expect(page.getByTestId('pack-summary').locator('span')).toHaveCount(3)
+    await expect(page.getByTestId('pack-summary')).toContainText('滨海工坊')
   }
   const beforeCreate = await api('status')
   await click('创建世界')

@@ -5,11 +5,13 @@ import {
   provide,
   ref,
   shallowRef,
+  watch,
   inject,
   type InjectionKey,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDialog, useMessage } from 'naive-ui'
+import { localized, type LocalizedText } from '../../../shared/cvpack/locales'
 import zh from '../localization/zh-CN.json'
 
 export type Session = 'guest' | 'change' | 'ready'
@@ -22,6 +24,23 @@ export type Member = {
   permissions: string[]
 }
 export type Line = { name: string; text: string; at: number; system: boolean }
+export type Upload<Text = string> = {
+  id: string
+  target: string
+  version: string
+  kind: 'mod' | 'resource' | 'shader'
+  revision: string
+  size: number
+  info: {
+    default_locale: string
+    name: Text
+    icon: string
+    author?: string
+    short_desc: Text
+    description?: Text | null
+    repo?: string
+  }
+}
 export type Slot = {
   number: number
   id: string
@@ -201,6 +220,40 @@ function createPanel() {
       else message.error(t(errorKey(e)))
     }
   }
+
+  // Artwork and Markdown stay out of SSE. Share the original dictionaries
+  // between management and world selection without a request on locale change.
+  const details = shallowRef<Upload<LocalizedText>[]>([])
+  watch([() => data.value?.revisions.join(','), page], async ([, current], _, cleanup) => {
+    const revisions = data.value?.revisions ?? []
+    details.value = details.value.filter((item) => revisions.includes(item.revision))
+    if (
+      details.value.length === revisions.length ||
+      (current !== 'packages' && current !== 'worlds')
+    )
+      return
+    let stale = false
+    cleanup(() => {
+      stale = true
+    })
+    const list: Upload<LocalizedText>[] | undefined = await readPackages('packageDetails')
+    if (!stale && list) details.value = list.filter((item) => revisions.includes(item.revision))
+  })
+  const uploads = computed<Upload[]>(() =>
+    details.value.map(({ info, ...item }) => {
+      const translate = (value: LocalizedText) =>
+        localized(value, locale.value, info.default_locale)
+      return {
+        ...item,
+        info: {
+          ...info,
+          name: translate(info.name),
+          short_desc: translate(info.short_desc),
+          description: info.description ? translate(info.description) : undefined,
+        },
+      }
+    }),
+  )
   type Mutation =
     | 'member'
     | 'create'
@@ -318,6 +371,7 @@ function createPanel() {
     samples,
     refresh,
     authenticate,
+    uploads,
     readPackages,
     act,
     confirm,

@@ -1,15 +1,18 @@
 import validate from 'virtual:cv-manifest.cv-schema'
-import type { Files } from './source'
+import { localeFile, maxBytes, type Files } from './source'
 import { png } from './archive'
+
+import { localized, translations, type LocalizedText, type Catalog } from './locales'
 
 export interface Manifest {
   format: 1
   id: string
-  name?: string
+  name?: LocalizedText
+  default_locale?: string
   version: [number, number, number]
   icon: string
-  short_desc: string
-  long_desc?: string
+  short_desc: LocalizedText
+  long_desc?: LocalizedText
   author?: string
   type: ('mod' | 'resource')[]
   resources?: string[]
@@ -32,6 +35,7 @@ export interface Field {
   target: 'backpack.columns' | 'hud.visible' | 'bloom.intensity'
 }
 export interface Metadata {
+  default_locale?: string
   id: string
   name: string
   version: string
@@ -43,6 +47,17 @@ export interface Metadata {
   repo?: string
 }
 const invalid = () => new Error('packageInvalid')
+
+export function descriptionPaths(m: Manifest): string[] {
+  if (!m.long_desc) return []
+  return typeof m.long_desc === 'string' ? [m.long_desc] : Object.values(m.long_desc)
+}
+
+// Do not use the display locale for anything that participates in a digest.
+export function defaultName(m: Manifest) {
+  const fallback = m.default_locale ?? 'zh-CN'
+  return localized(m.name ?? m.id, fallback, fallback)
+}
 
 export function updateUrl(repo: unknown) {
   if (typeof repo !== 'string' || repo.length > 2048) return
@@ -63,8 +78,8 @@ export function compareVersions(a: string, b: string) {
 
 // JSON.parse accepts duplicate keys. Reject ambiguous manifest and config
 // objects, including escaped spellings of the same member name.
-function document(text: string) {
-  if (!text || text.length > 65536) throw invalid()
+export function parseDocument(text: string, limit = 65536) {
+  if (!text || text.length > limit) throw invalid()
   const result = JSON.parse(text)
   const stack: Set<string>[] = []
   for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]/g)) {
@@ -82,7 +97,7 @@ function document(text: string) {
 
 export function configFields(text?: string): Field[] {
   if (text === undefined) return []
-  const doc = document(text)
+  const doc = parseDocument(text)
   if (
     doc?.format !== 1 ||
     Object.keys(doc).length !== 2 ||
@@ -128,23 +143,35 @@ export function configFields(text?: string): Field[] {
 }
 
 export function readManifest(files: Files): Manifest {
-  const m: Manifest = document(files['manifest.cv.json']!)
+  const m: Manifest = parseDocument(files['manifest.cv.json']!)
   if (
     !validate(m) ||
     files['manifest.json'] !== undefined ||
     m.script ||
     !files[m.icon] ||
     !png(files[m.icon]!) ||
-    (m.long_desc &&
-      (!files[m.long_desc]?.trim() || new Blob([files[m.long_desc]!]).size > 128 * 1024)) ||
     (m.config && !files[m.config]) ||
     (!m.config && Object.hasOwn(files, 'ui/config.json'))
   )
     throw invalid()
+  for (const field of [m.name, m.short_desc, m.long_desc]) {
+    if (typeof field === 'object' && (!m.default_locale || !Object.hasOwn(field, m.default_locale)))
+      throw invalid()
+  }
+  const descriptions = new Set<string>()
+  let bytes = 0
+  for (const path of descriptionPaths(m)) {
+    const text = files[path]
+    if (!text?.trim()) throw invalid()
+    const size = new Blob([text]).size
+    bytes += size
+    if (size > 128 * 1024 || bytes > 512 * 1024) throw invalid()
+    descriptions.add(path)
+  }
   for (const path of Object.keys(files)) {
     if (
       (path.endsWith('.png') && path !== m.icon) ||
-      (path.endsWith('.md') && path !== m.long_desc)
+      (path.endsWith('.md') && !descriptions.has(path))
     )
       throw invalid()
   }
@@ -158,17 +185,20 @@ export function readManifest(files: Files): Manifest {
   }
   return m
 }
-export function metadata(files: Files): Metadata | undefined {
+export function metadata(files: Files, locale?: string): Metadata | undefined {
   if (!Object.hasOwn(files, 'manifest.cv.json')) return
   const m = readManifest(files)
+  const fallback = m.default_locale ?? 'zh-CN'
+  const text = (value: LocalizedText) => localized(value, locale ?? fallback, fallback)
   return {
+    default_locale: m.default_locale,
     id: m.id,
-    name: m.name ?? m.id,
+    name: text(m.name ?? m.id),
     version: m.version.join('.'),
     author: m.author,
-    short_desc: m.short_desc,
+    short_desc: text(m.short_desc),
     permissions: (m.permission ?? []).map((name) => m.id + ':permission:' + name),
-    description: m.long_desc ? files[m.long_desc] : undefined,
+    description: m.long_desc ? files[text(m.long_desc)] : undefined,
     icon: 'data:image/png;base64,' + files[m.icon],
     repo: updateUrl(m.repo)?.slice(0, -'/releases/latest'.length),
   }
@@ -185,7 +215,7 @@ export function normalize(files: Files): Files {
     'manifest.json': JSON.stringify({
       format: 1,
       id,
-      name: m.name ?? id,
+      name: defaultName(m),
       version: m.version.join('.'),
       type,
       license,
@@ -196,8 +226,22 @@ export function normalize(files: Files): Files {
       graph: type === 'shader' ? 'effects.json' : undefined,
     }),
   }
+  const auxiliary = new Set([
+    'manifest.cv.json',
+    m.icon,
+    ...descriptionPaths(m),
+    m.config,
+    'LICENSE',
+  ])
+  const catalogs = new Map<string, Catalog>()
   for (const [path, text] of Object.entries(files)) {
-    if (['manifest.cv.json', m.icon, m.long_desc, m.config, 'LICENSE'].includes(path)) continue
+    if (auxiliary.has(path)) continue
+    if (type === 'mod' && m.default_locale && path.startsWith('localization/')) {
+      const tag = localeFile.exec(path)?.[1]
+      if (!tag) throw invalid()
+      catalogs.set(tag, parseDocument(text, maxBytes))
+      continue
+    }
     if (type === 'mod') {
       if (path.startsWith('resources/') || path === 'effects.json' || path === 'resource.json')
         throw invalid()
@@ -215,6 +259,16 @@ export function normalize(files: Files): Files {
       )
         throw invalid()
       result[name] = text
+    }
+  }
+  // Project multilingual documents into the two engine slots. The Rust
+  // host serializes the same sorted keys. Preserve legacy document bytes.
+  if (catalogs.size) {
+    const { keys, resolve } = translations(catalogs, m.default_locale!)
+    for (const tag of ['zh-CN', 'en-US']) {
+      result['localization/' + tag + '.json'] = JSON.stringify(
+        Object.fromEntries(keys.map((key) => [key, resolve(key, tag)])),
+      )
     }
   }
   if (Object.keys(result).length < 2) throw invalid()

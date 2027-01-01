@@ -5,7 +5,10 @@ export type Files = Record<string, string>
 export const maxBytes = 8 * 1024 * 1024
 export const maxFiles = 2048
 const supported =
-  /^(?:(?:game|ui|world)|data\/(?:blocks\/[a-z][a-z0-9_]*|workshop|worldgen)|ui\/(?:creative|panels|actions|sounds|theme)|localization\/(?:zh-CN|en-US))\.json$/
+  /^(?:(?:game|ui|world)|data\/(?:blocks\/[a-z][a-z0-9_]*|workshop|worldgen)|ui\/(?:creative|panels|actions|sounds|theme))\.json$/
+
+export const localeFile =
+  /^localization\/([a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?)\.json$/
 
 const extension = '.cvpack'
 const invalid = () => new Error('packageInvalid')
@@ -23,6 +26,7 @@ async function archive(bytes: Uint8Array): Promise<Files> {
     Object.keys(files).some(
       (path) =>
         !supported.test(path) &&
+        !localeFile.test(path) &&
         !/^(?:manifest\.cv\.json|LICENSE|ui\/config\.json|resources\/(?:ui\/theme|effects|resource)\.json|assets\/.*\.png|.*\.md)$/.test(
           path,
         ),

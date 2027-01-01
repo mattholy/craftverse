@@ -3,7 +3,7 @@ import panels from '../../../builtin/trail/ui/panels.json'
 import zh from '../../../builtin/trail/localization/zh-CN.json'
 import en from '../../../builtin/trail/localization/en-US.json'
 import { ref } from 'vue'
-import { localizedLabels } from './labels'
+import { packLabels } from './labels'
 import type { UiRegistry } from './registry'
 
 export const trail = {
@@ -20,10 +20,7 @@ export function registerMod(
   capacity: () => number,
 ) {
   const expanded = ref(false)
-  const labels = localizedLabels(
-    files['localization/zh-CN.json']!,
-    files['localization/en-US.json'] ?? {},
-  )
+  const labels = packLabels(files)
   const details = labels.details
   registry.register(JSON.stringify(files['ui/panels.json']), {
     owner: files['manifest.json'].id,

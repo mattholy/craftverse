@@ -37,6 +37,33 @@
       "additionalProperties": {
         "$ref": "#/$defs/requirement"
       }
+    },
+    "locale": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?![\\s\\S])"
+    },
+    "localizations": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/locale"
+      },
+      "description": "每个语言表都必须包含 default_locale 指定的键。宿主会额外检查此规则。"
+    },
+    "name": {
+      "type": "string",
+      "$ref": "#/$defs/text",
+      "maxLength": 96
+    },
+    "short_desc": {
+      "type": "string",
+      "$ref": "#/$defs/text",
+      "maxLength": 160
+    },
+    "long_desc": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*[.]md(?![\\s\\S])"
     }
   },
   "properties": {
@@ -69,14 +96,32 @@
       }
     },
     "short_desc": {
-      "type": "string",
-      "$ref": "#/$defs/text",
-      "maxLength": 160
+      "oneOf": [
+        {
+          "$ref": "#/$defs/short_desc"
+        },
+        {
+          "type": "object",
+          "$ref": "#/$defs/localizations",
+          "additionalProperties": {
+            "$ref": "#/$defs/short_desc"
+          }
+        }
+      ]
     },
     "name": {
-      "type": "string",
-      "$ref": "#/$defs/text",
-      "maxLength": 96
+      "oneOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "type": "object",
+          "$ref": "#/$defs/localizations",
+          "additionalProperties": {
+            "$ref": "#/$defs/name"
+          }
+        }
+      ]
     },
     "author": {
       "type": "string",
@@ -89,9 +134,18 @@
       "maxLength": 128
     },
     "long_desc": {
-      "type": "string",
-      "maxLength": 256,
-      "pattern": "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*[.]md(?![\\s\\S])"
+      "oneOf": [
+        {
+          "$ref": "#/$defs/long_desc"
+        },
+        {
+          "type": "object",
+          "$ref": "#/$defs/localizations",
+          "additionalProperties": {
+            "$ref": "#/$defs/long_desc"
+          }
+        }
+      ]
     },
     "repo": {
       "description": "建议填写公开仓库的 HTTPS URL。任意无效值只关闭更新检查，由宿主单独解析。"
@@ -190,9 +244,36 @@
     },
     "config": {
       "const": "ui/config.json"
+    },
+    "default_locale": {
+      "$ref": "#/$defs/locale",
+      "description": "名称、简介或详细说明使用语言表时必填。仅使用普通字符串且省略时，默认语言为 zh-CN。"
     }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "short_desc": {
+            "type": "string"
+          },
+          "long_desc": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "default_locale": true
+        },
+        "required": [
+          "default_locale"
+        ]
+      }
+    },
     {
       "if": {
         "properties": {

@@ -335,7 +335,17 @@ try {
     ]),
   )
   delete sourceFiles['manifest.json']
-  const files = filesFor('coast', { type: ['mod'], name: 'Test coast' }, sourceFiles)
+  // The panel and both clients must agree on the same digest when the
+  // package supplies a general default language and partial translations.
+  sourceFiles['localization/zh.json'] = sourceFiles['localization/zh-CN.json']
+  sourceFiles['localization/zh-CN.json'] = JSON.stringify({ action_pack: '海岸背包' })
+  sourceFiles['localization/en.json'] = sourceFiles['localization/en-US.json']
+  delete sourceFiles['localization/en-US.json']
+  const files = filesFor(
+    'coast',
+    { type: ['mod'], default_locale: 'zh', name: { zh: '海岸', en: 'Test coast' } },
+    sourceFiles,
+  )
   await api('install', { files })
   const second = await api('create', {
     name: 'Coast',

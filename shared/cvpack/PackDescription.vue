@@ -2,7 +2,7 @@
 import { parseMarkdown, type RenderedNode } from '@mattholy/anymd/parser'
 import { computed, h, type VNodeChild } from 'vue'
 
-const props = defineProps<{ text: string }>()
+const props = defineProps<{ text: string; name: string }>()
 // Untrusted package descriptions may format text but never create active
 // content. No URLs, directive attributes, raw HTML or tag names are forwarded.
 const tags = new Map([
@@ -35,7 +35,18 @@ const content = computed(() => {
     return tag ? h(tag, children) : children
   }
   try {
-    return render(parseMarkdown(props.text))
+    const doc = parseMarkdown(props.text)
+    // The manager already displays the localized name above the description.
+    // Keep authored section headings and the original export intact.
+    if (doc.type === 'root') {
+      const first = doc.children[0]
+      if (first?.type === 'heading' && first.depth === 1 && first.children.length === 1) {
+        const label = first.children[0]
+        if (label?.type === 'text' && label.value === props.name)
+          return render({ ...doc, children: doc.children.slice(1) })
+      }
+    }
+    return render(doc)
   } catch {
     return props.text
   }

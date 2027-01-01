@@ -347,6 +347,19 @@ test('manage local and GitHub packages, enable per world and clean up after unin
 test('install, configure, use and remove an independently built backpack', async ({ page }) => {
   test.skip(!process.env.CV_BACKPACK, 'Pass the external SDK .cvpack via CV_BACKPACK')
   test.setTimeout(120000)
+  const { unpack } = await import('../shared/cvpack/archive.ts')
+  const { readFile } = await import('node:fs/promises')
+  const read = async (path) => JSON.parse((await unpack(await readFile(path)))['manifest.cv.json'])
+  const header = await read(process.env.CV_BACKPACK)
+  const version = header.version.join('.')
+  const previous = process.env.CV_BACKPACK_PREVIOUS
+    ? (await read(process.env.CV_BACKPACK_PREVIOUS)).version.join('.')
+    : undefined
+  const language = (tag) =>
+    page.evaluate((tag) => {
+      Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true })
+      globalThis.dispatchEvent(new Event('languagechange'))
+    }, tag)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const tab = (name) => page.getByRole('tab', { name, exact: true })
   const inventory = page.locator(
@@ -360,7 +373,28 @@ test('install, configure, use and remove an independently built backpack', async
   await page.goto('./')
   await settings(page)
   await button('模组').click()
-  await page.locator('.pack-manager input[type=file]').setInputFiles(process.env.CV_BACKPACK)
+  const input = page.locator('.pack-manager input[type=file]')
+  const selected = page.locator('.pack-row[aria-pressed=true]')
+  if (previous) {
+    await input.setInputFiles(process.env.CV_BACKPACK_PREVIOUS)
+    await expect(selected).toContainText(previous)
+  }
+  await input.setInputFiles(process.env.CV_BACKPACK)
+  await expect(selected).toContainText(version)
+  if (header.default_locale && typeof header.name === 'object') {
+    for (const tag of ['en-US', 'zh-CN']) {
+      await language(tag)
+      await expect(selected.locator('strong')).toHaveText(header.name[tag])
+      await expect(
+        page.locator('.pack-details').getByRole('heading', { name: header.name[tag], exact: true }),
+      ).toHaveCount(1)
+      await expect(selected.locator('.summary')).toHaveText(header.short_desc[tag])
+      await expect(page.locator('.pack-details')).toContainText(
+        tag === 'en-US' ? 'Install and play' : '安装和使用',
+      )
+      await page.screenshot({ path: 'dist/p19-selection/manager-' + tag + '.png' })
+    }
+  }
   await expect(page.locator('.pack-details')).toContainText('backpack:ui:backpack')
   await expect(page.locator('.pack-row[aria-pressed=true] img')).toHaveJSProperty(
     'naturalWidth',
@@ -373,17 +407,31 @@ test('install, configure, use and remove an independently built backpack', async
   await button('新建世界').click()
   await page.getByLabel('种子').fill('42')
   await tab('模组与材质包').click()
-  await page.getByLabel(/随行背包/).check()
+  const choice = page.locator('[data-kind="mods"] [data-package="backpack"]')
+  if (previous) {
+    const select = choice.locator('select')
+    await expect(select).toHaveValue(version)
+    await select.selectOption(previous)
+    await expect(select).toHaveValue(previous)
+    await select.selectOption(version)
+  }
+  await choice.getByRole('checkbox').check()
   await tab('随行背包').click()
   await page.getByRole('slider', { name: '每行格数' }).press('ArrowRight')
   await page.screenshot({ path: 'dist/p19/config.png' })
   await button('创建').click()
   await expect(meter).toBeVisible({ timeout: 20000 })
+  if (header.default_locale) {
+    await language('en-US')
+    await expect(meter).toHaveAccessibleName('Slots used')
+    await language('zh-CN')
+    await expect(meter).toHaveAccessibleName('已用格数')
+  }
   await openPause(page)
   await button('世界设置').click()
   const readOnly = page.locator('.readonly-packs [data-package="backpack"]')
   await expect(readOnly).toContainText('随行背包')
-  await expect(readOnly).toContainText('1.0.0')
+  await expect(readOnly).toContainText(version)
   await expect(readOnly.locator('dt')).toHaveText(['每行格数', '显示背包容量'])
   await expect(readOnly.locator('dd')).toHaveText(['7', '已启用'])
   await expect(readOnly.locator('input,select,button')).toHaveCount(0)

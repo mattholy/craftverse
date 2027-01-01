@@ -1,14 +1,16 @@
 import {
   configFields,
-  metadata,
+  defaultName,
+  descriptionPaths,
+  parseDocument,
   readManifest,
   type Field,
 } from '../../../../shared/cvpack/manifest'
-import type { Files as Documents } from '../../../../shared/cvpack/source'
+import { localeFile, type Files as Documents } from '../../../../shared/cvpack/source'
 import { i18n } from '../i18n'
 import validate from 'virtual:cv-manifest-schema'
 import validPanels from 'virtual:cv-ui-schema'
-import { localizedLabels } from './labels'
+import { info, packLabels } from './labels'
 import { trail } from './mod'
 import { resolveThemes } from './theme'
 
@@ -18,24 +20,17 @@ export interface Files {
   'manifest.json': { id: string; name: string; version: string; type: string; license?: string }
   'ui/theme.json'?: unknown
   'ui/panels.json'?: unknown
-  'localization/zh-CN.json'?: Record<string, string>
-  'localization/en-US.json'?: Record<string, string>
+  [path: `localization/${string}.json`]: Record<string, string> | undefined
 }
-export const paths = {
-  mods: ['manifest.json', 'ui/panels.json', 'localization/zh-CN.json', 'localization/en-US.json'],
-  textures: ['manifest.json', 'ui/theme.json'],
+function supportsFile(section: Section, path: string) {
+  return section === 'mods'
+    ? path === 'ui/panels.json' || localeFile.test(path)
+    : path === 'ui/theme.json'
 }
 export const limit = 256 * 1024
 export const size = (files: Files) => new Blob([JSON.stringify(files.source ?? files)]).size
 export const packKey = (files: Files) => manifest(files).id + '@' + manifest(files).version
-// Installed documents are immutable. Reuse decoded metadata while searching or switching languages.
-const details = new WeakMap<Documents, NonNullable<ReturnType<typeof metadata>>>()
-export function info(files: Files) {
-  if (!files.source) return
-  const value = details.get(files.source) ?? metadata(files.source)
-  if (value) details.set(files.source, value)
-  return value
-}
+export { info }
 export function fieldSection(field: Field): Section {
   return field.target === 'bloom.intensity' ? 'textures' : 'mods'
 }
@@ -94,15 +89,15 @@ export function fromDocuments(documents: Documents): Files {
   const header = {
     format: 1,
     id: m.id,
-    name: m.name ?? m.id,
+    name: defaultName(m),
     type: mod ? 'mod' : 'resource',
     version: m.version.join('.'),
     ...(m.license ? { license: m.license } : {}),
   }
   const contents: Documents = {}
-  const allowed = ['manifest.cv.json', m.icon, m.config, m.long_desc, 'LICENSE']
+  const allowed = new Set(['manifest.cv.json', m.icon, m.config, ...descriptionPaths(m), 'LICENSE'])
   for (const [path, text] of Object.entries(documents)) {
-    if (allowed.includes(path)) continue
+    if (allowed.has(path)) continue
     if (path === 'resources/ui/theme.json' && m.resources?.includes('theme'))
       contents['ui/theme.json'] = text
     else if (path === 'resources/effects.json' && m.resources?.includes('shader')) {
@@ -119,7 +114,7 @@ export function fromDocuments(documents: Documents): Files {
         Object.keys(pass).length !== 3
       )
         throw new Error('cv:uiInvalid')
-    } else if (mod && paths.mods.slice(1).includes(path)) contents[path] = text
+    } else if (mod && supportsFile('mods', path)) contents[path] = text
     else throw new Error('cv:uiInvalid')
   }
   if (
@@ -130,7 +125,7 @@ export function fromDocuments(documents: Documents): Files {
   const files: Files = {
     source: documents,
     'manifest.json': header,
-    ...Object.fromEntries(Object.entries(contents).map(([k, v]) => [k, JSON.parse(v)])),
+    ...Object.fromEntries(Object.entries(contents).map(([k, v]) => [k, parseDocument(v, limit)])),
   }
   validatePack(files, section(files))
   return files
@@ -157,7 +152,10 @@ export function validatePack(files: Files, expected: Section) {
     ) ||
     Object.keys(files).some(
       (k) =>
-        k !== 'source' && !paths[expected].includes(k) && !(files.source && k === 'ui/theme.json'),
+        k !== 'source' &&
+        k !== 'manifest.json' &&
+        !supportsFile(expected, k) &&
+        !(files.source && k === 'ui/theme.json'),
     ) ||
     size(files) > limit
   )
@@ -165,7 +163,12 @@ export function validatePack(files: Files, expected: Section) {
   if (expected === 'mods') {
     const doc = files['ui/panels.json'] as {
       id?: string
-      panels: { id: string; target: string; children: { type: string; bind?: string }[] }[]
+      panels: {
+        id: string
+        title: string
+        target: string
+        children: { type: string; bind?: string; label?: string }[]
+      }[]
     }
     if (
       !validPanels(doc) ||
@@ -188,17 +191,16 @@ export function validatePack(files: Files, expected: Section) {
       )
         throw new Error('cv:uiInvalid')
     }
-    const zh = files['localization/zh-CN.json']
-    const en = files['localization/en-US.json'] ?? {}
-    if (
-      !zh ||
-      typeof zh !== 'object' ||
-      typeof en !== 'object' ||
-      Array.isArray(zh) ||
-      Array.isArray(en)
-    )
-      throw new Error('cv:uiInvalid')
-    localizedLabels(zh, en)
+    const labels = packLabels(files)
+    for (const panel of doc.panels) {
+      if (
+        !Object.hasOwn(labels, panel.title) ||
+        panel.children.some(
+          (node) => node.label !== undefined && !Object.hasOwn(labels, node.label),
+        )
+      )
+        throw new Error('cv:uiInvalid')
+    }
   }
   if (
     ((expected === 'textures' && !files.source?.['resources/effects.json']) ||
@@ -328,6 +330,10 @@ export const tokenCount = (files: Files) =>
   Object.keys((files['ui/theme.json'] as { tokens: object } | undefined)?.tokens ?? {}).length
 
 export function displayName(files: Files) {
+  const details = info(files)
+  // Explicit manifest locales own the public name. Earlier UI packs used
+  // their panel title as a localized catalog name.
+  if (details?.default_locale) return details.name
   const en =
     i18n.global.locale.value === 'en-US' ? files['localization/en-US.json']?.title : undefined
   return en ?? files['localization/zh-CN.json']?.title ?? manifest(files).name

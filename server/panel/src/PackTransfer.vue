@@ -9,31 +9,36 @@ import {
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
 import type { Status } from './panel'
-import { activate, packKey, packOrder, modOptions, type VisualKind } from './worldPacks'
+import { activate, packKey, packOrder, modList, type VisualKind } from './worldPacks'
 import DefaultResource from './DefaultResource.vue'
 
 type Option = { value: string; label: string; disabledReason?: string }
-const { kind, status, selected, running } = defineProps<{
+const { kind, status, selected, running, labels } = defineProps<{
   kind: VisualKind | 'mods'
   status: Status
   selected: string[]
   running: boolean
+  labels: Map<string, string>
 }>()
 const emit = defineEmits<{ cancel: []; apply: [values: string[]] }>()
 const { t } = useI18n()
 // Keep changes local to this dialog until explicitly confirmed.
 const draft = ref(packOrder(kind, selected))
 const options = computed<Option[]>(() => {
-  if (kind === 'mods') return modOptions(status)
-  return status[kind].map((pack) => ({
-    label: pack.id + ' · ' + pack.version,
-    value: packKey(status, pack),
-    disabledReason:
-      running && 'compatible' in pack && !pack.compatible ? t('packages.incompatible') : undefined,
-  }))
+  const packs = kind === 'mods' ? modList(status) : status[kind]
+  return packs.map((pack) => {
+    const value = packKey(status, pack)
+    return {
+      value,
+      label: labels.get(value) ?? value,
+      disabledReason:
+        running && 'compatible' in pack && !pack.compatible
+          ? t('packages.incompatible')
+          : undefined,
+    }
+  })
 })
 const columns = computed(() => {
-  const labels = new Map(options.value.map(({ value, label }) => [value, label]))
   return [
     {
       active: false,

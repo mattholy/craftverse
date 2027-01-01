@@ -38,7 +38,7 @@ const { status, operation, world } = defineProps<{
 }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
-const { act, pending } = usePanel()
+const { act, pending, uploads } = usePanel()
 // Keep the edit baseline unchanged across SSE snapshots. The host checks it
 // before saving so another administrator's updates cannot be overwritten.
 const previous = world
@@ -52,14 +52,22 @@ const resources = ref([...(previous?.resources ?? [])])
 const shaders = ref([...(previous?.shaders ?? [])])
 const transfer = ref<'mods' | VisualKind>()
 const choices = { mods, resources, shaders }
-const summary = computed(() => {
-  const labels = new Map(modOptions(status).map((p) => [p.value, p.label]))
+const labels = computed(() => {
+  const names = new Map(modOptions(status).map((p) => [p.value, p.label]))
   for (const pack of [...status.resources, ...status.shaders])
-    labels.set(packKey(status, pack), pack.id + ' · ' + pack.version)
+    names.set(packKey(status, pack), pack.id + ' · ' + pack.version)
+  for (const { target, version, info } of uploads.value) {
+    const key = target + '@' + version
+    const pin = names.get(key)
+    if (pin && info.name !== target) names.set(key, info.name + ' · ' + pin)
+  }
+  return names
+})
+const summary = computed(() => {
   return (['mods', 'resources', 'shaders'] as const).flatMap((kind) =>
     packOrder(kind, choices[kind].value).map((key) => ({
       key,
-      label: labels.get(key),
+      label: labels.value.get(key),
     })),
   )
 })
@@ -337,6 +345,7 @@ async function submit() {
   </NModal>
   <PackTransfer
     v-if="transfer"
+    :labels="labels"
     :kind="transfer"
     :status="status"
     :selected="choices[transfer].value"

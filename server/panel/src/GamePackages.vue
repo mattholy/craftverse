@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { modList, selectedMods, packKey, packOrder, type VisualKind } from './worldPacks'
 import PackageInstall from './PackageInstall.vue'
 import DefaultResource from './DefaultResource.vue'
@@ -26,25 +26,9 @@ import {
   SearchOutline,
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
-import { type Status, usePanel } from './panel'
+import { type Status, type Upload, usePanel } from './panel'
 
 type Kind = 'mods' | VisualKind
-type Upload = {
-  id: string
-  target: string
-  version: string
-  kind: 'mod' | 'resource' | 'shader'
-  revision: string
-  size: number
-  info: {
-    name: string
-    icon: string
-    author?: string
-    short_desc: string
-    description?: string
-    repo?: string
-  }
-}
 type Pack = {
   kind: Kind
   key: string
@@ -57,13 +41,12 @@ type Pack = {
 }
 const { status } = defineProps<{ status: Status }>()
 const { t, locale } = useI18n()
-const { pending, copy, act, active, readPackages, confirm } = usePanel()
+const { pending, copy, act, active, uploads, readPackages, confirm } = usePanel()
 const message = useMessage()
 const installer = ref<'local' | 'github'>()
 const tab = ref<'mods' | 'resources'>('mods')
 const search = ref('')
 const selected = ref('')
-const uploads = shallowRef<Upload[]>([])
 const checks = ref<Record<string, string>>({})
 const checking = ref(false)
 const controller = new AbortController()
@@ -72,21 +55,6 @@ watch(tab, () => {
   search.value = ''
   selected.value = ''
 })
-// Don't include artwork or descriptions in repeated SSE snapshots.
-watch(
-  () => status.revisions.join(','),
-  async (key, _, cleanup) => {
-    let stale = false
-    cleanup(() => {
-      stale = true
-    })
-    uploads.value = uploads.value.filter((u) => status.revisions.includes(u.revision))
-    if (!key) return
-    const list = await readPackages('packageDetails')
-    if (!stale && list) uploads.value = list
-  },
-  { immediate: true },
-)
 
 const catalog = computed(() => {
   const activated = active.value && selectedMods(status, active.value)
@@ -195,11 +163,13 @@ async function check(item: Upload, version: string) {
       source,
       AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
     )
-    const candidate = metadata(files)
+    const candidate = metadata(files, locale.value)
     if (!candidate || candidate.id !== item.id || updateUrl(candidate.repo) !== source)
       throw new Error()
     normalize(files)
-    if (controller.signal.aborted || !status.revisions.includes(item.revision)) return
+    // The display language can change while the release is downloading.
+    const original = uploads.value.find((entry) => entry.revision === item.revision)
+    if (controller.signal.aborted || !original || !status.revisions.includes(item.revision)) return
     const expected = checks.value[item.revision]
     if (
       compareVersions(candidate.version, version) <= 0 ||
@@ -210,7 +180,7 @@ async function check(item: Upload, version: string) {
     } else if (expected === candidate.version) {
       confirm(
         t('packages.update'),
-        t('packages.updateHint', { name: item.info.name, version: expected, source }),
+        t('packages.updateHint', { name: original.info.name, version: expected, source }),
         async () => {
           const installed = await act('update', { ...reference(item), files, github: source })
           if (installed) delete checks.value[item.revision]
@@ -337,7 +307,11 @@ async function check(item: Upload, version: string) {
             ></NButton>
           </div>
           <p v-if="upload">{{ upload.info.short_desc }}</p>
-          <PackDescription v-if="upload?.info.description" :text="upload.info.description" />
+          <PackDescription
+            v-if="upload?.info.description"
+            :name="upload.info.name"
+            :text="upload.info.description"
+          />
           <p v-if="active && current.compatible === false">{{ t('packages.incompatible') }}</p>
           <p v-if="worlds.length" class="detail">
             {{ t('packages.inUse', { worlds: worlds.join(', ') }) }}

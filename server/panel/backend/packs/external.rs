@@ -1,8 +1,9 @@
 //! The panel receives the original V1 files. Independently reduce supported
 //! declarative packages to the engine's input; never trust a browser projection.
+mod localized;
 use super::{Files, INVALID, Result};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use indexmap::IndexMap;
+use localized::{Entries, Localized};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -12,22 +13,23 @@ use std::collections::BTreeSet;
 struct Manifest {
     format: u8,
     id: String,
-    name: Option<String>,
+    default_locale: Option<String>,
+    name: Option<Localized>,
     version: [u32; 3],
     #[serde(rename = "type")]
     kinds: Vec<String>,
     icon: String,
     config: Option<String>,
-    short_desc: String,
-    long_desc: Option<String>,
+    short_desc: Localized,
+    long_desc: Option<Localized>,
     author: Option<String>,
     repo: Option<Value>,
     resources: Option<Vec<String>>,
     permission: Option<Vec<String>>,
     license: Option<String>,
     engine: Option<String>,
-    dependencies: Option<IndexMap<String, String>>,
-    conflicts: Option<IndexMap<String, String>>,
+    dependencies: Option<Entries>,
+    conflicts: Option<Entries>,
 }
 
 // Field order must match shared/cvpack/manifest.ts for the multiplayer pin.
@@ -43,9 +45,9 @@ struct Runtime<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     engine: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    dependencies: Option<IndexMap<String, String>>,
+    dependencies: Option<Entries>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    conflicts: Option<IndexMap<String, String>>,
+    conflicts: Option<Entries>,
     #[serde(skip_serializing_if = "Option::is_none")]
     permission: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -59,20 +61,25 @@ fn identifier(value: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_-".contains(&c))
 }
 
+// Match the V1 path grammar. A dotted Markdown basename is valid, but
+// directories may never contain dots, including traversal components.
 fn relative(path: &str, suffix: &str) -> bool {
-    path.len() <= 256
-        && path.ends_with(suffix)
-        && path.split('/').all(|s| {
-            s.split('.').all(|p| {
-                !p.is_empty()
-                    && p.bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
-            })
-        })
+    let Some(stem) = path.strip_suffix(suffix) else {
+        return false;
+    };
+    let token = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+    };
+    let mut parts = stem.rsplit('/');
+    let filename = parts.next().unwrap_or_default();
+    path.len() <= 256 && parts.all(token) && filename.split('.').all(token)
 }
 
 fn text(value: &str, limit: usize) -> bool {
-    !value.trim().is_empty()
+    !localized::blank(value)
         && value.chars().count() <= limit
         && !value.contains(['\u{2028}', '\u{2029}'])
         && !value.chars().any(char::is_control)
@@ -138,7 +145,7 @@ fn shader_config(raw: &str) -> Result<()> {
     #[serde(deny_unknown_fields)]
     struct Field {
         key: String,
-        label: IndexMap<String, String>,
+        label: Entries,
         target: String,
         r#type: String,
         min: u8,
@@ -161,10 +168,10 @@ fn shader_config(raw: &str) -> Result<()> {
         || f.default < f.min
         || f.default > f.max
         || f.max > 100
-        || f.label.len() != 2
+        || f.label.0.len() != 2
         || ["zh-CN", "en-US"]
             .iter()
-            .any(|k| !f.label.get(*k).is_some_and(|label| text(label, 96)))
+            .any(|k| !f.label.0.get(*k).is_some_and(|label| text(label, 96)))
     {
         return Err(INVALID);
     }
@@ -181,17 +188,19 @@ pub(super) struct Entry {
 
 pub(super) fn normalize(files: &mut Files) -> Result<Entry> {
     let raw = files.remove("manifest.cv.json").ok_or(INVALID)?;
+    if raw.encode_utf16().count() > 65536 {
+        return Err(INVALID);
+    }
     let m: Manifest = serde_json::from_str(&raw).map_err(|_| INVALID)?;
-    if raw.encode_utf16().count() > 65536
-        || serde_json::from_str::<Value>(&raw).ok().and_then(|v| {
-            v.as_object()
-                .map(|obj| obj.iter().any(|(k, v)| v.is_null() && k != "repo"))
-        }) != Some(false)
+    let default = m.default_locale.as_deref();
+    if serde_json::from_str::<Value>(&raw).ok().and_then(|v| {
+        v.as_object()
+            .map(|obj| obj.iter().any(|(k, v)| v.is_null() && k != "repo"))
+    }) != Some(false)
         || m.format != 1
         || !identifier(&m.id)
         || m.version.iter().any(|v| *v > 999_999_999)
-        || !text(&m.short_desc, 160)
-        || m.name.as_deref().is_some_and(|s| !text(s, 96))
+        || default.is_some_and(|tag| !localized::locale(tag))
         || m.author.as_deref().is_some_and(|s| !text(s, 128))
         || m.license.as_deref().is_some_and(|s| !text(s, 128))
         || !m.icon.starts_with("assets/")
@@ -210,21 +219,15 @@ pub(super) fn normalize(files: &mut Files) -> Result<Entry> {
         .remove(&m.icon)
         .filter(|data| icon_header(data))
         .ok_or(INVALID)?;
-    let mut description = None;
-    if let Some(path) = &m.long_desc {
-        if !relative(path, ".md")
-            || path
-                .rsplit_once('/')
-                .is_some_and(|(dir, _)| dir.contains('.'))
-        {
-            return Err(INVALID);
-        }
-        description = Some(
-            files
-                .remove(path)
-                .filter(|s| !s.trim().is_empty() && s.len() <= 128 * 1024)
-                .ok_or(INVALID)?,
-        );
+    let name = m.name.unwrap_or_else(|| Localized::Single(m.id.clone()));
+    let runtime_name = name.display(default, 96)?;
+    m.short_desc.display(default, 160)?;
+    let description = m
+        .long_desc
+        .map(|paths| paths.markdown(default, files))
+        .transpose()?;
+    if files.keys().any(|path| path.ends_with(".md")) {
+        return Err(INVALID);
     }
     if let Some(path) = &m.config {
         if path != "ui/config.json" || !m.resources.as_ref().is_some_and(|v| v == &["shader"]) {
@@ -233,6 +236,9 @@ pub(super) fn normalize(files: &mut Files) -> Result<Entry> {
         shader_config(&files.remove(path).ok_or(INVALID)?)?;
     }
     let kind = if m.kinds == ["mod"] && m.resources.is_none() {
+        if let Some(tag) = default {
+            localized::project(files, tag)?;
+        }
         "mod"
     } else if m.kinds == ["resource"] && m.permission.is_none() {
         let (kind, name) = match m.resources.as_deref() {
@@ -253,7 +259,7 @@ pub(super) fn normalize(files: &mut Files) -> Result<Entry> {
     let runtime = Runtime {
         format: 1,
         id: &m.id,
-        name: m.name.as_deref().unwrap_or(&m.id),
+        name: runtime_name,
         version: format!("{major}.{minor}.{patch}"),
         r#type: kind,
         license: m.license,
@@ -267,8 +273,12 @@ pub(super) fn normalize(files: &mut Files) -> Result<Entry> {
         "manifest.json".into(),
         serde_json::to_string(&runtime).map_err(|_| INVALID)?,
     );
-    let details = json!({"name": runtime.name, "author":m.author, "short_desc":m.short_desc,
-        "repo":m.repo.as_ref().and_then(Value::as_str).filter(|url|url.len()<=2048), "description":description, "icon":format!("data:image/png;base64,{icon}")});
+    let details = json!({
+        "default_locale":default.unwrap_or("zh-CN"), "name":name,
+        "author":m.author, "short_desc":m.short_desc, "description":description,
+        "repo":m.repo.as_ref().and_then(Value::as_str).filter(|url|url.len()<=2048),
+        "icon":format!("data:image/png;base64,{icon}")
+    });
     Ok(Entry {
         kind,
         id: m.id,

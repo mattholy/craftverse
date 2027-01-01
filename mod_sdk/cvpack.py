@@ -6,6 +6,7 @@ import sys
 import tempfile
 import zipfile
 import zlib
+from functools import lru_cache
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -31,14 +32,18 @@ def invalid_number(_):
     raise ValueError("number")
 
 
+@lru_cache
+def schema_spec(name):
+    return json.loads((SCHEMAS / (name + ".schema.json")).read_text(encoding="utf-8"))
+
+
 def document(raw, schema=None, units=None):
     text = raw.decode("utf-8")
     if units is not None:
         check(len(text.encode("utf-16-le")) <= 2 * units, "size")
     obj = json.loads(text, object_pairs_hook=unique, parse_constant=invalid_number)
     if schema:
-        spec = json.loads((SCHEMAS / (schema + ".schema.json")).read_text(encoding="utf-8"))
-        error = next(Draft202012Validator(spec).iter_errors(obj), None)
+        error = next(Draft202012Validator(schema_spec(schema)).iter_errors(obj), None)
         if error:
             raise ValueError(f"{schema}:{error.json_path}")
     return obj
@@ -97,16 +102,42 @@ def label(value, length):
     return nonempty(value) and len(value.encode("utf-16-le")) <= 2 * length
 
 
-def check_ui(files, owner):
+def translations(m, key):
+    if key not in m:
+        return []
+    value = m[key]
+    if isinstance(value, str):
+        return [value]
+    # A standard JSON schema cannot compare a property name with another field.
+    check(m.get("default_locale") in value, "default_locale:" + key)
+    return value.values()
+
+
+def language_files(root, default):
+    folder = root / "localization"
+    check(not folder.is_symlink() and folder.is_dir(), "languages")
+    pattern = re.compile(schema_spec("manifest.cv")["$defs"]["locale"]["pattern"])
+    paths = []
+    for path in folder.iterdir():
+        if path.suffix == ".json":
+            check(pattern.fullmatch(path.stem), "locale")
+            paths.append("localization/" + path.name)
+    check("localization/" + default + ".json" in paths, "default_locale")
+    return paths
+
+
+def check_ui(files, owner, default, languages):
     ui = document(files["ui/panels.json"], "ui")
     if "id" in ui:
         check(ui["id"].startswith(owner + ":ui:"), "namespace")
-    zh = document(files["localization/zh-CN.json"])
-    en = document(files.get("localization/en-US.json", b"{}"))
-    for labels in (zh, en):
+    fallback_path = "localization/" + default + ".json"
+    fallback = document(files[fallback_path])
+    check(isinstance(fallback, dict) and len(fallback) <= 2048, "labels")
+    for path in languages:
+        labels = fallback if path == fallback_path else document(files[path])
         check(isinstance(labels, dict) and len(labels) <= 2048, "labels")
+        check(labels.keys() <= fallback.keys(), "languages")
         check(all(KEY.fullmatch(k) and label(v, 256) for k, v in labels.items()), "label")
-    check(en.keys() <= zh.keys(), "languages")
     panels = set()
     targets = set()
     replaced = False
@@ -114,13 +145,13 @@ def check_ui(files, owner):
         name = panel["id"]
         check(name.startswith(owner + ":panel:") and name not in panels, "namespace")
         panels.add(name)
-        check(panel["title"] in zh, "title")
+        check(panel["title"] in fallback, "title")
         target = panel["target"]
         if target == "hud":
             targets.add("hud.visible")
         slots = False
         for node in panel["children"]:
-            check("label" not in node or node["label"] in zh, "label")
+            check("label" not in node or node["label"] in fallback, "label")
             if node["type"] == "slots":
                 check(not slots and target == "inventory" and node["bind"] == "backpack", "slots")
                 slots = True
@@ -165,6 +196,7 @@ def check_config(raw, targets):
 def check_tree(root, output, names):
     # Only descend into approved input directories after checking each parent.
     pending = [root]
+    found = set()
     while pending:
         for path in pending.pop().iterdir():
             name = path.relative_to(root).as_posix()
@@ -182,14 +214,20 @@ def check_tree(root, output, names):
                 pending.append(path)
             else:
                 check(name in names, "file:" + name)
+                found.add(name)
+    # Require the same spelling even on a case-insensitive source filesystem.
+    check(found == names, "path")
 
 
 def collect(root, output):
     raw = read(root, MANIFEST, LIMIT)
     m = document(raw, "manifest.cv", units=65536)
     check(type(m["format"]) is int and all(type(n) is int for n in m["version"]), "version")
-    check(label(m.get("name", m["id"]), 96), "name")
-    for key in ("short_desc", "author", "license"):
+    default = m.get("default_locale", "zh-CN")
+    check(all(label(text, 96) for text in translations(m, "name")), "name")
+    check(all(nonempty(text) for text in translations(m, "short_desc")), "short_desc")
+    descriptions = translations(m, "long_desc")
+    for key in ("author", "license"):
         if key in m:
             check(nonempty(m[key]), key)
     check(not {"script", "engine", "dependencies", "conflicts"}.intersection(m), "unsupported")
@@ -197,34 +235,39 @@ def collect(root, output):
     resources = m.get("resources", [])
     check(set(resources) <= {"theme", "shader"}, "resources")
     required = {m["icon"]: 131072}
-    if "long_desc" in m:
-        required[m["long_desc"]] = 131072
+    for path in descriptions:
+        required[path] = 131072
     if "config" in m:
         required[m["config"]] = LIMIT
     if (root / "LICENSE").exists():
         required["LICENSE"] = LIMIT
     if mod:
         required["ui/panels.json"] = 32768
-        required["localization/zh-CN.json"] = LIMIT
-        if (root / "localization/en-US.json").exists():
-            required["localization/en-US.json"] = LIMIT
+        languages = language_files(root, default)
+        required.update(dict.fromkeys(languages, LIMIT))
     if "theme" in resources:
         required["resources/ui/theme.json"] = 4096
     if "shader" in resources:
         required["resources/effects.json"] = 4096
 
+    check(len(required) < 2048, "size")
+    check(len({path.lower() for path in required}) == len(required), "path")
     check_tree(root, output, {MANIFEST, *required})
     files = {MANIFEST: raw}
+    remaining = LIMIT - len(raw)
     for path, limit in required.items():
-        files[path] = read(root, path, limit)
+        files[path] = read(root, path, min(limit, remaining))
+        remaining -= len(files[path])
     check_icon(files[m["icon"]])
     # Client storage serializes the icon as base64 and all other files as UTF-8.
     source = {path: (base64.b64encode(data).decode() if path == m["icon"] else data.decode("utf-8"))
               for path, data in files.items()}
     check(len(json.dumps(source, ensure_ascii=False, separators=(",", ":")).encode()) <= LIMIT, "size")
-    if "long_desc" in m:
-        check(nonempty(source[m["long_desc"]]), "long_desc")
-    targets = check_ui(files, m["id"]) if mod else set()
+    # The same Markdown file can be referenced by more than one language.
+    # The archive stores one copy but the host can materialize every translation.
+    check(sum(len(files[path]) for path in descriptions) <= 512 * 1024, "size")
+    check(all(nonempty(source[path]) for path in descriptions), "long_desc")
+    targets = check_ui(files, m["id"], default, languages) if mod else set()
     if "theme" in resources:
         document(files["resources/ui/theme.json"], "theme")
     if "shader" in resources:

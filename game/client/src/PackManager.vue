@@ -50,7 +50,7 @@ const matchesBase = computed(
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
   return packs.value.filter(({ files }) =>
-    [displayName(files), manifest(files).name, manifest(files).id].some((value) =>
+    [displayName(files), manifest(files).name, manifest(files).id, summary(files)].some((value) =>
       value.toLowerCase().includes(term),
     ),
   )
@@ -68,9 +68,11 @@ const worldCount = computed(
 )
 const updates = shallowRef(new Map<string, Files>())
 function summary(files: Files) {
+  const details = metadata(files)
+  if (details?.default_locale) return details.short_desc
   const locale = i18n.global.locale.value
   const text = files[locale === 'en-US' ? 'localization/en-US.json' : 'localization/zh-CN.json']
-  return text?.short_desc ?? metadata(files)?.short_desc ?? text?.intro ?? ''
+  return text?.short_desc ?? details?.short_desc ?? text?.intro ?? ''
 }
 const checking = ref(false)
 async function check(files: Files, automatic = false) {
@@ -324,7 +326,11 @@ function save() {
             />
             {{ t('packs.autoCheck', { repo: details.repo }) }}
           </label>
-          <PackDescription v-if="details?.description" :text="details.description" />
+          <PackDescription
+            v-if="details?.description"
+            :name="displayName(selected.files)"
+            :text="details.description"
+          />
           <p v-else>{{ summary(selected.files) }}</p>
         </template>
         <p v-else-if="!packs.length">{{ t('packs.formats') }}</p>

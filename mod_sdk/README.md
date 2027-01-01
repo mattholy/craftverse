@@ -139,7 +139,7 @@ ABI 1 原型限制每个模块二进制不超过 256 KiB，最多一块 1 MiB �
 
 ### 制作和检查
 
-外部包使用 `python3 cvpack.py 源码目录 输出目录`。中文语言文件最多 2048 项，英文文件可选。制作受信目录时准备好内部清单和 UI 定义，并在 `localization/zh-CN.json` 和 `localization/en-US.json` 中提供面板引用的文字。受信目录的 `python3 validate_ui.py 路径` 要求两个语言文件都存在，各限 128 项。成功时输出包含 `ok` 和 `id` 的 JSON，失败时退出码为 1 并返回 `code`。
+外部包使用 `python3 cvpack.py 源码目录 输出目录`。[清单](cvpack.md)中的 `default_locale` 指定默认语言。界面模组在 `localization/<default_locale>.json` 提供最多 2048 项，其他语言文件可选。制作受信目录时准备好内部清单和 UI 定义，并在 `localization/zh-CN.json` 和 `localization/en-US.json` 中提供面板引用的文字。受信目录的 `python3 validate_ui.py 路径` 要求两个语言文件都存在，各限 128 项。成功时输出包含 `ok` 和 `id` 的 JSON，失败时退出码为 1 并返回 `code`。
 
 校验器检查清单、文件结构、命名空间、重复面板、语言键和基础布局约束。静态通过不能取得宿主授权，也不能证明游戏中已有对应数据、动作或可用版本。
 
