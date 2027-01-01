@@ -260,6 +260,7 @@ impl<'a> Dimension<'a> {
             at,
             environment: e,
             material,
+            mineral: None,
             biome,
         }
     }

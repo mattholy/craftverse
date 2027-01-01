@@ -375,12 +375,25 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
         let material = |y| d.sample(Block([x, y, 0])).unwrap().material;
         assert_eq!(s.material, material(s.at.0[1]));
         let climate = b.cavern.unwrap();
+        let c = d.cavern_column(x, 0);
+        let base = c.material(c.floor);
         assert!(
-            s.material == b.surface
-                || s.material == climate.patch
-                || s.material == climate.shore
-                || s.material == Some(Material::CavernRock)
+            base == b.surface
+                || base == climate.patch
+                || base == climate.shore
+                || base == Some(Material::CavernRock)
         );
+        if let Some(ore) = s.mineral {
+            assert_eq!(s.material, Some(Material::Ore));
+            assert!(s.surface_paint().is_none());
+            assert!(matches!(base, Some(Material::Ash | Material::CavernRock)));
+            assert!(matches!(
+                ore.name(),
+                "nether_gold_ore" | "nether_quartz_ore"
+            ));
+        } else {
+            assert_eq!(s.material, base);
+        }
         assert_eq!(material(-512), Some(Material::Bedrock));
         assert_eq!(material(1535), Some(Material::Bedrock));
         assert!(d.sample(Block([x, -513, 0])).is_none());
@@ -389,7 +402,6 @@ fn depths_have_a_roof_lava_shelves_and_dry_entry() {
             assert_eq!(material(0), Some(Material::Lava));
             lava |= material(1).is_none();
         }
-        let c = d.cavern_column(x, 0);
         shelf |= c.spans().any(|(lo, hi, _)| {
             lo > 0
                 && c.material(lo - 1).is_none()

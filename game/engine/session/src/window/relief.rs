@@ -20,6 +20,8 @@ impl Play {
         let d = self.sampler().expect("playable dimension");
         let mut runs = BTreeMap::<i64, Vec<Run>>::new();
         let mut decor = Vec::new();
+        let [min, end] = d.definition().bounds;
+        let mut deposits = d.cavern_deposits(pos, min..=end - 1);
         let mut garden = landmarks::cavern::Garden::new(self, &d, pos);
         for (i, col) in columns.as_chunks::<7>().0.iter().enumerate() {
             if col[0] == i32::MIN {
@@ -58,12 +60,17 @@ impl Play {
                     });
                 }
             };
-            if let Some(garden) = &mut garden {
+            if self.algorithm == Algorithm::Cavern {
                 let column = d.cavern_column(x, z);
                 for (lo, hi, m) in column.spans() {
                     emit(lo, hi, m);
                 }
-                garden.scatter(x, z, &column);
+                deposits.column(x, z, &column, |y, id| {
+                    decor.push((Block([x, y, z]), self.materials.initial[id]));
+                });
+                if let Some(garden) = &mut garden {
+                    garden.scatter(x, z, &column);
+                }
             } else {
                 d.visit_relief(x, z, emit);
             }
@@ -248,6 +255,61 @@ mod tests {
     }
 
     #[test]
+    fn standalone_cavern_veins_use_the_active_package_and_reject_invalid_hosts() {
+        let vein = json!({
+            "salt":812,"block":"shoal:block:salt_brick","hosts":["CavernRock"],"size":7,
+            "profile":[[-96,300],[180,120]],"double_in":"Columns","buried":100
+        });
+        let open = |veins: Value| {
+            let mut s = custom("shoal:world:abyss");
+            let file = &mut s["packages"][0]["files"]["data/worldgen.json"];
+            let mut world: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+            world["dimensions"][2]["veins"] = veins;
+            *file = json!(world.to_string());
+            Play::open(42, true, &s.to_string())
+        };
+        let p = open(json!([vein])).unwrap();
+        assert!(!p.package_lock().contains("craftverse"));
+        let d = p.sampler().unwrap();
+        let mut ores = 0;
+        let pos = ChunkPos::from(p.spawn_point);
+        for (sy, row) in p.world.chunk(pos).unwrap().sections() {
+            for (l, v) in row.cells() {
+                let at = Section([pos.0, sy, pos.1]).block(l).unwrap();
+                if (-96..=-65).contains(&at.0[1])
+                    && v == p.voxel(p.materials.initial["shoal:block:salt_brick"])
+                {
+                    assert_eq!(
+                        d.sample(at).unwrap().mineral.unwrap().as_str(),
+                        "shoal:block:salt_brick"
+                    );
+                    ores += 1;
+                }
+            }
+        }
+        assert!(ores > 0);
+        for (key, value) in [
+            ("hosts", json!([])),
+            ("hosts", json!(["Bedrock"])),
+            ("hosts", json!(["Lava"])),
+            ("hosts", json!(["Basalt", "Basalt"])),
+            ("size", json!(0)),
+            ("size", json!(17)),
+            ("radius", json!(2)),
+            ("min_surface", json!(0)),
+            ("double_in", json!("invalid")),
+            ("block", json!("shoal:block:missing")),
+            ("block", json!("craftverse:block:nether_gold_ore")),
+            ("profile", json!([[-160, 250], [110, 750]])),
+        ] {
+            let mut bad = vein.clone();
+            bad[key] = value;
+            assert!(open(json!([bad])).is_none(), "{key}");
+        }
+        assert!(open(json!([vein, vein])).is_none());
+    }
+
+    #[test]
     fn wrong_algorithm_duplicate_or_foreign_bindings_fail_before_play() {
         for (i, k, v) in [
             (0, "vaults", json!({"scale":100,"crust":1,"tiers":1})),
@@ -319,11 +381,8 @@ mod tests {
             for y in p.bounds.heights() {
                 let at = Block([x, y, z]);
                 let (s, l) = at.split();
-                let expect = d
-                    .sample(at)
-                    .unwrap()
-                    .material
-                    .map(|m| p.voxel(p.relief_material(&d, m)));
+                let sample = d.sample(at).unwrap();
+                let expect = p.relief_block(&d, &sample, false).map(|m| p.voxel(m));
                 if expect.is_some() || p.algorithm == Algorithm::Islands {
                     assert_eq!(
                         live.get(&s.0[1]).and_then(|row| row.get(l)),

@@ -61,7 +61,19 @@ fn sealed_boundaries_open_vaults_and_lava_falls_agree_with_point_queries() {
                 );
             }
             for y in [lo, hi] {
-                assert_eq!(d.sample(Block([x, y, z])).unwrap().material, Some(m));
+                let sample = d.sample(Block([x, y, z])).unwrap();
+                if sample.mineral.is_some() {
+                    assert!(matches!(
+                        m,
+                        Material::CavernRock
+                            | Material::Ash
+                            | Material::Basalt
+                            | Material::Blackstone
+                    ));
+                    assert_eq!(sample.material, Some(Material::Ore));
+                } else {
+                    assert_eq!(sample.material, Some(m));
+                }
             }
             if m == Material::Lava {
                 sea |= hi == 0 && lo < 0;
@@ -154,7 +166,7 @@ fn cavern_recipes_scale_and_translate_without_official_content() {
 fn climate_partitions_and_substrates_survive_seeds_and_vertical_sampling() {
     use Material::*;
     let catalog = catalog();
-    assert_eq!(catalog.relief_version(), 3);
+    assert_eq!(catalog.relief_version(), 4);
     let mut maps = vec![];
     for seed in [42, 2027, 18733] {
         let w = world(&catalog, "craftverse:template:standard", seed);

@@ -1,5 +1,8 @@
-use super::Cell;
-use crate::coords::{Local, SIDE};
+use super::{Cell, SectionData, WorldError};
+use crate::{
+    WorldBounds,
+    coords::{Local, SIDE, Section},
+};
 use std::collections::BTreeMap;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,16 +47,54 @@ pub(super) struct HeightIndex {
 }
 
 impl HeightIndex {
-    pub(super) fn fill(&mut self, section: i64, opaque: bool) {
-        for x in 0..SIDE as u8 {
-            for z in 0..SIDE as u8 {
-                self.occupied.0.insert(([x, z], section), u16::MAX);
-                if opaque {
-                    self.opaque.0.insert(([x, z], section), u16::MAX);
+    /// Index a new, nonempty section in one pass. Accumulate 16 vertical
+    /// bits before touching either tree, even when the palette mixes ores.
+    pub(super) fn load(
+        &mut self,
+        section: Section,
+        data: &SectionData,
+        bounds: WorldBounds,
+    ) -> Result<(), WorldError> {
+        let validate = |local| {
+            let block = section
+                .block(local)
+                .ok_or(WorldError::InvalidSection(section))?;
+            if !bounds.contains(block) {
+                return Err(WorldError::OutOfBounds(block));
+            }
+            Ok(())
+        };
+        let mut masks = [[(0u16, 0u16); SIDE as usize]; SIDE as usize];
+        if let Some(opaque) = data.full_opacity() {
+            for v in [0, SIDE as u8 - 1] {
+                validate(Local::new([v; 3]).unwrap())?;
+            }
+            masks.fill([(u16::MAX, if opaque { u16::MAX } else { 0 }); SIDE as usize]);
+        } else {
+            for (local, voxel) in data.cells() {
+                validate(local)?;
+                let [x, y, z] = local.xyz();
+                let (used, opaque) = &mut masks[x as usize][z as usize];
+                *used |= 1 << y;
+                if voxel.opaque {
+                    *opaque |= 1 << y;
                 }
             }
         }
+        for (x, row) in masks.iter().enumerate() {
+            for (z, &(used, opaque)) in row.iter().enumerate() {
+                let key = ([x as u8, z as u8], section.0[1]);
+                if used != 0 {
+                    self.occupied.0.insert(key, used);
+                }
+                if opaque != 0 {
+                    self.opaque.0.insert(key, opaque);
+                }
+            }
+        }
+        Ok(())
     }
+
     pub(super) fn clear_above(&self, section: i64) -> bool {
         self.opaque.0.keys().all(|&(_, y)| y < section)
     }

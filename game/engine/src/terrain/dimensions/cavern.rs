@@ -54,7 +54,7 @@ pub struct CavernColumn {
 }
 
 impl CavernColumn {
-    /// Inclusive, ordered, non-overlapping solid and liquid intervals.
+    /// Ordered, inclusive geological runs, before veins and decoration.
     pub fn spans(&self) -> impl Iterator<Item = (i64, i64, Material)> + '_ {
         self.runs[..self.len].iter().copied()
     }
@@ -73,7 +73,7 @@ impl CavernColumn {
         }
     }
 
-    fn environment(&self, y: i64) -> Environment {
+    pub(super) fn environment(&self, y: i64) -> Environment {
         Environment {
             habitat: Habitat::Cavern,
             temperature: self.temperature,
@@ -287,6 +287,11 @@ impl<'a> Dimension<'a> {
                             surface = alt;
                         }
                         underside = core;
+                        // Exposed plugs and plates also cover pockets of the
+                        // parent rock. Do not turn the entire crust into plugs.
+                        if patch < 0.46 {
+                            core = Material::CavernRock;
+                        }
                         cap = 3;
                     }
                     CavernForm::Valley => {
@@ -355,11 +360,15 @@ impl<'a> Dimension<'a> {
     pub fn cavern_at(&self, at: Block, column: &CavernColumn) -> Sample<'a> {
         let y = at.0[1];
         let e = column.environment(y);
+        let biome = self.select(at, e);
+        let base = column.material(y);
+        let mineral = base.and_then(|m| self.cavern_mineral(at, column, m, biome));
         Sample {
             at,
             environment: e,
-            biome: self.select(at, e),
-            material: column.material(y),
+            biome,
+            material: mineral.map(|_| Material::Ore).or(base),
+            mineral,
         }
     }
 

@@ -274,7 +274,7 @@ impl Catalog {
         }
         for d in result.dimensions.values() {
             result.relief_version = result.relief_version.max(match d.algorithm {
-                Algorithm::Cavern => 3,
+                Algorithm::Cavern => 4,
                 Algorithm::Islands => 2,
                 _ => 0,
             });
@@ -355,7 +355,7 @@ impl Catalog {
 mod paint;
 mod veins;
 pub use paint::{Paint, Structure};
-pub use veins::Vein;
+pub use veins::{CavernDeposits, Vein};
 mod realm;
 pub use realm::{Dimension, Realm, Scope};
 

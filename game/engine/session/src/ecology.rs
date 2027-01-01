@@ -1,6 +1,6 @@
 mod marine;
 use super::*;
-use craftverse_engine::terrain::dimensions::{Dimension, Paint};
+use craftverse_engine::terrain::dimensions::{Dimension, Paint, Sample};
 impl Play {
     pub(super) fn sampler(&self) -> Option<Dimension<'_>> {
         if !self.painted && !self.game.layers.caves && self.is_terrain() {
@@ -31,6 +31,25 @@ impl Play {
             .find(|(kind, _)| *kind == m)
             .map_or(fallback, |(_, id)| id);
         self.materials.initial[id]
+    }
+
+    // Paint applies to the main floor only. Veins resolve to a package block
+    // directly, even when the same material slot hosts several different ores.
+    pub(super) fn relief_block(
+        &self,
+        d: &Dimension<'_>,
+        s: &Sample<'_>,
+        primary: bool,
+    ) -> Option<usize> {
+        let m = s.material?;
+        let paint = primary.then(|| s.surface_paint()).flatten();
+        Some(
+            if let Some(id) = s.mineral.or_else(|| paint.map(|p| &p.top)) {
+                self.materials.initial[id]
+            } else {
+                self.relief_material(d, m)
+            },
+        )
     }
 
     // Floor, exposed height, floor block, plant, deposit, fluid, cover.
@@ -78,10 +97,7 @@ impl Play {
             bottom = base;
             let h = s.at.0[1];
             let p = s.surface_paint();
-            let top = p.map_or_else(
-                || self.relief_material(d, s.material.unwrap()),
-                |p| self.materials.initial[&p.top],
-            );
+            let top = self.relief_block(d, &s, true).expect("solid surface");
             let wet = d.definition().lava_level.filter(|&y| y > h);
             if wet.is_some() {
                 cover = self.relief_material(d, Material::Lava);

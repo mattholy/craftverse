@@ -432,3 +432,57 @@ fn cancelled_generation_cannot_touch_a_reused_position_or_another_world() {
     assert!(world.cancel_generation(&current).is_err());
     assert_eq!(world.phase(pos), Phase::Dirty);
 }
+
+#[test]
+fn mixed_ore_sections_retain_height_masks_after_excavation() {
+    use craftverse_engine::world::Heights;
+    let ids = materials(3);
+    let glass = Voxel {
+        opaque: false,
+        ..ids[2]
+    };
+    let mut rock = SectionData::filled(ids[0]);
+    let mut cover = SectionData::filled(glass);
+    let mut shelf = SectionData::default();
+    let at = |y| Local::new([3, y, 12]).unwrap();
+    rock.set(at(15), Some(ids[1]));
+    cover.set(
+        at(4),
+        Some(Voxel {
+            opaque: false,
+            ..ids[0]
+        }),
+    );
+    shelf.set(at(9), Some(glass));
+    shelf.set(at(6), Some(ids[1]));
+    let mut w = World::default();
+    let gen_id = w.request(ChunkPos(-1, 0)).unwrap();
+    w.begin_generation(&gen_id).unwrap();
+    w.load_sections(&gen_id, 0, [(1, shelf), (-1, rock), (0, cover)])
+        .unwrap();
+    let block = |y| Block([-13, y, 12]);
+    let check = |w: &World, surface, occluder| {
+        assert_eq!(
+            w.heights(-13, 12).unwrap(),
+            Heights {
+                surface: Some(surface),
+                occluder: Some(occluder)
+            }
+        );
+        assert_eq!(
+            w.heights(-12, 12).unwrap(),
+            Heights {
+                surface: Some(15),
+                occluder: Some(-1)
+            }
+        );
+    };
+    check(&w, 25, 22);
+    w.set(block(22), None).unwrap();
+    check(&w, 25, -1);
+    assert_eq!(w.get(block(-1)), Ok(Some(ids[1])));
+    w.set(block(-1), None).unwrap();
+    check(&w, 25, -2);
+    w.set(block(25), None).unwrap();
+    check(&w, 15, -2);
+}

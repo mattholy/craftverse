@@ -123,6 +123,53 @@
       "bounds": [-512, 1536],
       "lava_level": 0,
       "vaults": { "scale": 256, "tiers": 7, "crust": 5 },
+      "veins": [
+        {
+          "salt": 2701,
+          "block": "craftverse:block:ancient_debris",
+          "hosts": ["CavernRock", "Basalt", "Blackstone"],
+          "size": 3,
+          "profile": [
+            [-384, 0],
+            [-256, 124],
+            [-128, 0]
+          ],
+          "buried": 100
+        },
+        {
+          "salt": 2702,
+          "block": "craftverse:block:ancient_debris",
+          "hosts": ["CavernRock", "Basalt", "Blackstone"],
+          "size": 2,
+          "profile": [
+            [-384, 18],
+            [1392, 18]
+          ],
+          "buried": 100
+        },
+        {
+          "salt": 2703,
+          "block": "craftverse:block:nether_gold_ore",
+          "hosts": ["CavernRock", "Ash"],
+          "size": 10,
+          "profile": [
+            [-352, 185],
+            [1360, 185]
+          ],
+          "double_in": "Columns"
+        },
+        {
+          "salt": 2704,
+          "block": "craftverse:block:nether_quartz_ore",
+          "hosts": ["CavernRock", "Ash"],
+          "size": 14,
+          "profile": [
+            [-352, 296],
+            [1360, 296]
+          ],
+          "double_in": "Columns"
+        }
+      ],
       "materials": [
         ["Bedrock", "craftverse:block:bedrock"],
         ["CavernRock", "craftverse:block:netherrack"],

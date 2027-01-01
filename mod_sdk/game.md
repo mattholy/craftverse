@@ -74,7 +74,7 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 
 - Cavern 必填 `lava_level`，距下界至少 100 格，距排他上界至少 240 格，不能开启降水。可填 `"vaults": {"scale": 360, "tiers": 4, "crust": 5}`。水平尺度为 64–2048 格，洞层数为 1–8，海面以上每层至少预留 48 格。顶部和底部的基岩最大厚度为 1–16 格。缺省时按海面以上高度的四分之一取水平尺度（96–512），每 360 格取一层（1–8），最大基岩厚度为 5。
 - Cavern 的群系可选填 `cavern`，如 `{"climate":[400,0,0],"form":"Grove"}`。温度、湿度目标在 −1000 到 1000 之间，偏移量在 0 到 1000 之间，三项必须为整数。先按原有区间和优先级筛选，将温度差、湿度差和偏移量的平方和最小者作为候选，完全平手时才按权重抽取。同优先级中无目标点的规则用作后备。仅接受 `habitat: "Cavern"` 且只可注入洞穴维度。
-- `form` 取 `Ridges`、`Valley`、`Grove` 或 `Columns`，分别代表岩脊、谷地、林地台地和柱状熔岩地貌。可选 `patch` 和 `shore` 为地表斑块和沿岸材料。维度的 `materials` 额外支持 Blackstone、SoulSoil 和 Magma。局部岩层和沿岸沉积物保留各自材料，`paint.top` 只覆盖主表层。高层平台使用相同地质规则。洞穴地形版本为 3。装饰配置见[洞穴植被与附着物](cavern.md)。
+- `form` 取 `Ridges`、`Valley`、`Grove` 或 `Columns`，分别代表岩脊、谷地、林地台地和柱状熔岩地貌。可选 `patch` 和 `shore` 为地表斑块和沿岸材料。维度的 `materials` 额外支持 Blackstone、SoulSoil 和 Magma。局部岩层和沿岸沉积物保留各自材料，`paint.top` 只覆盖主表层。高层平台使用相同地质规则。洞穴地形版本为 4。装饰配置见[洞穴植被与附着物](cavern.md)。
 - Islands 可填 `"archipelago": {"center_y": 0, "radius": 256, "void_radius": 960, "spacing": 480, "heights": [-310, 325]}`。原点地表高度为 center_y。主岛半径参数为 32–4096 格，外围岛起始半径至少为其 1.5 倍，岛群间距参数为 96–8192 格。heights 是外围岛的基准高程区间，允许两端相同，真实表面会随地形起伏。基准高程和中心高度都要为下方留出 4 格、上方留出 2 格。缺省用高度区间的中点和约 20%–80% 高度带，三个水平参数依次为 192、768、384。
 - 两类维度可设置 `materials`，例如 `[["Bedrock","shoal:block:crust"],["CavernRock","shoal:block:salt_brick"],["Lava","shoal:block:brine"]]`。每对是材料名和本包或直接依赖的方块 ID，材料名不可重复。洞穴使用 Bedrock、CavernRock、Basalt、Lava，浮岛使用 Starstone，群系可另选 surface。主地表的 paint.top 优先，其余依次查维度材料、根包 layers.surfaces，最后回退到根包的 base（岩体）、liquid（岩浆）或 top（表面）。两端的天然基岩几何受到挖掘保护，即使映射为其他方块也不改变。
 
@@ -122,6 +122,22 @@ structures 数组中每项含 id 和 parts。每段为 [偏移, 尺寸, 方块 I
 `Terrain` 可声明 `highlands: { "start": 400, "percent": 145, "ceiling": 2576 }`。只缩放起点以上的地表高差，百分比允许 100–300，上限须在维度内且高于起点。未声明时保持原尺度。根包 `climate.cloud_y` 为云层的世界 Y 坐标，缺省不显示云层。
 
 `Terrain` 还可声明 `veins` 矿脉数组（最多 32 项），可选 `deep: [Y, 方块ID]` 指定深层基岩。每项使用唯一的整数 `salt`、矿石 `block`、可选深层变体 `deep_block`、半径 `radius`（1–3 格）和 `profile`（2–12 个按高度递增的 [Y, 千分率] 节点）。节点之间线性插值，每个 8 格见方的候选体积至多一簇，区间外不生成。可选 `min_surface` 限定地表海拔下限，`buried` 为贴邻洞穴空气时剔除的百分比（0–100）。多个矿脉命中时按声明顺序取第一项。非法参数、越界高度、缺失方块或依赖拒绝加载。启用 `layers.caves` 的起始地形按相同坐标生成矿石和深层岩石，洞室和水道优先，玩家编辑最后覆盖。
+
+`Cavern` 可在维度中声明最多 8 条 `veins`。例如独立包在自己的岩体中生成盐矿时可使用
+
+```json
+{
+  "salt": 812,
+  "block": "shoal:block:salt_brick",
+  "hosts": ["CavernRock"],
+  "size": 7,
+  "profile": [[-96, 300], [180, 120]],
+  "double_in": "Columns",
+  "buried": 100
+}
+```
+
+高度、千分率、种子盐、优先级和方块依赖检查沿用上面的规则。每个 8×8×8 空间单元内沿相邻面生长一簇，`size` 限制候选方块数（1–16）。`hosts` 至少选一种原生岩层材料，可选 CavernRock、Ash、Basalt、Blackstone，不可重复。可选 `double_in` 取群系的 `cavern.form`，匹配处的概率翻倍，最高 1000‰。`buried` 检查六个方向的天然空气，跨区块有效。矿物先于玩家编辑，检查时忽略植被和已挖掘的孔洞。洞穴配方拒绝 `radius`、`deep_block` 与 `min_surface`，其他算法拒绝洞穴专用参数。原生 `CavernColumn.spans()` 仍表示岩体和流体。点查询返回 `Material::Ore` 和 `Sample.mineral` 中的实际方块 ID。运行 `cargo test --release -p craftverse-session standalone_cavern_veins` 可验证独立根包的实际矿层以及非法配置被拒绝。
 
 ### 海床和水下群落
 

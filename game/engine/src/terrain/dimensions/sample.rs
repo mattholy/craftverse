@@ -21,6 +21,8 @@ pub struct Sample<'a> {
     pub environment: Environment,
     pub biome: Option<&'a BiomeRule>,
     pub material: Option<Material>,
+    /// Resolved block of a configured vein, before player edits.
+    pub mineral: Option<&'a super::StableId>,
 }
 
 impl<'a> Sample<'a> {
@@ -28,6 +30,7 @@ impl<'a> Sample<'a> {
     /// materials. The host uses the same paint for placement and plant roots.
     pub fn surface_paint(&self) -> Option<&'a super::Paint> {
         self.biome
+            .filter(|_| self.mineral.is_none())
             .filter(|b| b.cavern.is_none() || self.material == b.surface)
             .and_then(|b| b.paint.as_ref())
     }
@@ -89,16 +92,18 @@ impl<'a> Dimension<'a> {
         let [x, y, z] = at.0;
         let g = &self.generator;
         let mut material = g.layer(c, at);
+        let mut mineral = None;
         // A registered vein profile replaces the legacy scatter in both
         // section queries and the playable host's stable block mapping.
         if !self.kind.veins.is_empty() && matches!(material, Some(Material::Rock | Material::Ore)) {
-            material = Some(
-                if g.layer(c, Block([x, y + 1, z])).is_some() && self.ore_at(c, at).is_some() {
-                    Material::Ore
-                } else {
-                    Material::Rock
-                },
-            );
+            if g.layer(c, Block([x, y + 1, z])).is_some() {
+                mineral = self.ore_at(c, at);
+            }
+            material = Some(if mineral.is_some() {
+                Material::Ore
+            } else {
+                Material::Rock
+            });
         }
         let cave = y < c.height && material.is_none();
         let water = y > c.height && c.water.is_some_and(|top| y <= top);
@@ -215,6 +220,7 @@ impl<'a> Dimension<'a> {
         Sample {
             at,
             material,
+            mineral,
             biome,
             environment: e,
         }
@@ -298,6 +304,10 @@ impl<'a> Dimension<'a> {
         mut visit: impl FnMut(Local, Material),
     ) -> Option<()> {
         let [x0, y0, z0] = section.block(Local::new([0; 3])?)?.0;
+        let mut deposits = self.cavern_deposits(
+            crate::world::ChunkPos(section.0[0], section.0[2]),
+            y0..=y0 + (SIDE - 1),
+        );
         for dx in 0..SIDE {
             for dz in 0..SIDE {
                 let (x, z) = (x0 + dx, z0 + dz);
@@ -309,6 +319,19 @@ impl<'a> Dimension<'a> {
                             && let Some(m) = self.ground(at, c).material
                         {
                             visit(at.split().1, m);
+                        }
+                    }
+                } else if self.kind.algorithm == Algorithm::Cavern {
+                    let col = self.cavern_column(x, z);
+                    let mut ores = 0u16;
+                    deposits.column(x, z, &col, |y, _| ores |= 1u16 << (y - y0));
+                    for (lo, hi, m) in col.spans() {
+                        for y in lo.max(y0)..=hi.min(y0 + (SIDE - 1)) {
+                            let mineral = ores & (1u16 << (y - y0)) != 0;
+                            visit(
+                                Block([x, y, z]).split().1,
+                                if mineral { Material::Ore } else { m },
+                            );
                         }
                     }
                 } else {

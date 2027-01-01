@@ -1,12 +1,15 @@
-//! Chunk-independent mineral lenses. A cell owns a whole ellipsoid. Its
-//! phase varies per salt, so the ellipsoids can straddle any chunk seam.
-use super::{Algorithm, Dimension, DimensionType, StableId};
+//! Terrain lenses and cavern clusters share height profiles. Cell phase
+//! varies per salt so deposits can straddle chunk seams.
+use super::{Algorithm, CavernForm, Dimension, DimensionType, StableId};
 use crate::{
     coords::Block,
-    terrain::{Column, Generator},
+    terrain::{Column, Generator, Material},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+
+mod deposits;
+pub use deposits::CavernDeposits;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -14,7 +17,14 @@ pub struct Vein {
     salt: u32,
     pub(super) block: StableId,
     pub(super) deep_block: Option<StableId>,
-    radius: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    radius: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hosts: Option<Vec<Material>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    double_in: Option<CavernForm>,
     profile: Vec<(i64, u16)>,
     min_surface: Option<i64>,
     #[serde(default)]
@@ -25,8 +35,7 @@ impl DimensionType {
     pub(super) fn valid_geology(&self) -> bool {
         let inside = |y| (self.bounds[0]..self.bounds[1]).contains(&y);
         let mut salts = BTreeSet::new();
-        (self.algorithm == Algorithm::Terrain
-            || (self.highlands.is_none() && self.deep.is_none() && self.veins.is_empty()))
+        (self.algorithm == Algorithm::Terrain || (self.highlands.is_none() && self.deep.is_none()))
             && self
                 .highlands
                 .is_none_or(|h| h.valid() && inside(i64::from(h.ceiling)))
@@ -35,12 +44,26 @@ impl DimensionType {
                 .as_ref()
                 .is_none_or(|(y, id)| inside(*y) && id.kind() == "block")
             && self.materials.iter().all(|(_, id)| id.kind() == "block")
-            && self.veins.len() <= 32
+            && self.veins.len()
+                <= match self.algorithm {
+                    Algorithm::Terrain => 32,
+                    Algorithm::Cavern => 8,
+                    _ => 0,
+                }
             && self.veins.iter().all(|v| {
                 v.block.kind() == "block"
                     && v.deep_block.as_ref().is_none_or(|id| id.kind() == "block")
                     && salts.insert(v.salt)
-                    && (1..=3).contains(&v.radius)
+                    && match self.algorithm {
+                        Algorithm::Terrain => {
+                            matches!(v.radius, Some(1..=3))
+                                && v.size.is_none()
+                                && v.hosts.is_none()
+                                && v.double_in.is_none()
+                        }
+                        Algorithm::Cavern => v.valid_deposit(),
+                        _ => false,
+                    }
                     && v.buried <= 100
                     && (v.deep_block.is_none() || self.deep.is_some())
                     && v.min_surface.is_none_or(inside)
@@ -77,7 +100,7 @@ impl Vein {
         if bits % 1000 >= chance as u64 {
             return false;
         }
-        let r = i64::from(self.radius);
+        let r = i64::from(self.radius.expect("terrain vein"));
         let delta =
             |p: i64, n: u32| p.rem_euclid(8) - r - ((bits >> n) % ((8 - 2 * r) as u64)) as i64;
         let (dx, dy, dz) = (delta(u, 16), delta(v, 24), delta(w, 32));
@@ -107,6 +130,9 @@ impl<'a> Dimension<'a> {
     }
 
     pub(super) fn ore_at(&self, c: Column, at: Block) -> Option<&'a StableId> {
+        if self.kind.algorithm != Algorithm::Terrain {
+            return None;
+        }
         let Block([x, y, z]) = at;
         let g = self.generator;
         let deep = self.kind.deep.as_ref().filter(|(level, _)| y <= *level);

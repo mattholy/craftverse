@@ -71,6 +71,18 @@ impl SectionData {
         }
     }
 
+    // A section of mixed ores can be a solid occluder without having
+    // a uniform voxel ID. Ignore unused palette entries left after edits.
+    pub(super) fn full_opacity(&self) -> Option<bool> {
+        if self.occupied != VOLUME {
+            return None;
+        }
+        let mut live = self.palette.iter().filter(|(_, n)| *n != 0);
+        let opaque = live.next()?.0?.opaque;
+        live.all(|(cell, _)| cell.is_some_and(|v| v.opaque == opaque))
+            .then_some(opaque)
+    }
+
     pub fn occupied(&self) -> usize {
         self.occupied
     }
@@ -95,8 +107,12 @@ impl SectionData {
             }
         }
         let mut indices = Indices::new(bits);
-        for i in 0..VOLUME {
-            indices.put(i, remap[self.indices.get(i)]);
+        // The first ore in solid rock only introduces a second palette
+        // entry. All previous indices already have the new buffer's zero code.
+        if bits != 0 && self.indices.bits != 0 {
+            for i in 0..VOLUME {
+                indices.put(i, remap[self.indices.get(i)]);
+            }
         }
         self.indices = indices;
         self.palette = compact;

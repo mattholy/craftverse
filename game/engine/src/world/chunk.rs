@@ -197,28 +197,7 @@ impl World {
             if sections.contains_key(&y) {
                 return Err(WorldError::InvalidSection(section));
             }
-            if let Some(cell) = data.uniform() {
-                for v in [0, crate::coords::SIDE as u8 - 1] {
-                    let block = section
-                        .block(crate::coords::Local::new([v; 3]).unwrap())
-                        .ok_or(WorldError::InvalidSection(section))?;
-                    if !self.bounds.contains(block) {
-                        return Err(WorldError::OutOfBounds(block));
-                    }
-                }
-                heights.fill(y, cell.opaque);
-                sections.insert(y, data);
-                continue;
-            }
-            for (local, voxel) in data.cells() {
-                let block = section
-                    .block(local)
-                    .ok_or(WorldError::InvalidSection(section))?;
-                if !self.bounds.contains(block) {
-                    return Err(WorldError::OutOfBounds(block));
-                }
-                heights.update(y, local, Some(voxel));
-            }
+            heights.load(section, &data, self.bounds)?;
             sections.insert(y, data);
         }
         self.chunks.insert(

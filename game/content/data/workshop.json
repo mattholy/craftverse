@@ -10590,6 +10590,94 @@
         ]
       },
       {
+        "id": "craftverse:loot_table:blackstone",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:blackstone",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:magma_block",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:magma_block",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:soul_soil",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:soul_soil",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:crimson_nylium",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:crimson_nylium",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:warped_nylium",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:warped_nylium",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:nether_quartz_ore",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:nether_quartz_ore",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:nether_gold_ore",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:nether_gold_ore",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:ancient_debris",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:ancient_debris",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
         "id": "craftverse:loot_table:dirt",
         "drops": [
           {
@@ -11067,6 +11155,62 @@
         "table": "craftverse:loot_table:stone",
         "level": 0,
         "natural": "craftverse:loot_table:rock_wild"
+      },
+      {
+        "block": "craftverse:block:blackstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 60,
+        "table": "craftverse:loot_table:blackstone",
+        "level": 2
+      },
+      {
+        "block": "craftverse:block:magma_block",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 45,
+        "table": "craftverse:loot_table:magma_block",
+        "level": 2
+      },
+      {
+        "block": "craftverse:block:soul_soil",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 24,
+        "table": "craftverse:loot_table:soul_soil",
+        "level": 0
+      },
+      {
+        "block": "craftverse:block:crimson_nylium",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 30,
+        "table": "craftverse:loot_table:crimson_nylium",
+        "level": 0
+      },
+      {
+        "block": "craftverse:block:warped_nylium",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 30,
+        "table": "craftverse:loot_table:warped_nylium",
+        "level": 0
+      },
+      {
+        "block": "craftverse:block:nether_quartz_ore",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "table": "craftverse:loot_table:nether_quartz_ore",
+        "level": 2
+      },
+      {
+        "block": "craftverse:block:nether_gold_ore",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 90,
+        "table": "craftverse:loot_table:nether_gold_ore",
+        "level": 2
+      },
+      {
+        "block": "craftverse:block:ancient_debris",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 270,
+        "table": "craftverse:loot_table:ancient_debris",
+        "level": 2
       },
       {
         "block": "craftverse:block:soul_sand",

@@ -387,6 +387,104 @@ fn harvest_needs_consecutive_steps_and_full_payment() {
 }
 
 #[test]
+fn nether_ores_require_a_pick_and_stay_mined_after_reopening() {
+    let open = || Play::new(2027, false);
+    let mut p = open();
+    assert!(p.bind_world("local:save:mine"));
+    assert_eq!(
+        p.command(p.epoch(), r#"{"travel":"craftverse:world:nether"}"#),
+        "ok"
+    );
+    p.items.backpack = serde_json::from_str(
+        r#"[{"item":"craftverse:item:pick","count":1,"durability":64},
+            {"item":"craftverse:item:spade","count":1,"durability":24}]"#,
+    )
+    .unwrap();
+    for (material, id) in &p.sampler().unwrap().definition().materials {
+        let rule = p.rules.catalog.harvest(id, &p.items.backpack[0], true);
+        assert_eq!(
+            rule.is_some(),
+            !matches!(material, Material::Bedrock | Material::Lava),
+            "{id:?}"
+        );
+    }
+    let pos = ChunkPos::from(p.actor.body.origin().0);
+    let chunk = p.world.chunk(pos).unwrap();
+    let targets = ["nether_quartz_ore", "nether_gold_ore", "ancient_debris"].map(|name| {
+        let ore = p.voxel(p.materials.initial[format!("craftverse:block:{name}").as_str()]);
+        let block = chunk
+            .sections()
+            .find_map(|(sy, row)| {
+                row.cells()
+                    .filter(|&(_, v)| v == ore)
+                    .find_map(|(local, _)| {
+                        let target @ Block([x, y, z]) = Section([pos.0, sy, pos.1]).block(local)?;
+                        let cover = p.world.get(Block([x, y + 1, z])).ok()??;
+                        let id = &p.materials.entries[cover.id.index() as usize].state.id;
+                        matches!(id.name(), "netherrack" | "basalt" | "blackstone")
+                            .then_some(target)
+                    })
+            })
+            .unwrap_or_else(|| panic!("missing natural {name} in {pos:?}"));
+        (name, block)
+    });
+    // Prepare headroom only. Leave the natural rock and ore for the player.
+    for (_, Block([x, y, z])) in targets {
+        let edits = p.window.journal.entry(pos).or_default();
+        edits.insert(Block([x, y + 2, z]), None);
+        edits.insert(Block([x, y + 3, z]), None);
+    }
+    p.rebuild();
+    let dig = |p: &mut Play, target| {
+        assert_eq!(p.pick(0., -1.56).unwrap().block, target);
+        for _ in 0..100 {
+            p.step(0., 0., 0., false, false, false);
+            let event = p.request_edit(0., -1.56, false, "0").unwrap();
+            match p.commit_edit(&event).as_str() {
+                "working" => continue,
+                "ok" => break,
+                error => panic!("{target:?}: {error}"),
+            }
+        }
+        assert_eq!(p.world.get(target).unwrap(), None);
+    };
+    for (name, target @ Block([x, y, z])) in targets {
+        p.actor.body = p.game.actor.body(Block([x, y + 2, z])).unwrap();
+        dig(&mut p, Block([x, y + 1, z]));
+        assert!(p.items.backpack[8].is_none());
+        for slot in ["8", "1"] {
+            p.step(0., 0., 0., false, false, false);
+            let event = p.request_edit(0., -1.56, false, slot).unwrap();
+            assert_eq!(p.commit_edit(&event), "denied");
+        }
+        dig(&mut p, target);
+        let item = format!("craftverse:item:{name}");
+        let drop = p
+            .items
+            .backpack
+            .iter()
+            .flatten()
+            .find(|s| s.item.as_str() == item)
+            .unwrap();
+        assert_eq!(drop.count.get(), 1);
+    }
+    assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(58));
+    let mut q = open();
+    for key in p.take_regions() {
+        assert!(q.restore_region(&key, &p.region(&key).unwrap()));
+    }
+    assert!(q.restore_player(&p.player()));
+    assert!(q.restore_items(&p.items()));
+    assert_eq!(q.instance(), "craftverse:world:nether");
+    assert_eq!(q.items.backpack, p.items.backpack);
+    let d = q.sampler().unwrap();
+    for (name, target) in targets {
+        assert_eq!(d.sample(target).unwrap().mineral.unwrap().name(), name);
+        assert_eq!(q.world.get(target).unwrap(), None);
+    }
+}
+
+#[test]
 fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:save:burrow"));
