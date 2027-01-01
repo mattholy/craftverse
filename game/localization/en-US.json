@@ -362,7 +362,9 @@
     "snapshots": "World snapshots",
     "currentSave": "Current save",
     "emptySnapshots": "No snapshots yet. Up to three are kept about 30 minutes apart while playing.",
-    "restoreNote": "Restore the snapshot from {date}? This will overwrite the current world and all player progress."
+    "restoreNote": "Restore the snapshot from {date}? This will overwrite the current world and all player progress.",
+    "reportBug": "Report a bug",
+    "bugHint": "Open the GitHub issue form in a new tab"
   },
   "guide": {
     "title": "Controls",

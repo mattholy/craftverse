@@ -74,6 +74,9 @@ const usingPad = useGamepad(settings)
 const { state, detail, start } = useBoot(probe)
 void start()
 const version = __BUILD__
+const bugReport =
+  'https://github.com/mattholy/craftverse/issues/new?template=bug_report.yml&version=' +
+  encodeURIComponent(version)
 const commit = computed(() => {
   const sha = __SHA__ === 'unknown' ? t('app.unknown') : __SHA__
   return __DIRTY__ ? t('app.dirty', { commit: sha }) : sha
@@ -269,6 +272,22 @@ function activate(event: MouseEvent, action: ActionInput['action']) {
         </div>
       </section>
       <footer :title="commit" aria-live="polite" :data-state="state">
+        <a
+          v-if="screen === 'home'"
+          class="bug-report"
+          :href="bugReport"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="t('menu.bugHint')"
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+            <path
+              fill-rule="evenodd"
+              d="M4 1h2v2h4V1h2v2h-2v1h2v2h2V4h2v3h-4v1h3v2h-3v1h4v3h-2v-2h-2v1h-2v2H6v-2H4v-1H2v2H0v-3h4v-1H1V8h3V7H0V4h2v2h2V4h2V3H4zm2 5v1h4V6zm1 3v4h2V9z"
+            />
+          </svg>
+          {{ t('menu.reportBug') }}
+        </a>
         <KeyGuide
           v-if="screen === 'home' && settings.guide"
           class="hint"
@@ -413,6 +432,7 @@ main > section {
 }
 
 footer {
+  position: relative;
   font: bold 14px/1.5 monospace;
   padding: 12px 20px;
   display: flex;
@@ -435,6 +455,7 @@ footer {
   flex: 1 1 auto;
 }
 button,
+.bug-report,
 :where(.config) label:not(.slider) {
   cursor: pointer;
   border: 2px solid #171620;
@@ -455,6 +476,30 @@ button,
     inset -3px -4px #17122580,
     0 2px #070b1d66;
 }
+footer .bug-report {
+  position: absolute;
+  bottom: 100%;
+  left: 20px;
+  display: inline-flex;
+  gap: 0.55em;
+  align-items: center;
+  font:
+    600 15px/1.25 system-ui,
+    sans-serif;
+  text-decoration: none;
+  padding: 8px 14px 10px;
+}
+.bug-report svg {
+  width: 1em;
+  height: 1em;
+}
+@media (max-width: 640px), (max-height: 540px) {
+  footer .bug-report {
+    position: static;
+    font-size: 12px;
+  }
+}
+.bug-report:is(:hover, :focus-visible),
 button:hover:enabled,
 button:focus-visible,
 :where(.config) label:not(.slider):is(:hover, :has(:focus-visible)) {

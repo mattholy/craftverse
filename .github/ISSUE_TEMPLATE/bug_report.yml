@@ -1,0 +1,70 @@
+name: 报告 Bug · Bug report
+description: 帮助我们复现 Craftverse 的问题。Help us reproduce a Craftverse bug.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有问题。反馈公开可见，请勿上传存档、角色备份、密钥、邀请链接或登录凭据。请先遮盖截图和日志中的个人信息。
+        Search existing issues first. Reports are public. Remove personal details from screenshots and logs. Never share saves, character backups, keys, invite links or credentials.
+  - type: input
+    id: version
+    attributes:
+      label: 游戏版本 / Game version
+      description: 主菜单左下角的版本号。See the bottom left of the main menu.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出现问题的位置 / Where did it happen?
+      options:
+        - 启动、菜单或设置 / Startup, menus or settings
+        - 单人游戏 / Single player
+        - 多人游戏 / Multiplayer
+        - 世界、快照或角色 / Worlds, snapshots or characters
+        - 模组或材质包 / Mods or texture packs
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 从哪里开始，执行了哪些操作？每次都会发生吗？Where did you start, what did you do, and how often does it happen?
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / Actual result
+      description: 请附上完整报错。Include the exact error message if available.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 / Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境 / Environment
+      description: 操作系统、浏览器及版本、显卡和输入设备。Include OS, browser and version, GPU and input device.
+    validations:
+      required: true
+  - type: textarea
+    id: packs
+    attributes:
+      label: 模组和材质包 / Mods and texture packs
+      description: 请列出启用的包和版本，关闭后还能复现吗？List active packages and versions. Does it happen with them disabled?
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图、录像或日志 / Screenshots, video or logs
+      description: 仅附与问题相关且已脱敏的内容。Only attach relevant, redacted evidence.

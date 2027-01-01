@@ -362,7 +362,9 @@
     "snapshots": "世界快照",
     "currentSave": "当前存档",
     "emptySnapshots": "暂无快照。游玩期间约每 30 分钟保留一份，最多三份。",
-    "restoreNote": "恢复到 {date} 的世界快照？这会覆盖当前世界和所有玩家的进度。"
+    "restoreNote": "恢复到 {date} 的世界快照？这会覆盖当前世界和所有玩家的进度。",
+    "reportBug": "反馈 Bug",
+    "bugHint": "在新标签页打开 GitHub 问题反馈表单"
   },
   "guide": {
     "title": "键位指南",
