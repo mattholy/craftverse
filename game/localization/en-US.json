@@ -175,7 +175,9 @@
     "check": "Test connection",
     "hint": "Paste the full address printed by the server, including the certificate hash after #.",
     "checking": "Testing the stream and datagrams…",
-    "ok": "Stream and datagram round trips succeeded. Game packages match."
+    "ok": "Stream and datagram round trips succeeded. Game packages match.",
+    "open": "Save and host a room",
+    "stop": "Stop hosting and keep playing"
   },
   "errors": {
     "joinIdentity": "Cannot unlock the current character. Check your local password.",

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { sharing } from './multiplayer/room'
+import { localClient } from './multiplayer/transport'
 import { Soundscape, sounds } from './sound'
 import { applyDefaultTiles } from './defaultTiles'
 import { openPlay, presentation } from './games'
@@ -493,6 +495,7 @@ function release() {
   scene = undefined
 }
 function fail(e: unknown) {
+  stopSharing()
   if (signal.aborted) return
   if (stage.value === 'playing') {
     // A lost device must not take the unsaved CPU journal with it.
@@ -565,12 +568,29 @@ function draw() {
 }
 watch(saveStatus, (status) => {
   if (status === 'failed') {
+    stopSharing()
     configuring.value = false
     inventory.value = false
     pause()
   }
 })
+const {
+  active: shared,
+  problem: roomError,
+  open,
+  stop: stopSharing,
+} = sharing(signal, () => save(false))
+function share() {
+  if (host)
+    void open({
+      play: host,
+      character: props.character,
+      world: props.world.id,
+      dirty: () => saves?.mark(),
+    })
+}
 async function save(exit: boolean) {
+  if (exit) stopSharing()
   if (exiting.value) return false
   configuring.value = false
   if (host && saves && stage.value === 'playing') {
@@ -967,6 +987,12 @@ onBeforeUnmount(() => {
         >
         <p v-if="lockError" role="alert">{{ t('settings.lockError') }}</p>
         <p v-if="!paused">{{ t('settings.click') }}</p>
+        <template v-if="paused && localClient()">
+          <button class="quiet share" :disabled="exiting" @click="shared ? stopSharing() : share()">
+            {{ t(shared ? 'online.stop' : 'online.open') }}
+          </button>
+          <small v-if="roomError">{{ t(roomError) }}</small>
+        </template>
         <details v-if="paused">
           <summary>{{ t('settings.help') }}</summary>
           <p>
