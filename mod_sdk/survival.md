@@ -37,6 +37,22 @@
 
 独立根包 shoal（主仓库 `tests/fixtures/packs/shoal/data/workshop.json`） 原例复制自 salt-coast，种子 42 选生存。空格无法开采盐壳，等级 2 的潮凿连续 4 步采得 3 份盐晶，耐久从 8 降至 7，放入同一合成格得到砖和包纸。脚本 scripts/session.mjs 对照原生和 WASM，并故意删除掉落引用验证拒绝。
 
+## 工具原位加工
+
+在 `gathering.transforms` 数组中声明规则。例如在受信包中为盐壳增加凿刻操作。
+
+```json
+[
+  { "block": "shore:block:crust", "kind": "shore:tool_kind:chisel", "result": "shore:block:cut_crust", "wear": 1 }
+]
+```
+
+每种来源方块最多一条规则。来源与结果必须是本包两个不同的实心立方体，结果须支持来源的每组属性。工具类别可引用直接依赖，任何已注册的同类耐久工具均可使用。`wear` 为必填的 1–65535 整数。不能绑定面板、设备、电路、作物植株或世界液体。无效声明拒绝加载。
+
+生存玩家瞄准并使用快捷栏中的工具时，宿主按当前射线、手持格和操作权限判定。必须同时有使用、破坏和放置权限。成功会保留全部属性，原地替换方块并扣耐久，耐久耗尽移除工具，不触发采收掉落。错用工具不会执行加工。多人使用带目标的交互请求，通用命令不能代替。当前创造目录仅提供可放置物品，可直接放置结果方块。
+
+运行 `cargo test --locked -p craftverse-session --lib interaction::stone_tests` 验证受信样例。bay 附加包用依赖包的斧类加工自有横梁，重开保持横向。独立根包 shoal 用潮凿加工天然盐壳，扣三点耐久后重开。用例还覆盖缺依赖、重复规则、零磨损、非法结果和状态不匹配。
+
 ## 生命与环境
 
 在 workshop 的 attributes 数组声明 {id,max,initial}，上限和初值为 1–65535，初值不超过上限，最低为 0。属性使用 `attribute` 类型，持续效果使用 `effect` 类型。starts 的可选 life 选择 health，可选 stamina、hunger、air，各绑定不同的属性 ID。创造模式和省略 life 的角色不运行结算。

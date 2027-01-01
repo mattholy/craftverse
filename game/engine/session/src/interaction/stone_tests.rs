@@ -358,3 +358,162 @@ fn horizontal_timber_survives_a_region_round_trip() {
     assert_eq!(state.properties["axis"], "x");
     assert_eq!(count(&q, "craftverse:item:spruce_log"), 0);
 }
+
+#[test]
+fn axe_strips_in_place_then_mines_the_saved_horizontal_log() {
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:oak_log","count":1},
+        {"item":"craftverse:item:wooden_axe","count":1,"durability":2},
+        {"item":"craftverse:item:wooden_pickaxe","count":1,"durability":59}
+    ]));
+    place(&mut p, "oak_log");
+    let at = p.pick(0., 0.).unwrap().block;
+    let use_tool = |p: &mut Play, slot: usize| {
+        p.command(
+            p.epoch(),
+            &json!({"verb":"use","slot":slot,"yaw":0,"pitch":0}).to_string(),
+        )
+    };
+    assert_eq!(use_tool(&mut p, 1), "rejected");
+    tick(&mut p, 1);
+    let before = p.items();
+    assert_eq!(use_tool(&mut p, 2), "pass");
+    for rights in [
+        Permissions {
+            dig: false,
+            ..Permissions::LOCAL
+        },
+        Permissions {
+            place: false,
+            ..Permissions::LOCAL
+        },
+        Permissions {
+            use_items: false,
+            ..Permissions::LOCAL
+        },
+    ] {
+        p.set_permissions(rights);
+        assert_eq!(use_tool(&mut p, 1), "rejected");
+        assert_eq!(p.block_name(at.0).unwrap().name(), "oak_log");
+        assert_eq!(p.items(), before);
+    }
+    p.set_permissions(Permissions::LOCAL);
+    assert_eq!(use_tool(&mut p, 1), "ok");
+    tick(&mut p, 1);
+    assert_eq!(use_tool(&mut p, 1), "pass");
+    assert!(p.sim.drops.is_empty());
+    let mut q = reopen(&mut p, Play::new(42, false));
+    let v = q.world.get(at).unwrap().unwrap();
+    let state = &q.materials.entries[v.id.index() as usize].state;
+    assert_eq!(state.id.name(), "stripped_oak_log");
+    assert_eq!(state.properties["axis"], "x");
+    assert_eq!(q.items.backpack[1].as_ref().unwrap().durability, Some(1));
+    dig(&mut q, 0., 1, "stripped_oak_log", 90);
+    assert!(q.items.backpack[1].is_none());
+    collect(&mut q, "stripped_oak_log");
+    assert_eq!(count(&q, "craftverse:item:stripped_oak_log"), 1);
+    assert_eq!(count(&q, "craftverse:item:oak_log"), 0);
+}
+
+#[test]
+fn standalone_chisel_transforms_a_natural_block_without_loot() {
+    let mut selection = ecology::tests::selection();
+    selection["roots"] = json!({"shoal":"*"});
+    selection["packages"].as_array_mut().unwrap().truncate(1);
+    let files = &mut selection["packages"][0]["files"];
+    let mut result: Value =
+        serde_json::from_str(files["data/blocks/crust.json"].as_str().unwrap()).unwrap();
+    result["id"] = json!("shoal:block:cut_crust");
+    result["definition"]["color"] = json!([55, 122, 209]);
+    files["data/blocks/cut_crust.json"] = json!(result.to_string());
+    let book: Value = serde_json::from_str(files["data/workshop.json"].as_str().unwrap()).unwrap();
+    let rule = json!({"block":"shoal:block:crust","result":"shoal:block:cut_crust","kind":"shoal:tool_kind:mining","wear":3});
+    let open = |rules: Value| {
+        let mut s = selection.clone();
+        let mut b = book.clone();
+        b["gathering"]["transforms"] = rules;
+        s["packages"][0]["files"]["data/workshop.json"] = json!(b.to_string());
+        Play::open(42, false, &s.to_string())
+    };
+    let mut p = open(json!([rule])).unwrap();
+    assert!(p.bind_world(WORLD));
+    let at = p.pick(0., -1.1).unwrap().block;
+    assert_eq!(p.block_name(at.0).unwrap().name(), "crust");
+    assert_eq!(
+        p.command(p.epoch(), r#"{"verb":"use","yaw":0,"pitch":-1.1,"slot":0}"#),
+        "ok"
+    );
+    let q = reopen(&mut p, open(json!([rule])).unwrap());
+    assert_eq!(
+        q.block_name(at.0).unwrap().as_str(),
+        "shoal:block:cut_crust"
+    );
+    assert_eq!(q.items.backpack[0].as_ref().unwrap().durability, Some(5));
+    assert!(q.sim.drops.is_empty());
+    assert!(open(json!([rule, rule])).is_none());
+    for (field, value) in [
+        ("wear", json!(0)),
+        ("kind", json!("shoal:tool_kind:none")),
+        ("block", json!("craftverse:block:oak_log")),
+        ("result", json!("shoal:block:missing")),
+        ("result", json!("shoal:block:crust")),
+        ("result", json!("shoal:block:crate")),
+        ("result", json!("shoal:block:salt_brick")),
+    ] {
+        let mut bad = rule.clone();
+        bad[field] = value;
+        assert!(open(json!([bad])).is_none(), "{field}");
+    }
+}
+
+#[test]
+fn addon_uses_a_dependency_tool_kind_to_strip_an_oriented_beam() {
+    let pack = craftverse_content::official_package("official");
+    let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
+    let states = ["x", "y", "z"].map(|axis| json!({"properties":{"axis":axis},"brightness":0}));
+    let beam = |id: &str| {
+        json!({"id":id,"name":"Beam","definition":{
+            "model":"cube","collision":"full","queue":"opaque","color":[110,70,20],
+            "initial":{"axis":"y"},"states":states
+        }})
+        .to_string()
+    };
+    let book = json!({"format":1,"items":[{"id":"bay:item:beam","limit":64,
+        "places":{"id":"bay:block:beam","properties":{"axis":"y"}}}],
+        "recipes":[{"id":"bay:recipe:beam","pattern":{"any":[{"item":"craftverse:item:stick","count":1}]},
+        "output":{"item":"bay:item:beam","count":1}}],
+        "gathering":{"transforms":[{"block":"bay:block:beam","result":"bay:block:cut_beam","kind":"craftverse:tool_kind:axe","wear":2}]}
+    });
+    let mut selection = json!({"root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[{
+        "manifest":include_str!("../../../../../tests/fixtures/packs/bay/manifest.json"),
+        "digest":"bay-beams","files":{"data/workshop.json":book.to_string(),
+            "data/blocks/beam.json":beam("bay:block:beam"),"data/blocks/cut_beam.json":beam("bay:block:cut_beam")}
+    },{"manifest":pack.manifest,"digest":pack.digest,"files":files,"game":include_str!("../../../../content/game.json")}]});
+    let open = |s: &Value| Play::open(42, false, &s.to_string());
+    let mut p = enter_shaft(
+        open(&selection).unwrap(),
+        json!([
+            {"item":"craftverse:item:stick","count":1},
+            {"item":"craftverse:item:wooden_axe","count":1,"durability":59}
+        ]),
+    );
+    assert!(p.inventory_action(r#"{"recipe":"bay:recipe:beam"}"#));
+    assert!(p.inventory_action(r#""craft""#));
+    place(&mut p, "beam");
+    tick(&mut p, 1);
+    assert_eq!(
+        p.command(p.epoch(), r#"{"verb":"use","yaw":0,"pitch":0,"slot":1}"#),
+        "ok"
+    );
+    let q = reopen(&mut p, open(&selection).unwrap());
+    let at = q.pick(0., 0.).unwrap().block;
+    let v = q.world.get(at).unwrap().unwrap();
+    let state = &q.materials.entries[v.id.index() as usize].state;
+    assert_eq!(state.id.as_str(), "bay:block:cut_beam");
+    assert_eq!(state.properties["axis"], "x");
+    assert_eq!(q.items.backpack[1].as_ref().unwrap().durability, Some(57));
+    selection["packages"][0]["manifest"] = json!(
+        json!({"id":"bay","name":"Bay","type":"mod","format":1,"version":"0.1.0"}).to_string()
+    );
+    assert!(open(&selection).is_none());
+}

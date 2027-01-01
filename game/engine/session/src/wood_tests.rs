@@ -265,3 +265,25 @@ fn timber_placement_and_end_grain_follow_all_six_faces() {
     }
     assert_eq!(tested, 50);
 }
+
+#[test]
+fn exposed_stump_accepts_an_axe_after_the_workbench_is_removed() {
+    let (mut p, at) = beside_trunk(785, None, 0., "spruce");
+    mine(&mut p, 0., at, 180);
+    let stump = p.pick(0., PITCH).unwrap().block;
+    assert_eq!(stump, Block([-2023, 116, -1016]));
+    assert_eq!(p.block_name(stump.0).unwrap().name(), "spruce_log");
+    collect(&mut p, at, "spruce_log");
+    make(&mut p, "craftverse:recipe:spruce_planks", 4);
+    make(&mut p, "craftverse:recipe:crafting_table", 1);
+    place(&mut p, 0., at, "crafting_table");
+    mine(&mut p, 0., at, 225);
+    tick(&mut p, 1);
+    p.items.backpack[0] = serde_json::from_value(
+        json!({"item":"craftverse:item:wooden_axe","count":1,"durability":59}),
+    )
+    .unwrap();
+    let use_log = r#"{"verb":"use","yaw":0,"pitch":-0.48,"slot":0}"#;
+    assert_eq!(p.command(p.epoch(), use_log), "ok");
+    assert_eq!(p.block_name(stump.0).unwrap().name(), "stripped_spruce_log");
+}

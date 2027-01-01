@@ -9,6 +9,7 @@ pub(super) struct Gathering {
     tools: Vec<Tool>,
     tables: Vec<Table>,
     harvest: Vec<Rule>,
+    transforms: Vec<Transform>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -21,6 +22,14 @@ struct Tool {
     wear_on_mismatch: bool,
     #[serde(default)]
     silk_touch: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Transform {
+    block: StableId,
+    kind: StableId,
+    result: StableId,
+    wear: NonZeroU16,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,6 +81,7 @@ pub(super) struct GatheringBook {
     tools: BTreeMap<StableId, Tool>,
     tables: BTreeMap<StableId, Table>,
     rules: BTreeMap<StableId, Rule>,
+    transforms: BTreeMap<StableId, Transform>,
 }
 
 pub struct Harvest<'a> {
@@ -102,6 +112,27 @@ impl Harvest<'_> {
 }
 
 impl Workshop {
+    pub fn transform_blocks(&self) -> impl Iterator<Item = &StableId> {
+        self.gather
+            .transforms
+            .values()
+            .flat_map(|r| [&r.block, &r.result])
+    }
+
+    pub fn transform(&self, state: &StateRef, held: &Slot) -> Option<(StateRef, u16)> {
+        let rule = self.gather.transforms.get(&state.id)?;
+        let tool = self.gather.tools.get(&held.as_ref()?.item)?;
+        (tool.kind == rule.kind).then(|| {
+            (
+                StateRef {
+                    id: rule.result.clone(),
+                    properties: state.properties.clone(),
+                },
+                rule.wear.get(),
+            )
+        })
+    }
+
     pub fn harvest(&self, id: &StableId, held: &Slot, natural: bool) -> Option<Harvest<'_>> {
         let book = &self.gather;
         let rule = book.rules.get(id)?;
@@ -164,6 +195,28 @@ impl Workshop {
                 &t.item,
             )?;
             self.gather.tools.insert(t.item.clone(), t);
+        }
+        let solid = |id: &StableId| {
+            let d = registry.block(id.as_str())?.definition.as_ref()?;
+            (d.model == crate::registry::Model::Cube && d.collision == crate::physics::Shape::Full)
+                .then_some(d)
+        };
+        for r in data.transforms {
+            definition(pack, &r.block, "block")?;
+            definition(pack, &r.result, "block")?;
+            require(
+                r.block != r.result
+                    && kind(&r.kind)
+                    && !self.gather.transforms.contains_key(&r.block)
+                    && solid(&r.block).zip(solid(&r.result)).is_some_and(|(a, b)| {
+                        a.states()
+                            .keys()
+                            .all(|props| b.states().contains_key(props))
+                    }),
+                "invalid transform",
+                &r.block,
+            )?;
+            self.gather.transforms.insert(r.block.clone(), r);
         }
         for t in data.tables {
             definition(pack, &t.id, "loot_table")?;

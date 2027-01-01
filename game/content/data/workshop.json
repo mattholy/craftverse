@@ -10046,7 +10046,8 @@
         "id": "craftverse:block:test_instance_block",
         "properties": {}
       }
-    }
+    },
+    { "id": "craftverse:item:wooden_axe", "limit": 1, "durability": 59 }
   ],
   "tags": [
     {
@@ -10406,7 +10407,8 @@
         "craftverse:item:poplar_sign",
         "craftverse:item:spruce_door",
         "craftverse:item:spruce_sign",
-        "craftverse:item:wooden_pickaxe"
+        "craftverse:item:wooden_pickaxe",
+        "craftverse:item:wooden_axe"
       ]
     },
     {
@@ -10984,6 +10986,23 @@
         ]
       },
       "output": { "item": "craftverse:item:furnace", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:wooden_axe",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          null,
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:wooden_axe", "count": 1, "durability": 59 }
     }
   ],
   "stations": [
@@ -11345,7 +11364,11 @@
     }
   ],
   "gathering": {
-    "toolKinds": ["craftverse:tool_kind:mining", "craftverse:tool_kind:shovel"],
+    "toolKinds": [
+      "craftverse:tool_kind:mining",
+      "craftverse:tool_kind:shovel",
+      "craftverse:tool_kind:axe"
+    ],
     "tools": [
       {
         "item": "craftverse:item:wooden_pickaxe",
@@ -11365,6 +11388,13 @@
         "item": "craftverse:item:spade",
         "kind": "craftverse:tool_kind:shovel",
         "level": 1,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:wooden_axe",
+        "kind": "craftverse:tool_kind:axe",
+        "level": 1,
+        "speed": 2,
         "wearOnMismatch": true
       }
     ],
@@ -12113,387 +12143,515 @@
       },
       {
         "block": "craftverse:block:acacia_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:acacia_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:acacia_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:acacia_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_acacia_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_acacia_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_acacia_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_acacia_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:acacia_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:acacia_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:bamboo_block",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:bamboo_block",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_bamboo_block",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_bamboo_block",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:bamboo_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:bamboo_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:birch_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:birch_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:birch_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:birch_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_birch_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_birch_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_birch_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_birch_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:birch_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:birch_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:cherry_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:cherry_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:cherry_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:cherry_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_cherry_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_cherry_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_cherry_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_cherry_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:cherry_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:cherry_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:crimson_stem",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:crimson_stem",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:crimson_hyphae",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:crimson_hyphae",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_crimson_stem",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_crimson_stem",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_crimson_hyphae",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_crimson_hyphae",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:crimson_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:crimson_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:dark_oak_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:dark_oak_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:dark_oak_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:dark_oak_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_dark_oak_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_dark_oak_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_dark_oak_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_dark_oak_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:dark_oak_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:dark_oak_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:jungle_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:jungle_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:jungle_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:jungle_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_jungle_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_jungle_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_jungle_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_jungle_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:jungle_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:jungle_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:mangrove_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:mangrove_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:mangrove_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:mangrove_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_mangrove_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_mangrove_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_mangrove_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_mangrove_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:mangrove_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:mangrove_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:oak_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:oak_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:oak_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:oak_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_oak_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_oak_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_oak_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_oak_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:oak_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:oak_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:pale_oak_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:pale_oak_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:pale_oak_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:pale_oak_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_pale_oak_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_pale_oak_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_pale_oak_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_pale_oak_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:pale_oak_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:pale_oak_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:poplar_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:poplar_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:poplar_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:poplar_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_poplar_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_poplar_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_poplar_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_poplar_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:poplar_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:poplar_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:spruce_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:spruce_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:spruce_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:spruce_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_spruce_log",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_spruce_log",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_spruce_wood",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_spruce_wood",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:spruce_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:spruce_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:warped_stem",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:warped_stem",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:warped_hyphae",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:warped_hyphae",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_warped_stem",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_warped_stem",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:stripped_warped_hyphae",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:stripped_warped_hyphae",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:warped_planks",
-        "ticks": 180,
+        "ticks": 60,
         "table": "craftverse:loot_table:warped_planks",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:crafting_table",
-        "ticks": 225,
+        "ticks": 75,
         "table": "craftverse:loot_table:crafting_table",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:oak_leaves",
@@ -12742,9 +12900,11 @@
       },
       {
         "block": "craftverse:block:chest",
-        "ticks": 225,
+        "ticks": 75,
         "table": "craftverse:loot_table:chest",
-        "worldDrop": true
+        "worldDrop": true,
+        "kind": "craftverse:tool_kind:axe",
+        "tickSteps": 3
       },
       {
         "block": "craftverse:block:hopper",
@@ -12760,6 +12920,158 @@
         "tickSteps": 3,
         "table": "craftverse:loot_table:furnace",
         "worldDrop": true
+      }
+    ],
+    "transforms": [
+      {
+        "block": "craftverse:block:acacia_log",
+        "result": "craftverse:block:stripped_acacia_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:acacia_wood",
+        "result": "craftverse:block:stripped_acacia_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:bamboo_block",
+        "result": "craftverse:block:stripped_bamboo_block",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:birch_log",
+        "result": "craftverse:block:stripped_birch_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:birch_wood",
+        "result": "craftverse:block:stripped_birch_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:cherry_log",
+        "result": "craftverse:block:stripped_cherry_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:cherry_wood",
+        "result": "craftverse:block:stripped_cherry_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:crimson_hyphae",
+        "result": "craftverse:block:stripped_crimson_hyphae",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:crimson_stem",
+        "result": "craftverse:block:stripped_crimson_stem",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:dark_oak_log",
+        "result": "craftverse:block:stripped_dark_oak_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:dark_oak_wood",
+        "result": "craftverse:block:stripped_dark_oak_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:jungle_log",
+        "result": "craftverse:block:stripped_jungle_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:jungle_wood",
+        "result": "craftverse:block:stripped_jungle_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:mangrove_log",
+        "result": "craftverse:block:stripped_mangrove_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:mangrove_wood",
+        "result": "craftverse:block:stripped_mangrove_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:oak_log",
+        "result": "craftverse:block:stripped_oak_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:oak_wood",
+        "result": "craftverse:block:stripped_oak_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:pale_oak_log",
+        "result": "craftverse:block:stripped_pale_oak_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:pale_oak_wood",
+        "result": "craftverse:block:stripped_pale_oak_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:poplar_log",
+        "result": "craftverse:block:stripped_poplar_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:poplar_wood",
+        "result": "craftverse:block:stripped_poplar_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:spruce_log",
+        "result": "craftverse:block:stripped_spruce_log",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:spruce_wood",
+        "result": "craftverse:block:stripped_spruce_wood",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:warped_hyphae",
+        "result": "craftverse:block:stripped_warped_hyphae",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
+      },
+      {
+        "block": "craftverse:block:warped_stem",
+        "result": "craftverse:block:stripped_warped_stem",
+        "kind": "craftverse:tool_kind:axe",
+        "wear": 1
       }
     ]
   },

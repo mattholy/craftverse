@@ -793,8 +793,10 @@ impl Play {
                         && self
                             .pick(m.yaw, m.pitch)
                             .and_then(|hit| self.block_name(hit.block.0))
-                            .and_then(|id| self.rules.catalog.block_use(id))
-                            .is_some())
+                            .is_some_and(|id| {
+                                self.rules.catalog.block_use(id).is_some()
+                                    || self.rules.catalog.transform_blocks().any(|v| v == id)
+                            }))
                 {
                     return None;
                 }

@@ -348,6 +348,19 @@ impl Play {
         {
             return None;
         }
+        // A tool may replace a plain cube, never a cell with a second
+        // inventory, a linked half or simulation state owned by another system.
+        if rules.catalog.transform_blocks().any(|id| {
+            rules.catalog.block_use(id).is_some()
+                || game
+                    .circuit
+                    .as_ref()
+                    .is_some_and(|c| c.ids().any(|v| v == id) || c.has_trigger(id))
+                || game.crop.as_ref().is_some_and(|c| &c.plant == id)
+                || id == &game.layers.liquid
+        }) {
+            return None;
+        }
         let mut shapes = Shapes::default();
         let materials = materials::Materials::load(&game, &registry, &rules, &mut shapes)?;
         if let Some(c) = &game.circuit

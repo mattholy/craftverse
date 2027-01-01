@@ -208,6 +208,14 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
         let block = book.item(&id).unwrap().places.as_ref().unwrap();
         assert_eq!(block.id.as_str(), format!("craftverse:block:{name}"));
         let item = workshop::stack(&id, 1);
+        let mut axe = workshop::stack("craftverse:item:wooden_axe", 1);
+        axe.as_mut().unwrap().durability = Some(59);
+        let faster = book.harvest(&block.id, &axe, false).unwrap();
+        assert_eq!(
+            (faster.ticks, faster.wear),
+            (if ticks == 225 { 114 } else { 90 }, 1),
+            "{name}"
+        );
         for natural in [true, false] {
             let rule = book.harvest(&block.id, &None, natural).unwrap();
             assert!(rule.world_drop, "{name}");
@@ -236,6 +244,21 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
                 let name = format!("{prefix}{wood}_{part}");
                 check_block(&name, 180, fuel);
                 let input = format!("craftverse:item:{name}");
+                let mut axe = workshop::stack("craftverse:item:wooden_axe", 1);
+                axe.as_mut().unwrap().durability = Some(59);
+                for axis in ["x", "y", "z"] {
+                    let mut state = book.item(&input).unwrap().places.clone().unwrap();
+                    state.properties.insert("axis".into(), axis.into());
+                    assert!(book.transform(&state, &None).is_none());
+                    if prefix.is_empty() {
+                        let (result, wear) = book.transform(&state, &axe).unwrap();
+                        assert_eq!(result.id.name(), format!("stripped_{name}"));
+                        assert_eq!(result.properties, state.properties);
+                        assert_eq!(wear, 1);
+                    } else {
+                        assert!(book.transform(&state, &axe).is_none());
+                    }
+                }
                 for slot in 0..4 {
                     let mut grid = [None, None, None, None];
                     let mut bag = [None];
@@ -403,6 +426,7 @@ fn furnace_fuels_burn_for_their_own_duration_and_only_for_an_eligible_input() {
         ("oak_hanging_sign", 2400),
         ("dried_kelp_block", 12003),
         ("wooden_pickaxe", 600),
+        ("wooden_axe", 600),
         ("chest", 900),
         ("oak_planks", 900),
         ("coal_block", 48000),
@@ -785,5 +809,39 @@ fn definitions_cannot_claim_another_kind_even_if_unreferenced() {
             matches!(load(&wrong), Err(LoadError::Workshop { .. })),
             "{path}"
         );
+    }
+}
+
+#[test]
+fn wooden_axe_accepts_mixed_planks_in_either_mirror_and_column() {
+    let (book, _) = craftverse_content::default_workshop();
+    let table_id = "craftverse:block:crafting_table"
+        .to_owned()
+        .try_into()
+        .unwrap();
+    let table = book.workbench(&table_id).unwrap();
+    for left in 0..=1 {
+        for mirror in [false, true] {
+            let mut grid = std::array::from_fn(|_| None);
+            let cell = |x: usize, y: usize| left + if mirror { 1 - x } else { x } + y * 3;
+            for (x, y, item) in [
+                (0, 0, "oak_planks"),
+                (1, 0, "bamboo_planks"),
+                (0, 1, "warped_planks"),
+                (1, 1, "stick"),
+                (1, 2, "stick"),
+            ] {
+                grid[cell(x, y)] = workshop::stack(&format!("craftverse:item:{item}"), 1);
+            }
+            let mut wrong = grid.clone();
+            wrong.swap(cell(1, 2), cell(0, 2));
+            assert!(table.preview(&wrong).is_none());
+            let mut bag = [None];
+            assert!(table.craft(&mut grid, &mut bag));
+            let axe = bag[0].as_ref().unwrap();
+            assert_eq!(axe.item.as_str(), "craftverse:item:wooden_axe");
+            assert_eq!(axe.durability, Some(59));
+            assert!(grid.iter().all(Option::is_none));
+        }
     }
 }

@@ -295,3 +295,22 @@ test('block panels open with a held block without placing or rotating', async ({
   test.setTimeout(160000)
   await checkBlockPanels(page, true)
 })
+
+test('local timber has end grain, bark and a separate wooden axe sprite', async ({ request }) => {
+  const response = await request.get('./__cv_local_pack.json')
+  const { blocks, items } = await response.json()
+  const stripped = Object.keys(blocks).filter((id) => id.startsWith('craftverse:block:stripped_'))
+  expect(stripped).toHaveLength(25)
+  for (const id of stripped) {
+    const original = id.replace(':stripped_', ':')
+    expect(blocks[id][0].png === blocks[original][0].png, id).toBe(false)
+    for (const variant of [id, original]) {
+      const [side, top, bottom] = blocks[variant]
+      expect(top.png === bottom.png, variant).toBe(true)
+      expect(side.png === top.png, variant).toBe(/_(wood|hyphae)$/.test(variant))
+    }
+  }
+  const axe = items['craftverse:item:wooden_axe']
+  expect(axe?.startsWith('iVBOR')).toBe(true)
+  expect(axe === items['craftverse:item:wooden_pickaxe']).toBe(false)
+})

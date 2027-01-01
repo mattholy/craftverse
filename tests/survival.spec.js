@@ -133,6 +133,46 @@ async function gatherAboveTable(page, canvas, x, y, z, logs) {
   await page.mouse.click(640, 400, { button: 'right' })
 }
 
+async function stripStump(page, canvas, panel, reopen) {
+  const bar = panel.locator('[data-panel-group="bar"] .slot')
+  const take = panel.locator('.output button')
+  await bar.first().click()
+  await panel.locator('[data-panel-group="workspace"] .slot').first().click()
+  await expect(take).toHaveAccessibleName('合成 云杉木板 × 4')
+  await take.click({ modifiers: ['Shift'] })
+  await panel.locator('.recipe-toggle').click()
+  for (const name of ['木棍', '木斧']) {
+    await panel.locator('.recipe-book input[type=search]').fill(name)
+    await panel.locator('.recipe-book .results').getByRole('button', { name, exact: true }).click()
+    await take.click({ modifiers: ['Shift'] })
+  }
+  await expect(bar.nth(2)).toHaveAttribute('title', '木斧 × 1，耐久 59')
+  await page.keyboard.press('Escape')
+  await canvas.click()
+  await page.keyboard.press('3')
+  await expect(page.locator('.hands strong')).toHaveText('木斧')
+  await digBlock(page, canvas, 5)
+  await expect(canvas).toHaveAttribute('data-target', '-2023,116,-1016,0,1,0')
+  const durability = page.locator('.hands span[aria-current=true] b')
+  await expect(durability).toHaveText('58')
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(durability).toHaveText('57')
+  await page.mouse.click(640, 400, { button: 'right' })
+  await expect(page.locator('.hands b')).toHaveCount(4, { timeout: 10000 })
+  const bag = page.locator('.backpack')
+  await page.keyboard.press('e')
+  await expect(bag.getByTitle('木斧 × 1，耐久 57')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await reopen()
+  await canvas.click()
+  await page.keyboard.press('3')
+  await digBlock(page, canvas, 1)
+  await expect(page.locator('.hands b')).toHaveCount(5, { timeout: 10000 })
+  await page.keyboard.press('e')
+  await expect(bag.getByTitle('去皮云杉原木 × 1')).toHaveCount(1, { timeout: 10000 })
+  await expect(bag.getByTitle('木斧 × 1，耐久 56')).toHaveCount(1)
+}
+
 async function craftChest(page, panel, pad) {
   const grid = panel.locator('[data-panel-group="workspace"]')
   const cells = grid.locator('.slot')
@@ -493,13 +533,12 @@ async function smeltStone(page, canvas, reopen, pad) {
 test.describe('survival wood', () => {
   // Keep the same CSS layout while reducing raster work on software WebGPU.
   test.use({ deviceScaleFactor: process.env.CV_EDGE ? 1 : 0.5 })
-  for (const [seed, x, y, z, species] of [
-    ['785', -2023, 117, -1016, '云杉'],
-    ['8522', -1764, 34, -1016, '橡木'],
+  for (const [seed, x, y, z, species, goal] of [
+    ['785', -2023, 117, -1016, '云杉', 'a stripped log'],
+    ['785', -2023, 117, -1016, '云杉', 'a recovered chest'],
+    ['8522', -1764, 34, -1016, '橡木', 'smelted stone in storage'],
   ]) {
-    test(`from spawn to ${seed === '785' ? 'a recovered chest' : 'smelted stone in storage'}, seed ${seed}`, async ({
-      page,
-    }) => {
+    test(`from spawn to ${goal}, seed ${seed}`, async ({ page }) => {
       const spruce = seed === '785'
       const pad = await simulatePanelPad(page)
       test.setTimeout(spruce ? 400000 : 600000)
@@ -575,6 +614,7 @@ test.describe('survival wood', () => {
       if (spruce) {
         await canvas.click()
         await gatherAboveTable(page, canvas, x, y, z, 2)
+        if (goal === 'a stripped log') return stripStump(page, canvas, panel, reopen)
         await craftChest(page, panel, pad)
         await page.keyboard.press('e')
         await expect(bag.first()).toHaveAccessibleName(/箱子 × 1/)

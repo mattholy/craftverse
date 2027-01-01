@@ -155,6 +155,11 @@ impl Play {
         let Some(hit) = self.pick(yaw, pitch) else {
             return "rejected";
         };
+        if !self.creative
+            && let Some(result) = self.transform_block(hit.block, slot)
+        {
+            return result;
+        }
         let Some(id) = self.block_name(hit.block.0) else {
             return "rejected";
         };

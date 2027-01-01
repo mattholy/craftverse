@@ -422,3 +422,41 @@ fn optional_lists_are_bounded_without_truncating_an_entry_or_the_panel() {
     assert_eq!(sent["panel"], json!({"revision":7,"slots":[null]}));
     assert!(encode_patch(json!({"edits":["a".repeat(MAX_PATCH)]})).is_none());
 }
+
+#[test]
+fn two_guests_cannot_strip_the_same_log_twice() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:save:shared"));
+    p.items.backpack =
+        serde_json::from_value(json!([{"item":"craftverse:item:oak_log","count":1}])).unwrap();
+    let request = p.request_edit(0., -0.48, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&request), "ok");
+    let at = p.pick(0., -0.48).unwrap().block;
+    for key in [A, B] {
+        assert!(p.admit("shared", key, "1", "", true));
+        p.party.get_mut(key).unwrap().items.backpack = serde_json::from_value(
+            json!([{"item":"craftverse:item:wooden_axe","count":1,"durability":1}]),
+        )
+        .unwrap();
+    }
+    let use_log = json!({"panel":{"open":{"slot":0,"target":p.target(0.,-0.48)}}});
+    submit(
+        &mut p,
+        A,
+        json!({"game":{"verb":"use","slot":0,"yaw":0,"pitch":-0.48}}),
+        "rejected",
+    );
+    assert!(p.set_member_build(A, "1", false));
+    submit(&mut p, A, use_log.clone(), "denied");
+    assert!(p.set_member_build(A, "1", true));
+    let receipt = submit(&mut p, A, use_log.clone(), "ok");
+    assert_eq!(p.order(A, "1", &receipt), "ok");
+    submit(&mut p, B, use_log, "rejected");
+    assert_eq!(p.block_name(at.0).unwrap().name(), "stripped_oak_log");
+    assert!(p.party[A].items.backpack[0].is_none());
+    assert_eq!(
+        p.party[B].items.backpack[0].as_ref().unwrap().durability,
+        Some(1)
+    );
+    assert!(p.sim.drops.is_empty());
+}

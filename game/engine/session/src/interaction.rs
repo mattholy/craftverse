@@ -273,6 +273,37 @@ fn intents_are_scoped_and_single_use() {
 }
 
 impl Play {
+    pub(super) fn transform_block(&mut self, at: Block, slot: usize) -> Option<&'static str> {
+        let voxel = self.world.get(at).ok()??;
+        let state = &self.materials.entries[voxel.id.index() as usize].state;
+        let mut held = self.items.backpack.get(slot)?.clone();
+        let (next, cost) = self.rules.catalog.transform(state, &held)?;
+        let permission = self.permit();
+        if !permission.dig
+            || !permission.place
+            || !permission.use_items
+            || self.input.world.is_none()
+            || self.input.spent
+            || self.observing()
+            || self.port_at(at).is_some()
+            || !wear(&mut held, cost)
+        {
+            return Some("rejected");
+        }
+        let Some(replacement) = self.materials.resolve(&next) else {
+            return Some("rejected");
+        };
+        let Ok(commit) = self.world.edit([(at, Some(replacement))]) else {
+            return Some("rejected");
+        };
+        self.items.backpack[slot] = held;
+        self.input.cancel();
+        self.input.spent = true;
+        self.ignite(at.0);
+        self.record_commit(commit);
+        Some("ok")
+    }
+
     // Only called after verifying the single-use event and rechecking its ray.
     fn survival_edit(&mut self, yaw: f32, pitch: f32, place: bool, slot: usize) -> &'static str {
         if std::mem::replace(&mut self.input.spent, true) {
