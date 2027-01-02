@@ -16,7 +16,48 @@ pub(super) struct Gathering {
     transforms: Vec<Transform>,
     covered: Vec<Covered>,
     cover_states: Vec<CoverState>,
+    reactions: Vec<Reaction>,
     exchanges: Vec<Exchange>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reaction {
+    pub block: StableId,
+    pub next: Option<StableId>,
+    pub waxed: Option<StableId>,
+    pub wax: Option<StableId>,
+    pub scraped: Option<StableId>,
+    pub scraper: Option<StableId>,
+    pub spread: Option<StableId>,
+    pub fertilizer: Option<StableId>,
+    pub fade: Option<StableId>,
+    pub melt: Option<u8>,
+    #[serde(default)]
+    pub buds: Vec<StableId>,
+    pub catalyst: Option<StableId>,
+    pub dry: Option<StableId>,
+    pub gas: Option<StableId>,
+    pub vents: Option<[StableId; 2]>,
+    pub tip: Option<NonZeroU8>,
+    #[serde(default)]
+    pub drips: Vec<[StableId; 3]>,
+    #[serde(default)]
+    pub hanging: bool,
+    #[serde(default)]
+    pub glow: bool,
+}
+impl Reaction {
+    pub fn blocks(&self) -> impl Iterator<Item = &StableId> {
+        std::iter::once(&self.block)
+            .chain(self.next.iter())
+            .chain(self.waxed.iter())
+            .chain(self.scraped.iter())
+            .chain(self.spread.iter())
+            .chain(self.fade.iter())
+            .chain(self.buds.iter())
+            .chain(self.dry.iter())
+            .chain(self.drips.iter().flat_map(|[_, empty, full]| [empty, full]))
+    }
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -43,6 +84,8 @@ struct Tool {
     wear_on_mismatch: bool,
     #[serde(default)]
     silk_touch: bool,
+    #[serde(default)]
+    fortune: u8,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -119,6 +162,13 @@ struct Rule {
     silk_table: Option<StableId>,
     state_table: Option<StateTable>,
     chance_table: Option<ChanceTable>,
+    #[serde(default)]
+    silk_only: bool,
+    #[serde(default)]
+    fortune: bool,
+    scaled_drops: Option<String>,
+    #[serde(default)]
+    experience: [u8; 2],
 }
 
 #[derive(Deserialize)]
@@ -167,6 +217,7 @@ pub(super) struct GatheringBook {
     transforms: BTreeMap<StableId, BTreeMap<StableId, Transform>>,
     covered: BTreeMap<StableId, StableId>,
     cover_states: BTreeMap<StableId, CoverState>,
+    reactions: BTreeMap<StableId, Reaction>,
     exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
 }
 
@@ -174,6 +225,9 @@ pub struct Harvest<'a> {
     pub world_drop: bool,
     pub ticks: u16,
     pub wear: u16,
+    pub experience: [u8; 2],
+    scale: u16,
+    fortune: u8,
     table: Option<&'a Table>,
     chance: Option<(NonZeroU8, &'a Table)>,
 }
@@ -195,12 +249,20 @@ impl Harvest<'_> {
         let seed = position.into_iter().fold(0u64, |s, v| {
             s.rotate_left(19) ^ (v as u64).wrapping_mul(0x9e3779b97f4a7c15)
         });
+        let scale = self.scale;
+        let multiplier = (seed.rotate_left(29) % (u64::from(self.fortune) + 2)).max(1) as u16;
         table.into_iter().flat_map(|t| &t.drops).map(move |d| {
             let mut stack = d.stack.clone();
             if let Some(min) = d.min {
                 let width = stack.count.get() - min.get() + 1;
                 stack.count =
                     NonZeroU16::new(min.get() + (seed % u64::from(width)) as u16).unwrap();
+            }
+            if multiplier > 1 {
+                stack.count = NonZeroU16::new(stack.count.get() * multiplier).unwrap();
+            }
+            if scale > 1 {
+                stack.count = NonZeroU16::new(scale).unwrap();
             }
             stack
         })
@@ -246,6 +308,17 @@ impl Workshop {
             .map(|r| (&r.block, r.covers.as_slice(), r.color))
     }
 
+    pub fn reaction(&self, id: &StableId) -> Option<&Reaction> {
+        self.gather.reactions.get(id)
+    }
+    pub fn reactions(&self) -> impl Iterator<Item = &Reaction> {
+        self.gather.reactions.values()
+    }
+    pub fn matches_tool(&self, held: &Slot, kind: &StableId) -> bool {
+        held.as_ref()
+            .and_then(|s| self.gather.tools.get(&s.item))
+            .is_some_and(|t| &t.kind == kind)
+    }
     pub fn covered_result(&self, block: &StableId) -> Option<&StableId> {
         self.gather.covered.get(block)
     }
@@ -298,7 +371,26 @@ impl Workshop {
                 chance,
             )
         };
+        let silk = matching.is_some_and(|t| t.silk_touch) && rule.silk_table.is_some();
+        let table = table.filter(|_| !rule.silk_only || silk);
+        let scale = rule
+            .scaled_drops
+            .as_ref()
+            .and_then(|k| state.properties.get(k))
+            .and_then(|s| s.parse::<u16>().ok())
+            .unwrap_or(1);
         Some(Harvest {
+            experience: if natural && table.is_some() && !silk {
+                rule.experience
+            } else {
+                [0; 2]
+            },
+            fortune: if rule.fortune && !silk {
+                matching.map_or(0, |t| t.fortune)
+            } else {
+                0
+            },
+            scale,
             world_drop: rule.world_drop,
             ticks: base.get().div_ceil(speed) * rule.steps(),
             wear: if matching.is_some() || tool.is_some_and(|t| t.wear_on_mismatch) {
@@ -329,7 +421,9 @@ impl Workshop {
         for t in data.tools {
             definition(pack, &t.item, "item")?;
             require(
-                kind(&t.kind)
+                t.fortune <= 3
+                    && !(t.silk_touch && t.fortune > 0)
+                    && kind(&t.kind)
                     && !self.gather.tools.contains_key(&t.item)
                     && self
                         .items
@@ -341,6 +435,86 @@ impl Workshop {
             self.gather.tools.insert(t.item.clone(), t);
         }
         let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
+        for r in data.reactions {
+            for id in r.blocks() {
+                definition(pack, id, "block")?;
+            }
+            let valid = block(&r.block).is_some_and(|a| {
+                let same = |id: &StableId| {
+                    block(id).is_some_and(|b| {
+                        a.model == b.model
+                            && a.collision == b.collision
+                            && a.states().keys().eq(b.states().keys())
+                            && a.states()
+                                .keys()
+                                .all(|props| a.geometry(props) == b.geometry(props))
+                    })
+                };
+                let plain = |id: &StableId| {
+                    visible(pack, id) && self.items.get(id).is_some_and(|t| t.durability.is_none())
+                };
+                !self.gather.reactions.contains_key(&r.block)
+                    && r.blocks().all(|id| {
+                        block(id)
+                            .is_some_and(|b| b.fall_delay.is_none() && b.wall_variant.is_none())
+                    })
+                    && r.tip
+                        .is_none_or(|_| a.model == Model::Cross && a.collision == Shape::Empty)
+                    && r.vents.as_ref().is_none_or(|ids| {
+                        r.gas.is_some()
+                            && ids
+                                .iter()
+                                .all(|id| visible(pack, id) && block(id).is_some())
+                    })
+                    && r.drips.len() <= 8
+                    && r.drips.iter().all(|[fluid, empty, filled]| {
+                        r.tip.is_some()
+                            && visible(pack, fluid)
+                            && block(fluid).is_some()
+                            && block(empty).zip(block(filled)).is_some_and(|(e, f)| {
+                                e.geometry(&e.initial) == f.geometry(&f.initial)
+                            })
+                    })
+                    && r.gas
+                        .as_ref()
+                        .is_none_or(|id| visible(pack, id) && block(id).is_some())
+                    && (!r.glow
+                        || (a.model == Model::Cube
+                            && a.initial.get("lit").is_some_and(|v| v == "false")
+                            && a.states().len() == 2
+                            && a.states()
+                                .keys()
+                                .any(|p| p.get("lit").is_some_and(|v| v == "true"))))
+                    && r.next.as_ref().is_none_or(same)
+                    && r.waxed.as_ref().is_none_or(same)
+                    && r.wax.as_ref().is_none_or(plain)
+                    && r.waxed.is_some() == r.wax.is_some()
+                    && r.scraped.as_ref().is_none_or(same)
+                    && r.scraper.as_ref().is_none_or(kind)
+                    && r.scraped.is_some() == r.scraper.is_some()
+                    && r.fertilizer.as_ref().is_none_or(plain)
+                    && r.spread.iter().chain(r.fade.iter()).all(|id| {
+                        surface_height(a) == Some(16)
+                            && block(id).and_then(surface_height) == Some(16)
+                    })
+                    && r.melt
+                        .is_none_or(|n| (1..=15).contains(&n) && a.model == Model::Elements)
+                    && r.buds.len() <= 8
+                    && r.buds
+                        .iter()
+                        .all(|id| block(id).is_some_and(|b| b.collision == Shape::Empty))
+                    && r.catalyst.is_some() == r.dry.is_some()
+                    && r.catalyst
+                        .as_ref()
+                        .is_none_or(|id| visible(pack, id) && block(id).is_some())
+                    && r.dry.as_ref().is_none_or(|id| {
+                        surface_height(a).is_some()
+                            && block(id).and_then(surface_height) == Some(16)
+                    })
+            });
+            require(valid, "invalid material reaction", &r.block)?;
+            self.gather.reactions.insert(r.block.clone(), r);
+        }
         for r in data.cover_states {
             definition(pack, &r.block, "block")?;
             let mut seen = BTreeSet::new();
@@ -474,6 +648,36 @@ impl Workshop {
                                     && def.states().keys().any(|props| branch.matches(props))
                             })
                         })
+                    && (!r.fortune
+                        || (r.natural.is_none()
+                            && r.chance_table.is_none()
+                            && r.state_table.is_none()
+                            && r.scaled_drops.is_none()
+                            && self.gather.tables.get(&r.table).is_some_and(|t| {
+                                t.drops.iter().all(|d| {
+                                    d.stack.count.get() <= self.items[&d.stack.item].limit.get() / 4
+                                })
+                            })))
+                    && r.experience[0] <= r.experience[1]
+                    && r.scaled_drops.as_ref().is_none_or(|key| {
+                        key == "layers"
+                            && block(&r.block).is_some_and(|d| {
+                                d.model == Model::Elements && d.initial.contains_key(key)
+                            })
+                            && std::iter::once(&r.table)
+                                .chain(r.silk_table.iter())
+                                .all(|id| {
+                                    self.gather.tables.get(id).is_some_and(|t| {
+                                        t.drops.iter().all(|d| {
+                                            d.stack.count.get() == 1
+                                                && self.items[&d.stack.item].limit.get() >= 8
+                                        })
+                                    })
+                                })
+                            && r.natural.is_none()
+                            && r.state_table.is_none()
+                            && r.chance_table.is_none()
+                    })
                     && table(&r.table)
                     && r.natural.as_ref().is_none_or(table)
                     && r.silk_table

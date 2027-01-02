@@ -10125,7 +10125,8 @@
     { "id": "craftverse:item:copper_hoe", "limit": 1, "durability": 190 },
     { "id": "craftverse:item:iron_hoe", "limit": 1, "durability": 250 },
     { "id": "craftverse:item:golden_hoe", "limit": 1, "durability": 32 },
-    { "id": "craftverse:item:diamond_hoe", "limit": 1, "durability": 1561 }
+    { "id": "craftverse:item:diamond_hoe", "limit": 1, "durability": 1561 },
+    { "id": "craftverse:item:snowball", "limit": 16 }
   ],
   "tags": [
     {
@@ -16200,6 +16201,47 @@
         ]
       },
       "output": { "item": "craftverse:item:diamond_hoe", "count": 1, "durability": 1561 }
+    },
+    {
+      "id": "craftverse:recipe:snow",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:snow_block", "count": 1 },
+          { "item": "craftverse:item:snow_block", "count": 1 },
+          { "item": "craftverse:item:snow_block", "count": 1 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:snow", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:snow_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:snowball", "count": 1 },
+          { "item": "craftverse:item:snowball", "count": 1 },
+          { "item": "craftverse:item:snowball", "count": 1 },
+          { "item": "craftverse:item:snowball", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:snow_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:snow_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:snow_block", "count": 1 },
+          { "item": "craftverse:item:snow_block", "count": 1 },
+          { "item": "craftverse:item:snow_block", "count": 1 },
+          { "item": "craftverse:item:snow_block", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:snow_bricks", "count": 4 }
     }
   ],
   "stations": [
@@ -19431,6 +19473,18 @@
       {
         "id": "craftverse:loot_table:mud_brick_wall",
         "drops": [{ "stack": { "item": "craftverse:item:mud_brick_wall", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:snowballs",
+        "drops": [{ "stack": { "item": "craftverse:item:snowball", "count": 4 } }]
+      },
+      {
+        "id": "craftverse:loot_table:snowball",
+        "drops": [{ "stack": { "item": "craftverse:item:snowball", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:snow",
+        "drops": [{ "stack": { "item": "craftverse:item:snow", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -19490,11 +19544,14 @@
       },
       {
         "block": "craftverse:block:snow_block",
+        "ticks": 6,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:snowballs",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
-        "table": "craftverse:loot_table:snow_block",
-        "level": 0,
-        "natural": "craftverse:loot_table:snow_wild"
+        "level": 1,
+        "unqualifiedTicks": 20,
+        "silkTable": "craftverse:loot_table:snow_block"
       },
       {
         "block": "craftverse:block:acacia_log",
@@ -23912,6 +23969,17 @@
         "tickSteps": 3,
         "worldDrop": true,
         "table": "craftverse:loot_table:dirt"
+      },
+      {
+        "block": "craftverse:block:snow",
+        "ticks": 3,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:snowball",
+        "kind": "craftverse:tool_kind:shovel",
+        "level": 1,
+        "unqualifiedTicks": 10,
+        "silkTable": "craftverse:loot_table:snow"
       }
     ],
     "transforms": [
