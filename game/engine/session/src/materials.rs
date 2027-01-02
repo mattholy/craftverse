@@ -214,7 +214,10 @@ impl Materials {
                 properties: props.clone(),
             };
             if *props == def.initial {
-                if let Some(delay) = def.fall_delay {
+                if let Some(delay) = def
+                    .fall_delay
+                    .or_else(|| rules.catalog.reaction(&block.id)?.tip.map(|n| n.get()))
+                {
                     falling.insert(
                         block.id.clone(),
                         falling::Rule::bind(&block.id, delay, game, rules)?,
@@ -316,6 +319,14 @@ impl Materials {
                     .into();
                     slots.get(&other)?;
                 }
+            }
+            if let Some(n) = e.state.properties.get("layers")
+                && let Ok(n @ 1..=7) = n.parse::<u8>()
+                && matches!(e.geometry, Shape::Boxes(_))
+            {
+                let mut next = e.state.clone();
+                next.properties.insert("layers".into(), (n + 1).to_string());
+                shapes.bind_double(e.voxel.id, entries[*slots.get(&next)?].voxel.id);
             }
             if matches!(e.geometry, Shape::LowerSlab | Shape::UpperSlab) {
                 let mut double = e.state.clone();
@@ -508,6 +519,27 @@ impl Play {
         let next = Block(std::array::from_fn(|i| hit.block.0[i] + hit.normal[i]));
         let entry = &self.materials.entries[self.materials.build[index].1];
         let mut state = entry.state.clone();
+        if state.properties.contains_key("layers")
+            && hit.normal[1] == 1
+            && let Ok(Some(old)) = self.world.get(hit.block)
+        {
+            let current = &self.materials.entries[old.id.index() as usize].state;
+            if current.id == state.id
+                && let Some(n) = current
+                    .properties
+                    .get("layers")
+                    .and_then(|s| s.parse::<u8>().ok())
+                && n < 8
+            {
+                let mut next = current.clone();
+                next.properties.insert("layers".into(), (n + 1).to_string());
+                if let Some(v) = self.materials.resolve(&next)
+                    && self.shapes.merges(old, v, 1)
+                {
+                    return (hit.block, v);
+                }
+            }
+        }
         let face_player = self
             .rules
             .catalog

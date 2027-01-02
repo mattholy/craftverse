@@ -3089,10 +3089,7 @@
     {
       "id": "craftverse:item:snow",
       "limit": 64,
-      "places": {
-        "id": "craftverse:block:snow",
-        "properties": {}
-      }
+      "places": { "id": "craftverse:block:snow", "properties": { "layers": "1" } }
     },
     {
       "id": "craftverse:item:acacia_button",
@@ -23979,7 +23976,8 @@
         "kind": "craftverse:tool_kind:shovel",
         "level": 1,
         "unqualifiedTicks": 10,
-        "silkTable": "craftverse:loot_table:snow"
+        "silkTable": "craftverse:loot_table:snow",
+        "scaledDrops": "layers"
       }
     ],
     "transforms": [
@@ -24252,6 +24250,12 @@
           "craftverse:block:powder_snow"
         ],
         "color": [216, 230, 241]
+      }
+    ],
+    "reactions": [
+      {
+        "block": "craftverse:block:snow",
+        "melt": 12
       }
     ],
     "covered": [

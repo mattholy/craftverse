@@ -33,6 +33,7 @@ mod interaction;
 mod modes;
 mod multiplayer;
 mod party;
+mod reactions;
 pub use interaction::Permissions;
 mod items;
 mod landmarks;
@@ -381,6 +382,14 @@ impl Play {
                     Some(id) => source == liquid || id == liquid || protected(id),
                 }
         }) {
+            return None;
+        }
+        if rules
+            .catalog
+            .reactions()
+            .flat_map(|r| r.blocks())
+            .any(|id| protected(id) || id == liquid)
+        {
             return None;
         }
         let mut shapes = Shapes::default();
@@ -1054,6 +1063,12 @@ mod tests {
         let mut p = Play::new(42, true);
         let Block([x, y, z]) = p.actor.body.origin().0;
         while p.stream() {}
+        let axis = p
+            .materials
+            .build
+            .iter()
+            .position(|(id, _)| id.name() == "deepslate")
+            .unwrap();
         let edge = x + 8;
         let y = y + 20;
         let wall = Block([edge, y, z]);
@@ -1063,7 +1078,7 @@ mod tests {
         p.actor.body = p.game.actor.body(Block([edge - 3, y - 1, z])).unwrap();
         assert_eq!(p.pick(0., 0.).unwrap().block, wall);
         for x in [edge - 1, edge - 2] {
-            assert!(p.edit(0., 0., true, 7));
+            assert!(p.edit(0., 0., true, axis));
             let hit = p.pick(0., 0.).unwrap();
             assert_eq!(hit.block, Block([x, y, z]));
             assert_eq!(
@@ -1077,9 +1092,9 @@ mod tests {
                 Facing::West
             );
         }
-        assert!(!p.edit(0., 0., true, 7));
-        assert!(p.edit(0., 0., false, 7));
-        assert!(p.edit(0., 0., false, 7));
+        assert!(!p.edit(0., 0., true, axis));
+        assert!(p.edit(0., 0., false, axis));
+        assert!(p.edit(0., 0., false, axis));
         assert_eq!(p.pick(0., 0.).unwrap().block, wall);
     }
 }

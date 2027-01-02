@@ -3,15 +3,19 @@
   "name": "雪",
   "definition": {
     "model": "elements",
-    "color": [138, 136, 132],
+    "color": [231, 242, 249],
     "queue": "cutout",
     "collision": "full",
-    "initial": {},
+    "initial": { "layers": "1" },
     "states": [
-      {
-        "properties": {},
-        "brightness": 0
-      }
+      { "properties": { "layers": "1" }, "brightness": 0 },
+      { "properties": { "layers": "2" }, "brightness": 0 },
+      { "properties": { "layers": "3" }, "brightness": 0 },
+      { "properties": { "layers": "4" }, "brightness": 0 },
+      { "properties": { "layers": "5" }, "brightness": 0 },
+      { "properties": { "layers": "6" }, "brightness": 0 },
+      { "properties": { "layers": "7" }, "brightness": 0 },
+      { "properties": { "layers": "8" }, "brightness": 0 }
     ],
     "elements": [[0, 0, 0, 16, 2, 16]]
   }

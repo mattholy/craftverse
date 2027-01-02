@@ -10,6 +10,7 @@ const LIMIT: usize = 256;
 pub(super) struct Rule {
     delay: u8,
     item: StableId,
+    tip: bool,
 }
 
 impl Rule {
@@ -36,6 +37,7 @@ impl Rule {
         Some(Self {
             delay,
             item: item.id.clone(),
+            tip: rules.catalog.reaction(id).is_some_and(|r| r.tip.is_some()),
         })
     }
 }
@@ -111,6 +113,10 @@ impl Play {
         }
     }
 
+    fn can_fall(&self, [x, y, z]: [i64; 3], rule: &Rule) -> bool {
+        self.fall_space(Block([x, y - 1, z]))
+            && (!rule.tip || self.fall_space(Block([x, y + 1, z])))
+    }
     pub(super) fn schedule_falls(&mut self, commit: &Commit) {
         if self.materials.falling.is_empty() {
             return;
@@ -119,7 +125,17 @@ impl Play {
         if let Some(falls) = self.sim.falls.get_mut(&self.instance) {
             let count = falls.waiting.len();
             falls.waiting.retain(|&(at, _)| {
-                !commit.changes.contains_key(&Block(at)) && !commit.changes.contains_key(&below(at))
+                !commit.changes.contains_key(&Block(at))
+                    && !commit.changes.contains_key(&below(at))
+                    && !(commit
+                        .changes
+                        .contains_key(&Block([at[0], at[1] + 1, at[2]]))
+                        && self.world.get(Block(at)).ok().flatten().is_some_and(|v| {
+                            self.materials
+                                .falling
+                                .get(&self.materials.entries[v.id.index() as usize].state.id)
+                                .is_some_and(|r| r.tip)
+                        }))
             });
             self.sim.dirty |= count != falls.waiting.len();
             if falls.waiting.is_empty() && falls.moving.is_empty() {
@@ -127,14 +143,14 @@ impl Play {
             }
         }
         for &Block([x, y, z]) in commit.changes.keys() {
-            for at in [[x, y, z], [x, y + 1, z]] {
+            for at in [[x, y, z], [x, y + 1, z], [x, y - 1, z]] {
                 let Some(rule) = self
                     .block_name(at)
                     .and_then(|id| self.materials.falling.get(id))
                 else {
                     continue;
                 };
-                if !self.fall_space(below(at)) {
+                if (at[1] < y && !rule.tip) || !self.can_fall(at, rule) {
                     continue;
                 }
                 let queue = &mut self
@@ -191,7 +207,12 @@ impl Play {
                 continue;
             };
             let state = &self.materials.entries[voxel.id.index() as usize].state;
-            if !self.materials.falling.contains_key(&state.id) || !self.fall_space(below(at)) {
+            if !self
+                .materials
+                .falling
+                .get(&state.id)
+                .is_some_and(|r| self.can_fall(at, r))
+            {
                 continue;
             }
             if wait > 1 {
@@ -276,6 +297,15 @@ impl Play {
             return self.drop_block_item(at, item.clone());
         };
         let area = Aabb::new(at, [0; 3], [UNIT; 3]).unwrap();
+        if self.materials.falling[&f.state.id].tip {
+            if !self.drop_block_item(at, item.clone()) {
+                return false;
+            }
+            if !self.creative && self.actor.body.intersects(area) {
+                self.hurt(4);
+            }
+            return true;
+        }
         let covered = self.covered_surface(support);
         let parts = self
             .shapes

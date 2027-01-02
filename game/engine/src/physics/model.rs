@@ -271,7 +271,7 @@ impl Shapes {
         self.completes_half(current, next)
             && matches!(
                 (self.visual(current), normal),
-                (Shape::LowerSlab, 1) | (Shape::UpperSlab, -1)
+                (Shape::LowerSlab | Shape::Boxes(_), 1) | (Shape::UpperSlab, -1)
             )
     }
 }

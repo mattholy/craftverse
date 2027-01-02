@@ -106,6 +106,7 @@ impl Play {
         self.think();
         self.populate();
         self.grow();
+        self.react_materials();
         self.burn();
         self.flow();
         true

@@ -249,8 +249,10 @@ impl Play {
                 .value = 0;
             return true;
         }
+        self.material_contact();
+        self.material_hazard(delta[1]);
         let wet = self.submerged(0);
-        let submerged = self.submerged(self.actor.eye_height);
+        let submerged = self.submerged(self.actor.eye_height) || (wet && self.gas_exposure());
         let state = self.items.workshop.life.as_mut().unwrap();
         state.advance(
             &self.rules,

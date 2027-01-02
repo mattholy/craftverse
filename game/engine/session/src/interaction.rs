@@ -40,7 +40,7 @@ pub(super) struct Input {
     pub(super) panel: Option<access::Grant>,
     serial: u32,
     pending: Option<Intent>,
-    spent: bool,
+    pub(super) spent: bool,
     mining: Option<Mining>,
 }
 impl Input {
@@ -65,6 +65,19 @@ impl Input {
         self.panel.is_some() || self.mining.is_some()
     }
 
+    // A nearby material tick can advance the chunk revision without touching the target.
+    pub(super) fn material_update(&mut self, commit: &craftverse_engine::world::Commit) {
+        if let Some(m) = &mut self.mining
+            && !commit.changes.contains_key(&m.target)
+            && let Some(r) = commit.revisions.get(&m.target.into())
+            && m.revision == r.base
+        {
+            m.revision = r.current;
+        }
+    }
+    pub(super) fn mining_at(&self, at: Block) -> bool {
+        self.mining.as_ref().is_some_and(|m| m.target == at)
+    }
     pub(super) fn stop_mining(&mut self) {
         self.mining = None;
     }
@@ -386,6 +399,10 @@ impl Play {
         if let Some((output, result)) = self.rules.catalog.exchange(&held, &state.id) {
             return Some(self.exchange_item(at, slot, output.clone(), result.cloned()));
         }
+        if let Some(result) = self.use_material(hit, slot) {
+            return Some(result);
+        }
+        let state = &self.materials.entries[voxel.id.index() as usize].state;
         let change = self.rules.catalog.transform(state, &held)?;
         let permission = self.permit();
         if !permission.dig
@@ -449,6 +466,7 @@ impl Play {
             index = i;
         } else {
             let target = self.pick(yaw, pitch).unwrap().block;
+            self.illuminate(target);
             let revision = self.world.chunk(target.into()).unwrap().revision();
             let voxel = self.world.get(target).unwrap().unwrap();
             let state = &self.materials.entries[voxel.id.index() as usize].state;
@@ -507,6 +525,17 @@ impl Play {
                 let proc = self.rules.catalog.processor(station.as_str()).unwrap();
                 let xp = proc.take_experience(&mut machine, self.experience_roll(target));
                 if !state.gain_amount(&self.rules, &mut bag, xp) {
+                    return "full";
+                }
+                growth = Some(state);
+            }
+            let [min, max] = rule.experience;
+            if max > 0
+                && let Some(mut state) = growth.clone().or_else(|| self.items.workshop.life.clone())
+            {
+                let amount = u32::from(min)
+                    + u32::from(self.experience_roll(target)()) % (u32::from(max - min) + 1);
+                if !state.gain_amount(&self.rules, &mut bag, amount) {
                     return "full";
                 }
                 growth = Some(state);

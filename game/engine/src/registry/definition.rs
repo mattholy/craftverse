@@ -330,8 +330,13 @@ impl TryFrom<Definition> for BlockDefinition {
                         states.contains_key(&other)
                     })
             };
-            if (door
-                && (!require("half", &["lower", "upper"]) || !require("hinge", &["left", "right"])))
+            if (raw.model == Model::Elements
+                && props.contains_key("layers")
+                && (raw.initial.get("layers").map(String::as_str) != Some("1")
+                    || !require("layers", &["1", "2", "3", "4", "5", "6", "7", "8"])))
+                || (door
+                    && (!require("half", &["lower", "upper"])
+                        || !require("hinge", &["left", "right"])))
                 || ((switchable || door)
                     && (!require("open", &["false", "true"])
                         || !require("powered", &["false", "true"])))
@@ -403,6 +408,10 @@ impl BlockDefinition {
                 )
             }
             Model::Cross => Shape::Cross,
+            Model::Elements if props.contains_key("layers") => {
+                let height = props["layers"].parse::<u8>().unwrap() * 2;
+                Shape::Boxes(Parts::checked(&[[0, 0, 0, 16, height, 16]]).unwrap())
+            }
             Model::Elements => Shape::Boxes(self.elements.rotated(facing())),
         }
     }
