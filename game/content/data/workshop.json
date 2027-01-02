@@ -524,7 +524,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:deepslate_redstone_ore",
-        "properties": {}
+        "properties": { "lit": "false" }
       }
     },
     {
@@ -674,10 +674,7 @@
     {
       "id": "craftverse:item:redstone_ore",
       "limit": 64,
-      "places": {
-        "id": "craftverse:block:redstone_ore",
-        "properties": {}
-      }
+      "places": { "id": "craftverse:block:redstone_ore", "properties": { "lit": "false" } }
     },
     {
       "id": "craftverse:item:blue_ice",
@@ -20661,6 +20658,7 @@
       },
       {
         "block": "craftverse:block:nether_quartz_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:quartz",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -20668,10 +20666,12 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:nether_quartz_ore"
+        "silkTable": "craftverse:loot_table:nether_quartz_ore",
+        "experience": [2, 5]
       },
       {
         "block": "craftverse:block:nether_gold_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_gold_nugget",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -20679,7 +20679,8 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:nether_gold_ore"
+        "silkTable": "craftverse:loot_table:nether_gold_ore",
+        "experience": [0, 1]
       },
       {
         "block": "craftverse:block:ancient_debris",
@@ -23598,6 +23599,7 @@
       },
       {
         "block": "craftverse:block:coal_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:coal",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23605,10 +23607,12 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:coal_ore"
+        "silkTable": "craftverse:loot_table:coal_ore",
+        "experience": [0, 2]
       },
       {
         "block": "craftverse:block:deepslate_coal_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:coal",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23616,10 +23620,12 @@
         "ticks": 135,
         "unqualifiedTicks": 450,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:deepslate_coal_ore"
+        "silkTable": "craftverse:loot_table:deepslate_coal_ore",
+        "experience": [0, 2]
       },
       {
         "block": "craftverse:block:iron_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:raw_iron",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23631,6 +23637,7 @@
       },
       {
         "block": "craftverse:block:deepslate_iron_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:raw_iron",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23642,6 +23649,7 @@
       },
       {
         "block": "craftverse:block:copper_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_raw_copper",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23653,6 +23661,7 @@
       },
       {
         "block": "craftverse:block:deepslate_copper_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_raw_copper",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23664,6 +23673,7 @@
       },
       {
         "block": "craftverse:block:gold_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:raw_gold",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23675,6 +23685,7 @@
       },
       {
         "block": "craftverse:block:deepslate_gold_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:raw_gold",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23686,6 +23697,7 @@
       },
       {
         "block": "craftverse:block:lapis_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_lapis_lazuli",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23693,10 +23705,12 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:lapis_ore"
+        "silkTable": "craftverse:loot_table:lapis_ore",
+        "experience": [2, 5]
       },
       {
         "block": "craftverse:block:deepslate_lapis_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_lapis_lazuli",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23704,10 +23718,12 @@
         "ticks": 135,
         "unqualifiedTicks": 450,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:deepslate_lapis_ore"
+        "silkTable": "craftverse:loot_table:deepslate_lapis_ore",
+        "experience": [2, 5]
       },
       {
         "block": "craftverse:block:redstone_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_redstone_wire",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23715,10 +23731,12 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:redstone_ore"
+        "silkTable": "craftverse:loot_table:redstone_ore",
+        "experience": [1, 5]
       },
       {
         "block": "craftverse:block:deepslate_redstone_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:mined_redstone_wire",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23726,10 +23744,12 @@
         "ticks": 135,
         "unqualifiedTicks": 450,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:deepslate_redstone_ore"
+        "silkTable": "craftverse:loot_table:deepslate_redstone_ore",
+        "experience": [1, 5]
       },
       {
         "block": "craftverse:block:diamond_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:diamond",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23737,10 +23757,12 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:diamond_ore"
+        "silkTable": "craftverse:loot_table:diamond_ore",
+        "experience": [3, 7]
       },
       {
         "block": "craftverse:block:deepslate_diamond_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:diamond",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23748,10 +23770,12 @@
         "ticks": 135,
         "unqualifiedTicks": 450,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:deepslate_diamond_ore"
+        "silkTable": "craftverse:loot_table:deepslate_diamond_ore",
+        "experience": [3, 7]
       },
       {
         "block": "craftverse:block:emerald_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:emerald",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23759,10 +23783,12 @@
         "ticks": 90,
         "unqualifiedTicks": 300,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:emerald_ore"
+        "silkTable": "craftverse:loot_table:emerald_ore",
+        "experience": [3, 7]
       },
       {
         "block": "craftverse:block:deepslate_emerald_ore",
+        "fortune": true,
         "table": "craftverse:loot_table:emerald",
         "worldDrop": true,
         "kind": "craftverse:tool_kind:mining",
@@ -23770,7 +23796,8 @@
         "ticks": 135,
         "unqualifiedTicks": 450,
         "tickSteps": 3,
-        "silkTable": "craftverse:loot_table:deepslate_emerald_ore"
+        "silkTable": "craftverse:loot_table:deepslate_emerald_ore",
+        "experience": [3, 7]
       },
       {
         "block": "craftverse:block:obsidian",
@@ -24486,6 +24513,7 @@
       },
       {
         "block": "craftverse:block:amethyst_cluster",
+        "fortune": true,
         "ticks": 45,
         "tickSteps": 3,
         "worldDrop": true,
@@ -24933,6 +24961,14 @@
         "block": "craftverse:block:potent_sulfur",
         "gas": "craftverse:block:water",
         "vents": ["craftverse:block:magma_block", "craftverse:block:lava"]
+      },
+      {
+        "block": "craftverse:block:redstone_ore",
+        "glow": true
+      },
+      {
+        "block": "craftverse:block:deepslate_redstone_ore",
+        "glow": true
       }
     ],
     "covered": [

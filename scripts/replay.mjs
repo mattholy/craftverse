@@ -91,7 +91,7 @@ assert.deepEqual(
 )
 assert.equal(JSON.parse(machine).output.count, 2)
 console.log('Native and WASM agree on independent crafting, remainder and restored press')
-assert.equal(blockStates.length, 4337)
+assert.equal(blockStates.length, 4339)
 assert(blockStates.every(([tag]) => tag === 'block'))
 const salt = blockStates.filter((row) => JSON.parse(row[2]).id === 'coast:block:salt_brick')
 assert.deepEqual(salt.map((row) => Number(row[3])).sort(), [0, 0, 6])

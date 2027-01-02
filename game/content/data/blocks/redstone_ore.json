@@ -6,11 +6,21 @@
     "color": [189, 48, 33],
     "queue": "opaque",
     "collision": "full",
-    "initial": {},
+    "initial": {
+      "lit": "false"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "lit": "false"
+        },
         "brightness": 0
+      },
+      {
+        "properties": {
+          "lit": "true"
+        },
+        "brightness": 9
       }
     ]
   }
