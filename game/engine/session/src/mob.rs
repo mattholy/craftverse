@@ -25,6 +25,8 @@ pub(super) struct Kind {
     hp: u16,
     pub color: u32,
     pub drop: Stack,
+    #[serde(rename = "extraDrop")]
+    pub extra_drop: Option<Stack>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,6 +44,8 @@ pub(super) struct Mob {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Locomotion {
+    #[serde(default, skip_serializing_if = "life::Cold::clear")]
+    cold: life::Cold,
     // Horizontal offsets from the cell center, vertical from the floor.
     offset: [i32; 3],
     velocity: Velocity,
@@ -55,6 +59,7 @@ impl Mob {
         (-half..half).contains(&x)
             && (-half..half).contains(&z)
             && (0..UNIT).contains(&y)
+            && self.motion.cold.valid()
             && self.motion.velocity.valid()
             && self
                 .motion
@@ -160,6 +165,7 @@ pub(super) fn register(game: &Game, r: &items::Rules) -> bool {
                     && k.hp > 0
                     && k.color <= 0xffffff
                     && r.catalog.valid(&k.drop)
+                    && k.extra_drop.as_ref().is_none_or(|d| r.catalog.valid(d))
                     && k.care.as_ref().is_none_or(|c| {
                         c.wait > 0
                             && c.stock > 0
@@ -217,7 +223,16 @@ impl Play {
             world: &self.world,
             shapes: &self.shapes,
         };
-        for m in &mut self.sim.cycles.get_mut(&self.instance).unwrap().mobs {
+        let mut damage = Vec::new();
+        for (index, m) in self
+            .sim
+            .cycles
+            .get_mut(&self.instance)
+            .unwrap()
+            .mobs
+            .iter_mut()
+            .enumerate()
+        {
             if self.loaded.contains(&Block(m.at).into()) {
                 let medium = self.materials.environment(
                     &self.world,
@@ -226,7 +241,19 @@ impl Play {
                     &self.game.physics,
                 );
                 m.advance(&space, &self.game.physics, medium);
+                let cold = self
+                    .materials
+                    .environment(&self.world, terrain, Block(m.at), &self.game.physics)
+                    .freeze;
+                let amount = m.motion.cold.advance(cold);
+                if amount > 0 {
+                    damage.push((index, amount));
+                }
             }
+        }
+        // Retiring an entity must not shift another pending damage target.
+        for (index, amount) in damage.into_iter().rev() {
+            self.damage_mob(index, amount);
         }
     }
     pub(super) fn think(&mut self) {
@@ -733,9 +760,10 @@ impl Play {
     fn damage_mob(&mut self, i: usize, power: u16) -> Option<()> {
         let m = self.sim.cycles.get(&self.instance)?.mobs.get(i)?;
         if power >= m.hp {
-            let drop = self.kind(&m.kind).drop.clone();
+            let kind = self.kind(&m.kind);
+            let drops = [Some(kind.drop.clone()), kind.extra_drop.clone()];
             let won = self.kind(&m.kind).trial.is_some();
-            self.loot(m.at, drop)?;
+            self.loot(m.at, drops)?;
             self.sim.cycles.get_mut(&self.instance)?.won |= won;
             self.sim.cycles.get_mut(&self.instance)?.mobs.remove(i);
         } else {
@@ -1081,4 +1109,34 @@ mod buoyancy_tests {
         assert!((UNIT as i64..3 * i64::from(UNIT)).contains(&(end[0] - start[0])));
         assert!(end[1] > start[1]);
     }
+}
+
+#[test]
+fn powder_snow_chills_living_mobs_and_grazers_drop_leather_with_their_regular_loot() {
+    let mut p = Play::new(42, false);
+    care_tests::arrange(&mut p);
+    let at = p.sim.cycles[&p.instance].mobs[0].at;
+    let snow = p.materials.initial["craftverse:block:powder_snow"];
+    flow::tests::put(&mut p, at, Some(snow));
+    let hp = p.sim.cycles[&p.instance].mobs[0].hp;
+    for _ in 0..420 {
+        p.move_mobs();
+    }
+    assert_eq!(p.sim.cycles[&p.instance].mobs[0].hp, hp - 1);
+    let before = p.items.workshop.clone();
+    for _ in 0..255 {
+        p.loot(at, [p.items.backpack[0].clone(), None]).unwrap();
+    }
+    let full = p.items();
+    assert!(p.damage_mob(0, hp).is_none());
+    assert_eq!(p.items(), full);
+    assert_eq!(p.sim.cycles[&p.instance].mobs[0].hp, hp - 1);
+    p.items.workshop = before;
+    p.damage_mob(0, hp).unwrap();
+    let drops = serde_json::to_value(&p.items.workshop).unwrap();
+    assert_eq!(drops["ground"][0]["stack"]["item"], "craftverse:item:bulb");
+    assert_eq!(
+        drops["ground"][1]["stack"]["item"],
+        "craftverse:item:leather"
+    );
 }

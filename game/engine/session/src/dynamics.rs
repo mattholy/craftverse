@@ -39,9 +39,15 @@ impl Physics {
             drag: self.air_drag,
             liquid: None,
             movement: 1.,
+            freeze: None,
         }
     }
-    pub fn bind(&self, def: &BlockDefinition, liquid: bool) -> Environment {
+    pub fn bind(
+        &self,
+        def: &BlockDefinition,
+        liquid: bool,
+        freeze: Option<craftverse_engine::workshop::Freezing>,
+    ) -> Environment {
         let liquid = def.medium.or_else(|| {
             liquid.then_some(Medium {
                 drag_milli: 2000,
@@ -49,7 +55,9 @@ impl Physics {
                 object: 1200,
             })
         });
-        let drag = if let Some(m) = liquid {
+        let drag = if let Some(cold) = freeze {
+            f64::from(cold.drag_milli) / 1000.
+        } else if let Some(m) = liquid {
             f64::from(m.drag_milli) / 1000.
         } else if def.collision == Shape::Empty && def.move_percent.is_none() {
             self.passable_drag
@@ -59,6 +67,7 @@ impl Physics {
         Environment {
             drag,
             liquid,
+            freeze,
             movement: f64::from(def.move_percent.unwrap_or(100)) / 100.,
         }
     }
@@ -66,6 +75,7 @@ impl Physics {
 
 #[derive(Clone, Copy)]
 pub(super) struct Environment {
+    pub freeze: Option<craftverse_engine::workshop::Freezing>,
     drag: f64,
     pub liquid: Option<Medium>,
     pub movement: f64,

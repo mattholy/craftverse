@@ -1,6 +1,6 @@
 //! World-local data. Only Active publishes a fully checked set of definitions.
 mod gather;
-pub use gather::{Absorbent, Reaction, ToolChange};
+pub use gather::{Absorbent, Freezing, Reaction, ToolChange};
 pub mod vitals;
 use crate::{
     crafting::{Ingredient, Pattern, Recipe},

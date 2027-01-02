@@ -180,7 +180,9 @@ impl Selection {
                         .iter()
                         .flat_map(|c| [&c.seed.item, &c.produce.item]),
                 )
-                .chain(game.fauna.iter().flatten().map(|k| &k.drop.item))
+                .chain(game.fauna.iter().flatten().flat_map(|k| {
+                    std::iter::once(&k.drop.item).chain(k.extra_drop.iter().map(|s| &s.item))
+                }))
                 .chain(
                     game.fauna
                         .iter()

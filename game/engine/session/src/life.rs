@@ -15,6 +15,8 @@ struct Meter {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct State {
+    #[serde(default, skip_serializing_if = "Cold::clear")]
+    cold: Cold,
     values: BTreeMap<StableId, Meter>,
     falling: u32,
     resting: bool,
@@ -30,6 +32,42 @@ pub(super) struct State {
     pub(super) xp: u16,
     pub(super) claimed: bool,
     effects: BTreeMap<StableId, ActiveEffect>,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Cold {
+    exposure: u16,
+    elapsed: u16,
+}
+impl Cold {
+    pub fn clear(&self) -> bool {
+        self.exposure == 0 && self.elapsed == 0
+    }
+    pub fn valid(&self) -> bool {
+        self.exposure <= 3600 && self.elapsed < 600 && (self.exposure != 0 || self.elapsed == 0)
+    }
+    pub fn advance(&mut self, rule: Option<craftverse_engine::workshop::Freezing>) -> u16 {
+        let Some(cold) = rule else {
+            self.exposure = self.exposure.saturating_sub(2);
+            self.elapsed = 0;
+            return 0;
+        };
+        if self.exposure < cold.delay {
+            self.exposure += 1;
+            self.elapsed = 0;
+            if self.exposure < cold.delay {
+                return 0;
+            }
+        } else {
+            self.exposure = cold.delay;
+            self.elapsed += 1;
+            if self.elapsed < cold.interval {
+                return 0;
+            }
+            self.elapsed = 0;
+        }
+        cold.damage
+    }
 }
 impl State {
     pub(super) fn armor(&self) -> [&Slot; 4] {
@@ -66,6 +104,7 @@ impl State {
             Some(Growth::Reward { threshold, .. }) => self.claimed || self.xp < threshold.get(),
         };
         valid_growth
+            && self.cold.valid()
             && self.sources_valid(r)
             && self.values.len() == life.roles().count()
             && life.roles().all(|(_, id)| {
@@ -232,6 +271,15 @@ impl Play {
     pub(super) fn submerged(&self, height: i32) -> bool {
         self.at_height(height).liquid.is_some()
     }
+    pub(super) fn insulated_feet(&self) -> bool {
+        self.items
+            .workshop
+            .life
+            .as_ref()
+            .and_then(|s| s.feet.as_ref())
+            .and_then(|s| self.rules.catalog.equipment(&s.item))
+            .is_some_and(|e| e.insulated)
+    }
     pub(super) fn metabolism(&mut self, delta: [i32; 3]) -> bool {
         if self.rules.life.is_none() {
             return false;
@@ -253,7 +301,26 @@ impl Play {
         self.material_hazard(delta[1]);
         let wet = self.submerged(0);
         let submerged = self.submerged(self.actor.eye_height) || (wet && self.gas_exposure());
+        let cold = self
+            .at_height(0)
+            .freeze
+            .or_else(|| self.at_height(self.actor.eye_height).freeze);
         let state = self.items.workshop.life.as_mut().unwrap();
+        let protected = cold.is_some()
+            && state.armor().into_iter().flatten().any(|s| {
+                self.rules
+                    .catalog
+                    .equipment(&s.item)
+                    .is_some_and(|e| e.insulated)
+            });
+        let damage = state.cold.advance(cold.filter(|_| !protected));
+        if damage > 0 {
+            let hp = state
+                .values
+                .get_mut(&self.rules.life.as_ref().unwrap().health)
+                .unwrap();
+            hp.value = hp.value.saturating_sub(damage);
+        }
         state.advance(
             &self.rules,
             submerged,
@@ -587,4 +654,51 @@ fn combat_gear_reduces_incoming_damage() {
         Some(serde_json::from_str(r#"{"item":"craftverse:item:sash","count":1}"#).unwrap());
     p.hurt(4);
     assert_eq!(hp(&p), after - 2);
+}
+
+#[test]
+fn powder_snow_boot_support_sinking_freeze_and_checkpoint() {
+    use crate::flow::tests::{put, reload};
+    let mut p = Play::new(42, false);
+    let save = "local:save:powder";
+    assert!(p.bind_world(save));
+    let [x, y, z] = p.actor.body.origin().0.0;
+    let y = y + 10;
+    let snow = p.materials.initial["craftverse:block:powder_snow"];
+    let base = p.materials.initial["craftverse:block:cobblestone"];
+    put(&mut p, [x, y - 1, z], Some(base));
+    put(&mut p, [x, y, z], Some(snow));
+    let top = Block([x, y + 1, z]);
+    p.actor.body = p.game.actor.body(top).unwrap();
+    p.items.backpack =
+        serde_json::from_str(r#"[{"item":"craftverse:item:leather_boots","count":1}]"#).unwrap();
+    assert!(p.inventory_action(r#"{"equip":0}"#));
+    let hp = |p: &Play| {
+        p.items.workshop.life.as_ref().unwrap().values["craftverse:attribute:heart"].value
+    };
+    let advance = |p: &mut Play, n, lower| {
+        for _ in 0..n {
+            p.step(0., 0., 0., false, lower, false);
+        }
+    };
+    advance(&mut p, 60, false);
+    assert_eq!(p.actor.body.origin().0, top);
+    assert!(p.grounded);
+    advance(&mut p, 90, true);
+    assert_eq!(p.actor.body.origin().0, Block([x, y, z]));
+    assert!(p.items.workshop.life.as_ref().unwrap().cold.clear());
+    assert!(p.inventory_action(r#""unequip""#));
+    advance(&mut p, 419, false);
+    assert_eq!(hp(&p), 20);
+    let mut q = reload(&mut p, Play::new(42, false));
+    assert!(q.bind_world(save));
+    advance(&mut q, 1, false);
+    assert_eq!(hp(&q), 19);
+    advance(&mut q, 120, false);
+    assert_eq!(hp(&q), 18);
+    assert!(!q.submerged(0));
+    assert!(q.inventory_action(r#"{"equip":0}"#));
+    advance(&mut q, 210, false);
+    assert!(q.items.workshop.life.as_ref().unwrap().cold.clear());
+    assert_eq!(hp(&q), 18);
 }

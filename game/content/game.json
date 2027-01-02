@@ -1178,6 +1178,7 @@
       "hp": 6,
       "color": 14003579,
       "drop": { "item": "craftverse:item:bulb", "count": 1 },
+      "extraDrop": { "item": "craftverse:item:leather", "count": 1 },
       "mind": "flee",
       "sense": 2,
       "stride": 36,

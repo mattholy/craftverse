@@ -3,9 +3,10 @@
   "name": "细雪",
   "definition": {
     "model": "cube",
-    "color": [138, 136, 132],
+    "color": [231, 243, 248],
     "queue": "opaque",
-    "collision": "full",
+    "collision": "empty",
+    "movePercent": 65,
     "initial": {},
     "states": [
       {

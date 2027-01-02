@@ -573,3 +573,28 @@ fn stair_corners_match_collision_and_rays_in_every_orientation() {
         }
     }
 }
+
+#[test]
+fn one_way_support_catches_fast_descent_but_allows_crossing_from_below() {
+    let (mut world, shapes, [_, _, mist]) = scene();
+    world.set(Block([0, 0, 0]), Some(mist)).unwrap();
+    let space = Space {
+        world: &world,
+        shapes: &shapes,
+    };
+    let above = actor(0, 3, 0);
+    let support = |v: Voxel| v == mist;
+    let landed = space
+        .move_body_with_support(above, [0, -4 * U, 0], 0, support)
+        .unwrap();
+    assert!(landed.grounded);
+    assert_eq!(landed.moved, [0, -2 * U, 0]);
+    assert_eq!(
+        space.move_body(above, [0, -4 * U, 0], 0).unwrap().moved,
+        [0, -4 * U, 0]
+    );
+    let up = space
+        .move_body_with_support(actor(0, -2, 0), [0, 4 * U, 0], 0, support)
+        .unwrap();
+    assert_eq!(up.moved, [0, 4 * U, 0]);
+}

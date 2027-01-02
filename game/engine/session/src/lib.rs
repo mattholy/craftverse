@@ -386,7 +386,14 @@ impl Play {
             }
         }
         if let Some(contact) = game.fluid.as_ref().and_then(|f| f.contact.as_ref())
-            && (!contact.valid_blocks(&registry, liquid) || contact.ids().any(protected))
+            && (!contact.valid_blocks(&registry, liquid)
+                || contact.ids().any(protected)
+                || contact.ids().any(|id| {
+                    rules
+                        .catalog
+                        .reaction(id)
+                        .is_some_and(|r| r.freeze.is_some())
+                }))
         {
             return None;
         }
@@ -800,10 +807,18 @@ impl Play {
         let velocity = self.player_velocity(medium, heading, input, posture);
         let delta = velocity.delta();
         let mut actual = [0; 3];
-        if let Ok(next) = self.space().move_body(
+        let stay_above = !descend && !self.flying && self.insulated_feet();
+        if let Ok(next) = self.space().move_body_with_support(
             self.actor.body,
             delta,
             if self.flying || wet { 0 } else { UNIT / 2 },
+            |v| {
+                stay_above
+                    && self.materials.entries[v.id.index() as usize]
+                        .environment
+                        .freeze
+                        .is_some()
+            },
         ) {
             actual = next.moved;
             self.actor.body = next.body;

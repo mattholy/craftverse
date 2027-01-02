@@ -1,5 +1,5 @@
 use super::{Aabb, Error, Space, UNIT};
-use crate::world::WorldError;
+use crate::world::{Voxel, WorldError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Motion {
@@ -91,7 +91,12 @@ fn impact(body: Aabb, wall: Aabb, delta: [i32; 3]) -> Option<Contact> {
 }
 
 impl Space<'_> {
-    fn slide(&self, mut body: Aabb, mut delta: [i32; 3]) -> Result<Aabb, Error> {
+    fn slide(
+        &self,
+        mut body: Aabb,
+        mut delta: [i32; 3],
+        support: impl Fn(Voxel) -> bool,
+    ) -> Result<Aabb, Error> {
         // Each contact eliminates at least one axis of remaining motion.
         for _ in 0..3 {
             if delta == [0; 3] {
@@ -106,6 +111,20 @@ impl Space<'_> {
                         first = Some(hit)
                     }
                 };
+                // One-way surfaces only catch a downward crossing from above.
+                // Walking into the side or equipping gear while inside must not trap the actor.
+                if delta[1] < 0
+                    && body.min[1] >= (i128::from(b.0[1]) + 1) * super::SCALE
+                    && let Ok(Some(v)) = self.world.get(b)
+                    && support(v)
+                {
+                    let top = Aabb::new(b, [0, UNIT - 1, 0], [UNIT, 1, UNIT])?;
+                    if let Some(hit) = impact(body, top, delta)
+                        && hit.axis == 1
+                    {
+                        consider(b, top);
+                    }
+                }
                 match self.obstacles(b, &mut consider) {
                     Ok(()) => (),
                     Err(WorldError::OutOfBounds(_) | WorldError::WrongPhase(..)) => {
@@ -128,8 +147,8 @@ impl Space<'_> {
         Ok(body)
     }
 
-    fn grounded(&self, body: Aabb) -> Result<bool, Error> {
-        Ok(self.slide(body, [0, -1, 0])? == body)
+    fn grounded(&self, body: Aabb, support: impl Fn(Voxel) -> bool) -> Result<bool, Error> {
+        Ok(self.slide(body, [0, -1, 0], support)? == body)
     }
 
     /// Sweep one tick of displacement. The caller supplies gravity and jump velocity.
@@ -140,13 +159,24 @@ impl Space<'_> {
         delta: [i32; 3],
         step_height: i32,
     ) -> Result<Motion, Error> {
+        self.move_body_with_support(body, delta, step_height, |_| false)
+    }
+
+    /// Let an actor land on selected passable cells without changing the world or other actors.
+    pub fn move_body_with_support(
+        &self,
+        body: Aabb,
+        delta: [i32; 3],
+        step_height: i32,
+        support: impl Fn(Voxel) -> bool + Copy,
+    ) -> Result<Motion, Error> {
         if !(0..=UNIT).contains(&step_height) {
             return Err(Error::InvalidBox);
         }
         if !self.overlaps(body)?.is_empty() {
             return Err(Error::Embedded);
         }
-        let mut end = self.slide(body, delta)?;
+        let mut end = self.slide(body, delta, support)?;
         let [x, y, z] = delta;
         let progress = |a: Aabb| {
             (a.min[0] - body.min[0]) * i128::from(x) + (a.min[2] - body.min[2]) * i128::from(z)
@@ -155,14 +185,14 @@ impl Space<'_> {
         if step_height > 0
             && y <= 0
             && progress(end) < progress(body.shifted(delta))
-            && self.grounded(body)?
+            && self.grounded(body, support)?
         {
-            let up = self.slide(body, [0, step_height, 0])?;
+            let up = self.slide(body, [0, step_height, 0], support)?;
             let rise = (up.min[1] - body.min[1]) as i32;
             if rise > 0 {
-                let across = self.slide(up, [x, 0, z])?;
-                let down = self.slide(across, [0, y.saturating_sub(rise), 0])?;
-                if progress(down) > progress(end) && self.grounded(down)? {
+                let across = self.slide(up, [x, 0, z], support)?;
+                let down = self.slide(across, [0, y.saturating_sub(rise), 0], support)?;
+                if progress(down) > progress(end) && self.grounded(down, support)? {
                     end = down;
                     stepped = true;
                 }
@@ -171,7 +201,7 @@ impl Space<'_> {
         Ok(Motion {
             body: end,
             moved: std::array::from_fn(|i| (end.min[i] - body.min[i]) as i32),
-            grounded: self.grounded(end)?,
+            grounded: self.grounded(end, support)?,
             stepped,
         })
     }

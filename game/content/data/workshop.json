@@ -113,6 +113,8 @@
       "limit": 1,
       "durability": 24
     },
+    { "id": "craftverse:item:leather", "limit": 64 },
+    { "id": "craftverse:item:leather_boots", "limit": 1 },
     {
       "id": "craftverse:item:bucket",
       "limit": 16
@@ -11026,6 +11028,23 @@
       }
     },
     {
+      "id": "craftverse:recipe:leather_boots",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:leather", "count": 1 },
+          null,
+          { "item": "craftverse:item:leather", "count": 1 },
+          { "item": "craftverse:item:leather", "count": 1 },
+          null,
+          { "item": "craftverse:item:leather", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:leather_boots", "count": 1 }
+    },
+    {
       "id": "craftverse:recipe:bucket",
       "pattern": {
         "fixed": [
@@ -21357,6 +21376,14 @@
     ],
     "harvest": [
       {
+        "block": "craftverse:block:powder_snow",
+        "ticks": 8,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "silkOnly": true,
+        "table": "craftverse:loot_table:snow"
+      },
+      {
         "block": "craftverse:block:grass_block",
         "kind": "craftverse:tool_kind:shovel",
         "ticks": 18,
@@ -27377,6 +27404,10 @@
     ],
     "reactions": [
       {
+        "block": "craftverse:block:powder_snow",
+        "freeze": { "delay": 420, "interval": 120, "damage": 1, "dragMilli": 3500 }
+      },
+      {
         "block": "craftverse:block:ice",
         "traction": 80,
         "melt": 12,
@@ -28264,6 +28295,12 @@
     }
   ],
   "equipment": [
+    {
+      "item": "craftverse:item:leather_boots",
+      "slot": "feet",
+      "attribute": "craftverse:attribute:heart",
+      "insulated": true
+    },
     {
       "item": "craftverse:item:sash",
       "attribute": "craftverse:attribute:heart"

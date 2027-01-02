@@ -126,3 +126,72 @@ fn ice_addons_and_independent_packs_validate_and_thaw_into_the_root_liquid() {
         assert_eq!(q.block_name(at), Some(&q.game.layers.liquid));
     }
 }
+
+#[test]
+fn powder_snow_rules_work_with_pack_owned_boots_and_survive_reopening() {
+    for (addon, ns, root) in [(true, "bay", "craftverse"), (false, "shoal", "shoal")] {
+        let mut selection = brick_pack(addon, "cube", &[json!({})]);
+        let files = &mut selection["packages"][0]["files"];
+        let frost = format!("{ns}:block:drift");
+        let boots = format!("{ns}:item:shoes");
+        let drift = json!({"id":frost,"name":"Drift","definition":{
+            "model":"cube","collision":"empty","queue":"opaque","initial":{},
+            "color":[180,190,210],"states":[{"properties":{},"brightness":0}]}});
+        files["data/blocks/drift.json"] = json!(drift.to_string());
+        let path = "data/workshop.json";
+        let mut book: Value = serde_json::from_str(files[path].as_str().unwrap()).unwrap();
+        book["items"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":boots,"limit":1}));
+        if book["equipment"].is_null() {
+            book["equipment"] = json!([]);
+        }
+        book["equipment"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"item":boots,"slot":"feet",
+            "attribute":format!("{root}:attribute:heart"),"insulated":true}));
+        let mut open = |delay| {
+            book["gathering"]["reactions"] = json!([{"block":frost,"freeze":{"delay":delay,"interval":15,"damage":2,"dragMilli":2000}}]);
+            selection["packages"][0]["files"][path] = json!(book.to_string());
+            Play::open(42, false, &selection.to_string())
+        };
+        assert!(open(0).is_none());
+        let mut p = open(15).unwrap();
+        assert!(p.bind_world("local:save:drift"));
+        let [x, y, z] = platform(&mut p);
+        let drift = p.materials.initial[&*frost];
+        // Record the support as well as the powder in the player journal.
+        let base = p.materials.initial[if addon {
+            "bay:block:brick"
+        } else {
+            "shoal:block:salt_brick"
+        }];
+        put(&mut p, [x, y - 1, z], Some(base));
+        put(&mut p, [x, y, z], Some(drift));
+        let top = Block([x, y + 1, z]);
+        p.actor.body = p.game.actor.body(top).unwrap();
+        p.items.backpack = serde_json::from_value(json!([{"item":boots,"count":1}])).unwrap();
+        assert!(p.inventory_action(r#"{"equip":0}"#));
+        let mut q = reload(&mut p, open(15).unwrap());
+        assert!(q.bind_world("local:save:drift"));
+        let health = |p: &Play| {
+            p.items.workshop.life.as_ref().unwrap().view(&p.rules)["health"][0]
+                .as_u64()
+                .unwrap()
+        };
+        let before = health(&q);
+        for _ in 0..60 {
+            q.step(0., 0., 0., false, false, false);
+        }
+        assert_eq!(q.actor.body.origin().0, top);
+        assert_eq!(health(&q), before);
+        assert!(q.inventory_action(r#""unequip""#));
+        for _ in 0..32 {
+            q.step(0., 0., 0., false, false, false);
+        }
+        assert_eq!(q.actor.body.origin().0, Block([x, y, z]));
+        assert!(health(&q) < before);
+    }
+}

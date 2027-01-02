@@ -1711,6 +1711,8 @@
     "craftverse:item:bulb": "item/beetroot",
     "craftverse:item:sash": "item/lead",
     "craftverse:item:spade": "item/iron_shovel",
+    "craftverse:item:leather": "item/leather",
+    "craftverse:item:leather_boots": "item/leather_boots",
     "craftverse:item:bucket": "item/bucket",
     "craftverse:item:water_bucket": "item/water_bucket",
     "craftverse:item:powder_snow_bucket": "item/powder_snow_bucket",

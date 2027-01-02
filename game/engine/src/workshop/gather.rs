@@ -20,9 +20,19 @@ pub(super) struct Gathering {
     exchanges: Vec<Exchange>,
     absorbents: Vec<Absorbent>,
 }
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Freezing {
+    pub delay: u16,
+    pub interval: u16,
+    pub damage: u16,
+    pub drag_milli: u16,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reaction {
+    pub freeze: Option<Freezing>,
     pub block: StableId,
     pub next: Option<StableId>,
     pub waxed: Option<StableId>,
@@ -506,6 +516,16 @@ impl Workshop {
                     && r.blocks().all(|id| {
                         block(id)
                             .is_some_and(|b| b.fall_delay.is_none() && b.wall_variant.is_none())
+                    })
+                    && r.freeze.is_none_or(|cold| {
+                        a.model == Model::Cube
+                            && a.collision == Shape::Empty
+                            && a.medium.is_none()
+                            && a.states().len() == 1
+                            && (1..=3600).contains(&cold.delay)
+                            && (1..=600).contains(&cold.interval)
+                            && (1..=20).contains(&cold.damage)
+                            && (1..=10000).contains(&cold.drag_milli)
                     })
                     && r.tip
                         .is_none_or(|_| a.model == Model::Cross && a.collision == Shape::Empty)

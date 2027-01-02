@@ -119,11 +119,23 @@
 
 运行 `cargo test --locked -p craftverse-session --lib -- containers_exchange bottles_water guest_must_use_the_bottle`。附加包 bay 使用依赖包的水，独立包 shoal 使用自己的盐水。两者都验证装瓶、改块和重开，并覆盖规则冲突、非法结果、背包已满和拒绝放置。官方用例还验证生存制作和访客重复请求。
 
+## 可下陷的低温方块
+
+受信包可以在 `gathering.reactions` 声明 `{"block":"bay:block:drift","freeze":{"delay":420,"interval":120,"damage":1,"dragMilli":3500}}`。仅允许本包的单状态、无碰撞、无下落行为、非液体立方体。允许用方块定义的 movePercent 控制移速。dragMilli 为 1–10000，按千分之一传入统一阻力模型，不启用游泳或浮力。delay 为 1–3600 步，interval 为 1–600 步，damage 为 1–20 点。越界参数、设备、机关、主液体和接触液体均拒绝启用。
+
+生存玩家和生物陷入后累积暴露时间，达到 delay 后受伤，此后每 interval 步再受伤。脱离后每步恢复两步暴露量，存档重开保留进度。装备可设置 `"insulated":true` 阻止冻结，只有穿在脚上的保温装备才允许从上方踩住表面，潜行可主动下陷。仅持有装备无效。此类方块可被瞄准，收集仍须显式配置容器规则。
+
+根包的 fauna 条目可用 `extraDrop` 增加一份随击杀结算的物品栈，引用和数量按 drop 校验。地面空间不够时不移除生物或发放部分产物。
+
+运行 `cargo test --locked -p craftverse-session --lib -- powder_snow buckets_take`，验证官方取放、制作、装备、主动下陷、存档和生物掉落。bay 附加包和 shoal 独立包分别声明自己的低温方块与脚部装备，验证非法参数、重开和卸下装备后的冻结。
+
 ## 冰面与融化
 
 受信包可在 `gathering.reactions` 设置 `{"block":"bay:block:frost","traction":80,"melt":12,"thaw":true,"evaporates":["bay:world:desert"]}`。traction 是玩家站在整块实心立方体上时每个模拟步向目标水平速度靠近的千分比，取值 1–1000，默认 1000。跳跃、空中控制和介质阻力仍由宿主管理。
 
 thaw 仅用于单状态、无下落行为的实心立方体，必须设置 1–15 的局部融化光照阈值 melt。达到阈值时变为主液体。在生存模式中配合 `silkOnly`、`silkTable` 和 `worldDrop`，普通破坏时仅在下方有完整实心支撑或液体时留下主液体，精准采集走掉落表。evaporates 只能列出本包或直接依赖的世界 ID，这些世界融化后只清空方块。液体活动格或依附物掉落空间不足时推迟融化，拒绝本次需产液的破坏。引用受保护的设备、作物或机关，以及不合规的形态、参数均拒绝启用。
+
+运行 `cargo test --locked -p craftverse-session --lib -- materials::ice_tests ice_compression addon_silk_tools`。bay 的精准采集工具可回收三种冰。bay 和 shoal 的融化方块分别产生主玩法的水和独立玩法的盐水，重开后验证产物。
 
 ## 吸水方块
 

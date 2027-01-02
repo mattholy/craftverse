@@ -241,10 +241,13 @@ impl Materials {
             } else {
                 geometry
             };
+            let freeze = rules.catalog.reaction(&key.id).and_then(|r| r.freeze);
             shapes.bind_model(
                 id,
                 physical,
-                if geometry == Shape::Full {
+                if freeze.is_some() {
+                    Shape::Full
+                } else if geometry == Shape::Full {
                     physical
                 } else {
                     geometry
@@ -279,7 +282,7 @@ impl Materials {
                 })
                 .unwrap_or([r, g, b]);
             entries.push(Entry {
-                environment: game.physics.bind(def, key.id == game.layers.liquid),
+                environment: game.physics.bind(def, key.id == game.layers.liquid, freeze),
                 state: key,
                 voxel,
                 tile: 0,

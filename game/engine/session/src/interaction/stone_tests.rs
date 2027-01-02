@@ -901,3 +901,15 @@ fn ice_compression_uses_nine_of_each_material() {
     assert_eq!(count(&p, "craftverse:item:packed_ice"), 0);
     assert_eq!(count(&p, "craftverse:item:blue_ice"), 1);
 }
+
+#[test]
+fn powder_snow_boot_recipe_uses_four_leather_and_equips_on_feet() {
+    let mut p = shaft(
+        json!([{"item":"craftverse:item:crafting_table","count":1},{"item":"craftverse:item:leather","count":4}]),
+    );
+    workbench(&mut p, &["craftverse:recipe:leather_boots"]);
+    assert_eq!(count(&p, "craftverse:item:leather"), 0);
+    let boots = slot(&p, "leather_boots");
+    assert!(p.inventory_action(&json!({"equip":boots}).to_string()));
+    assert!(p.insulated_feet());
+}

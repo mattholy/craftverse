@@ -96,6 +96,8 @@ pub enum ArmorSlot {
 #[serde(deny_unknown_fields)]
 pub struct Equipment {
     #[serde(default)]
+    pub insulated: bool,
+    #[serde(default)]
     pub slot: ArmorSlot,
     pub item: StableId,
     pub attribute: StableId,
