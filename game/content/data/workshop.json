@@ -10119,7 +10119,8 @@
     { "id": "craftverse:item:golden_hoe", "limit": 1, "durability": 32 },
     { "id": "craftverse:item:diamond_hoe", "limit": 1, "durability": 1561 },
     { "id": "craftverse:item:snowball", "limit": 16 },
-    { "id": "craftverse:item:bone_meal", "limit": 64 }
+    { "id": "craftverse:item:bone_meal", "limit": 64 },
+    { "id": "craftverse:item:amethyst_shard", "limit": 64 }
   ],
   "tags": [
     {
@@ -16416,6 +16417,35 @@
         ]
       },
       "output": { "item": "craftverse:item:tuff_bricks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:amethyst_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          { "item": "craftverse:item:amethyst_shard", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:amethyst_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:tinted_glass",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          null,
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          { "item": "craftverse:item:glass", "count": 1 },
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          null,
+          { "item": "craftverse:item:amethyst_shard", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:tinted_glass", "count": 2 }
     }
   ],
   "stations": [
@@ -19710,6 +19740,30 @@
       {
         "id": "craftverse:loot_table:mossy_cobblestone",
         "drops": [{ "stack": { "item": "craftverse:item:mossy_cobblestone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:amethyst_block",
+        "drops": [{ "stack": { "item": "craftverse:item:amethyst_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:shards",
+        "drops": [{ "stack": { "item": "craftverse:item:amethyst_shard", "count": 4 } }]
+      },
+      {
+        "id": "craftverse:loot_table:amethyst_cluster",
+        "drops": [{ "stack": { "item": "craftverse:item:amethyst_cluster", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:small_amethyst_bud",
+        "drops": [{ "stack": { "item": "craftverse:item:small_amethyst_bud", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:medium_amethyst_bud",
+        "drops": [{ "stack": { "item": "craftverse:item:medium_amethyst_bud", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:large_amethyst_bud",
+        "drops": [{ "stack": { "item": "craftverse:item:large_amethyst_bud", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -20394,10 +20448,13 @@
       },
       {
         "block": "craftverse:block:amethyst_block",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:amethyst_block",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 60,
-        "table": "craftverse:loot_table:deepslate",
-        "level": 1
+        "level": 1,
+        "unqualifiedTicks": 150
       },
       {
         "block": "craftverse:block:podzol",
@@ -24289,6 +24346,64 @@
         "kind": "craftverse:tool_kind:mining",
         "level": 1,
         "unqualifiedTicks": 200
+      },
+      {
+        "block": "craftverse:block:amethyst_cluster",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:shards",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150,
+        "silkTable": "craftverse:loot_table:amethyst_cluster"
+      },
+      {
+        "block": "craftverse:block:small_amethyst_bud",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:shards",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150,
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:small_amethyst_bud"
+      },
+      {
+        "block": "craftverse:block:medium_amethyst_bud",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:shards",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150,
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:medium_amethyst_bud"
+      },
+      {
+        "block": "craftverse:block:large_amethyst_bud",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:shards",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150,
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:large_amethyst_bud"
+      },
+      {
+        "block": "craftverse:block:budding_amethyst",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:shards",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150,
+        "silkOnly": true
       }
     ],
     "transforms": [
@@ -24587,6 +24702,15 @@
         "block": "craftverse:block:pale_moss_block",
         "spread": "craftverse:block:dirt",
         "fertilizer": "craftverse:item:bone_meal"
+      },
+      {
+        "block": "craftverse:block:budding_amethyst",
+        "buds": [
+          "craftverse:block:small_amethyst_bud",
+          "craftverse:block:medium_amethyst_bud",
+          "craftverse:block:large_amethyst_bud",
+          "craftverse:block:amethyst_cluster"
+        ]
       }
     ],
     "covered": [
