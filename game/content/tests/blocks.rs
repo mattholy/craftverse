@@ -532,6 +532,17 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
         ("cobbled_deepslate", "cobbled_deepslate", 1050, 159, 81),
         ("furnace", "furnace", 1050, 159, 81),
         ("netherrack", "netherrack", 120, 18, 9),
+        ("bricks", "bricks", 600, 90, 45),
+        ("brick_wall", "brick_wall", 600, 90, 45),
+        ("terracotta", "terracotta", 375, 57, 30),
+        ("red_terracotta", "red_terracotta", 375, 57, 30),
+        (
+            "red_glazed_terracotta",
+            "red_glazed_terracotta",
+            420,
+            63,
+            33,
+        ),
         ("nether_bricks", "nether_bricks", 600, 90, 45),
         ("nether_brick_fence", "nether_brick_fence", 600, 90, 45),
     ] {
@@ -630,6 +641,7 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
         ("stone_bricks", "cracked_stone_bricks", 10),
         ("blue_terracotta", "blue_glazed_terracotta", 10),
         ("clay", "terracotta", 35),
+        ("clay_ball", "brick", 30),
         ("wet_sponge", "sponge", 15),
     ] {
         let mut machine = book.station(furnace).unwrap().create();

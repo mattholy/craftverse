@@ -1705,6 +1705,8 @@
     "craftverse:item:oak_door": "item/oak_door",
     "craftverse:item:repeater": "item/repeater",
     "craftverse:item:hopper": "item/hopper",
+    "craftverse:item:clay_ball": "item/clay_ball",
+    "craftverse:item:brick": "item/brick",
     "craftverse:item:flint": "item/flint",
     "craftverse:item:coal": "item/coal",
     "craftverse:item:charcoal": "item/charcoal",

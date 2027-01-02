@@ -67,12 +67,7 @@
     {
       "id": "craftverse:item:bricks",
       "limit": 64,
-      "places": {
-        "id": "craftverse:block:bricks",
-        "properties": {
-          "facing": "up"
-        }
-      }
+      "places": { "id": "craftverse:block:bricks", "properties": {} }
     },
     {
       "id": "craftverse:item:glowstone",
@@ -10122,7 +10117,9 @@
     { "id": "craftverse:item:iron_pickaxe", "limit": 1, "durability": 250 },
     { "id": "craftverse:item:golden_pickaxe", "limit": 1, "durability": 32 },
     { "id": "craftverse:item:diamond_pickaxe", "limit": 1, "durability": 1561 },
-    { "id": "craftverse:item:flint", "limit": 64 }
+    { "id": "craftverse:item:flint", "limit": 64 },
+    { "id": "craftverse:item:clay_ball", "limit": 64 },
+    { "id": "craftverse:item:brick", "limit": 64 }
   ],
   "tags": [
     {
@@ -15993,6 +15990,47 @@
         ]
       },
       "output": { "item": "craftverse:item:coarse_dirt", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:clay",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:clay_ball", "count": 1 },
+          { "item": "craftverse:item:clay_ball", "count": 1 },
+          { "item": "craftverse:item:clay_ball", "count": 1 },
+          { "item": "craftverse:item:clay_ball", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:clay", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:brick", "count": 1 },
+          { "item": "craftverse:item:brick", "count": 1 },
+          { "item": "craftverse:item:brick", "count": 1 },
+          { "item": "craftverse:item:brick", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:bricks", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:brick_wall",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          { "item": "craftverse:item:bricks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:brick_wall", "count": 6 }
     }
   ],
   "stations": [
@@ -16479,6 +16517,14 @@
       "output": { "item": "craftverse:item:netherite_scrap", "count": 1 },
       "ticks": 600,
       "experienceHundredths": 200
+    },
+    {
+      "id": "craftverse:process:brick",
+      "station": "craftverse:station:furnace",
+      "inputs": [{ "item": "craftverse:item:clay_ball", "count": 1 }],
+      "output": { "item": "craftverse:item:brick", "count": 1 },
+      "ticks": 600,
+      "experienceHundredths": 30
     }
   ],
   "starts": [
@@ -16894,21 +16940,8 @@
         ]
       },
       {
-        "id": "craftverse:loot_table:brick_wild",
-        "drops": [
-          {
-            "stack": {
-              "item": "craftverse:item:bricks",
-              "count": 1
-            }
-          },
-          {
-            "stack": {
-              "item": "craftverse:item:bulb",
-              "count": 1
-            }
-          }
-        ]
+        "id": "craftverse:loot_table:clay_ball",
+        "drops": [{ "stack": { "item": "craftverse:item:clay_ball", "count": 4 } }]
       },
       {
         "id": "craftverse:loot_table:cache",
@@ -19000,6 +19033,150 @@
       {
         "id": "craftverse:loot_table:coarse_dirt",
         "drops": [{ "stack": { "item": "craftverse:item:coarse_dirt", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:clay",
+        "drops": [{ "stack": { "item": "craftverse:item:clay", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brick_wall",
+        "drops": [{ "stack": { "item": "craftverse:item:brick_wall", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:black_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:black_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brown_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:brown_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cyan_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:cyan_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gray_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:gray_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:green_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:green_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_blue_glazed_terracotta",
+        "drops": [
+          { "stack": { "item": "craftverse:item:light_blue_glazed_terracotta", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:light_gray_glazed_terracotta",
+        "drops": [
+          { "stack": { "item": "craftverse:item:light_gray_glazed_terracotta", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:lime_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:lime_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:magenta_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:magenta_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:orange_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:orange_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pink_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:pink_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purple_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:purple_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:red_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:white_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:white_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:yellow_glazed_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:yellow_glazed_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:black_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:black_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:brown_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:brown_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cyan_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:cyan_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gray_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:gray_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:green_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:green_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_blue_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:light_blue_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:light_gray_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:light_gray_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lime_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:lime_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:magenta_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:magenta_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:orange_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:orange_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pink_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:pink_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:purple_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:purple_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:red_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:white_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:white_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:yellow_terracotta",
+        "drops": [{ "stack": { "item": "craftverse:item:yellow_terracotta", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -19586,10 +19763,12 @@
       {
         "block": "craftverse:block:bricks",
         "kind": "craftverse:tool_kind:mining",
+        "level": 1,
         "ticks": 60,
-        "table": "craftverse:loot_table:bricks",
-        "level": 0,
-        "natural": "craftverse:loot_table:brick_wild"
+        "unqualifiedTicks": 200,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:bricks"
       },
       {
         "block": "craftverse:block:glowstone",
@@ -19645,10 +19824,11 @@
       {
         "block": "craftverse:block:clay",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
-        "table": "craftverse:loot_table:dirt",
-        "level": 0,
-        "natural": "craftverse:loot_table:soil_wild"
+        "ticks": 18,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:clay_ball",
+        "silkTable": "craftverse:loot_table:clay"
       },
       {
         "block": "craftverse:block:moss_block",
@@ -23075,6 +23255,346 @@
         "tickSteps": 3,
         "worldDrop": true,
         "table": "craftverse:loot_table:coarse_dirt"
+      },
+      {
+        "block": "craftverse:block:brick_wall",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 60,
+        "unqualifiedTicks": 200,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:brick_wall"
+      },
+      {
+        "block": "craftverse:block:black_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:black_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:blue_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:blue_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:brown_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:brown_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:cyan_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:cyan_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:gray_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:gray_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:green_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:green_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:light_blue_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:light_blue_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:light_gray_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:light_gray_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:lime_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:lime_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:magenta_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:magenta_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:orange_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:orange_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:pink_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:pink_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:purple_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:purple_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:red_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:red_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:white_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:white_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:yellow_glazed_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 42,
+        "unqualifiedTicks": 140,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:yellow_glazed_terracotta"
+      },
+      {
+        "block": "craftverse:block:black_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:black_terracotta"
+      },
+      {
+        "block": "craftverse:block:blue_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:blue_terracotta"
+      },
+      {
+        "block": "craftverse:block:brown_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:brown_terracotta"
+      },
+      {
+        "block": "craftverse:block:cyan_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:cyan_terracotta"
+      },
+      {
+        "block": "craftverse:block:gray_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:gray_terracotta"
+      },
+      {
+        "block": "craftverse:block:green_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:green_terracotta"
+      },
+      {
+        "block": "craftverse:block:light_blue_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:light_blue_terracotta"
+      },
+      {
+        "block": "craftverse:block:light_gray_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:light_gray_terracotta"
+      },
+      {
+        "block": "craftverse:block:lime_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:lime_terracotta"
+      },
+      {
+        "block": "craftverse:block:magenta_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:magenta_terracotta"
+      },
+      {
+        "block": "craftverse:block:orange_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:orange_terracotta"
+      },
+      {
+        "block": "craftverse:block:pink_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:pink_terracotta"
+      },
+      {
+        "block": "craftverse:block:purple_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:purple_terracotta"
+      },
+      {
+        "block": "craftverse:block:red_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:red_terracotta"
+      },
+      {
+        "block": "craftverse:block:terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:terracotta"
+      },
+      {
+        "block": "craftverse:block:white_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:white_terracotta"
+      },
+      {
+        "block": "craftverse:block:yellow_terracotta",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "ticks": 38,
+        "unqualifiedTicks": 125,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:yellow_terracotta"
       }
     ],
     "transforms": [

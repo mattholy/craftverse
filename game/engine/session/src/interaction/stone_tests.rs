@@ -1,6 +1,6 @@
 //! The excavation and all tool changes go through survival intents.
 use super::*;
-use crate::table_pack_tests::{count, panel};
+use crate::table_pack_tests::{click, count, panel};
 use serde_json::{Value, json};
 
 const WORLD: &str = "local:save:shaft";
@@ -195,6 +195,58 @@ fn crafted_stone_pick_collects_iron_but_loses_diamonds() {
 }
 
 #[test]
+fn clay_balls_fire_into_bricks_across_a_checkpoint() {
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:clay","count":1},
+        {"item":"craftverse:item:furnace","count":1},
+        {"item":"craftverse:item:coal","count":1},
+        {"item":"craftverse:item:wooden_pickaxe","count":1,"durability":59}
+    ]));
+    for pass in 0..2 {
+        place(&mut p, "clay");
+        dig(&mut p, 0., 8, "clay", 54);
+        tick(&mut p, 30);
+        assert_eq!(count(&p, "craftverse:item:clay_ball"), 4);
+        if pass == 0 {
+            assert!(p.inventory_action(r#"{"recipe":"craftverse:recipe:clay"}"#));
+            assert!(p.inventory_action(r#""craft""#));
+        }
+    }
+    place(&mut p, "furnace");
+    let use_furnace = r#"{"verb":"use","yaw":0,"pitch":0,"slot":0}"#;
+    assert_eq!(p.command(p.epoch(), use_furnace), "ok");
+    for (to, name) in ["clay_ball", "coal"].into_iter().enumerate() {
+        let from = slot(&p, name);
+        click(&mut p, "backpack", from, false);
+        click(&mut p, "grid", to, false);
+    }
+    crate::flow::tests::tick(&mut p, 900);
+    assert_eq!(panel(&mut p)["output"]["count"], 1);
+    let mut q = reopen(&mut p, Play::new(42, false));
+    crate::flow::tests::tick(&mut q, 1500);
+    assert_eq!(q.command(q.epoch(), use_furnace), "ok");
+    let done = panel(&mut q);
+    assert_eq!(
+        done["output"],
+        json!({"item":"craftverse:item:brick","count":4})
+    );
+    let take = json!({"table":{"revision":done["revision"],"action":{"quick":["output",0]}}});
+    assert_eq!(q.command(q.epoch(), &take.to_string()), "ok");
+    assert_eq!(q.command(q.epoch(), r#""cancel""#), "ok");
+    assert!(q.inventory_action(r#"{"recipe":"craftverse:recipe:bricks"}"#));
+    assert!(q.inventory_action(r#""craft""#));
+    dig(&mut q, 0., 3, "furnace", 159);
+    collect(&mut q, "furnace");
+    place(&mut q, "bricks");
+    dig(&mut q, 0., 3, "bricks", 90);
+    collect(&mut q, "bricks");
+    assert_eq!(count(&q, "craftverse:item:bricks"), 1);
+    for name in ["clay_ball", "brick", "bulb"] {
+        assert_eq!(count(&q, &format!("craftverse:item:{name}")), 0);
+    }
+}
+
+#[test]
 fn replacing_gravel_at_the_same_spot_can_yield_flint() {
     let mut p = shaft(json!([
         {"item":"craftverse:item:gravel","count":2},
@@ -289,16 +341,18 @@ fn switching_identical_picks_restarts_mining_and_a_full_bag_leaves_one_durable_d
 }
 
 #[test]
-fn addon_can_craft_a_silk_tool_for_the_base_packages_stone() {
+fn addon_silk_tools_recover_the_base_packages_stone_and_clay() {
     let pack = craftverse_content::official_package("official");
     let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
     let tool = json!({"format":1,
-        "items":[{"id":"bay:item:collector","limit":1,"durability":3}],
+        "items":[{"id":"bay:item:collector","limit":1,"durability":3},
+            {"id":"bay:item:scoop","limit":1,"durability":1}],
         "recipes":[{"id":"bay:recipe:collector",
             "pattern":{"any":[{"item":"craftverse:item:stick","count":1}]},
             "output":{"item":"bay:item:collector","count":1,"durability":3}}],
         "gathering":{"tools":[{"item":"bay:item:collector","kind":"craftverse:tool_kind:mining",
-            "level":1,"speed":3,"silkTouch":true}]}
+            "level":1,"speed":3,"silkTouch":true},
+            {"item":"bay:item:scoop","kind":"craftverse:tool_kind:shovel","level":1,"silkTouch":true}]}
     });
     let mut selection = json!({
         "root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[{
@@ -312,8 +366,14 @@ fn addon_can_craft_a_silk_tool_for_the_base_packages_stone() {
     let open = |s: &Value| Play::open(42, false, &s.to_string());
     let mut p = enter_shaft(
         open(&selection).unwrap(),
-        json!([{"item":"craftverse:item:stick","count":1}]),
+        json!([{"item":"craftverse:item:stick","count":1},
+            {"item":"bay:item:scoop","count":1,"durability":1},
+            {"item":"craftverse:item:clay","count":1}]),
     );
+    place(&mut p, "clay");
+    dig(&mut p, 0., 1, "clay", 27);
+    collect(&mut p, "clay");
+    assert_eq!(count(&p, "craftverse:item:clay_ball"), 0);
     assert!(p.inventory_action(r#"{"recipe":"bay:recipe:collector"}"#));
     assert!(p.inventory_action(r#""craft""#));
     let pick = slot(&p, "collector");
