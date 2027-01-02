@@ -33,12 +33,14 @@ Craftverse Engine 是面向浏览器的通用体素游戏引擎，用 Rust 和 W
 | `pnpm format` | Prettier + `cargo fmt`                                               |
 | `pnpm wasm`   | 重新生成 `game/client/src/generated`（`engine.wasm`/`engine.js` 等） |
 
-拆分与单点验证：
+### 按改动范围验证
+
+单个任务只跑与本次改动直接相关的检查和测试，覆盖实际玩法及相关失败分支。优先按用例名、文件或模块筛选。在阶段结束时统一跑完整回归，包括 `pnpm check`、`pnpm test` 和该阶段涉及的专项套件。下文列出的整套命令按此节奏执行。
 
 - JS 单测：`pnpm test:js`（Vitest，用例在 `game/client/src/**/*.test.ts`）；跑单个文件 `pnpm --filter @craftverse/client exec vitest run src/i18n.test.ts`。
 - 原生探针：`pnpm test:native`（`scripts/native-test.mjs`）。无窗口回放：`cargo run --locked -q -p craftverse-headless -- --ticks 100`。
 - 浏览器：`pnpm smoke`（依次在 `/` 与 `/craftverse/` 两个 base 构建并跑 Chromium）、`pnpm test:browser`（build + Playwright，用例在 `tests/*.spec.js`）。已构建后跑单个用例：`pnpm exec playwright test tests/ui.spec.js`（`test:browser:inner` 会先重新 build，较慢）。首次先 `pnpm exec playwright install chromium --only-shell`（Linux 再加 `--with-deps`）。失败证据落在 `test-results/`。
-- `pnpm check:docs` 校验公开文档链接、Mod Schema 与错误命名空间；`pnpm check:i18n` 校验语言包键与 Vue 模板。提交前按 `check:js` → `check:rust` → 其余的顺序复验。
+- `pnpm check:docs` 校验公开文档链接、Mod Schema 与错误命名空间；`pnpm check:i18n` 校验语言包键与 Vue 模板。
 
 ## 容易踩的坑
 
@@ -46,7 +48,7 @@ Craftverse Engine 是面向浏览器的通用体素游戏引擎，用 Rust 和 W
 - WASM ABI 固定为 `cv_abi() == 4`（见 `game/engine/src/browser.rs` 与 `scripts/wasm.mjs`）。改动导出签名或内存约定时，**同步升级两端 ABI 号**并一起发布。
 - 子路径部署用 `CV_BASE=/craftverse/ pnpm build` 再 `CV_BASE=/craftverse/ pnpm preview`；冒烟已覆盖两个 base，不要只测 `/`。诊断深链接 `/#/diagnostics`。
 - CI（`.github/workflows/ci.yml`）分 js / rust / wasm / docs 四个只读作业，与本地 `pnpm check:<x>` 对齐；`docs/development.md` 记录开发产物归档（`CV_ARCHIVE=1`、`CV_VERSION`、`GITHUB_SHA`）与 Pages 演练（`pnpm test:pages`）的约定。
-- 改动可玩会话、包映射或界面权限时，运行 `pnpm test:packages`。它构建受信测试配置并运行附加包和独立根包。发布前使用无 CV_GAME_CONFIG 的常规构建。
+- 改动可玩会话、包映射或界面权限时，先验证受影响的交互。阶段结束时运行 `pnpm test:packages`，用受信测试配置复验附加包和独立根包。发布前使用无 CV_GAME_CONFIG 的常规构建。
 - 示例 Mod 通过 `pnpm check:docs` 只是静态校验通过，**不代表游戏内可加载**（内置 UI 示例已接入，玩家自行安装外部包尚未开放）。
 
 ## 设计参考
@@ -101,7 +103,7 @@ Craftverse 官方游戏是 Craftverse Engine 的第一个使用者。将 `game/c
 - 客户端和无窗口游戏宿主使用 `game/localization/<语言标签>.json`，独立服务端使用 `server/localization/<语言标签>.json`，服主管理面板使用 `server/panel/localization/<语言标签>.json`。目前提供 `zh-CN.json`、`en-US.json`，缺省和缺键回退到 `zh-CN`。
 - Vue 通过 `game/client/src/i18n.ts` 调用 vue-i18n。按浏览器偏好逐项匹配完整标签和主语言，响应 `languagechange`。异步状态保留消息键和参数，显示时再翻译。Worker 和 Rust/WASM 返回稳定的 `cv:<错误码>[:<参数>]`，浏览器端统一翻译。
 - 原生 Rust 在宿主输出边界用 `craftverse_engine::localization::Messages` 读取编译时嵌入的 JSON，语言优先级为 `CV_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG`。协议字段、存档、注册 ID、机器输出和内部调试信息保持稳定，不能把底层原始报错直接当作用户提示。
-- 提交前运行 `pnpm check`（含语言包与 Vue 模板校验）、`pnpm test:js`。涉及界面或 Rust 输出时复验对应的浏览器或原生测试，覆盖中英文和不支持的语言。
+- 涉及界面或 Rust 输出时复验对应的浏览器或原生测试，覆盖中英文和不支持的语言。修改语言包或 Vue 模板后运行 `pnpm check:i18n`。
 
 ## 独立服务器
 
