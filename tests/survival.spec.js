@@ -501,7 +501,7 @@ async function craftChest(page, panel, pad) {
   await expect(occupied).toHaveCount(0)
   await first.click()
   await expect(cursor).toHaveCount(0)
-  await results.getByRole('button', { name: /箱子.*不足/ }).click()
+  await results.getByRole('button', { name: /^箱子.*不足/ }).click()
   await expect(take).toBeDisabled()
   await expect(grid.locator('.slot.ghost')).toHaveCount(8)
   await expect(occupied).toHaveAttribute('title', '箱子 × 1')

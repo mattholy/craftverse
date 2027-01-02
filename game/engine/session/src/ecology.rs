@@ -694,6 +694,7 @@ fn cave_band_keeps_edits_when_streaming_and_reloading() {
     p.rebuild();
     assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
     assert_eq!(p.pick(0., -1.56).unwrap().block, floor);
+    while p.stream() {}
     assert!(p.edit(0., -1.56, false, 0));
     let mut q = Play::new(42, true);
     for k in p.take_regions() {

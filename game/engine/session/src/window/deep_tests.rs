@@ -12,6 +12,7 @@ fn dig(p: &mut Play, target: Block, pitch: f32) {
 fn descend(p: &mut Play, start: Block, distance: i64) -> Block {
     p.actor.body = p.game.actor.body(start).unwrap();
     p.rebuild();
+    while p.stream() {}
     assert!(p.space().overlaps(p.actor.body).unwrap().is_empty());
     assert!(p.bind_world("local:save:shaft"));
     let [x, y, z] = start.0;
@@ -27,7 +28,7 @@ fn descend(p: &mut Play, start: Block, distance: i64) -> Block {
         assert!(p.walking_surface());
         assert_eq!(p.actor.body.origin().0, floor);
         if p.game.layers.caves && depth % 13 == 0 {
-            p.stream();
+            while p.stream() {}
         }
     }
     p.actor.body.origin().0
@@ -116,6 +117,7 @@ fn natural_cave_floor_can_be_mined_across_multiple_geological_windows() {
     assert_eq!(q.world.get(next).unwrap(), Some(before));
     assert_eq!(q.pick(0., -1.56).unwrap().block, next);
     assert!(q.bind_world("local:save:shaft"));
+    while q.stream() {}
     dig(&mut q, next, -1.56);
     q.actor.body = q.game.actor.body(start).unwrap();
     assert!(q.stream());

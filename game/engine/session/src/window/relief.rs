@@ -194,6 +194,7 @@ mod tests {
         let mut p = open();
         go(&mut p, "aerie:world:reef");
         assert_eq!(p.spawn_point, Block([0, 32, 0]));
+        while p.stream() {}
         assert_eq!(p.bounds.heights(), -96..224);
         let target = p.pick(0., -1.56).unwrap().block;
         assert!(p.edit(0., -1.56, false, 0));

@@ -136,7 +136,8 @@ test('standard controller opens crafting and personal inventory separately in su
   await page.goto('./')
   await openWorldList(page)
   await page.getByText('新建世界').click()
-  await page.getByLabel('种子').fill('42')
+  // Seed 8 puts harvestable moss directly in reach of the starting camera.
+  await page.getByLabel('种子').fill('8')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
   const session = page.locator('.session')

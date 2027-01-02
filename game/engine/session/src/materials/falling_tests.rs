@@ -249,3 +249,36 @@ fn falling_moves_once_for_two_guests() {
     assert_eq!(views[0].as_array().unwrap().len(), 1);
     assert!(views[0][0][0][1].as_f64().unwrap() < at[1] as f64);
 }
+
+#[test]
+fn hanging_tip_fills_below_then_falls_once_when_its_support_breaks() {
+    let mut p = Play::new(42, false);
+    let [x, y, z] = platform(&mut p);
+    let at = |d| [x + 2, y + d, z];
+    for (d, name) in [
+        (0, "cauldron"),
+        (5, "stone"),
+        (6, "water"),
+        (4, "pointed_dripstone"),
+    ] {
+        let i = p.materials.initial[format!("craftverse:block:{name}").as_str()];
+        put(&mut p, at(d), Some(i));
+    }
+    tick(&mut p, 8);
+    assert!(p.sim.falls.is_empty());
+    for _ in 0..810 {
+        if p.block_name(at(0)).unwrap().name() == "water_cauldron" {
+            break;
+        }
+        tick(&mut p, 1);
+    }
+    assert_eq!(p.block_name(at(0)).unwrap().name(), "water_cauldron");
+    put(&mut p, at(6), None);
+    put(&mut p, at(5), None);
+    tick(&mut p, 90);
+    assert!(p.sim.falls.is_empty());
+    assert!(p.block_name(at(4)).is_none());
+    let drops = &p.sim.drops[&p.instance];
+    assert_eq!(drops.len(), 1);
+    assert_eq!(drops[0].stack.item.name(), "pointed_dripstone");
+}

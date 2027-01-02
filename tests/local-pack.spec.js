@@ -172,10 +172,14 @@ test('survival uses the pack for slots, skin and interactive recipes', async ({ 
   )
   const search = book.locator('input')
   const results = book.locator('.results button')
-  for (const name of ['箱子', '熔炉']) {
-    await search.fill(name)
-    await expect(results).toHaveCount(0)
-  }
+  // Only waxing an existing copper chest fits the personal grid.
+  await search.fill('箱子')
+  await expect(results).toHaveCount(4)
+  await expect(
+    book.locator('.results').getByRole('button', { name: /^涂蜡的.*铜箱子/ }),
+  ).toHaveCount(4)
+  await search.fill('熔炉')
+  await expect(results).toHaveCount(0)
   await search.fill('木棍')
   await expect(results).toHaveCount(1)
   await textured(results.locator('span'))

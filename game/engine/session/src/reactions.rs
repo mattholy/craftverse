@@ -312,3 +312,69 @@ impl Play {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::flow::tests::put;
+
+    #[test]
+    fn material_cycles_require_their_environment() {
+        let mut p = Play::new(42, false);
+        let [x, y, z] = p.actor.body.origin().0.0;
+        let at = Block([x, y + 6, z]);
+        let above = Block(around(at.0)[5]);
+        let set = |p: &mut Play, b: Block, n: &str| {
+            let i = p.materials.initial[format!("craftverse:block:{n}").as_str()];
+            put(p, b.0, Some(i));
+        };
+        let react = |p: &mut Play, roll| {
+            let changes = p.material_tick(at, roll).unwrap();
+            let c = p.world.edit(changes).unwrap();
+            p.record_commit(c);
+        };
+        set(&mut p, at, "snow");
+        assert!(p.material_tick(at, 0).is_none());
+        set(&mut p, above, "glowstone");
+        react(&mut p, 0);
+        assert_eq!(p.world.get(at).unwrap(), None);
+        put(&mut p, above.0, None);
+        set(&mut p, at, "grass_block");
+        let side = Block([x + 1, y + 6, z]);
+        set(&mut p, side, "dirt");
+        react(&mut p, 0);
+        assert_eq!(p.block_name(side.0).unwrap().name(), "grass_block");
+        set(&mut p, above, "stone");
+        react(&mut p, 0);
+        assert_eq!(p.block_name(at.0).unwrap().name(), "dirt");
+        put(&mut p, above.0, None);
+        set(&mut p, at, "redstone_ore");
+        p.illuminate(at);
+        assert_eq!(p.light.get(at).unwrap().local, 9);
+        react(&mut p, 0);
+        assert_eq!(p.light.get(at).unwrap().local, 0);
+        set(&mut p, at, "copper_block");
+        for name in ["exposed_copper", "weathered_copper", "oxidized_copper"] {
+            react(&mut p, 0);
+            assert_eq!(p.block_name(at.0).unwrap().name(), name);
+        }
+        set(&mut p, at, "waxed_copper_block");
+        assert!(p.material_tick(at, 0).is_none());
+        set(&mut p, at, "budding_amethyst");
+        for name in [
+            "small_amethyst_bud",
+            "medium_amethyst_bud",
+            "large_amethyst_bud",
+            "amethyst_cluster",
+        ] {
+            react(&mut p, 5);
+            assert_eq!(p.block_name(above.0).unwrap().name(), name);
+        }
+        set(&mut p, at, "mud");
+        assert!(p.material_tick(at, 0).is_none());
+        set(&mut p, Block([x, y + 5, z]), "stone");
+        set(&mut p, Block([x, y + 4, z]), "pointed_dripstone");
+        react(&mut p, 0);
+        assert_eq!(p.block_name(at.0).unwrap().name(), "clay");
+    }
+}

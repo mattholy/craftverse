@@ -246,3 +246,106 @@ fn cover_states_work_in_addons_and_standalone_packs() {
         assert_eq!(surface(&q, at).state.properties["frosted"], "false");
     }
 }
+
+#[test]
+fn snow_layers_and_copper_finishes_survive_a_checkpoint() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world(WORLD));
+    let [x, y, z] = platform(&mut p);
+    let base = Block([x + 2, y - 1, z]);
+    let top = Block([x + 2, y, z]);
+    let grass = p.materials.initial["craftverse:block:grass_block"];
+    put(&mut p, base.0, Some(grass));
+    p.items.backpack = serde_json::from_value(json!([
+       {"item":"craftverse:item:snow","count":8},
+       {"item":"craftverse:item:spade","count":1,"durability":24},
+       {"item":"craftverse:item:honeycomb","count":1},
+       {"item":"craftverse:item:wooden_axe","count":1,"durability":12}
+    ]))
+    .unwrap();
+    for n in 1..=8 {
+        place(&mut p, (-(1.62 - (n - 1) as f32 / 8.) / 2.).atan(), "0");
+        let entry = surface(&p, top);
+        assert_eq!(entry.state.properties["layers"], n.to_string());
+        assert_eq!(surface(&p, base).state.properties["snowy"], "true");
+        let Shape::Boxes(parts) = entry.geometry else {
+            panic!()
+        };
+        assert_eq!(parts.boxes()[0][4], n * 2);
+    }
+    let mut q = reload(&mut p, Play::new(42, false));
+    assert!(q.bind_world(WORLD));
+    for i in 1..=6 {
+        q.input.advance();
+        let e = q.request_edit(0., -0.31, false, "1").unwrap();
+        assert_eq!(q.commit_edit(&e), if i == 6 { "ok" } else { "working" });
+    }
+    let drop = &q.sim.drops[&q.instance][0].stack;
+    assert_eq!(drop.item.name(), "snowball");
+    assert_eq!(drop.count.get(), 8);
+    assert_eq!(surface(&q, base).state.properties["snowy"], "false");
+    let copper = q.materials.initial["craftverse:block:exposed_copper"];
+    put(&mut q, base.0, Some(copper));
+    for (slot, name) in [
+        (2, "waxed_exposed_copper"),
+        (3, "exposed_copper"),
+        (3, "copper_block"),
+    ] {
+        q.input.advance();
+        assert_eq!(
+            q.command(
+                q.epoch(),
+                &json!({"verb":"use","slot":slot,"yaw":0,"pitch":-0.68}).to_string()
+            ),
+            "ok"
+        );
+        assert_eq!(q.block_name(base.0).unwrap().name(), name);
+    }
+    assert!(q.items.backpack[2].is_none());
+    assert_eq!(q.items.backpack[3].as_ref().unwrap().durability, Some(10));
+}
+
+#[test]
+fn material_wax_requires_compatible_owned_targets_and_survives_reload() {
+    for (ns, name) in [("bay", "brick"), ("shoal", "salt_brick")] {
+        let mut selection = brick_pack(ns == "bay", "cube", &[json!({})]);
+        let files = &mut selection["packages"][0]["files"];
+        let source = format!("{ns}:block:plain");
+        let finished = format!("{ns}:block:sealed");
+        let item = format!("{ns}:item:{name}");
+        let mut block: Value =
+            serde_json::from_str(files[format!("data/blocks/{name}.json")].as_str().unwrap())
+                .unwrap();
+        block["id"] = json!(source);
+        files["data/blocks/plain.json"] = json!(block.to_string());
+        block["id"] = json!(finished);
+        files["data/blocks/sealed.json"] = json!(block.to_string());
+        let path = "data/workshop.json";
+        let mut book: Value = serde_json::from_str(files[path].as_str().unwrap()).unwrap();
+        let mut open = |target: &str| {
+            book["gathering"]["reactions"] = json!([{"block":source,"waxed":target,"wax":item}]);
+            selection["packages"][0]["files"][path] = json!(book.to_string());
+            Play::open(42, false, &selection.to_string())
+        };
+        assert!(open("craftverse:block:stone").is_none());
+        assert!(open(&format!("{ns}:block:missing")).is_none());
+        let mut p = open(&finished).expect(ns);
+        assert!(p.bind_world(WORLD));
+        let [x, y, z] = platform(&mut p);
+        let at = [x + 2, y - 1, z];
+        let i = p.materials.initial[source.as_str()];
+        put(&mut p, at, Some(i));
+        p.items.backpack = serde_json::from_value(json!([{"item":item,"count":1}])).unwrap();
+        p.input.advance();
+        assert_eq!(
+            p.command(
+                p.epoch(),
+                r#"{"verb":"use","slot":0,"yaw":0,"pitch":-0.68}"#
+            ),
+            "ok"
+        );
+        let q = reload(&mut p, open(&finished).unwrap());
+        assert_eq!(q.block_name(at).unwrap().as_str(), finished);
+        assert!(q.items.backpack[0].is_none());
+    }
+}

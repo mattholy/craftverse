@@ -474,7 +474,7 @@ fn a_blocked_level_reward_cannot_remove_product_or_claim_experience_twice() {
     let (mut p, at) = full_bag_at_ten_products(Play::reward_fixture());
     let inventory: Value = serde_json::from_str(&p.inventory_view()).unwrap();
     assert_eq!(inventory["experienceOnly"], false);
-    assert_eq!(inventory["growth"], 4);
+    assert_eq!(inventory["growth"], 2);
     let take = json!({"click":{"slot":["output",0],"right":true}});
     let full = panel(&mut p);
     let before = (p.items(), p.region("simulation"));

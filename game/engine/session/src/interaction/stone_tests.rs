@@ -483,6 +483,49 @@ fn addon_silk_tools_recover_stone_clay_and_surface_blocks() {
     assert_eq!(count(&q, "craftverse:item:stone"), 2);
     assert_eq!(count(&q, "craftverse:item:cobblestone"), 0);
     assert!(q.items.backpack[pick].is_none());
+    let mut enhanced = tool.clone();
+    enhanced["gathering"]["tools"][0]["fortune"] = json!(3);
+    let mut alternative = selection.clone();
+    let mut open_tool = |book: &Value| {
+        alternative["packages"][0]["files"]["data/workshop.json"] = json!(book.to_string());
+        open(&alternative)
+    };
+    assert!(open_tool(&enhanced).is_none());
+    enhanced["gathering"]["tools"][0]["silkTouch"] = json!(false);
+    let p = open_tool(&enhanced).unwrap();
+    let coal = p
+        .rules
+        .catalog
+        .item("craftverse:item:coal_ore")
+        .unwrap()
+        .places
+        .as_ref()
+        .unwrap();
+    let held =
+        serde_json::from_value(json!({"item":"bay:item:collector","durability":3,"count":1}))
+            .unwrap();
+    let ore = p.rules.catalog.harvest(coal, &held, true).unwrap();
+    assert_eq!(ore.experience, [0, 2]);
+    assert_eq!(
+        p.rules
+            .catalog
+            .harvest(coal, &held, false)
+            .unwrap()
+            .experience,
+        [0, 0]
+    );
+    let amounts: std::collections::BTreeSet<_> = (0..128)
+        .map(|x| {
+            ore.drops([x, 0, 0], || unreachable!())
+                .next()
+                .unwrap()
+                .count
+                .get()
+        })
+        .collect();
+    assert_eq!(amounts, std::collections::BTreeSet::from([1, 2, 3, 4]));
+    enhanced["gathering"]["tools"][0]["fortune"] = json!(4);
+    assert!(open_tool(&enhanced).is_none());
     // Both packs are selected, but the add-on must declare access to the other kind.
     selection["packages"][0]["manifest"] = json!(
         json!({
