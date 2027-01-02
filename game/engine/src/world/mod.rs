@@ -19,6 +19,9 @@ pub type Cell = Option<Voxel>;
 mod section;
 pub use section::SectionData;
 
+mod cover;
+pub use cover::CoverStates;
+
 mod chunk;
 pub use chunk::{Chunk, ChunkPos, Generation, PendingSave, Phase, World, WorldError};
 

@@ -109,6 +109,18 @@ describe('local base resource pack', () => {
         [pickaxe]: images[3],
       })
       expect(pack.gui.button).toBe(images[4])
+      const stateFaces = { 'craftverse:block:loam': { 'covered=true': ['soil', 'wall', 'moss'] } }
+      const states = ['false', 'true'].map((covered) => ({ properties: { covered } }))
+      put('../data/blocks/loam.json', { definition: { model: 'cube', states } })
+      put('default/sources.json', { blocks, items, gui, stateFaces })
+      const updated = previewPack(root)!
+      expect(updated.blocks).toEqual(pack.blocks)
+      expect(updated.stateFaces).toEqual([
+        {
+          state: { id: 'craftverse:block:loam', properties: { covered: 'true' } },
+          faces: [2, 0, 1].map((i) => ({ png: images[i] })),
+        },
+      ])
       const itemOverlays = { [pickaxe]: { texture: 'block/moss', tint: '#1245ee' } }
       put('default/sources.json', { blocks, items, gui, itemOverlays })
       expect(previewPack(root)!.itemOverlays[pickaxe]).toEqual({ png: images[1], tint: '#1245ee' })

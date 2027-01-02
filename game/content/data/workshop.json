@@ -6,9 +6,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:grass_block",
-        "properties": {
-          "facing": "up"
-        }
+        "properties": { "snowy": "false" }
       }
     },
     {
@@ -283,7 +281,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:mycelium",
-        "properties": {}
+        "properties": { "snowy": "false" }
       }
     },
     {
@@ -307,7 +305,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:podzol",
-        "properties": {}
+        "properties": { "snowy": "false" }
       }
     },
     {
@@ -24154,6 +24152,38 @@
         "wear": 1,
         "resetState": true,
         "clearAbove": true
+      }
+    ],
+    "coverStates": [
+      {
+        "block": "craftverse:block:grass_block",
+        "property": "snowy",
+        "covers": [
+          "craftverse:block:snow",
+          "craftverse:block:snow_block",
+          "craftverse:block:powder_snow"
+        ],
+        "color": [216, 230, 241]
+      },
+      {
+        "block": "craftverse:block:podzol",
+        "property": "snowy",
+        "covers": [
+          "craftverse:block:snow",
+          "craftverse:block:snow_block",
+          "craftverse:block:powder_snow"
+        ],
+        "color": [216, 230, 241]
+      },
+      {
+        "block": "craftverse:block:mycelium",
+        "property": "snowy",
+        "covers": [
+          "craftverse:block:snow",
+          "craftverse:block:snow_block",
+          "craftverse:block:powder_snow"
+        ],
+        "color": [216, 230, 241]
       }
     ],
     "covered": [

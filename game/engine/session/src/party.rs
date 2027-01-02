@@ -1134,7 +1134,10 @@ impl Play {
         let journal = std::mem::take(&mut self.window.journal);
         let current = Dormant {
             window: std::mem::take(&mut self.window),
-            world: std::mem::replace(&mut self.world, World::new(self.bounds)),
+            world: std::mem::replace(
+                &mut self.world,
+                World::new(self.bounds).with_cover_states(&self.materials.covers),
+            ),
             light: std::mem::take(&mut self.light),
             landscape: std::mem::take(&mut self.landscape),
             loaded: std::mem::take(&mut self.loaded),

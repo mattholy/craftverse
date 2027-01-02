@@ -466,7 +466,7 @@ impl Play {
             window: Default::default(),
             generator,
             bounds,
-            world: World::new(bounds),
+            world: World::new(bounds).with_cover_states(&materials.covers),
             loaded: Default::default(),
             dirty: Default::default(),
             materials,

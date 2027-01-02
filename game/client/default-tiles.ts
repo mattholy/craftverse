@@ -9,6 +9,7 @@ type Rect = [number, number, number, number]
 type Oriented = { side: string; top: string; front: string; litFront: string }
 type Properties = Record<string, string>
 type Sources = {
+  stateFaces?: Record<string, Record<string, [string, string, string]>>
   blocks: Record<string, null | string | string[] | Oriented | { texture: string; uv: Rect[] }>
   items: Record<string, string>
   itemOverlays?: Record<string, { texture: string; tint: string }>
@@ -43,6 +44,8 @@ function write(file: string, data: string | Buffer) {
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, data)
 }
+const stateModel = (base: string, key: string) =>
+  base + '_' + pathName(key.replaceAll('=', '_').replaceAll(',', '_'))
 const guiPath = (name: string) =>
   /^(gui|item|misc|entity)\//.test(name) ? name : 'gui/sprites/' + name
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
@@ -160,6 +163,30 @@ export function preparePack(root = resources, missingOnly = false) {
           variants: Object.fromEntries(keys.map((key) => [key, { model: ref }])),
         }))
       : []
+    const overrides = spec.stateFaces?.[id]
+    if (overrides) {
+      // Accept only the unmodified state tables from earlier generated cube models.
+      for (const keys of [
+        [''],
+        ['up', 'north', 'east', 'south', 'west', 'down'].map((v) => 'facing=' + v),
+        Object.keys(variants),
+      ]) {
+        oldVariants.push({ variants: Object.fromEntries(keys.map((key) => [key, { model: ref }])) })
+      }
+      for (const [key, faces] of Object.entries(overrides)) {
+        if (shape !== 'cube' || !Object.hasOwn(variants, key) || faces.length !== 3)
+          throw new Error('Invalid cube state: ' + id + ' ' + key)
+        const path = stateModel(base, key)
+        const textures = Object.fromEntries(
+          ['side', 'top', 'bottom'].map((face, i) => [
+            face,
+            texture('block/' + faces[i], path + '_' + face),
+          ]),
+        )
+        model('models/' + path, { parent: 'minecraft:block/cube_bottom_top', textures })
+        variants[key] = { model: 'craftverse:' + path }
+      }
+    }
     model('blockstates/' + name, { variants }, oldVariants)
     const parent = shape === 'cube' ? undefined : 'craftverse:block/' + shape
     const elements = def?.elements?.map((p: number[]) => ({ from: p.slice(0, 3), to: p.slice(3) }))
@@ -251,6 +278,8 @@ export function readPack(root = resources) {
   const model = (ref: string) => json(resolve(assets, 'models', resourcePath(ref) + '.json'))
   const png = (path: string) =>
     readFileSync(resolve(assets, 'textures', pathName(path) + '.png')).toString('base64')
+  const stateFaces: { state: { id: string; properties: Properties }; faces: { png: string }[] }[] =
+    []
   const oriented: {
     state: { id: string; properties: Properties }
     rotation: number
@@ -276,6 +305,18 @@ export function readPack(root = resources) {
               front: { png: png(resourcePath(front)) },
             })
           }
+        }
+        for (const key of Object.keys(spec.stateFaces?.[id] ?? {})) {
+          const variant = state.variants[key]
+          if (!variant) continue
+          const { side, top, bottom } = model(variant.model).textures
+          stateFaces.push({
+            state: {
+              id,
+              properties: Object.fromEntries(key.split(',').map((pair) => pair.split('='))),
+            },
+            faces: [side, top, bottom].map((ref) => ({ png: png(resourcePath(ref)) })),
+          })
         }
         const faces: string[] = t.all ? [t.all, t.all, t.all] : [t.side, t.top, t.bottom ?? t.top]
         const source = spec.blocks[id]
@@ -310,6 +351,7 @@ export function readPack(root = resources) {
   }
   return {
     blocks,
+    stateFaces,
     oriented,
     items,
     itemOverlays,
@@ -343,6 +385,16 @@ export function previewPack(root = resources) {
       const name = local(id, 'block')
       return (
         !existsSync(resolve(target, 'blockstates', name + '.json')) ||
+        Object.keys(spec.stateFaces?.[id] ?? {}).some((key) => {
+          const path = stateModel(name, key)
+          return (
+            !existsSync(resolve(target, 'models/block/' + path + '.json')) ||
+            ['side', 'top', 'bottom'].some(
+              (face) =>
+                !existsSync(resolve(target, 'textures/block/' + path + '_' + face + '.png')),
+            )
+          )
+        }) ||
         (Array.isArray(value) &&
           !existsSync(resolve(target, 'textures/block/' + name + '_top.png'))) ||
         (oriented(value) &&

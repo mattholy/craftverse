@@ -6,10 +6,20 @@
     "color": [121, 88, 65],
     "queue": "opaque",
     "collision": "full",
-    "initial": {},
+    "initial": {
+      "snowy": "false"
+    },
     "states": [
       {
-        "properties": {},
+        "properties": {
+          "snowy": "false"
+        },
+        "brightness": 0
+      },
+      {
+        "properties": {
+          "snowy": "true"
+        },
         "brightness": 0
       }
     ]

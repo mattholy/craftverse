@@ -117,3 +117,132 @@ fn covered_surfaces_are_pack_owned_and_persist_with_their_cover() {
         assert!(q.items.backpack[0].is_none());
     }
 }
+
+fn surface(p: &Play, at: Block) -> &Entry {
+    let v = p.world.get(at).unwrap().unwrap();
+    &p.materials.entries[v.id.index() as usize]
+}
+
+fn remove_cover(p: &mut Play, slot: &str) {
+    p.input.advance();
+    let event = p.request_edit(0., -0.68, false, slot).unwrap();
+    assert_eq!(p.commit_edit(&event), "ok");
+}
+
+#[test]
+fn cover_states_follow_snow_on_all_three_surfaces() {
+    let mut p = Play::new(42, true);
+    assert!(p.bind_world(WORLD));
+    let [x, y, z] = platform(&mut p);
+    let base = Block([x + 2, y - 1, z]);
+    let top = Block([x + 2, y, z]);
+    for name in ["grass_block", "podzol", "mycelium"] {
+        let id = format!("craftverse:block:{name}");
+        let bare = p.materials.initial[id.as_str()];
+        put(&mut p, base.0, Some(bare));
+        let mut state = surface(&p, base).state.clone();
+        assert_eq!(state.properties["snowy"], "false");
+        state.properties.insert("snowy".into(), "true".into());
+        let rows: Vec<TileBinding> = serde_json::from_value(json!([id, {"state":state}])).unwrap();
+        let (_, faces) = p.bind_tile_models(&rows).unwrap();
+        assert_eq!(faces[2], [3, 3, 4, 5, 3, 3]);
+        for item in ["craftverse:item:snow", "craftverse:item:snow_block"] {
+            let rev = p.world.revision(base.into()).unwrap();
+            place(&mut p, -0.68, item);
+            assert_eq!(p.world.revision(base.into()), Some(rev + 1));
+            assert_eq!(surface(&p, base).state, state);
+            assert_eq!(surface(&p, base).tile, 2);
+            assert_ne!(surface(&p, base).rgb, p.materials.entries[bare].rgb);
+            remove_cover(&mut p, "");
+            assert!(p.world.get(top).unwrap().is_none());
+            assert_eq!(surface(&p, base).tile, 1);
+            assert_eq!(surface(&p, base).state.properties["snowy"], "false");
+        }
+        let powder = p.materials.initial["craftverse:block:powder_snow"];
+        put(&mut p, top.0, Some(powder));
+        assert_eq!(surface(&p, base).state, state);
+        let stone = p.materials.initial["craftverse:block:stone"];
+        put(&mut p, top.0, Some(stone));
+        assert_eq!(surface(&p, base).state.properties["snowy"], "false");
+        put(&mut p, top.0, None);
+    }
+    // The covering cell can be in another section and arrive before its support.
+    let y = (y.div_euclid(SIDE) + 1) * SIDE;
+    let base = Block([x, y - 1, z]);
+    let top = Block([x, y, z]);
+    let snow = p.materials.initial["craftverse:block:snow_block"];
+    let soil = p.materials.initial["craftverse:block:podzol"];
+    put(&mut p, top.0, Some(snow));
+    put(&mut p, base.0, Some(soil));
+    assert_eq!(surface(&p, base).state.properties["snowy"], "true");
+    // Simulate an initial terrain/edited column with a stale cached appearance.
+    let bare = p.voxel(soil);
+    p.window
+        .journal
+        .get_mut(&base.into())
+        .unwrap()
+        .insert(base, Some(bare));
+    let mut q = reload(&mut p, Play::new(42, true));
+    assert_eq!(surface(&q, base).state.properties["snowy"], "true");
+    let commit = q.world.edit([(top, None), (base, Some(bare))]).unwrap();
+    assert_eq!(commit.changes.len(), 2);
+    assert_eq!(surface(&q, base).state.properties["snowy"], "false");
+}
+
+#[test]
+fn cover_states_work_in_addons_and_standalone_packs() {
+    for (ns, name) in [("bay", "brick"), ("shoal", "salt_brick")] {
+        let mut selection = brick_pack(ns == "bay", "cube", &[json!({})]);
+        let files = &mut selection["packages"][0]["files"];
+        let block = format!("{ns}:block:soil");
+        let cover = format!("{ns}:block:{name}");
+        files["data/blocks/soil.json"] = json!(
+            json!({
+                "id":block,"name":"Soil","definition":{
+                    "model":"cube","collision":"full","queue":"opaque","color":[100,70,55],
+                    "initial":{"frosted":"false"},
+                    "states":[{"properties":{"frosted":"false"},"brightness":0},
+                              {"properties":{"frosted":"true"},"brightness":0}]
+                }
+            })
+            .to_string()
+        );
+        let path = "data/workshop.json";
+        let mut book: Value = serde_json::from_str(files[path].as_str().unwrap()).unwrap();
+        let rule =
+            json!({"block":block,"property":"frosted","covers":[cover],"color":[204,209,212]});
+        let mut open = |rules: Value| {
+            book["gathering"]["coverStates"] = rules;
+            selection["packages"][0]["files"][path] = json!(book.to_string());
+            Play::open(42, false, &selection.to_string())
+        };
+        assert!(open(json!([rule, rule])).is_none());
+        for (key, value) in [
+            ("property", json!("other")),
+            ("covers", json!([])),
+            ("covers", json!([cover, cover])),
+            ("covers", json!([format!("{ns}:block:missing")])),
+            ("block", json!("craftverse:block:podzol")),
+        ] {
+            let mut invalid = rule.clone();
+            invalid[key] = value;
+            assert!(open(json!([invalid])).is_none());
+        }
+        let mut p = open(json!([rule])).unwrap();
+        assert!(p.bind_world(WORLD));
+        let [x, y, z] = platform(&mut p);
+        let at = Block([x + 2, y - 1, z]);
+        let soil = p.materials.initial[block.as_str()];
+        put(&mut p, at.0, Some(soil));
+        p.items.backpack =
+            serde_json::from_value(json!([{"item":format!("{ns}:item:{name}"),"count":1}]))
+                .unwrap();
+        place(&mut p, -0.68, "0");
+        assert_eq!(surface(&p, at).state.properties["frosted"], "true");
+        let mut q = reload(&mut p, open(json!([rule])).unwrap());
+        assert_eq!(surface(&q, at).state.properties["frosted"], "true");
+        assert!(q.bind_world(WORLD));
+        remove_cover(&mut q, "0");
+        assert_eq!(surface(&q, at).state.properties["frosted"], "false");
+    }
+}

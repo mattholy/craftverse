@@ -7,42 +7,18 @@
     "queue": "opaque",
     "collision": "full",
     "initial": {
-      "facing": "up"
+      "snowy": "false"
     },
     "states": [
       {
         "properties": {
-          "facing": "up"
+          "snowy": "false"
         },
         "brightness": 0
       },
       {
         "properties": {
-          "facing": "north"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "east"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "south"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "west"
-        },
-        "brightness": 0
-      },
-      {
-        "properties": {
-          "facing": "down"
+          "snowy": "true"
         },
         "brightness": 0
       }

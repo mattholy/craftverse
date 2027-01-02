@@ -83,6 +83,12 @@ impl SectionData {
             .then_some(opaque)
     }
 
+    pub(super) fn contains_any(&self, ids: &std::collections::BTreeSet<super::RuntimeId>) -> bool {
+        self.palette
+            .iter()
+            .any(|(cell, count)| *count > 0 && cell.is_some_and(|v| ids.contains(&v.id)))
+    }
+
     pub fn occupied(&self) -> usize {
         self.occupied
     }

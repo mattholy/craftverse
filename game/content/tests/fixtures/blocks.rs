@@ -79,7 +79,7 @@ pub fn replay(output: &mut String) {
             checked += 1;
         }
     }
-    assert_eq!(checked, 4337);
+    assert_eq!(checked, 4335);
     assert_eq!(palette.id("coast:block:absent"), Some(remap[0]));
     assert!(
         palette

@@ -50,6 +50,7 @@ impl Play {
 #[serde(untagged, deny_unknown_fields)]
 pub enum TileBinding {
     Block(String),
+    Exact { state: StateRef },
     Oriented { state: StateRef, rotation: u16 },
 }
 
@@ -82,6 +83,12 @@ impl Play {
             let faces = match row {
                 TileBinding::Block(id) => {
                     blocks.insert(id.as_str(), tile);
+                    [0, 0, 1, 2, 0, 0]
+                }
+                TileBinding::Exact { state } => {
+                    if states.insert(state, tile).is_some() {
+                        return None;
+                    }
                     [0, 0, 1, 2, 0, 0]
                 }
                 TileBinding::Oriented { state, rotation } => {
@@ -175,6 +182,7 @@ impl Play {
     }
 }
 pub(super) struct Materials {
+    pub covers: craftverse_engine::world::CoverStates,
     pub entries: Vec<Entry>,
     pub build: Vec<(StableId, usize)>,
     pub initial: BTreeMap<StableId, usize>,
@@ -276,6 +284,20 @@ impl Materials {
                 geometry,
                 rgb: u32::from_be_bytes([0, r, g, b]),
             });
+        }
+        let mut covers = craftverse_engine::world::CoverStates::default();
+        for (block, targets, [r, g, b]) in rules.catalog.cover_states() {
+            let bare = initial[block];
+            let active = entries
+                .iter()
+                .position(|e| &e.state.id == block && e.voxel.id != entries[bare].voxel.id)?;
+            entries[active].rgb = u32::from_be_bytes([0, r, g, b]);
+            let ids = entries
+                .iter()
+                .filter(|e| targets.contains(&e.state.id))
+                .map(|e| e.voxel.id)
+                .collect();
+            covers.bind([entries[bare].voxel.id, entries[active].voxel.id], ids);
         }
         for e in &entries {
             if rules.fuel_station(&e.state.id).is_some() {
@@ -393,6 +415,7 @@ impl Materials {
         let layers = &game.layers;
         let liquid = *initial.get(&layers.liquid)?;
         game.validate_materials(&initial).then_some(Self {
+            covers,
             entries,
             build,
             initial,

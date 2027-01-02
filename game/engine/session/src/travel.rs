@@ -126,7 +126,7 @@ impl Play {
         let journal = std::mem::take(&mut self.window.journal);
         self.window = Default::default();
         self.window.journal = journal;
-        self.world = World::new(self.bounds);
+        self.world = World::new(self.bounds).with_cover_states(&self.materials.covers);
         self.loaded.clear();
         self.light = Default::default();
         self.landscape = Default::default();

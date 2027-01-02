@@ -15,7 +15,16 @@ pub(super) struct Gathering {
     harvest: Vec<Rule>,
     transforms: Vec<Transform>,
     covered: Vec<Covered>,
+    cover_states: Vec<CoverState>,
     exchanges: Vec<Exchange>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CoverState {
+    block: StableId,
+    property: String,
+    covers: Vec<StableId>,
+    color: [u8; 3],
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -157,6 +166,7 @@ pub(super) struct GatheringBook {
     rules: BTreeMap<StableId, Rule>,
     transforms: BTreeMap<StableId, BTreeMap<StableId, Transform>>,
     covered: BTreeMap<StableId, StableId>,
+    cover_states: BTreeMap<StableId, CoverState>,
     exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
 }
 
@@ -225,7 +235,15 @@ impl Workshop {
             .values()
             .flat_map(|rules| rules.values())
             .flat_map(|r| [&r.block, &r.result])
+            .chain(self.gather.cover_states.keys())
             .chain(self.gather.covered.iter().flat_map(|(a, b)| [a, b]))
+    }
+
+    pub fn cover_states(&self) -> impl Iterator<Item = (&StableId, &[StableId], [u8; 3])> {
+        self.gather
+            .cover_states
+            .values()
+            .map(|r| (&r.block, r.covers.as_slice(), r.color))
     }
 
     pub fn covered_result(&self, block: &StableId) -> Option<&StableId> {
@@ -323,6 +341,30 @@ impl Workshop {
             self.gather.tools.insert(t.item.clone(), t);
         }
         let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
+        for r in data.cover_states {
+            definition(pack, &r.block, "block")?;
+            let mut seen = BTreeSet::new();
+            let valid = block(&r.block).is_some_and(|b| {
+                let active = Properties::from([(r.property.clone(), "true".into())]);
+                b.model == Model::Cube
+                    && surface_height(b) == Some(16)
+                    && b.initial.len() == 1
+                    && b.initial.get(&r.property).is_some_and(|v| v == "false")
+                    && b.states().len() == 2
+                    && b.states().get(&active) == b.states().get(&b.initial)
+            });
+            require(
+                valid
+                    && !self.gather.cover_states.contains_key(&r.block)
+                    && !r.covers.is_empty()
+                    && r.covers
+                        .iter()
+                        .all(|id| visible(pack, id) && block(id).is_some() && seen.insert(id)),
+                "invalid cover state",
+                &r.block,
+            )?;
+            self.gather.cover_states.insert(r.block.clone(), r);
+        }
         for r in data.covered {
             definition(pack, &r.block, "block")?;
             definition(pack, &r.result, "block")?;

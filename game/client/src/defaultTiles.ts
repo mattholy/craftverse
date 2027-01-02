@@ -154,6 +154,7 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
   // with the underside, leaving the third image for the selected front.
   const rows = [
     ...Object.entries(pack.blocks).map(([id, faces]) => ({ id, faces })),
+    ...(pack.stateFaces ?? []).map(({ state, faces }) => ({ id: { state }, faces })),
     ...(pack.oriented ?? []).map(({ state, rotation, front }) => ({
       id: { state, rotation },
       faces: [...pack.blocks[state.id]!.slice(0, 2), front],
@@ -187,7 +188,9 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
         block.pixels[0]!.canvas,
         block.pixels[1]!.canvas,
         previews[id],
-        typeof block.id === 'string' ? undefined : block.pixels[2]!.canvas,
+        typeof block.id !== 'string' && 'rotation' in block.id
+          ? block.pixels[2]!.canvas
+          : undefined,
       )
     }
   })

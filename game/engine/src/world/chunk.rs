@@ -53,7 +53,7 @@ pub struct Chunk {
     phase: Phase,
     revision: u64,
     heights: HeightIndex,
-    sections: BTreeMap<i64, SectionData>,
+    pub(super) sections: BTreeMap<i64, SectionData>,
 }
 
 impl Chunk {
@@ -74,7 +74,7 @@ impl Chunk {
         self.sections.iter().map(|(&y, data)| (y, data))
     }
 
-    fn get(&self, block: Block) -> Cell {
+    pub(super) fn get(&self, block: Block) -> Cell {
         let (section, local) = block.split();
         self.sections.get(&section.0[1]).and_then(|s| s.get(local))
     }
@@ -94,6 +94,7 @@ impl Chunk {
 
 #[derive(Default)]
 pub struct World {
+    covers: super::CoverStates,
     terrain: Option<crate::terrain::Generator>,
     bounds: WorldBounds,
     chunks: BTreeMap<ChunkPos, Chunk>,
@@ -103,9 +104,15 @@ impl World {
     pub fn new(bounds: WorldBounds) -> Self {
         Self {
             bounds,
+            covers: Default::default(),
             terrain: None,
             chunks: BTreeMap::new(),
         }
+    }
+
+    pub fn with_cover_states(mut self, covers: &super::CoverStates) -> Self {
+        self.covers = covers.clone();
+        self
     }
 
     /// Lock the complete generator recipe at world creation or restore.
@@ -200,16 +207,15 @@ impl World {
             heights.load(section, &data, self.bounds)?;
             sections.insert(y, data);
         }
-        self.chunks.insert(
-            pos,
-            Chunk {
-                pending: None,
-                phase: Phase::Ready,
-                revision,
-                heights,
-                sections,
-            },
-        );
+        let mut chunk = Chunk {
+            pending: None,
+            phase: Phase::Ready,
+            revision,
+            heights,
+            sections,
+        };
+        self.covers.restore(pos, &mut chunk);
+        self.chunks.insert(pos, chunk);
         Ok(())
     }
 
@@ -291,6 +297,8 @@ impl World {
                 commit.changes.insert(block, Change { before, after });
             }
         }
+        self.covers
+            .update(&mut commit.changes, |at| self.get(at).ok().flatten());
         for &block in commit.changes.keys() {
             let pos = ChunkPos::from(block);
             let base = self.chunks[&pos].revision;

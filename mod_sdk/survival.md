@@ -76,6 +76,24 @@
 
 运行 `cargo test --locked -p craftverse-session --lib -- materials::cover_tests`。附加包 bay 和独立根包 shoal 分别用自己的砖覆盖低矮地表，重开后核对两格及背包。重复规则及跨包改写会被拒绝。官方包用例验证铲土、被角色挡住的放置、台阶拼合和落沙覆盖。
 
+## 随上方覆盖物切换状态
+
+受信包可在 `gathering.coverStates` 里让本包的完整地表根据正上方一格切换外观。例如下面的地表需要预先定义 `frosted=false` 和 `frosted=true` 两种状态。
+
+```json
+{
+  "block": "shore:block:soil",
+  "property": "frosted",
+  "covers": ["shore:block:frost", "shore:block:ice"],
+  "color": [218, 230, 246]
+}
+```
+
+- 同一地表只能声明一次。它须为无下落行为的实心立方体，只有该属性的两个字符串值，初态为 `"false"`，两态亮度相同。设备、作物、液体及电路等受保护方块不可作为地表。`color` 是覆盖态的无贴图 RGB 颜色。
+- `covers` 列出本包或已声明依赖的方块 ID，不能为空或重复。任一状态均匹配。未注册的覆盖物、跨包改写或不满足上述条件时整包拒绝加载。
+- 放置地表或增删覆盖物时，宿主依同一事务的最终布局决定状态。加载区块时根据实际覆盖重新计算。遮住后为 `"true"`，移走后恢复 `"false"`。转换不消耗地表物品，也不额外结算采收。多层积雪、融化和扩散需另行声明玩法。
+- 用 `cargo test --locked -p craftverse-session --lib -- materials::cover_tests::cover_states` 复验附加包与独立根包的放置、挖除、重开及无效规则。
+
 ## 手持物品与方块交换
 
 在受信包的 `gathering.exchanges` 中为一件手持物品和一个目标方块声明一条生存模式规则。以下两条示例假定物品和方块已注册。

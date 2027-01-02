@@ -1,4 +1,9 @@
 {
+  "stateFaces": {
+    "craftverse:block:grass_block": { "snowy=true": ["grass_block_snow", "snow", "dirt"] },
+    "craftverse:block:podzol": { "snowy=true": ["grass_block_snow", "snow", "dirt"] },
+    "craftverse:block:mycelium": { "snowy=true": ["grass_block_snow", "snow", "dirt"] }
+  },
   "blocks": {
     "craftverse:block:water": "water_still",
     "craftverse:block:sand": "sand",
