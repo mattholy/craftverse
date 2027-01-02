@@ -229,10 +229,11 @@ impl Play {
         }
         self.sim.cycles.get_mut(&self.instance).unwrap().water = cells;
         // Process only newly arrived cells after restoring the complete volume ledger.
-        if self.rules.catalog.has_absorbents() {
-            for at in arrivals {
+        for at in arrivals {
+            if self.rules.catalog.has_absorbents() {
                 self.absorb_near(at);
             }
+            self.fluid_contact(at);
         }
     }
 }

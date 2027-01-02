@@ -30,6 +30,8 @@ pub(super) struct Cycle {
     pub burning: Vec<[i64; 3]>,
     pub water: Vec<([i64; 3], u8)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pressure: Vec<([i64; 3], u16)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub secondary: Vec<([i64; 3], u8)>,
     pub tick: u64,
     dawn: u64,
@@ -67,6 +69,7 @@ impl Play {
                     && t.mobs.is_empty()
                     && t.plots.is_empty()
                     && t.burning.is_empty()
+                    && t.pressure.is_empty()
                     && t.water.is_empty()
                     && t.secondary.is_empty()
                     && t.tick == 0
@@ -83,6 +86,7 @@ impl Play {
                     || (time.burning.len() > 128
                         || (!time.burning.is_empty() && self.game.fire.is_none())
                         || time.burning.iter().any(|a| !self.valid_at(id, *a)))
+                    || !self.valid_pressure(id, time)
                     || (!self.valid_water(id, time))
                     || time.dawn < time.tick
                     || time.dawn > u64::MAX - c.day
@@ -102,6 +106,12 @@ impl Play {
         time.tick = time.tick.saturating_add(1);
         time.dawn = time.dawn.saturating_add(1);
         self.sim.dirty = true;
+        time.pressure.retain_mut(|(at, remaining)| {
+            if self.loaded.contains(&Block(*at).into()) {
+                *remaining -= 1;
+            }
+            *remaining > 0
+        });
         self.propagate();
         self.transport();
         self.move_mobs();

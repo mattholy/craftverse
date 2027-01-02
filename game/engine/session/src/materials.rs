@@ -268,7 +268,16 @@ impl Materials {
                 opaque: def.queue == MaterialQueue::Opaque && geometry == Shape::Full,
                 state: Some(BlockState { facing, brightness }),
             };
-            let [r, g, b] = def.color;
+            let [r, g, b] = rules
+                .catalog
+                .reaction(&key.id)
+                .and_then(|r| r.cracking.as_ref())
+                .and_then(|c| {
+                    c.colors
+                        .get(props.get("age")?.parse::<usize>().ok()?.checked_sub(1)?)
+                })
+                .copied()
+                .unwrap_or(def.color);
             let [r, g, b] = game
                 .crop
                 .as_ref()

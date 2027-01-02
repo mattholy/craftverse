@@ -31,7 +31,17 @@ pub struct Freezing {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Cracking {
+    pub interval: u16,
+    pub colors: [[u8; 3]; 3],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Reaction {
+    pub cracking: Option<Cracking>,
+    #[serde(rename = "sideFreeze")]
+    pub side_freeze: Option<StableId>,
     pub freeze: Option<Freezing>,
     pub block: StableId,
     pub next: Option<StableId>,
@@ -65,6 +75,7 @@ pub struct Reaction {
 impl Reaction {
     pub fn blocks(&self) -> impl Iterator<Item = &StableId> {
         std::iter::once(&self.block)
+            .chain(self.side_freeze.iter())
             .chain(self.next.iter())
             .chain(self.waxed.iter())
             .chain(self.scraped.iter())
@@ -494,7 +505,11 @@ impl Workshop {
             self.gather.tools.insert(t.item.clone(), t);
         }
         let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
+        let mut side_targets = Vec::new();
         for r in data.reactions {
+            if let Some(target) = &r.side_freeze {
+                side_targets.push(target.clone());
+            }
             for id in r.blocks() {
                 definition(pack, id, "block")?;
             }
@@ -516,6 +531,30 @@ impl Workshop {
                     && r.blocks().all(|id| {
                         block(id)
                             .is_some_and(|b| b.fall_delay.is_none() && b.wall_variant.is_none())
+                    })
+                    && r.side_freeze.as_ref().is_none_or(|id| {
+                        id != &r.block
+                            && a.model == Model::Cube
+                            && surface_height(a) == Some(16)
+                            && a.states().len() == 1
+                    })
+                    && r.cracking.as_ref().is_none_or(|c| {
+                        (1..=600).contains(&c.interval)
+                            && a.model == Model::Cube
+                            && surface_height(a) == Some(16)
+                            && a.initial.get("age").is_some_and(|v| v == "0")
+                            && a.states().len() == 4
+                            && (0..4).all(|age| {
+                                a.states().contains_key(&Properties::from([(
+                                    "age".into(),
+                                    age.to_string(),
+                                )]))
+                            })
+                            && r.next.is_none()
+                            && r.spread.is_none()
+                            && r.fade.is_none()
+                            && r.dry.is_none()
+                            && r.buds.is_empty()
                     })
                     && r.freeze.is_none_or(|cold| {
                         a.model == Model::Cube
@@ -599,6 +638,14 @@ impl Workshop {
             });
             require(valid, "invalid material reaction", &r.block)?;
             self.gather.reactions.insert(r.block.clone(), r);
+        }
+        for target in side_targets {
+            require(
+                self.reaction(&target)
+                    .is_some_and(|r| r.cracking.is_some() && !r.thaw),
+                "invalid side freeze target",
+                &target,
+            )?;
         }
         for r in data.cover_states {
             definition(pack, &r.block, "block")?;

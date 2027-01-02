@@ -1,5 +1,10 @@
 {
   "stateFaces": {
+    "craftverse:block:brittle_ice": {
+      "age=1": ["brittle_ice_1", "brittle_ice_1", "brittle_ice_1"],
+      "age=2": ["brittle_ice_2", "brittle_ice_2", "brittle_ice_2"],
+      "age=3": ["brittle_ice_3", "brittle_ice_3", "brittle_ice_3"]
+    },
     "craftverse:block:grass_block": { "snowy=true": ["grass_block_snow", "snow", "dirt"] },
     "craftverse:block:podzol": { "snowy=true": ["grass_block_snow", "snow", "dirt"] },
     "craftverse:block:mycelium": { "snowy=true": ["grass_block_snow", "snow", "dirt"] }

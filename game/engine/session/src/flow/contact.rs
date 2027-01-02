@@ -49,7 +49,7 @@ impl Play {
     }
 
     // A solidification never displaces a player, guest or mob.
-    fn solidify(&mut self, at: Block, index: usize) {
+    pub(crate) fn solidify(&mut self, at: Block, index: usize) {
         let Ok(area) = Aabb::new(at, [0; 3], [UNIT; 3]) else {
             return;
         };
@@ -84,6 +84,7 @@ impl Play {
     }
 
     pub(crate) fn fluid_contact(&mut self, at: Block) {
+        self.freeze_sides(at);
         let Some(c) = self.contact() else { return };
         let id = self.block_name(at.0);
         if id == Some(&c.other) {

@@ -435,6 +435,26 @@ fn addon_silk_tools_recover_stone_clay_and_surface_blocks() {
         dig(&mut ice, 0., 0, name, steps);
         collect(&mut ice, name);
     }
+    let mut brittle = enter_shaft(
+        open(&selection).unwrap(),
+        json!([
+            {"item":"bay:item:collector","count":1,"durability":1},
+            {"item":"craftverse:item:brittle_ice","count":1}
+        ]),
+    );
+    place(&mut brittle, "brittle_ice");
+    let Block([x, y, z]) = brittle.pick(0., 0.).unwrap().block;
+    brittle.press_surface([x, y + 1, z], 0);
+    dig(&mut brittle, 0., 0, "brittle_ice", 15);
+    collect(&mut brittle, "brittle_ice");
+    place(&mut brittle, "brittle_ice");
+    let cell = brittle.world.get(Block([x, y, z])).unwrap().unwrap();
+    assert_eq!(
+        brittle.materials.entries[cell.id.index() as usize]
+            .state
+            .properties["age"],
+        "0"
+    );
     for name in ["grass_block", "mycelium", "podzol"] {
         let mut p = enter_shaft(
             open(&selection).unwrap(),

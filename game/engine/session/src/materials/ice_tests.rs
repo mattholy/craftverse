@@ -195,3 +195,149 @@ fn powder_snow_rules_work_with_pack_owned_boots_and_survive_reopening() {
         assert!(health(&q) < before);
     }
 }
+
+fn age(p: &Play, pos: [i64; 3]) -> u8 {
+    let cell = p.world.get(Block(pos)).unwrap().unwrap();
+    p.materials.entries[cell.id.index() as usize]
+        .state
+        .properties["age"]
+        .parse()
+        .unwrap()
+}
+
+#[test]
+fn brittle_ice_tracks_contact_and_keeps_its_cooldown_on_reload() {
+    let mut p = Play::new(42, false);
+    let world = "local:save:brittle";
+    assert!(p.bind_world(world));
+    let [x, y, z] = platform(&mut p);
+    let at = [x + 2, y, z];
+    let side = [x + 2, y, z + 1];
+    let blue = p.materials.initial["craftverse:block:blue_ice"];
+    put(&mut p, side, Some(blue));
+    p.items.backpack =
+        serde_json::from_value(json!([{"item":"craftverse:item:water_bucket","count":1}])).unwrap();
+    let event = p.request_edit(0., -0.68, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&event), "ok");
+    assert_eq!(p.items.backpack[0].as_ref().unwrap().item.name(), "bucket");
+    assert_eq!(p.block_name(at).unwrap().name(), "brittle_ice");
+    assert_eq!(p.block_name(side).unwrap().name(), "blue_ice");
+    assert!(p.sim.cycles[&p.instance].water.is_empty());
+    assert_eq!(age(&p, at), 0);
+    let neighbour = [x + 3, y, z];
+    let ice = p.materials.initial["craftverse:block:brittle_ice"];
+    put(&mut p, neighbour, Some(ice));
+    p.actor.body = p.game.actor.body(Block([x + 2, y + 1, z])).unwrap();
+    let walk = |p: &mut Play, n| {
+        for _ in 0..n {
+            p.step(0., 0., 0., false, false, false);
+        }
+    };
+    walk(&mut p, 1);
+    assert_eq!(age(&p, at), 1);
+    p.press_surface([x + 2, y + 1, z], 0);
+    assert_eq!(age(&p, at), 1);
+    walk(&mut p, 36);
+    let mut q = reload(&mut p, Play::new(42, false));
+    assert!(q.bind_world(world));
+    walk(&mut q, 35);
+    assert_eq!(age(&q, at), 1);
+    walk(&mut q, 1);
+    assert_eq!(age(&q, at), 2);
+    let body = q.actor.body;
+    q.actor.body = q.game.actor.body(Block([x + 2, y + 1, z + 1])).unwrap();
+    walk(&mut q, 90);
+    assert_eq!(age(&q, at), 2);
+    q.actor.body = body;
+    walk(&mut q, 1);
+    assert_eq!(age(&q, at), 3);
+    walk(&mut q, 72);
+    assert!(q.block_name(at).is_none());
+    assert!(q.sim.cycles[&q.instance].pressure.is_empty());
+    assert_eq!(age(&q, neighbour), 1);
+}
+
+#[test]
+fn brittle_ice_horizontal_only_flow_can_freeze_across_chunk_edges() {
+    let mut p = Play::new(42, false);
+    assert!(p.bind_world("local:save:edge"));
+    let [x, y, z] = platform(&mut p);
+    let edge = x.div_euclid(16) * 16 + 15;
+    p.actor.body = p.game.actor.body(Block([edge - 2, y, z])).unwrap();
+    let rock = p.materials.initial[&p.game.layers.base];
+    let water = p.materials.liquid;
+    put(&mut p, [edge, y - 1, z], Some(rock));
+    put(&mut p, [edge + 1, y, z], Some(water));
+    put(&mut p, [edge, y + 1, z], Some(water));
+    p.items.backpack =
+        serde_json::from_value(json!([{"item":"craftverse:item:blue_ice","count":1}])).unwrap();
+    let event = p.request_edit(0., -0.68, true, "0").unwrap();
+    assert_eq!(p.commit_edit(&event), "ok");
+    assert_eq!(
+        p.block_name([edge + 1, y, z]).unwrap().name(),
+        "brittle_ice"
+    );
+    assert_eq!(p.block_name([edge, y + 1, z]).unwrap().name(), "water");
+    put(&mut p, [edge + 1, y, z], None);
+    put(&mut p, [edge, y + 1, z], None);
+    put(&mut p, [edge + 2, y - 1, z], Some(rock));
+    put(&mut p, [edge + 2, y, z], Some(water));
+    tick(&mut p, 12);
+    assert_eq!(
+        p.block_name([edge + 1, y, z]).unwrap().name(),
+        "brittle_ice"
+    );
+    assert!(
+        !p.sim.cycles[&p.instance]
+            .water
+            .iter()
+            .any(|v| v.0 == [edge + 1, y, z])
+    );
+}
+
+#[test]
+fn brittle_ice_packs_validate_ages_and_use_their_own_contact_results() {
+    for (addon, ns, name) in [(true, "bay", "brick"), (false, "shoal", "crust")] {
+        let mut s = brick_pack(addon, "cube", &[json!({})]);
+        let files = &mut s["packages"][0]["files"];
+        let target = format!("{ns}:block:shell");
+        let base = format!("{ns}:block:{name}");
+        let mut shell: Value =
+            serde_json::from_str(files[format!("data/blocks/{name}.json")].as_str().unwrap())
+                .unwrap();
+        shell["id"] = json!(target);
+        shell["definition"]["initial"] = json!({"age":"0"});
+        let path = "data/workshop.json";
+        let mut book: Value = serde_json::from_str(files[path].as_str().unwrap()).unwrap();
+        let mut open = |n, delay, result: &str| {
+            shell["definition"]["states"] = json!(
+                (0..n)
+                    .map(|i: i32| json!({"properties":{"age":i.to_string()},"brightness":0}))
+                    .collect::<Vec<_>>()
+            );
+            book["gathering"]["reactions"] = json!([{"block":base,"sideFreeze":result},{"block":target,"cracking":{"interval":delay,"colors":[[1,2,3],[4,5,6],[7,8,9]]}}]);
+            let files = &mut s["packages"][0]["files"];
+            files[path] = json!(book.to_string());
+            files["data/blocks/shell.json"] = json!(shell.to_string());
+            Play::open(42, false, &s.to_string())
+        };
+        assert!(open(3, 5, &target).is_none());
+        assert!(open(4, 0, &target).is_none());
+        assert!(open(4, 5, "craftverse:block:brittle_ice").is_none());
+        let mut p = open(4, 5, &target).unwrap();
+        assert!(p.bind_world("local:save:shell"));
+        let [x, y, z] = platform(&mut p);
+        let water = p.materials.liquid;
+        let base = p.materials.initial[&*base];
+        let at = [x + 2, y, z];
+        put(&mut p, [x + 3, y, z], Some(base));
+        put(&mut p, [x + 2, y + 1, z], Some(water));
+        tick(&mut p, 12);
+        assert_eq!(p.block_name(at).unwrap().as_str(), target);
+        p.actor.body = p.game.actor.body(Block([x + 2, y + 1, z])).unwrap();
+        p.step(0., 0., 0., false, false, false);
+        assert_eq!(age(&p, at), 1);
+        let q = reload(&mut p, open(4, 5, &target).unwrap());
+        assert_eq!(age(&q, at), 1);
+    }
+}

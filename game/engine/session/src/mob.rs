@@ -80,7 +80,7 @@ impl Mob {
         space: &Space<'_>,
         physics: &dynamics::Physics,
         medium: dynamics::Environment,
-    ) {
+    ) -> bool {
         let [x, _, z] = self.at;
         let [dx, _, dz] = self.motion.offset;
         let mut v = [0., self.motion.velocity.speed()[1], 0.];
@@ -100,7 +100,7 @@ impl Mob {
             .advance(medium.forces(physics, true), [0.; 3]);
         let delta = velocity.delta();
         let Ok(next) = space.move_body(self.body(), delta, UNIT) else {
-            return;
+            return false;
         };
         let (cell, off) = next.body.origin();
         self.at = cell.0;
@@ -120,6 +120,7 @@ impl Mob {
         {
             self.motion.target = None;
         }
+        next.grounded
     }
 }
 
@@ -224,6 +225,7 @@ impl Play {
             shapes: &self.shapes,
         };
         let mut damage = Vec::new();
+        let mut contacts = Vec::new();
         for (index, m) in self
             .sim
             .cycles
@@ -240,7 +242,9 @@ impl Play {
                     Block(m.at),
                     &self.game.physics,
                 );
-                m.advance(&space, &self.game.physics, medium);
+                if m.advance(&space, &self.game.physics, medium) {
+                    contacts.push((m.at, m.motion.offset[1]));
+                }
                 let cold = self
                     .materials
                     .environment(&self.world, terrain, Block(m.at), &self.game.physics)
@@ -250,6 +254,9 @@ impl Play {
                     damage.push((index, amount));
                 }
             }
+        }
+        for (feet, offset) in contacts {
+            self.press_surface(feet, offset);
         }
         // Retiring an entity must not shift another pending damage target.
         for (index, amount) in damage.into_iter().rev() {
@@ -1139,4 +1146,22 @@ fn powder_snow_chills_living_mobs_and_grazers_drop_leather_with_their_regular_lo
         drops["ground"][1]["stack"]["item"],
         "craftverse:item:leather"
     );
+}
+
+#[test]
+fn brittle_ice_also_cracks_under_grounded_mobs() {
+    let mut p = Play::new(42, false);
+    care_tests::arrange(&mut p);
+    let [x, y, z] = p.sim.cycles[&p.instance].mobs[0].at;
+    let at = [x, y - 1, z];
+    let ice = p.materials.initial["craftverse:block:brittle_ice"];
+    flow::tests::put(&mut p, at, Some(ice));
+    p.move_mobs();
+    p.move_mobs();
+    let v = p.world.get(Block(at)).unwrap().unwrap();
+    assert_eq!(
+        p.materials.entries[v.id.index() as usize].state.properties["age"],
+        "1"
+    );
+    assert_eq!(p.sim.cycles[&p.instance].pressure, [(at, 72)]);
 }

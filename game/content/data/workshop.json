@@ -3073,7 +3073,7 @@
       "limit": 64,
       "places": {
         "id": "craftverse:block:brittle_ice",
-        "properties": {}
+        "properties": { "age": "0" }
       }
     },
     {
@@ -18548,6 +18548,10 @@
         "drops": [{ "stack": { "item": "craftverse:item:packed_ice", "count": 1 } }]
       },
       {
+        "id": "craftverse:loot_table:brittle_ice",
+        "drops": [{ "stack": { "item": "craftverse:item:brittle_ice", "count": 1 } }]
+      },
+      {
         "id": "craftverse:loot_table:blue_ice",
         "drops": [{ "stack": { "item": "craftverse:item:blue_ice", "count": 1 } }]
       },
@@ -22028,6 +22032,16 @@
         "table": "craftverse:loot_table:packed_ice",
         "silkOnly": true,
         "silkTable": "craftverse:loot_table:packed_ice"
+      },
+      {
+        "block": "craftverse:block:brittle_ice",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:brittle_ice",
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:brittle_ice"
       },
       {
         "block": "craftverse:block:blue_ice",
@@ -27415,7 +27429,23 @@
         "evaporates": ["craftverse:world:nether"]
       },
       { "block": "craftverse:block:packed_ice", "traction": 80 },
-      { "block": "craftverse:block:blue_ice", "traction": 40 },
+      {
+        "block": "craftverse:block:blue_ice",
+        "traction": 40,
+        "sideFreeze": "craftverse:block:brittle_ice"
+      },
+      {
+        "block": "craftverse:block:brittle_ice",
+        "traction": 80,
+        "cracking": {
+          "interval": 72,
+          "colors": [
+            [157, 199, 222],
+            [127, 169, 207],
+            [86, 117, 163]
+          ]
+        }
+      },
       {
         "block": "craftverse:block:snow",
         "melt": 12

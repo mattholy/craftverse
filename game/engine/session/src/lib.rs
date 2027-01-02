@@ -19,6 +19,7 @@ mod atlas;
 mod checkpoint;
 mod climate;
 mod config;
+mod cracking;
 mod crop;
 mod door;
 mod drops;
@@ -367,6 +368,9 @@ impl Play {
         let protected = |id: &StableId| {
             reserved(id) || rules.world_device(id) || game.gate.as_ref() == Some(id)
         };
+        if game.climate.is_none() && rules.catalog.reactions().any(|r| r.cracking.is_some()) {
+            return None;
+        }
         let liquid = &game.layers.liquid;
         let renewable = game.fluid.as_ref().is_some_and(|f| f.renewable);
         if rules.catalog.has_absorbents() || renewable || rules.catalog.reactions().any(|r| r.thaw)
@@ -706,6 +710,11 @@ impl Play {
 }
 impl Play {
     fn record_commit(&mut self, commit: craftverse_engine::world::Commit) {
+        if let Some(cycle) = self.sim.cycles.get_mut(&self.instance) {
+            cycle
+                .pressure
+                .retain(|(pos, _)| !commit.changes.contains_key(&Block(*pos)));
+        }
         self.schedule_falls(&commit);
         self.targets.changed(&self.instance, &commit);
         self.record_state_update(commit);
@@ -833,6 +842,9 @@ impl Play {
         }
         if self.actor.body.origin().0 != previous.0.origin().0 {
             self.explore();
+        }
+        if self.grounded && !self.flying {
+            self.press_surface(self.body_center_at(0).0, self.actor.body.origin().1[1]);
         }
         let changed = self.metabolism(actual);
         let settled = self.maintain_table();
