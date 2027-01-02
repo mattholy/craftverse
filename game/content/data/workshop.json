@@ -16458,6 +16458,107 @@
         ]
       },
       "output": { "item": "craftverse:item:dripstone_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_cinnabar",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cinnabar_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:cinnabar_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_cinnabar", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_sulfur",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sulfur_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:sulfur_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_sulfur", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:cinnabar_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 },
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 },
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 },
+          { "item": "craftverse:item:polished_cinnabar", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:cinnabar_bricks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:polished_cinnabar",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cinnabar", "count": 1 },
+          { "item": "craftverse:item:cinnabar", "count": 1 },
+          { "item": "craftverse:item:cinnabar", "count": 1 },
+          { "item": "craftverse:item:cinnabar", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_cinnabar", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:polished_sulfur",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_sulfur", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:potent_sulfur",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 },
+          { "item": "craftverse:item:sulfur", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:potent_sulfur", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:sulfur_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_sulfur", "count": 1 },
+          { "item": "craftverse:item:polished_sulfur", "count": 1 },
+          { "item": "craftverse:item:polished_sulfur", "count": 1 },
+          { "item": "craftverse:item:polished_sulfur", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:sulfur_bricks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:sulfur_from_sulfur_spikes",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sulfur_spike", "count": 1 },
+          { "item": "craftverse:item:sulfur_spike", "count": 1 },
+          { "item": "craftverse:item:sulfur_spike", "count": 1 },
+          { "item": "craftverse:item:sulfur_spike", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:sulfur", "count": 1 }
     }
   ],
   "stations": [
@@ -19784,6 +19885,22 @@
       {
         "id": "craftverse:loot_table:pointed_dripstone",
         "drops": [{ "stack": { "item": "craftverse:item:pointed_dripstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sulfur",
+        "drops": [{ "stack": { "item": "craftverse:item:sulfur", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sulfur_spike",
+        "drops": [{ "stack": { "item": "craftverse:item:sulfur_spike", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:potent_sulfur",
+        "drops": [{ "stack": { "item": "craftverse:item:potent_sulfur", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cinnabar",
+        "drops": [{ "stack": { "item": "craftverse:item:cinnabar", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -24442,6 +24559,46 @@
         "worldDrop": true,
         "table": "craftverse:loot_table:pointed_dripstone",
         "kind": "craftverse:tool_kind:mining"
+      },
+      {
+        "block": "craftverse:block:sulfur",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:sulfur",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:sulfur_spike",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:sulfur_spike",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:potent_sulfur",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:potent_sulfur",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:cinnabar",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:cinnabar",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
       }
     ],
     "transforms": [
@@ -24771,6 +24928,11 @@
         "block": "craftverse:block:dripstone_block",
         "buds": ["craftverse:block:pointed_dripstone"],
         "hanging": true
+      },
+      {
+        "block": "craftverse:block:potent_sulfur",
+        "gas": "craftverse:block:water",
+        "vents": ["craftverse:block:magma_block", "craftverse:block:lava"]
       }
     ],
     "covered": [
