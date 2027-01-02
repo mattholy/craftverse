@@ -1,3 +1,4 @@
+mod streams;
 use super::*;
 use craftverse_engine::world::Cell;
 use serde::Deserialize;
@@ -6,6 +7,8 @@ use serde::Deserialize;
 pub(super) struct Fluid {
     pub(super) volume: u8,
     interval: u64,
+    #[serde(default)]
+    pub(super) renewable: bool,
 }
 impl Fluid {
     pub fn valid(&self) -> bool {
@@ -125,6 +128,10 @@ impl Play {
         if t.water.is_empty() || !t.tick.is_multiple_of(f.interval) {
             return;
         }
+        if f.renewable {
+            self.source_flow(f.volume);
+            return;
+        }
         let mut cells = std::mem::take(&mut t.water);
         let mut arrivals = Vec::new();
         let n = cells.len().min(32);
@@ -200,7 +207,12 @@ pub(super) mod tests {
     }
     #[test]
     fn two_liquids_cross_seams_without_creating_volume() {
-        for make in [other as fn() -> Play, || Play::new(42, true)] {
+        // Exercise the finite-volume contract with both material sets.
+        for make in [other as fn() -> Play, || {
+            let mut p = Play::new(42, true);
+            p.game.fluid.as_mut().unwrap().renewable = false;
+            p
+        }] {
             let mut p = make();
             while p.stream() {}
             let [x, y, z] = p.spawn_point.0;

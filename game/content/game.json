@@ -1134,7 +1134,7 @@
     }
   ],
   "climate": { "day": 36000, "cloud_y": 1976, "weather": 5400, "rain": 26 },
-  "fluid": { "volume": 8, "interval": 12 },
+  "fluid": { "volume": 8, "interval": 12, "renewable": true },
   "fire": {
     "source": "craftverse:block:lava",
     "fuel": ["craftverse:block:spruce_log", "craftverse:block:oak_leaves"],

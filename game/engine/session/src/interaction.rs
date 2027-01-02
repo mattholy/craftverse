@@ -397,10 +397,14 @@ impl Play {
             {
                 return "rejected";
             }
+            let primary = self.block_name(at.0) == Some(&self.game.layers.liquid);
             let Ok(commit) = self.world.edit([(at, None)]) else {
                 return "rejected";
             };
             self.track_water(at, None);
+            if primary {
+                self.wake_sources(at);
+            }
             self.ignite(at.0);
             self.record_commit(commit);
         } else if let Some(id) = result {

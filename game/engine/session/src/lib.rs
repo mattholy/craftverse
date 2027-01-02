@@ -368,8 +368,15 @@ impl Play {
             reserved(id) || rules.world_device(id) || game.gate.as_ref() == Some(id)
         };
         let liquid = &game.layers.liquid;
-        if rules.catalog.has_absorbents() {
+        let renewable = game.fluid.as_ref().is_some_and(|f| f.renewable);
+        if rules.catalog.has_absorbents() || renewable {
             let source = registry.block(liquid.as_str())?.definition.as_ref()?;
+            if renewable
+                && (source.model != craftverse_engine::registry::Model::Cube
+                    || source.states().len() != 1)
+            {
+                return None;
+            }
             if protected(liquid)
                 || source.collision != craftverse_engine::physics::Shape::Empty
                 || source.fall_delay.is_some()

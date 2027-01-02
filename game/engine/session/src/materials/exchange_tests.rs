@@ -322,3 +322,101 @@ fn sponge_reacts_to_flow_and_evaporates_on_nether_placement() {
     assert_eq!(p.commit_edit(&event), "ok");
     assert_eq!(p.block_name([x + 2, y, z]).unwrap().name(), "sponge");
 }
+
+#[test]
+fn renewable_sources_refill_a_bucket_gap_and_respect_support() {
+    use crate::flow::tests::tick;
+    let mut p = Play::new(42, false);
+    let world = "local:save:springs";
+    assert!(p.bind_world(world));
+    let [x, y, z] = platform(&mut p);
+    let rock = p.materials.initial[&p.game.layers.base];
+    let water = p.materials.liquid;
+    let at = [x + 2, y, z];
+    // Aim over the rim of the three-cell channel.
+    for dz in -1..=1 {
+        for dx in [1, 3] {
+            put(&mut p, [x + dx, y, z + dz], Some(rock));
+        }
+        put(&mut p, [x + 2, y - 1, z + dz], Some(rock));
+    }
+    for dz in [-2, 2] {
+        put(&mut p, [x + 2, y, z + dz], Some(rock));
+    }
+    let level = |p: &Play| {
+        p.sim.cycles[&p.instance]
+            .water
+            .iter()
+            .find(|v| v.0 == at)
+            .map(|v| v.1)
+    };
+    put(&mut p, [x + 2, y, z - 1], Some(water));
+    tick(&mut p, 36);
+    assert_eq!(level(&p), Some(7));
+    put(&mut p, [x + 2, y, z - 1], None);
+    tick(&mut p, 144);
+    assert!(p.sim.cycles[&p.instance].water.is_empty());
+    put(&mut p, [x + 2, y - 1, z], None);
+    for dz in [-1, 1] {
+        put(&mut p, [x + 2, y, z + dz], Some(water));
+    }
+    tick(&mut p, 24);
+    assert_eq!(level(&p), Some(7));
+    put(&mut p, [x + 2, y - 1, z], Some(rock));
+    tick(&mut p, 12);
+    assert_eq!(level(&p), Some(8));
+    p.items.backpack =
+        serde_json::from_value(json!([{"item":"craftverse:item:bucket","count":1}])).unwrap();
+    assert_eq!(
+        p.command(
+            p.epoch(),
+            r#"{"verb":"use","slot":0,"yaw":0,"pitch":-0.32}"#
+        ),
+        "ok"
+    );
+    assert_eq!(
+        p.items.backpack[0].as_ref().unwrap().item.name(),
+        "water_bucket"
+    );
+    assert!(p.block_name(at).is_none());
+    let mut q = reload(&mut p, Play::new(42, false));
+    assert!(q.bind_world(world));
+    tick(&mut q, 24);
+    assert_eq!(level(&q), Some(8));
+}
+
+#[test]
+fn renewable_brine_crosses_a_seam_and_preserves_thin_cells_on_reload() {
+    use crate::flow::tests::tick;
+    let mut selection = brick_pack(false, "cube", &[json!({})]);
+    let root = &mut selection["packages"][0]["game"];
+    let mut game: Value = serde_json::from_str(root.as_str().unwrap()).unwrap();
+    game["fluid"]["renewable"] = json!(true);
+    game["fluid"]["volume"] = json!(5);
+    *root = json!(game.to_string());
+    let open = || Play::open(42, false, &selection.to_string()).unwrap();
+    let mut p = open();
+    assert!(p.bind_world("local:save:brine"));
+    let [x, y, z] = platform(&mut p);
+    let edge = x.div_euclid(16) * 16 + 15;
+    let base = p.materials.initial[&p.game.layers.base];
+    let brine = p.materials.liquid;
+    for i in 0..=2 {
+        put(&mut p, [edge + i, y - 1, z], Some(base));
+    }
+    put(&mut p, [edge, y, z], Some(brine));
+    tick(&mut p, 12);
+    let mut q = reload(&mut p, open());
+    tick(&mut q, 12);
+    assert_eq!(
+        q.block_name([edge + 1, y, z]).unwrap().as_str(),
+        "shoal:block:brine"
+    );
+    for (i, n) in [(0, 5), (1, 4), (2, 3)] {
+        assert!(
+            q.sim.cycles[&q.instance]
+                .water
+                .contains(&([edge + i, y, z], n))
+        );
+    }
+}
