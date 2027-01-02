@@ -1705,6 +1705,7 @@
     "craftverse:item:oak_door": "item/oak_door",
     "craftverse:item:repeater": "item/repeater",
     "craftverse:item:hopper": "item/hopper",
+    "craftverse:item:flint": "item/flint",
     "craftverse:item:coal": "item/coal",
     "craftverse:item:charcoal": "item/charcoal",
     "craftverse:item:copper_nugget": "item/copper_nugget",

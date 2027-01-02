@@ -34,12 +34,7 @@
     {
       "id": "craftverse:item:sand",
       "limit": 64,
-      "places": {
-        "id": "craftverse:block:sand",
-        "properties": {
-          "facing": "up"
-        }
-      }
+      "places": { "id": "craftverse:block:sand", "properties": {} }
     },
     {
       "id": "craftverse:item:snow_block",
@@ -10126,7 +10121,8 @@
     { "id": "craftverse:item:copper_pickaxe", "limit": 1, "durability": 190 },
     { "id": "craftverse:item:iron_pickaxe", "limit": 1, "durability": 250 },
     { "id": "craftverse:item:golden_pickaxe", "limit": 1, "durability": 32 },
-    { "id": "craftverse:item:diamond_pickaxe", "limit": 1, "durability": 1561 }
+    { "id": "craftverse:item:diamond_pickaxe", "limit": 1, "durability": 1561 },
+    { "id": "craftverse:item:flint", "limit": 64 }
   ],
   "tags": [
     {
@@ -15913,6 +15909,90 @@
         ]
       },
       "output": { "item": "craftverse:item:quartz_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:sandstone",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sand", "count": 1 },
+          { "item": "craftverse:item:sand", "count": 1 },
+          { "item": "craftverse:item:sand", "count": 1 },
+          { "item": "craftverse:item:sand", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:sandstone", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:cut_sandstone",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sandstone", "count": 1 },
+          { "item": "craftverse:item:sandstone", "count": 1 },
+          { "item": "craftverse:item:sandstone", "count": 1 },
+          { "item": "craftverse:item:sandstone", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:cut_sandstone", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_sandstone",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:sandstone_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:sandstone_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_sandstone", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:red_sandstone",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:red_sand", "count": 1 },
+          { "item": "craftverse:item:red_sand", "count": 1 },
+          { "item": "craftverse:item:red_sand", "count": 1 },
+          { "item": "craftverse:item:red_sand", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:red_sandstone", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:cut_red_sandstone",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:red_sandstone", "count": 1 },
+          { "item": "craftverse:item:red_sandstone", "count": 1 },
+          { "item": "craftverse:item:red_sandstone", "count": 1 },
+          { "item": "craftverse:item:red_sandstone", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:cut_red_sandstone", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_red_sandstone",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:red_sandstone_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:red_sandstone_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_red_sandstone", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:coarse_dirt",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:dirt", "count": 1 },
+          { "item": "craftverse:item:gravel", "count": 1 },
+          { "item": "craftverse:item:gravel", "count": 1 },
+          { "item": "craftverse:item:dirt", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:coarse_dirt", "count": 4 }
     }
   ],
   "stations": [
@@ -18880,6 +18960,46 @@
       {
         "id": "craftverse:loot_table:quartz_block",
         "drops": [{ "stack": { "item": "craftverse:item:quartz_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:flint",
+        "drops": [{ "stack": { "item": "craftverse:item:flint", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:chiseled_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:chiseled_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:red_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:red_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:cut_red_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_red_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:chiseled_red_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:chiseled_red_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:smooth_red_sandstone",
+        "drops": [{ "stack": { "item": "craftverse:item:smooth_red_sandstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:coarse_dirt",
+        "drops": [{ "stack": { "item": "craftverse:item:coarse_dirt", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -19518,7 +19638,9 @@
         "ticks": 18,
         "tickSteps": 3,
         "worldDrop": true,
-        "table": "craftverse:loot_table:gravel"
+        "table": "craftverse:loot_table:gravel",
+        "silkTable": "craftverse:loot_table:gravel",
+        "chanceTable": { "percent": 10, "table": "craftverse:loot_table:flint" }
       },
       {
         "block": "craftverse:block:clay",
@@ -19674,10 +19796,12 @@
       {
         "block": "craftverse:block:red_sandstone",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 60,
-        "table": "craftverse:loot_table:bricks",
-        "level": 0,
-        "natural": "craftverse:loot_table:brick_wild"
+        "ticks": 24,
+        "level": 1,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:red_sandstone"
       },
       {
         "block": "craftverse:block:stone_button",
@@ -22873,6 +22997,84 @@
         "ticks": 24,
         "unqualifiedTicks": 80,
         "tickSteps": 3
+      },
+      {
+        "block": "craftverse:block:sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 24,
+        "level": 1,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:sandstone"
+      },
+      {
+        "block": "craftverse:block:cut_sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 24,
+        "level": 1,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:cut_sandstone"
+      },
+      {
+        "block": "craftverse:block:chiseled_sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 24,
+        "level": 1,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:chiseled_sandstone"
+      },
+      {
+        "block": "craftverse:block:smooth_sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 60,
+        "level": 1,
+        "unqualifiedTicks": 200,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:smooth_sandstone"
+      },
+      {
+        "block": "craftverse:block:cut_red_sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 24,
+        "level": 1,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:cut_red_sandstone"
+      },
+      {
+        "block": "craftverse:block:chiseled_red_sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 24,
+        "level": 1,
+        "unqualifiedTicks": 80,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:chiseled_red_sandstone"
+      },
+      {
+        "block": "craftverse:block:smooth_red_sandstone",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 60,
+        "level": 1,
+        "unqualifiedTicks": 200,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:smooth_red_sandstone"
+      },
+      {
+        "block": "craftverse:block:coarse_dirt",
+        "kind": "craftverse:tool_kind:shovel",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:coarse_dirt"
       }
     ],
     "transforms": [

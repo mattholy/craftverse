@@ -195,6 +195,32 @@ fn crafted_stone_pick_collects_iron_but_loses_diamonds() {
 }
 
 #[test]
+fn replacing_gravel_at_the_same_spot_can_yield_flint() {
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:gravel","count":2},
+        {"item":"craftverse:item:sand","count":4},
+        {"item":"craftverse:item:wooden_pickaxe","count":1,"durability":59}
+    ]));
+    assert!(p.inventory_action(r#"{"recipe":"craftverse:recipe:sandstone"}"#));
+    assert!(p.inventory_action(r#""craft""#));
+    place(&mut p, "sandstone");
+    dig(&mut p, 0., 2, "sandstone", 36);
+    collect(&mut p, "sandstone");
+    for _ in 0..64 {
+        place(&mut p, "gravel");
+        dig(&mut p, 0., 8, "gravel", 54);
+        tick(&mut p, 30);
+        if count(&p, "craftverse:item:flint") > 0 {
+            break;
+        }
+    }
+    let q = reopen(&mut p, Play::new(42, false));
+    for name in ["flint", "gravel", "sandstone"] {
+        assert_eq!(count(&q, &format!("craftverse:item:{name}")), 1, "{name}");
+    }
+}
+
+#[test]
 fn wrong_tools_leave_no_loot_and_a_last_use_still_mines_placed_rock() {
     let mut p = shaft(json!([
         {"item":"craftverse:item:spade","count":1,"durability":24},
@@ -305,10 +331,10 @@ fn addon_can_craft_a_silk_tool_for_the_base_packages_stone() {
             .catalog
             .harvest(slate, &p.items.backpack[pick], natural)
             .unwrap();
-        assert!(rule.drops([0, 0, 0]).map(|s| (s.item, s.count.get())).eq([(
-            "craftverse:item:deepslate".to_owned().try_into().unwrap(),
-            1
-        )]));
+        let drops: Vec<_> = rule.drops([0; 3], || unreachable!()).collect();
+        assert_eq!(drops.len(), 1);
+        assert_eq!(drops[0].item.as_str(), "craftverse:item:deepslate");
+        assert_eq!(drops[0].count.get(), 1);
     }
     dig(&mut p, DOWN, pick, "stone", 45);
     collect(&mut p, "stone");
@@ -353,7 +379,8 @@ fn standalone_tool_speed_does_not_grant_loot_or_silk_access() {
     book["gathering"]["harvest"][0] = json!({
         "block":"shoal:block:crust","kind":"shoal:tool_kind:mining","level":3,
         "ticks":7,"tickSteps":2,"unqualifiedTicks":13,
-        "table":"shoal:loot_table:crust","silkTable":"shoal:loot_table:salt_brick"
+        "table":"shoal:loot_table:crust","silkTable":"shoal:loot_table:salt_brick",
+        "chanceTable":{"percent":99,"table":"shoal:loot_table:crust"}
     });
     for (level, steps, bricks) in [(2, 8, 0), (3, 4, 1)] {
         book["gathering"]["tools"][0]["level"] = json!(level);
@@ -375,6 +402,12 @@ fn standalone_tool_speed_does_not_grant_loot_or_silk_access() {
         ("/harvest/0/unqualifiedTicks", json!(32768)),
         ("/harvest/0/level", json!(0)),
         ("/harvest/0/silkTable", json!("shoal:loot_table:missing")),
+        ("/harvest/0/chanceTable/percent", json!(0)),
+        ("/harvest/0/chanceTable/percent", json!(100)),
+        (
+            "/harvest/0/chanceTable/table",
+            json!("shoal:loot_table:missing"),
+        ),
     ] {
         let mut invalid = book.clone();
         *invalid["gathering"].pointer_mut(path).unwrap() = bad;

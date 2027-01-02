@@ -222,7 +222,11 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
             let rule = book.harvest(block, &None, natural).unwrap();
             assert!(rule.world_drop, "{name}");
             assert_eq!((rule.ticks, rule.wear), (ticks, 0), "{name}");
-            assert!(rule.drops([0, 0, 0]).eq(item.iter().cloned()), "{name}");
+            assert!(
+                rule.drops([0, 0, 0], || unreachable!())
+                    .eq(item.iter().cloned()),
+                "{name}"
+            );
         }
         let mut machine = book.station(furnace).unwrap().create();
         machine.slots[1] = item;
@@ -444,13 +448,53 @@ fn crafted_picks_separate_speed_from_harvest_level() {
             "{pick}"
         );
         for x in 0..32 {
-            let mut drops = rule.drops([x, 0, 0]);
+            let mut drops = rule.drops([x, 0, 0], || unreachable!());
             if let Some((name, amounts)) = &drop {
                 let stack = drops.next().unwrap();
                 assert_eq!(stack.item.name(), *name);
                 assert!(amounts.contains(&stack.count.get()));
             }
             assert!(drops.next().is_none());
+        }
+    }
+}
+
+#[test]
+fn surface_materials_require_the_right_sand_color_and_gravel_roll() {
+    let (book, _) = craftverse_content::default_workshop();
+    let item = |name: &str, n| workshop::stack(&format!("craftverse:item:{name}"), n);
+    for color in ["", "red_"] {
+        let sand = format!("{color}sand");
+        let stone = format!("{sand}stone");
+        let slab = format!("{stone}_slab");
+        for (slots, output, n) in [
+            ([sand.as_str(); 4], stone.clone(), 1),
+            ([stone.as_str(); 4], format!("cut_{stone}"), 4),
+            ([&slab, "", &slab, ""], format!("chiseled_{stone}"), 1),
+        ] {
+            let mut grid = slots.map(|name| if name.is_empty() { None } else { item(name, 1) });
+            let mut bag = [None];
+            assert!(book.craft(&mut grid, &mut bag), "{output}");
+            assert_eq!(bag[0], item(&output, n));
+            assert!(grid.iter().all(Option::is_none));
+        }
+    }
+    let grid = |a, b| [a, b, b, a].map(|name| item(name, 1));
+    assert!(book.preview(&grid("sand", "red_sand")).is_none());
+    for (a, b) in [("dirt", "gravel"), ("gravel", "dirt")] {
+        assert_eq!(book.preview(&grid(a, b)), item("coarse_dirt", 4).as_ref());
+    }
+    let gravel = book
+        .item("craftverse:item:gravel")
+        .unwrap()
+        .places
+        .as_ref()
+        .unwrap();
+    for natural in [true, false] {
+        let rule = book.harvest(gravel, &None, natural).unwrap();
+        for roll in 0..100 {
+            let name = if roll < 10 { "flint" } else { "gravel" };
+            assert!(rule.drops([0; 3], || roll).eq(item(name, 1)));
         }
     }
 }
@@ -468,6 +512,20 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
     let shovel = tool("craftverse:item:spade");
     for (block, drop, hand_steps, wood_steps, pick_steps) in [
         ("stone", "cobblestone", 450, 69, 36),
+        ("sandstone", "sandstone", 240, 36, 18),
+        ("red_sandstone", "red_sandstone", 240, 36, 18),
+        ("cut_sandstone", "cut_sandstone", 240, 36, 18),
+        ("cut_red_sandstone", "cut_red_sandstone", 240, 36, 18),
+        ("chiseled_sandstone", "chiseled_sandstone", 240, 36, 18),
+        (
+            "chiseled_red_sandstone",
+            "chiseled_red_sandstone",
+            240,
+            36,
+            18,
+        ),
+        ("smooth_sandstone", "smooth_sandstone", 600, 90, 45),
+        ("smooth_red_sandstone", "smooth_red_sandstone", 600, 90, 45),
         ("cobblestone", "cobblestone", 600, 90, 45),
         ("blackstone", "blackstone", 450, 69, 36),
         ("deepslate", "cobbled_deepslate", 900, 135, 69),
@@ -490,7 +548,8 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
                 assert!(rule.world_drop && rule.qualified(), "{block}");
                 assert_eq!((rule.ticks, rule.wear), (ticks, 1), "{block}");
                 assert!(
-                    rule.drops([1, 2, 3]).eq(expected.iter().cloned()),
+                    rule.drops([1, 2, 3], || unreachable!())
+                        .eq(expected.iter().cloned()),
                     "{block}"
                 );
             }
@@ -498,7 +557,7 @@ fn harvesting_stone_variants_separates_break_time_wear_and_loot() {
                 let rule = book.harvest(state, held, natural).unwrap();
                 assert_eq!((rule.ticks, rule.wear), (hand_steps, wear), "{block}");
                 assert!(!rule.qualified());
-                assert!(rule.drops([1, 2, 3]).next().is_none());
+                assert!(rule.drops([1, 2, 3], || unreachable!()).next().is_none());
             }
         }
     }
@@ -549,6 +608,8 @@ fn furnace_recipes_commit_once_on_the_six_hundredth_step() {
         ("stone", "smooth_stone", 10),
         ("cobbled_deepslate", "deepslate", 10),
         ("sand", "glass", 10),
+        ("sandstone", "smooth_sandstone", 10),
+        ("red_sandstone", "smooth_red_sandstone", 10),
         ("netherrack", "nether_brick", 10),
         ("oak_log", "charcoal", 15),
         ("stripped_spruce_wood", "charcoal", 15),
@@ -1080,7 +1141,10 @@ fn double_slab_loot_requires_a_suitable_tool_and_costs_one_use() {
             } else {
                 None
             };
-            assert!(rule.drops([0; 3]).eq(expected), "{name} {layer}");
+            assert!(
+                rule.drops([0; 3], || unreachable!()).eq(expected),
+                "{name} {layer}"
+            );
         }
     }
 }

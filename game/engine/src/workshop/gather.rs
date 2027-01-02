@@ -61,6 +61,14 @@ struct Rule {
     natural: Option<StableId>,
     silk_table: Option<StableId>,
     state_table: Option<StateTable>,
+    chance_table: Option<ChanceTable>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChanceTable {
+    percent: NonZeroU8,
+    table: StableId,
 }
 
 #[derive(Deserialize)]
@@ -107,17 +115,27 @@ pub struct Harvest<'a> {
     pub ticks: u16,
     pub wear: u16,
     table: Option<&'a Table>,
+    chance: Option<(NonZeroU8, &'a Table)>,
 }
 impl Harvest<'_> {
     pub fn qualified(&self) -> bool {
         self.table.is_some()
     }
 
-    pub fn drops(&self, position: [i64; 3]) -> impl Iterator<Item = Stack> {
+    /// Roll once in 0..100 only if no higher-priority table was selected.
+    pub fn drops(
+        &self,
+        position: [i64; 3],
+        roll: impl FnOnce() -> u8,
+    ) -> impl Iterator<Item = Stack> {
+        let table = match self.chance {
+            Some((percent, alternate)) if roll() < percent.get() => Some(alternate),
+            _ => self.table,
+        };
         let seed = position.into_iter().fold(0u64, |s, v| {
             s.rotate_left(19) ^ (v as u64).wrapping_mul(0x9e3779b97f4a7c15)
         });
-        self.table.into_iter().flat_map(|t| &t.drops).map(move |d| {
+        table.into_iter().flat_map(|t| &t.drops).map(move |d| {
             let mut stack = d.stack.clone();
             if let Some(min) = d.min {
                 let width = stack.count.get() - min.get() + 1;
@@ -162,10 +180,10 @@ impl Workshop {
         });
         // A tool can be fast enough to break a block without qualifying for
         // its loot. No unqualified duration means the block stays protected.
-        let (base, table) = if matching.map_or(0, |t| t.level.get()) < rule.level {
-            (rule.unqualified_ticks?, None)
+        let (base, table, chance) = if matching.map_or(0, |t| t.level.get()) < rule.level {
+            (rule.unqualified_ticks?, None, None)
         } else {
-            let id = rule
+            let preferred = rule
                 .silk_table
                 .as_ref()
                 .filter(|_| matching.is_some_and(|t| t.silk_touch))
@@ -175,9 +193,17 @@ impl Workshop {
                         .as_ref()
                         .filter(|branch| branch.matches(&state.properties))
                         .map(|branch| &branch.table)
-                })
-                .unwrap_or(&rule.table);
-            (rule.ticks, Some(&book.tables[id]))
+                });
+            let chance = rule
+                .chance_table
+                .as_ref()
+                .filter(|_| preferred.is_none())
+                .map(|c| (c.percent, &book.tables[&c.table]));
+            (
+                rule.ticks,
+                Some(&book.tables[preferred.unwrap_or(&rule.table)]),
+                chance,
+            )
         };
         Some(Harvest {
             world_drop: rule.world_drop,
@@ -188,6 +214,7 @@ impl Workshop {
                 0
             },
             table,
+            chance,
         })
     }
 
@@ -279,6 +306,9 @@ impl Workshop {
                     && r.silk_table
                         .as_ref()
                         .is_none_or(|id| r.kind.is_some() && table(id))
+                    && r.chance_table
+                        .as_ref()
+                        .is_none_or(|c| c.percent.get() < 100 && table(&c.table))
                     && r.valid_timing()
                     && r.kind
                         .as_ref()

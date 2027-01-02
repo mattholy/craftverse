@@ -414,8 +414,13 @@ impl Play {
             }
             // Breaking without a harvest must not create an empty drop queue
             // or trigger the direct-inventory progression reward.
+            let drops = rule.drops(target.0, || {
+                let [x, y, z] = target.0;
+                let domain = u64::from_be_bytes(*b"lootRoll") ^ y as u64 ^ revision.rotate_left(32);
+                (self.generator.draw(domain, x, z) % 100) as u8
+            });
             if rule.qualified() && rule.world_drop {
-                let stacks = rule.drops(target.0).collect();
+                let stacks = drops.collect();
                 let result = self.harvest_into_world(yaw, pitch, target, stacks);
                 if result == "ok" {
                     if growth.is_some() {
@@ -425,7 +430,7 @@ impl Play {
                 }
                 return result;
             }
-            for drop in rule.drops(target.0) {
+            for drop in drops {
                 let mut stack = Some(drop);
                 let limit = self.rules.catalog.limit(&stack);
                 deposit(&mut stack, &mut bag, limit);

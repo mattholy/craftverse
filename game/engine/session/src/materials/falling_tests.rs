@@ -135,6 +135,44 @@ fn addon_and_standalone_falling_bricks_keep_their_own_state() {
 }
 
 #[test]
+fn addon_and_standalone_bricks_substitute_one_drop_table_per_break() {
+    for (namespace, item) in [
+        ("bay", "bay:item:brick"),
+        ("shoal", "shoal:item:salt_brick"),
+    ] {
+        let mut selection = brick_pack(namespace == "bay", "cube", &[json!({})]);
+        let file = &mut selection["packages"][0]["files"]["data/workshop.json"];
+        let mut book: Value = serde_json::from_str(file.as_str().unwrap()).unwrap();
+        let g = &mut book["gathering"];
+        let pair = format!("{namespace}:loot_table:pair");
+        g["tables"].as_array_mut().unwrap().push(json!({
+            "id":pair,"drops":[{"stack":{"item":item,"count":2}}]
+        }));
+        g["harvest"].as_array_mut().unwrap().last_mut().unwrap()["chanceTable"] =
+            json!({"percent":50,"table":pair});
+        *file = json!(book.to_string());
+        let open = || Play::open(42, false, &selection.to_string()).unwrap();
+        let mut p = open();
+        assert!(p.bind_world(WORLD));
+        platform(&mut p);
+        for _ in 0..12 {
+            place(&mut p, item);
+            p.input.advance();
+            let event = p.request_edit(0., -0.51, false, "0").unwrap();
+            assert_eq!(p.commit_edit(&event), "ok");
+            assert_eq!(p.commit_edit(&event), "stale");
+        }
+        let q = reload(&mut p, open());
+        let drops = &q.sim.drops[&q.instance];
+        assert_eq!(drops.len(), 12);
+        assert!(drops.iter().all(|d| d.stack.item.as_str() == item));
+        let counts: std::collections::BTreeSet<_> =
+            drops.iter().map(|d| d.stack.count.get()).collect();
+        assert_eq!(counts, [1, 2].into());
+    }
+}
+
+#[test]
 fn falling_displaces_only_the_landing_water_and_never_overwrites_a_torch() {
     let mut p = Play::new(42, false);
     let [x, y, z] = platform(&mut p);
