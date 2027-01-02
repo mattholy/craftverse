@@ -16300,6 +16300,122 @@
         ]
       },
       "output": { "item": "craftverse:item:pale_moss_carpet", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:andesite",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:cobblestone", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:andesite", "count": 2 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_tuff",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:tuff_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:tuff_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_tuff", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_tuff_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:tuff_brick_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:tuff_brick_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_tuff_bricks", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:diorite",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cobblestone", "count": 1 },
+          { "item": "craftverse:item:quartz", "count": 1 },
+          { "item": "craftverse:item:quartz", "count": 1 },
+          { "item": "craftverse:item:cobblestone", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:diorite", "count": 2 }
+    },
+    {
+      "id": "craftverse:recipe:granite",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:quartz", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:granite", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:polished_andesite",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:andesite", "count": 1 },
+          { "item": "craftverse:item:andesite", "count": 1 },
+          { "item": "craftverse:item:andesite", "count": 1 },
+          { "item": "craftverse:item:andesite", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_andesite", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:polished_diorite",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:diorite", "count": 1 },
+          { "item": "craftverse:item:diorite", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_diorite", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:polished_granite",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:granite", "count": 1 },
+          { "item": "craftverse:item:granite", "count": 1 },
+          { "item": "craftverse:item:granite", "count": 1 },
+          { "item": "craftverse:item:granite", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_granite", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:polished_tuff",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:tuff", "count": 1 },
+          { "item": "craftverse:item:tuff", "count": 1 },
+          { "item": "craftverse:item:tuff", "count": 1 },
+          { "item": "craftverse:item:tuff", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:polished_tuff", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:tuff_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:polished_tuff", "count": 1 },
+          { "item": "craftverse:item:polished_tuff", "count": 1 },
+          { "item": "craftverse:item:polished_tuff", "count": 1 },
+          { "item": "craftverse:item:polished_tuff", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:tuff_bricks", "count": 4 }
     }
   ],
   "stations": [
@@ -19570,6 +19686,30 @@
           { "stack": { "item": "craftverse:item:moss_block", "count": 1 } },
           { "stack": { "item": "craftverse:item:bulb", "count": 1 } }
         ]
+      },
+      {
+        "id": "craftverse:loot_table:andesite",
+        "drops": [{ "stack": { "item": "craftverse:item:andesite", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:diorite",
+        "drops": [{ "stack": { "item": "craftverse:item:diorite", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:granite",
+        "drops": [{ "stack": { "item": "craftverse:item:granite", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:tuff",
+        "drops": [{ "stack": { "item": "craftverse:item:tuff", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:calcite",
+        "drops": [{ "stack": { "item": "craftverse:item:calcite", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mossy_cobblestone",
+        "drops": [{ "stack": { "item": "craftverse:item:mossy_cobblestone", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -20244,11 +20384,13 @@
       },
       {
         "block": "craftverse:block:calcite",
+        "ticks": 23,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:calcite",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 60,
-        "table": "craftverse:loot_table:stone",
-        "level": 0,
-        "natural": "craftverse:loot_table:rock_wild"
+        "level": 1,
+        "unqualifiedTicks": 77
       },
       {
         "block": "craftverse:block:amethyst_block",
@@ -24097,6 +24239,56 @@
         "worldDrop": true,
         "table": "craftverse:loot_table:pale_hanging_moss",
         "kind": "craftverse:tool_kind:hoe"
+      },
+      {
+        "block": "craftverse:block:andesite",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:andesite",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:diorite",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:diorite",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:granite",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:granite",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:tuff",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:tuff",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:mossy_cobblestone",
+        "ticks": 60,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:mossy_cobblestone",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 200
       }
     ],
     "transforms": [
