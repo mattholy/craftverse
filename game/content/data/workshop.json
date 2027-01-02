@@ -24077,7 +24077,59 @@
         "wear": 1,
         "resetState": true,
         "drop": { "item": "craftverse:item:hanging_roots", "count": 1 }
+      },
+      {
+        "block": "craftverse:block:grass_block",
+        "kind": "craftverse:tool_kind:shovel",
+        "result": "craftverse:block:dirt_path",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:dirt",
+        "kind": "craftverse:tool_kind:shovel",
+        "result": "craftverse:block:dirt_path",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:coarse_dirt",
+        "kind": "craftverse:tool_kind:shovel",
+        "result": "craftverse:block:dirt_path",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:rooted_dirt",
+        "kind": "craftverse:tool_kind:shovel",
+        "result": "craftverse:block:dirt_path",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:podzol",
+        "kind": "craftverse:tool_kind:shovel",
+        "result": "craftverse:block:dirt_path",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:mycelium",
+        "kind": "craftverse:tool_kind:shovel",
+        "result": "craftverse:block:dirt_path",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
       }
+    ],
+    "covered": [
+      { "block": "craftverse:block:dirt_path", "result": "craftverse:block:dirt" },
+      { "block": "craftverse:block:farmland", "result": "craftverse:block:dirt" }
     ],
     "exchanges": [
       {

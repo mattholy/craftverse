@@ -853,3 +853,6 @@ mod falling_tests;
 
 #[cfg(test)]
 mod exchange_tests;
+
+#[cfg(test)]
+mod cover_tests;

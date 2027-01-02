@@ -78,8 +78,8 @@ impl Actor {
         self.interact_revising(world, shapes, direction, action, links, None)
     }
 
-    /// An optional horizontal neighbour may change state in the same transaction.
-    /// Require the host's expected old voxel, distinct from every added/removed cell.
+    /// One horizontal neighbour and the support below a placement can change together.
+    /// Each rewrite must match its expected old voxel and be distinct from the links.
     pub fn interact_revising(
         &self,
         world: &mut World,
@@ -87,7 +87,7 @@ impl Actor {
         direction: [f64; 3],
         action: Action,
         links: &[(Block, Option<Voxel>)],
-        rewrite: Option<(Block, Voxel, Voxel)>,
+        rewrites: impl IntoIterator<Item = (Block, Voxel, Voxel)>,
     ) -> Result<Commit, Rejection> {
         let space = Space { world, shapes };
         if !space
@@ -154,21 +154,27 @@ impl Actor {
                 return Err(Rejection::Occupied);
             }
         }
-        if let Some((at, old, _)) = rewrite
-            && (at.0[1] != edit.0.0[1]
-                || at.0[0]
-                    .abs_diff(edit.0.0[0])
-                    .saturating_add(at.0[2].abs_diff(edit.0.0[2]))
-                    != 1
+        let mut horizontal = None;
+        let mut support = None;
+        let [x, y, z] = edit.0.0;
+        for (at, old, new) in rewrites {
+            let [i, j, k] = at.0;
+            let slot = if j == y && i.abs_diff(x).saturating_add(k.abs_diff(z)) == 1 {
+                &mut horizontal
+            } else if placing && i == x && k == z && y.checked_sub(1) == Some(j) {
+                &mut support
+            } else {
+                return Err(Rejection::WrongTarget);
+            };
+            if slot.is_some()
                 || links.iter().any(|(b, _)| *b == at)
-                || world.get(at).map_err(read_error)? != Some(old))
-        {
-            return Err(Rejection::WrongTarget);
+                || world.get(at).map_err(read_error)? != Some(old)
+            {
+                return Err(Rejection::WrongTarget);
+            }
+            *slot = Some((at, Some(new)));
         }
-        let updates = links
-            .iter()
-            .copied()
-            .chain(rewrite.map(|(at, _, new)| (at, Some(new))));
+        let updates = links.iter().copied().chain(horizontal).chain(support);
         // A changed neighbour can extend a fence rail or turn a stair under the actor.
         let after = |p| {
             if p == edit.0 {

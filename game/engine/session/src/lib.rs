@@ -580,6 +580,30 @@ impl Play {
         self.commit_block(yaw, pitch, Action::Place(next, v), vec![])
     }
 
+    fn covered_surface(&self, surface: Voxel) -> Option<Voxel> {
+        let id = &self.materials.entries[surface.id.index() as usize].state.id;
+        let result = self.rules.catalog.covered_result(id)?;
+        Some(self.voxel(self.materials.initial[result]))
+    }
+
+    fn placement_support(&self, at: Block, v: &mut Voxel) -> Option<(Block, Voxel, Voxel)> {
+        use craftverse_engine::physics::Shape;
+        let [below, _, _, _, _, above] = flow::around(at.0);
+        // A short surface can itself be placed under an existing ceiling.
+        if let Some(result) = self.covered_surface(*v)
+            && let Ok(Some(top)) = self.world.get(Block(above))
+            && self.shapes.shape(top) == Shape::Full
+        {
+            *v = result;
+        }
+        if self.shapes.shape(*v) != Shape::Full {
+            return None;
+        }
+        let base = Block(below);
+        let old = self.world.get(base).ok()??;
+        Some((base, old, self.covered_surface(old)?))
+    }
+
     fn commit_block(
         &mut self,
         yaw: f32,
@@ -590,6 +614,15 @@ impl Play {
         let Some(rewrite) = self.storage_rewrite(&mut action, yaw, pitch) else {
             return false;
         };
+        let support = match &mut action {
+            Action::Place(at, v) => self.placement_support(*at, v),
+            Action::Dig(_) => None,
+        };
+        if let Some((base, _, _)) = support
+            && self.occupied_by_actor(Aabb::new(base, [0; 3], [UNIT; 3]).unwrap())
+        {
+            return false;
+        }
         let Some(link) = self.companion(&action) else {
             return false;
         };
@@ -600,7 +633,7 @@ impl Play {
             direction(yaw, pitch),
             action,
             &links,
-            rewrite,
+            rewrite.into_iter().chain(support),
         ) else {
             return false;
         };

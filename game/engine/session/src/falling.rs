@@ -276,14 +276,22 @@ impl Play {
             return self.drop_block_item(at, item.clone());
         };
         let area = Aabb::new(at, [0; 3], [UNIT; 3]).unwrap();
+        let covered = self.covered_surface(support);
         let parts = self
             .shapes
-            .resolve(down, support, true, |b| self.world.get(b).ok().flatten());
-        if !parts.boxes().iter().any(|part| part[4] == 16) || self.occupied_by_actor(area) {
+            .resolve(down, covered.unwrap_or(support), true, |b| {
+                self.world.get(b).ok().flatten()
+            });
+        if !parts.boxes().iter().any(|part| part[4] == 16)
+            || self.occupied_by_actor(area)
+            || (covered.is_some()
+                && self.occupied_by_actor(Aabb::new(down, [0; 3], [UNIT; 3]).unwrap()))
+        {
             return self.drop_block_item(at, item.clone());
         }
         let cell = self.materials.resolve(&f.state);
-        let Ok(commit) = self.world.edit([(at, cell)]) else {
+        let updates = std::iter::once((at, cell)).chain(covered.map(|new| (down, Some(new))));
+        let Ok(commit) = self.world.edit(updates) else {
             return false;
         };
         self.track_water(at, cell);

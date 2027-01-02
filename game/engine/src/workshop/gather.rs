@@ -14,7 +14,14 @@ pub(super) struct Gathering {
     tables: Vec<Table>,
     harvest: Vec<Rule>,
     transforms: Vec<Transform>,
+    covered: Vec<Covered>,
     exchanges: Vec<Exchange>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Covered {
+    block: StableId,
+    result: StableId,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -149,6 +156,7 @@ pub(super) struct GatheringBook {
     tables: BTreeMap<StableId, Table>,
     rules: BTreeMap<StableId, Rule>,
     transforms: BTreeMap<StableId, BTreeMap<StableId, Transform>>,
+    covered: BTreeMap<StableId, StableId>,
     exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
 }
 
@@ -217,6 +225,11 @@ impl Workshop {
             .values()
             .flat_map(|rules| rules.values())
             .flat_map(|r| [&r.block, &r.result])
+            .chain(self.gather.covered.iter().flat_map(|(a, b)| [a, b]))
+    }
+
+    pub fn covered_result(&self, block: &StableId) -> Option<&StableId> {
+        self.gather.covered.get(block)
     }
 
     pub fn transform(&self, state: &StateRef, held: &Slot) -> Option<ToolChange<'_>> {
@@ -310,6 +323,21 @@ impl Workshop {
             self.gather.tools.insert(t.item.clone(), t);
         }
         let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
+        for r in data.covered {
+            definition(pack, &r.block, "block")?;
+            definition(pack, &r.result, "block")?;
+            require(
+                !self.gather.covered.contains_key(&r.block)
+                    && block(&r.block)
+                        .and_then(surface_height)
+                        .is_some_and(|h| h < 16)
+                    && block(&r.result)
+                        .is_some_and(|b| b.model == Model::Cube && surface_height(b) == Some(16)),
+                "invalid cover conversion",
+                &r.block,
+            )?;
+            self.gather.covered.insert(r.block, r.result);
+        }
         for r in data.transforms {
             definition(pack, &r.block, "block")?;
             definition(pack, &r.result, "block")?;
