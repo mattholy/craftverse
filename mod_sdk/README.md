@@ -4,6 +4,37 @@
 
 下文记录引擎数据契约、宿主能力和测试范围。独立服的支持范围见[面板安装](game.md#独立服安装包)。第三方 WASM 的运行仍受宿主限制。
 
+## 通过 GitHub 发布
+
+一个公开仓库维护一个稳定的包 ID。清单的 `repo` 填仓库根地址，例如 `https://github.com/mattholy/craftverse-mod-backpack`。保留此字段才能检查更新。客户端和独立服面板根据正式 Release 列出可选版本，默认选中 GitHub 标记的 Latest。列表最多读取前 1000 条发布记录。粘贴指定版本的 Release 链接可直接锁定该版本，包括列表之外的历史版本。联机补包始终按世界指定的版本和内容摘要验证。
+
+1. 将 SDK 的 [cvdist.py](cvdist.py) 和 [publish-dist.yml](publish-dist.yml) 分别复制到 Mod 仓库的 `.github/cvdist.py` 和 `.github/workflows/publish-dist.yml`，随源码提交到默认分支。工作流需要仓库内容写权限，`cvpack.py` 会跳过根目录的 `.github/`。
+2. 按[外部包制作](cvpack.md)打包，检查清单版本、文件名和标签三者一致。例如 `[1,0,3]` 对应 `backpack-1.0.3.cvpack` 和 `v1.0.3`。每段为 0 到 999999999 的十进制整数，不加前导零。
+3. 在草稿 Release 中先上传唯一的 `.cvpack` 附件，再正式发布。工作流读取已发布原件，校验后追加到独立的 `dist` 分支。跳过预发布版和草稿。历史版本可在 Actions 中手动运行工作流，输入正式标签补齐。并发推送冲突时重跑失败的任务，禁止强推或覆盖同版本文件。
+4. 确认 Actions 成功后，用仓库地址和指定版本链接分别安装，再检查旧版仍可用。要修复已发布内容，请升版。安装新版不会切换现有世界。
+
+### dist 分支格式
+
+分支根目录放 `index.json` 和每版的 `<id>-<X.Y.Z>.cvpack`。以下示例对应[随行背包的 dist 分支](https://github.com/mattholy/craftverse-mod-backpack/tree/dist)。`size` 为归档字节数，`sha256` 为归档原始字节的小写十六进制摘要。
+
+```json
+{
+  "format": 1,
+  "id": "backpack",
+  "versions": {
+    "1.0.3": {
+      "file": "backpack-1.0.3.cvpack",
+      "size": 6658,
+      "sha256": "301e14528b6556127bd28a600427381d62ec7f21949189549a6e951683672987"
+    }
+  }
+}
+```
+
+自建发布流程可执行 `python3 cvdist.py v1.0.3 附件目录 dist分支工作目录`，再一起提交并推送索引和新文件。附件目录只放这一版，工作目录保留旧索引和旧文件。相同版本只能重复发布完全一致的字节。
+
+更新检查先读 `releases/latest`，版本没有提高时不会下载包。安装指定版本先核对 `releases/tags/vX.Y.Z`，再通过 GitHub Contents API 以 `ref=dist` 读取索引和对应原件。下载时会核对大小、SHA-256、清单 ID 和版本。若 Release 附带同名文件，还会比对其大小及可用摘要。索引缺失或校验失败时停止，不改装其他版本。请勿提供源码目录、普通 `.zip` 或自动生成的源码归档。
+
 ## 官方与第三方的接口边界
 
 官方基础 Mod 的包 ID 为 `craftverse`。设计目标是让它与其他包使用同一套公开契约，允许独立玩法组合不依赖官方包。构建者可按[可玩根包草案](game.md)配置受信目录。示例 bay 扩展官方游戏，salt-coast 提供完整独立的工坊世界。下文逐项说明可验证的能力，内置示例在游戏中运行只证明该示例已接入。

@@ -63,6 +63,9 @@ def check_pack_locales(sdk_dir):
                     icon="assets/icon.png", default_locale="zh-CN",
                     name={"zh-CN": "行囊", "en": "Trail"}, short_desc={"zh-CN": "整理背包"},
                     long_desc={"zh-CN": "zh-CN.md", "en": "en.md"})
+    (source / ".github/workflows").mkdir(parents=True)
+    shutil.copy(sdk_dir / "publish-dist.yml", source / ".github/workflows")
+    shutil.copy(sdk_dir / "cvdist.py", source / ".github")
     path = source / "manifest.cv.json"
     path.write_text(json.dumps(manifest))
     command = [sys.executable, "cvpack.py", source, source / "dist"]
@@ -71,6 +74,19 @@ def check_pack_locales(sdk_dir):
     with zipfile.ZipFile(archive) as bundle:
         assert json.loads(bundle.read(path.name)) == manifest
         assert bundle.read("en.md") == b"# en" and bundle.read("zh-CN.md") == b"# zh-CN"
+        assert all(not name.startswith(".github/") for name in bundle.namelist())
+    dist = sdk_dir.parent / "dist checkout"
+    dist.mkdir()
+    publish = [sys.executable, source / ".github/cvdist.py", "v1.0.1", archive.parent, dist]
+    for _ in range(2):
+        assert json.loads(run(*publish)) == {"ok": True}
+    assert (dist / archive.name).read_bytes() == original
+    assert json.loads((dist / "index.json").read_text())["versions"]["1.0.1"]["file"] == archive.name
+    archive.write_bytes(original + b"x")
+    result = subprocess.run(publish, capture_output=True, text=True)
+    assert result.returncode and json.loads(result.stderr)["code"] == "immutable"
+    assert (dist / archive.name).read_bytes() == original
+    archive.write_bytes(original)
     for key in ("name", "short_desc", "long_desc"):
         path.write_text(json.dumps({**manifest, key: {"en": "en.md"}}))
         bad = subprocess.run(command, cwd=sdk_dir, capture_output=True, text=True)
@@ -82,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     stage = Path(tmp) / "stage"
     stage.mkdir()
     sdk_dir = root / "mod_sdk"
-    for pattern in ("*.md", "*.py", "schemas/*.json"):
+    for pattern in ("*.md", "*.py", "publish-dist.yml", "schemas/*.json"):
         for path in sdk_dir.glob(pattern):
             output = stage / path.relative_to(sdk_dir)
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -94,7 +110,7 @@ with tempfile.TemporaryDirectory(prefix="Craftverse sample ") as tmp:
     shutil.unpack_archive(archive, unpacked)
     assert json.loads((unpacked / "build.json").read_text()) == meta
     assert not (unpacked / "examples").exists()
-    for entry in ("AGENTS.md", "README.md", "workshop.md", "cvpack.py", "cvpack.md",
+    for entry in ("AGENTS.md", "README.md", "workshop.md", "cvpack.py", "cvpack.md", "cvdist.py", "publish-dist.yml",
                   "schemas/manifest.cv.schema.json", "schemas/content-id.schema.json"):
         assert (unpacked / entry).read_bytes() == (sdk_dir / entry).read_bytes()
     for example in ("wind-brick", "salt-brick", "bay", "salt-coast"):

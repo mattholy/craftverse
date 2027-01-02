@@ -200,7 +200,7 @@ def check_tree(root, output, names):
     while pending:
         for path in pending.pop().iterdir():
             name = path.relative_to(root).as_posix()
-            if name in (".git", ".gitignore") or path.name == ".DS_Store":
+            if name in (".git", ".github", ".gitignore") or path.name == ".DS_Store":
                 continue
             check(not path.is_symlink(), "link")
             if name == "README.md" and name not in names:

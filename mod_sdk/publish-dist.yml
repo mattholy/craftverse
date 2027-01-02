@@ -1,0 +1,49 @@
+name: Publish cvpack to dist
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release tag (vX.Y.Z)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Read published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          gh release download "$TAG" --pattern '*.cvpack' --dir "$RUNNER_TEMP/assets"
+          cp .github/cvdist.py "$RUNNER_TEMP/"
+      - name: Append without overwriting previous versions
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code origin refs/heads/dist; then
+            git fetch --depth=1 origin refs/heads/dist
+            git switch --detach FETCH_HEAD
+          else
+            test "$?" -eq 2
+            git switch --orphan dist
+          fi
+          python3 "$RUNNER_TEMP/cvdist.py" "$TAG" "$RUNNER_TEMP/assets" .
+          git add -- index.json *.cvpack
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish $TAG"
+          git push origin HEAD:refs/heads/dist

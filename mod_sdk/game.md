@@ -14,7 +14,7 @@
 
 ## 独立服安装包
 
-独立服安装的 `.cvpack` 使用 ZIP 存储或 Deflate 压缩，根目录必须有 [Manifest V1](cvpack.md) 的 `manifest.cv.json` 和清单所指的图标。面板目前一次安装一种载荷，同一包 ID 可并存同一类型的多个版本。每个世界只选其中一个版本，安装新版不改变已有选择。游戏仓库中的受信目录供构建和回归测试使用，不能直接压缩安装。制作独立服包时按下列结构准备原始文件，再将目录内的文件打为 ZIP。SDK 的 `cvpack.py` 目前只生成客户端界面、主题与辉光包。
+独立服安装的 `.cvpack` 使用 ZIP 存储或 Deflate 压缩，根目录必须有 [Manifest V1](cvpack.md) 的 `manifest.cv.json` 和清单所指的图标。面板目前一次安装一种载荷，同一包 ID 可并存同一类型的多个版本。每个世界只选其中一个版本，安装新版不改变已有选择。游戏仓库中的受信目录供构建和回归测试使用，不能直接压缩安装。制作独立服包时按下列结构准备原始文件，再将目录内的文件打包为 `<id>-<X.Y.Z>.cvpack`。GitHub 直装按[正式 Release 和 dist 分支约定](README.md#通过-github-发布)发布。SDK 的 `cvpack.py` 目前只生成客户端界面、主题与辉光包。
 
 - **模组** 可以在现有内容上扩展，也可提供完整的独立世界。bay（主仓库 `tests/fixtures/packs/bay/manifest.json`） 依赖官方基础模组。salt-coast（主仓库 `tests/fixtures/packs/salt-coast/game.json`） 通过 `game.json` 提供独立内容，创建世界时单独选择 `coast`。外部包填写 `"type": ["mod"]`。独立服仅接受声明式玩法数据，拒绝纯界面模组和脚本。
 - **材质包** 外部包填写 `"type": ["resource"], "resources": ["textures"]`。将方块配色写入 `resources/resource.json`，例如 `{"id":"isle:resource:dawn","version":"1.0.0","colors":{"coast:block:crust":[20,70,128]}}`。清单 ID 和版本须与配色的命名空间和版本一致。每个颜色分量为 0 到 255 的整数，所有目标方块必须已在世界注册。列表上方覆盖下方，默认材质固定在最底部。
