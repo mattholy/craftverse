@@ -3,15 +3,15 @@
   "name": "霜冰",
   "definition": {
     "model": "cube",
-    "color": [138, 136, 132],
-    "queue": "opaque",
+    "color": [194, 222, 253],
+    "queue": "translucent",
     "collision": "full",
-    "initial": {},
+    "initial": { "age": "0" },
     "states": [
-      {
-        "properties": {},
-        "brightness": 0
-      }
+      { "properties": { "age": "0" }, "brightness": 0 },
+      { "properties": { "age": "1" }, "brightness": 0 },
+      { "properties": { "age": "2" }, "brightness": 0 },
+      { "properties": { "age": "3" }, "brightness": 0 }
     ]
   }
 }

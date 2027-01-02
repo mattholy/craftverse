@@ -32,6 +32,8 @@ pub(super) struct Cycle {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pressure: Vec<([i64; 3], u16)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frost: Vec<([i64; 3], u16)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub secondary: Vec<([i64; 3], u8)>,
     pub tick: u64,
     dawn: u64,
@@ -70,6 +72,7 @@ impl Play {
                     && t.plots.is_empty()
                     && t.burning.is_empty()
                     && t.pressure.is_empty()
+                    && t.frost.is_empty()
                     && t.water.is_empty()
                     && t.secondary.is_empty()
                     && t.tick == 0
@@ -86,7 +89,7 @@ impl Play {
                     || (time.burning.len() > 128
                         || (!time.burning.is_empty() && self.game.fire.is_none())
                         || time.burning.iter().any(|a| !self.valid_at(id, *a)))
-                    || !self.valid_pressure(id, time)
+                    || !self.valid_crack_timers(id, time)
                     || (!self.valid_water(id, time))
                     || time.dawn < time.tick
                     || time.dawn > u64::MAX - c.day
@@ -119,6 +122,7 @@ impl Play {
         self.think();
         self.populate();
         self.grow();
+        self.advance_frost();
         self.react_materials();
         self.burn();
         self.flow();

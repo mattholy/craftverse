@@ -341,3 +341,174 @@ fn brittle_ice_packs_validate_ages_and_use_their_own_contact_results() {
         assert_eq!(age(&q, at), 1);
     }
 }
+
+#[test]
+fn frosted_ice_boots_freeze_exposed_sources_and_resume_timed_thaw_in_both_packs() {
+    for (addon, ns, root, target, lamp) in [
+        (
+            true,
+            "bay",
+            "craftverse",
+            "craftverse:block:frosted_ice",
+            "craftverse:block:glowstone",
+        ),
+        (
+            false,
+            "shoal",
+            "shoal",
+            "shoal:block:rime",
+            "shoal:block:lamp",
+        ),
+    ] {
+        let mut selection = brick_pack(addon, "cube", &[json!({})]);
+        let files = &mut selection["packages"][0]["files"];
+        let path = "data/workshop.json";
+        let mut book: Value = serde_json::from_str(files[path].as_str().unwrap()).unwrap();
+        let boots = format!("{ns}:item:walker");
+        if !addon {
+            let mut block: Value =
+                serde_json::from_str(files["data/blocks/crust.json"].as_str().unwrap()).unwrap();
+            block["id"] = json!(lamp);
+            block["definition"]["states"][0]["brightness"] = json!(15);
+            files["data/blocks/lamp.json"] = json!(block.to_string());
+            block["id"] = json!(target);
+            block["definition"]["queue"] = json!("translucent");
+            block["definition"]["initial"] = json!({"age":"0"});
+            block["definition"]["states"] = json!(
+                (0..4)
+                    .map(|age| json!({"properties":{"age":age.to_string()},"brightness":0}))
+                    .collect::<Vec<_>>()
+            );
+            files["data/blocks/rime.json"] = json!(block.to_string());
+            book["gathering"]["reactions"] = json!([{"block":target,"thaw":true,"melt":12,
+                "cracking":{"interval":90,"colors":[[1,2,3],[4,5,6],[7,8,9]]}}]);
+        }
+        book["items"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":boots,"limit":1}));
+        if book["equipment"].is_null() {
+            book["equipment"] = json!([]);
+        }
+        let mut open = |slot: &str, radius, block: &str| {
+            let mut configured = book.clone();
+            configured["equipment"].as_array_mut().unwrap().push(json!({"item":boots,"slot":slot,
+                "attribute":format!("{root}:attribute:heart"),"frostWalk":{"block":block,"radius":radius}}));
+            selection["packages"][0]["files"][path] = json!(configured.to_string());
+            Play::open(42, false, &selection.to_string())
+        };
+        assert!(open("head", 2, target).is_none());
+        assert!(open("feet", 5, target).is_none());
+        assert!(open("feet", 2, lamp).is_none());
+        let mut p = open("feet", 2, target).unwrap();
+        assert!(p.bind_world("local:save:walk"));
+        let [x, y, z] = platform(&mut p);
+        let base = p.materials.initial[if addon {
+            "bay:block:brick"
+        } else {
+            "shoal:block:salt_brick"
+        }];
+        let water = p.materials.liquid;
+        let light = p.materials.initial[lamp];
+        let at = [x + 1, y - 1, z];
+        let covered = [x - 1, y - 1, z];
+        for pos in [at, covered] {
+            for wall in &crate::flow::around(pos)[..5] {
+                if p.world.get(Block(*wall)).unwrap() != Some(p.voxel(base)) {
+                    put(&mut p, *wall, Some(base));
+                }
+            }
+            put(&mut p, pos, Some(water));
+        }
+        put(&mut p, [x - 1, y, z], Some(base));
+        p.items.backpack = serde_json::from_value(json!([{"item":boots,"count":1}])).unwrap();
+        assert!(p.inventory_action(r#"{"equip":0}"#));
+        p.step(0., 0., 0., false, false, false);
+        assert_eq!(p.block_name(at), Some(&p.game.layers.liquid));
+        p.step(0., 0., 100., false, false, false);
+        assert_eq!(p.block_name(at).unwrap().as_str(), target);
+        assert_eq!(p.block_name(covered), Some(&p.game.layers.liquid));
+        assert!(!p.sim.cycles[&p.instance].water.iter().any(|v| v.0 == at));
+        p.press_surface([x + 1, y, z], 0);
+        assert_eq!(age(&p, at), 0);
+        put(&mut p, [x + 2, y - 1, z], Some(light));
+        let interval = |p: &Play| {
+            let (pos, delay) = p.sim.cycles[&p.instance].frost[0];
+            assert_eq!(pos, at);
+            assert!(if addon {
+                (60..=120).contains(&delay)
+            } else {
+                delay == 90
+            });
+            usize::from(delay)
+        };
+        let first = interval(&p);
+        tick(&mut p, first);
+        assert_eq!(age(&p, at), 1);
+        let second = interval(&p);
+        tick(&mut p, 30);
+        let mut q = reload(&mut p, open("feet", 2, target).unwrap());
+        tick(&mut q, second - 31);
+        assert_eq!(age(&q, at), 1);
+        tick(&mut q, 1);
+        assert_eq!(age(&q, at), 2);
+        let third = interval(&q);
+        tick(&mut q, third);
+        assert_eq!(age(&q, at), 3);
+        let last = interval(&q);
+        tick(&mut q, last);
+        assert_eq!(q.block_name(at), Some(&q.game.layers.liquid));
+        assert!(q.sim.cycles[&q.instance].frost.is_empty());
+    }
+}
+
+#[test]
+fn nether_ice_evaporates_after_light_or_breaking_and_frost_waits_in_darkness() {
+    let mut p = Play::new(2027, false);
+    assert!(p.bind_world("local:save:thaw"));
+    while p.stream() {}
+    assert_eq!(
+        p.command(p.epoch(), r#"{"travel":"craftverse:world:nether"}"#),
+        "ok"
+    );
+    while p.stream() {}
+    let Block([x, y, z]) = p.actor.body.origin().0;
+    let at = [x + 2, y, z];
+    let frost = p.materials.initial["craftverse:block:frosted_ice"];
+    let ice = p.materials.initial["craftverse:block:ice"];
+    let stone = p.materials.initial["craftverse:block:stone"];
+    let lamp = p.materials.initial["craftverse:block:glowstone"];
+    for dx in 0..=3 {
+        for dy in 0..=1 {
+            let pos = [x + dx, y + dy, z];
+            if p.block_name(pos).is_some() {
+                put(&mut p, pos, None);
+            }
+        }
+    }
+    if p.block_name([x + 2, y - 1, z]).is_none() {
+        put(&mut p, [x + 2, y - 1, z], Some(stone));
+    }
+    p.items.backpack = vec![None];
+    for id in [ice, frost] {
+        put(&mut p, at, Some(id));
+        for n in 1..=45 {
+            p.input.advance();
+            let event = p.request_edit(0., -0.51, false, "0").unwrap();
+            assert_eq!(
+                p.commit_edit(&event),
+                if n == 45 { "ok" } else { "working" }
+            );
+        }
+        assert!(p.block_name(at).is_none() && p.sim.drops.is_empty());
+    }
+    put(&mut p, at, Some(frost));
+    tick(&mut p, 180);
+    assert_eq!(age(&p, at), 0);
+    put(&mut p, [x + 3, y, z], Some(ice));
+    put(&mut p, [x + 2, y + 1, z], Some(lamp));
+    tick(&mut p, 810);
+    assert!(p.block_name(at).is_none() && p.block_name([x + 3, y, z]).is_none());
+    assert!(p.sim.cycles[&p.instance].frost.is_empty());
+    assert!(!p.sim.cycles[&p.instance].water.iter().any(|v| v.0 == at));
+}

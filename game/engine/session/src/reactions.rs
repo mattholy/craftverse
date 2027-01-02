@@ -117,15 +117,16 @@ impl Play {
         Some(self.voxel(self.materials.liquid))
     }
 
-    fn thaw_in_light(&mut self, at: Block, cell: Cell) {
+    pub(super) fn thaw_in_light(&mut self, at: Block, cell: Cell) -> bool {
         if cell.is_some_and(|v| self.fluid_full(v)) || self.replace_supports(&[at], cell).is_none()
         {
-            return;
+            return false;
         }
         self.track_water(at, cell);
         self.absorb_on_placement(at);
         self.fluid_contact(at);
         self.ignite(at.0);
+        true
     }
 
     fn material_tick(&self, at: Block, roll: usize) -> Option<Vec<(Block, Cell)>> {
@@ -157,6 +158,9 @@ impl Play {
         }
         if let Some(next) = &r.next {
             return (roll.is_multiple_of(20)).then(|| self.material_change(at, next))?;
+        }
+        if r.cracking.is_some() {
+            return None;
         }
         if let Some(light) = r.melt {
             return (self.light.get(at)?.local >= light)

@@ -22014,6 +22014,15 @@
         "table": "craftverse:loot_table:cache"
       },
       {
+        "block": "craftverse:block:frosted_ice",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:ice",
+        "silkOnly": true
+      },
+      {
         "block": "craftverse:block:ice",
         "kind": "craftverse:tool_kind:mining",
         "ticks": 15,
@@ -27420,6 +27429,22 @@
       {
         "block": "craftverse:block:powder_snow",
         "freeze": { "delay": 420, "interval": 120, "damage": 1, "dragMilli": 3500 }
+      },
+      {
+        "block": "craftverse:block:frosted_ice",
+        "traction": 80,
+        "melt": 12,
+        "thaw": true,
+        "evaporates": ["craftverse:world:nether"],
+        "cracking": {
+          "interval": 120,
+          "minInterval": 60,
+          "colors": [
+            [172, 204, 240],
+            [142, 181, 222],
+            [115, 148, 197]
+          ]
+        }
       },
       {
         "block": "craftverse:block:ice",

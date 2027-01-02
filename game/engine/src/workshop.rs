@@ -427,6 +427,14 @@ impl Workshop {
             definition(pack, &e.item, "item")?;
             require(
                 attribute(&e.attribute)
+                    && e.frost_walk.as_ref().is_none_or(|walk| {
+                        e.slot == vitals::ArmorSlot::Feet
+                            && (1..=4).contains(&walk.radius)
+                            && visible(pack, &walk.block)
+                            && self
+                                .reaction(&walk.block)
+                                .is_some_and(|r| r.thaw && r.cracking.is_some())
+                    })
                     && !self.equipment.contains_key(&e.item)
                     && self.items.get(&e.item).is_some_and(|i| i.limit.get() == 1),
                 "invalid equipment",

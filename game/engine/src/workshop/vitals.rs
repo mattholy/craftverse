@@ -94,7 +94,16 @@ pub enum ArmorSlot {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct FrostWalk {
+    pub block: StableId,
+    pub radius: u8,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Equipment {
+    #[serde(rename = "frostWalk")]
+    pub frost_walk: Option<FrostWalk>,
     #[serde(default)]
     pub insulated: bool,
     #[serde(default)]

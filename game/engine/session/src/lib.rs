@@ -710,11 +710,7 @@ impl Play {
 }
 impl Play {
     fn record_commit(&mut self, commit: craftverse_engine::world::Commit) {
-        if let Some(cycle) = self.sim.cycles.get_mut(&self.instance) {
-            cycle
-                .pressure
-                .retain(|(pos, _)| !commit.changes.contains_key(&Block(*pos)));
-        }
+        self.track_cracks(&commit);
         self.schedule_falls(&commit);
         self.targets.changed(&self.instance, &commit);
         self.record_state_update(commit);
@@ -844,6 +840,9 @@ impl Play {
             self.explore();
         }
         if self.grounded && !self.flying {
+            if !previous.2 || actual[0] != 0 || actual[2] != 0 {
+                self.freeze_step();
+            }
             self.press_surface(self.body_center_at(0).0, self.actor.body.origin().1[1]);
         }
         let changed = self.metabolism(actual);

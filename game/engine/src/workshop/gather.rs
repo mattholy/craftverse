@@ -33,7 +33,15 @@ pub struct Freezing {
 #[serde(deny_unknown_fields)]
 pub struct Cracking {
     pub interval: u16,
+    #[serde(rename = "minInterval")]
+    pub min_interval: Option<u16>,
     pub colors: [[u8; 3]; 3],
+}
+impl Cracking {
+    pub fn delay(&self, roll: u64) -> u16 {
+        let min = self.min_interval.unwrap_or(self.interval);
+        min + (roll % u64::from(self.interval - min + 1)) as u16
+    }
 }
 
 #[derive(Deserialize)]
@@ -461,7 +469,7 @@ impl Workshop {
             },
             scale,
             world_drop: rule.world_drop,
-            missed_silk: rule.silk_only && !silk,
+            missed_silk: rule.silk_only && !matching.is_some_and(|t| t.silk_touch),
             ticks: base.get().div_ceil(speed) * rule.steps(),
             wear: if matching.is_some() || tool.is_some_and(|t| t.wear_on_mismatch) {
                 rule.wear.unwrap_or(1)
@@ -540,6 +548,8 @@ impl Workshop {
                     })
                     && r.cracking.as_ref().is_none_or(|c| {
                         (1..=600).contains(&c.interval)
+                            && c.min_interval
+                                .is_none_or(|n| r.thaw && (1..=c.interval).contains(&n))
                             && a.model == Model::Cube
                             && surface_height(a) == Some(16)
                             && a.initial.get("age").is_some_and(|v| v == "0")
@@ -617,7 +627,7 @@ impl Workshop {
                         || (r.melt.is_some()
                             && a.model == Model::Cube
                             && surface_height(a) == Some(16)
-                            && a.states().len() == 1
+                            && (a.states().len() == 1 || r.cracking.is_some())
                             && r.next.is_none()
                             && !r.glow))
                     && r.melt.is_none_or(|n| {

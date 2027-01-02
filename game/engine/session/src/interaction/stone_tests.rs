@@ -438,7 +438,7 @@ fn addon_silk_tools_recover_stone_clay_and_surface_blocks() {
     let mut brittle = enter_shaft(
         open(&selection).unwrap(),
         json!([
-            {"item":"bay:item:collector","count":1,"durability":1},
+            {"item":"bay:item:collector","count":1,"durability":2},
             {"item":"craftverse:item:brittle_ice","count":1}
         ]),
     );
@@ -455,6 +455,12 @@ fn addon_silk_tools_recover_stone_clay_and_surface_blocks() {
             .properties["age"],
         "0"
     );
+    // A temporary surface has no item even when the tool prevents a water replacement.
+    let frost = brittle.materials.initial["craftverse:block:frosted_ice"];
+    crate::flow::tests::put(&mut brittle, [x, y, z], Some(frost));
+    dig(&mut brittle, 0., 0, "frosted_ice", 15);
+    assert!(brittle.sim.drops.is_empty());
+    assert!(brittle.sim.cycles[&brittle.instance].frost.is_empty());
     for name in ["grass_block", "mycelium", "podzol"] {
         let mut p = enter_shaft(
             open(&selection).unwrap(),
