@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
 import { archive, unpack } from '../../../../shared/cvpack/archive'
 import { maxBytes } from '../../../../shared/cvpack/source'
@@ -78,13 +79,31 @@ it('reads a GitHub .cvpack from a repository or direct file and rejects source J
   const fetch = vi.fn<typeof globalThis.fetch>(async (url, options) => {
     expect(options?.credentials).toBe('omit')
     expect(options?.referrerPolicy).toBe('no-referrer')
-    if (url === 'https://api.github.com/repos/example/addon/git/trees/HEAD?recursive=1')
-      return Response.json({ tree: [{ type: 'blob', path: 'demo.cvpack' }] })
-    if (url === raw + '/HEAD/demo.cvpack') return new Response(exportPack(trail))
+    const base = 'https://api.github.com/repos/example/addon/'
+    const data = exportPack(trail)
+    if (url === base + 'releases/latest' || url === base + 'releases/tags/v1.0.0')
+      return Response.json({ draft: false, prerelease: false, tag_name: 'v1.0.0' })
+    if (url === base + 'contents/index.json?ref=dist')
+      return Response.json({
+        format: 1,
+        id: 'trail',
+        versions: {
+          '1.0.0': {
+            file: 'trail-1.0.0.cvpack',
+            size: data.length,
+            sha256: createHash('sha256').update(data).digest('hex'),
+          },
+        },
+      })
+    if (url === base + 'contents/trail-1.0.0.cvpack?ref=dist') return new Response(data)
     throw new Error('Unexpected download')
   })
   vi.stubGlobal('fetch', fetch)
-  for (const url of [root, root + '/blob/HEAD/demo.cvpack', raw + '/HEAD/demo.cvpack'])
+  for (const url of [
+    root,
+    root + '/blob/dist/trail-1.0.0.cvpack',
+    raw + '/dist/trail-1.0.0.cvpack',
+  ])
     await expect(githubPack(url, signal)).resolves.toMatchObject(trail)
   fetch.mockClear()
   for (const url of [

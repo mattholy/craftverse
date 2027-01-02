@@ -10,12 +10,17 @@ const NETWORK: &str = "githubNetwork";
 const SIZE: &str = "packageSize";
 const TIMEOUT: &str = "githubTimeout";
 
-pub(in crate::panel) struct Package {
-    pub name: String,
-    pub bytes: Vec<u8>,
+pub(in crate::panel) enum Reply {
+    Versions(Vec<String>),
+    Current,
+    File { name: String, bytes: Vec<u8> },
 }
 
-pub(in crate::panel) async fn download(source: &str) -> Result<Package> {
+pub(in crate::panel) async fn download(
+    source: &str,
+    list: bool,
+    current: Option<&str>,
+) -> Result<Reply> {
     let client = Client::builder()
         .user_agent(concat!("Craftverse-Server/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
@@ -26,7 +31,7 @@ pub(in crate::panel) async fn download(source: &str) -> Result<Package> {
         .map_err(|_| NETWORK)?;
     tokio::time::timeout(
         Duration::from_secs(90),
-        resolve(source, |url, asset| read(&client, url, asset)),
+        resolve(source, list, current, |url, raw| read(&client, url, raw)),
     )
     .await
     .map_err(|_| TIMEOUT)?
@@ -36,46 +41,22 @@ fn network_error(error: reqwest::Error) -> &'static str {
     if error.is_timeout() { TIMEOUT } else { NETWORK }
 }
 
-// Only the release asset API may redirect. Never forward the signed URL,
-// upstream headers or error bodies to the caller.
-fn asset_location(location: &str) -> Result<url::Url> {
-    let url = url::Url::parse(location).map_err(|_| SOURCE)?;
-    if url.scheme() != "https"
-        || !matches!(
-            url.host_str(),
-            Some("release-assets.githubusercontent.com" | "objects.githubusercontent.com")
-        )
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.fragment().is_some()
-        || !url.path().starts_with("/github-production-release-asset/")
-    {
-        return Err(SOURCE);
-    }
-    Ok(url)
-}
-
-async fn read(client: &Client, url: String, asset: bool) -> Result<Vec<u8>> {
-    let mut request = client.get(url);
-    if asset {
-        request = request.header(header::ACCEPT, "application/octet-stream");
-    }
-    let mut response = request.send().await.map_err(network_error)?;
-    if asset && response.status().is_redirection() {
-        let location = response
-            .headers()
-            .get(header::LOCATION)
-            .and_then(|h| h.to_str().ok())
-            .ok_or(SOURCE)?;
-        response = client
-            .get(asset_location(location)?)
-            .send()
-            .await
-            .map_err(network_error)?;
-    }
+// Every request stays on api.github.com. Never follow repository redirects.
+async fn read(client: &Client, url: String, raw: bool) -> Result<Vec<u8>> {
+    let accept = if raw {
+        "application/vnd.github.raw+json"
+    } else {
+        "application/vnd.github+json"
+    };
+    let mut response = client
+        .get(url)
+        .header(header::ACCEPT, accept)
+        .send()
+        .await
+        .map_err(network_error)?;
     match response.status() {
         StatusCode::OK => (),
+        StatusCode::NOT_FOUND if raw => return Err(DIST),
         StatusCode::TOO_MANY_REQUESTS => return Err("githubLimited"),
         StatusCode::FORBIDDEN
             if response
@@ -105,132 +86,212 @@ async fn read(client: &Client, url: String, asset: bool) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+const DIST: &str = "githubDist";
+const INTEGRITY: &str = "githubIntegrity";
+
+fn version(s: &str) -> Option<[u32; 3]> {
+    let mut parts = s.split('.');
+    let mut part = || {
+        let n = parts.next()?;
+        if n.len() > 9
+            || (n.len() > 1 && n.starts_with('0'))
+            || !n.bytes().all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        n.parse().ok()
+    };
+    let result = [part()?, part()?, part()?];
+    parts.next().is_none().then_some(result)
+}
+fn tag(s: &str) -> Option<&str> {
+    s.strip_prefix('v').filter(|s| version(s).is_some())
+}
+
+pub(super) struct Target<'a> {
+    base: String,
+    pin: Option<&'a str>,
+    name: Option<&'a str>,
+}
+
+pub(super) fn target(source: &str) -> Result<Target<'_>> {
+    if !github_source(source, ".cvpack") {
+        return Err(SOURCE);
+    }
+    let parts: Vec<_> = source.trim_end_matches('/').split('/').skip(3).collect();
+    let [owner, repo, route @ ..] = parts.as_slice() else {
+        return Err(SOURCE);
+    };
+    let repo = repo.strip_suffix(".git").unwrap_or(repo);
+    if owner.contains('.') || repo.trim_matches('.').is_empty() {
+        return Err(SOURCE);
+    }
+    let raw = source.starts_with("https://raw.githubusercontent.com/");
+    let (mut pin, name) = match (raw, route) {
+        (false, [] | ["tree", "dist"] | ["releases"] | ["releases", "latest"]) => (None, None),
+        (false, ["releases", "tag", t]) => (Some(tag(t).ok_or(SOURCE)?), None),
+        (false, ["releases", "download", t, file]) => (Some(tag(t).ok_or(SOURCE)?), Some(*file)),
+        (false, ["releases", "latest", "download", file] | ["blob", "dist", file])
+        | (true, ["dist", file]) => (None, Some(*file)),
+        _ => return Err(SOURCE),
+    };
+    if let Some(file) = name {
+        let (id, v) = file
+            .strip_suffix(".cvpack")
+            .and_then(|n| n.rsplit_once('-'))
+            .ok_or(SOURCE)?;
+        if !super::external::identifier(id) || version(v).is_none() || pin.is_some_and(|t| t != v) {
+            return Err(SOURCE);
+        }
+        pin = Some(v);
+    }
+    Ok(Target {
+        base: format!("{owner}/{repo}"),
+        pin,
+        name,
+    })
+}
+
+pub(super) fn verify(url: &str, entry: &super::external::Entry) -> Result<()> {
+    let source = target(url)?;
+    let [a, b, c] = entry.version;
+    let name = format!("{}-{a}.{b}.{c}.cvpack", entry.id);
+    if source
+        .pin
+        .is_some_and(|v| version(v) != Some(entry.version))
+        || source.name.is_some_and(|v| v != name)
+    {
+        return Err(INTEGRITY);
+    }
+    if let Some(repo) = entry.details["repo"].as_str()
+        && let Ok(other) = target(repo)
+        && !other.base.eq_ignore_ascii_case(&source.base)
+    {
+        return Err(INTEGRITY);
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct Release {
     draft: bool,
     prerelease: bool,
+    tag_name: String,
+    #[serde(default)]
     assets: Vec<Asset>,
+}
+impl Release {
+    fn stable(&self) -> Option<&str> {
+        if self.draft || self.prerelease {
+            None
+        } else {
+            tag(&self.tag_name)
+        }
+    }
 }
 #[derive(Deserialize)]
 struct Asset {
-    id: u64,
     name: String,
     size: u64,
     digest: Option<String>,
 }
 #[derive(Deserialize)]
-struct Tree {
-    truncated: bool,
-    tree: Vec<Node>,
+struct Index {
+    format: u8,
+    id: String,
+    versions: std::collections::BTreeMap<String, serde_json::Value>,
 }
 #[derive(Deserialize)]
-struct Node {
-    path: String,
-    #[serde(rename = "type")]
-    kind: String,
-    size: Option<u64>,
-}
-
-enum Target<'a> {
-    Raw(String, Option<u64>),
-    Release(String, Option<&'a str>),
+struct Entry {
+    file: String,
+    size: u64,
+    sha256: String,
 }
 
 async fn resolve<F: Future<Output = Result<Vec<u8>>>>(
     source: &str,
+    list: bool,
+    current: Option<&str>,
     get: impl Fn(String, bool) -> F,
-) -> Result<Package> {
-    if !github_source(source, ".cvpack") {
-        return Err(SOURCE);
-    }
-    let source = source.trim_end_matches('/');
-    let parts: Vec<_> = source.split('/').skip(3).collect();
-    let [owner, repo, route @ ..] = parts.as_slice() else {
-        return Err(SOURCE);
-    };
-    let api = format!("https://api.github.com/repos/{owner}/{repo}");
-    let root = format!("https://raw.githubusercontent.com/{owner}/{repo}");
-    let latest = || Target::Release("latest".into(), None);
-    let target = match route {
-        _ if source.starts_with("https://raw.githubusercontent.com/") => {
-            Target::Raw(source.into(), None)
+) -> Result<Reply> {
+    let target = target(source)?;
+    let api = format!("https://api.github.com/repos/{}", target.base);
+    let route = target
+        .pin
+        .map_or_else(|| "latest".into(), |v| format!("tags/v{v}"));
+    let bytes = get(format!("{api}/releases/{route}"), false).await?;
+    let info: Release = serde_json::from_slice(&bytes).map_err(|_| SOURCE)?;
+    if list {
+        let mut versions = Vec::new();
+        if let Some(latest) = info.stable() {
+            versions.push(latest.to_owned())
         }
-        ["blob", path @ ..] => Target::Raw(format!("{root}/{}", path.join("/")), None),
-        ["releases"] | ["releases", "latest"] => latest(),
-        ["releases", "tag", tag] => Target::Release(format!("tags/{tag}"), None),
-        ["releases", "download", tag, name] => Target::Release(format!("tags/{tag}"), Some(name)),
-        ["releases", "latest", "download", name] => Target::Release("latest".into(), Some(name)),
-        _ => {
-            let (branch, prefix) = match route {
-                [] => ("HEAD", String::new()),
-                ["tree", branch] => (*branch, String::new()),
-                ["tree", branch, path @ ..] => (*branch, format!("{}/", path.join("/"))),
-                _ => return Err(SOURCE),
-            };
-            let bytes = get(format!("{api}/git/trees/{branch}?recursive=1"), false).await?;
-            let tree: Tree = serde_json::from_slice(&bytes).map_err(|_| SOURCE)?;
-            if tree.truncated {
-                return Err(SOURCE);
-            }
-            let mut candidates = tree.tree.into_iter().filter(|n| {
-                n.kind == "blob" && n.path.starts_with(&prefix) && n.path.ends_with(".cvpack")
-            });
-            match candidates.next() {
-                Some(node) if candidates.next().is_none() => {
-                    Target::Raw(format!("{root}/{branch}/{}", node.path), node.size)
+        for page in 1..=10 {
+            let bytes = get(format!("{api}/releases?per_page=100&page={page}"), false).await?;
+            let releases: Vec<Release> = serde_json::from_slice(&bytes).map_err(|_| SOURCE)?;
+            for release in &releases {
+                if let Some(v) = release.stable()
+                    && !versions.iter().any(|s| s == v)
+                {
+                    versions.push(v.to_owned())
                 }
-                None if route.is_empty() => latest(),
-                _ => return Err(SOURCE),
+            }
+            if releases.len() < 100 {
+                break;
             }
         }
-    };
-    let (url, name, size, sha, asset) = match target {
-        Target::Raw(url, size) => {
-            if !github_source(&url, ".cvpack") {
-                return Err(SOURCE);
-            }
-            let name = url.rsplit('/').next().ok_or(SOURCE)?.to_owned();
-            (url, name, size, None, false)
+        if versions.is_empty() {
+            return Err(SOURCE);
         }
-        Target::Release(route, name) => {
-            let bytes = get(format!("{api}/releases/{route}"), false).await?;
-            let info: Release = serde_json::from_slice(&bytes).map_err(|_| SOURCE)?;
-            if info.draft || (route == "latest" && info.prerelease) {
-                return Err(SOURCE);
-            }
-            let mut matches = info
-                .assets
-                .into_iter()
-                .filter(|a| a.name.ends_with(".cvpack") && name.is_none_or(|n| n == a.name));
-            let asset = matches.next().ok_or(SOURCE)?;
-            if matches.next().is_some() {
-                return Err(SOURCE);
-            }
-            (
-                format!("{api}/releases/assets/{}", asset.id),
-                asset.name,
-                Some(asset.size),
-                asset.digest,
-                true,
-            )
-        }
-    };
-    if name.len() > 255 || name.contains(['/', '\\']) || name.chars().any(char::is_control) {
+        return Ok(Reply::Versions(versions));
+    }
+    let v = info.stable().ok_or(SOURCE)?;
+    if target.pin.is_some_and(|pin| pin != v) {
         return Err(SOURCE);
     }
-    if size.is_some_and(|n| n > MAX_BYTES as u64) {
+    if let Some(current) = current
+        && version(current).ok_or(SOURCE)? >= version(v).ok_or(SOURCE)?
+    {
+        return Ok(Reply::Current);
+    }
+    let bytes = get(format!("{api}/contents/index.json?ref=dist"), true).await?;
+    let mut index: Index = serde_json::from_slice(&bytes).map_err(|_| DIST)?;
+    let entry: Entry =
+        serde_json::from_value(index.versions.remove(v).ok_or(DIST)?).map_err(|_| DIST)?;
+    let name = format!("{}-{v}.cvpack", index.id);
+    if index.format != 1
+        || !super::external::identifier(&index.id)
+        || entry.file != name
+        || target.name.is_some_and(|file| file != name)
+        || entry.size == 0
+        || entry.sha256.len() != 64
+        || !entry
+            .sha256
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    {
+        return Err(DIST);
+    }
+    if entry.size > MAX_BYTES as u64 {
         return Err(SIZE);
     }
-    let bytes = get(url, asset).await?;
-    if size.is_some_and(|n| n != bytes.len() as u64)
-        || sha.is_some_and(|s| s != format!("sha256:{}", digest(&bytes)))
+    if let Some(asset) = info.assets.iter().find(|a| a.name == name)
+        && (asset.size != entry.size
+            || asset
+                .digest
+                .as_ref()
+                .is_some_and(|s| s != &format!("sha256:{}", entry.sha256)))
     {
-        return Err("githubIntegrity");
+        return Err(INTEGRITY);
+    }
+    let bytes = get(format!("{api}/contents/{name}?ref=dist"), true).await?;
+    if bytes.len() as u64 != entry.size || digest(&bytes) != entry.sha256 {
+        return Err(INTEGRITY);
     }
     if !bytes.starts_with(b"PK\x03\x04") {
         return Err(INVALID);
     }
-    Ok(Package { name, bytes })
+    Ok(Reply::File { name, bytes })
 }
 
 #[cfg(test)]
@@ -240,136 +301,102 @@ mod tests {
     use std::future::ready;
 
     const REPO: &str = "https://github.com/acme/maps";
-    const API: &str = "https://api.github.com/repos/acme/maps/";
-    const RAW: &str = "https://raw.githubusercontent.com/acme/maps/main/data/map.cvpack";
-    // Only the downloader is under test here. The panel suite checks full archives.
+    const API: &str = "https://api.github.com/repos/acme/maps";
     const BODY: &[u8] = b"PK\x03\x04sample";
 
+    fn stable() -> serde_json::Value {
+        json!({"tag_name":"v1.2.3","draft":false,"prerelease":false})
+    }
     #[tokio::test]
-    async fn selects_only_cvpack_and_respects_explicit_tags() {
-        for (path, tag) in [
-            ("", "latest"),
-            ("/releases/latest/download/map.cvpack", "latest"),
-            ("/releases/tag/v1", "tags/v1"),
-            ("/releases/download/v1/map.cvpack", "tags/v1"),
-        ] {
-            let package = resolve(&format!("{REPO}{path}"), |url, asset| {
-                let bytes = if url == format!("{API}git/trees/HEAD?recursive=1") {
-                    assert!(path.is_empty() && !asset);
-                    json!({"truncated":false,"tree":[{"type":"blob","path":"map.zip"}]}).to_string().into_bytes()
-                } else if asset {
-                    assert_eq!(url, format!("{API}releases/assets/12"));
-                    BODY.to_vec()
-                } else {
-                    assert_eq!(url, format!("{API}releases/{tag}"));
-                    json!({"draft":false,"prerelease":false,"assets":[
-                        {"id":11,"name":"map.zip","size":12},
-                        {"id":12,"name":"map.cvpack","size":BODY.len(),"digest":format!("sha256:{}",digest(BODY))}
-                    ]}).to_string().into_bytes()
-                };
-                ready(Ok(bytes))
-            }).await.unwrap();
-            assert_eq!(package.bytes, BODY);
-            assert_eq!(package.name, "map.cvpack");
-        }
+    async fn versions_use_latest_first_then_stable_releases_only() {
+        let result = resolve(REPO, true, None, |url, raw| {
+            assert!(!raw);
+            let docs = if url == format!("{API}/releases/latest") {
+                stable()
+            } else {
+                assert_eq!(url, format!("{API}/releases?per_page=100&page=1"));
+                json!([
+                    {"tag_name":"v2.0.0","draft":false,"prerelease":true},
+                    {"tag_name":"v3.0.0","draft":true,"prerelease":false},
+                    {"tag_name":"v1.1.1","draft":false,"prerelease":false},
+                    stable(), {"tag_name":"v1.01.7","draft":false,"prerelease":false}
+                ])
+            };
+            ready(Ok(docs.to_string().into_bytes()))
+        })
+        .await
+        .unwrap();
+        let Reply::Versions(list) = result else {
+            panic!()
+        };
+        assert_eq!(list, ["1.2.3", "1.1.1"]);
     }
 
     #[tokio::test]
-    async fn directory_blob_and_raw_use_only_selected_package() {
-        for source in [
-            RAW,
-            &format!("{REPO}/blob/main/data/map.cvpack"),
-            &format!("{REPO}/tree/main/data"),
-        ] {
-            let package = resolve(source, |url, asset| {
-                assert!(!asset);
-                if url == RAW {
-                    return ready(Ok(BODY.to_vec()));
-                }
-                assert_eq!(url, format!("{API}git/trees/main?recursive=1"));
-                ready(Ok(json!({"truncated":false,"tree":[
-                    {"type":"blob","path":"data/map.zip"},
-                    {"type":"blob","path":"database/other.cvpack"},
-                    {"type":"blob","path":"data/map.cvpack","size":BODY.len()}
-                ]})
-                .to_string()
-                .into_bytes()))
+    async fn updates_check_versions_before_reading_dist() {
+        for version in ["1.2.3", "1.10.0"] {
+            let reply = resolve(REPO, false, Some(version), |url, raw| {
+                assert_eq!(url, format!("{API}/releases/latest"));
+                assert!(!raw);
+                ready(Ok(stable().to_string().into_bytes()))
             })
             .await
             .unwrap();
-            assert_eq!(package.name, "map.cvpack");
-            assert_eq!(package.bytes, BODY);
+            assert!(matches!(reply, Reply::Current))
         }
     }
 
     #[tokio::test]
-    async fn reject_bad_sources_before_network_and_untrusted_redirects() {
-        for url in [
-            "https://github.com/acme/maps/releases/download/v1/map.zip",
-            "https://github.com/acme/maps/releases/latest/download/map.zip",
-            "https://github.com/acme/maps/blob/main/map.zip",
-            "https://raw.githubusercontent.com/acme/maps/main/map.zip",
-            "https://github.com/acme/maps/blob/main/../map.cvpack",
-            "https://github.com/acme/maps?token=private",
-            "https://localhost/acme/maps",
-        ] {
-            assert_eq!(
-                resolve(url, |_, _| async { panic!("unexpected request") })
-                    .await
-                    .err(),
-                Some(SOURCE)
-            );
-        }
-        let path = "/github-production-release-asset/12/abcd?sig=value";
-        assert!(
-            asset_location(&format!(
-                "https://release-assets.githubusercontent.com{path}"
-            ))
-            .is_ok()
-        );
-        for origin in [
-            "http://objects.githubusercontent.com",
-            "https://localhost",
-            "https://release-assets.githubusercontent.com.invalid",
-            "https://user@objects.githubusercontent.com",
-            "https://objects.githubusercontent.com:1234",
-        ] {
-            assert!(asset_location(&format!("{origin}{path}")).is_err());
-        }
-    }
-
-    #[tokio::test]
-    async fn refuse_ambiguous_corrupt_or_oversized_releases() {
-        let file = json!({"id":1,"name":"map.cvpack","size":BODY.len()});
-        for (assets, error) in [
-            (json!([{"id":1,"name":"map.zip","size":BODY.len()}]), SOURCE),
-            (json!([file, file]), SOURCE),
+    async fn pins_exact_release_and_checks_dist_before_returning_bytes() {
+        for (file, size, hash, error) in [
+            ("maps-1.2.3.cvpack", BODY.len(), digest(BODY), None),
+            ("maps-1.2.3.zip", BODY.len(), digest(BODY), Some(DIST)),
+            ("../maps-1.2.3.cvpack", BODY.len(), digest(BODY), Some(DIST)),
+            ("maps-1.2.3.cvpack", MAX_BYTES + 1, digest(BODY), Some(SIZE)),
             (
-                json!([{"id":1,"name":"map.cvpack","size":MAX_BYTES+1}]),
-                SIZE,
+                "maps-1.2.3.cvpack",
+                BODY.len(),
+                "0".repeat(64),
+                Some(INTEGRITY),
             ),
-            (
-                json!([{"id":1,"name":"map.cvpack","size":1}]),
-                "githubIntegrity",
-            ),
-            (
-                json!([{"id":1,"name":"map.cvpack","size":BODY.len(),"digest":"sha256:wrong"}]),
-                "githubIntegrity",
-            ),
+            ("maps-1.2.3.cvpack", 1, digest(BODY), Some(INTEGRITY)),
         ] {
-            let result = resolve(&format!("{REPO}/releases/latest"), |_, asset| {
-                if asset {
-                    assert_eq!(error, "githubIntegrity");
-                    return ready(Ok(BODY.to_vec()));
+            let reply=resolve(&format!("{REPO}/releases/tag/v1.2.3"),false,None,|url,raw|{
+                if !raw{
+                    assert_eq!(url,format!("{API}/releases/tags/v1.2.3"));
+                    return ready(Ok(stable().to_string().into_bytes()))
                 }
-                ready(Ok(
-                    json!({"draft":false,"prerelease":false,"assets":assets})
-                        .to_string()
-                        .into_bytes(),
-                ))
-            })
-            .await;
-            assert_eq!(result.err(), Some(error));
+                if url==format!("{API}/contents/index.json?ref=dist"){
+                    return ready(Ok(json!({"format":1,"id":"maps","versions":{"1.2.3":{"file":file,"size":size,"sha256":hash}}}).to_string().into_bytes()))
+                }
+                assert_eq!(url,format!("{API}/contents/maps-1.2.3.cvpack?ref=dist"));
+                ready(Ok(BODY.to_vec()))
+            }).await;
+            match reply {
+                Ok(Reply::File { name, bytes }) => {
+                    assert_eq!(error, None);
+                    assert_eq!(name, file);
+                    assert_eq!(bytes, BODY)
+                }
+                Err(e) => assert_eq!(error, Some(e)),
+                _ => panic!(),
+            }
+        }
+    }
+    #[test]
+    fn refuse_unsafe_routes_and_tags() {
+        for path in [
+            "/tree/main",
+            "/blob/main/maps-1.0.0.cvpack",
+            "/blob/dist/maps-1.0.0.zip",
+            "/blob/dist/../maps-1.0.0.cvpack",
+            "/releases/tag/v1",
+            "/releases/tag/v1.02.0",
+            "/releases/tag/v1.2.3-beta",
+            "/releases/download/v1.0.0/maps-2.0.0.cvpack",
+            "?token=private",
+        ] {
+            assert!(target(&format!("{REPO}{path}")).is_err());
         }
     }
 }

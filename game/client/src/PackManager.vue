@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { useGithubVersions } from '../../../shared/cvpack/useGithubVersions'
 import PackDescription from '../../../shared/cvpack/PackDescription.vue'
 import { usePackUpdates } from './ui/packUpdates'
 import builtinIcon from '../../builtin/trail/icon.png?inline'
@@ -33,6 +34,14 @@ const choice = ref<string>()
 const problem = ref<Message['key']>()
 const panel = ref<'github' | 'remove'>()
 const address = ref('')
+const {
+  versions,
+  selected: release,
+  loading,
+  failure,
+  pinned,
+  refresh,
+} = useGithubVersions(() => (panel.value === 'github' ? address.value : ''))
 const picker = ref<HTMLInputElement>()
 const busy = ref(false)
 const life = new AbortController()
@@ -118,6 +127,15 @@ async function install(source: () => Promise<Files>, current?: Files) {
     try {
       files = await source()
     } catch (error) {
+      if (error instanceof Error && error.message === 'githubLimited') {
+        problem.value = 'packs.githubLimited'
+        return
+      }
+      if (error instanceof Error && ['githubIntegrity', 'githubDist'].includes(error.message)) {
+        problem.value =
+          error.message === 'githubDist' ? 'packs.githubDist' : 'packs.githubIntegrity'
+        return
+      }
       const invalid =
         error instanceof SyntaxError ||
         (error instanceof Error &&
@@ -163,8 +181,9 @@ function choose() {
   if (file) void install(() => localPack(file))
 }
 function github() {
+  if (!pinned.value) return
   void install(() =>
-    githubPack(address.value, AbortSignal.any([life.signal, AbortSignal.timeout(15000)])),
+    githubPack(pinned.value, AbortSignal.any([life.signal, AbortSignal.timeout(15000)])),
   )
 }
 async function remove() {
@@ -299,6 +318,7 @@ function save() {
       :title="t(panel === 'github' ? 'packs.github' : 'packs.remove')"
       :busy="busy"
       :confirm="panel === 'github' ? t('packs.install') : t('menu.confirmDelete')"
+      :confirm-disabled="panel === 'github' && !pinned"
       :negative="panel === 'remove'"
       @close="open()"
       @confirm="panel === 'github' ? github() : remove()"
@@ -310,8 +330,22 @@ function save() {
             type="url"
             v-model.trim="address"
             :disabled="busy"
+            @input="problem = undefined"
             @keydown.enter.prevent="github"
         /></label>
+        <p v-if="loading" role="status">{{ t('packs.loadingVersions') }}</p>
+        <template v-else-if="failure">
+          <p role="alert">
+            {{ t(failure.message === 'githubLimited' ? 'packs.githubLimited' : 'packs.network') }}
+          </p>
+          <button type="button" @click="refresh">{{ t('packs.retryVersions') }}</button>
+        </template>
+        <label v-else-if="versions.length" class="release-choice"
+          >{{ t('packs.releaseVersion') }}
+          <select v-model="release" :disabled="busy" @change="problem = undefined">
+            <option v-for="v in versions" :key="v" :value="v">{{ 'v' + v }}</option>
+          </select>
+        </label>
         <p>{{ t('packs.formats') }}</p>
       </template>
       <p v-else-if="info && selected">
@@ -323,6 +357,13 @@ function save() {
   </div>
 </template>
 <style scoped>
+/* Contain the full-row select hit area provided by SettingsPanel. */
+.config .pack-manager .release-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .config .pack-manager {
   --gap: calc(6 * var(--unit));
   display: grid;
@@ -430,6 +471,13 @@ function save() {
   grid-template-columns: minmax(0, 1fr);
 }
 @container (max-width: 650px) {
+  /* Contain the full-row select hit area provided by SettingsPanel. */
+  .config .pack-manager .release-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
   .config .pack-manager {
     grid-template-columns: 38% minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto auto;

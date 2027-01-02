@@ -1,20 +1,32 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
-import { NModal, NInput, NButton, NIcon, NAlert, NForm, NFormItem } from 'naive-ui'
+import { onUnmounted, ref, watch } from 'vue'
+import { NModal, NInput, NSelect, NButton, NIcon, NAlert, NForm, NFormItem } from 'naive-ui'
 import { DocumentOutline } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
+import { useGithubVersions } from '../../../shared/cvpack/useGithubVersions'
 import { local } from '../../../shared/cvpack/source'
 import { normalize, metadata } from '../../../shared/cvpack/manifest'
 import { errorKey, usePanel } from './panel'
 const { origin } = defineProps<{ origin: 'local' | 'github' }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
-const { pending, act, githubPackage } = usePanel()
+const { pending, act, githubPackage, githubVersions } = usePanel()
 const input = ref('')
 const file = ref<File>()
 const picker = ref<HTMLInputElement>()
 const busy = ref(false)
 const error = ref('')
+const {
+  versions,
+  selected: release,
+  loading,
+  failure,
+  pinned,
+  refresh,
+} = useGithubVersions(() => input.value, githubVersions)
+watch([input, release], () => {
+  error.value = ''
+})
 const controller = new AbortController()
 onUnmounted(() => controller.abort())
 function choose(event: Event) {
@@ -26,12 +38,12 @@ function choose(event: Event) {
   error.value = file.value ? '' : 'errors.packageInvalid'
 }
 async function install() {
-  if (busy.value || pending.value || (origin === 'local' && !file.value)) return
+  if (busy.value || pending.value || (origin === 'local' ? !file.value : !pinned.value)) return
   busy.value = true
   error.value = ''
   try {
     // Never send private query strings or fragments to the server or players.
-    const source = origin === 'github' ? input.value.trim().split(/[?#]/, 1)[0]! : undefined
+    const source = origin === 'github' ? pinned.value : undefined
     const data =
       source !== undefined
         ? await githubPackage(source, controller.signal)
@@ -62,14 +74,35 @@ async function install() {
     @update:show="emit('close')"
   >
     <NForm label-placement="top" @submit.prevent="install">
-      <NFormItem v-if="origin === 'github'" :label="t('packages.url')" :show-feedback="false">
-        <NInput
-          v-model:value="input"
-          :disabled="busy"
-          :input-props="{ 'aria-label': t('packages.url'), required: true }"
-          :placeholder="t('packages.hint')"
-        />
-      </NFormItem>
+      <template v-if="origin === 'github'">
+        <NFormItem :label="t('packages.url')" :show-feedback="false">
+          <NInput
+            v-model:value="input"
+            :disabled="busy"
+            :input-props="{ 'aria-label': t('packages.url'), required: true }"
+            :placeholder="t('packages.hint')"
+          />
+        </NFormItem>
+        <span v-if="loading" role="status">{{ t('packages.loadingVersions') }}</span>
+        <template v-else-if="failure">
+          <NAlert type="error" role="alert">{{
+            t(errorKey(failure) === 'errors.failed' ? 'errors.github' : errorKey(failure))
+          }}</NAlert>
+          <NButton @click="refresh">{{ t('packages.retryVersions') }}</NButton>
+        </template>
+        <NFormItem
+          v-else-if="versions.length"
+          :label="t('packages.releaseVersion')"
+          :show-feedback="false"
+        >
+          <NSelect
+            v-model:value="release"
+            :aria-label="t('packages.releaseVersion')"
+            :disabled="busy"
+            :options="versions.map((value) => ({ label: 'v' + value, value }))"
+          />
+        </NFormItem>
+      </template>
       <template v-else>
         <p>{{ t('packages.fileHint') }}</p>
         <input
@@ -99,7 +132,7 @@ async function install() {
           type="primary"
           attr-type="submit"
           :loading="busy"
-          :disabled="!!pending || (origin === 'local' ? !file : !input.trim())"
+          :disabled="!!pending || (origin === 'local' ? !file : !pinned)"
           >{{ t('packages.install') }}</NButton
         >
       </div>

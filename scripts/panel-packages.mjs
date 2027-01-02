@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import { filesFor, packBytes } from './panel-fixtures.mjs'
-import { github, local, validSource } from '../shared/cvpack/source.ts'
+import { catalog, stable } from './github-fixture.mjs'
+import { github, githubVersions, local, validSource } from '../shared/cvpack/source.ts'
 import {
   activate,
   importedMods,
@@ -99,73 +100,114 @@ for (const invalid of [
   await assert.rejects(local(invalid))
 const prefix = 'https://github.com/team/repo'
 const api = 'https://api.github.com/repos/team/repo/'
-const raw = 'https://raw.githubusercontent.com/team/repo/main/'
 const signal = new AbortController().signal
-let calls = 0
-const download = async (url, opts) => {
-  assert.equal(opts.credentials, 'omit')
-  assert.equal(opts.referrerPolicy, 'no-referrer')
-  calls++
-  if (url === api + 'git/trees/main?recursive=1')
-    return Response.json({
-      tree: ['bay/bay.cvpack', 'bay/data.json', 'other/demo.cvpack'].map((path) => ({
-        type: 'blob',
-        path,
-      })),
-    })
-  if (url === raw + 'bay/bay.cvpack') return new Response(portable)
-  if (url === raw + 'bay.cvpack') return new Response(portable)
-  if (url === api + 'releases/latest' || url === api + 'releases/tags/v1.2.3')
-    return Response.json({ assets: [{ id: 23, name: 'bay.cvpack', size: portable.length }] })
-  if (url === api + 'releases/assets/23') {
-    assert.equal(opts.headers.Accept, 'application/octet-stream')
-    return new Response(portable)
+const requests = []
+function fixture(
+  index = catalog('bay', '1.0.0', portable),
+  info = stable('1.0.0'),
+  body = portable,
+) {
+  return async (url, opts) => {
+    assert.equal(opts.credentials, 'omit')
+    assert.equal(opts.referrerPolicy, 'no-referrer')
+    assert.equal(opts.redirect, 'error')
+    requests.push(url)
+    if (url === api + 'releases/latest' || url === api + 'releases/tags/v1.0.0')
+      return Response.json(info)
+    if (url === api + 'releases?per_page=100&page=1')
+      return Response.json([
+        { ...stable('9.0.0'), draft: true },
+        { ...stable('8.0.0'), prerelease: true },
+        stable('invalid'),
+        stable('0.9.0'),
+        info,
+      ])
+    assert.equal(opts.headers.Accept, 'application/vnd.github.raw+json')
+    if (url === api + 'contents/index.json?ref=dist') return Response.json(index)
+    if (url === api + 'contents/bay-1.0.0.cvpack?ref=dist') return new Response(body)
+    throw new Error('Unexpected URL ' + url)
   }
-  if (url === api + 'git/trees/HEAD?recursive=1') return Response.json({ tree: [] })
-  throw new Error('Unexpected URL ' + url)
 }
-for (const url of [
-  raw + 'bay.cvpack',
-  prefix + '/blob/main/bay.cvpack',
-  prefix + '/tree/main/bay',
-  raw + 'bay/bay.cvpack',
-  prefix,
-  prefix + '/releases',
-  prefix + '/releases/latest',
-  prefix + '/releases/tag/v1.2.3',
-  prefix + '/releases/download/v1.2.3/bay.cvpack',
-  prefix + '/releases/latest/download/bay.cvpack',
+assert.deepEqual(await githubVersions(prefix, signal, fixture()), ['1.0.0', '0.9.0'])
+for (const path of [
+  '',
+  '.git',
+  '/tree/dist',
+  '/releases',
+  '/releases/latest',
+  '/releases/tag/v1.0.0',
+  '/releases/download/v1.0.0/bay-1.0.0.cvpack',
+  '/blob/dist/bay-1.0.0.cvpack',
 ]) {
+  const url = prefix + path
   assert.ok(validSource(url))
-  assert.deepEqual(await github(url, signal, download), files)
+  assert.deepEqual(await github(url, signal, fixture()), files)
 }
-const count = calls
+await assert.rejects(
+  githubVersions(
+    prefix,
+    signal,
+    async () => new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0' } }),
+  ),
+  /githubLimited/,
+)
+requests.length = 0
 for (const url of [
   'http://github.com/team/repo',
   'https://github.com.invalid/team/repo',
-  prefix + '/releases/download/v1.2.3/bay.wasm',
-  prefix + '/releases/download/v1.2.3/bay.zip',
-  prefix + '/releases/latest/download/bay.zip',
-  prefix + '/blob/main/bay.zip',
-  raw + 'bay.zip',
-  prefix + '/blob/main/bay.json',
-  raw + 'bay/manifest.json',
   'https://user:pass@github.com/team/repo',
   'https://@github.com/team/repo',
   'https://github.com:443/team/repo',
-  'https://raw.githubusercontent.com/team/repo/main//file.cvpack',
-  raw + 'bay.cvpack?token=secret',
-  raw + 'bay.cvpack#',
-  prefix + '?',
-  prefix + '#readme',
-  prefix + '/tree/../releases',
-  prefix + '/tree/main/%2e%2e/file',
-  prefix + '/tree/main/\\private',
+  'https://raw.githubusercontent.com/team/repo/main/bay-1.0.0.cvpack',
+  ...[
+    '/tree/main',
+    '/blob/main/bay-1.0.0.cvpack',
+    '/blob/dist/bay-1.0.0.zip',
+    '/releases/download/v1.0.0/bay.zip',
+    '/releases/latest/download/bay.zip',
+    '/releases/tag/v01.0.0',
+    '/releases/tag/v1.0.0-beta',
+    '/tree/../releases',
+    '/tree/main/%2e%2e',
+    '?token=secret',
+    '#readme',
+  ].map((p) => prefix + p),
 ]) {
-  assert.equal(validSource(url), false)
-  await assert.rejects(github(url, signal, download))
+  assert.equal(validSource(url), false, url)
+  await assert.rejects(github(url, signal, fixture()))
 }
-assert.equal(count, calls)
+assert.deepEqual(requests, [])
+await assert.rejects(github(prefix, signal, fixture(), '1.0.0'), /githubCurrent/)
+assert.deepEqual(requests, [api + 'releases/latest'])
+for (const info of [
+  { ...stable('1.0.0'), draft: true },
+  { ...stable('1.0.0'), prerelease: true },
+  stable('2.0.0'),
+])
+  await assert.rejects(
+    github(prefix + '/releases/tag/v1.0.0', signal, fixture(undefined, info)),
+    /github/,
+  )
+for (const change of [
+  { file: '../bay-1.0.0.cvpack' },
+  { file: 'bay-1.0.0.zip' },
+  { size: 0 },
+  { sha256: 'bad' },
+  { size: 8388609 },
+  { size: 1 },
+  { sha256: '0'.repeat(64) },
+]) {
+  const index = catalog('bay', '1.0.0', portable)
+  Object.assign(index.versions['1.0.0'], change)
+  await assert.rejects(
+    github(prefix, signal, fixture(index)),
+    /githubDist|githubIntegrity|packageSize/,
+  )
+}
+await assert.rejects(
+  github(prefix, signal, fixture(catalog('bay', '2.0.0', portable))),
+  /githubDist/,
+)
 const shader = filesFor(
   'mist',
   { type: ['resource'], resources: ['shader'], name: 'Mist' },
@@ -174,38 +216,16 @@ const shader = filesFor(
       JSON.stringify({ passes: [{ op: 'bloom', input: 'color', output: 'glow' }] }) + '\n',
   },
 )
-assert.deepEqual(await local([input(packBytes(shader), 'mist.cvpack')]), shader)
-assert.deepEqual(
-  await github(prefix, signal, async (url) => {
-    if (url === api + 'git/trees/HEAD?recursive=1')
-      return Response.json({ tree: [{ type: 'blob', path: 'mist.cvpack' }] })
-    assert.equal(url, 'https://raw.githubusercontent.com/team/repo/HEAD/mist.cvpack')
-    return new Response(packBytes(shader))
-  }),
-  shader,
-)
-await assert.rejects(github(prefix + '/tree/main', signal, download))
-await assert.rejects(github(prefix + '/tree/main/empty', signal, download))
+const other = packBytes(shader)
+assert.deepEqual(await local([input(other, 'mist.cvpack')]), shader)
 await assert.rejects(
-  github(prefix, signal, async () =>
-    Response.json({ tree: [{ type: 'blob', path: '../bad.cvpack' }] }),
-  ),
+  github(prefix, signal, fixture(catalog('bay', '1.0.0', other), undefined, other)),
+  /githubIntegrity/,
 )
 await assert.rejects(
-  github(prefix + '/releases/latest', signal, async () =>
-    Response.json({
-      assets: [
-        { id: 1, name: 'a.cvpack' },
-        { id: 2, name: 'b.cvpack' },
-      ],
-    }),
-  ),
-)
-await assert.rejects(github(prefix + '/releases/download/v1.2.3/other.cvpack', signal, download))
-await assert.rejects(
-  github(raw + 'bay.cvpack', signal, async () => new Response('x'.repeat(8 * 1024 * 1024 + 1))),
+  github(prefix, signal, async () => new Response('x'.repeat(8 * 1024 * 1024 + 1))),
   /packageSize/,
 )
 console.log(
-  'Shared .cvpack loader preserved SDK files and mocked GitHub repository, tag and release bytes',
+  'Release selection, metadata-only update check, dist downloads and integrity checks passed',
 )

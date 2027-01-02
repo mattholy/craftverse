@@ -1,5 +1,5 @@
 import validate from 'virtual:cv-manifest.cv-schema'
-import { localeFile, maxBytes, type Files } from './source'
+import { updateUrl, localeFile, maxBytes, type Files } from './source'
 import { png } from './archive'
 
 import { localized, translations, type LocalizedText, type Catalog } from './locales'
@@ -59,22 +59,7 @@ export function defaultName(m: Manifest) {
   return localized(m.name ?? m.id, fallback, fallback)
 }
 
-export function updateUrl(repo: unknown) {
-  if (typeof repo !== 'string' || repo.length > 2048) return
-  const match = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)\/?$/.exec(repo)
-  if (!match) return
-  const name = match[2]!.replace(/\.git$/, '')
-  if (!name || /^\.+$/.test(name)) return
-  return 'https://github.com/' + match[1] + '/' + name + '/releases/latest'
-}
-export function compareVersions(a: string, b: string) {
-  const other = b.split('.').map(Number)
-  for (const [i, part] of a.split('.').entries()) {
-    const delta = Number(part) - other[i]!
-    if (delta) return delta
-  }
-  return 0
-}
+export { compareVersions, updateUrl } from './source'
 
 // JSON.parse accepts duplicate keys. Reject ambiguous manifest and config
 // objects, including escaped spellings of the same member name.

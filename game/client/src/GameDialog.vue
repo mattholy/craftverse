@@ -9,6 +9,7 @@ const props = defineProps<{
   confirm?: string
   negative?: boolean
   busy?: boolean
+  confirmDisabled?: boolean
   wide?: boolean
 }>()
 const emit = defineEmits<{ close: []; confirm: [] }>()
@@ -45,7 +46,7 @@ onBeforeUnmount(() => dialog.value?.close())
         v-if="confirm"
         type="button"
         :class="{ negative }"
-        :disabled="busy"
+        :disabled="busy || confirmDisabled"
         @click="emit('confirm')"
       >
         {{ confirm }}

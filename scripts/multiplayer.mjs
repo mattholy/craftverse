@@ -1,3 +1,4 @@
+import { mockDist } from './github-fixture.mjs'
 import { checkRoomPath, checkRoomPacks } from './room-checks.mjs'
 import { coastOrders, rejectedOrders } from './guest-orders.mjs'
 import { guestPanels } from './guest-panels.mjs'
@@ -399,18 +400,14 @@ try {
       }),
     },
   )
-  const source = 'https://raw.githubusercontent.com/example/packs/main/glow.cvpack'
-  let requests = 0
+  const source = 'https://github.com/example/packs'
+  const requestLogs = []
   for (const guest of [form, other.form]) {
-    await guest.page().route(source, (route) => {
-      requests++
-      return route.fulfill({
-        contentType: 'application/octet-stream',
-        body: packBytes(shader),
-        headers: { 'access-control-allow-origin': '*' },
-      })
-    })
+    requestLogs.push(
+      await mockDist(guest.page(), 'example/packs', 'glow', '1.0.0', packBytes(shader), '2.0.0'),
+    )
   }
+  const requests = () => requestLogs.flat()
   const paint = (id, color) =>
     filesFor(
       id,
@@ -447,11 +444,11 @@ try {
     await expect(guest.locator('.source')).toHaveText(source)
     await expect(guest.locator('.replica')).toHaveCount(0)
   }
-  expect(requests).toBe(0)
+  expect(requests()).toHaveLength(0)
   await expect(online).toHaveText('0')
   await form.getByRole('button', { name: '取消连接' }).click()
   await expect(form.locator('.requirements')).toHaveCount(0)
-  expect(requests).toBe(0)
+  expect(requests()).toHaveLength(0)
   await form.getByRole('button', { name: '检测连接' }).click()
   await expect(form.locator('.requirements article')).toHaveCount(3)
   const glow = (guest) => guest.locator('[data-shader="glow"]').getByRole('slider')
@@ -495,7 +492,8 @@ try {
     await readOnlyBloom(guest)
     await expect(guest.locator('li')).toHaveCount(2)
   }
-  expect(requests).toBe(2)
+  expect(requests().filter((p) => p.endsWith('.cvpack?ref=dist'))).toHaveLength(2)
+  expect(requests()).not.toContain('releases/latest')
   console.log(
     'Required local and GitHub cvpacks, explicit consent, live priority updates, independent bloom and cached rejoin OK',
   )

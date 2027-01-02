@@ -54,31 +54,43 @@ export function createPackUpdates(fetchRelease = githubPack) {
       sync([])
       return
     }
-    const queue = new Set<string>()
+    const queue = new Map<string, string>()
     for (const files of installed.values()) {
       const url = updateUrl(info(files)?.repo)
-      if (url) queue.add(url)
+      if (url) {
+        const current = manifest(files).version
+        const previous = queue.get(url)
+        if (!previous || compareVersions(current, previous) > 0) queue.set(url, current)
+      }
     }
     // A missing repository or a rate limit should never block entering a
     // world. Verify the actual archive before offering it to the player.
-    const jobs = queue.values()
+    const jobs = queue.entries()
     async function worker() {
-      for (const url of jobs) {
+      for (const [url, versionInstalled] of jobs) {
         if (signal.aborted) return
         try {
           const next = await fetchRelease(
             url,
             AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-          )
+            versionInstalled,
+          ).catch((error: unknown) => {
+            if (error instanceof Error && error.message === 'githubCurrent') return
+            throw error
+          })
           if (signal.aborted) return
-          const { id, version } = manifest(next)
-          const current = installed.get(id)
           // A repository can replace its release with a different archive.
           // Discard the previous offer for this URL before verifying the new one.
           const changes = new Map(available.value)
           for (const [key, previous] of changes) {
             if (updateUrl(info(previous)?.repo) === url) changes.delete(key)
           }
+          if (!next) {
+            available.value = changes
+            continue
+          }
+          const { id, version } = manifest(next)
+          const current = installed.get(id)
           if (
             current &&
             updateUrl(info(current)?.repo) === url &&

@@ -54,7 +54,7 @@ struct Runtime<'a> {
     graph: Option<&'a str>,
 }
 
-fn identifier(value: &str) -> bool {
+pub(super) fn identifier(value: &str) -> bool {
     (1..=64).contains(&value.len())
         && value
             .bytes()

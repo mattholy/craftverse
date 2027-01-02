@@ -297,18 +297,35 @@ test('shader graph mirrors the single 4096-byte renderer pass', async () => {
 })
 
 test('GitHub downloads are explicit, cancellable and verified before storage', async () => {
-  const url = 'https://github.com/team/game/blob/main/mist.cvpack'
+  const url = 'https://github.com/team/game'
   const req = { ...requirement(effect), github: url }
   const signal = new AbortController().signal
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(new Response(null, { status: 404 }))
-    .mockResolvedValueOnce(
-      new Response(cvpack({ 'manifest.json': manifest, 'effects.json': effect.trim() })),
-    )
-    .mockResolvedValueOnce(
-      new Response(cvpack({ 'manifest.json': manifest, 'effects.json': effect })),
-    )
+  let attempt = 0
+  const fetch = vi.fn(async (url: string) => {
+    const root = 'https://api.github.com/repos/team/game/'
+    if (url === root + 'releases/tags/v0.1.0') {
+      if (!attempt++) return new Response(null, { status: 404 })
+      return Response.json({ draft: false, prerelease: false, tag_name: 'v0.1.0' })
+    }
+    const data = cvpack({
+      'manifest.json': manifest,
+      'effects.json': attempt === 2 ? effect.trim() : effect,
+    })
+    if (url === root + 'contents/index.json?ref=dist')
+      return Response.json({
+        format: 1,
+        id: 'mist',
+        versions: {
+          '0.1.0': {
+            file: 'mist-0.1.0.cvpack',
+            size: data.length,
+            sha256: createHash('sha256').update(data).digest('hex'),
+          },
+        },
+      })
+    expect(url).toBe(root + 'contents/mist-0.1.0.cvpack?ref=dist')
+    return new Response(data)
+  })
   vi.stubGlobal('fetch', fetch)
   expect(validSource(url)).toBe(true)
   await expect(installGithub({ ...req, github: url + '?token=secret' }, signal)).rejects.toThrow(
@@ -323,7 +340,7 @@ test('GitHub downloads are explicit, cancellable and verified before storage', a
   expect(records.size).toBe(0)
   await installGithub(req, signal)
   expect(await loadInstalled(req)).toEqual({ kind: 'shader', effects: effect })
-  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch).toHaveBeenCalledTimes(7)
   expect(await records.get(req.digest)!.text()).not.toContain('github')
 })
 

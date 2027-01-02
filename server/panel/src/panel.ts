@@ -12,7 +12,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useDialog, useMessage } from 'naive-ui'
 import { localized, type LocalizedText } from '../../../shared/cvpack/locales'
-import { local, validSource } from '../../../shared/cvpack/source'
+import { local, validSource, verifyGithubManifest } from '../../../shared/cvpack/source'
 import zh from '../localization/zh-CN.json'
 
 export type Session = 'guest' | 'change' | 'ready'
@@ -215,19 +215,28 @@ function createPanel() {
       refresh()
     }
   }
-  async function githubPackage(source: string, signal: AbortSignal) {
+  async function githubVersions(source: string, signal: AbortSignal): Promise<string[]> {
+    try {
+      return await (await post('githubVersions', { github: source }, signal)).json()
+    } catch (error) {
+      if (errorKey(error) === 'errors.auth') expired()
+      throw error
+    }
+  }
+  async function githubPackage(source: string, signal: AbortSignal, current?: string) {
     if (!validSource(source)) throw new Error('github')
     try {
       const response = await post(
         'githubPackage',
-        { github: source },
+        { github: source, current },
         AbortSignal.any([signal, AbortSignal.timeout(100000)]),
       )
+      if (response.status === 204) throw new Error('githubCurrent')
       const disposition = response.headers.get('Content-Disposition')
       const name = disposition?.match(/^attachment; filename\*=UTF-8''(.+)$/)?.[1]
       if (!name) throw new Error('packageInvalid')
       const file = new File([await response.arrayBuffer()], decodeURIComponent(name))
-      return await local([file])
+      return verifyGithubManifest(await local([file]), file.name, source)
     } catch (error) {
       if (errorKey(error) === 'errors.auth') expired()
       throw error
@@ -395,6 +404,7 @@ function createPanel() {
     uploads,
     readPackages,
     githubPackage,
+    githubVersions,
     act,
     confirm,
     copy,

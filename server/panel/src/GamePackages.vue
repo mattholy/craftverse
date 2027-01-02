@@ -159,7 +159,11 @@ async function check(item: Upload, version: string) {
   if (!source || checking.value) return
   checking.value = true
   try {
-    const files = await githubPackage(source, controller.signal)
+    const highest = uploads.value.reduce(
+      (v, u) => (u.id === item.id && compareVersions(u.version, v) > 0 ? u.version : v),
+      version,
+    )
+    const files = await githubPackage(source, controller.signal, highest)
     const candidate = metadata(files, locale.value)
     if (!candidate || candidate.id !== item.id || updateUrl(candidate.repo) !== source)
       throw new Error()
@@ -189,6 +193,11 @@ async function check(item: Upload, version: string) {
       message.info(t('packages.newVersion', { version: candidate.version }))
     }
   } catch (e) {
+    if (e instanceof Error && e.message === 'githubCurrent') {
+      delete checks.value[item.revision]
+      if (!controller.signal.aborted) message.info(t('packages.current'))
+      return
+    }
     const key = errorKey(e)
     if (!controller.signal.aborted)
       message.error(t(key === 'errors.failed' ? 'errors.github' : key))

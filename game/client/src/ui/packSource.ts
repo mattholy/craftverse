@@ -6,8 +6,8 @@ import builtinIcon from '../../../builtin/trail/icon.png?inline'
 export async function localPack(file: File) {
   return fromDocuments(await local([file]))
 }
-export async function githubPack(input: string, signal: AbortSignal) {
-  return fromDocuments(await github(input, signal))
+export async function githubPack(input: string, signal: AbortSignal, current?: string) {
+  return fromDocuments(await github(input, signal, fetch, current))
 }
 
 export function exportPack(files: Files) {

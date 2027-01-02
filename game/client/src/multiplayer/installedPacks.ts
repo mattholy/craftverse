@@ -4,6 +4,7 @@ import { normalize } from '../../../../shared/cvpack/manifest'
 import validateManifest from 'virtual:cv-manifest-schema'
 import {
   github,
+  pinnedSource,
   local,
   maxBytes,
   maxFiles,
@@ -301,9 +302,15 @@ export async function installLocal(req: Requirement, files: File[]): Promise<voi
 
 export async function installGithub(req: Requirement, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted()
-  if (!req.github || !validSource(req.github)) throw invalid()
+  if (!req.github) throw invalid()
+  let url: string
+  try {
+    url = pinnedSource(req.github, req.version)
+  } catch {
+    throw invalid()
+  }
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(90000)])
-  const data = await github(req.github, timeout).catch((error: unknown) => {
+  const data = await github(url, timeout).catch((error: unknown) => {
     signal.throwIfAborted()
     if (
       error instanceof SyntaxError ||

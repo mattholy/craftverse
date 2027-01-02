@@ -508,13 +508,13 @@ impl Packs {
         }
         let (mut files, source) = match install {
             Installation::Local(files) => (files, None),
-            Installation::Github { github, files } if github_source(&github, ".cvpack") => {
+            Installation::Github { github, files } if github::target(&github).is_ok() => {
                 (files, Some(github))
             }
-            // An obsolete direct JSON link cannot install a .cvpack on the
-            // client. Preserve its contents as a local install on reopen.
+            // Keep old installs on reopen but do not advertise obsolete links.
             Installation::Github { github, files }
-                if target.is_none() && github_source(&github, ".json") =>
+                if target.is_none()
+                    && (github_source(&github, ".json") || github_source(&github, ".cvpack")) =>
             {
                 (files, None)
             }
@@ -527,6 +527,9 @@ impl Packs {
             .contains_key("manifest.cv.json")
             .then(|| external::normalize(&mut files))
             .transpose()?;
+        if let (Some(url), Some(entry)) = (&source, &external) {
+            github::verify(url, entry)?;
+        }
         let revision = digest(bytes);
         let persist = || {
             if let Some(root) = target {
@@ -1029,7 +1032,7 @@ mod tests {
         let mut packs = Packs::open(&root, &library).unwrap();
         let (coast, standalone) = input("coast");
         let (bay, mut addon) = input("bay");
-        addon["github"] = json!("https://github.com/ports/bay/tree/v1");
+        addon["github"] = json!("https://github.com/ports/bay");
         for path in [
             "../manifest.json",
             "data/blocks/../../game.json",
@@ -1055,7 +1058,7 @@ mod tests {
         packs.install(&root, &library, &standalone).unwrap();
         assert_eq!(packs.install(&root, &library, &addon), Err(CONFLICT));
         let colors = r#"{"version":"1.0.0","id":"isle:resource:dawn","colors":{"coast:block:ice":[70,32,64],"coast:block:crust":[20,70,128]}}"#;
-        let source = "https://raw.githubusercontent.com/ports/colors/main/dawn.cvpack";
+        let source = "https://github.com/ports/colors";
         let description =
             json!({"format":1,"id":"isle","name":"Dawn","version":"1.0.0","type":"resource"});
         packs
@@ -1066,7 +1069,7 @@ mod tests {
             )
             .unwrap();
         let shader = json!({
-            "github":"https://github.com/ports/dawn/releases/download/v1/dawn.cvpack",
+            "github":"https://github.com/ports/dawn/releases/tag/v1.0.0",
             "files":{
                 "manifest.json":r#"{"format":1,"id":"dawn","name":"Dawn","version":"1.0.0","type":"shader","graph":"effects.json"}"#,
                 "effects.json":r#"{"passes":[{"op":"bloom","input":"color","output":"glow"}]}"#

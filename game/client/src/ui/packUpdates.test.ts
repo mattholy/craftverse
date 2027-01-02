@@ -46,6 +46,11 @@ it('scans valid sources at the title, once per repo, comparing the highest insta
   const updates = createPackUpdates(fetchRelease)
   await updates.refresh(() => entries)
   expect(fetchRelease).toHaveBeenCalledTimes(3)
+  expect(fetchRelease).toHaveBeenCalledWith(
+    'https://github.com/example/sky/releases/latest',
+    expect.any(AbortSignal),
+    '1.0.10',
+  )
   expect(updates.count.value).toBe(2)
   expect(updates.candidate(old.files)).toBeUndefined()
   expect(updates.candidate(a.files)).toBe(next.files)

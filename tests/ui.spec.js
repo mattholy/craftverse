@@ -1,3 +1,4 @@
+import { mockDist } from '../scripts/github-fixture.mjs'
 import { test, expect } from '@playwright/test'
 import { openPause, start, selectWorld, openWorldList } from './play-helpers.js'
 
@@ -207,14 +208,13 @@ test('manage local and GitHub packages, enable per world and clean up after unin
       mimeType: 'application/octet-stream',
       buffer: cvpack(documents(data)),
     })
-  const headers = { 'Access-Control-Allow-Origin': '*' }
-  await page.route(
-    'https://api.github.com/repos/example/theme/git/trees/HEAD?recursive=1',
-    (route) =>
-      route.fulfill({ json: { tree: [{ type: 'blob', path: 'lagoon.cvpack' }] }, headers }),
-  )
-  await page.route('https://raw.githubusercontent.com/example/theme/HEAD/lagoon.cvpack', (route) =>
-    route.fulfill({ body: cvpack(documents(theme)), headers }),
+  const requests = await mockDist(
+    page,
+    'example/theme',
+    'lagoon',
+    '1.2.0',
+    cvpack(documents(theme)),
+    '1.3.0',
   )
   await page.goto('./')
   await settings(page)
@@ -257,8 +257,24 @@ test('manage local and GitHub packages, enable per world and clean up after unin
   await page.screenshot({ path: 'dist/ui/default-pack.png' })
   await button('从 GitHub 安装').click()
   await dialog.getByRole('textbox').fill('https://github.com/example/theme')
+  const release = dialog.getByRole('combobox')
+  await expect(release).toHaveValue('1.3.0')
+  await expect(release.locator('option')).toHaveCount(2)
+  expect(requests).toHaveLength(2)
+  // Latest exists on GitHub before the publishing workflow finishes.
+  await dialog.getByRole('button', { name: '安装', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('dist')
+  await expect(release).toHaveValue('1.3.0')
+  await release.selectOption('1.2.0')
   await dialog.getByRole('button', { name: '安装', exact: true }).click()
   await expect(stats).toContainText('共 2 个材质包')
+  expect(requests.slice(2)).toEqual([
+    'releases/tags/v1.3.0',
+    'contents/index.json?ref=dist',
+    'releases/tags/v1.2.0',
+    'contents/index.json?ref=dist',
+    'contents/lagoon-1.2.0.cvpack?ref=dist',
+  ])
   await expect(page.locator('.pack-details')).toContainText('Lagoon')
   await expect(page.locator('.pack-rows button').first()).toContainText('Lagoon')
   await expect(base).toContainText('Craftverse 默认材质包')
@@ -380,11 +396,13 @@ test('install, configure, use and remove an independently built backpack', async
   const { unpack } = await import('../shared/cvpack/archive.ts')
   const { readFile } = await import('node:fs/promises')
   const read = async (path) => JSON.parse((await unpack(await readFile(path)))['manifest.cv.json'])
-  await page
-    .context()
-    .route('https://api.github.com/repos/mattholy/craftverse-mod-backpack/**', (route) =>
-      route.abort(),
-    )
+  const github = process.env.CV_BACKPACK_GITHUB_LIVE === '1'
+  if (!github)
+    await page
+      .context()
+      .route('https://api.github.com/repos/mattholy/craftverse-mod-backpack/**', (route) =>
+        route.abort(),
+      )
   const header = await read(process.env.CV_BACKPACK)
   const version = header.version.join('.')
   const previous = process.env.CV_BACKPACK_PREVIOUS
@@ -414,8 +432,27 @@ test('install, configure, use and remove an independently built backpack', async
     await input.setInputFiles(process.env.CV_BACKPACK_PREVIOUS)
     await expect(selected).toContainText(previous)
   }
-  await input.setInputFiles(process.env.CV_BACKPACK)
+  if (github) {
+    await button('从 GitHub 安装').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox').fill(header.repo)
+    const versions = dialog.getByRole('combobox')
+    await expect(versions).toBeVisible({ timeout: 30000 })
+    await versions.selectOption(version)
+    const response = page.waitForResponse((r) =>
+      r.url().endsWith('/contents/backpack-' + version + '.cvpack?ref=dist'),
+    )
+    await dialog.getByRole('button', { name: '安装', exact: true }).click()
+    expect((await response).ok()).toBe(true)
+  } else await input.setInputFiles(process.env.CV_BACKPACK)
   await expect(selected).toContainText(version)
+  if (github) {
+    const download = page.waitForEvent('download')
+    await button('导出模组').click()
+    expect(await unpack(await readFile(await (await download).path()))).toEqual(
+      await unpack(await readFile(process.env.CV_BACKPACK)),
+    )
+  }
   if (header.default_locale && typeof header.name === 'object') {
     for (const tag of ['en-US', 'zh-CN']) {
       await language(tag)
@@ -555,18 +592,8 @@ test('main menu checks a mixed package once and uninstalls both views together',
       'resources/ui/theme.json': JSON.stringify({ format: 1, tokens: { surface: '#102342' } }),
     })
   const update = payload(2)
-  const headers = { 'Access-Control-Allow-Origin': '*' }
-  let checks = 0
-  await page.route('https://api.github.com/repos/example/river/releases/latest', (route) => {
-    checks++
-    return route.fulfill({
-      headers,
-      json: { assets: [{ id: 123, size: update.length, name: 'release.cvpack' }] },
-    })
-  })
-  await page.route('https://api.github.com/repos/example/river/releases/assets/123', (route) =>
-    route.fulfill({ headers, body: update }),
-  )
+  const requests = await mockDist(page, 'example/river', 'river-1', '1.0.2', update)
+  const checks = () => requests.filter((p) => p === 'releases/latest').length
   test.setTimeout(60000)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'gpu', { value: undefined })
@@ -583,13 +610,13 @@ test('main menu checks a mixed package once and uninstalls both views together',
     buffer: payload(1),
   })
   await expect(page.locator('.pack-details')).toContainText('river-1:permission:open')
-  expect(checks).toBe(0)
+  expect(checks()).toBe(0)
   await expect(page.locator('.auto-check')).toHaveCount(0)
   await expect(button('检查更新')).toHaveCount(0)
   await done(page)
   const badge = page.locator('.options-link .update-count')
   await expect(badge).toHaveText('1')
-  expect(checks).toBe(1)
+  expect(checks()).toBe(1)
   await page.reload()
   await expect(badge).toHaveText('1')
   await expect(button('选项…')).toHaveAccessibleDescription('有 1 个包可更新')
@@ -602,13 +629,14 @@ test('main menu checks a mixed package once and uninstalls both views together',
   const rows = page.locator('.pack-row').filter({ hasText: 'River' })
   await expect(rows).toHaveCount(1)
   await expect(rows.locator('.badge')).toBeVisible()
-  expect(checks).toBe(2)
+  expect(checks()).toBe(2)
   await rows.first().click()
   await page.locator('.pack-footer button').filter({ hasText: '1.0.2' }).click()
   await expect(rows).toHaveCount(2)
   await expect(rows.locator('.badge')).toHaveCount(0)
   await done(page)
-  await expect.poll(() => checks).toBe(3)
+  await expect.poll(checks).toBe(3)
+  expect(requests.filter((p) => p.endsWith('.cvpack?ref=dist'))).toHaveLength(2)
   await expect(badge).toHaveCount(0)
   await openWorldList(page)
   await button('新建世界').click()

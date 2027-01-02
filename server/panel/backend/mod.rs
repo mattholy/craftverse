@@ -563,14 +563,25 @@ impl Panel {
         if state != "ready" {
             return Err(if state == "change" { "denied" } else { "auth" });
         }
-        if action == "githubPackage" {
+        if matches!(action, "githubPackage" | "githubVersions") {
             // Do not hold a world or credentials lock during network I/O.
             let _permit = self.downloads.try_acquire().map_err(|_| "busy")?;
-            let package = packs::github::download(args["github"].as_str().ok_or("github")?).await?;
+            use packs::github::Reply;
+            let reply = packs::github::download(
+                args["github"].as_str().ok_or("github")?,
+                action == "githubVersions",
+                args["current"].as_str(),
+            )
+            .await?;
             if self.auth.try_lock().map_err(|_| "busy")?.state(session) != "ready" {
                 return Err("auth");
             }
-            let filename = url::form_urlencoded::byte_serialize(package.name.as_bytes())
+            let (name, bytes) = match reply {
+                Reply::Versions(versions) => return Ok(Json(versions).into_response()),
+                Reply::Current => return Ok(Status::NO_CONTENT.into_response()),
+                Reply::File { name, bytes } => (name, bytes),
+            };
+            let filename = url::form_urlencoded::byte_serialize(name.as_bytes())
                 .collect::<String>()
                 .replace('+', "%20");
             let disposition = format!("attachment; filename*=UTF-8''{filename}");
@@ -579,7 +590,7 @@ impl Panel {
                     (h::CONTENT_TYPE, "application/octet-stream"),
                     (h::CONTENT_DISPOSITION, disposition.as_str()),
                 ],
-                package.bytes,
+                bytes,
             )
                 .into_response());
         }

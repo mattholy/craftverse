@@ -66,6 +66,7 @@ try {
   assert.equal((await events()).status, 401)
   assert.equal((await request('status')).status, 401)
   assert.equal((await request('githubPackage')).status, 401)
+  assert.equal((await request('githubVersions')).status, 401)
   assert.equal(
     (
       await request(
@@ -84,6 +85,7 @@ try {
     'edit',
     'install',
     'githubPackage',
+    'githubVersions',
     'import',
     'start',
     'stop',
@@ -411,13 +413,14 @@ try {
   await expect(page.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
   await click('取消')
   await click('GitHub 安装')
-  const source = 'https://github.com/demo/colors/blob/main/dawn.cvpack'
+  const repository = 'https://github.com/demo/colors'
+  const source = repository + '/releases/tag/v1.0.0'
   const input = page.getByLabel('GitHub 地址', { exact: true })
-  await input.fill(source.replace('.cvpack', '.zip'))
-  await click('安装')
+  await input.fill(repository + '/blob/dist/isle-1.0.0.zip')
+  await expect(page.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
   await expect(page.getByText(/无法从 GitHub 读取包/)).toBeVisible()
   await input.fill(source.replace('github.com', 'user:pass@github.com'))
-  await click('安装')
+  await expect(page.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
   await expect(page.getByText(/无法从 GitHub 读取包/)).toBeVisible()
   assert.deepEqual(installs, [undefined])
   if (process.env.CV_PANEL_GITHUB_LIVE === '1') {
@@ -425,12 +428,13 @@ try {
     // become a server mod. Check the exact bytes before verifying rejection.
     const repo = 'https://github.com/mattholy/craftverse-mod-backpack'
     const tag = repo + '/releases/tag/v1.0.3'
+    const current = await request('githubPackage', { github: tag, current: '1.0.3' })
+    assert.equal(current.status, 204)
     for (const github of [tag, repo, repo + '/releases/latest']) {
       await input.fill(github)
       const pending = page.waitForResponse(githubRoute, { timeout: 100000 })
       await click('安装')
       const response = await pending
-      assert.deepEqual(response.request().postDataJSON(), { github })
       if (!response.ok()) assert.fail('GitHub download failed: ' + (await response.json()).error)
       await expect(page.getByText(/独立服暂不支持界面模组/)).toBeVisible()
       assert.match(response.headers()['content-disposition'], /backpack-.*\.cvpack$/)
@@ -440,6 +444,9 @@ try {
         assert.equal(digest, '301e14528b6556127bd28a600427381d62ec7f21949189549a6e951683672987')
       const manifest = JSON.parse((await unpack(bytes))['manifest.cv.json'])
       assert.equal(manifest.id, 'backpack')
+      assert.deepEqual(response.request().postDataJSON(), {
+        github: repo + '/releases/tag/v' + manifest.version.join('.'),
+      })
       assert.deepEqual(installs, [undefined])
       console.log('Live server GitHub download', github, bytes.length, digest)
     }
@@ -457,7 +464,16 @@ try {
       }),
     { times: 1 },
   )
-  await input.fill(source)
+  await page.route(origin + '/api/githubVersions', (route) => {
+    assert.deepEqual(route.request().postDataJSON(), { github: repository })
+    return route.fulfill({ json: ['1.1.0', '1.0.0'] })
+  })
+  await input.fill(repository + '?token=private#local')
+  const selectRelease = async () => {
+    await page.locator('.n-modal .n-select').filter({ hasText: 'v1.1.0' }).click()
+    await page.locator('.n-base-select-option').filter({ hasText: 'v1.0.0' }).click()
+  }
+  await selectRelease()
   await click('安装')
   await expect(page.getByText(/安装包无效/)).toBeVisible()
   assert.deepEqual(installs, [undefined])
@@ -465,11 +481,10 @@ try {
     downloads.push(route.request().postDataJSON())
     return route.fulfill({
       body: palette,
-      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''dawn.cvpack" },
+      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''isle-1.0.0.cvpack" },
       contentType: 'application/octet-stream',
     })
   })
-  await input.fill(source + '?token=private#local')
   await click('安装')
   await expect
     .poll(async () => (await api('status')).resources.map((m) => m.id))
@@ -516,7 +531,7 @@ try {
     downloads.push(route.request().postDataJSON())
     return route.fulfill({
       body: replacement,
-      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''smoke.cvpack" },
+      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''smoke-1.0.1.cvpack" },
       contentType: 'application/octet-stream',
     })
   })
@@ -531,7 +546,7 @@ try {
   await submit('更新包')
   const updatedSmoke = page.locator('[data-value="smoke@1.0.1"] .pack')
   await expect(updatedSmoke).toContainText('1.0.1')
-  const latest = { github: 'https://github.com/demo/smoke/releases/latest' }
+  const latest = { current: '1.0.0', github: 'https://github.com/demo/smoke/releases/latest' }
   assert.deepEqual(downloads, [{ github: source }, latest, latest])
   assert.deepEqual(githubRequests, [])
   await page.unroute(githubRoute)
