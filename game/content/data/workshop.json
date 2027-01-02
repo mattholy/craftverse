@@ -22,12 +22,7 @@
     {
       "id": "craftverse:item:dirt",
       "limit": 64,
-      "places": {
-        "id": "craftverse:block:dirt",
-        "properties": {
-          "facing": "up"
-        }
-      }
+      "places": { "id": "craftverse:block:dirt", "properties": {} }
     },
     {
       "id": "craftverse:item:sand",
@@ -19517,10 +19512,9 @@
       },
       {
         "block": "craftverse:block:dirt",
-        "kind": "craftverse:tool_kind:shovel",
         "ticks": 24,
         "table": "craftverse:loot_table:dirt",
-        "level": 0,
+        "kind": "craftverse:tool_kind:shovel",
         "natural": "craftverse:loot_table:soil_wild"
       },
       {
@@ -24256,6 +24250,16 @@
       {
         "block": "craftverse:block:snow",
         "melt": 12
+      },
+      {
+        "block": "craftverse:block:grass_block",
+        "spread": "craftverse:block:dirt",
+        "fade": "craftverse:block:dirt"
+      },
+      {
+        "block": "craftverse:block:mycelium",
+        "spread": "craftverse:block:dirt",
+        "fade": "craftverse:block:dirt"
       }
     ],
     "covered": [
