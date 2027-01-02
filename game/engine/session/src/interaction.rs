@@ -308,24 +308,29 @@ fn intents_are_scoped_and_single_use() {
 impl Play {
     pub(super) fn targets_liquid(&self, slot: usize) -> bool {
         !self.creative
-            && self.items.backpack.get(slot).is_some_and(|held| {
-                self.rules
-                    .catalog
-                    .exchange(held, &self.game.layers.liquid)
-                    .is_some()
-            })
+            && self
+                .items
+                .backpack
+                .get(slot)
+                .and_then(Option::as_ref)
+                .is_some_and(|stack| self.rules.catalog.targets_medium(&stack.item))
     }
-
     pub(super) fn pick_for_use(&self, yaw: f32, pitch: f32, slot: usize) -> Option<Hit> {
-        let liquid = self
-            .targets_liquid(slot)
-            .then(|| self.voxel(self.materials.liquid).id);
+        if !self.targets_liquid(slot) {
+            return self.pick(yaw, pitch);
+        }
         self.space()
-            .raycast_including(
+            .raycast_matching(
                 self.actor.camera().ok()?,
                 direction(yaw, pitch),
                 self.actor.reach,
-                liquid,
+                |id| {
+                    id.index() as usize == self.materials.liquid
+                        || self
+                            .rules
+                            .catalog
+                            .collectible(&self.materials.entries[id.index() as usize].state.id)
+                },
             )
             .ok()
             .flatten()
@@ -347,6 +352,7 @@ impl Play {
         slot: usize,
         output: StableId,
         result: Option<StableId>,
+        collect: bool,
     ) -> &'static str {
         let permission = self.permit();
         if !permission.use_items
@@ -374,7 +380,30 @@ impl Play {
                 return "full";
             }
         }
-        if let Some(id) = result {
+        if collect {
+            if !permission.dig
+                || !self.can_lower_surface(at)
+                || at.0[1] <= self.bounds.heights().start
+            {
+                return "rejected";
+            }
+            if self.block_name(at.0) == Some(&self.game.layers.liquid)
+                && let Some(fluid) = &self.game.fluid
+                && self.sim.cycles.get(&self.instance).is_some_and(|c| {
+                    c.water
+                        .iter()
+                        .any(|&(pos, volume)| pos == at.0 && volume < fluid.volume)
+                })
+            {
+                return "rejected";
+            }
+            let Ok(commit) = self.world.edit([(at, None)]) else {
+                return "rejected";
+            };
+            self.track_water(at, None);
+            self.ignite(at.0);
+            self.record_commit(commit);
+        } else if let Some(id) = result {
             if !permission.dig || !permission.place || !self.can_lower_surface(at) {
                 return "rejected";
             }
@@ -396,8 +425,8 @@ impl Play {
         let voxel = self.world.get(at).ok()??;
         let state = &self.materials.entries[voxel.id.index() as usize].state;
         let mut held = self.items.backpack.get(slot)?.clone();
-        if let Some((output, result)) = self.rules.catalog.exchange(&held, &state.id) {
-            return Some(self.exchange_item(at, slot, output.clone(), result.cloned()));
+        if let Some((output, result, collect)) = self.rules.catalog.exchange(&held, &state.id) {
+            return Some(self.exchange_item(at, slot, output.clone(), result.cloned(), collect));
         }
         if let Some(result) = self.use_material(hit, slot) {
             return Some(result);
@@ -463,6 +492,15 @@ impl Play {
             else {
                 return "denied";
             };
+            if let Some(empty) = self.rules.catalog.empty_container(&stack.item) {
+                if !self.permit().use_items || bag[slot].is_some() {
+                    return "rejected";
+                }
+                bag[slot] = Some(craftverse_engine::inventory::Stack {
+                    item: empty.clone(),
+                    ..stack
+                });
+            }
             index = i;
         } else {
             let target = self.pick(yaw, pitch).unwrap().block;

@@ -158,6 +158,17 @@ impl Space<'_> {
         reach: f64,
         include: Option<RuntimeId>,
     ) -> Result<Option<Hit>, Error> {
+        self.raycast_matching(camera, direction, reach, |id| Some(id) == include)
+    }
+
+    /// Item use can target several non-solid media without changing movement or digging.
+    pub fn raycast_matching(
+        &self,
+        camera: crate::Camera,
+        direction: [f64; 3],
+        reach: f64,
+        include: impl Fn(RuntimeId) -> bool,
+    ) -> Result<Option<Hit>, Error> {
         if reach > 4096.0 {
             return Err(Error::TooLarge);
         }
@@ -166,7 +177,7 @@ impl Space<'_> {
                 .get(b)
                 .map(|cell| {
                     cell.map_or(Shape::Empty, |v| match self.shapes.visual(v) {
-                        _ if Some(v.id) == include => Shape::Full,
+                        _ if include(v.id) => Shape::Full,
                         s @ (Shape::Full | Shape::Empty) => s,
                         _ => Shape::Boxes(
                             self.shapes

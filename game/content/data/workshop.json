@@ -115,7 +115,11 @@
     },
     {
       "id": "craftverse:item:bucket",
-      "limit": 64,
+      "limit": 16
+    },
+    {
+      "id": "craftverse:item:water_bucket",
+      "limit": 1,
       "places": {
         "id": "craftverse:block:water",
         "properties": {}
@@ -123,9 +127,17 @@
     },
     {
       "id": "craftverse:item:lava_bucket",
-      "limit": 64,
+      "limit": 1,
       "places": {
         "id": "craftverse:block:lava",
+        "properties": {}
+      }
+    },
+    {
+      "id": "craftverse:item:powder_snow_bucket",
+      "limit": 1,
+      "places": {
+        "id": "craftverse:block:powder_snow",
         "properties": {}
       }
     },
@@ -11014,17 +11026,27 @@
       }
     },
     {
-      "id": "craftverse:recipe:water_supply",
+      "id": "craftverse:recipe:bucket",
       "pattern": {
-        "any": [
+        "fixed": [
           {
-            "item": "craftverse:item:stone",
+            "item": "craftverse:item:iron_ingot",
             "count": 1
           },
+          null,
           {
-            "item": "craftverse:item:sand",
+            "item": "craftverse:item:iron_ingot",
             "count": 1
-          }
+          },
+          null,
+          {
+            "item": "craftverse:item:iron_ingot",
+            "count": 1
+          },
+          null,
+          null,
+          null,
+          null
         ]
       },
       "output": {
@@ -28079,6 +28101,24 @@
       { "block": "craftverse:block:farmland", "result": "craftverse:block:dirt" }
     ],
     "exchanges": [
+      {
+        "item": "craftverse:item:bucket",
+        "block": "craftverse:block:water",
+        "output": "craftverse:item:water_bucket",
+        "collect": true
+      },
+      {
+        "item": "craftverse:item:bucket",
+        "block": "craftverse:block:lava",
+        "output": "craftverse:item:lava_bucket",
+        "collect": true
+      },
+      {
+        "item": "craftverse:item:bucket",
+        "block": "craftverse:block:powder_snow",
+        "output": "craftverse:item:powder_snow_bucket",
+        "collect": true
+      },
       {
         "item": "craftverse:item:glass_bottle",
         "block": "craftverse:block:water",

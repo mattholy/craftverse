@@ -4,7 +4,7 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Fluid {
-    volume: u8,
+    pub(super) volume: u8,
     interval: u64,
 }
 impl Fluid {

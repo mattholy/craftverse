@@ -126,6 +126,8 @@ fn surface_height(b: &BlockDefinition) -> Option<u8> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Exchange {
+    #[serde(default)]
+    collect: bool,
     item: StableId,
     block: StableId,
     output: StableId,
@@ -219,6 +221,8 @@ pub(super) struct GatheringBook {
     cover_states: BTreeMap<StableId, CoverState>,
     reactions: BTreeMap<StableId, Reaction>,
     exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
+    returns: BTreeMap<StableId, StableId>,
+    collectible: BTreeSet<StableId>,
 }
 
 pub struct Harvest<'a> {
@@ -270,25 +274,37 @@ impl Harvest<'_> {
 }
 
 impl Workshop {
+    pub fn empty_container(&self, filled: &StableId) -> Option<&StableId> {
+        self.gather.returns.get(filled)
+    }
+    pub fn collectible(&self, block: &StableId) -> bool {
+        self.gather.collectible.contains(block)
+    }
+    pub fn targets_medium(&self, item: &StableId) -> bool {
+        self.gather
+            .exchanges
+            .get(item)
+            .is_some_and(|rules| rules.values().any(|r| r.result.is_none()))
+    }
     pub fn exchange(
         &self,
         held: &Slot,
         block: &StableId,
-    ) -> Option<(&StableId, Option<&StableId>)> {
+    ) -> Option<(&StableId, Option<&StableId>, bool)> {
         let rule = self
             .gather
             .exchanges
             .get(&held.as_ref()?.item)?
             .get(block)?;
-        Some((&rule.output, rule.result.as_ref()))
+        Some((&rule.output, rule.result.as_ref(), rule.collect))
     }
 
-    pub fn exchange_blocks(&self) -> impl Iterator<Item = (&StableId, Option<&StableId>)> {
+    pub fn exchange_blocks(&self) -> impl Iterator<Item = (&StableId, Option<&StableId>, bool)> {
         self.gather
             .exchanges
             .values()
             .flat_map(|rules| rules.values())
-            .map(|rule| (&rule.block, rule.result.as_ref()))
+            .map(|rule| (&rule.block, rule.result.as_ref(), rule.collect))
     }
 
     pub fn transform_blocks(&self) -> impl Iterator<Item = &StableId> {
@@ -587,7 +603,19 @@ impl Workshop {
             let plain = |id: &StableId| {
                 visible(pack, id) && self.items.get(id).is_some_and(|v| v.durability.is_none())
             };
-            let valid = if let Some(result) = &r.result {
+            let valid = if r.collect {
+                definition(pack, &r.block, "block")?;
+                definition(pack, &r.output, "item")?;
+                r.result.is_none()
+                    && self.items.get(&r.item).is_some_and(|i| i.places.is_none())
+                    && self.items.get(&r.output).is_some_and(|i| {
+                        i.limit.get() == 1 && i.places.as_ref().is_some_and(|p| p.id == r.block)
+                    })
+                    && block(&r.block).is_some_and(|b| {
+                        b.model == Model::Cube && b.fall_delay.is_none() && b.states().len() == 1
+                    })
+                    && !self.gather.returns.contains_key(&r.output)
+            } else if let Some(result) = &r.result {
                 definition(pack, &r.block, "block")?;
                 definition(pack, result, "block")?;
                 result != &r.block
@@ -608,6 +636,10 @@ impl Workshop {
                 "invalid exchange",
                 &r.item,
             )?;
+            if r.collect {
+                self.gather.returns.insert(r.output.clone(), r.item.clone());
+                self.gather.collectible.insert(r.block.clone());
+            }
             let rules = self.gather.exchanges.entry(r.item.clone()).or_default();
             require(
                 !rules.contains_key(&r.block),

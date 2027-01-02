@@ -439,7 +439,7 @@ impl Play {
             let slots: Vec<_> = (0..9).filter(|&slot| p.targets_liquid(slot)).collect();
             if let Some(&slot) = slots.first()
                 && let Some(hit) = p.pick_for_use(m.yaw, m.pitch, slot)
-                && p.block_name(hit.block.0) == Some(&p.game.layers.liquid)
+                && Some(hit.block) != p.pick(m.yaw, m.pitch).map(|h| h.block)
             {
                 packet["liquidUse"] = json!({"slots":slots,"target":Play::hit_target(Some(hit))});
             }

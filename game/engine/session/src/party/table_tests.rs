@@ -738,3 +738,32 @@ fn guest_gate_changes_shape_without_changing_color_and_respects_occupants() {
     p.party.get_mut(A).unwrap().yaw = 0.;
     assert_eq!(parts(&mut p), Some(5));
 }
+
+#[test]
+fn guest_bucket_rechecks_lava_and_only_one_player_collects_it() {
+    let (mut p, at) = fixture();
+    let lava = p.materials.initial["craftverse:block:lava"];
+    put(&mut p, at.0, Some(lava));
+    for key in [A, B] {
+        assert!(p.admit("shared", key, "1", "", true));
+        p.party.get_mut(key).unwrap().items.backpack =
+            serde_json::from_value(json!([{"item":"craftverse:item:bucket","count":1}])).unwrap();
+    }
+    let pose: Value = serde_json::from_str(&p.pose_for(A, "1", 0.).unwrap()).unwrap();
+    assert_eq!(pose["liquidUse"]["slots"], json!([0]));
+    let action = json!({"panel":{"open":{"slot":0,"target":pose["liquidUse"]["target"]}}});
+    let receipt = submit(&mut p, A, action.clone(), "ok");
+    assert_eq!(p.order(A, "1", &receipt), "ok");
+    submit(&mut p, B, action, "stale");
+    assert!(p.block_name(at.0).is_none());
+    for (key, item) in [(A, "lava_bucket"), (B, "bucket")] {
+        assert_eq!(
+            p.party.get(key).unwrap().items.backpack[0]
+                .as_ref()
+                .unwrap()
+                .item
+                .name(),
+            item
+        );
+    }
+}

@@ -375,13 +375,17 @@ impl Play {
         {
             return None;
         }
-        if rules.catalog.exchange_blocks().any(|(source, result)| {
-            protected(source)
-                || match result {
-                    None => source != liquid,
-                    Some(id) => source == liquid || id == liquid || protected(id),
-                }
-        }) {
+        if rules
+            .catalog
+            .exchange_blocks()
+            .any(|(source, result, collect)| {
+                protected(source)
+                    || match result {
+                        None => !collect && source != liquid,
+                        Some(id) => source == liquid || id == liquid || protected(id),
+                    }
+            })
+        {
             return None;
         }
         if rules

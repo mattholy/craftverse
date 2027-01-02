@@ -862,3 +862,14 @@ fn addon_uses_a_dependency_tool_kind_to_strip_an_oriented_beam() {
     );
     assert!(open(&selection).is_none());
 }
+
+#[test]
+fn bucket_recipe_consumes_three_ingots_at_a_workbench() {
+    let mut p = shaft(
+        json!([{"item":"craftverse:item:iron_ingot","count":3},{"item":"craftverse:item:crafting_table","count":1}]),
+    );
+    assert!(!p.inventory_action(r#"{"recipe":"craftverse:recipe:bucket"}"#));
+    workbench(&mut p, &["craftverse:recipe:bucket"]);
+    assert_eq!(count(&p, "craftverse:item:bucket"), 1);
+    assert_eq!(count(&p, "craftverse:item:iron_ingot"), 0);
+}

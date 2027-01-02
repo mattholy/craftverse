@@ -28,6 +28,13 @@ fn addon_and_standalone_containers_exchange_atomically() {
             json!({"id":vial,"limit":16}),
             json!({"id":sample,"limit":1}),
         ]);
+        let pot = format!("{ns}:item:pot");
+        let full = format!("{ns}:item:full_pot");
+        book["items"].as_array_mut().unwrap().extend([
+            json!({"id":pot,"limit":16}),
+            json!({"id":full,"limit":1,"places":{"id":finish,"properties":{}}}),
+        ]);
+        let scoop = json!({"item":pot,"block":finish,"output":full,"collect":true});
         let fill = json!({"item":vial,"block":liquid,"output":sample});
         let apply = json!({"item":sample,"block":base,"result":finish,"output":vial});
         let open = |rules: Value| {
@@ -41,7 +48,12 @@ fn addon_and_standalone_containers_exchange_atomically() {
         let mut invalid = apply.clone();
         invalid["result"] = json!(liquid);
         assert!(open(json!([invalid])).is_none());
-        let start = || open(json!([fill, apply])).unwrap();
+        assert!(open(json!([{"item":pot,"block":base,"output":full,"collect":true}])).is_none());
+        assert!(
+            open(json!([{"item":pot,"block":finish,"result":base,"output":full,"collect":true}]))
+                .is_none()
+        );
+        let start = || open(json!([fill, apply, scoop])).unwrap();
         let mut p = start();
         assert!(p.bind_world("local:save:exchange"));
         let [x, y, z] = platform(&mut p);
@@ -73,8 +85,105 @@ fn addon_and_standalone_containers_exchange_atomically() {
         assert_eq!(p.block_name(at).unwrap().as_str(), base);
         p.set_permissions(Permissions::LOCAL);
         assert_eq!(use_item(&mut p), "ok");
-        let q = reload(&mut p, start());
+        let mut q = reload(&mut p, start());
         assert_eq!(q.block_name(at).unwrap().as_str(), finish);
         assert_eq!(q.items.backpack[0].as_ref().unwrap().item.as_str(), vial);
+        assert!(q.bind_world("local:save:exchange"));
+        q.items.backpack[0] = serde_json::from_value(json!({"item":pot,"count":1})).unwrap();
+        assert_eq!(use_item(&mut q), "ok");
+        assert!(q.block_name(at).is_none());
+        let mut r = reload(&mut q, start());
+        assert!(r.bind_world("local:save:exchange"));
+        assert_eq!(r.items.backpack[0].as_ref().unwrap().item.as_str(), full);
+        let support = r.materials.initial[base.as_str()];
+        put(&mut r, [x + 2, y - 1, z], Some(support));
+        let event = r.request_edit(0., -0.68, true, "0").unwrap();
+        assert_eq!(r.commit_edit(&event), "ok");
+        assert_eq!(r.block_name(at).unwrap().as_str(), finish);
+        assert_eq!(r.items.backpack[0].as_ref().unwrap().item.as_str(), pot);
+    }
+}
+
+#[test]
+fn buckets_take_only_full_cells_and_return_after_a_committed_placement() {
+    let mut p = Play::new(42, false);
+    let world = "local:save:bucket";
+    assert!(p.bind_world(world));
+    let [x, y, z] = platform(&mut p);
+    let at = [x + 2, y, z];
+    let base = p.materials.initial["craftverse:block:cobblestone"];
+    put(&mut p, [x + 2, y - 1, z], Some(base));
+    let scoop = |p: &mut Play| {
+        p.command(
+            p.epoch(),
+            r#"{"verb":"use","slot":0,"yaw":0,"pitch":-0.51}"#,
+        )
+    };
+    let pour = |p: &mut Play| {
+        p.input.advance();
+        let e = p.request_edit(0., -0.68, true, "0").unwrap();
+        let result = p.commit_edit(&e);
+        assert_eq!(p.commit_edit(&e), "stale");
+        result
+    };
+    let bucket =
+        serde_json::from_value(json!({"item":"craftverse:item:bucket","count":16})).unwrap();
+    p.items.backpack = vec![Some(bucket); p.rules.capacity];
+    let water = p.materials.liquid;
+    put(&mut p, at, Some(water));
+    let before = p.items();
+    assert_eq!(scoop(&mut p), "full");
+    assert_eq!(before, p.items());
+    p.items.backpack.truncate(1);
+    p.items.backpack[0].as_mut().unwrap().count = std::num::NonZeroU16::MIN;
+    p.sim
+        .cycles
+        .get_mut(&p.instance)
+        .unwrap()
+        .water
+        .iter_mut()
+        .find(|v| v.0 == at)
+        .unwrap()
+        .1 = 1;
+    assert_eq!(scoop(&mut p), "rejected");
+    assert_eq!(p.block_name(at).unwrap().name(), "water");
+    p.set_permissions(Permissions {
+        dig: false,
+        ..Permissions::LOCAL
+    });
+    p.track_water(Block(at), Some(p.voxel(water)));
+    assert_eq!(scoop(&mut p), "rejected");
+    p.set_permissions(Permissions::LOCAL);
+    for name in ["water", "lava", "powder_snow"] {
+        let i = p.materials.initial[format!("craftverse:block:{name}").as_str()];
+        if name != "water" {
+            put(&mut p, at, Some(i));
+        }
+        p.input.advance();
+        assert_eq!(scoop(&mut p), "ok");
+        assert!(p.block_name(at).is_none());
+        assert!(!p.sim.cycles[&p.instance].water.iter().any(|v| v.0 == at));
+        assert_eq!(
+            p.items.backpack[0].as_ref().unwrap().item.name(),
+            format!("{name}_bucket")
+        );
+        if name == "water" {
+            p = reload(&mut p, Play::new(42, false));
+            assert!(p.bind_world(world));
+            p.set_permissions(Permissions {
+                use_items: false,
+                ..Permissions::LOCAL
+            });
+            assert_eq!(pour(&mut p), "rejected");
+            assert!(p.block_name(at).is_none());
+            p.set_permissions(Permissions::LOCAL);
+        }
+        assert_eq!(pour(&mut p), "ok");
+        assert_eq!(p.items.backpack[0].as_ref().unwrap().item.name(), "bucket");
+        assert_eq!(p.block_name(at).unwrap().name(), name);
+        if name == "water" {
+            assert!(p.sim.cycles[&p.instance].water.contains(&(at, 8)));
+        }
+        put(&mut p, at, None);
     }
 }
