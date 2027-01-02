@@ -561,7 +561,8 @@ impl Play {
 
 #[test]
 fn harvest_needs_consecutive_steps_and_full_payment() {
-    let mut p = Play::new(42, false);
+    // Seed 8 targets moss, whose drops still require space in the backpack.
+    let mut p = Play::new(8, false);
     assert!(p.bind_world("local:save:one"));
     let mine = |p: &mut Play, slot: &str| {
         let event = p.request_edit(0., -0.48, false, slot).unwrap();
@@ -740,11 +741,7 @@ fn shelter_can_be_built_lit_reopened_and_exited_by_player_inputs() {
 
 #[test]
 fn natural_harvests_give_no_implicit_xp_or_bonus_blocks() {
-    shelter(
-        || Play::new(42, false),
-        "craftverse:item:grass_block",
-        false,
-    );
+    shelter(|| Play::new(42, false), "craftverse:item:dirt", false);
 }
 
 #[cfg(test)]
@@ -755,10 +752,10 @@ fn shelter(start: fn() -> Play, roof: &str, rewarded: bool) {
     let tick = |p: &mut Play, jump| {
         p.step(0., 0., 0., jump, false, false);
     };
-    let dig = |p: &mut Play, pitch| {
+    let dig = |p: &mut Play, pitch, slot: &str| {
         for _ in 0..900 {
             tick(p, false);
-            let event = p.request_edit(0., pitch, false, "0").unwrap();
+            let event = p.request_edit(0., pitch, false, slot).unwrap();
             match p.commit_edit(&event).as_str() {
                 "ok" => return,
                 "working" => continue,
@@ -780,26 +777,24 @@ fn shelter(start: fn() -> Play, roof: &str, rewarded: bool) {
         assert_eq!(p.commit_edit(&event), "ok");
     };
     assert!(p.items.backpack.iter().all(Option::is_none));
-    dig(&mut p, -0.48);
-    for i in 0..2 {
-        assert!(
-            p.inventory_action(
-                &serde_json::json!({"move":{"from":["backpack",i],"to":["grid",i],"one":true}})
-                    .to_string()
-            )
-        );
-    }
-    assert!(p.inventory_action(r#""craft""#));
-    assert_eq!(find(&p, "craftverse:item:spade"), "0");
-    for i in 1..=3 {
-        dig(&mut p, -1.56);
+    let descend = |p: &mut Play, slot: &str, depth| {
+        dig(p, -1.56, slot);
         for _ in 0..30 {
-            tick(&mut p, false)
+            tick(p, false)
         }
-        assert_eq!(p.actor.body.origin().0, Block([x, y - i, z]));
-    }
+        assert_eq!(p.actor.body.origin().0, Block([x, y - depth, z]));
+    };
+    // Grass drops one dirt into the world. The bulb comes from the soil below.
+    descend(&mut p, "8", 1);
+    assert_eq!(table_pack_tests::count(&p, "craftverse:item:dirt"), 1);
+    assert_eq!(table_pack_tests::count(&p, "craftverse:item:bulb"), 0);
+    descend(&mut p, "8", 2);
+    assert!(p.inventory_action(r#"{"recipe":"craftverse:recipe:spade"}"#));
+    assert!(p.inventory_action(r#""craft""#));
+    let shovel = find(&p, "craftverse:item:spade");
+    descend(&mut p, &shovel, 3);
     let state = p.items.workshop.life.as_ref().unwrap();
-    assert_eq!(state.xp, if rewarded { 4 } else { 0 });
+    assert_eq!(state.xp, if rewarded { 2 } else { 0 });
     assert_eq!(state.claimed, rewarded);
     assert_eq!(
         table_pack_tests::count(&p, "craftverse:item:glowstone"),
@@ -829,11 +824,11 @@ fn shelter(start: fn() -> Play, roof: &str, rewarded: bool) {
             assert!(p.world.get(Block([x + dx, h, z + dz])).unwrap().is_some());
         }
     }
-    dig(&mut p, 0.);
+    dig(&mut p, 0., &shovel);
     // The shovel can clear this deepslate wall, but cannot harvest it.
     let wall = p.pick(0., -0.98).unwrap().block;
     assert_eq!(p.block_name(wall.0).unwrap().name(), "deepslate");
-    dig(&mut p, -0.98);
+    dig(&mut p, -0.98, &shovel);
     assert!(p.block_name(wall.0).is_none());
     assert!(p.sim.drops.is_empty());
     let mut q = start();
@@ -844,25 +839,21 @@ fn shelter(start: fn() -> Play, roof: &str, rewarded: bool) {
     assert!(q.restore_player(&p.player()));
     assert!(q.bind_world("local:save:burrow"));
     assert_eq!(p.items(), q.items());
-    dig(&mut q, 1.4);
+    dig(&mut q, 1.4, &shovel);
     assert_eq!(
         q.items.workshop.life.as_ref().unwrap().xp,
-        if rewarded { 5 } else { 0 }
+        if rewarded { 3 } else { 0 }
     );
     assert_eq!(
         table_pack_tests::count(&q, "craftverse:item:glowstone"),
         u16::from(rewarded)
     );
-    for id in [
-        "craftverse:item:dirt",
-        "craftverse:item:dirt",
-        "craftverse:item:grass_block",
-    ] {
+    for _ in 0..3 {
         tick(&mut q, true);
         for _ in 0..18 {
             tick(&mut q, false)
         }
-        place(&mut q, -1.56, id);
+        place(&mut q, -1.56, "craftverse:item:dirt");
         for _ in 0..36 {
             tick(&mut q, false)
         }

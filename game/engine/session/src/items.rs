@@ -1126,6 +1126,14 @@ mod tests {
             assert!(book.craft(&mut grid, &mut bag));
             assert_eq!(bag, [stack("grass_block", 2)]);
             assert!(grid.iter().all(Option::is_none));
+            for soil in ["dirt", "grass_block"] {
+                grid[a] = stack("dirt", 1);
+                grid[b] = stack(soil, 1);
+                let mut seeds = [None];
+                assert!(book.craft(&mut grid, &mut seeds));
+                assert_eq!(seeds, [stack("wheat_seeds", 3)]);
+                assert!(grid.iter().all(Option::is_none));
+            }
         }
     }
     #[test]

@@ -398,7 +398,7 @@ fn switching_identical_picks_restarts_mining_and_a_full_bag_leaves_one_durable_d
 }
 
 #[test]
-fn addon_silk_tools_recover_the_base_packages_stone_and_clay() {
+fn addon_silk_tools_recover_stone_clay_and_surface_blocks() {
     let pack = craftverse_content::official_package("official");
     let files: BTreeMap<_, _> = pack.files.iter().map(|f| (f.path, f.json)).collect();
     let tool = json!({"format":1,
@@ -421,6 +421,25 @@ fn addon_silk_tools_recover_the_base_packages_stone_and_clay() {
         }]
     });
     let open = |s: &Value| Play::open(42, false, &s.to_string());
+    for name in ["grass_block", "mycelium", "podzol"] {
+        let mut p = enter_shaft(
+            open(&selection).unwrap(),
+            json!([
+                {"item":"bay:item:scoop","count":1,"durability":1},
+                {"item":"craftverse:item:spade","count":1,"durability":1},
+                {"item":format!("craftverse:item:{name}"),"count":2},
+                null
+            ]),
+        );
+        for (tool, steps, loot) in [(0, 27, name), (1, 27, "dirt"), (3, 54, "dirt")] {
+            place(&mut p, name);
+            dig(&mut p, 0., tool, name, steps);
+            collect(&mut p, loot);
+        }
+        assert_eq!(count(&p, "craftverse:item:dirt"), 2);
+        assert_eq!(count(&p, "bay:item:scoop"), 0);
+        assert_eq!(count(&p, "craftverse:item:spade"), 0);
+    }
     let mut p = enter_shaft(
         open(&selection).unwrap(),
         json!([{"item":"craftverse:item:stick","count":1},

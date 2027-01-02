@@ -87,7 +87,9 @@ for (const [name, selection] of Object.entries(profiles)) {
     { quick: ['backpack', 9999] },
     'craft',
   ]
-  const input = { selection, seed: 42, creative: actions !== shoal && actions !== mist, actions }
+  // Mist needs an earth-tagged block and a bulb. Seed 8 targets natural moss.
+  const seed = actions === mist ? 8 : 42
+  const input = { selection, seed, creative: actions !== shoal && actions !== mist, actions }
   const expected = JSON.parse(
     execFileSync(
       'cargo',
@@ -95,7 +97,7 @@ for (const [name, selection] of Object.entries(profiles)) {
       { input: JSON.stringify(input) },
     ),
   )
-  const open = () => Play.open(42n, input.creative, JSON.stringify(selection))
+  const open = () => Play.open(BigInt(seed), input.creative, JSON.stringify(selection))
   const play = open()
   if (rejected.has(name)) {
     assert.equal(play, undefined)

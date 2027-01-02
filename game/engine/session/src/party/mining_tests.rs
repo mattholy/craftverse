@@ -37,21 +37,24 @@ fn reliable_only_drivers_get_three_steps_per_tick_and_lose_work_on_a_gap() {
     let initial = pose(&mut p)["target"].take();
     assert_eq!(dig(&mut p, "0"), "working");
     p.party_tick(false);
-    assert_eq!(pose(&mut p)["mining"], 12);
+    assert_eq!(pose(&mut p)["mining"], 5);
     p.party_tick(false);
     assert_eq!(pose(&mut p)["mining"], 0);
-    // The first terrain cell takes 24 simulation steps when dug by hand.
-    for i in 0..8 {
+    // The first terrain cell takes 54 simulation steps when dug by hand.
+    for i in 0..18 {
         assert_eq!(pose(&mut p)["target"], initial);
         assert_eq!(dig(&mut p, "0"), "working");
         assert_eq!(dig(&mut p, "0"), "busy");
-        assert_eq!(pose(&mut p)["mining"], (i * 3 + 1) * 100 / 24);
+        assert_eq!(pose(&mut p)["mining"], (i * 3 + 1) * 100 / 54);
         p.party_tick(true);
     }
     assert_eq!(dig(&mut p, "0"), "ok");
     assert_ne!(pose(&mut p)["target"], initial);
     assert_eq!(pose(&mut p)["mining"], 0);
-    assert_eq!(p.party[KEY].items.backpack.iter().flatten().count(), 2);
+    assert!(p.party[KEY].items.backpack.iter().all(Option::is_none));
+    let drops = &p.sim.drops[&p.instance];
+    assert_eq!(drops.len(), 1);
+    assert_eq!(drops[0].stack.item.as_str(), "craftverse:item:dirt");
 }
 
 #[test]
@@ -67,13 +70,13 @@ fn held_input_cannot_start_or_commit_an_edit_and_does_not_bank_time() {
     assert_eq!(dig(&mut p, "0"), "working");
     // The reliable press can arrive before its first held datagram.
     p.party_tick(false);
-    assert_eq!(pose(&mut p)["mining"], 12);
-    for i in 2..=12 {
+    assert_eq!(pose(&mut p)["mining"], 5);
+    for i in 2..=22 {
         for _ in 0..3 {
             drive(&mut p, true, -0.48);
         }
         p.party_tick(false);
-        assert_eq!(pose(&mut p)["mining"], (3 * i).min(23) * 100 / 24);
+        assert_eq!(pose(&mut p)["mining"], (3 * i).min(53) * 100 / 54);
         assert_eq!(pose(&mut p)["target"], target);
     }
     assert!(p.party[KEY].items.backpack.iter().all(Option::is_none));
@@ -99,7 +102,7 @@ fn turning_away_releasing_and_expiry_revoke_work_without_waiting_for_an_edit() {
     for _ in 0..6 {
         p.party_tick(false);
     }
-    assert_eq!(pose(&mut p)["mining"], 75);
+    assert_eq!(pose(&mut p)["mining"], 33);
     p.party_tick(false);
     assert_eq!(pose(&mut p)["mining"], 0);
 }
@@ -111,7 +114,7 @@ fn held_work_tracks_the_tool_slot_target_revision_and_permissions() {
     assert_eq!(dig(&mut p, "0"), "working");
     p.party_tick(false);
     assert_eq!(dig(&mut p, "1"), "working");
-    assert_eq!(pose(&mut p)["mining"], 4);
+    assert_eq!(pose(&mut p)["mining"], 1);
     p.party.get_mut(KEY).unwrap().items.backpack = serde_json::from_value(
         json!([null,{"item":"craftverse:item:spade","count":1,"durability":24}]),
     )
@@ -120,7 +123,7 @@ fn held_work_tracks_the_tool_slot_target_revision_and_permissions() {
     assert_eq!(pose(&mut p)["mining"], 0);
     assert_eq!(dig(&mut p, "1"), "working");
     p.party_tick(false);
-    assert_eq!(pose(&mut p)["mining"], 25);
+    assert_eq!(pose(&mut p)["mining"], 11);
     let block = p.pick(0., -0.48).unwrap().block;
     let cell = p.world.get(block).unwrap();
     p.world.set(block, None).unwrap();

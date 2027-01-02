@@ -375,7 +375,7 @@ for (const profile of ['dune', 'duneReverse', 'mist', 'mistReverse']) {
     await openWorldList(page)
     await page.getByText('新建世界').click()
     await page.getByLabel('世界名称').fill(profile)
-    await page.getByLabel('种子').fill('42')
+    await page.getByLabel('种子').fill(profile.startsWith('mist') ? '8' : '42')
     if (profile.startsWith('mist')) await page.getByLabel('模式').selectOption('survival')
     await page.getByText('创建', { exact: true }).click()
     await waitForWorld(page)

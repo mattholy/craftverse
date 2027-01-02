@@ -10691,6 +10691,10 @@
       ]
     },
     {
+      "id": "craftverse:tag:seed_soils",
+      "items": ["craftverse:item:grass_block", "craftverse:item:dirt"]
+    },
+    {
       "id": "craftverse:tag:earth",
       "items": [
         "craftverse:item:grass_block",
@@ -11004,7 +11008,7 @@
       "pattern": {
         "any": [
           {
-            "item": "craftverse:item:grass_block",
+            "tag": "craftverse:tag:seed_soils",
             "count": 1
           },
           {
@@ -16879,6 +16883,28 @@
         ]
       },
       {
+        "id": "craftverse:loot_table:mycelium",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:mycelium",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:podzol",
+        "drops": [
+          {
+            "stack": {
+              "item": "craftverse:item:podzol",
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
         "id": "craftverse:loot_table:stone",
         "drops": [
           {
@@ -19413,10 +19439,11 @@
       {
         "block": "craftverse:block:grass_block",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
-        "table": "craftverse:loot_table:grass_block",
-        "level": 0,
-        "natural": "craftverse:loot_table:grass_wild"
+        "ticks": 18,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:dirt",
+        "silkTable": "craftverse:loot_table:grass_block",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:stone",
@@ -20094,18 +20121,20 @@
       {
         "block": "craftverse:block:podzol",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
+        "ticks": 18,
+        "tickSteps": 3,
         "table": "craftverse:loot_table:dirt",
-        "level": 0,
-        "natural": "craftverse:loot_table:soil_wild"
+        "silkTable": "craftverse:loot_table:podzol",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:mycelium",
         "kind": "craftverse:tool_kind:shovel",
-        "ticks": 24,
+        "ticks": 18,
+        "tickSteps": 3,
         "table": "craftverse:loot_table:dirt",
-        "level": 0,
-        "natural": "craftverse:loot_table:soil_wild"
+        "silkTable": "craftverse:loot_table:mycelium",
+        "worldDrop": true
       },
       {
         "block": "craftverse:block:netherrack",

@@ -132,7 +132,8 @@ test('survival uses the pack for slots, skin and interactive recipes', async ({ 
   await page.goto('./')
   await openWorldList(page)
   await page.getByText('新建世界').click()
-  await page.getByLabel('种子').fill('42')
+  // Seed 8 has moss in reach, supplying both ingredients for the recipe preview.
+  await page.getByLabel('种子').fill('8')
   await page.getByLabel('模式').selectOption('survival')
   await page.getByText('创建', { exact: true }).click()
   await expect(page.locator('.session')).toHaveAttribute('data-stage', 'playing', {

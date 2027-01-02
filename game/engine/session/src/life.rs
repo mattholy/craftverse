@@ -490,7 +490,7 @@ impl Play {
         let path = "data/workshop.json";
         let mut book: Value = serde_json::from_str(files[path]).unwrap();
         book["starts"][0]["life"]["growth"] = json!({
-            "threshold":4,"reward":{"item":"craftverse:item:glowstone","count":1}
+            "threshold":2,"reward":{"item":"craftverse:item:glowstone","count":1}
         });
         let data = book.to_string();
         files.insert(path, &data);
