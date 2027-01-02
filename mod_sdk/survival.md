@@ -57,6 +57,29 @@
 
 运行 `cargo test --locked -p craftverse-session --lib interaction::stone_tests` 验证受信样例。bay 附加包用依赖包的斧类加工自有横梁，重开保持横向。独立根包 shoal 用潮凿加工天然盐壳，扣三点耐久后重开。用例还覆盖缺依赖、重复规则、零磨损、非法结果和状态不匹配。
 
+## 手持物品与方块交换
+
+在受信包的 `gathering.exchanges` 中为一件手持物品和一个目标方块声明一条生存模式规则。以下两条示例假定物品和方块已注册。
+
+```json
+[
+  { "item": "shoal:item:vial", "block": "shoal:block:brine", "output": "shoal:item:sample" },
+  {
+    "item": "shoal:item:sample",
+    "block": "shoal:block:crust",
+    "result": "shoal:block:patina",
+    "output": "shoal:item:vial"
+  }
+]
+```
+
+- item 属于本包。output 可来自本包或直接依赖。两者必须不同且都没有耐久，固定消耗一件、返回一件。相同的物品与目标组合不可重复。
+- 省略 result 时，block 必须为根玩法声明的可见液体 layers.liquid，使用空碰撞的立方体。宿主按原交互距离取准星首先命中的液体，实体方块会挡住射线。液体保留，其他物品的瞄准和挖掘不受影响。
+- 指定 result 时，block 与 result 都属于本包，必须不同。目标为完整实心立方体，结果为单状态实心立方体或单个从底面铺满整格的长方体 elements。排除下落方块、设备、电路、作物、液体与传送入口。目标换为结果初态，无采收掉落。存在依附物、门或上方作物时拒绝转换。
+- 宿主校验背包槽、准星、物品使用权及本步操作次数，改块还要求破坏和放置权。消耗最后一件时在手中返回产物，余下多件时先合并到背包已有堆，再使用空槽。背包已满且无法放入、无权限或场景不再允许时不扣物、不改块。无效定义在启用前拒绝。联机使用带目标的面板打开请求，宿主重新校验所选槽的目标。
+
+运行 `cargo test --locked -p craftverse-session --lib -- containers_exchange bottles_water guest_must_use_the_bottle`。附加包 bay 使用依赖包的水，独立包 shoal 使用自己的盐水。两者都验证装瓶、改块和重开，并覆盖规则冲突、非法结果、背包已满和拒绝放置。官方用例还验证生存制作和访客重复请求。
+
 ## 生命与环境
 
 在 workshop 的 attributes 数组声明 {id,max,initial}，上限和初值为 1–65535，初值不超过上限，最低为 0。属性使用 `attribute` 类型，持续效果使用 `effect` 类型。starts 的可选 life 选择 health，可选 stamina、hunger、air，各绑定不同的属性 ID。创造模式和省略 life 的角色不运行结算。

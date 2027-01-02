@@ -10119,7 +10119,9 @@
     { "id": "craftverse:item:diamond_pickaxe", "limit": 1, "durability": 1561 },
     { "id": "craftverse:item:flint", "limit": 64 },
     { "id": "craftverse:item:clay_ball", "limit": 64 },
-    { "id": "craftverse:item:brick", "limit": 64 }
+    { "id": "craftverse:item:brick", "limit": 64 },
+    { "id": "craftverse:item:glass_bottle", "limit": 64 },
+    { "id": "craftverse:item:water_bottle", "limit": 1 }
   ],
   "tags": [
     {
@@ -16031,6 +16033,62 @@
         ]
       },
       "output": { "item": "craftverse:item:brick_wall", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:glass_bottle",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:glass", "count": 1 },
+          null,
+          { "item": "craftverse:item:glass", "count": 1 },
+          null,
+          { "item": "craftverse:item:glass", "count": 1 },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:glass_bottle", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:packed_mud",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:mud", "count": 1 },
+          { "item": "craftverse:item:wheat", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:packed_mud", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:mud_bricks",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:packed_mud", "count": 1 },
+          { "item": "craftverse:item:packed_mud", "count": 1 },
+          { "item": "craftverse:item:packed_mud", "count": 1 },
+          { "item": "craftverse:item:packed_mud", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:mud_bricks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:mud_brick_wall",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          { "item": "craftverse:item:mud_bricks", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:mud_brick_wall", "count": 6 }
     }
   ],
   "stations": [
@@ -19177,6 +19235,26 @@
       {
         "id": "craftverse:loot_table:yellow_terracotta",
         "drops": [{ "stack": { "item": "craftverse:item:yellow_terracotta", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mud",
+        "drops": [{ "stack": { "item": "craftverse:item:mud", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:rooted_dirt",
+        "drops": [{ "stack": { "item": "craftverse:item:rooted_dirt", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:packed_mud",
+        "drops": [{ "stack": { "item": "craftverse:item:packed_mud", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mud_bricks",
+        "drops": [{ "stack": { "item": "craftverse:item:mud_bricks", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:mud_brick_wall",
+        "drops": [{ "stack": { "item": "craftverse:item:mud_brick_wall", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -23595,6 +23673,50 @@
         "tickSteps": 3,
         "worldDrop": true,
         "table": "craftverse:loot_table:yellow_terracotta"
+      },
+      {
+        "block": "craftverse:block:mud",
+        "kind": "craftverse:tool_kind:shovel",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:mud"
+      },
+      {
+        "block": "craftverse:block:rooted_dirt",
+        "kind": "craftverse:tool_kind:shovel",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:rooted_dirt"
+      },
+      {
+        "block": "craftverse:block:packed_mud",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 30,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:packed_mud"
+      },
+      {
+        "block": "craftverse:block:mud_bricks",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:mud_bricks",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:mud_brick_wall",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:mud_brick_wall",
+        "level": 1,
+        "unqualifiedTicks": 150
       }
     ],
     "transforms": [
@@ -23747,6 +23869,31 @@
         "result": "craftverse:block:stripped_warped_stem",
         "kind": "craftverse:tool_kind:axe",
         "wear": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "item": "craftverse:item:glass_bottle",
+        "block": "craftverse:block:water",
+        "output": "craftverse:item:water_bottle"
+      },
+      {
+        "item": "craftverse:item:water_bottle",
+        "block": "craftverse:block:dirt",
+        "result": "craftverse:block:mud",
+        "output": "craftverse:item:glass_bottle"
+      },
+      {
+        "item": "craftverse:item:water_bottle",
+        "block": "craftverse:block:coarse_dirt",
+        "result": "craftverse:block:mud",
+        "output": "craftverse:item:glass_bottle"
+      },
+      {
+        "item": "craftverse:item:water_bottle",
+        "block": "craftverse:block:rooted_dirt",
+        "result": "craftverse:block:mud",
+        "output": "craftverse:item:glass_bottle"
       }
     ]
   },

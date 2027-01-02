@@ -11,6 +11,7 @@ pub(super) struct Gathering {
     tables: Vec<Table>,
     harvest: Vec<Rule>,
     transforms: Vec<Transform>,
+    exchanges: Vec<Exchange>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -32,6 +33,15 @@ struct Transform {
     result: StableId,
     wear: NonZeroU16,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Exchange {
+    item: StableId,
+    block: StableId,
+    output: StableId,
+    result: Option<StableId>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Table {
@@ -108,6 +118,7 @@ pub(super) struct GatheringBook {
     tables: BTreeMap<StableId, Table>,
     rules: BTreeMap<StableId, Rule>,
     transforms: BTreeMap<StableId, Transform>,
+    exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
 }
 
 pub struct Harvest<'a> {
@@ -148,6 +159,27 @@ impl Harvest<'_> {
 }
 
 impl Workshop {
+    pub fn exchange(
+        &self,
+        held: &Slot,
+        block: &StableId,
+    ) -> Option<(&StableId, Option<&StableId>)> {
+        let rule = self
+            .gather
+            .exchanges
+            .get(&held.as_ref()?.item)?
+            .get(block)?;
+        Some((&rule.output, rule.result.as_ref()))
+    }
+
+    pub fn exchange_blocks(&self) -> impl Iterator<Item = (&StableId, Option<&StableId>)> {
+        self.gather
+            .exchanges
+            .values()
+            .flat_map(|rules| rules.values())
+            .map(|rule| (&rule.block, rule.result.as_ref()))
+    }
+
     pub fn transform_blocks(&self) -> impl Iterator<Item = &StableId> {
         self.gather
             .transforms
@@ -268,6 +300,54 @@ impl Workshop {
                 &r.block,
             )?;
             self.gather.transforms.insert(r.block.clone(), r);
+        }
+        for r in data.exchanges {
+            use crate::{physics::Shape, registry::Model};
+            definition(pack, &r.item, "item")?;
+            let plain = |id: &StableId| {
+                visible(pack, id) && self.items.get(id).is_some_and(|v| v.durability.is_none())
+            };
+            let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
+            let valid = if let Some(result) = &r.result {
+                definition(pack, &r.block, "block")?;
+                definition(pack, result, "block")?;
+                // Only reduce a full cell. A conversion must not grow into an actor.
+                let safe_result = block(result).is_some_and(|b| {
+                    let shape = match (b.model, b.geometry(&b.initial)) {
+                        (Model::Cube, Shape::Full) => true,
+                        (Model::Elements, Shape::Boxes(parts)) => {
+                            matches!(parts.boxes(), [[0, 0, 0, 16, _, 16]])
+                        }
+                        _ => false,
+                    };
+                    shape
+                        && b.fall_delay.is_none()
+                        && b.collision == Shape::Full
+                        && b.states().len() == 1
+                });
+                result != &r.block
+                    && safe_result
+                    && solid(&r.block).is_some_and(|b| b.fall_delay.is_none())
+            } else {
+                visible(pack, &r.block)
+                    && block(&r.block).is_some_and(|b| {
+                        b.model == Model::Cube
+                            && b.collision == Shape::Empty
+                            && b.states().len() == 1
+                    })
+            };
+            require(
+                valid && r.item != r.output && plain(&r.item) && plain(&r.output),
+                "invalid exchange",
+                &r.item,
+            )?;
+            let rules = self.gather.exchanges.entry(r.item.clone()).or_default();
+            require(
+                !rules.contains_key(&r.block),
+                "duplicate exchange",
+                &r.block,
+            )?;
+            rules.insert(r.block.clone(), r);
         }
         for t in data.tables {
             definition(pack, &t.id, "loot_table")?;

@@ -2,7 +2,8 @@ import { expect, test, vi } from 'vitest'
 import { guestIcons } from './guestIcons'
 import { decode, icon } from '../defaultTiles'
 
-vi.mock('../defaultTiles', () => ({
+vi.mock('../defaultTiles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../defaultTiles')>()),
   loadDefaultPack: async () => ({
     items: {
       'isle:item:kiln': 'isle:block/kiln',

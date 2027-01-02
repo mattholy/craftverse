@@ -11,6 +11,7 @@ type Properties = Record<string, string>
 type Sources = {
   blocks: Record<string, null | string | string[] | Oriented | { texture: string; uv: Rect[] }>
   items: Record<string, string>
+  itemOverlays?: Record<string, { texture: string; tint: string }>
   gui: Record<string, string>
   celestial?: string[]
   clouds?: string
@@ -202,14 +203,14 @@ export function preparePack(root = resources, missingOnly = false) {
     const base = 'item/' + name
     model('items/' + name, { model: { type: 'minecraft:model', model: 'craftverse:' + base } })
     if (sprite) {
-      model(
-        'models/' + base,
-        {
-          parent: 'minecraft:item/generated',
-          textures: { layer0: texture(sprite, base) },
-        },
-        places ? [{ parent: 'craftverse:block/' + local(places.id, 'block') }] : [],
-      )
+      const parent = 'minecraft:item/generated'
+      const layer0 = texture(sprite, base)
+      const overlay = spec.itemOverlays?.[id]
+      const layer1 = overlay && texture(overlay.texture, base + '_overlay')
+      const previous: unknown[] = []
+      if (places) previous.push({ parent: 'craftverse:block/' + local(places.id, 'block') })
+      if (overlay) previous.push({ parent, textures: { layer0 } })
+      model('models/' + base, { parent, textures: { layer0, layer1 } }, previous)
     } else {
       if (!places || !spec.blocks[places.id]) throw new Error('Missing item: ' + id)
       model('models/' + base, { parent: 'craftverse:block/' + local(places.id, 'block') })
@@ -289,12 +290,16 @@ export function readPack(root = resources) {
       }),
   )
   const items: Record<string, string> = {}
+  const itemOverlays: Record<string, { png: string; tint: string }> = {}
   const catalog: { id: string }[] = json(resolve(root, '../data/workshop.json')).items
   for (const { id } of catalog) {
     const file = local(id, 'item') + '.json'
     const ref = json(resolve(assets, 'items', file)).model.model
     const item = model(ref)
     items[id] = item.textures ? png(resourcePath(item.textures.layer0)) : item.parent
+    const overlay = spec.itemOverlays?.[id]
+    if (overlay && item.textures?.layer1)
+      itemOverlays[id] = { png: png(resourcePath(item.textures.layer1)), tint: overlay.tint }
   }
   const gui: Record<string, string> = {}
   for (const [key, sprite] of Object.entries(spec.gui)) {
@@ -307,6 +312,7 @@ export function readPack(root = resources) {
     blocks,
     oriented,
     items,
+    itemOverlays,
     gui,
     celestial: spec.celestial?.map(png),
     clouds: spec.clouds && png(spec.clouds),
@@ -354,7 +360,9 @@ export function previewPack(root = resources) {
       return (
         !existsSync(resolve(target, 'items', name + '.json')) ||
         !existsSync(resolve(target, 'models/item', name + '.json')) ||
-        (spec.items[id] && !existsSync(resolve(target, 'textures/item', name + '.png')))
+        (spec.items[id] && !existsSync(resolve(target, 'textures/item', name + '.png'))) ||
+        (spec.itemOverlays?.[id] &&
+          !existsSync(resolve(target, 'textures/item', name + '_overlay.png')))
       )
     })
     const missingGui = Object.entries(spec.gui).some(([key, sprite]) => {

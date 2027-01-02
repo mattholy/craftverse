@@ -422,7 +422,7 @@ impl Play {
                 peers.push([local[0], local[1], local[2], local_yaw])
             }
             peers.retain(|a| (a[0] - eye[0]).abs() < 32. && (a[2] - eye[2]).abs() < 32.);
-            let packet = json!({
+            let mut packet = json!({
             "last":p.receipts.last,
             "tick":p.clock,
             "ack":m.drive.seq,
@@ -435,6 +435,14 @@ impl Play {
             "peers":peers,
             "build":p.permissions.dig
             });
+            // The selected hotbar slot lives on the guest. Preserve the ordinary dig ray.
+            let slots: Vec<_> = (0..9).filter(|&slot| p.targets_liquid(slot)).collect();
+            if let Some(&slot) = slots.first()
+                && let Some(hit) = p.pick_for_use(m.yaw, m.pitch, slot)
+                && p.block_name(hit.block.0) == Some(&p.game.layers.liquid)
+            {
+                packet["liquidUse"] = json!({"slots":slots,"target":Play::hit_target(Some(hit))});
+            }
             packet.to_string()
         })
     }
@@ -785,7 +793,9 @@ impl Play {
                     if self.input.panel.is_some() || slot >= 9 {
                         return None;
                     }
-                    if target.len() != 6 || self.target(m.yaw, m.pitch) != target {
+                    if target.len() != 6
+                        || Self::hit_target(self.pick_for_use(m.yaw, m.pitch, slot)) != target
+                    {
                         return Some("stale".into());
                     }
                     let result = self.use_block(access::Request::Use {

@@ -1683,6 +1683,9 @@
     "craftverse:block:test_instance_block": "test_instance_block",
     "craftverse:block:void_air": null
   },
+  "itemOverlays": {
+    "craftverse:item:water_bottle": { "texture": "item/potion_overlay", "tint": "#4294ea" }
+  },
   "items": {
     "craftverse:item:iron_ingot": "item/iron_ingot",
     "craftverse:item:copper_ingot": "item/copper_ingot",
@@ -1705,6 +1708,8 @@
     "craftverse:item:oak_door": "item/oak_door",
     "craftverse:item:repeater": "item/repeater",
     "craftverse:item:hopper": "item/hopper",
+    "craftverse:item:glass_bottle": "item/glass_bottle",
+    "craftverse:item:water_bottle": "item/potion",
     "craftverse:item:clay_ball": "item/clay_ball",
     "craftverse:item:brick": "item/brick",
     "craftverse:item:flint": "item/flint",

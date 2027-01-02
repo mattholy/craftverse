@@ -175,7 +175,7 @@ impl Play {
         {
             return "rejected";
         }
-        let Some(hit) = self.pick(yaw, pitch) else {
+        let Some(hit) = self.pick_for_use(yaw, pitch, slot) else {
             return "rejected";
         };
         if !self.creative

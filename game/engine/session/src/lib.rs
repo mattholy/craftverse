@@ -354,16 +354,32 @@ impl Play {
         {
             return None;
         }
-        // A tool may replace a plain cube, never a cell with a second
-        // inventory, a linked half or simulation state owned by another system.
-        if rules.catalog.transform_blocks().any(|id| {
+        // A block exchange must not bypass a device, crop or circuit transaction.
+        let reserved = |id: &StableId| {
             rules.catalog.block_use(id).is_some()
                 || game
                     .circuit
                     .as_ref()
                     .is_some_and(|c| c.ids().any(|v| v == id) || c.has_trigger(id))
                 || game.crop.as_ref().is_some_and(|c| &c.plant == id)
-                || id == &game.layers.liquid
+        };
+        let liquid = &game.layers.liquid;
+        if rules
+            .catalog
+            .transform_blocks()
+            .any(|id| reserved(id) || id == liquid)
+        {
+            return None;
+        }
+        let protected = |id: &StableId| {
+            reserved(id) || rules.world_device(id) || game.gate.as_ref() == Some(id)
+        };
+        if rules.catalog.exchange_blocks().any(|(source, result)| {
+            protected(source)
+                || match result {
+                    None => source != liquid,
+                    Some(id) => source == liquid || id == liquid || protected(id),
+                }
         }) {
             return None;
         }
@@ -509,7 +525,11 @@ impl Play {
         .collect()
     }
     pub fn target(&self, yaw: f32, pitch: f32) -> Vec<f32> {
-        self.pick(yaw, pitch).map_or_else(Vec::new, |h| {
+        Self::hit_target(self.pick(yaw, pitch))
+    }
+
+    fn hit_target(hit: Option<Hit>) -> Vec<f32> {
+        hit.map_or_else(Vec::new, |h| {
             h.block
                 .0
                 .into_iter()

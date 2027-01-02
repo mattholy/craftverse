@@ -78,6 +78,13 @@ export async function decode({ png, uv, tint }: Face, size = 16) {
   return { data: ctx.getImageData(0, 0, size, size).data, canvas }
 }
 
+export async function spriteIcon(png: string, overlay?: Face) {
+  if (!overlay) return imageUrl(png)
+  const [base, top] = await Promise.all([decode({ png }), decode(overlay)])
+  base.canvas.getContext('2d')!.drawImage(top.canvas, 0, 0)
+  return 'url(' + base.canvas.toDataURL() + ')'
+}
+
 type Box = [number, number, number, number, number, number]
 type Preview = [cross: boolean, parts: Box[]]
 
@@ -169,8 +176,9 @@ export async function applyDefaultTiles(scene: Scene, host: Play, signal: AbortS
   ready.forEach(({ pixels }, i) => pixels.forEach((p, f) => rgba.set(p.data, 1024 * (i * 3 + f))))
   const count = scene.play_tiles(host, JSON.stringify(ready.map((r) => r.id)), rgba)
   for (const [id, ref] of Object.entries(pack.items)) {
-    if (!ref.includes(':')) icons[id] = imageUrl(ref)
+    if (!ref.includes(':')) icons[id] = await spriteIcon(ref, pack.itemOverlays?.[id])
   }
+  signal.throwIfAborted()
   host.item_tiles().forEach((tile, i) => {
     const block = ready[tile - 1]
     const id = directory[i]!

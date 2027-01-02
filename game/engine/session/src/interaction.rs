@@ -293,10 +293,97 @@ fn intents_are_scoped_and_single_use() {
 }
 
 impl Play {
+    pub(super) fn targets_liquid(&self, slot: usize) -> bool {
+        !self.creative
+            && self.items.backpack.get(slot).is_some_and(|held| {
+                self.rules
+                    .catalog
+                    .exchange(held, &self.game.layers.liquid)
+                    .is_some()
+            })
+    }
+
+    pub(super) fn pick_for_use(&self, yaw: f32, pitch: f32, slot: usize) -> Option<Hit> {
+        let liquid = self
+            .targets_liquid(slot)
+            .then(|| self.voxel(self.materials.liquid).id);
+        self.space()
+            .raycast_including(
+                self.actor.camera().ok()?,
+                direction(yaw, pitch),
+                self.actor.reach,
+                liquid,
+            )
+            .ok()
+            .flatten()
+    }
+
+    fn exchange_item(
+        &mut self,
+        at: Block,
+        slot: usize,
+        output: StableId,
+        result: Option<StableId>,
+    ) -> &'static str {
+        let permission = self.permit();
+        if !permission.use_items
+            || self.input.world.is_none()
+            || self.input.spent
+            || self.observing()
+            || self.port_at(at).is_some()
+        {
+            return "rejected";
+        }
+        // Stage both sides. A stack of empty containers needs room for the filled one.
+        let mut bag = self.items.backpack.clone();
+        bag.resize(self.rules.capacity, None);
+        let Some(mut product) = take(&mut bag[slot], 1) else {
+            return "rejected";
+        };
+        product.item = output;
+        if bag[slot].is_none() {
+            bag[slot] = Some(product);
+        } else {
+            let mut stack = Some(product);
+            let limit = self.rules.catalog.limit(&stack);
+            deposit(&mut stack, &mut bag, limit);
+            if stack.is_some() {
+                return "full";
+            }
+        }
+        if let Some(id) = result {
+            if !permission.dig
+                || !permission.place
+                || self.supported_door(at) != Some(None)
+                || !self.attached_to(at).is_some_and(|links| links.is_empty())
+                || self
+                    .game
+                    .crop
+                    .as_ref()
+                    .is_some_and(|c| self.block_name(flow::around(at.0)[5]) == Some(&c.plant))
+            {
+                return "rejected";
+            }
+            let replacement = self.voxel(self.materials.initial[&id]);
+            let Ok(commit) = self.world.edit([(at, Some(replacement))]) else {
+                return "rejected";
+            };
+            self.ignite(at.0);
+            self.record_commit(commit);
+        }
+        self.items.backpack = bag;
+        self.input.cancel();
+        self.input.spent = true;
+        "ok"
+    }
+
     pub(super) fn transform_block(&mut self, at: Block, slot: usize) -> Option<&'static str> {
         let voxel = self.world.get(at).ok()??;
         let state = &self.materials.entries[voxel.id.index() as usize].state;
         let mut held = self.items.backpack.get(slot)?.clone();
+        if let Some((output, result)) = self.rules.catalog.exchange(&held, &state.id) {
+            return Some(self.exchange_item(at, slot, output.clone(), result.cloned()));
+        }
         let (next, cost) = self.rules.catalog.transform(state, &held)?;
         let permission = self.permit();
         if !permission.dig

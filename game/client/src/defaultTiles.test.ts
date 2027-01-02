@@ -109,6 +109,9 @@ describe('local base resource pack', () => {
         [pickaxe]: images[3],
       })
       expect(pack.gui.button).toBe(images[4])
+      const itemOverlays = { [pickaxe]: { texture: 'block/moss', tint: '#1245ee' } }
+      put('default/sources.json', { blocks, items, gui, itemOverlays })
+      expect(previewPack(root)!.itemOverlays[pickaxe]).toEqual({ png: images[1], tint: '#1245ee' })
       // A new item may be the only change to an already edited local pack.
       const custom = 'default/assets/craftverse/textures/item/wooden_pickaxe.png'
       put(custom, Buffer.from(images[0]!, 'base64'))

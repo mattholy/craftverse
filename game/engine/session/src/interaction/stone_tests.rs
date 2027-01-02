@@ -195,6 +195,63 @@ fn crafted_stone_pick_collects_iron_but_loses_diamonds() {
 }
 
 #[test]
+fn bottles_water_soil_and_return_before_mud_brick_crafting() {
+    use crate::flow::tests::put;
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:glass","count":3},
+        {"item":"craftverse:item:crafting_table","count":1},
+        {"item":"craftverse:item:wheat","count":4},
+        {"item":"craftverse:item:wooden_pickaxe","count":1,"durability":59}
+    ]));
+    workbench(&mut p, &["craftverse:recipe:glass_bottle"]);
+    dig(&mut p, 0., 8, "crafting_table", 225);
+    collect(&mut p, "crafting_table");
+    assert_eq!(count(&p, "craftverse:item:glass_bottle"), 3);
+    let [x, y, z] = p.actor.body.origin().0.0;
+    let at = [x + 1, y + 1, z];
+    let water = p.materials.liquid;
+    let use_slot = |p: &mut Play, name| {
+        let request = json!({"verb":"use","yaw":0,"pitch":0,"slot":slot(p,name)});
+        p.command(p.epoch(), &request.to_string())
+    };
+    for name in ["dirt", "coarse_dirt", "rooted_dirt", "dirt"] {
+        let soil = p.materials.initial[format!("craftverse:block:{name}").as_str()];
+        put(&mut p, at, Some(water));
+        assert_ne!(p.pick(0., 0.).unwrap().block.0, at);
+        assert_eq!(use_slot(&mut p, "glass_bottle"), "ok");
+        assert_eq!(use_slot(&mut p, "glass_bottle"), "rejected");
+        assert_eq!(p.world.get(Block(at)).unwrap(), Some(p.voxel(water)));
+        put(&mut p, at, Some(soil));
+        p.input.advance();
+        assert_eq!(use_slot(&mut p, "water_bottle"), "ok");
+        assert_eq!(count(&p, "craftverse:item:glass_bottle"), 3);
+        let v = p.world.get(Block(at)).unwrap().unwrap();
+        assert_eq!(
+            p.shapes.shape(v).preview().boxes(),
+            &[[0, 0, 0, 16, 14, 16]]
+        );
+        dig(&mut p, 0., 8, "mud", 45);
+        collect(&mut p, "mud");
+    }
+    for recipe in ["packed_mud"; 4].into_iter().chain(["mud_bricks"]) {
+        assert!(
+            p.inventory_action(
+                &json!({"recipe":format!("craftverse:recipe:{recipe}")}).to_string()
+            ),
+            "{recipe}"
+        );
+        assert!(p.inventory_action(r#""craft""#));
+    }
+    place(&mut p, "mud_bricks");
+    let mut q = reopen(&mut p, Play::new(42, false));
+    dig(&mut q, 0., 3, "mud_bricks", 69);
+    collect(&mut q, "mud_bricks");
+    assert_eq!(count(&q, "craftverse:item:mud_bricks"), 4);
+    assert_eq!(count(&q, "craftverse:item:glass_bottle"), 3);
+    assert_eq!(count(&q, "craftverse:item:wheat"), 0);
+}
+
+#[test]
 fn clay_balls_fire_into_bricks_across_a_checkpoint() {
     let mut p = shaft(json!([
         {"item":"craftverse:item:clay","count":1},

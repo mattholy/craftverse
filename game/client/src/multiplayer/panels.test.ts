@@ -218,3 +218,17 @@ test('guest model updates replace a shape without changing its color and reject 
   patch(5, 4, { base: 3, edits: [[0, 0, 0, -1]] })
   expect(game.models.value.size).toBe(0)
 })
+
+test('only the held container targets liquid, digging keeps its own ray', () => {
+  const { game, sent } = setup()
+  const water = [1, 3, 3, 0, 1, 0]
+  const pose = { ...game.pose.value, tick: 2, liquidUse: { slots: [2], target: water } }
+  game.motion(JSON.stringify(pose))
+  expect(game.useTarget).toEqual(target)
+  game.selected.value = 2
+  expect(game.pose.value?.target).toEqual(target)
+  game.openPanel()
+  expect(sent).toMatchObject([{ action: { panel: { open: { slot: 2, target: water } } } }])
+  game.motion(JSON.stringify({ ...pose, tick: 3, liquidUse: { slots: [9], target: water } }))
+  expect(game.pose.value?.tick).toBe(2)
+})

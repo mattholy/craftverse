@@ -147,6 +147,17 @@ impl Space<'_> {
         direction: [f64; 3],
         reach: f64,
     ) -> Result<Option<Hit>, Error> {
+        self.raycast_including(camera, direction, reach, None)
+    }
+
+    /// Include an otherwise non-targetable full cell without changing the collision palette.
+    pub fn raycast_including(
+        &self,
+        camera: crate::Camera,
+        direction: [f64; 3],
+        reach: f64,
+        include: Option<RuntimeId>,
+    ) -> Result<Option<Hit>, Error> {
         if reach > 4096.0 {
             return Err(Error::TooLarge);
         }
@@ -155,6 +166,7 @@ impl Space<'_> {
                 .get(b)
                 .map(|cell| {
                     cell.map_or(Shape::Empty, |v| match self.shapes.visual(v) {
+                        _ if Some(v.id) == include => Shape::Full,
                         s @ (Shape::Full | Shape::Empty) => s,
                         _ => Shape::Boxes(
                             self.shapes

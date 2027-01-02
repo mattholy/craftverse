@@ -1,4 +1,4 @@
-import { decode, icon, loadDefaultPack } from '../defaultTiles'
+import { decode, icon, loadDefaultPack, spriteIcon } from '../defaultTiles'
 
 let cached: Promise<Record<string, string>> | undefined
 export function guestIcons() {
@@ -20,7 +20,7 @@ async function load() {
   await Promise.all(
     Object.entries(pack.items).map(async ([id, ref]) => {
       if (!ref.includes(':')) {
-        icons[id] = 'url(data:image/png;base64,' + ref + ')'
+        icons[id] = await spriteIcon(ref, pack.itemOverlays?.[id])
         return
       }
       const block = ref.replace(':block/', ':block:')

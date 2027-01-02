@@ -464,6 +464,29 @@ fn optional_lists_are_bounded_without_truncating_an_entry_or_the_panel() {
 }
 
 #[test]
+fn guest_must_use_the_bottle_ray_and_cannot_fill_twice() {
+    let (mut p, at) = fixture();
+    let water = p.materials.liquid;
+    put(&mut p, at.0, Some(water));
+    assert!(p.admit("shared", A, "1", "", true));
+    p.party.get_mut(A).unwrap().items.backpack =
+        serde_json::from_value(json!([null,{"item":"craftverse:item:glass_bottle","count":2}]))
+            .unwrap();
+    let pose: Value = serde_json::from_str(&p.pose_for(A, "1", 0.).unwrap()).unwrap();
+    let request = |target: &Value| json!({"panel":{"open":{"slot":1,"target":target}}});
+    assert_eq!(pose["liquidUse"]["slots"], json!([1]));
+    submit(&mut p, A, request(&pose["target"]), "stale");
+    let action = request(&pose["liquidUse"]["target"]);
+    let receipt = submit(&mut p, A, action, "ok");
+    assert_eq!(p.order(A, "1", &receipt), "ok");
+    p.member(A, |guest, _| {
+        assert_eq!(count(guest, "craftverse:item:glass_bottle"), 1);
+        assert_eq!(count(guest, "craftverse:item:water_bottle"), 1);
+    })
+    .unwrap();
+}
+
+#[test]
 fn two_guests_cannot_strip_the_same_log_twice() {
     let mut p = Play::new(42, false);
     assert!(p.bind_world("local:save:shared"));

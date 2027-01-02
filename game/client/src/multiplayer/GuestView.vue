@@ -221,7 +221,12 @@ onUnmounted(() => {
       <button type="button" :disabled="pending || !target" @click="game.edit(true)">
         {{ t('online.place') }}
       </button>
-      <button type="button" data-use :disabled="pending || !target" @click="game.openPanel()">
+      <button
+        type="button"
+        data-use
+        :disabled="pending || game.checksum.value === undefined || game.useTarget?.length !== 6"
+        @click="game.openPanel()"
+      >
         {{ t('online.use') }}
       </button>
       <button

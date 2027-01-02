@@ -46,6 +46,7 @@ export type Pose = {
   yaw: number
   pitch: number
   target: number[]
+  liquidUse?: { slots: number[]; target: number[] }
   peers: number[][]
   build: boolean
   mining?: number
@@ -136,13 +137,18 @@ export class Replica {
     this.submitted = p.last + 1
     this.send(JSON.stringify({ n: this.submitted, scope: p.scope, tick: p.tick, action }))
   }
+  get useTarget() {
+    const p = this.pose.value
+    return p?.liquidUse?.slots.includes(this.selected.value) ? p.liquidUse.target : p?.target
+  }
   openPanel() {
     const p = this.pose.value
-    if (!p?.build || this.panel.value || this.checksum.value === undefined || p.target.length !== 6)
+    const target = this.useTarget
+    if (!p?.build || this.panel.value || this.checksum.value === undefined || target?.length !== 6)
       return
     const slot = this.selected.value
     if (!Number.isInteger(slot) || slot < 0 || slot >= 9) return
-    this.order({ panel: { open: { slot, target: p.target } } }, true)
+    this.order({ panel: { open: { slot, target } } }, true)
   }
   operate(action: TableOperation | { recipe: string }) {
     const revision = this.panel.value?.revision
@@ -347,6 +353,13 @@ export class Replica {
       !Array.isArray(p.peers) ||
       !Array.isArray(p.target) ||
       (p.target.length !== 0 && (p.target.length !== 6 || !p.target.every(Number.isFinite))) ||
+      (p.liquidUse !== undefined &&
+        (!Array.isArray(p.liquidUse?.slots) ||
+          p.liquidUse.slots.length > 9 ||
+          !p.liquidUse.slots.every((i) => Number.isInteger(i) && i >= 0 && i < 9) ||
+          !Array.isArray(p.liquidUse.target) ||
+          p.liquidUse.target.length !== 6 ||
+          !p.liquidUse.target.every(Number.isFinite))) ||
       (p.mining !== undefined && (!Number.isInteger(p.mining) || p.mining < 0 || p.mining > 100)) ||
       (p.build !== undefined && typeof p.build !== 'boolean') ||
       (p.last !== undefined &&

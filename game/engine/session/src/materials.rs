@@ -850,3 +850,6 @@ mod paired_tests;
 
 #[cfg(test)]
 mod falling_tests;
+
+#[cfg(test)]
+mod exchange_tests;
