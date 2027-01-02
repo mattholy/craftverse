@@ -25025,6 +25025,321 @@
       {
         "block": "craftverse:block:deepslate_redstone_ore",
         "glow": true
+      },
+      {
+        "block": "craftverse:block:chiseled_copper",
+        "next": "craftverse:block:exposed_chiseled_copper"
+      },
+      {
+        "block": "craftverse:block:exposed_chiseled_copper",
+        "next": "craftverse:block:weathered_chiseled_copper",
+        "scraped": "craftverse:block:chiseled_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_chiseled_copper",
+        "next": "craftverse:block:oxidized_chiseled_copper",
+        "scraped": "craftverse:block:exposed_chiseled_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_chiseled_copper",
+        "scraped": "craftverse:block:weathered_chiseled_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_block",
+        "next": "craftverse:block:exposed_copper"
+      },
+      {
+        "block": "craftverse:block:exposed_copper",
+        "next": "craftverse:block:weathered_copper",
+        "scraped": "craftverse:block:copper_block",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper",
+        "next": "craftverse:block:oxidized_copper",
+        "scraped": "craftverse:block:exposed_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper",
+        "scraped": "craftverse:block:weathered_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_bars",
+        "next": "craftverse:block:exposed_copper_bars"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_bars",
+        "next": "craftverse:block:weathered_copper_bars",
+        "scraped": "craftverse:block:copper_bars",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_bars",
+        "next": "craftverse:block:oxidized_copper_bars",
+        "scraped": "craftverse:block:exposed_copper_bars",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_bars",
+        "scraped": "craftverse:block:weathered_copper_bars",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_bulb",
+        "next": "craftverse:block:exposed_copper_bulb"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_bulb",
+        "next": "craftverse:block:weathered_copper_bulb",
+        "scraped": "craftverse:block:copper_bulb",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_bulb",
+        "next": "craftverse:block:oxidized_copper_bulb",
+        "scraped": "craftverse:block:exposed_copper_bulb",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_bulb",
+        "scraped": "craftverse:block:weathered_copper_bulb",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_chain",
+        "next": "craftverse:block:exposed_copper_chain"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_chain",
+        "next": "craftverse:block:weathered_copper_chain",
+        "scraped": "craftverse:block:copper_chain",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_chain",
+        "next": "craftverse:block:oxidized_copper_chain",
+        "scraped": "craftverse:block:exposed_copper_chain",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_chain",
+        "scraped": "craftverse:block:weathered_copper_chain",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_chest",
+        "next": "craftverse:block:exposed_copper_chest"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_chest",
+        "next": "craftverse:block:weathered_copper_chest",
+        "scraped": "craftverse:block:copper_chest",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_chest",
+        "next": "craftverse:block:oxidized_copper_chest",
+        "scraped": "craftverse:block:exposed_copper_chest",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_chest",
+        "scraped": "craftverse:block:weathered_copper_chest",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_door",
+        "next": "craftverse:block:exposed_copper_door"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_door",
+        "next": "craftverse:block:weathered_copper_door",
+        "scraped": "craftverse:block:copper_door",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_door",
+        "next": "craftverse:block:oxidized_copper_door",
+        "scraped": "craftverse:block:exposed_copper_door",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_door",
+        "scraped": "craftverse:block:weathered_copper_door",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_golem_statue",
+        "next": "craftverse:block:exposed_copper_golem_statue"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_golem_statue",
+        "next": "craftverse:block:weathered_copper_golem_statue",
+        "scraped": "craftverse:block:copper_golem_statue",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_golem_statue",
+        "next": "craftverse:block:oxidized_copper_golem_statue",
+        "scraped": "craftverse:block:exposed_copper_golem_statue",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_golem_statue",
+        "scraped": "craftverse:block:weathered_copper_golem_statue",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_grate",
+        "next": "craftverse:block:exposed_copper_grate"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_grate",
+        "next": "craftverse:block:weathered_copper_grate",
+        "scraped": "craftverse:block:copper_grate",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_grate",
+        "next": "craftverse:block:oxidized_copper_grate",
+        "scraped": "craftverse:block:exposed_copper_grate",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_grate",
+        "scraped": "craftverse:block:weathered_copper_grate",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_lantern",
+        "next": "craftverse:block:exposed_copper_lantern"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_lantern",
+        "next": "craftverse:block:weathered_copper_lantern",
+        "scraped": "craftverse:block:copper_lantern",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_lantern",
+        "next": "craftverse:block:oxidized_copper_lantern",
+        "scraped": "craftverse:block:exposed_copper_lantern",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_lantern",
+        "scraped": "craftverse:block:weathered_copper_lantern",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:copper_trapdoor",
+        "next": "craftverse:block:exposed_copper_trapdoor"
+      },
+      {
+        "block": "craftverse:block:exposed_copper_trapdoor",
+        "next": "craftverse:block:weathered_copper_trapdoor",
+        "scraped": "craftverse:block:copper_trapdoor",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_copper_trapdoor",
+        "next": "craftverse:block:oxidized_copper_trapdoor",
+        "scraped": "craftverse:block:exposed_copper_trapdoor",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_trapdoor",
+        "scraped": "craftverse:block:weathered_copper_trapdoor",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:cut_copper",
+        "next": "craftverse:block:exposed_cut_copper"
+      },
+      {
+        "block": "craftverse:block:exposed_cut_copper",
+        "next": "craftverse:block:weathered_cut_copper",
+        "scraped": "craftverse:block:cut_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_cut_copper",
+        "next": "craftverse:block:oxidized_cut_copper",
+        "scraped": "craftverse:block:exposed_cut_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_cut_copper",
+        "scraped": "craftverse:block:weathered_cut_copper",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:cut_copper_slab",
+        "next": "craftverse:block:exposed_cut_copper_slab"
+      },
+      {
+        "block": "craftverse:block:exposed_cut_copper_slab",
+        "next": "craftverse:block:weathered_cut_copper_slab",
+        "scraped": "craftverse:block:cut_copper_slab",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_cut_copper_slab",
+        "next": "craftverse:block:oxidized_cut_copper_slab",
+        "scraped": "craftverse:block:exposed_cut_copper_slab",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_cut_copper_slab",
+        "scraped": "craftverse:block:weathered_cut_copper_slab",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:cut_copper_stairs",
+        "next": "craftverse:block:exposed_cut_copper_stairs"
+      },
+      {
+        "block": "craftverse:block:exposed_cut_copper_stairs",
+        "next": "craftverse:block:weathered_cut_copper_stairs",
+        "scraped": "craftverse:block:cut_copper_stairs",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_cut_copper_stairs",
+        "next": "craftverse:block:oxidized_cut_copper_stairs",
+        "scraped": "craftverse:block:exposed_cut_copper_stairs",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_cut_copper_stairs",
+        "scraped": "craftverse:block:weathered_cut_copper_stairs",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:lightning_rod",
+        "next": "craftverse:block:exposed_lightning_rod"
+      },
+      {
+        "block": "craftverse:block:exposed_lightning_rod",
+        "next": "craftverse:block:weathered_lightning_rod",
+        "scraped": "craftverse:block:lightning_rod",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:weathered_lightning_rod",
+        "next": "craftverse:block:oxidized_lightning_rod",
+        "scraped": "craftverse:block:exposed_lightning_rod",
+        "scraper": "craftverse:tool_kind:axe"
+      },
+      {
+        "block": "craftverse:block:oxidized_lightning_rod",
+        "scraped": "craftverse:block:weathered_lightning_rod",
+        "scraper": "craftverse:tool_kind:axe"
       }
     ],
     "covered": [

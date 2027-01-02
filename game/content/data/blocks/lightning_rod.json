@@ -2,9 +2,9 @@
   "id": "craftverse:block:lightning_rod",
   "name": "避雷针",
   "definition": {
-    "model": "elements",
+    "model": "cube",
     "color": [182, 115, 78],
-    "queue": "cutout",
+    "queue": "opaque",
     "collision": "full",
     "initial": {},
     "states": [
@@ -12,7 +12,6 @@
         "properties": {},
         "brightness": 0
       }
-    ],
-    "elements": [[7, 0, 7, 9, 16, 9]]
+    ]
   }
 }

@@ -2,16 +2,20 @@
   "id": "craftverse:block:copper_lantern",
   "name": "铜灯笼",
   "definition": {
-    "model": "cube",
+    "model": "elements",
     "color": [183, 107, 78],
-    "queue": "opaque",
+    "queue": "cutout",
     "collision": "full",
     "initial": {},
     "states": [
       {
         "properties": {},
-        "brightness": 0
+        "brightness": 15
       }
+    ],
+    "elements": [
+      [5, 0, 5, 11, 7, 11],
+      [6, 7, 6, 10, 9, 10]
     ]
   }
 }
