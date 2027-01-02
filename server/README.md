@@ -113,7 +113,9 @@ location /ops/cv/ {
 
 - **选择版本** 在世界编辑窗口选择模组、材质或光影。选用同一包的另一版本会替换草稿中的原选择。启停、排序和换版只更新草稿，点击「创建」或「保存更改」且成功后生效。取消不会触发启停。修改玩法模组须先停止世界。切换版本时宿主校验地形输入和存档，校验失败则保留原组合。
 - **本地安装** 每次选择一个 `.cvpack`。玩家缺包时会看到类型、标识、版本和内容摘要，需要自行取得匹配的文件。服务器不会发送本地文件、目录路径或脚本。
-- **GitHub 安装** 支持公开仓库、子目录、文件和 Release 链接。仓库或目录中需要有唯一的 `.cvpack`，仓库没有时尝试最新正式 Release。多个附件时请指定文件。缺包玩家会看到公开来源，点击安装后才从 GitHub 获取。建议使用稳定版本地址。若内容已变更、无法跨域读取或请求受限，玩家可改用匹配的本地文件。
+- **GitHub 安装** 登录并完成首次改密后，面板把公开地址发给独立服。安装和检查更新均由独立服访问 GitHub，面板只连接本站。支持仓库、子目录、文件、Release 标签页和附件链接。仓库或目录中须有唯一的 `.cvpack`，仓库中没有时尝试最新正式 Release。多个包请指定文件。只识别 `.cvpack`，不接受 `.zip` 或 GitHub 自动生成的源码归档。
+- **下载与校验** 服务器需能通过 HTTPS 直连 GitHub API、原始文件和 Release 附件服务。每次下载限时 90 秒，最多同时两次。服务器核对 GitHub 提供的文件大小和可用的 SHA-256 摘要，面板按原文件名执行与本地导入相同的解包和清单校验，最后由服务器复核内容并入库。网络受限时可以本地安装。
+- **玩家补包** 缺包玩家仍需确认后从公开地址自行获取。建议使用指定版本地址。如果内容有变或浏览器跨域读取受限，玩家可改用匹配的本地文件。
 - **材质与光影** 当前独立服支持方块 RGB 配色和单个辉光效果。配色示例见 [resources.json](resources.json)。启动器可通过 `CV_RESOURCE_CONFIG` 提供配色列表，额外配色也需玩家安装相应的 `.cvpack`。玩家在加入前或确认缺包时调整本机辉光强度。入服后「本世界已启用的包」只显示版本、覆盖顺序和当前强度。
 - **导出、更新与删除** 服主可以导出面板安装的 V1 包，包含原始图标与说明。若清单提供公开 GitHub 仓库，可点击「检查更新」查看最新 Release，有新版时确认更新。更新会并排安装新版本，已有世界保留原版本。删除只影响所选版本，须先解除各世界对该版本的引用。服务端在提交前重新检查所有世界和包的当前版本，发生冲突时保留原安装。
 - **限制** 面板支持单类型的声明式数据模组、材质配色包（`resources/resource.json`）和光影包（`resources/effects.json`）。纯界面模组、混合包和脚本暂未开放。同一包 ID 的多个版本须属于同一类型。图标采用包内 PNG，最大 128 KiB，每边最多 512 像素。详细说明为包内 Markdown，最大 128 KiB。ZIP 容器最多 2048 项，文件及解压后总量各不超过 8 MiB。服务端包库最多 64 个包版本、64 MiB。浏览器联机包库存放在当前站点的 IndexedDB 中，最多 64 MiB。删除站点数据后需要重新安装。
@@ -127,7 +129,7 @@ CV_GAME_CONFIG=tests/fixtures/games.json node --input-type=module -e \
   "import {serverLibrary} from './scripts/server-library.mjs'; process.stdout.write(serverLibrary())" > library.json
 ```
 
-可用 `pnpm test:panel` 在临时目录复验首次改密、包切换、导出、重启、MCP 和 HTTPS 子路径。该测试需要 OpenSSL 和 Playwright Chromium。双浏览器成员与权限测试见 `pnpm test:multiplayer`。
+可用 `pnpm test:panel` 在临时目录复验首次改密、包切换、导出、重启、MCP 和 HTTPS 子路径。该测试需要 OpenSSL 和 Playwright Chromium。默认回归使用模拟的下载响应测试配色安装和辉光更新。另用 `CV_PANEL_GITHUB_LIVE=1 pnpm test:panel` 从[随行背包](https://github.com/mattholy/craftverse-mod-backpack/releases/tag/v1.0.3)真实下载，核对指定版本的摘要并验证纯界面模组不会入库。双浏览器成员与权限测试见 `pnpm test:multiplayer`。
 
 ## 角色和存档
 

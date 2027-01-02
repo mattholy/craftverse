@@ -12,6 +12,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useDialog, useMessage } from 'naive-ui'
 import { localized, type LocalizedText } from '../../../shared/cvpack/locales'
+import { local, validSource } from '../../../shared/cvpack/source'
 import zh from '../localization/zh-CN.json'
 
 export type Session = 'guest' | 'change' | 'ready'
@@ -84,7 +85,7 @@ export const permissions = {
   chat: 'server:permission:chat',
 } as const
 
-async function post(name: string, payload: object = {}) {
+async function post(name: string, payload: object = {}, signal?: AbortSignal) {
   const result = await fetch('./api/' + name, {
     method: 'POST',
     credentials: 'same-origin',
@@ -92,9 +93,11 @@ async function post(name: string, payload: object = {}) {
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(
-      ['export', 'import', 'install', 'update', 'packageFiles'].includes(name) ? 120000 : 30000,
-    ),
+    signal:
+      signal ??
+      AbortSignal.timeout(
+        ['export', 'import', 'install', 'update', 'packageFiles'].includes(name) ? 120000 : 30000,
+      ),
   })
   if (!result.ok) {
     const code = (await result.json().catch(() => null))?.error
@@ -103,7 +106,7 @@ async function post(name: string, payload: object = {}) {
   return result
 }
 
-function errorKey(e: unknown) {
+export function errorKey(e: unknown) {
   return e instanceof Error && Object.hasOwn(zh.errors, e.message)
     ? 'errors.' + e.message
     : 'errors.failed'
@@ -210,6 +213,24 @@ function createPanel() {
     } finally {
       pending.value = ''
       refresh()
+    }
+  }
+  async function githubPackage(source: string, signal: AbortSignal) {
+    if (!validSource(source)) throw new Error('github')
+    try {
+      const response = await post(
+        'githubPackage',
+        { github: source },
+        AbortSignal.any([signal, AbortSignal.timeout(100000)]),
+      )
+      const disposition = response.headers.get('Content-Disposition')
+      const name = disposition?.match(/^attachment; filename\*=UTF-8''(.+)$/)?.[1]
+      if (!name) throw new Error('packageInvalid')
+      const file = new File([await response.arrayBuffer()], decodeURIComponent(name))
+      return await local([file])
+    } catch (error) {
+      if (errorKey(error) === 'errors.auth') expired()
+      throw error
     }
   }
   async function readPackages(name: 'packageDetails' | 'packageFiles', body: object = {}) {
@@ -373,6 +394,7 @@ function createPanel() {
     authenticate,
     uploads,
     readPackages,
+    githubPackage,
     act,
     confirm,
     copy,

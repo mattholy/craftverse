@@ -1,6 +1,7 @@
 //! Browser-selected JSON is inert data. Only a host-computed digest becomes a
 //! filename, and only a separately selected, resolved set can enter a world.
 mod external;
+pub(super) mod github;
 use super::{
     Result,
     game::{Library, Resource},

@@ -3,13 +3,13 @@ import { onUnmounted, ref } from 'vue'
 import { NModal, NInput, NButton, NIcon, NAlert, NForm, NFormItem } from 'naive-ui'
 import { DocumentOutline } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
-import { github, local } from '../../../shared/cvpack/source'
+import { local } from '../../../shared/cvpack/source'
 import { normalize, metadata } from '../../../shared/cvpack/manifest'
-import { usePanel } from './panel'
+import { errorKey, usePanel } from './panel'
 const { origin } = defineProps<{ origin: 'local' | 'github' }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
-const { pending, act } = usePanel()
+const { pending, act, githubPackage } = usePanel()
 const input = ref('')
 const file = ref<File>()
 const picker = ref<HTMLInputElement>()
@@ -30,24 +30,21 @@ async function install() {
   busy.value = true
   error.value = ''
   try {
-    // Players receive exactly the URL validated by github(). Remove private
-    // query strings and fragments, leaving credentials and bad paths to reject.
+    // Never send private query strings or fragments to the server or players.
     const source = origin === 'github' ? input.value.trim().split(/[?#]/, 1)[0]! : undefined
     const data =
       source !== undefined
-        ? await github(source, AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]))
+        ? await githubPackage(source, controller.signal)
         : await local([file.value!])
     if (!metadata(data)) throw new Error('packageInvalid')
+    if (data['ui/panels.json']) throw new Error('packageUI')
     normalize(data)
     if (!controller.signal.aborted && (await act('install', { files: data, github: source })))
       emit('close')
   } catch (e) {
+    const key = errorKey(e)
     error.value =
-      e instanceof Error && ['packageSize', 'packageInvalid'].includes(e.message)
-        ? 'errors.' + e.message
-        : origin === 'local'
-          ? 'errors.packageInvalid'
-          : 'errors.github'
+      key !== 'errors.failed' ? key : origin === 'local' ? 'errors.packageInvalid' : 'errors.github'
   } finally {
     busy.value = false
   }

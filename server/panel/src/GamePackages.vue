@@ -5,7 +5,7 @@ import PackageInstall from './PackageInstall.vue'
 import DefaultResource from './DefaultResource.vue'
 import PackDescription from '../../../shared/cvpack/PackDescription.vue'
 import { archive } from '../../../shared/cvpack/archive'
-import { github, type Files } from '../../../shared/cvpack/source'
+import type { Files } from '../../../shared/cvpack/source'
 import { compareVersions, metadata, normalize, updateUrl } from '../../../shared/cvpack/manifest'
 import {
   NButton,
@@ -26,7 +26,7 @@ import {
   SearchOutline,
 } from '@vicons/ionicons5'
 import { useI18n } from 'vue-i18n'
-import { type Status, type Upload, usePanel } from './panel'
+import { errorKey, type Status, type Upload, usePanel } from './panel'
 
 type Kind = 'mods' | VisualKind
 type Pack = {
@@ -41,7 +41,7 @@ type Pack = {
 }
 const { status } = defineProps<{ status: Status }>()
 const { t, locale } = useI18n()
-const { pending, copy, act, active, uploads, readPackages, confirm } = usePanel()
+const { pending, copy, act, active, uploads, readPackages, githubPackage, confirm } = usePanel()
 const message = useMessage()
 const installer = ref<'local' | 'github'>()
 const tab = ref<'mods' | 'resources'>('mods')
@@ -159,10 +159,7 @@ async function check(item: Upload, version: string) {
   if (!source || checking.value) return
   checking.value = true
   try {
-    const files = await github(
-      source,
-      AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
-    )
+    const files = await githubPackage(source, controller.signal)
     const candidate = metadata(files, locale.value)
     if (!candidate || candidate.id !== item.id || updateUrl(candidate.repo) !== source)
       throw new Error()
@@ -191,8 +188,10 @@ async function check(item: Upload, version: string) {
       checks.value[item.revision] = candidate.version
       message.info(t('packages.newVersion', { version: candidate.version }))
     }
-  } catch {
-    if (!controller.signal.aborted) message.error(t('errors.github'))
+  } catch (e) {
+    const key = errorKey(e)
+    if (!controller.signal.aborted)
+      message.error(t(key === 'errors.failed' ? 'errors.github' : key))
   } finally {
     checking.value = false
   }

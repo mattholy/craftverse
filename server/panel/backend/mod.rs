@@ -80,6 +80,7 @@ pub struct Panel {
     public: public::Public,
     cookie: String,
     credentials: tokio::sync::Mutex<()>,
+    downloads: tokio::sync::Semaphore,
 }
 pub struct Admission {
     pub players: Arc<Players>,
@@ -367,6 +368,7 @@ pub async fn start(
         audit_pending: AtomicBool::new(false),
         audit_warning: messages.text("auditPending").into(),
         credentials: tokio::sync::Mutex::new(()),
+        downloads: tokio::sync::Semaphore::new(2),
     });
     let weak = Arc::downgrade(&shared);
     tokio::spawn(async move {
@@ -449,7 +451,7 @@ async fn guard(State(p): State<Shared>, req: Request<Body>, next: Next) -> Respo
     headers.insert(h::CACHE_CONTROL, "no-store".parse().unwrap());
     headers.insert(h::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().unwrap());
     headers.insert(h::REFERRER_POLICY, "same-origin".parse().unwrap());
-    headers.insert(h::CONTENT_SECURITY_POLICY,"default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'".parse().unwrap());
+    headers.insert(h::CONTENT_SECURITY_POLICY,"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'".parse().unwrap());
     response
 }
 enum Output {
@@ -560,6 +562,26 @@ impl Panel {
         }
         if state != "ready" {
             return Err(if state == "change" { "denied" } else { "auth" });
+        }
+        if action == "githubPackage" {
+            // Do not hold a world or credentials lock during network I/O.
+            let _permit = self.downloads.try_acquire().map_err(|_| "busy")?;
+            let package = packs::github::download(args["github"].as_str().ok_or("github")?).await?;
+            if self.auth.try_lock().map_err(|_| "busy")?.state(session) != "ready" {
+                return Err("auth");
+            }
+            let filename = url::form_urlencoded::byte_serialize(package.name.as_bytes())
+                .collect::<String>()
+                .replace('+', "%20");
+            let disposition = format!("attachment; filename*=UTF-8''{filename}");
+            return Ok((
+                [
+                    (h::CONTENT_TYPE, "application/octet-stream"),
+                    (h::CONTENT_DISPOSITION, disposition.as_str()),
+                ],
+                package.bytes,
+            )
+                .into_response());
         }
         if action == "token" {
             let enabled = args["enabled"].as_bool().ok_or("invalid")?;

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   globSync,
   mkdtempSync,
@@ -65,6 +65,7 @@ try {
   const { api, origin, initial, request, events } = await start()
   assert.equal((await events()).status, 401)
   assert.equal((await request('status')).status, 401)
+  assert.equal((await request('githubPackage')).status, 401)
   assert.equal(
     (
       await request(
@@ -82,6 +83,7 @@ try {
     'create',
     'edit',
     'install',
+    'githubPackage',
     'import',
     'start',
     'stop',
@@ -394,22 +396,87 @@ try {
     },
   )
   const palette = packBytes(paintFiles)
-  await page.route('https://raw.githubusercontent.com/demo/colors/main/dawn.cvpack', (route) =>
-    route.fulfill({ body: palette, headers: { 'Access-Control-Allow-Origin': '*' } }),
-  )
+  const githubRoute = origin + '/api/githubPackage'
+  const githubRequests = []
+  page.on('request', (req) => {
+    if (new URL(req.url()).hostname.includes('github')) githubRequests.push(req.url())
+  })
+  for (const github of ['http://localhost/a/b', 'https://github.com/demo/colors?token=private']) {
+    const invalid = await request('githubPackage', { github })
+    assert.equal(invalid.status, 400)
+    assert.equal((await invalid.json()).error, 'github')
+  }
+  await click('本地安装')
+  await picker.setInputFiles({ name: 'dawn.zip', mimeType: 'application/zip', buffer: palette })
+  await expect(page.getByRole('button', { name: '安装', exact: true })).toBeDisabled()
+  await click('取消')
   await click('GitHub 安装')
   const source = 'https://github.com/demo/colors/blob/main/dawn.cvpack'
   const input = page.getByLabel('GitHub 地址', { exact: true })
+  await input.fill(source.replace('.cvpack', '.zip'))
+  await click('安装')
+  await expect(page.getByText(/无法从 GitHub 读取包/)).toBeVisible()
   await input.fill(source.replace('github.com', 'user:pass@github.com'))
   await click('安装')
   await expect(page.getByText(/无法从 GitHub 读取包/)).toBeVisible()
   assert.deepEqual(installs, [undefined])
+  if (process.env.CV_PANEL_GITHUB_LIVE === '1') {
+    // The published UI mod exercises the real network path but must never
+    // become a server mod. Check the exact bytes before verifying rejection.
+    const repo = 'https://github.com/mattholy/craftverse-mod-backpack'
+    const tag = repo + '/releases/tag/v1.0.3'
+    for (const github of [tag, repo, repo + '/releases/latest']) {
+      await input.fill(github)
+      const pending = page.waitForResponse(githubRoute, { timeout: 100000 })
+      await click('安装')
+      const response = await pending
+      assert.deepEqual(response.request().postDataJSON(), { github })
+      if (!response.ok()) assert.fail('GitHub download failed: ' + (await response.json()).error)
+      await expect(page.getByText(/独立服暂不支持界面模组/)).toBeVisible()
+      assert.match(response.headers()['content-disposition'], /backpack-.*\.cvpack$/)
+      const bytes = await response.body()
+      const digest = createHash('sha256').update(bytes).digest('hex')
+      if (github === tag)
+        assert.equal(digest, '301e14528b6556127bd28a600427381d62ec7f21949189549a6e951683672987')
+      const manifest = JSON.parse((await unpack(bytes))['manifest.cv.json'])
+      assert.equal(manifest.id, 'backpack')
+      assert.deepEqual(installs, [undefined])
+      console.log('Live server GitHub download', github, bytes.length, digest)
+    }
+    assert.deepEqual(githubRequests, [])
+  }
+  // Ordinary CI has no GitHub dependency. Only stub the download response,
+  // keeping the panel importer and server's installation transaction real.
+  const downloads = []
+  await page.route(
+    githubRoute,
+    (route) =>
+      route.fulfill({
+        body: palette,
+        headers: { 'Content-Disposition': "attachment; filename*=UTF-8''dawn.zip" },
+      }),
+    { times: 1 },
+  )
+  await input.fill(source)
+  await click('安装')
+  await expect(page.getByText(/安装包无效/)).toBeVisible()
+  assert.deepEqual(installs, [undefined])
+  await page.route(githubRoute, (route) => {
+    downloads.push(route.request().postDataJSON())
+    return route.fulfill({
+      body: palette,
+      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''dawn.cvpack" },
+      contentType: 'application/octet-stream',
+    })
+  })
   await input.fill(source + '?token=private#local')
   await click('安装')
   await expect
     .poll(async () => (await api('status')).resources.map((m) => m.id))
     .toContain(paint.id)
   assert.deepEqual(installs, [undefined, source])
+  assert.deepEqual(downloads, [{ github: source }])
+  await page.unroute(githubRoute)
   const shaderFiles = (id, patch = 0) =>
     filesFor(
       id,
@@ -444,18 +511,15 @@ try {
   await expect(page.getByTestId('shaders-available')).toContainText('glow')
   await expect(page.getByTestId('shaders-available')).toContainText('haze')
   await api('install', { files: shaderFiles('smoke') })
-  const endpoint = 'https://api.github.com/repos/demo/smoke/releases/'
-  const headers = { 'Access-Control-Allow-Origin': '*' }
   const replacement = packBytes(shaderFiles('smoke', 1))
-  await page.route(endpoint + 'latest', (route) =>
-    route.fulfill({
-      headers,
-      json: { assets: [{ id: 123, name: 'smoke.cvpack', size: replacement.length }] },
-    }),
-  )
-  await page.route(endpoint + 'assets/123', (route) =>
-    route.fulfill({ headers, body: replacement }),
-  )
+  await page.route(githubRoute, (route) => {
+    downloads.push(route.request().postDataJSON())
+    return route.fulfill({
+      body: replacement,
+      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''smoke.cvpack" },
+      contentType: 'application/octet-stream',
+    })
+  })
   const smoke = page.locator('[data-value="smoke@1.0.0"] .pack')
   await smoke.click()
   await click('检查更新')
@@ -467,6 +531,10 @@ try {
   await submit('更新包')
   const updatedSmoke = page.locator('[data-value="smoke@1.0.1"] .pack')
   await expect(updatedSmoke).toContainText('1.0.1')
+  const latest = { github: 'https://github.com/demo/smoke/releases/latest' }
+  assert.deepEqual(downloads, [{ github: source }, latest, latest])
+  assert.deepEqual(githubRequests, [])
+  await page.unroute(githubRoute)
   await expect(smoke).toContainText('1.0.0')
   await expect(smoke.locator('.art i')).toHaveCount(0)
   await submit('删除包')
