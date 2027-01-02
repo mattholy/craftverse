@@ -16578,6 +16578,936 @@
       "id": "craftverse:recipe:bone_meal_from_bone_block",
       "pattern": { "any": [{ "item": "craftverse:item:bone_block", "count": 1 }] },
       "output": { "item": "craftverse:item:bone_meal", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:chiseled_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:cut_copper_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:cut_copper_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:copper_bars",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_bars", "count": 16 }
+    },
+    {
+      "id": "craftverse:recipe:copper_chain",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_chain", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:copper_chest",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:chest", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_chest", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          null,
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          null,
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          null,
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:copper_ingot_from_waxed_copper_block",
+      "pattern": { "any": [{ "item": "craftverse:item:waxed_copper_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:copper_ingot", "count": 9 }
+    },
+    {
+      "id": "craftverse:recipe:copper_lantern",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_torch", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 },
+          { "item": "craftverse:item:copper_nugget", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_lantern", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:copper_trapdoor",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_trapdoor", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          { "item": "craftverse:item:copper_block", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:exposed_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:exposed_cut_copper_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:exposed_cut_copper_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:exposed_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:exposed_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:exposed_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:exposed_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          { "item": "craftverse:item:exposed_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:exposed_cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:lightning_rod",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:lightning_rod", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:oxidized_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:oxidized_cut_copper_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:oxidized_cut_copper_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:oxidized_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:oxidized_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:oxidized_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:oxidized_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:oxidized_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:oxidized_cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:waxed_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_chiseled_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:chiseled_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_bars_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_bars", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_bars", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_block_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_block", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_bulb_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_bulb", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_bulb", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_chain_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_chain", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_chain", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_chest_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_chest", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_chest", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_golem_statue_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_golem_statue", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_golem_statue", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_grate_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_grate", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_grate", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_lantern_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_lantern", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_lantern", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_copper_trapdoor_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:copper_trapdoor", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_copper_trapdoor", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 },
+          { "item": "craftverse:item:waxed_copper_block", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_cut_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:cut_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_cut_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_exposed_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:waxed_exposed_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_chiseled_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_chiseled_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_bars_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_bars", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_bars", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_bulb_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_bulb", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_bulb", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_chain_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_chain", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_chain", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_chest_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_chest", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_chest", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_golem_statue_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_golem_statue", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_golem_statue", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_grate_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_grate", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_grate", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_lantern_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_lantern", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_lantern", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_copper_trapdoor_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_copper_trapdoor", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_copper_trapdoor", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_exposed_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_cut_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_cut_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_cut_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_exposed_lightning_rod_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:exposed_lightning_rod", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_exposed_lightning_rod", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_lightning_rod_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:lightning_rod", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_lightning_rod", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_oxidized_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:waxed_oxidized_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_chiseled_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_chiseled_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_bars_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_bars", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_bars", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_bulb_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_bulb", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_bulb", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_chain_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_chain", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_chain", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_chest_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_chest", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_chest", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_golem_statue_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_golem_statue", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_golem_statue", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_grate_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_grate", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_grate", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_lantern_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_lantern", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_lantern", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_copper_trapdoor_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_copper_trapdoor", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_copper_trapdoor", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_cut_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_cut_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_cut_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_oxidized_lightning_rod_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:oxidized_lightning_rod", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_oxidized_lightning_rod", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_weathered_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:waxed_weathered_cut_copper_slab", "count": 1 },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_chiseled_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_chiseled_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_bars_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_bars", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_bars", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_bulb_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_bulb", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_bulb", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_chain_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_chain", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_chain", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_chest_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_chest", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_chest", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_golem_statue_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_golem_statue", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_golem_statue", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_grate_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_grate", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_grate", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_lantern_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_lantern", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_lantern", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_copper_trapdoor_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_copper_trapdoor", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_copper_trapdoor", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 },
+          { "item": "craftverse:item:waxed_weathered_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_cut_copper", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_cut_copper_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_cut_copper", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_cut_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:waxed_weathered_lightning_rod_from_honeycomb",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:weathered_lightning_rod", "count": 1 },
+          { "item": "craftverse:item:honeycomb", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:waxed_weathered_lightning_rod", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:weathered_chiseled_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:weathered_cut_copper_slab", "count": 1 },
+          null,
+          { "item": "craftverse:item:weathered_cut_copper_slab", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:weathered_chiseled_copper", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:weathered_copper_grate",
+      "pattern": {
+        "fixed": [
+          null,
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          null,
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:weathered_copper_grate", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:weathered_cut_copper",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          { "item": "craftverse:item:weathered_copper", "count": 1 },
+          { "item": "craftverse:item:weathered_copper", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:weathered_cut_copper", "count": 4 }
     }
   ],
   "stations": [
@@ -19932,6 +20862,438 @@
       {
         "id": "craftverse:loot_table:gilded_blackstone",
         "drops": [{ "stack": { "item": "craftverse:item:gilded_blackstone", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:chiseled_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:chiseled_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_chiseled_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_chiseled_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_chiseled_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_chiseled_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_chiseled_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_chiseled_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_chiseled_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_chiseled_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_chiseled_copper",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_chiseled_copper", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_chiseled_copper",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_chiseled_copper", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_chiseled_copper",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_chiseled_copper", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_block",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_weathered_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_oxidized_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_bars",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_bars", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_bars",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_oxidized_copper_bars", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_bulb",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_bulb", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_bulb",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_oxidized_copper_bulb", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:copper_chain",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_chain", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_chain",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_chain", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_chain",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_chain", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_chain",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_chain", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_chain",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_chain", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_chain",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper_chain", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_chain",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_chain", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_chain",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_copper_chain", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:copper_chest",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_chest", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_chest",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_chest", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_chest",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_chest", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_chest",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_chest", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_chest",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_chest", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_chest",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper_chest", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_chest",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_chest", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_chest",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_copper_chest", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:copper_golem_statue",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_golem_statue", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_golem_statue",
+        "drops": [
+          { "stack": { "item": "craftverse:item:exposed_copper_golem_statue", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_golem_statue",
+        "drops": [
+          { "stack": { "item": "craftverse:item:weathered_copper_golem_statue", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_golem_statue",
+        "drops": [
+          { "stack": { "item": "craftverse:item:oxidized_copper_golem_statue", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_golem_statue",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_golem_statue", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_golem_statue",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_copper_golem_statue", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_golem_statue",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_golem_statue", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_golem_statue",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_copper_golem_statue", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:copper_grate",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_grate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_grate",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_grate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_grate",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_grate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_grate",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_grate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_grate",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_grate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_grate",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_copper_grate", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_grate",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_grate", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_grate",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_copper_grate", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:copper_lantern",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_lantern", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_lantern",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_lantern", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_lantern",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_lantern", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_lantern",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_lantern", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_lantern",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_lantern", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_lantern",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_copper_lantern", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_lantern",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_lantern", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_lantern",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_copper_lantern", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:copper_trapdoor",
+        "drops": [{ "stack": { "item": "craftverse:item:copper_trapdoor", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_copper_trapdoor",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_copper_trapdoor", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_copper_trapdoor",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_copper_trapdoor", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_copper_trapdoor",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_copper_trapdoor", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_copper_trapdoor",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_copper_trapdoor", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_copper_trapdoor",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_copper_trapdoor", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_copper_trapdoor",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_copper_trapdoor", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_copper_trapdoor",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_copper_trapdoor", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_exposed_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_weathered_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_cut_copper",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_oxidized_cut_copper", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:lightning_rod",
+        "drops": [{ "stack": { "item": "craftverse:item:lightning_rod", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:exposed_lightning_rod",
+        "drops": [{ "stack": { "item": "craftverse:item:exposed_lightning_rod", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:weathered_lightning_rod",
+        "drops": [{ "stack": { "item": "craftverse:item:weathered_lightning_rod", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:oxidized_lightning_rod",
+        "drops": [{ "stack": { "item": "craftverse:item:oxidized_lightning_rod", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_lightning_rod",
+        "drops": [{ "stack": { "item": "craftverse:item:waxed_lightning_rod", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_exposed_lightning_rod",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_exposed_lightning_rod", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_weathered_lightning_rod",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_weathered_lightning_rod", "count": 1 } }
+        ]
+      },
+      {
+        "id": "craftverse:loot_table:waxed_oxidized_lightning_rod",
+        "drops": [
+          { "stack": { "item": "craftverse:item:waxed_oxidized_lightning_rod", "count": 1 } }
+        ]
       }
     ],
     "harvest": [
@@ -24683,6 +26045,956 @@
         "unqualifiedTicks": 150,
         "silkTable": "craftverse:loot_table:gilded_blackstone",
         "chanceTable": { "percent": 10, "table": "craftverse:loot_table:gilded_nuggets" }
+      },
+      {
+        "block": "craftverse:block:chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_chiseled_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_chiseled_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_block",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_block",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_bars",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_bars",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_bulb",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_bulb",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_chain",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_chain",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_chest",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_chest",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_golem_statue",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_golem_statue",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_grate",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_grate",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_lantern",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_lantern",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_copper_trapdoor",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_copper_trapdoor",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_cut_copper",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_cut_copper",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:exposed_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:exposed_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:weathered_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:weathered_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:oxidized_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:oxidized_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_exposed_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_exposed_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_weathered_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_weathered_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
+      },
+      {
+        "block": "craftverse:block:waxed_oxidized_lightning_rod",
+        "ticks": 90,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:waxed_oxidized_lightning_rod",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 2,
+        "unqualifiedTicks": 300
       }
     ],
     "transforms": [

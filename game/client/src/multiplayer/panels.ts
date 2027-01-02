@@ -71,7 +71,7 @@ export function validPanel(v: GuestPanel, creative: boolean) {
           Array.isArray(v.recipes) &&
           v.recipes.length <= 512 &&
           v.recipes.every(recipe) &&
-          new TextEncoder().encode(JSON.stringify(v.recipes)).length <= 160 * 1024))
+          new TextEncoder().encode(JSON.stringify(v.recipes)).length <= 208 * 1024))
     )
   }
   if (v.recipes !== undefined) return false

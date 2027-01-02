@@ -459,7 +459,7 @@ const HEIGHT: usize = 13;
 
 const MAX_PATCH: usize = 262_144;
 const MAX_RECIPES: usize = 512;
-const MAX_RECIPES_BYTES: usize = 160 * 1024;
+const MAX_RECIPES_BYTES: usize = 208 * 1024;
 const MAX_PALETTE_BYTES: usize = 64 * 1024;
 
 // Whole entries only. Tags may expand a single recipe into a large set of

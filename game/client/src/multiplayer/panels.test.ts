@@ -183,9 +183,9 @@ test('guest workbench accepts a large book and rejects oversized snapshots atomi
   expect(game.panel.value?.recipes).toHaveLength(200)
   const larger = recipes.map((r) => ({
     ...r,
-    inputs: Array(9).fill({ items: [item, item, item, item], count: 1 }),
+    inputs: Array(9).fill({ items: [item, item, item, item, item, item], count: 1 }),
   }))
-  expect(JSON.stringify(larger).length).toBeGreaterThan(160 * 1024)
+  expect(JSON.stringify(larger).length).toBeGreaterThan(208 * 1024)
   patch(3, 4, { panel: { ...crafting, recipes: larger, revision: 8 } })
   expect(game.panel.value?.revision).toBe(7)
 })
