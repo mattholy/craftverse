@@ -16446,6 +16446,18 @@
         ]
       },
       "output": { "item": "craftverse:item:tinted_glass", "count": 2 }
+    },
+    {
+      "id": "craftverse:recipe:dripstone_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pointed_dripstone", "count": 1 },
+          { "item": "craftverse:item:pointed_dripstone", "count": 1 },
+          { "item": "craftverse:item:pointed_dripstone", "count": 1 },
+          { "item": "craftverse:item:pointed_dripstone", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:dripstone_block", "count": 1 }
     }
   ],
   "stations": [
@@ -19764,6 +19776,14 @@
       {
         "id": "craftverse:loot_table:large_amethyst_bud",
         "drops": [{ "stack": { "item": "craftverse:item:large_amethyst_bud", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:dripstone_block",
+        "drops": [{ "stack": { "item": "craftverse:item:dripstone_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pointed_dripstone",
+        "drops": [{ "stack": { "item": "craftverse:item:pointed_dripstone", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -24404,6 +24424,24 @@
         "level": 1,
         "unqualifiedTicks": 150,
         "silkOnly": true
+      },
+      {
+        "block": "craftverse:block:dripstone_block",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:dripstone_block",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:pointed_dripstone",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:pointed_dripstone",
+        "kind": "craftverse:tool_kind:mining"
       }
     ],
     "transforms": [
@@ -24711,6 +24749,28 @@
           "craftverse:block:large_amethyst_bud",
           "craftverse:block:amethyst_cluster"
         ]
+      },
+      {
+        "block": "craftverse:block:pointed_dripstone",
+        "tip": 6,
+        "drips": [
+          [
+            "craftverse:block:water",
+            "craftverse:block:cauldron",
+            "craftverse:block:water_cauldron"
+          ],
+          ["craftverse:block:lava", "craftverse:block:cauldron", "craftverse:block:lava_cauldron"]
+        ]
+      },
+      {
+        "block": "craftverse:block:mud",
+        "catalyst": "craftverse:block:pointed_dripstone",
+        "dry": "craftverse:block:clay"
+      },
+      {
+        "block": "craftverse:block:dripstone_block",
+        "buds": ["craftverse:block:pointed_dripstone"],
+        "hanging": true
       }
     ],
     "covered": [
