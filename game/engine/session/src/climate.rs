@@ -29,6 +29,8 @@ pub(super) struct Cycle {
     pub plots: Vec<([i64; 3], u16)>,
     pub burning: Vec<[i64; 3]>,
     pub water: Vec<([i64; 3], u8)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secondary: Vec<([i64; 3], u8)>,
     pub tick: u64,
     dawn: u64,
 }
@@ -66,6 +68,7 @@ impl Play {
                     && t.plots.is_empty()
                     && t.burning.is_empty()
                     && t.water.is_empty()
+                    && t.secondary.is_empty()
                     && t.tick == 0
                     && t.dawn == 0
             });

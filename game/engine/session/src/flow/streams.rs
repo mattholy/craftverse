@@ -6,6 +6,7 @@ type Pos = [i64; 3];
 struct Stream {
     voxel: Voxel,
     full: u8,
+    primary: bool,
     cells: Vec<(Pos, u8)>,
     arrivals: Vec<Block>,
 }
@@ -31,7 +32,8 @@ impl Stream {
             sources += usize::from(level == self.full);
             strongest = strongest.max(level);
         }
-        if sources >= 2
+        if self.primary
+            && sources >= 2
             && (self.level(p, below) == self.full
                 || matches!(p.world.get(Block(below)),Ok(Some(v)) if p.shapes.shape(v)==Shape::Full))
         {
@@ -91,6 +93,13 @@ impl Stream {
                     entry.1 = level;
                 }
             }
+            if !self.primary && p.react_secondary(at, level == self.full, true) {
+                // The active queue lives here until the batch finishes.
+                if p.world.get(at) != Ok(Some(self.voxel)) {
+                    self.cells.retain(|v| v.0 != pos);
+                }
+                continue;
+            }
             let below = neighbours[0];
             if self.level(p, below) == 0 {
                 self.spread(p, below, self.full - 1);
@@ -108,18 +117,34 @@ impl Stream {
 }
 
 impl Play {
-    pub(super) fn source_flow(&mut self, full: u8) {
+    pub(super) fn source_flow(&mut self, index: usize, full: u8, primary: bool) {
+        let voxel = self.voxel(index);
+        let cycle = self.sim.cycles.get_mut(&self.instance).unwrap();
         let mut stream = Stream {
-            voxel: self.voxel(self.materials.liquid),
+            voxel,
             full,
-            cells: std::mem::take(&mut self.sim.cycles.get_mut(&self.instance).unwrap().water),
+            primary,
+            cells: std::mem::take(if primary {
+                &mut cycle.water
+            } else {
+                &mut cycle.secondary
+            }),
             arrivals: Vec::new(),
         };
         stream.advance(self);
-        self.sim.cycles.get_mut(&self.instance).unwrap().water = stream.cells;
-        if self.rules.catalog.has_absorbents() {
-            for at in stream.arrivals {
+        let cycle = self.sim.cycles.get_mut(&self.instance).unwrap();
+        if primary {
+            cycle.water = stream.cells;
+        } else {
+            cycle.secondary = stream.cells;
+        }
+        for at in stream.arrivals {
+            if primary && self.rules.catalog.has_absorbents() {
                 self.absorb_near(at);
+            }
+            self.fluid_contact(at);
+            if !primary {
+                self.ignite(at.0);
             }
         }
     }

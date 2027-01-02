@@ -387,14 +387,7 @@ impl Play {
             {
                 return "rejected";
             }
-            if self.block_name(at.0) == Some(&self.game.layers.liquid)
-                && let Some(fluid) = &self.game.fluid
-                && self.sim.cycles.get(&self.instance).is_some_and(|c| {
-                    c.water
-                        .iter()
-                        .any(|&(pos, volume)| pos == at.0 && volume < fluid.volume)
-                })
-            {
+            if self.partial_fluid(at) {
                 return "rejected";
             }
             let primary = self.block_name(at.0) == Some(&self.game.layers.liquid);

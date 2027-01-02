@@ -65,6 +65,12 @@ impl Game {
             .chain(self.fauna.iter().flatten().map(|k| &k.ground))
             .chain(self.crop.iter().flat_map(|f| [&f.plant, &f.soil, &f.water]))
             .chain(self.fire.iter().flat_map(|f| f.ids()))
+            .chain(
+                self.fluid
+                    .iter()
+                    .flat_map(|f| f.contact.iter())
+                    .flat_map(|c| c.ids()),
+            )
             .chain(l.surfaces.iter().map(|(_, id)| id))
             .chain(self.landmarks.iter().flat_map(|r| {
                 r.shapes()

@@ -1,3 +1,4 @@
+mod contact;
 mod streams;
 use super::*;
 use craftverse_engine::world::Cell;
@@ -9,10 +10,16 @@ pub(super) struct Fluid {
     interval: u64,
     #[serde(default)]
     pub(super) renewable: bool,
+    pub(super) contact: Option<contact::Contact>,
 }
 impl Fluid {
     pub fn valid(&self) -> bool {
-        (2..=16).contains(&self.volume) && (1..=600).contains(&self.interval)
+        (2..=16).contains(&self.volume)
+            && (1..=600).contains(&self.interval)
+            && self
+                .contact
+                .as_ref()
+                .is_none_or(|c| self.renewable && c.valid())
     }
 }
 pub(super) fn around([x, y, z]: [i64; 3]) -> [[i64; 3]; 6] {
@@ -34,28 +41,72 @@ impl Play {
     }
     pub(super) fn valid_water(&self, id: &StableId, t: &climate::Cycle) -> bool {
         let Some(f) = &self.game.fluid else {
-            return t.water.is_empty();
+            return t.water.is_empty() && t.secondary.is_empty();
         };
         let mut unique = BTreeSet::new();
-        t.water.len() <= 512
-            && t.water.iter().all(|&(a, n)| {
-                self.valid_at(id, a) && unique.insert(a) && (1..=f.volume).contains(&n)
-            })
+        let mut valid = |cells: &[([i64; 3], u8)], max| {
+            cells.len() <= 512
+                && cells.iter().all(|&(a, n)| {
+                    self.valid_at(id, a) && unique.insert(a) && (1..=max).contains(&n)
+                })
+        };
+        valid(&t.water, f.volume) && valid(&t.secondary, f.contact.as_ref().map_or(0, |c| c.volume))
     }
+
     pub(super) fn track_water(&mut self, b: Block, cell: Cell) {
         let Some(f) = &self.game.fluid else { return };
-        let put = cell.is_some_and(|v| v.id.index() as usize == self.materials.liquid);
-        if !put && !self.sim.cycles.contains_key(&self.instance) {
+        let index = cell.map(|v| v.id.index() as usize);
+        let primary = index == Some(self.materials.liquid);
+        let secondary = f
+            .contact
+            .as_ref()
+            .filter(|c| index == Some(self.materials.initial[&c.other]));
+        if !primary && secondary.is_none() && !self.sim.cycles.contains_key(&self.instance) {
             return;
         }
         let t = self.sim.cycles.entry(self.instance.clone()).or_default();
-        let old = t.water.len();
+        let old = t.water.len() + t.secondary.len();
         t.water.retain(|(a, _)| *a != b.0);
-        if put {
+        t.secondary.retain(|(a, _)| *a != b.0);
+        if primary {
             t.water.push((b.0, f.volume))
+        } else if let Some(c) = secondary {
+            t.secondary.push((b.0, c.volume));
         }
-        self.sim.dirty |= put || old != t.water.len();
+        self.sim.dirty |=
+            primary || secondary.is_some() || old != t.water.len() + t.secondary.len();
     }
+
+    pub(super) fn fluid_full(&self, v: Voxel) -> bool {
+        let Some(t) = self.sim.cycles.get(&self.instance) else {
+            return false;
+        };
+        let i = v.id.index() as usize;
+        (i == self.materials.liquid && t.water.len() >= 512)
+            || (t.secondary.len() >= 512
+                && self
+                    .contact()
+                    .is_some_and(|c| i == self.materials.initial[&c.other]))
+    }
+
+    pub(super) fn partial_fluid(&self, at: Block) -> bool {
+        let Some(f) = &self.game.fluid else {
+            return false;
+        };
+        let Some(t) = self.sim.cycles.get(&self.instance) else {
+            return false;
+        };
+        let id = self.block_name(at.0);
+        (id == Some(&self.game.layers.liquid)
+            && t.water.iter().any(|&(pos, n)| pos == at.0 && n < f.volume))
+            || f.contact.as_ref().is_some_and(|c| {
+                id == Some(&c.other)
+                    && t.secondary
+                        .iter()
+                        .any(|&(pos, n)| pos == at.0 && n < c.volume)
+            })
+    }
+
     pub(super) fn absorb_on_placement(&mut self, at: Block) {
         if !self.rules.catalog.has_absorbents() {
             return;
@@ -123,13 +174,22 @@ impl Play {
     }
 
     pub(super) fn flow(&mut self) {
+        self.primary_flow();
+        let Some(c) = self.contact() else { return };
+        let t = &self.sim.cycles[&self.instance];
+        if !t.secondary.is_empty() && t.tick.is_multiple_of(c.interval) {
+            self.source_flow(self.materials.initial[&c.other], c.volume, false);
+        }
+    }
+
+    fn primary_flow(&mut self) {
         let Some(f) = &self.game.fluid else { return };
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
         if t.water.is_empty() || !t.tick.is_multiple_of(f.interval) {
             return;
         }
         if f.renewable {
-            self.source_flow(f.volume);
+            self.source_flow(self.materials.liquid, f.volume, true);
             return;
         }
         let mut cells = std::mem::take(&mut t.water);
@@ -210,7 +270,10 @@ pub(super) mod tests {
         // Exercise the finite-volume contract with both material sets.
         for make in [other as fn() -> Play, || {
             let mut p = Play::new(42, true);
-            p.game.fluid.as_mut().unwrap().renewable = false;
+            let fluid = p.game.fluid.as_mut().unwrap();
+            fluid.renewable = false;
+            fluid.contact = None;
+            assert!(fluid.valid());
             p
         }] {
             let mut p = make();

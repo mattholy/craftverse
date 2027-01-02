@@ -50,6 +50,27 @@ layers 指定 top、fill、base 和 liquid 的方块 ID，fillDepth 为表土厚
 
 每个世界实例保留最多 512 个活动格，每次轮转最多 32 格，未加载的区域不参与扩散。达到上限时暂停新增，主动放置失败不扣物品。存档保留活动格位置、液量与处理顺序。附加包可以使用主液体，不能改写根包的流体配置。
 
+### 双液体接触
+
+启用 renewable 的受信根包可在 fluid 中增加一条 contact 规则。以下示例中的方块由包自行提供。
+
+```json
+{
+  "other": "bay:block:resin",
+  "volume": 4,
+  "interval": 48,
+  "source": "bay:block:amber",
+  "stream": "bay:block:pebble",
+  "downward": "bay:block:crust"
+}
+```
+
+other 是另一种液体，要求与主液体相同的形态。它有独立的满量、时钟和同样的活动格预算。放置的源格持续供给，流动格不能自动变成源格，不能装桶。主液体从上面或侧面接触 other 时，源格变成 source，流动格变成 stream。other 向下流入主液体时，只在下方主液体的位置生成 downward。侧面与上方优先。产物使用初态，目标有角色或生物占据时跳过凝固，待后续流体更新重试。
+
+引用须来自根包或直接依赖。两种液体必须不同，产物须为不下落的完整实心立方体。不能指定设备、机关、作物或传送入口。非法引用、越界参数、关闭 renewable 时配置接触规则、存档中液量越界或同一坐标重复，均拒绝加载。
+
+运行 `cargo test --locked -p craftverse-session --lib -- renewable_ materials::fluid_tests two_liquids_cross_seams`。官方包验证源格再生、断水、桶取放、三种接触产物和角色占据。bay 的砖可用作补水支撑。独立包 shoal 使用本包的盐水、树脂和盐壳，覆盖跨区流动、接触、重开和非法配置。有限液体用例单独验证未开启 renewable 时的液量守恒。
+
 ## 交互与后续扩展
 
 已接入的本地交互由宿主绑定存档世界，以会话内不透明 actor 指代当前玩家。宿主按视线生成版本 1 事件，带 epoch、request、world、instance、actor、position、face、目标 StateRef（target）、区块 revision 和 command（dig 或 place 物品 ID）。宿主只接收当前未消费事件，重查模式、射线、触及距离、目标和放置空间。成功返回 ok，采集中为 working，工具不符为 denied，错世界、错实例、修改事件、已消费、进入下一步或目标变化为 stale，物理检查不通过为 rejected。失败不修改区块、光照或物品。事件不落盘。当前 request_edit 和 commit_edit 仅限宿主，数据包不能自行发起玩家操作。

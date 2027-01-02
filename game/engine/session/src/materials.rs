@@ -910,4 +910,7 @@ mod falling_tests;
 mod exchange_tests;
 
 #[cfg(test)]
+mod fluid_tests;
+
+#[cfg(test)]
 mod cover_tests;

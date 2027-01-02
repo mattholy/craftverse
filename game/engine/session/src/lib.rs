@@ -384,6 +384,11 @@ impl Play {
                 return None;
             }
         }
+        if let Some(contact) = game.fluid.as_ref().and_then(|f| f.contact.as_ref())
+            && (!contact.valid_blocks(&registry, liquid) || contact.ids().any(protected))
+        {
+            return None;
+        }
         if rules
             .catalog
             .transform_blocks()
@@ -594,13 +599,7 @@ impl Play {
         let Some(v) = self.mount_on(hit, facing, v) else {
             return false;
         };
-        if v.id.index() as usize == self.materials.liquid
-            && self
-                .sim
-                .cycles
-                .get(&self.instance)
-                .is_some_and(|c| c.water.len() >= 512)
-        {
+        if self.fluid_full(v) {
             return false;
         }
         if !self.can_sow(next, v) {
@@ -677,12 +676,16 @@ impl Play {
             }
             self.track_port(at, change.after);
             self.track_water(at, change.after);
-            self.ignite(at.0);
+            if placed != Some(at) {
+                self.ignite(at.0);
+            }
             self.plant(at, change.after);
         }
         self.record_commit(commit);
         if let Some(at) = placed {
             self.absorb_on_placement(at);
+            self.fluid_contact(at);
+            self.ignite(at.0);
         }
         true
     }
