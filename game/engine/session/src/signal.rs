@@ -273,7 +273,7 @@ impl Play {
         let circuit = self.game.circuit.as_ref();
         let (at, v, place) = match *action {
             Action::Place(b, v) => (b, v, true),
-            Action::Dig(b) => (b, self.world.get(b).ok()??, false),
+            Action::Dig(b) | Action::DigLeaving(b, _) => (b, self.world.get(b).ok()??, false),
         };
         let state = &self.materials.entries[v.id.index() as usize].state;
         let device = self.rules.world_device(&state.id);

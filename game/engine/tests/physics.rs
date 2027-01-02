@@ -262,6 +262,7 @@ fn rejected_interactions_leave_world_and_revision_unchanged() {
     let east = [1., 0., 0.];
     for (action, reason) in [
         (Action::Dig(back), Rejection::WrongTarget),
+        (Action::DigLeaving(wall, stone), Rejection::WrongTarget),
         (
             Action::Place(Block([2, 1, 0]), stone),
             Rejection::WrongTarget,

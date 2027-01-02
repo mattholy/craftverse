@@ -15545,6 +15545,40 @@
       "output": { "item": "craftverse:item:coal", "count": 9 }
     },
     {
+      "id": "craftverse:recipe:packed_ice",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 },
+          { "item": "craftverse:item:ice", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:packed_ice", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:blue_ice",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 },
+          { "item": "craftverse:item:packed_ice", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:blue_ice", "count": 1 }
+    },
+    {
       "id": "craftverse:recipe:coal_block",
       "pattern": {
         "fixed": [
@@ -18487,21 +18521,16 @@
         "drops": [{ "stack": { "item": "craftverse:item:gravel", "count": 1 } }]
       },
       {
-        "id": "craftverse:loot_table:snow_wild",
-        "drops": [
-          {
-            "stack": {
-              "item": "craftverse:item:snow_block",
-              "count": 1
-            }
-          },
-          {
-            "stack": {
-              "item": "craftverse:item:bulb",
-              "count": 1
-            }
-          }
-        ]
+        "id": "craftverse:loot_table:ice",
+        "drops": [{ "stack": { "item": "craftverse:item:ice", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:packed_ice",
+        "drops": [{ "stack": { "item": "craftverse:item:packed_ice", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:blue_ice",
+        "drops": [{ "stack": { "item": "craftverse:item:blue_ice", "count": 1 } }]
       },
       {
         "id": "craftverse:loot_table:clay_ball",
@@ -21956,10 +21985,32 @@
       {
         "block": "craftverse:block:ice",
         "kind": "craftverse:tool_kind:mining",
-        "ticks": 24,
-        "table": "craftverse:loot_table:snow_block",
-        "level": 0,
-        "natural": "craftverse:loot_table:snow_wild"
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:ice",
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:ice"
+      },
+      {
+        "block": "craftverse:block:packed_ice",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 15,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:packed_ice",
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:packed_ice"
+      },
+      {
+        "block": "craftverse:block:blue_ice",
+        "kind": "craftverse:tool_kind:mining",
+        "ticks": 84,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:blue_ice",
+        "silkOnly": true,
+        "silkTable": "craftverse:loot_table:blue_ice"
       },
       {
         "block": "craftverse:block:gravel",
@@ -27325,6 +27376,15 @@
       }
     ],
     "reactions": [
+      {
+        "block": "craftverse:block:ice",
+        "traction": 80,
+        "melt": 12,
+        "thaw": true,
+        "evaporates": ["craftverse:world:nether"]
+      },
+      { "block": "craftverse:block:packed_ice", "traction": 80 },
+      { "block": "craftverse:block:blue_ice", "traction": 40 },
       {
         "block": "craftverse:block:snow",
         "melt": 12

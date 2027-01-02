@@ -119,6 +119,12 @@
 
 运行 `cargo test --locked -p craftverse-session --lib -- containers_exchange bottles_water guest_must_use_the_bottle`。附加包 bay 使用依赖包的水，独立包 shoal 使用自己的盐水。两者都验证装瓶、改块和重开，并覆盖规则冲突、非法结果、背包已满和拒绝放置。官方用例还验证生存制作和访客重复请求。
 
+## 冰面与融化
+
+受信包可在 `gathering.reactions` 设置 `{"block":"bay:block:frost","traction":80,"melt":12,"thaw":true,"evaporates":["bay:world:desert"]}`。traction 是玩家站在整块实心立方体上时每个模拟步向目标水平速度靠近的千分比，取值 1–1000，默认 1000。跳跃、空中控制和介质阻力仍由宿主管理。
+
+thaw 仅用于单状态、无下落行为的实心立方体，必须设置 1–15 的局部融化光照阈值 melt。达到阈值时变为主液体。在生存模式中配合 `silkOnly`、`silkTable` 和 `worldDrop`，普通破坏时仅在下方有完整实心支撑或液体时留下主液体，精准采集走掉落表。evaporates 只能列出本包或直接依赖的世界 ID，这些世界融化后只清空方块。液体活动格或依附物掉落空间不足时推迟融化，拒绝本次需产液的破坏。引用受保护的设备、作物或机关，以及不合规的形态、参数均拒绝启用。
+
 ## 吸水方块
 
 受信包可在 `gathering.absorbents` 放入形如 `{"dry":"bay:block:cloth","wet":"bay:block:soaked","radius":3,"capacity":8,"dryIn":["bay:world:kiln"]}` 的规则。干湿方块须为本包两个不同的单状态实心立方体，不可重复参与其他吸水配对。拒绝下落方块、设备、机关、传送入口、作物和主液体。radius 为 1–7 步，capacity 为 1–64 格。可选 dryIn 为本包或直接依赖的世界实例 ID 列表，匹配时放置湿块会变干，未启用的世界不触发。

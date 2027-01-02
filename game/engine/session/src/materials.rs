@@ -914,3 +914,6 @@ mod fluid_tests;
 
 #[cfg(test)]
 mod cover_tests;
+
+#[cfg(test)]
+mod ice_tests;

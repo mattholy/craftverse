@@ -33,6 +33,11 @@ pub struct Reaction {
     pub fertilizer: Option<StableId>,
     pub fade: Option<StableId>,
     pub melt: Option<u8>,
+    pub traction: Option<u16>,
+    #[serde(default)]
+    pub thaw: bool,
+    #[serde(default)]
+    pub evaporates: BTreeSet<StableId>,
     #[serde(default)]
     pub buds: Vec<StableId>,
     pub catalyst: Option<StableId>,
@@ -241,6 +246,7 @@ pub(super) struct GatheringBook {
 
 pub struct Harvest<'a> {
     pub world_drop: bool,
+    pub missed_silk: bool,
     pub ticks: u16,
     pub wear: u16,
     pub experience: [u8; 2],
@@ -434,6 +440,7 @@ impl Workshop {
             },
             scale,
             world_drop: rule.world_drop,
+            missed_silk: rule.silk_only && !silk,
             ticks: base.get().div_ceil(speed) * rule.steps(),
             wear: if matching.is_some() || tool.is_some_and(|t| t.wear_on_mismatch) {
                 rule.wear.unwrap_or(1)
@@ -539,8 +546,24 @@ impl Workshop {
                         surface_height(a) == Some(16)
                             && block(id).and_then(surface_height) == Some(16)
                     })
-                    && r.melt
-                        .is_none_or(|n| (1..=15).contains(&n) && a.model == Model::Elements)
+                    && r.traction.is_none_or(|n| {
+                        (1..=1000).contains(&n)
+                            && a.model == Model::Cube
+                            && surface_height(a) == Some(16)
+                    })
+                    && r.evaporates
+                        .iter()
+                        .all(|id| r.thaw && id.kind() == "world" && visible(pack, id))
+                    && (!r.thaw
+                        || (r.melt.is_some()
+                            && a.model == Model::Cube
+                            && surface_height(a) == Some(16)
+                            && a.states().len() == 1
+                            && r.next.is_none()
+                            && !r.glow))
+                    && r.melt.is_none_or(|n| {
+                        (1..=15).contains(&n) && (r.thaw || a.model == Model::Elements)
+                    })
                     && r.buds.len() <= 8
                     && r.buds
                         .iter()

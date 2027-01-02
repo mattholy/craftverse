@@ -1,6 +1,7 @@
 //! Harvest drops belong to the dimension, independently of the miner or weather.
 use super::*;
 use craftverse_engine::inventory::{Stack, deposit};
+use craftverse_engine::world::Cell;
 use serde::{Deserialize, Serialize};
 
 const LIMIT: usize = 256;
@@ -110,6 +111,9 @@ impl Play {
     // Fire and gravity both remove supports without a player action.
     // Collapse both halves once and reserve all drops before the world edit.
     pub(super) fn remove_with_attachments(&mut self, batch: &[Block]) -> Option<()> {
+        self.replace_supports(batch, None)
+    }
+    pub(super) fn replace_supports(&mut self, batch: &[Block], replacement: Cell) -> Option<()> {
         let mut cells = BTreeSet::new();
         let mut releases = BTreeMap::new();
         for &at in batch {
@@ -129,7 +133,20 @@ impl Play {
         if self.sim.drops.get(&self.instance).map_or(0, Vec::len) + releases.len() > LIMIT {
             return None;
         }
-        let commit = self.world.edit(cells.iter().map(|&b| (b, None))).ok()?;
+        let commit = self
+            .world
+            .edit(cells.iter().map(|&b| {
+                (
+                    b,
+                    if batch.contains(&b) {
+                        replacement
+                    } else {
+                        None
+                    },
+                )
+            }))
+            .ok()?;
+        self.input.material_update(&commit);
         for &at in &cells {
             if self
                 .port_at(at)
@@ -195,7 +212,17 @@ impl Play {
         yaw: f32,
         pitch: f32,
         at: Block,
+        stacks: Vec<Stack>,
+    ) -> &'static str {
+        self.harvest_leaving(yaw, pitch, at, stacks, None)
+    }
+    pub(super) fn harvest_leaving(
+        &mut self,
+        yaw: f32,
+        pitch: f32,
+        at: Block,
         mut stacks: Vec<Stack>,
+        replacement: Cell,
     ) -> &'static str {
         if at.0[1] <= self.bounds.heights().start
             || (self.algorithm == Algorithm::Cavern
@@ -256,7 +283,8 @@ impl Play {
         {
             return "full";
         }
-        if !self.commit_block(yaw, pitch, Action::Dig(at), links) {
+        let action = replacement.map_or(Action::Dig(at), |v| Action::DigLeaving(at, v));
+        if !self.commit_block(yaw, pitch, action, links) {
             return "rejected";
         }
         if stacks.is_empty() && mounts.is_empty() {

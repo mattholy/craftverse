@@ -421,6 +421,20 @@ fn addon_silk_tools_recover_stone_clay_and_surface_blocks() {
         }]
     });
     let open = |s: &Value| Play::open(42, false, &s.to_string());
+    let mut ice = enter_shaft(
+        open(&selection).unwrap(),
+        json!([
+            {"item":"bay:item:collector","count":1,"durability":3},
+            {"item":"craftverse:item:ice","count":1},
+            {"item":"craftverse:item:packed_ice","count":1},
+            {"item":"craftverse:item:blue_ice","count":1}
+        ]),
+    );
+    for (name, steps) in [("ice", 15), ("packed_ice", 15), ("blue_ice", 84)] {
+        place(&mut ice, name);
+        dig(&mut ice, 0., 0, name, steps);
+        collect(&mut ice, name);
+    }
     for name in ["grass_block", "mycelium", "podzol"] {
         let mut p = enter_shaft(
             open(&selection).unwrap(),
@@ -872,4 +886,18 @@ fn bucket_recipe_consumes_three_ingots_at_a_workbench() {
     workbench(&mut p, &["craftverse:recipe:bucket"]);
     assert_eq!(count(&p, "craftverse:item:bucket"), 1);
     assert_eq!(count(&p, "craftverse:item:iron_ingot"), 0);
+}
+
+#[test]
+fn ice_compression_uses_nine_of_each_material() {
+    let mut p = shaft(
+        json!([{"item":"craftverse:item:crafting_table","count":1},{"item":"craftverse:item:ice","count":9},{"item":"craftverse:item:packed_ice","count":8}]),
+    );
+    workbench(
+        &mut p,
+        &["craftverse:recipe:packed_ice", "craftverse:recipe:blue_ice"],
+    );
+    assert_eq!(count(&p, "craftverse:item:ice"), 0);
+    assert_eq!(count(&p, "craftverse:item:packed_ice"), 0);
+    assert_eq!(count(&p, "craftverse:item:blue_ice"), 1);
 }

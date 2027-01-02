@@ -98,6 +98,36 @@ impl Play {
         self.input.spent = true;
         Some("ok")
     }
+    pub(super) fn thaw_product(&self, at: Block, broken: bool) -> Cell {
+        let r = self.rules.catalog.reaction(self.block_name(at.0)?)?;
+        if !r.thaw || r.evaporates.contains(&self.instance) {
+            return None;
+        }
+        if broken {
+            let below = self.world.get(Block(around(at.0)[0])).ok()??;
+            if self.shapes.shape(below) != craftverse_engine::physics::Shape::Full
+                && self.materials.entries[below.id.index() as usize]
+                    .environment
+                    .liquid
+                    .is_none()
+            {
+                return None;
+            }
+        }
+        Some(self.voxel(self.materials.liquid))
+    }
+
+    fn thaw_in_light(&mut self, at: Block, cell: Cell) {
+        if cell.is_some_and(|v| self.fluid_full(v)) || self.replace_supports(&[at], cell).is_none()
+        {
+            return;
+        }
+        self.track_water(at, cell);
+        self.absorb_on_placement(at);
+        self.fluid_contact(at);
+        self.ignite(at.0);
+    }
+
     fn material_tick(&self, at: Block, roll: usize) -> Option<Vec<(Block, Cell)>> {
         let r = self.rules.catalog.reaction(self.block_name(at.0)?)?;
         let neighbors = around(at.0);
@@ -129,7 +159,8 @@ impl Play {
             return (roll.is_multiple_of(20)).then(|| self.material_change(at, next))?;
         }
         if let Some(light) = r.melt {
-            return (self.light.get(at)?.local >= light).then_some(vec![(at, None)]);
+            return (self.light.get(at)?.local >= light)
+                .then(|| vec![(at, self.thaw_product(at, false))]);
         }
         if let Some(id) = &r.dry {
             let [x, y, z] = at.0;
@@ -295,9 +326,18 @@ impl Play {
                 z + (n / 81) as i64 - 4,
             ]);
             let roll = self.generator.draw(tick ^ at.0[1] as u64, at.0[0], at.0[2]);
-            if let Some(changes) = self.material_tick(at, roll as u32 as usize)
-                && let Ok(commit) = self.world.edit(changes)
+            let Some(changes) = self.material_tick(at, roll as u32 as usize) else {
+                continue;
+            };
+            if self
+                .block_name(at.0)
+                .and_then(|id| self.rules.catalog.reaction(id))
+                .is_some_and(|r| r.thaw)
             {
+                self.thaw_in_light(at, changes[0].1);
+                continue;
+            }
+            if let Ok(commit) = self.world.edit(changes) {
                 self.input.material_update(&commit);
                 if self
                     .block_name(at.0)

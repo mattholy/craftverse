@@ -3,7 +3,7 @@
   "name": "浮冰",
   "definition": {
     "model": "cube",
-    "color": [138, 136, 132],
+    "color": [144, 184, 235],
     "queue": "opaque",
     "collision": "full",
     "initial": {},

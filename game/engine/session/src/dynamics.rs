@@ -114,11 +114,14 @@ impl Play {
         )
     }
     pub(super) fn at_height(&self, height: i32) -> Environment {
+        self.environment(self.body_center_at(height))
+    }
+    pub(super) fn body_center_at(&self, height: i32) -> Block {
         let (block, off) = self.actor.body.origin();
-        self.environment(Block(std::array::from_fn(|i| {
+        Block(std::array::from_fn(|i| {
             block.0[i]
                 + i64::from((off[i] + if i == 1 { height } else { self.game.actor.half }) / UNIT)
-        })))
+        }))
     }
     pub(super) fn player_velocity(
         &self,
@@ -161,11 +164,21 @@ impl Play {
         if rise && self.grounded && posture != Posture::Crawl {
             v[1] = physics.jump_speed;
         }
-        // Ground traction sets the desired gait immediately. Mid-air steering
+        let traction = if self.grounded {
+            let mut floor = self.body_center_at(0);
+            floor.0[1] -= 1;
+            self.block_name(floor.0)
+                .and_then(|id| self.rules.catalog.reaction(id))
+                .and_then(|r| r.traction)
+                .map_or(1., |n| f64::from(n) / 1000.)
+        } else {
+            1.
+        };
+        // Default ground traction sets the desired gait immediately. Mid-air steering
         // has a limited impulse and can't cancel arbitrary momentum in one tick.
         for (axis, target) in [(0, x * speed), (2, z * speed)] {
             v[axis] = if self.grounded {
-                target
+                v[axis] + (target - v[axis]) * traction
             } else {
                 v[axis] + (target - v[axis]).clamp(-0.45, 0.45)
             };

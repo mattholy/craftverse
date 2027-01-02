@@ -14,6 +14,8 @@ pub struct Actor {
 
 pub enum Action {
     Dig(Block),
+    /// Break an aimed support and leave a non-colliding medium in the same edit.
+    DigLeaving(Block, Voxel),
     Place(Block, Voxel),
 }
 
@@ -102,9 +104,15 @@ impl Actor {
             .map_err(Rejection::Query)?
             .ok_or(Rejection::Miss)?;
         let read_error = |e| Rejection::Query(Error::World(e));
+        let placing = matches!(action, Action::Place(..));
         let edit = match action {
             Action::Dig(b) if b == hit.block => (b, None),
-            Action::Dig(_) => return Err(Rejection::WrongTarget),
+            Action::DigLeaving(b, v)
+                if b == hit.block && shapes.shape(v) == super::Shape::Empty =>
+            {
+                (b, Some(v))
+            }
+            Action::Dig(_) | Action::DigLeaving(..) => return Err(Rejection::WrongTarget),
             Action::Place(b, v) => {
                 let merge = b == hit.block
                     && world
@@ -127,7 +135,6 @@ impl Actor {
                 (b, Some(v))
             }
         };
-        let placing = edit.1.is_some();
         if links.len() > if placing { 1 } else { 6 } {
             return Err(Rejection::WrongTarget);
         }

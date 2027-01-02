@@ -80,7 +80,7 @@ impl Play {
     ) -> Option<Option<(Block, Voxel, Voxel)>> {
         let (at, voxel) = match action {
             Action::Place(at, voxel) => (*at, voxel),
-            Action::Dig(at) => return self.split_storage(*at),
+            Action::Dig(at) | Action::DigLeaving(at, _) => return self.split_storage(*at),
         };
         self.join_storage(at, voxel, yaw, pitch)
     }

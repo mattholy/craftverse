@@ -369,7 +369,8 @@ impl Play {
         };
         let liquid = &game.layers.liquid;
         let renewable = game.fluid.as_ref().is_some_and(|f| f.renewable);
-        if rules.catalog.has_absorbents() || renewable {
+        if rules.catalog.has_absorbents() || renewable || rules.catalog.reactions().any(|r| r.thaw)
+        {
             let source = registry.block(liquid.as_str())?.definition.as_ref()?;
             if renewable
                 && (source.model != craftverse_engine::registry::Model::Cube
@@ -644,7 +645,7 @@ impl Play {
         };
         let support = match &mut action {
             Action::Place(at, v) => self.placement_support(*at, v),
-            Action::Dig(_) => None,
+            Action::Dig(_) | Action::DigLeaving(..) => None,
         };
         if let Some((base, _, _)) = support
             && self.occupied_by_actor(Aabb::new(base, [0; 3], [UNIT; 3]).unwrap())
@@ -652,7 +653,7 @@ impl Play {
             return false;
         }
         let placed = match &action {
-            Action::Place(at, _) => Some(*at),
+            Action::Place(at, _) | Action::DigLeaving(at, _) => Some(*at),
             _ => None,
         };
         let Some(link) = self.companion(&action) else {

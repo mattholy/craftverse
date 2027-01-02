@@ -582,9 +582,17 @@ impl Play {
                 let domain = u64::from_be_bytes(*b"lootRoll") ^ y as u64 ^ revision.rotate_left(32);
                 (self.generator.draw(domain, x, z) % 100) as u8
             });
-            if rule.qualified() && rule.world_drop {
+            let replacement = if rule.missed_silk && rule.world_drop {
+                self.thaw_product(target, true)
+            } else {
+                None
+            };
+            if rule.world_drop && (rule.qualified() || replacement.is_some()) {
+                if replacement.is_some_and(|v| self.fluid_full(v)) {
+                    return "rejected";
+                }
                 let stacks = drops.collect();
-                let result = self.harvest_into_world(yaw, pitch, target, stacks);
+                let result = self.harvest_leaving(yaw, pitch, target, stacks, replacement);
                 if result == "ok" {
                     if growth.is_some() {
                         self.items.workshop.life = growth;

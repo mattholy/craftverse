@@ -4,7 +4,7 @@
   "definition": {
     "model": "cube",
     "color": [183, 213, 241],
-    "queue": "opaque",
+    "queue": "translucent",
     "collision": "full",
     "initial": {},
     "states": [
