@@ -18,6 +18,7 @@ pub(super) struct Gathering {
     cover_states: Vec<CoverState>,
     reactions: Vec<Reaction>,
     exchanges: Vec<Exchange>,
+    absorbents: Vec<Absorbent>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -125,6 +126,17 @@ fn surface_height(b: &BlockDefinition) -> Option<u8> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
+pub struct Absorbent {
+    pub dry: StableId,
+    pub wet: StableId,
+    pub radius: u8,
+    pub capacity: u8,
+    #[serde(default)]
+    pub dry_in: BTreeSet<StableId>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Exchange {
     #[serde(default)]
     collect: bool,
@@ -223,6 +235,8 @@ pub(super) struct GatheringBook {
     exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
     returns: BTreeMap<StableId, StableId>,
     collectible: BTreeSet<StableId>,
+    absorbents: BTreeMap<StableId, Absorbent>,
+    wet: BTreeMap<StableId, StableId>,
 }
 
 pub struct Harvest<'a> {
@@ -274,6 +288,16 @@ impl Harvest<'_> {
 }
 
 impl Workshop {
+    pub fn absorbent(&self, id: &StableId) -> Option<&Absorbent> {
+        self.gather.absorbents.get(id)
+    }
+    pub fn dry_on_placement(&self, id: &StableId, world: &StableId) -> Option<&StableId> {
+        let dry = self.gather.wet.get(id)?;
+        self.absorbent(dry)?.dry_in.contains(world).then_some(dry)
+    }
+    pub fn has_absorbents(&self) -> bool {
+        !self.gather.absorbents.is_empty()
+    }
     pub fn empty_container(&self, filled: &StableId) -> Option<&StableId> {
         self.gather.returns.get(filled)
     }
@@ -313,6 +337,8 @@ impl Workshop {
             .values()
             .flat_map(|rules| rules.values())
             .flat_map(|r| [&r.block, &r.result])
+            .chain(self.gather.absorbents.keys())
+            .chain(self.gather.wet.keys())
             .chain(self.gather.cover_states.keys())
             .chain(self.gather.covered.iter().flat_map(|(a, b)| [a, b]))
     }
@@ -597,6 +623,34 @@ impl Workshop {
                 &r.block,
             )?;
             rules.insert(r.kind.clone(), r);
+        }
+        for r in data.absorbents {
+            for id in [&r.dry, &r.wet] {
+                definition(pack, id, "block")?;
+                require(
+                    !self.gather.absorbents.contains_key(id)
+                        && !self.gather.wet.contains_key(id)
+                        && block(id).is_some_and(|b| {
+                            b.model == Model::Cube
+                                && b.states().len() == 1
+                                && surface_height(b) == Some(16)
+                        }),
+                    "invalid absorbent block",
+                    id,
+                )?;
+            }
+            require(
+                r.dry != r.wet
+                    && (1..=7).contains(&r.radius)
+                    && (1..=64).contains(&r.capacity)
+                    && r.dry_in
+                        .iter()
+                        .all(|id| id.kind() == "world" && visible(pack, id)),
+                "invalid absorbent rule",
+                &r.dry,
+            )?;
+            self.gather.wet.insert(r.wet.clone(), r.dry.clone());
+            self.gather.absorbents.insert(r.dry.clone(), r);
         }
         for r in data.exchanges {
             definition(pack, &r.item, "item")?;

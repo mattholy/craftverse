@@ -119,6 +119,14 @@
 
 运行 `cargo test --locked -p craftverse-session --lib -- containers_exchange bottles_water guest_must_use_the_bottle`。附加包 bay 使用依赖包的水，独立包 shoal 使用自己的盐水。两者都验证装瓶、改块和重开，并覆盖规则冲突、非法结果、背包已满和拒绝放置。官方用例还验证生存制作和访客重复请求。
 
+## 吸水方块
+
+受信包可在 `gathering.absorbents` 放入形如 `{"dry":"bay:block:cloth","wet":"bay:block:soaked","radius":3,"capacity":8,"dryIn":["bay:world:kiln"]}` 的规则。干湿方块须为本包两个不同的单状态实心立方体，不可重复参与其他吸水配对。拒绝下落方块、设备、机关、传送入口、作物和主液体。radius 为 1–7 步，capacity 为 1–64 格。可选 dryIn 为本包或直接依赖的世界实例 ID 列表，匹配时放置湿块会变干，未启用的世界不触发。
+
+主液体必须无碰撞且不下落。放置干块或相邻出现主液体时，宿主从六面按广度优先搜索已加载的连通液体，每格计一次，流动的薄层同样计一格。不能穿过空气、固体或其他液体。成功移除至少一格时才变湿，变湿和移除液体使用同一世界事务，清除对应流动记录。依赖宿主的地形、流动与放置权限，无法操作未加载区域。
+
+运行 `cargo test --locked -p craftverse-session --lib -- sponge absorbent_packs`。附加包 bay 和独立包 shoal 使用本包的干湿方块，验证容量、错误定义和保存重开。官方用例还覆盖跨区吸水、流动、下界放置和熔炉烘干。
+
 ## 生命与环境
 
 在 workshop 的 attributes 数组声明 {id,max,initial}，上限和初值为 1–65535，初值不超过上限，最低为 0。属性使用 `attribute` 类型，持续效果使用 `effect` 类型。starts 的可选 life 选择 health，可选 stamina、hunger、air，各绑定不同的属性 ID。创造模式和省略 life 的角色不运行结算。

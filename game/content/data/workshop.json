@@ -20775,6 +20775,14 @@
         "drops": [{ "stack": { "item": "craftverse:item:snow", "count": 1 } }]
       },
       {
+        "id": "craftverse:loot_table:sponge",
+        "drops": [{ "stack": { "item": "craftverse:item:sponge", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:wet_sponge",
+        "drops": [{ "stack": { "item": "craftverse:item:wet_sponge", "count": 1 } }]
+      },
+      {
         "id": "craftverse:loot_table:moss_carpet",
         "drops": [{ "stack": { "item": "craftverse:item:moss_carpet", "count": 1 } }]
       },
@@ -25848,6 +25856,22 @@
         "scaledDrops": "layers"
       },
       {
+        "block": "craftverse:block:sponge",
+        "ticks": 18,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:sponge",
+        "kind": "craftverse:tool_kind:hoe"
+      },
+      {
+        "block": "craftverse:block:wet_sponge",
+        "ticks": 18,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:wet_sponge",
+        "kind": "craftverse:tool_kind:hoe"
+      },
+      {
         "block": "craftverse:block:moss_carpet",
         "ticks": 3,
         "tickSteps": 3,
@@ -27289,6 +27313,15 @@
           "craftverse:block:powder_snow"
         ],
         "color": [216, 230, 241]
+      }
+    ],
+    "absorbents": [
+      {
+        "dry": "craftverse:block:sponge",
+        "wet": "craftverse:block:wet_sponge",
+        "radius": 7,
+        "capacity": 64,
+        "dryIn": ["craftverse:world:nether"]
       }
     ],
     "reactions": [

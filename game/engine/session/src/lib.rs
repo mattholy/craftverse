@@ -368,6 +368,15 @@ impl Play {
             reserved(id) || rules.world_device(id) || game.gate.as_ref() == Some(id)
         };
         let liquid = &game.layers.liquid;
+        if rules.catalog.has_absorbents() {
+            let source = registry.block(liquid.as_str())?.definition.as_ref()?;
+            if protected(liquid)
+                || source.collision != craftverse_engine::physics::Shape::Empty
+                || source.fall_delay.is_some()
+            {
+                return None;
+            }
+        }
         if rules
             .catalog
             .transform_blocks()
@@ -636,6 +645,10 @@ impl Play {
         {
             return false;
         }
+        let placed = match &action {
+            Action::Place(at, _) => Some(*at),
+            _ => None,
+        };
         let Some(link) = self.companion(&action) else {
             return false;
         };
@@ -661,6 +674,9 @@ impl Play {
             self.plant(at, change.after);
         }
         self.record_commit(commit);
+        if let Some(at) = placed {
+            self.absorb_on_placement(at);
+        }
         true
     }
     pub fn walking_surface(&self) -> bool {

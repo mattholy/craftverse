@@ -596,3 +596,26 @@ fn furnace_atlas_changes_only_the_front_and_keeps_the_item_cold() {
     tick(&mut p, 899);
     assert_eq!(tile(&p), 5);
 }
+
+#[test]
+fn furnace_dries_a_wet_sponge_for_reuse() {
+    let mut p = Play::new(42, false);
+    prepare(
+        &mut p,
+        json!([
+            {"item":"craftverse:item:furnace","count":1},
+            {"item":"craftverse:item:wet_sponge","count":1},
+            {"item":"craftverse:item:oak_planks","count":1}
+        ]),
+    );
+    place(&mut p, 0.);
+    open(&mut p, 0.);
+    load(&mut p);
+    tick(&mut p, 599);
+    assert!(panel(&mut p)["output"].is_null());
+    tick(&mut p, 1);
+    let done = panel(&mut p);
+    assert_eq!(done["slots"], json!([null, null]));
+    assert_eq!(apply(&mut p, &done, json!({"quick":["output",0]})), "ok");
+    assert_eq!(count(&p, "craftverse:item:sponge"), 1);
+}

@@ -53,6 +53,72 @@ impl Play {
         }
         self.sim.dirty |= put || old != t.water.len();
     }
+    pub(super) fn absorb_on_placement(&mut self, at: Block) {
+        if !self.rules.catalog.has_absorbents() {
+            return;
+        }
+        let Some(id) = self.block_name(at.0) else {
+            return;
+        };
+        if let Some(dry) = self.rules.catalog.dry_on_placement(id, &self.instance) {
+            let dry = self.voxel(self.materials.initial[dry]);
+            if let Ok(commit) = self.world.edit([(at, Some(dry))]) {
+                self.record_commit(commit);
+            }
+        } else if id == &self.game.layers.liquid {
+            self.absorb_near(at);
+        } else {
+            self.absorb(at);
+        }
+    }
+
+    fn absorb_near(&mut self, water: Block) {
+        for pos in around(water.0) {
+            if self.block_name(water.0) != Some(&self.game.layers.liquid) {
+                break;
+            }
+            self.absorb(Block(pos));
+        }
+    }
+
+    fn absorb(&mut self, at: Block) {
+        let Some(rule) = self
+            .block_name(at.0)
+            .and_then(|id| self.rules.catalog.absorbent(id))
+        else {
+            return;
+        };
+        let mut frontier = std::collections::VecDeque::from([(at, 0)]);
+        let mut water = BTreeSet::new();
+        'search: while let Some((cell, depth)) = frontier.pop_front() {
+            for pos in around(cell.0) {
+                if self.block_name(pos) != Some(&self.game.layers.liquid) || !water.insert(pos) {
+                    continue;
+                }
+                if water.len() == usize::from(rule.capacity) {
+                    break 'search;
+                }
+                if depth + 1 < rule.radius {
+                    frontier.push_back((Block(pos), depth + 1));
+                }
+            }
+        }
+        if water.is_empty() {
+            return;
+        }
+        let wet = self.voxel(self.materials.initial[&rule.wet]);
+        let changes =
+            std::iter::once((at, Some(wet))).chain(water.iter().map(|&pos| (Block(pos), None)));
+        if let Ok(commit) = self.world.edit(changes) {
+            if let Some(cycle) = self.sim.cycles.get_mut(&self.instance) {
+                let before = cycle.water.len();
+                cycle.water.retain(|(pos, _)| !water.contains(pos));
+                self.sim.dirty |= before != cycle.water.len();
+            }
+            self.record_commit(commit);
+        }
+    }
+
     pub(super) fn flow(&mut self) {
         let Some(f) = &self.game.fluid else { return };
         let t = self.sim.cycles.get_mut(&self.instance).unwrap();
@@ -60,6 +126,7 @@ impl Play {
             return;
         }
         let mut cells = std::mem::take(&mut t.water);
+        let mut arrivals = Vec::new();
         let n = cells.len().min(32);
         let v = self.voxel(self.materials.liquid);
         for (at, mut volume) in cells.drain(..n).collect::<Vec<_>>() {
@@ -74,6 +141,7 @@ impl Play {
             let targets = around(at);
             let below = Block(targets[0]);
             if self.flow_into(below, Some(b), v).is_some() {
+                arrivals.push(below);
                 cells.push((below.0, volume));
                 continue;
             }
@@ -84,6 +152,7 @@ impl Play {
                     }
                     let next = Block(dest);
                     if self.flow_into(next, None, v).is_some() {
+                        arrivals.push(next);
                         cells.push((dest, 1));
                         volume -= 1;
                     }
@@ -92,6 +161,12 @@ impl Play {
             cells.push((at, volume))
         }
         self.sim.cycles.get_mut(&self.instance).unwrap().water = cells;
+        // Process only newly arrived cells after restoring the complete volume ledger.
+        if self.rules.catalog.has_absorbents() {
+            for at in arrivals {
+                self.absorb_near(at);
+            }
+        }
     }
 }
 

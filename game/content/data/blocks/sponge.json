@@ -3,7 +3,7 @@
   "name": "海绵",
   "definition": {
     "model": "cube",
-    "color": [138, 136, 132],
+    "color": [196, 187, 73],
     "queue": "opaque",
     "collision": "full",
     "initial": {},
