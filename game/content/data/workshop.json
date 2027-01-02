@@ -16556,6 +16556,28 @@
         ]
       },
       "output": { "item": "craftverse:item:sulfur", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:bone_block",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 },
+          { "item": "craftverse:item:bone_meal", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:bone_block", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:bone_meal_from_bone_block",
+      "pattern": { "any": [{ "item": "craftverse:item:bone_block", "count": 1 }] },
+      "output": { "item": "craftverse:item:bone_meal", "count": 9 }
     }
   ],
   "stations": [
@@ -19898,6 +19920,18 @@
       {
         "id": "craftverse:loot_table:cinnabar",
         "drops": [{ "stack": { "item": "craftverse:item:cinnabar", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:bone_block",
+        "drops": [{ "stack": { "item": "craftverse:item:bone_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:gilded_nuggets",
+        "drops": [{ "stack": { "item": "craftverse:item:gold_nugget", "count": 5 }, "min": 2 }]
+      },
+      {
+        "id": "craftverse:loot_table:gilded_blackstone",
+        "drops": [{ "stack": { "item": "craftverse:item:gilded_blackstone", "count": 1 } }]
       }
     ],
     "harvest": [
@@ -24627,6 +24661,28 @@
         "kind": "craftverse:tool_kind:mining",
         "level": 1,
         "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:bone_block",
+        "ticks": 60,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:bone_block",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 200
+      },
+      {
+        "block": "craftverse:block:gilded_blackstone",
+        "ticks": 45,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:gilded_blackstone",
+        "kind": "craftverse:tool_kind:mining",
+        "level": 1,
+        "unqualifiedTicks": 150,
+        "silkTable": "craftverse:loot_table:gilded_blackstone",
+        "chanceTable": { "percent": 10, "table": "craftverse:loot_table:gilded_nuggets" }
       }
     ],
     "transforms": [
