@@ -31,7 +31,7 @@ const shoal = [
   'craft',
 ]
 const mist = [
-  ...Array(24).fill({ dig: '0' }),
+  ...Array(9).fill({ dig: '0' }),
   move(0, 0),
   'craft',
   move(0, 0),
@@ -133,7 +133,7 @@ for (const [name, selection] of Object.entries(profiles)) {
     assert.equal(JSON.parse(regions[0])[1][0][1], null)
     assert.deepEqual(JSON.parse(play.recipe()).worldgen.versions, { dune: 1, shoal: 1 })
   } else if (actions === mist) {
-    assert.deepEqual(outcomes.slice(23), [
+    assert.deepEqual(outcomes.slice(8), [
       ...Array(10).fill('ok'),
       'denied',
       'working',

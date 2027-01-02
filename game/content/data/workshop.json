@@ -10118,7 +10118,8 @@
     { "id": "craftverse:item:iron_hoe", "limit": 1, "durability": 250 },
     { "id": "craftverse:item:golden_hoe", "limit": 1, "durability": 32 },
     { "id": "craftverse:item:diamond_hoe", "limit": 1, "durability": 1561 },
-    { "id": "craftverse:item:snowball", "limit": 16 }
+    { "id": "craftverse:item:snowball", "limit": 16 },
+    { "id": "craftverse:item:bone_meal", "limit": 64 }
   ],
   "tags": [
     {
@@ -10693,7 +10694,8 @@
         "craftverse:item:dirt",
         "craftverse:item:sand",
         "craftverse:item:snow_block",
-        "craftverse:item:bricks"
+        "craftverse:item:bricks",
+        "craftverse:item:moss_block"
       ]
     },
     {
@@ -16234,6 +16236,70 @@
         ]
       },
       "output": { "item": "craftverse:item:snow_bricks", "count": 4 }
+    },
+    {
+      "id": "craftverse:recipe:moss_carpet",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:moss_block", "count": 1 },
+          { "item": "craftverse:item:moss_block", "count": 1 },
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:moss_carpet", "count": 3 }
+    },
+    {
+      "id": "craftverse:recipe:mossy_cobblestone_from_moss_block",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:cobblestone", "count": 1 },
+          { "item": "craftverse:item:moss_block", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:mossy_cobblestone", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:mossy_cobblestone_from_vine",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:cobblestone", "count": 1 },
+          { "item": "craftverse:item:vine", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:mossy_cobblestone", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:mossy_stone_bricks_from_moss_block",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:stone_bricks", "count": 1 },
+          { "item": "craftverse:item:moss_block", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:mossy_stone_bricks", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:mossy_stone_bricks_from_vine",
+      "pattern": {
+        "any": [
+          { "item": "craftverse:item:stone_bricks", "count": 1 },
+          { "item": "craftverse:item:vine", "count": 1 }
+        ]
+      },
+      "output": { "item": "craftverse:item:mossy_stone_bricks", "count": 1 }
+    },
+    {
+      "id": "craftverse:recipe:pale_moss_carpet",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:pale_moss_block", "count": 1 },
+          { "item": "craftverse:item:pale_moss_block", "count": 1 },
+          null,
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:pale_moss_carpet", "count": 3 }
     }
   ],
   "stations": [
@@ -19477,6 +19543,33 @@
       {
         "id": "craftverse:loot_table:snow",
         "drops": [{ "stack": { "item": "craftverse:item:snow", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:moss_carpet",
+        "drops": [{ "stack": { "item": "craftverse:item:moss_carpet", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_moss_carpet",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_moss_carpet", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_moss_block",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_moss_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:pale_hanging_moss",
+        "drops": [{ "stack": { "item": "craftverse:item:pale_hanging_moss", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:moss_block",
+        "drops": [{ "stack": { "item": "craftverse:item:moss_block", "count": 1 } }]
+      },
+      {
+        "id": "craftverse:loot_table:moss_wild",
+        "drops": [
+          { "stack": { "item": "craftverse:item:moss_block", "count": 1 } },
+          { "stack": { "item": "craftverse:item:bulb", "count": 1 } }
+        ]
       }
     ],
     "harvest": [
@@ -20135,11 +20228,11 @@
       },
       {
         "block": "craftverse:block:moss_block",
-        "kind": "craftverse:tool_kind:mining",
-        "ticks": 24,
-        "table": "craftverse:loot_table:grass_block",
-        "level": 0,
-        "natural": "craftverse:loot_table:grass_wild"
+        "ticks": 3,
+        "tickSteps": 3,
+        "table": "craftverse:loot_table:moss_block",
+        "kind": "craftverse:tool_kind:hoe",
+        "natural": "craftverse:loot_table:moss_wild"
       },
       {
         "block": "craftverse:block:basalt",
@@ -23972,6 +24065,38 @@
         "unqualifiedTicks": 10,
         "silkTable": "craftverse:loot_table:snow",
         "scaledDrops": "layers"
+      },
+      {
+        "block": "craftverse:block:moss_carpet",
+        "ticks": 3,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:moss_carpet",
+        "kind": "craftverse:tool_kind:hoe"
+      },
+      {
+        "block": "craftverse:block:pale_moss_carpet",
+        "ticks": 3,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:pale_moss_carpet",
+        "kind": "craftverse:tool_kind:hoe"
+      },
+      {
+        "block": "craftverse:block:pale_moss_block",
+        "ticks": 3,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:pale_moss_block",
+        "kind": "craftverse:tool_kind:hoe"
+      },
+      {
+        "block": "craftverse:block:pale_hanging_moss",
+        "ticks": 3,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:pale_hanging_moss",
+        "kind": "craftverse:tool_kind:hoe"
       }
     ],
     "transforms": [
@@ -24260,6 +24385,16 @@
         "block": "craftverse:block:mycelium",
         "spread": "craftverse:block:dirt",
         "fade": "craftverse:block:dirt"
+      },
+      {
+        "block": "craftverse:block:moss_block",
+        "spread": "craftverse:block:dirt",
+        "fertilizer": "craftverse:item:bone_meal"
+      },
+      {
+        "block": "craftverse:block:pale_moss_block",
+        "spread": "craftverse:block:dirt",
+        "fertilizer": "craftverse:item:bone_meal"
       }
     ],
     "covered": [
