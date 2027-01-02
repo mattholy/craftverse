@@ -151,6 +151,45 @@ impl Play {
         Some(())
     }
 
+    // Check space before committing the replacement. A failed edit cannot yield a byproduct.
+    pub(super) fn commit_tool_change(
+        &mut self,
+        hit: Hit,
+        replacement: Voxel,
+        drop: Option<Stack>,
+    ) -> Result<(), &'static str> {
+        let at = hit.block;
+        let dest = Block(std::array::from_fn(|i| at.0[i] + hit.normal[i]));
+        if drop.is_some() {
+            if !self.valid_at(&self.instance, dest.0) || self.world.get(dest) != Ok(None) {
+                return Err("rejected");
+            }
+            if self
+                .sim
+                .drops
+                .get(&self.instance)
+                .is_some_and(|v| v.len() >= LIMIT)
+            {
+                return Err("full");
+            }
+        }
+        let commit = self
+            .world
+            .edit([(at, Some(replacement))])
+            .map_err(|_| "rejected")?;
+        if let Some(stack) = drop {
+            self.sim.return_drops(
+                &self.instance,
+                dest,
+                std::iter::once(&mut Some(stack)),
+                self.game.climate.is_some(),
+            );
+        }
+        self.ignite(at.0);
+        self.record_commit(commit);
+        Ok(())
+    }
+
     pub(super) fn harvest_into_world(
         &mut self,
         yaw: f32,
@@ -178,6 +217,19 @@ impl Play {
             links.extend(pair.map(|b| (b, None)));
         }
         links.extend(mounts.iter().map(|(b, _)| (*b, None)));
+        if let Some(crop) = &self.game.crop
+            && self.block_name(at.0) == Some(&crop.soil)
+        {
+            let above = Block(flow::around(at.0)[5]);
+            if self.block_name(above.0) == Some(&crop.plant)
+                && let Ok(Some(plant)) = self.world.get(above)
+            {
+                links.push((above, None));
+                if !self.creative {
+                    stacks.extend(crop.harvest(&self.materials, plant).cloned());
+                }
+            }
+        }
         if self.creative {
             mounts.clear();
         }
@@ -497,6 +549,22 @@ mod tests {
         assert_eq!(p.harvest_into_world(0., -0.48, at, vec![stack]), "full");
         assert!(p.world.get(at).unwrap().is_some());
         assert_eq!(p.region("simulation").unwrap(), full);
+        assert!(p.bind_world("local:save:full"));
+        let soil = p.materials.initial["craftverse:block:rooted_dirt"];
+        crate::flow::tests::put(&mut p, at.0, Some(soil));
+        p.items.backpack = serde_json::from_value(json!([
+            {"item":"craftverse:item:wooden_hoe","count":1,"durability":1}
+        ]))
+        .unwrap();
+        assert_eq!(
+            p.command(
+                p.epoch(),
+                r#"{"verb":"use","slot":0,"yaw":0,"pitch":-0.48}"#
+            ),
+            "full"
+        );
+        assert_eq!(p.world.get(at).unwrap(), Some(p.voxel(soil)));
+        assert_eq!(p.items.backpack[0].as_ref().unwrap().durability, Some(1));
         p.sim
             .drops
             .get_mut(&id)

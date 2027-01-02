@@ -10121,7 +10121,13 @@
     { "id": "craftverse:item:clay_ball", "limit": 64 },
     { "id": "craftverse:item:brick", "limit": 64 },
     { "id": "craftverse:item:glass_bottle", "limit": 64 },
-    { "id": "craftverse:item:water_bottle", "limit": 1 }
+    { "id": "craftverse:item:water_bottle", "limit": 1 },
+    { "id": "craftverse:item:wooden_hoe", "limit": 1, "durability": 59 },
+    { "id": "craftverse:item:stone_hoe", "limit": 1, "durability": 131 },
+    { "id": "craftverse:item:copper_hoe", "limit": 1, "durability": 190 },
+    { "id": "craftverse:item:iron_hoe", "limit": 1, "durability": 250 },
+    { "id": "craftverse:item:golden_hoe", "limit": 1, "durability": 32 },
+    { "id": "craftverse:item:diamond_hoe", "limit": 1, "durability": 1561 }
   ],
   "tags": [
     {
@@ -10482,7 +10488,8 @@
         "craftverse:item:spruce_door",
         "craftverse:item:spruce_sign",
         "craftverse:item:wooden_pickaxe",
-        "craftverse:item:wooden_axe"
+        "craftverse:item:wooden_axe",
+        "craftverse:item:wooden_hoe"
       ]
     },
     {
@@ -16089,6 +16096,108 @@
         ]
       },
       "output": { "item": "craftverse:item:mud_brick_wall", "count": 6 }
+    },
+    {
+      "id": "craftverse:recipe:wooden_hoe",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          { "tag": "craftverse:tag:planks", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:wooden_hoe", "count": 1, "durability": 59 }
+    },
+    {
+      "id": "craftverse:recipe:stone_hoe",
+      "pattern": {
+        "fixed": [
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          { "tag": "craftverse:tag:stone_crafting_materials", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:stone_hoe", "count": 1, "durability": 131 }
+    },
+    {
+      "id": "craftverse:recipe:copper_hoe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          { "item": "craftverse:item:copper_ingot", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:copper_hoe", "count": 1, "durability": 190 }
+    },
+    {
+      "id": "craftverse:recipe:iron_hoe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          { "item": "craftverse:item:iron_ingot", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:iron_hoe", "count": 1, "durability": 250 }
+    },
+    {
+      "id": "craftverse:recipe:golden_hoe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          { "item": "craftverse:item:gold_ingot", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:golden_hoe", "count": 1, "durability": 32 }
+    },
+    {
+      "id": "craftverse:recipe:diamond_hoe",
+      "pattern": {
+        "fixed": [
+          { "item": "craftverse:item:diamond", "count": 1 },
+          { "item": "craftverse:item:diamond", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null,
+          null,
+          { "item": "craftverse:item:stick", "count": 1 },
+          null
+        ]
+      },
+      "output": { "item": "craftverse:item:diamond_hoe", "count": 1, "durability": 1561 }
     }
   ],
   "stations": [
@@ -16655,7 +16764,8 @@
     "toolKinds": [
       "craftverse:tool_kind:mining",
       "craftverse:tool_kind:shovel",
-      "craftverse:tool_kind:axe"
+      "craftverse:tool_kind:axe",
+      "craftverse:tool_kind:hoe"
     ],
     "tools": [
       {
@@ -16709,6 +16819,48 @@
       {
         "item": "craftverse:item:diamond_pickaxe",
         "kind": "craftverse:tool_kind:mining",
+        "level": 4,
+        "speed": 8,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:wooden_hoe",
+        "kind": "craftverse:tool_kind:hoe",
+        "level": 1,
+        "speed": 2,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:stone_hoe",
+        "kind": "craftverse:tool_kind:hoe",
+        "level": 2,
+        "speed": 4,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:copper_hoe",
+        "kind": "craftverse:tool_kind:hoe",
+        "level": 2,
+        "speed": 5,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:iron_hoe",
+        "kind": "craftverse:tool_kind:hoe",
+        "level": 3,
+        "speed": 6,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:golden_hoe",
+        "kind": "craftverse:tool_kind:hoe",
+        "level": 1,
+        "speed": 12,
+        "wearOnMismatch": true
+      },
+      {
+        "item": "craftverse:item:diamond_hoe",
+        "kind": "craftverse:tool_kind:hoe",
         "level": 4,
         "speed": 8,
         "wearOnMismatch": true
@@ -23717,6 +23869,22 @@
         "table": "craftverse:loot_table:mud_brick_wall",
         "level": 1,
         "unqualifiedTicks": 150
+      },
+      {
+        "block": "craftverse:block:farmland",
+        "kind": "craftverse:tool_kind:shovel",
+        "ticks": 18,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:dirt"
+      },
+      {
+        "block": "craftverse:block:dirt_path",
+        "kind": "craftverse:tool_kind:shovel",
+        "ticks": 18,
+        "tickSteps": 3,
+        "worldDrop": true,
+        "table": "craftverse:loot_table:dirt"
       }
     ],
     "transforms": [
@@ -23869,6 +24037,46 @@
         "result": "craftverse:block:stripped_warped_stem",
         "kind": "craftverse:tool_kind:axe",
         "wear": 1
+      },
+      {
+        "block": "craftverse:block:dirt",
+        "kind": "craftverse:tool_kind:hoe",
+        "result": "craftverse:block:farmland",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:grass_block",
+        "kind": "craftverse:tool_kind:hoe",
+        "result": "craftverse:block:farmland",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:dirt_path",
+        "kind": "craftverse:tool_kind:hoe",
+        "result": "craftverse:block:farmland",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:coarse_dirt",
+        "kind": "craftverse:tool_kind:hoe",
+        "result": "craftverse:block:dirt",
+        "wear": 1,
+        "resetState": true,
+        "clearAbove": true
+      },
+      {
+        "block": "craftverse:block:rooted_dirt",
+        "kind": "craftverse:tool_kind:hoe",
+        "result": "craftverse:block:dirt",
+        "wear": 1,
+        "resetState": true,
+        "drop": { "item": "craftverse:item:hanging_roots", "count": 1 }
       }
     ],
     "exchanges": [

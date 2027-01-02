@@ -363,17 +363,17 @@ impl Play {
                     .is_some_and(|c| c.ids().any(|v| v == id) || c.has_trigger(id))
                 || game.crop.as_ref().is_some_and(|c| &c.plant == id)
         };
+        let protected = |id: &StableId| {
+            reserved(id) || rules.world_device(id) || game.gate.as_ref() == Some(id)
+        };
         let liquid = &game.layers.liquid;
         if rules
             .catalog
             .transform_blocks()
-            .any(|id| reserved(id) || id == liquid)
+            .any(|id| protected(id) || id == liquid)
         {
             return None;
         }
-        let protected = |id: &StableId| {
-            reserved(id) || rules.world_device(id) || game.gate.as_ref() == Some(id)
-        };
         if rules.catalog.exchange_blocks().any(|(source, result)| {
             protected(source)
                 || match result {

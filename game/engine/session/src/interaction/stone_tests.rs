@@ -546,6 +546,62 @@ fn horizontal_timber_survives_a_region_round_trip() {
 }
 
 #[test]
+fn hoe_lifts_one_root_and_tills_only_exposed_soil() {
+    use crate::flow::tests::put;
+    let mut p = shaft(json!([
+        {"item":"craftverse:item:crafting_table","count":1},
+        {"item":"craftverse:item:oak_planks","count":2},
+        {"item":"craftverse:item:stick","count":2}
+    ]));
+    workbench(&mut p, &["craftverse:recipe:wooden_hoe"]);
+    dig(&mut p, 0., 8, "crafting_table", 225);
+    collect(&mut p, "crafting_table");
+    let at = p.pick(0., 0.).unwrap().block.0;
+    let above = flow::around(at)[5];
+    let hoe = slot(&p, "wooden_hoe");
+    let cmd = json!({"verb":"use","slot":hoe,"yaw":0,"pitch":0}).to_string();
+    let use_hoe = |p: &mut Play| p.command(p.epoch(), &cmd);
+    let put_soil = |p: &mut Play, name: &str| {
+        let soil = p.materials.initial[format!("craftverse:block:{name}").as_str()];
+        put(p, at, Some(soil));
+    };
+    put_soil(&mut p, "rooted_dirt");
+    assert_eq!(use_hoe(&mut p), "ok");
+    assert_eq!(use_hoe(&mut p), "rejected");
+    let mut p = reopen(&mut p, Play::new(42, false));
+    assert_eq!(p.block_name(at).unwrap().name(), "dirt");
+    assert!(p.block_name(above).is_some());
+    assert_eq!(use_hoe(&mut p), "rejected");
+    assert_eq!(p.items.backpack[hoe].as_ref().unwrap().durability, Some(58));
+    collect(&mut p, "hanging_roots");
+    put(&mut p, above, None);
+    for (source, result) in [
+        ("coarse_dirt", "dirt"),
+        ("dirt", "farmland"),
+        ("grass_block", "farmland"),
+        ("dirt_path", "farmland"),
+    ] {
+        put_soil(&mut p, source);
+        assert_eq!(use_hoe(&mut p), "ok", "{source}");
+        assert_eq!(p.block_name(at).unwrap().name(), result);
+        tick(&mut p, 1);
+    }
+    assert_eq!(p.items.backpack[hoe].as_ref().unwrap().durability, Some(54));
+    let mut p = reopen(&mut p, Play::new(42, false));
+    assert_eq!(count(&p, "craftverse:item:hanging_roots"), 1);
+    let plant = p.materials.initial["craftverse:block:wheat"];
+    put(&mut p, above, Some(plant));
+    p.plant(Block(above), Some(p.voxel(plant)));
+    dig(&mut p, 0., 8, "farmland", 54);
+    assert!(p.block_name(above).is_none());
+    let drops: BTreeSet<_> = p.sim.drops[&p.instance]
+        .iter()
+        .map(|d| d.stack.item.name())
+        .collect();
+    assert_eq!(drops, BTreeSet::from(["dirt", "wheat_seeds"]));
+}
+
+#[test]
 fn axe_strips_in_place_then_mines_the_saved_horizontal_log() {
     let mut p = shaft(json!([
         {"item":"craftverse:item:oak_log","count":1},
@@ -636,8 +692,25 @@ fn standalone_chisel_transforms_a_natural_block_without_loot() {
     );
     assert_eq!(q.items.backpack[0].as_ref().unwrap().durability, Some(5));
     assert!(q.sim.drops.is_empty());
+    let mut chipped = rule.clone();
+    chipped["resetState"] = json!(true);
+    chipped["clearAbove"] = json!(true);
+    chipped["drop"] = json!({"item":"shoal:item:salt","count":1});
+    let start = || open(json!([chipped])).unwrap();
+    let mut p = start();
+    assert!(p.bind_world(WORLD));
+    assert_eq!(
+        p.command(p.epoch(), r#"{"verb":"use","yaw":0,"pitch":-1.1,"slot":0}"#),
+        "ok"
+    );
+    let q = reopen(&mut p, start());
+    assert_eq!(q.block_name(at.0).unwrap().name(), "cut_crust");
+    let drops = &q.sim.drops[&q.instance];
+    assert_eq!(drops.len(), 1);
+    assert_eq!(drops[0].stack.item.as_str(), "shoal:item:salt");
     assert!(open(json!([rule, rule])).is_none());
     for (field, value) in [
+        ("drop", json!({"item":"shoal:item:salt","count":9})),
         ("wear", json!(0)),
         ("kind", json!("shoal:tool_kind:none")),
         ("block", json!("craftverse:block:oak_log")),
@@ -668,7 +741,11 @@ fn addon_uses_a_dependency_tool_kind_to_strip_an_oriented_beam() {
         "places":{"id":"bay:block:beam","properties":{"axis":"y"}}}],
         "recipes":[{"id":"bay:recipe:beam","pattern":{"any":[{"item":"craftverse:item:stick","count":1}]},
         "output":{"item":"bay:item:beam","count":1}}],
-        "gathering":{"transforms":[{"block":"bay:block:beam","result":"bay:block:cut_beam","kind":"craftverse:tool_kind:axe","wear":2}]}
+        "gathering":{"transforms":[
+            {"block":"bay:block:beam","result":"bay:block:cut_beam","kind":"craftverse:tool_kind:axe","wear":2},
+            {"block":"bay:block:beam","result":"bay:block:cut_beam","kind":"craftverse:tool_kind:hoe","wear":1,
+             "resetState":true,"clearAbove":true,"drop":{"item":"craftverse:item:stick","count":1}}
+        ]}
     });
     let mut selection = json!({"root":"craftverse","roots":{"craftverse":"*","bay":"*"},"packages":[{
         "manifest":include_str!("../../../../../tests/fixtures/packs/bay/manifest.json"),
@@ -698,6 +775,26 @@ fn addon_uses_a_dependency_tool_kind_to_strip_an_oriented_beam() {
     assert_eq!(state.id.as_str(), "bay:block:cut_beam");
     assert_eq!(state.properties["axis"], "x");
     assert_eq!(q.items.backpack[1].as_ref().unwrap().durability, Some(57));
+    let mut p = enter_shaft(
+        open(&selection).unwrap(),
+        json!([
+            {"item":"bay:item:beam","count":1},
+            {"item":"craftverse:item:wooden_hoe","count":1,"durability":1}
+        ]),
+    );
+    place(&mut p, "beam");
+    tick(&mut p, 1);
+    let use_hoe = r#"{"verb":"use","yaw":0,"pitch":0,"slot":1}"#;
+    assert_eq!(p.command(p.epoch(), use_hoe), "rejected");
+    crate::flow::tests::put(&mut p, flow::around(at.0)[5], None);
+    assert_eq!(p.command(p.epoch(), use_hoe), "ok");
+    let q = reopen(&mut p, open(&selection).unwrap());
+    let v = q.world.get(at).unwrap().unwrap();
+    let state = &q.materials.entries[v.id.index() as usize].state;
+    assert_eq!(state.id.as_str(), "bay:block:cut_beam");
+    assert_eq!(state.properties["axis"], "y");
+    assert!(q.items.backpack[1].is_none());
+    assert_eq!(q.sim.drops[&q.instance][0].stack.item.name(), "stick");
     selection["packages"][0]["manifest"] = json!(
         json!({"id":"bay","name":"Bay","type":"mod","format":1,"version":"0.1.0"}).to_string()
     );

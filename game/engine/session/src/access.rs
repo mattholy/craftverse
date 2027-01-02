@@ -179,7 +179,7 @@ impl Play {
             return "rejected";
         };
         if !self.creative
-            && let Some(result) = self.transform_block(hit.block, slot)
+            && let Some(result) = self.transform_block(hit, slot)
         {
             return result;
         }

@@ -260,10 +260,10 @@ fn wood_variants_drop_themselves_and_craft_matching_placeable_planks() {
                     state.properties.insert("axis".into(), axis.into());
                     assert!(book.transform(&state, &None).is_none());
                     if prefix.is_empty() {
-                        let (result, wear) = book.transform(&state, &axe).unwrap();
-                        assert_eq!(result.id.name(), format!("stripped_{name}"));
-                        assert_eq!(result.properties, state.properties);
-                        assert_eq!(wear, 1);
+                        let change = book.transform(&state, &axe).unwrap();
+                        assert_eq!(change.result.name(), format!("stripped_{name}"));
+                        assert!(!change.reset_state);
+                        assert_eq!(change.wear, 1);
                     } else {
                         assert!(book.transform(&state, &axe).is_none());
                     }

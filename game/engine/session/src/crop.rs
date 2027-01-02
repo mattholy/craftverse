@@ -15,6 +15,11 @@ pub(super) struct Crop {
     interval: u16,
 }
 impl Crop {
+    pub fn harvest(&self, m: &materials::Materials, plant: Voxel) -> impl Iterator<Item = &Stack> {
+        let mature = Some(plant) == self.state(m, self.stages.len() - 1);
+        std::iter::once(&self.seed).chain(mature.then_some(&self.produce))
+    }
+
     pub fn state(&self, m: &materials::Materials, n: usize) -> Cell {
         m.resolve(&StateRef {
             id: self.plant.clone(),
@@ -183,10 +188,33 @@ fn sow_and_harvest_through_authoritative_actions() {
     assert_eq!(p.pick(0., pitch).unwrap().normal, [0, 1, 0]);
     let [x, y, z] = p.pick(0., pitch).unwrap().block.0;
     let c = p.game.crop.as_ref().unwrap();
-    let soil = p.materials.initial[&c.soil];
     let product = c.produce.clone();
-    p.items.backpack = vec![Some(c.seed.clone())];
-    put(&mut p, [x, y, z], Some(soil));
+    let seed = c.seed.clone();
+    p.items.backpack = vec![
+        Some(seed.clone()),
+        Some(
+            serde_json::from_str(
+                r#"{"item":"craftverse:item:wooden_hoe","count":1,"durability":1}"#,
+            )
+            .unwrap(),
+        ),
+    ];
+    let dirt = p.materials.initial["craftverse:block:dirt"];
+    put(&mut p, [x, y, z], Some(dirt));
+    let e = p.request_edit(0., pitch, true, "0").unwrap();
+    assert_ne!(p.commit_edit(&e), "ok");
+    assert_eq!(p.items.backpack[0], Some(seed));
+    p.input.advance();
+    assert_eq!(
+        p.command(
+            p.epoch(),
+            r#"{"verb":"use","slot":1,"yaw":0,"pitch":-0.89}"#
+        ),
+        "ok"
+    );
+    assert!(p.items.backpack[1].is_none());
+    assert_eq!(p.block_name([x, y, z]).unwrap().name(), "farmland");
+    p.input.advance();
     let e = p.request_edit(0., pitch, true, "0").unwrap();
     assert_eq!(p.commit_edit(&e), "ok");
     assert!(p.items.backpack[0].is_none());

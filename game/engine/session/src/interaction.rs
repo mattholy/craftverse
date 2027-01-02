@@ -318,6 +318,16 @@ impl Play {
             .flatten()
     }
 
+    fn can_lower_surface(&self, at: Block) -> bool {
+        self.supported_door(at) == Some(None)
+            && self.attached_to(at).is_some_and(|links| links.is_empty())
+            && self
+                .game
+                .crop
+                .as_ref()
+                .is_none_or(|c| self.block_name(flow::around(at.0)[5]) != Some(&c.plant))
+    }
+
     fn exchange_item(
         &mut self,
         at: Block,
@@ -352,16 +362,7 @@ impl Play {
             }
         }
         if let Some(id) = result {
-            if !permission.dig
-                || !permission.place
-                || self.supported_door(at) != Some(None)
-                || !self.attached_to(at).is_some_and(|links| links.is_empty())
-                || self
-                    .game
-                    .crop
-                    .as_ref()
-                    .is_some_and(|c| self.block_name(flow::around(at.0)[5]) == Some(&c.plant))
-            {
+            if !permission.dig || !permission.place || !self.can_lower_surface(at) {
                 return "rejected";
             }
             let replacement = self.voxel(self.materials.initial[&id]);
@@ -377,14 +378,15 @@ impl Play {
         "ok"
     }
 
-    pub(super) fn transform_block(&mut self, at: Block, slot: usize) -> Option<&'static str> {
+    pub(super) fn transform_block(&mut self, hit: Hit, slot: usize) -> Option<&'static str> {
+        let at = hit.block;
         let voxel = self.world.get(at).ok()??;
         let state = &self.materials.entries[voxel.id.index() as usize].state;
         let mut held = self.items.backpack.get(slot)?.clone();
         if let Some((output, result)) = self.rules.catalog.exchange(&held, &state.id) {
             return Some(self.exchange_item(at, slot, output.clone(), result.cloned()));
         }
-        let (next, cost) = self.rules.catalog.transform(state, &held)?;
+        let change = self.rules.catalog.transform(state, &held)?;
         let permission = self.permit();
         if !permission.dig
             || !permission.place
@@ -393,21 +395,32 @@ impl Play {
             || self.input.spent
             || self.observing()
             || self.port_at(at).is_some()
-            || !wear(&mut held, cost)
+            || (change.clear_above
+                && (hit.normal[1] < 0 || self.world.get(Block(flow::around(at.0)[5])) != Ok(None)))
+            || !wear(&mut held, change.wear)
         {
             return Some("rejected");
         }
-        let Some(replacement) = self.materials.resolve(&next) else {
-            return Some("rejected");
+        let replacement = if change.reset_state {
+            self.voxel(self.materials.initial[change.result])
+        } else {
+            let mut next = state.clone();
+            next.id = change.result.clone();
+            let Some(v) = self.materials.resolve(&next) else {
+                return Some("rejected");
+            };
+            v
         };
-        let Ok(commit) = self.world.edit([(at, Some(replacement))]) else {
+        if self.shapes.shape(voxel) != self.shapes.shape(replacement) && !self.can_lower_surface(at)
+        {
             return Some("rejected");
-        };
+        }
+        if let Err(reason) = self.commit_tool_change(hit, replacement, change.drop.cloned()) {
+            return Some(reason);
+        }
         self.items.backpack[slot] = held;
         self.input.cancel();
         self.input.spent = true;
-        self.ignite(at.0);
-        self.record_commit(commit);
         Some("ok")
     }
 
@@ -443,8 +456,7 @@ impl Play {
             if let Some(c) = &self.game.crop
                 && id == &c.plant
             {
-                let mature = Some(voxel) == c.state(&self.materials, c.stages.len() - 1);
-                for product in std::iter::once(&c.seed).chain(mature.then_some(&c.produce)) {
+                for product in c.harvest(&self.materials, voxel) {
                     let mut drop = Some(product.clone());
                     let limit = self.rules.catalog.limit(&drop);
                     deposit(&mut drop, &mut bag, limit);

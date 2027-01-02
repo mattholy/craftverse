@@ -1,6 +1,9 @@
 //! A block owner defines what breaks it. Other packs can supply compatible tools.
 use super::*;
-use crate::registry::Properties;
+use crate::{
+    physics::Shape,
+    registry::{BlockDefinition, Model, Properties},
+};
 use std::num::NonZeroU8;
 
 #[derive(Default, Deserialize)]
@@ -26,13 +29,41 @@ struct Tool {
     silk_touch: bool,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Transform {
     block: StableId,
     kind: StableId,
     result: StableId,
     wear: NonZeroU16,
+    #[serde(default)]
+    reset_state: bool,
+    #[serde(default)]
+    clear_above: bool,
+    drop: Option<Stack>,
 }
+pub struct ToolChange<'a> {
+    pub result: &'a StableId,
+    pub reset_state: bool,
+    pub wear: u16,
+    pub clear_above: bool,
+    pub drop: Option<&'a Stack>,
+}
+
+// A transformation cannot extend the collision volume into a player.
+fn surface_height(b: &BlockDefinition) -> Option<u8> {
+    if b.fall_delay.is_some() || b.collision != Shape::Full {
+        return None;
+    }
+    match (b.model, b.geometry(&b.initial)) {
+        (Model::Cube, Shape::Full) => Some(16),
+        (Model::Elements, Shape::Boxes(parts)) => match parts.boxes() {
+            [[0, 0, 0, 16, h, 16]] => Some(*h),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Exchange {
@@ -117,7 +148,7 @@ pub(super) struct GatheringBook {
     tools: BTreeMap<StableId, Tool>,
     tables: BTreeMap<StableId, Table>,
     rules: BTreeMap<StableId, Rule>,
-    transforms: BTreeMap<StableId, Transform>,
+    transforms: BTreeMap<StableId, BTreeMap<StableId, Transform>>,
     exchanges: BTreeMap<StableId, BTreeMap<StableId, Exchange>>,
 }
 
@@ -184,20 +215,19 @@ impl Workshop {
         self.gather
             .transforms
             .values()
+            .flat_map(|rules| rules.values())
             .flat_map(|r| [&r.block, &r.result])
     }
 
-    pub fn transform(&self, state: &StateRef, held: &Slot) -> Option<(StateRef, u16)> {
-        let rule = self.gather.transforms.get(&state.id)?;
+    pub fn transform(&self, state: &StateRef, held: &Slot) -> Option<ToolChange<'_>> {
         let tool = self.gather.tools.get(&held.as_ref()?.item)?;
-        (tool.kind == rule.kind).then(|| {
-            (
-                StateRef {
-                    id: rule.result.clone(),
-                    properties: state.properties.clone(),
-                },
-                rule.wear.get(),
-            )
+        let rule = self.gather.transforms.get(&state.id)?.get(&tool.kind)?;
+        Some(ToolChange {
+            result: &rule.result,
+            reset_state: rule.reset_state,
+            wear: rule.wear.get(),
+            clear_above: rule.clear_above,
+            drop: rule.drop.as_ref(),
         })
     }
 
@@ -279,55 +309,48 @@ impl Workshop {
             )?;
             self.gather.tools.insert(t.item.clone(), t);
         }
-        let solid = |id: &StableId| {
-            let d = registry.block(id.as_str())?.definition.as_ref()?;
-            (d.model == crate::registry::Model::Cube && d.collision == crate::physics::Shape::Full)
-                .then_some(d)
-        };
+        let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
         for r in data.transforms {
             definition(pack, &r.block, "block")?;
             definition(pack, &r.result, "block")?;
-            require(
-                r.block != r.result
-                    && kind(&r.kind)
-                    && !self.gather.transforms.contains_key(&r.block)
-                    && solid(&r.block).zip(solid(&r.result)).is_some_and(|(a, b)| {
-                        a.states()
+            if let Some(stack) = &r.drop {
+                self.product(pack, stack)?;
+            }
+            let compatible = block(&r.block).zip(block(&r.result)).is_some_and(|(a, b)| {
+                if r.reset_state {
+                    surface_height(a)
+                        .zip(surface_height(b))
+                        .is_some_and(|(from, to)| to <= from)
+                } else {
+                    [a, b]
+                        .iter()
+                        .all(|d| d.model == Model::Cube && d.collision == Shape::Full)
+                        && a.states()
                             .keys()
                             .all(|props| b.states().contains_key(props))
-                    }),
+                }
+            });
+            let rules = self.gather.transforms.entry(r.block.clone()).or_default();
+            require(
+                r.block != r.result && kind(&r.kind) && compatible && !rules.contains_key(&r.kind),
                 "invalid transform",
                 &r.block,
             )?;
-            self.gather.transforms.insert(r.block.clone(), r);
+            rules.insert(r.kind.clone(), r);
         }
         for r in data.exchanges {
-            use crate::{physics::Shape, registry::Model};
             definition(pack, &r.item, "item")?;
             let plain = |id: &StableId| {
                 visible(pack, id) && self.items.get(id).is_some_and(|v| v.durability.is_none())
             };
-            let block = |id: &StableId| registry.block(id.as_str())?.definition.as_ref();
             let valid = if let Some(result) = &r.result {
                 definition(pack, &r.block, "block")?;
                 definition(pack, result, "block")?;
-                // Only reduce a full cell. A conversion must not grow into an actor.
-                let safe_result = block(result).is_some_and(|b| {
-                    let shape = match (b.model, b.geometry(&b.initial)) {
-                        (Model::Cube, Shape::Full) => true,
-                        (Model::Elements, Shape::Boxes(parts)) => {
-                            matches!(parts.boxes(), [[0, 0, 0, 16, _, 16]])
-                        }
-                        _ => false,
-                    };
-                    shape
-                        && b.fall_delay.is_none()
-                        && b.collision == Shape::Full
-                        && b.states().len() == 1
-                });
                 result != &r.block
-                    && safe_result
-                    && solid(&r.block).is_some_and(|b| b.fall_delay.is_none())
+                    && block(result)
+                        .is_some_and(|b| surface_height(b).is_some() && b.states().len() == 1)
+                    && block(&r.block)
+                        .is_some_and(|b| b.model == Model::Cube && surface_height(b).is_some())
             } else {
                 visible(pack, &r.block)
                     && block(&r.block).is_some_and(|b| {

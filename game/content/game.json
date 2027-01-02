@@ -1145,7 +1145,7 @@
   "crop": {
     "plant": "craftverse:block:wheat",
     "stages": ["0", "1", "2", "3"],
-    "soil": "craftverse:block:dirt",
+    "soil": "craftverse:block:farmland",
     "water": "craftverse:block:water",
     "interval": 180,
     "seed": { "item": "craftverse:item:wheat_seeds", "count": 1 },
